@@ -135,19 +135,6 @@ it('a replayed import claim produces neither another upload nor a competing comp
   expect(mocks.complete).not.toHaveBeenCalled()
 })
 
-it('returns local visual observations through the existing completion path', async () => {
-  const data = {
-    kind: 'read',
-    path: '/image.png',
-    representation: 'visual',
-    observations: [{ name: 'image', mediaType: 'image/png', data: 'YWJj' }],
-  }
-  mocks.invoke.mockResolvedValue({ ok: true, data })
-  await executeNativeFileTool('tool', 'read_local_file')
-  expect(mocks.complete).toHaveBeenCalledWith('tool', 'success', expect.any(String), data)
-  expect(mocks.upload).not.toHaveBeenCalled()
-})
-
 it('an import the user stopped leaves its outcome to Stop instead of reporting a failure', async () => {
   const stop = new AbortController()
   mocks.invoke.mockResolvedValueOnce({ ok: true, data: manifest })

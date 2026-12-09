@@ -14,7 +14,6 @@ import {
   isEnterprise,
   isFree,
   isOrgPlan,
-  isPaid,
   isPro,
   isTeam,
 } from '@/lib/billing/plan-helpers'
@@ -74,16 +73,6 @@ export function formatTrialEndDate(trialEnd: Date): string {
 }
 
 /**
- * Whether a payer's limit admits spend past it: a paid plan outside its trial. Every other payer's
- * limit is a hard cap. Whether that spend is then invoiced is {@link invoicesOverage}.
- */
-export function billsOverage(
-  subscription: { plan?: string | null; status?: string | null } | null | undefined
-): boolean {
-  return isPaid(subscription?.plan) && !isTrialingSubscription(subscription)
-}
-
-/**
  * Whether Enterprise subscription metadata opts the contract into self-serve billing. Self-serve
  * overage closes on Stripe billing periods and seats past the contract are billed at its seat
  * rate, so metadata that still carries a reporting-period anchor, or has no seat rate, fails
@@ -103,26 +92,6 @@ export function isEnterpriseSelfServe(
   subscription: { plan?: string | null; metadata?: unknown } | null | undefined
 ): boolean {
   return isEnterprise(subscription?.plan) && isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-/**
- * Whether a subscription is an Enterprise contract outside self-serve: its seats and usage limit
- * are hard caps the flat contract price covers, and it never bills overage.
- */
-export function isHardCappedEnterprise(
-  subscription: { plan?: string | null; metadata?: unknown } | null | undefined
-): boolean {
-  return isEnterprise(subscription?.plan) && !isSelfServeEnterpriseMetadata(subscription?.metadata)
-}
-
-/** Whether spend past the plan's included usage is invoiced as overage. */
-export function invoicesOverage(
-  subscription:
-    | { plan?: string | null; status?: string | null; metadata?: unknown }
-    | null
-    | undefined
-): boolean {
-  return billsOverage(subscription) && !isHardCappedEnterprise(subscription)
 }
 
 /** The subscription fields that decide an organization's included usage. */
@@ -364,22 +333,6 @@ export function getPerUserMinimumLimit(subscription: any, freeTierEligible: bool
   }
 
   return getFreeTierAllowance(freeTierEligible)
-}
-
-/**
- * Whether a subscription's usage limit is customer-editable: Pro, Team, or self-serve Enterprise,
- * active and outside a trial.
- */
-export function canEditUsageLimit(subscription: any): boolean {
-  if (!subscription || !hasUsableSubscriptionStatus(subscription.status)) {
-    return false // Free plan users cannot edit limits
-  }
-
-  if (isTrialingSubscription(subscription)) return false
-
-  return (
-    isPro(subscription.plan) || isTeam(subscription.plan) || isEnterpriseSelfServe(subscription)
-  )
 }
 
 /**

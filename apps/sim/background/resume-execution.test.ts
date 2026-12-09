@@ -1,4 +1,3 @@
-import { createLogger } from '@sim/logger'
 import { loggerMock } from '@sim/testing'
 import { billingAttributionMock } from '@sim/testing/mocks/billing-attribution.mock'
 import {
@@ -29,7 +28,6 @@ vi.mock('@/executor/execution/snapshot', () => ({
   ExecutionSnapshot: { fromJSON: mockSnapshotFromJson },
 }))
 
-import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { executeResumeJob, type ResumeExecutionPayload } from '@/background/resume-execution'
 
 const { mockFindCellContextByExecutionId } = tableWorkflowColumnsMockFns
@@ -104,21 +102,6 @@ describe('executeResumeJob terminal errors', () => {
     expect(loggerPayload).not.toContain(secret)
     expect(loggerPayload).not.toContain('__var_')
     expect(rawError.message).toContain(secret)
-  })
-
-  it('does not log again a failure the resumed run already logged', async () => {
-    const rawError = new Error('resume blew up')
-    mockStartResumeExecution.mockImplementation(async () => {
-      logFailureOnce(createLogger('ResumeBoundary'), 'Resume execution failed', rawError, {
-        executionId: payload.parentExecutionId,
-      })
-      throw rawError
-    })
-    resumeExecutionLogger.error.mockClear()
-
-    await expect(executeResumeJob(payload)).rejects.toBe(rawError)
-
-    expect(resumeExecutionLogger.error).not.toHaveBeenCalled()
   })
 
   it('starts a legacy attempt deadline before deserializing the full snapshot', async () => {

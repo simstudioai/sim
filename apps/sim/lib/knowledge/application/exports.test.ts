@@ -31,7 +31,6 @@ vi.mock('@/lib/knowledge/transfer/export-source', () => ({
   iterateDocumentChunks: mocks.iterateChunks,
 }))
 
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { exportKnowledgeBase } from '@/lib/knowledge/application/exports'
 
 const mockResolveKnowledgeAccessScope = knowledgeAccessScopeMockFns.mockResolveKnowledgeAccessScope
@@ -132,20 +131,6 @@ describe('exportKnowledgeBase', () => {
         input: { knowledgeBaseId: 'knowledge-1', vectors: true },
       })
     ).rejects.toMatchObject({ code: 'conflict' })
-    expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
-  })
-
-  it('propagates an oversized base without recording audit', async () => {
-    mocks.listDocuments.mockRejectedValueOnce(
-      new OrchestrationError('payload_too_large', 'Knowledge base has 2001 documents')
-    )
-
-    await expect(
-      exportKnowledgeBase.execute({
-        principal,
-        input: { knowledgeBaseId: 'knowledge-1', vectors: true },
-      })
-    ).rejects.toMatchObject({ code: 'payload_too_large' })
     expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
   })
 })

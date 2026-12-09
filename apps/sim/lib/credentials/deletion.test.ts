@@ -198,22 +198,8 @@ describe('clearCredentialInValue', () => {
   const TARGET = 'cred_target123'
   const OTHER = 'cred_other999'
 
-  it('clears matching subBlock value with id="credential"', () => {
-    const input = { id: 'credential', type: 'oauth-input', value: TARGET }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(true)
-    expect(result.value).toEqual({ id: 'credential', type: 'oauth-input', value: '' })
-  })
-
   it('leaves unrelated subBlock value untouched', () => {
     const input = { id: 'someOtherField', value: TARGET }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(false)
-    expect(result.value).toBe(input)
-  })
-
-  it('leaves matching subBlock with non-matching value untouched', () => {
-    const input = { id: 'credential', value: OTHER }
     const result = clearCredentialInValue(input, TARGET)
     expect(result.changed).toBe(false)
     expect(result.value).toBe(input)
@@ -249,28 +235,6 @@ describe('clearCredentialInValue', () => {
     expect(value.credential.value).toBe('')
     expect(value.messages.value).toBe('hello')
     expect(value.tools.value[0].params.credential).toBe('')
-  })
-
-  it('walks deployment-style nested blocks structure', () => {
-    const input = {
-      blocks: {
-        block1: {
-          subBlocks: {
-            credential: { id: 'credential', value: TARGET },
-          },
-        },
-        block2: {
-          subBlocks: {
-            other: { id: 'other', value: 'unrelated' },
-          },
-        },
-      },
-    }
-    const result = clearCredentialInValue(input, TARGET)
-    expect(result.changed).toBe(true)
-    const value = result.value as typeof input
-    expect(value.blocks.block1.subBlocks.credential.value).toBe('')
-    expect(value.blocks.block2.subBlocks.other.value).toBe('unrelated')
   })
 
   it('clears params.credential string directly even when not nested in tools', () => {

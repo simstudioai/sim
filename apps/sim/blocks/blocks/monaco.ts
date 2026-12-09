@@ -3,6 +3,7 @@ import { MonacoIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation } from '@/blocks/utils'
+import { getTrigger } from '@/triggers'
 
 type FieldKind = 'string' | 'number' | 'boolean' | 'value'
 
@@ -330,7 +331,7 @@ const FILTERS_WAND = {
   placeholder:
     'Describe which records to match, e.g. "created this quarter with title containing VP"',
   prompt:
-    'Generate a Monaco filter as a JSON array of {"field", "condition", "value"} rules, which are ANDed, or as {"operator": "and" | "or", "filters": [...]} for OR or nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use snake_case field keys such as status, created_at, or custom_field_<id>, enum keys rather than display names, and ISO 8601 dates. Return ONLY the JSON.',
+    'Generate a Monaco filter as a JSON array of {"field", "condition", "value"} rules, which are ANDed, or as {"operator": "and" | "or", "filters": [...]} for OR or nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than (after) and less_than (before). Use snake_case field keys such as status, created_at, or custom_field_<id>, enum keys rather than display names, and ISO 8601 dates. Return ONLY the JSON.',
   generationType: 'json-value' as const,
 }
 
@@ -1260,7 +1261,7 @@ export const MonacoBlock: BlockConfig = {
       id: 'tagName',
       title: 'Tag Name',
       type: 'short-input',
-      placeholder: 'Letters, numbers, and spaces only',
+      placeholder: 'Letters, numbers, spaces, and underscores only',
       condition: ops('monaco_create_tag'),
       required: true,
     },
@@ -1324,7 +1325,7 @@ export const MonacoBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder:
-        '[{"field": "created_at", "condition": "is_after", "value": "2026-01-01T00:00:00Z"}]',
+        '[{"field": "created_at", "condition": "greater_than", "value": "2026-01-01T00:00:00Z"}]',
       condition: ops(...LIST_OPERATIONS),
       wandConfig: FILTERS_WAND,
     },
@@ -1368,7 +1369,49 @@ export const MonacoBlock: BlockConfig = {
       condition: ops(...PAGED_OPERATIONS, 'monaco_list_messages'),
       mode: 'advanced',
     },
+    ...getTrigger('monaco_deal_created').subBlocks,
+    ...getTrigger('monaco_deal_stage_changed').subBlocks,
+    ...getTrigger('monaco_deal_won').subBlocks,
+    ...getTrigger('monaco_deal_field_changed').subBlocks,
+    ...getTrigger('monaco_account_created').subBlocks,
+    ...getTrigger('monaco_account_field_changed').subBlocks,
+    ...getTrigger('monaco_contact_created').subBlocks,
+    ...getTrigger('monaco_contact_field_changed').subBlocks,
+    ...getTrigger('monaco_meeting_booked').subBlocks,
+    ...getTrigger('monaco_meeting_transcript_ready').subBlocks,
+    ...getTrigger('monaco_task_created').subBlocks,
+    ...getTrigger('monaco_task_updated').subBlocks,
+    ...getTrigger('monaco_message_received').subBlocks,
+    ...getTrigger('monaco_message_sent').subBlocks,
+    ...getTrigger('monaco_sequence_replied').subBlocks,
+    ...getTrigger('monaco_tag_added').subBlocks,
+    ...getTrigger('monaco_tag_removed').subBlocks,
+    ...getTrigger('monaco_linkedin_connection_made').subBlocks,
   ],
+
+  triggers: {
+    enabled: true,
+    available: [
+      'monaco_deal_created',
+      'monaco_deal_stage_changed',
+      'monaco_deal_won',
+      'monaco_deal_field_changed',
+      'monaco_account_created',
+      'monaco_account_field_changed',
+      'monaco_contact_created',
+      'monaco_contact_field_changed',
+      'monaco_meeting_booked',
+      'monaco_meeting_transcript_ready',
+      'monaco_task_created',
+      'monaco_task_updated',
+      'monaco_message_received',
+      'monaco_message_sent',
+      'monaco_sequence_replied',
+      'monaco_tag_added',
+      'monaco_tag_removed',
+      'monaco_linkedin_connection_made',
+    ],
+  },
 
   tools: {
     access: [

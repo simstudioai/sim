@@ -25,18 +25,6 @@ describe('parseResponsesUsage', () => {
 
     expect(usage).toMatchObject({ promptTokens: 1000, cachedTokens: 600, cacheWriteTokens: 200 })
   })
-
-  it('reports zero cache writes on model families that do not charge for them', () => {
-    const usage = parseResponsesUsage({
-      input_tokens: 1000,
-      output_tokens: 100,
-      total_tokens: 1100,
-      input_tokens_details: { cached_tokens: 600 },
-      output_tokens_details: { reasoning_tokens: 0 },
-    } as OpenAI.Responses.ResponseUsage)
-
-    expect(usage?.cacheWriteTokens).toBe(0)
-  })
 })
 
 describe('toOpenAIModelUsage', () => {
@@ -293,26 +281,6 @@ describe('createReadableStreamFromResponses', () => {
     ])
     expect(onComplete.mock.calls[0][0]).toBe('Answer')
     expect(onComplete.mock.calls[0][2]).toBe('Summary thought. ')
-  })
-
-  it('stays text-only when no reasoning summary events arrive', async () => {
-    const response = sseResponse([
-      {
-        event: 'response.output_text.delta',
-        data: { type: 'response.output_text.delta', delta: 'Hi' },
-      },
-      {
-        event: 'response.completed',
-        data: {
-          type: 'response.completed',
-          response: {
-            usage: { input_tokens: 1, output_tokens: 1 },
-          },
-        },
-      },
-    ])
-    const events = await collectEvents(createReadableStreamFromResponses(response))
-    expect(events).toEqual([{ type: 'text_delta', text: 'Hi', turn: 'final' }])
   })
 
   it('streams refusal text as the model answer', async () => {

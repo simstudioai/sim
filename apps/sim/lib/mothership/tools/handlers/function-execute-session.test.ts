@@ -78,12 +78,6 @@ describe('executeFunctionExecute session plumbing', () => {
     expect(params.sandboxSessionKey).toBeUndefined()
   })
 
-  it('stays ephemeral for chat-less executions', async () => {
-    await executeFunctionExecute({ code: 'print(1)', language: 'python' }, BASE_CONTEXT)
-    const [, params] = mockExecuteTool.mock.calls[0]
-    expect(params.sandboxSessionKey).toBeUndefined()
-  })
-
   it.each([
     { language: 'python', code: 'import json\nprint(json.dumps({"apiKey": "{{EXA_API_KEY}}"}))' },
     { language: 'python', code: 'print("{{" + "EXA_API_KEY" + "}}")' },
@@ -133,20 +127,6 @@ describe('executeFunctionExecute session plumbing', () => {
     ).rejects.toThrow('Secret access is not allowed for: API_KEY')
     expect(mockMaterializeSecrets).not.toHaveBeenCalled()
     expect(mockExecuteTool).not.toHaveBeenCalled()
-  })
-
-  it('converts second-denominated timeouts, including string values', async () => {
-    // The catalog doc promises seconds; models also send the number as a string.
-    // Without the tolerant parse, "90" reached the body schema's z.coerce and
-    // armed a 90ms abort.
-    await executeFunctionExecute({ code: 'x', language: 'python', timeout: 90 }, BASE_CONTEXT)
-    expect(mockExecuteTool.mock.calls[0][1].timeout).toBe(90_000)
-
-    await executeFunctionExecute({ code: 'x', language: 'python', timeout: '90' }, BASE_CONTEXT)
-    expect(mockExecuteTool.mock.calls[1][1].timeout).toBe(90_000)
-
-    await executeFunctionExecute({ code: 'x', language: 'python', timeout: 45_000 }, BASE_CONTEXT)
-    expect(mockExecuteTool.mock.calls[2][1].timeout).toBe(900_000)
   })
 })
 

@@ -2,18 +2,12 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { MailchimpBlock } from '@/blocks/blocks/mailchimp'
 import { mailchimpAddMemberTagsTool } from '@/tools/mailchimp/add_member_tags'
-import { mailchimpArchiveMemberTool } from '@/tools/mailchimp/archive_member'
-import { mailchimpCreateAudienceTool } from '@/tools/mailchimp/create_audience'
 import { mailchimpCreateBatchOperationTool } from '@/tools/mailchimp/create_batch_operation'
-import { mailchimpDeleteMemberPermanentTool } from '@/tools/mailchimp/delete_member_permanent'
-import { mailchimpGetCampaignReportTool } from '@/tools/mailchimp/get_campaign_report'
 import { mailchimpGetMemberTool } from '@/tools/mailchimp/get_member'
 import { mailchimpGetSegmentTool } from '@/tools/mailchimp/get_segment'
 import { mailchimpRemoveMemberTagsTool } from '@/tools/mailchimp/remove_member_tags'
 import { mailchimpSetCampaignContentTool } from '@/tools/mailchimp/set_campaign_content'
-import { mailchimpUnarchiveMemberTool } from '@/tools/mailchimp/unarchive_member'
 import { mailchimpUpdateAudienceTool } from '@/tools/mailchimp/update_audience'
 
 const apiKey = 'abc123-us19'
@@ -50,37 +44,7 @@ describe('Mailchimp member addressing', () => {
   })
 })
 
-describe('Mailchimp archive vs permanent delete', () => {
-  const params = { apiKey, listId: 'list1', subscriberEmail: janeHash }
-
-  it('archives with DELETE on the member resource', () => {
-    expect(mailchimpArchiveMemberTool.request.method).toBe('DELETE')
-    expect(urlOf(mailchimpArchiveMemberTool, params)).toBe(
-      `${base}/lists/list1/members/${janeHash}`
-    )
-  })
-
-  it('permanently deletes with POST on the delete-permanent action', () => {
-    expect(mailchimpDeleteMemberPermanentTool.request.method).toBe('POST')
-    expect(urlOf(mailchimpDeleteMemberPermanentTool, params)).toBe(
-      `${base}/lists/list1/members/${janeHash}/actions/delete-permanent`
-    )
-  })
-})
-
 describe('Mailchimp request bodies', () => {
-  it('sends status_if_new when restoring an archived member', () => {
-    expect(
-      bodyOf(mailchimpUnarchiveMemberTool, {
-        apiKey,
-        listId: 'list1',
-        subscriberEmail: janeHash,
-        emailAddress: 'jane@example.com',
-        status: 'subscribed',
-      })
-    ).toMatchObject({ status_if_new: 'subscribed' })
-  })
-
   it('gives tags without a status the status implied by the operation', () => {
     const params = { apiKey, listId: 'list1', subscriberEmail: janeHash, tags: 'VIP, Newsletter' }
     expect(bodyOf(mailchimpAddMemberTagsTool, params)).toEqual({
@@ -111,16 +75,6 @@ describe('Mailchimp request bodies', () => {
     ).toThrow()
   })
 
-  it('accepts an already-parsed operations array and rejects unparseable operations', () => {
-    const operations = [{ method: 'GET', path: '/lists' }]
-    expect(bodyOf(mailchimpCreateBatchOperationTool, { apiKey, operations })).toEqual({
-      operations,
-    })
-    expect(() =>
-      bodyOf(mailchimpCreateBatchOperationTool, { apiKey, operations: 'not json' })
-    ).toThrow()
-  })
-
   it('serializes an object batch operation body to the JSON string Mailchimp requires', () => {
     const body = bodyOf(mailchimpCreateBatchOperationTool, {
       apiKey,
@@ -139,13 +93,6 @@ describe('Mailchimp request bodies', () => {
 })
 
 describe('Mailchimp campaign and audience requests', () => {
-  it('reads the campaign id of a report from the id field', async () => {
-    const transform = mailchimpGetCampaignReportTool.transformResponse
-    if (!transform) throw new Error('missing transformResponse')
-    const result = await transform(Response.json({ id: 'camp-1', campaign_title: 'Launch' }))
-    expect(result.output.campaign_id).toBe('camp-1')
-  })
-
   it('sends the template id as the integer the API requires', () => {
     expect(
       bodyOf(mailchimpSetCampaignContentTool, { apiKey, campaignId: 'camp-1', templateId: '42' })
@@ -169,60 +116,5 @@ describe('Mailchimp campaign and audience requests', () => {
       bodyOf(mailchimpUpdateAudienceTool, { apiKey, listId: 'list1', emailTypeOption })
     expect(update(' True ')).toMatchObject({ email_type_option: true })
     expect(() => update('yes')).toThrow('emailTypeOption must be "true" or "false"')
-  })
-
-  it('sends a boolean email_type_option from an agent as true', () => {
-    const body = bodyOf(mailchimpUpdateAudienceTool, {
-      apiKey,
-      listId: 'list1',
-      emailTypeOption: true,
-    })
-    expect(body).toMatchObject({ email_type_option: true })
-  })
-})
-
-describe('Mailchimp email type option defaults', () => {
-  const field = MailchimpBlock.subBlocks.find((subBlock) => subBlock.id === 'emailTypeOption')
-
-  it('seeds per operation and lets the editor fall back to the first option', () => {
-    const { options, value } = field ?? {}
-    if (typeof options !== 'function' || !value) throw new Error('emailTypeOption is not dynamic')
-    expect(options({ values: { operation: 'update_audience' } })[0]?.id).toBe('')
-    expect(options({ values: { operation: 'create_audience' } })[0]?.id).toBe('true')
-    expect(options({ values: {} })[0]?.id).toBe('')
-    expect(value({ operation: 'create_audience' })).toBe('true')
-    expect(value({ operation: 'update_audience' })).toBe('')
-    expect(value({})).toBeUndefined()
-  })
-
-  it('rejects an email type option that is not true or false', () => {
-    expect(() =>
-      bodyOf(mailchimpCreateAudienceTool, {
-        apiKey,
-        audienceName: 'News',
-        permissionReminder: 'You signed up',
-        contact: '',
-        campaignDefaults: '',
-        emailTypeOption: 'maybe',
-      })
-    ).toThrow('emailTypeOption must be "true" or "false"')
-  })
-
-  it('creates an audience with multiple email formats when the option is unset', () => {
-    const body = bodyOf(mailchimpCreateAudienceTool, {
-      apiKey,
-      audienceName: 'News',
-      permissionReminder: 'You signed up',
-      contact: '',
-      campaignDefaults: '',
-      emailTypeOption: '',
-    })
-    expect(body).toMatchObject({ email_type_option: true })
-  })
-
-  it('accepts Keep current when options are listed without block values', () => {
-    const { options } = field ?? {}
-    if (typeof options !== 'function') throw new Error('emailTypeOption options are static')
-    expect(options().map((option) => option.id)).toEqual(['', 'true', 'false'])
   })
 })

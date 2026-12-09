@@ -32565,6 +32565,16 @@
                                   }
                                 ]
                               },
+                              "requiredForModel": {
+                                "description": "Per model id: whether an opaque required condition requires this field.",
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "boolean"
+                                }
+                              },
                               "dependsOn": {
                                 "description": "Editor clearing and fetch ordering hints; never visibility.",
                                 "type": "object",
@@ -33615,6 +33625,16 @@
                                   }
                                 ]
                               },
+                              "requiredForModel": {
+                                "description": "Per model id: whether an opaque required condition requires this field.",
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "boolean"
+                                }
+                              },
                               "dependsOn": {
                                 "description": "Editor clearing and fetch ordering hints; never visibility.",
                                 "type": "object",
@@ -34472,6 +34492,16 @@
                           "description": "A condition clause, or `{ opaque: true }` (treat as possibly holding)."
                         }
                       ]
+                    },
+                    "requiredForModel": {
+                      "description": "Per model id: whether an opaque required condition requires this field.",
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
                     },
                     "dependsOn": {
                       "description": "Editor clearing and fetch ordering hints; never visibility.",

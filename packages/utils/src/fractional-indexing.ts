@@ -17,7 +17,7 @@
 // Digits
 
 /** Default digit alphabet. Must be in ascending character-code order. */
-export const BASE_62_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+const BASE_62_DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 
 // Integer-part helpers
 

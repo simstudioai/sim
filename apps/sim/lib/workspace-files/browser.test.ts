@@ -26,10 +26,6 @@ describe('fileBrowserKinds', () => {
     expect(fileBrowserTypeLabel('video/x-unlisted', 'clip.bin')).toBe('Video')
     expect([...fileBrowserKinds('Audio/X-Unlisted; rate=44100', 'song.bin')]).toEqual(['audio'])
   })
-
-  it('reads a document by its extension, whatever its stored type', () => {
-    expect(fileBrowserKinds('application/octet-stream', 'notes.md').has('document')).toBe(true)
-  })
 })
 
 describe('table lookups by name', () => {

@@ -1,6 +1,6 @@
 ---
 title: Jira
-description: Manage Jira issues, comments, attachments, and worklogs
+description: Manage Jira issues, comments, attachments, worklogs, and sprints
 integration:
   type: "jira"
   color: "#FFFFFF"
@@ -10,7 +10,13 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Jira](https://www.atlassian.com/jira) to create, retrieve, update, delete, and bulk-read issues, search with JQL, assign issues, and move them through workflow transitions. The actions also manage comments, attachments, worklogs, issue links, watchers, and user lookups.
+Use [Jira](https://www.atlassian.com/jira) to create, retrieve, update, delete, and bulk-read issues, search with JQL, assign issues, and move them through workflow transitions. The actions also manage comments, attachments, worklogs, issue links, remote links, watchers, and user lookups, read change history, versions, components, statuses, labels, and saved filters, list boards and sprints, and create, update, start, or complete sprints.
+
+To find a sprint ID, run List Boards, then List Sprints with the board ID. Create Sprint and the sprint triggers also return sprint IDs.
+
+Create Sprint, Update Sprint, and Move Issues to Sprint need the `write:sprint:jira-software` scope. An OAuth account connected before Sim requested it must reconnect; a service-account token needs the scope added.
+
+List Boards, List Sprints, and Get Sprint need the `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software` scopes. Reconnect a Jira account connected before Sim requested them to use these three actions; it keeps working for everything else without reconnecting. For a service account, add the scopes to the token.
 
 Connect an account with access to the target project. Trigger mode starts workflows from Jira webhook events; action permissions still depend on the connected account and the project's configuration.
 {/* MANUAL-CONTENT-END */}
@@ -68,6 +74,9 @@ Sim requests these scopes when someone connects a Jira account. For a self-hoste
 | `read:cmdb-type:jira` | View Assets object types |
 | `read:cmdb-attribute:jira` | View Assets object type attributes |
 | `write:sprint:jira-software` | Create and update Jira Software sprints |
+| `read:board-scope:jira-software` | View Jira Software boards |
+| `read:project:jira` | Read Jira projects |
+| `read:sprint:jira-software` | View Jira Software sprints |
 
 ## Use the block [#usage-instructions]
 
@@ -802,7 +811,7 @@ Update an existing comment on a Jira issue
 | `issueKey` | string | Yes | Jira issue key containing the comment \(e.g., PROJ-123\) |
 | `commentId` | string | Yes | ID of the comment to update |
 | `body` | string | Yes | Updated comment text |
-| `visibility` | json | No | Restrict comment visibility. Object with "type" \("role" or "group"\) and "value" \(role/group name\). |
+| `visibility` | json | No | Restrict comment visibility. Object with "type" \("role" or "group"\) and "value" \(role/group name\). Not allowed on a child comment, which inherits visibility from its parent. |
 
 #### Output
 
@@ -1327,7 +1336,7 @@ List Jira projects visible to the user, with optional name/key filtering and pag
 
 ### Jira Get Project
 
-Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions.
+Get the details of a single Jira project by its ID or key, including its type, lead, and issue types.
 
 <ReferenceDetails>
 
@@ -1448,6 +1457,776 @@ Get all system and custom fields defined in the Jira instance. Useful for discov
 |   ↳ `schemaType` | string | Field value type \(e.g., string, number, array, user\) |
 |   ↳ `customType` | string | Custom field type identifier \(only for custom fields\) |
 | `total` | number | Number of fields returned |
+
+</ReferenceDetails>
+
+### Jira Get Changelog
+
+Get the change history of a Jira issue, oldest first: who changed which field, when, and the old and new values
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `issueKey` | string | Yes | Jira issue key or ID \(e.g., PROJ-123\) |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 100\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `issueKey` | string | Issue key or ID |
+| `changes` | array | Changes to the issue, oldest first |
+|   ↳ `id` | string | Change ID |
+|   ↳ `author` | object | User who made the change |
+|     ↳ `accountId` | string | Atlassian account ID of the user |
+|     ↳ `displayName` | string | Display name of the user |
+|     ↳ `active` | boolean | Whether the user account is active |
+|     ↳ `emailAddress` | string | Email address of the user |
+|     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|     ↳ `timeZone` | string | User timezone |
+|   ↳ `created` | string | ISO 8601 timestamp of the change |
+|   ↳ `items` | array | Fields changed |
+|     ↳ `field` | string | Name of the changed field \(e.g., status\) |
+|     ↳ `fieldId` | string | ID of the changed field |
+|     ↳ `fieldType` | string | Type of the changed field |
+|     ↳ `from` | string | Original value \(an ID for fields such as status\) |
+|     ↳ `fromText` | string | Original value as text |
+|     ↳ `to` | string | New value \(an ID for fields such as status\) |
+|     ↳ `toText` | string | New value as text |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Get Remote Links
+
+List the web links (remote issue links) on a Jira issue, such as linked pages, pull requests, or support tickets
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `issueKey` | string | Yes | Jira issue key or ID \(e.g., PROJ-123\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `issueKey` | string | Issue key or ID |
+| `remoteLinks` | array | Remote links on the issue |
+|   ↳ `id` | string | Remote link ID |
+|   ↳ `globalId` | string | ID of the item on the remote system |
+|   ↳ `relationship` | string | Relationship between the issue and the linked item |
+|   ↳ `url` | string | URL of the linked item |
+|   ↳ `title` | string | Title of the linked item |
+|   ↳ `summary` | string | Summary of the linked item |
+|   ↳ `resolved` | boolean | Whether the linked item is resolved |
+|   ↳ `applicationName` | string | Name of the remote application |
+|   ↳ `applicationType` | string | Type of the remote application |
+|   ↳ `self` | string | REST API URL of the remote link |
+| `total` | number | Number of remote links returned |
+
+</ReferenceDetails>
+
+### Jira Add Remote Link
+
+Add a web link to a Jira issue. With a global ID that already exists on the issue, that link is updated instead
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `issueKey` | string | Yes | Jira issue key or ID \(e.g., PROJ-123\) |
+| `url` | string | Yes | URL of the linked item |
+| `title` | string | Yes | Title of the linked item |
+| `summary` | string | No | Summary of the linked item |
+| `relationship` | string | No | Relationship between the issue and the linked item \(e.g., "causes"\) |
+| `globalId` | string | No | Identifier of the item on the remote system. If the issue already has a link with this ID, it is updated, and its fields left out of this call are cleared |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `success` | boolean | Operation success status |
+| `issueKey` | string | Issue key or ID |
+| `remoteLinkId` | string | ID of the created or updated remote link |
+| `self` | string | REST API URL of the remote link |
+
+</ReferenceDetails>
+
+### Jira Delete Remote Link
+
+Delete a web link (remote issue link) from a Jira issue
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `issueKey` | string | Yes | Jira issue key or ID \(e.g., PROJ-123\) |
+| `remoteLinkId` | string | Yes | ID of the remote link, from Get Remote Links |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `success` | boolean | Operation success status |
+| `issueKey` | string | Issue key or ID |
+| `remoteLinkId` | string | Deleted remote link ID |
+
+</ReferenceDetails>
+
+### Jira Bulk Create Issues
+
+Create up to 50 issues in a Jira project with one call. Valid issues are created even when others are refused; the refused ones are listed in errors
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | Yes | ID or key of the project to create the issues in |
+| `issues` | array | Yes | Issues to create \(max: 50\). Each needs summary, and can set issueType \(name, default: Task\), description \(text or ADF\), assignee and reporter \(account IDs\), priority \(ID or name\), parent \(issue key\), duedate \(YYYY-MM-DD\), environment, labels, components and fixVersions \(arrays of names\), and customFields \(object of field IDs to Jira values\). Any other key is refused |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `issues` | array | Created issues |
+|   ↳ `id` | string | Issue ID |
+|   ↳ `key` | string | Issue key \(e.g., PROJ-123\) |
+|   ↳ `self` | string | REST API URL for the issue |
+|   ↳ `url` | string | URL of the issue in Jira |
+| `errors` | array | Issues Jira refused to create |
+|   ↳ `index` | number | Position of the issue in the input, from 0 |
+|   ↳ `status` | number | HTTP status of the refusal |
+|   ↳ `message` | string | Why the issue was refused |
+| `createdCount` | number | Number of issues created |
+| `failedCount` | number | Number of issues refused |
+
+</ReferenceDetails>
+
+### Jira List Versions
+
+List the versions (releases) of a Jira project with their release status and issue counts
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | Yes | Project ID or key \(case sensitive\) |
+| `query` | string | No | Only versions whose name or description matches this text \(case insensitive\) |
+| `status` | string | No | Comma-separated version statuses to include: released, unreleased, archived |
+| `orderBy` | string | No | Field to sort by: description, name, releaseDate, sequence, or startDate. Prefix with "-" for descending order |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `versions` | array | Versions in the project |
+|   ↳ `id` | string | Version ID |
+|   ↳ `name` | string | Version name |
+|   ↳ `description` | string | Version description |
+|   ↳ `projectId` | number | ID of the project the version belongs to |
+|   ↳ `archived` | boolean | Whether the version is archived |
+|   ↳ `released` | boolean | Whether the version is released |
+|   ↳ `overdue` | boolean | Whether the version is overdue |
+|   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
+|   ↳ `releaseDate` | string | Release date \(YYYY-MM-DD\) |
+|   ↳ `issueCounts` | object | Number of issues fixed in this version, by status category |
+|     ↳ `toDo` | number | Issues to do |
+|     ↳ `inProgress` | number | Issues in progress |
+|     ↳ `done` | number | Issues done |
+|     ↳ `unmapped` | number | Issues whose status has no mapped category |
+|   ↳ `self` | string | REST API URL of the version |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Get Version
+
+Get a Jira project version (release) with its dates, release status, and issue counts by status category
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `versionId` | string | Yes | Version ID, from List Versions |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `version` | object | The version |
+|   ↳ `id` | string | Version ID |
+|   ↳ `name` | string | Version name |
+|   ↳ `description` | string | Version description |
+|   ↳ `projectId` | number | ID of the project the version belongs to |
+|   ↳ `archived` | boolean | Whether the version is archived |
+|   ↳ `released` | boolean | Whether the version is released |
+|   ↳ `overdue` | boolean | Whether the version is overdue |
+|   ↳ `startDate` | string | Start date \(YYYY-MM-DD\) |
+|   ↳ `releaseDate` | string | Release date \(YYYY-MM-DD\) |
+|   ↳ `issueCounts` | object | Number of issues fixed in this version, by status category |
+|     ↳ `toDo` | number | Issues to do |
+|     ↳ `inProgress` | number | Issues in progress |
+|     ↳ `done` | number | Issues done |
+|     ↳ `unmapped` | number | Issues whose status has no mapped category |
+|   ↳ `self` | string | REST API URL of the version |
+
+</ReferenceDetails>
+
+### Jira List Components
+
+List the components of a Jira project with their leads and issue counts
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | Yes | Project ID or key \(case sensitive\) |
+| `query` | string | No | Only components whose name or description matches this text \(case insensitive\) |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `components` | array | Components in the project |
+|   ↳ `id` | string | Component ID |
+|   ↳ `name` | string | Component name |
+|   ↳ `description` | string | Component description |
+|   ↳ `issueCount` | number | Number of issues in the component |
+|   ↳ `assigneeType` | string | Default assignee for new issues: PROJECT_DEFAULT, COMPONENT_LEAD, PROJECT_LEAD, or UNASSIGNED |
+|   ↳ `lead` | object | Component lead |
+|     ↳ `accountId` | string | Atlassian account ID of the user |
+|     ↳ `displayName` | string | Display name of the user |
+|     ↳ `active` | boolean | Whether the user account is active |
+|     ↳ `emailAddress` | string | Email address of the user |
+|     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|     ↳ `timeZone` | string | User timezone |
+|   ↳ `self` | string | REST API URL of the issue count for the component |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira List Link Types
+
+List the issue link types on the Jira site (e.g., Blocks, Duplicate) with their inward and outward descriptions
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `linkTypes` | array | Issue link types. Use a name with Create Issue Link |
+|   ↳ `id` | string | Link type ID |
+|   ↳ `name` | string | Link type name \(e.g., Blocks\) |
+|   ↳ `inward` | string | Inward description \(e.g., is blocked by\) |
+|   ↳ `outward` | string | Outward description \(e.g., blocks\) |
+|   ↳ `self` | string | REST API URL of the link type |
+| `total` | number | Number of link types returned |
+
+</ReferenceDetails>
+
+### Jira Get Project Statuses
+
+List the valid statuses of a Jira project, grouped by issue type
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | Yes | Project ID or key \(case sensitive\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `issueTypes` | array | Issue types in the project with their valid statuses |
+|   ↳ `id` | string | Issue type ID |
+|   ↳ `name` | string | Issue type name |
+|   ↳ `subtask` | boolean | Whether this is a subtask type |
+|   ↳ `statuses` | array | Valid statuses for the issue type |
+|     ↳ `id` | string | Status ID |
+|     ↳ `name` | string | Status name |
+|     ↳ `description` | string | Status description |
+|     ↳ `categoryKey` | string | Status category key \(e.g., new, indeterminate, done\) |
+|     ↳ `categoryName` | string | Status category name |
+
+</ReferenceDetails>
+
+### Jira Get Create Fields
+
+List the fields available when creating an issue of a given type in a Jira project, including which are required and their allowed values
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | Yes | Project ID or key |
+| `issueTypeId` | string | Yes | Issue type ID, from Get Project or List Issue Types |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 50, max: 200\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `fields` | array | Fields on the create screen |
+|   ↳ `fieldId` | string | Field ID \(e.g., summary, customfield_10001\) |
+|   ↳ `key` | string | Field key |
+|   ↳ `name` | string | Field name |
+|   ↳ `required` | boolean | Whether the field is required |
+|   ↳ `hasDefaultValue` | boolean | Whether the field has a default value |
+|   ↳ `defaultValue` | json | Default value of the field |
+|   ↳ `operations` | array | Operations the field supports \(e.g., set, add\) |
+|   ↳ `schemaType` | string | Field value type \(e.g., string, array, user\) |
+|   ↳ `itemType` | string | Type of each item when the value type is array |
+|   ↳ `customType` | string | Custom field type identifier |
+|   ↳ `allowedValues` | json | Allowed values, when the field has a fixed list |
+| `total` | number | Total number of fields |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+
+</ReferenceDetails>
+
+### Jira Count Issues
+
+Get an estimated count of the Jira issues that match a JQL query. Very recent updates may not be counted yet
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `jql` | string | Yes | JQL query to count. It must be bounded by a search restriction \(e.g., "project = PROJ AND status = Open"\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `count` | number | Estimated number of matching issues |
+
+</ReferenceDetails>
+
+### Jira Get Comment
+
+Get a single comment from a Jira issue
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `issueKey` | string | Yes | Jira issue key or ID \(e.g., PROJ-123\) |
+| `commentId` | string | Yes | Comment ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `comment` | object | Jira comment object |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `body` | string | Comment body text \(extracted from ADF\) |
+|   ↳ `author` | object | Comment author |
+|     ↳ `accountId` | string | Atlassian account ID of the user |
+|     ↳ `displayName` | string | Display name of the user |
+|     ↳ `active` | boolean | Whether the user account is active |
+|     ↳ `emailAddress` | string | Email address of the user |
+|     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|     ↳ `timeZone` | string | User timezone |
+|   ↳ `authorName` | string | Comment author display name |
+|   ↳ `updateAuthor` | object | User who last updated the comment |
+|     ↳ `accountId` | string | Atlassian account ID of the user |
+|     ↳ `displayName` | string | Display name of the user |
+|     ↳ `active` | boolean | Whether the user account is active |
+|     ↳ `emailAddress` | string | Email address of the user |
+|     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|     ↳ `timeZone` | string | User timezone |
+|   ↳ `created` | string | ISO 8601 timestamp when the comment was created |
+|   ↳ `updated` | string | ISO 8601 timestamp when the comment was last updated |
+|   ↳ `visibility` | object | Comment visibility restriction |
+|     ↳ `type` | string | Restriction type \(e.g., role, group\) |
+|     ↳ `value` | string | Restriction value \(e.g., Administrators\) |
+| `issueKey` | string | Issue key or ID |
+
+</ReferenceDetails>
+
+### Jira List Labels
+
+List the labels in use on the Jira site
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `query` | string | No | Only labels that start with this text \(case insensitive\) |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 1000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `labels` | array | Label names |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Find Assignable Users
+
+Find users who can be assigned to a Jira issue, or to new issues in a project
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `query` | string | Yes | Text matched against the start of user attributes such as display name and email address |
+| `issueKey` | string | No | Issue key or ID to find assignees for \(e.g., PROJ-123\). Takes precedence over projectId |
+| `projectId` | string | No | Project ID or key \(case sensitive\) to find assignees for new issues. Required when issueKey is not set |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of users to check \(default: 50\). Fewer may be returned even when more are available |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `users` | array | Users who can be assigned |
+|   ↳ `accountId` | string | Atlassian account ID of the user |
+|   ↳ `displayName` | string | Display name of the user |
+|   ↳ `active` | boolean | Whether the user account is active |
+|   ↳ `emailAddress` | string | Email address of the user |
+|   ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|   ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|   ↳ `timeZone` | string | User timezone |
+| `total` | number | Number of users returned |
+
+</ReferenceDetails>
+
+### Jira Get Current User
+
+Get the Jira user the connected account belongs to
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `user` | object | Jira user object |
+|   ↳ `accountId` | string | Atlassian account ID of the user |
+|   ↳ `displayName` | string | Display name of the user |
+|   ↳ `active` | boolean | Whether the user account is active |
+|   ↳ `emailAddress` | string | Email address of the user |
+|   ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|   ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|   ↳ `timeZone` | string | User timezone |
+
+</ReferenceDetails>
+
+### Jira List Filters
+
+List saved Jira filters visible to the connected account, with the JQL of each
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `query` | string | No | Only filters whose name matches this text |
+| `accountId` | string | No | Only filters owned by this user account ID |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of items to return per page \(default: 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `filters` | array | Saved filters. Use the jql of one with Search Issues |
+|   ↳ `id` | string | Filter ID |
+|   ↳ `name` | string | Filter name |
+|   ↳ `description` | string | Filter description |
+|   ↳ `jql` | string | JQL query of the filter |
+|   ↳ `owner` | object | Filter owner |
+|     ↳ `accountId` | string | Atlassian account ID of the user |
+|     ↳ `displayName` | string | Display name of the user |
+|     ↳ `active` | boolean | Whether the user account is active |
+|     ↳ `emailAddress` | string | Email address of the user |
+|     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
+|     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
+|     ↳ `timeZone` | string | User timezone |
+|   ↳ `favourite` | boolean | Whether the connected account marked the filter as a favorite |
+|   ↳ `viewUrl` | string | URL to view the filter in Jira |
+|   ↳ `self` | string | REST API URL of the filter |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Update Sprint
+
+Update, start, or complete a Jira Software sprint. Fields left out keep their value
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `sprintId` | number | Yes | Sprint ID |
+| `name` | string | No | New sprint name |
+| `goal` | string | No | New sprint goal |
+| `state` | string | No | "active" starts a future sprint that has a start and end date; "closed" completes an active sprint |
+| `startDate` | string | No | New start as an ISO 8601 timestamp with timezone. Ignored for closed sprints |
+| `endDate` | string | No | New end as an ISO 8601 timestamp with timezone. Ignored for closed sprints |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `success` | boolean | Operation success status |
+| `sprint` | object | Updated sprint |
+|   ↳ `id` | number | Sprint ID |
+|   ↳ `self` | string | REST API URL of the sprint |
+|   ↳ `state` | string | Sprint state: future, active, or closed |
+|   ↳ `name` | string | Sprint name |
+|   ↳ `originBoardId` | number | ID of the board the sprint was created on |
+|   ↳ `goal` | string | Sprint goal |
+|   ↳ `startDate` | string | Start timestamp |
+|   ↳ `endDate` | string | End timestamp |
+|   ↳ `completeDate` | string | Timestamp when the sprint was completed |
+
+</ReferenceDetails>
+
+### Jira Move Issues to Sprint
+
+Move up to 50 Jira issues into an open or active sprint
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `sprintId` | number | Yes | Sprint ID |
+| `issueKeys` | array | Yes | Issue keys or IDs to move \(max: 50\) |
+| `rankBeforeIssue` | string | No | Rank the moved issues before this issue key or ID |
+| `rankAfterIssue` | string | No | Rank the moved issues after this issue key or ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `success` | boolean | Operation success status |
+| `sprintId` | number | Sprint the issues were moved to |
+| `issueKeys` | array | Moved issues |
+
+</ReferenceDetails>
+
+### Jira List Boards
+
+List Jira Software boards, optionally filtered by project, type, or name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `projectId` | string | No | Only boards whose filter references this project ID or key |
+| `type` | string | No | Only boards of this type: scrum, kanban, or simple |
+| `name` | string | No | Only boards whose name fully or partially matches this text |
+| `startAt` | number | No | Index of the first item to return \(default: 0\) |
+| `maxResults` | number | No | Maximum number of boards to return per page \(default: 50\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `boards` | array | Boards the connected account can view |
+|   ↳ `id` | number | Board ID |
+|   ↳ `name` | string | Board name |
+|   ↳ `type` | string | Board type: scrum, kanban, or simple |
+|   ↳ `isPrivate` | boolean | Whether the board is private |
+|   ↳ `location` | object | Project or user the board belongs to |
+|     ↳ `displayName` | string | Location display name |
+|     ↳ `projectId` | number | Project ID |
+|     ↳ `projectKey` | string | Project key |
+|     ↳ `projectName` | string | Project name |
+|     ↳ `userAccountId` | string | Account ID of the user |
+|   ↳ `self` | string | REST API URL of the board |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira List Sprints
+
+List the sprints of a Jira Software board, ordered by state: closed, active, then future
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `boardId` | number | Yes | Board ID |
+| `state` | string | No | Comma-separated sprint states to include: future, active, closed |
+| `startAt` | number | No | Index of the first sprint to return, starting at 0 |
+| `maxResults` | number | No | Maximum number of sprints to return per page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `sprints` | array | Sprints of the board |
+|   ↳ `id` | number | Sprint ID |
+|   ↳ `self` | string | REST API URL of the sprint |
+|   ↳ `state` | string | Sprint state: future, active, or closed |
+|   ↳ `name` | string | Sprint name |
+|   ↳ `originBoardId` | number | ID of the board the sprint was created on |
+|   ↳ `goal` | string | Sprint goal |
+|   ↳ `startDate` | string | Start timestamp |
+|   ↳ `endDate` | string | End timestamp |
+|   ↳ `completeDate` | string | Timestamp when the sprint was completed |
+| `total` | number | Total number of matching items |
+| `startAt` | number | Pagination start index |
+| `maxResults` | number | Maximum results per page |
+| `isLast` | boolean | Whether this is the last page of results |
+
+</ReferenceDetails>
+
+### Jira Get Sprint
+
+Get the name, state, goal, and dates of a Jira Software sprint
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
+| `sprintId` | number | Yes | Sprint ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ts` | string | ISO 8601 timestamp of the operation |
+| `sprint` | object | The sprint |
+|   ↳ `id` | number | Sprint ID |
+|   ↳ `self` | string | REST API URL of the sprint |
+|   ↳ `state` | string | Sprint state: future, active, or closed |
+|   ↳ `name` | string | Sprint name |
+|   ↳ `originBoardId` | number | ID of the board the sprint was created on |
+|   ↳ `goal` | string | Sprint goal |
+|   ↳ `startDate` | string | Start timestamp |
+|   ↳ `endDate` | string | End timestamp |
+|   ↳ `completeDate` | string | Timestamp when the sprint was completed |
 
 </ReferenceDetails>
 

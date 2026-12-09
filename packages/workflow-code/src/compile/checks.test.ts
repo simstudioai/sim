@@ -896,15 +896,6 @@ describe('typed references in JSON fields', () => {
     expect(findings(result, 'W_OUTPUT_PATH_UNDECLARED')).toHaveLength(1)
     expect(findings(result, 'W_JSON_REF_UNTYPED')).toEqual([])
   })
-
-  it('tells an untyped reference to stay bare unless it holds text', () => {
-    const result = run(
-      `${START}\nconst a = api('A', { url: 'https://x', body: { items: start.input.list } })`
-    )
-    expect(findings(result, 'W_JSON_REF_UNTYPED')[0]?.hint).toBe(
-      'Text: write t`${start.input.list}` to keep it text. An array, object, number or boolean: leave it bare, and make its source say so to drop this warning (a Function returning Number(…) or a literal, an agent responseFormat field).'
-    )
-  })
 })
 
 describe('slider ranges', () => {
@@ -1154,6 +1145,49 @@ describe('hints that name the fix', () => {
     )
   })
 
+  it.each([
+    ['a literal', "const URL = 'https://x'"],
+    ['an SDK value call', "const URL = ref('start.url')"],
+    ['a destructuring', "const { URL } = { URL: 'https://x' }"],
+  ])('tells a use of a top-level const holding %s to write the value there', (_, declaration) => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: source("const a = api('A', { url: URL })")
+          .replace('import { agent', 'import { ref, agent')
+          .replace('\n\nexport default', `\n\n${declaration}\n\nexport default`),
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
+      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+    )
+    expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
+      'URL is a const that holds a value, which a workflow file cannot name: write the value here.'
+    )
+  })
+
+  it('does not call a use of a top-level let a const', () => {
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: source("const a = api('A', { url: URL })").replace(
+          '\n\nexport default',
+          "\n\nlet URL = 'https://x'\n\nexport default"
+        ),
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    expect(findings(result, 'E_UNSUPPORTED_SYNTAX')[0]?.hint).toBe(
+      "Constants and variables aren't supported in a workflow file, at the top level or in the workflow body; write the value where it's used."
+    )
+    expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint ?? '').not.toContain('is a const')
+  })
+
   it('tells a reference to a non-block const named like an SDK export to inline its value', () => {
     const result = run(["const table = 'users'", "const a = api('A', { url: table })"].join('\n'))
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
@@ -1184,6 +1218,41 @@ describe('hints that name the fix', () => {
       sdkMajor: 1,
     })
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
+  })
+
+  it('decides an opaque required per model from requiredForModel', () => {
+    const agentBlock = TEST_CATALOG.blocks.agent as CatalogBlock
+    const perModel: BlockCatalog = {
+      ...TEST_CATALOG,
+      blocks: {
+        ...TEST_CATALOG.blocks,
+        agent: {
+          ...agentBlock,
+          subBlocks: [
+            ...agentBlock.subBlocks,
+            {
+              id: 'apiKey',
+              type: 'short-input',
+              valueKind: 'string',
+              storage: 'native',
+              condition: { opaque: true },
+              visibleForModel: { 'gpt-5': true, 'claude-sonnet-4-5': true },
+              required: { opaque: true },
+              requiredForModel: { 'gpt-5': true, 'claude-sonnet-4-5': false },
+            },
+          ],
+        },
+      },
+    }
+    const missingKey = (model: string) =>
+      findings(
+        run(`const a = agent('A', { model: '${model}' })`, undefined, perModel),
+        'W_REQUIRED_MISSING'
+      )
+        .map((d) => d.param)
+        .filter((param) => param === 'apiKey')
+    expect(missingKey('gpt-5')).toEqual(['apiKey'])
+    expect(missingKey('claude-sonnet-4-5')).toEqual([])
   })
 
   it("reports a required param written as '' as missing, as the runtime does", () => {

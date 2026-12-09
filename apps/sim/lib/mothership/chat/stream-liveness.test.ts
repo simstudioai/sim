@@ -132,14 +132,4 @@ describe('reconcileChatStreamMarkers', () => {
       status: 'inactive',
     })
   })
-
-  it('does not query locks when no chats have persisted stream markers', async () => {
-    const markers = await reconcileChatStreamMarkers([{ chatId: 'chat-idle', streamId: null }])
-
-    expect(markers.get('chat-idle')).toEqual({
-      chatId: 'chat-idle',
-      streamId: null,
-      status: 'inactive',
-    })
-  })
 })

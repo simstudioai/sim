@@ -51,19 +51,6 @@ describe('connector-type catalog', () => {
     ).toEqual([])
   })
 
-  it('publishes the multi and canonical-pair config properties a caller cannot infer', async () => {
-    const { entries } = await listCatalogConnectorTypes.execute({
-      principal: session,
-      input: { workspaceId: WORKSPACE_ID, ...fullPage },
-    })
-
-    const fields = entries.flatMap((entry) => ('configFields' in entry ? entry.configFields : []))
-    expect(fields.length).toBeGreaterThan(0)
-    expect(fields.some((field) => field.multi === true)).toBe(true)
-    expect(fields.some((field) => typeof field.canonicalParamId === 'string')).toBe(true)
-    expect(fields.every((field) => !Object.hasOwn(field, 'icon'))).toBe(true)
-  })
-
   it('answers not found for a workspace the caller cannot reach', async () => {
     mocks.loadWorkspace.mockResolvedValue(null)
 

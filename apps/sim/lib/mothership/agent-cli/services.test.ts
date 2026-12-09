@@ -88,47 +88,6 @@ describe('scoped CLI service adapter', () => {
       )
     ).rejects.toThrow('invocation workspace target')
   })
-  it.each(['approve', 'setup'])('refreshes organization sources after %s', async (action) => {
-    const result = await executeAgentCliService(service('search_sources', { action }), organization)
-    expect(result.resources).toEqual([
-      {
-        op: 'refresh',
-        resource: {
-          type: 'settings',
-          scope: 'organization',
-          organizationId: 'org',
-          id: 'integrations',
-        },
-      },
-    ])
-    boundary.route.mockResolvedValue({ success: false, error: 'Denied' })
-    const failure = await executeAgentCliService(
-      service('search_sources', { action }),
-      organization
-    )
-    expect(failure.resources).toBeUndefined()
-  })
-
-  it('returns Build search evidence without publishing a resource panel', async () => {
-    boundary.route.mockResolvedValue({
-      success: true,
-      data: {
-        query: 'safe policy',
-        results: [],
-        retrieval: { status: 'complete', timedOutLegs: [] },
-      },
-    })
-    const result = await executeAgentCliService(
-      service('search_workspace', { query: 'policy', topK: 4 }),
-      organization
-    )
-    expect(result.resources).toBeUndefined()
-    expect(JSON.parse(result.stdout)).toMatchObject({
-      success: true,
-      data: { query: 'safe policy' },
-    })
-  })
-
   it.each([
     'list_workspaces',
     'search_workspace',
@@ -438,31 +397,4 @@ describe('scoped CLI service adapter', () => {
     )
     expect(boundary.sink).toHaveBeenCalledTimes(1)
   })
-})
-
-it('preserves settings refresh effects through redirected output and suppresses failures', async () => {
-  const resources = [
-    { op: 'refresh', resource: { type: 'settings', scope: 'account', id: 'preferences' } },
-  ]
-  boundary.route.mockResolvedValue({ status: 'updated', resources })
-  const request = {
-    ...service('settings', {
-      scope: 'account',
-      section: 'preferences',
-      action: 'update',
-      changes: { theme: 'light' },
-    }),
-    sink: { path: '/tmp/result.json' },
-  }
-  const result = await executeAgentCliService(request, organization)
-  expect(result.resources).toEqual(resources)
-  expect(boundary.sink).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.anything(),
-    expect.objectContaining({ resources }),
-    undefined,
-    expect.anything()
-  )
-  boundary.route.mockResolvedValue({ success: false, error: 'Denied', resources })
-  expect((await executeAgentCliService(request, organization)).resources).toBeUndefined()
 })

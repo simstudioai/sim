@@ -1,6 +1,6 @@
 import type { LinearListUsersParams, LinearListUsersResponse } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, USER_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { containsText, linearAuthorizationHeader } from '@/tools/linear/utils'
+import { containsText, linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUsersResponse> = {
@@ -26,7 +26,7 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of users to return (default: 50)',
+      description: 'Number of users to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -88,8 +88,7 @@ export const linearListUsersTool: ToolConfig<LinearListUsersParams, LinearListUs
                 ],
               }
             : undefined,
-          first: params.first ? Number(params.first) : 50,
-          after: params.after?.trim() || undefined,
+          ...linearPage(params),
         },
       }
     },

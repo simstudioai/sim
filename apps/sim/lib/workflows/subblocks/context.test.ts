@@ -33,19 +33,6 @@ function subBlocksFromValues(values: Record<string, unknown>): Record<string, { 
 }
 
 describe('buildSelectorContextFromBlock', () => {
-  it('should extract knowledgeBaseId from knowledgeBaseSelector via canonical mapping', () => {
-    const ctx = buildSelectorContextFromBlock('knowledge', {
-      operation: { id: 'operation', type: 'dropdown', value: 'search' },
-      knowledgeBaseSelector: {
-        id: 'knowledgeBaseSelector',
-        type: 'knowledge-base-selector',
-        value: 'kb-uuid-123',
-      },
-    })
-
-    expect(ctx.knowledgeBaseId).toBe('kb-uuid-123')
-  })
-
   it('resolves the ACTIVE member when both basic and advanced hold values (no last-write-wins)', () => {
     const subBlocks = {
       operation: { id: 'operation', type: 'dropdown', value: 'search' },

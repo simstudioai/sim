@@ -7,11 +7,13 @@ import { generateShortId } from '@sim/utils/id'
 import { and, count, eq, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import {
+  byokKeyLimitMessage,
   byokProviderIdSchema,
   byokWorkspaceParamsSchema,
   deleteByokKeyContract,
+  isByokEndpointProvider,
   listByokKeysContract,
-  MAX_BYOK_KEYS_PER_PROVIDER,
+  maxByokKeysForProvider,
   upsertByokKeyContract,
 } from '@/lib/api/contracts/byok-keys'
 import { parseRequest } from '@/lib/api/server'
@@ -25,8 +27,15 @@ import {
   deleteWorkspaceByokKey,
   listWorkspaceByokKeys,
 } from '@/lib/api-key/application/workspace-byok-keys'
+import { maskByokApiKey } from '@/lib/api-key/byok-display'
+import {
+  assertByokEndpointAllowed,
+  keepStoredKeyForUpdate,
+  maskStoredOrSubmittedKey,
+} from '@/lib/api-key/byok-endpoint'
 import { workspaceByokErrorPolicy } from '@/lib/api-key/byok-error-policy'
 import { getSession } from '@/lib/auth'
+import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -41,16 +50,6 @@ const logger = createLogger('WorkspaceBYOKKeysAPI')
  * server-side `lock_timeout`. Transaction-scoped via `set_config(..., true)`.
  */
 const WORKSPACE_BYOK_LOCK_TIMEOUT_MS = 5_000
-
-function maskApiKey(key: string): string {
-  if (key.length <= 8) {
-    return '•'.repeat(8)
-  }
-  if (key.length <= 12) {
-    return `${key.slice(0, 4)}...${key.slice(-4)}`
-  }
-  return `${key.slice(0, 6)}...${key.slice(-4)}`
-}
 
 export const GET = defineInternalJsonRoute({
   contract: listByokKeysContract,
@@ -94,10 +93,17 @@ export const POST = withRouteHandler(
       const parsed = await parseRequest(upsertByokKeyContract, request, context)
       if (!parsed.success) return parsed.response
       const { providerId, apiKey, keyId, name } = parsed.data.body
+      const baseUrl = isByokEndpointProvider(providerId) ? (parsed.data.body.baseUrl ?? null) : null
+      if (baseUrl) await assertByokEndpointAllowed(baseUrl)
 
       if (keyId) {
         const [existingKey] = await db
-          .select({ id: workspaceBYOKKeys.id, name: workspaceBYOKKeys.name })
+          .select({
+            id: workspaceBYOKKeys.id,
+            name: workspaceBYOKKeys.name,
+            encryptedApiKey: workspaceBYOKKeys.encryptedApiKey,
+            baseUrl: workspaceBYOKKeys.baseUrl,
+          })
           .from(workspaceBYOKKeys)
           .where(
             and(
@@ -112,14 +118,22 @@ export const POST = withRouteHandler(
           return NextResponse.json({ error: 'BYOK key not found' }, { status: 404 })
         }
 
-        const { encrypted } = await encryptSecret(apiKey)
+        const encryptedApiKey =
+          apiKey === undefined
+            ? await keepStoredKeyForUpdate({
+                storedEncryptedApiKey: existingKey.encryptedApiKey,
+                storedBaseUrl: existingKey.baseUrl,
+                nextBaseUrl: baseUrl,
+              })
+            : (await encryptSecret(apiKey)).encrypted
         const updatedName = name === undefined ? existingKey.name : name || null
         const updatedAt = new Date()
 
         await db
           .update(workspaceBYOKKeys)
           .set({
-            encryptedApiKey: encrypted,
+            encryptedApiKey,
+            baseUrl,
             name: updatedName,
             updatedAt,
           })
@@ -147,7 +161,8 @@ export const POST = withRouteHandler(
             id: existingKey.id,
             providerId,
             name: updatedName,
-            maskedKey: maskApiKey(apiKey),
+            maskedKey: await maskStoredOrSubmittedKey(apiKey, encryptedApiKey),
+            baseUrl,
             updatedAt,
           },
         })
@@ -169,11 +184,11 @@ export const POST = withRouteHandler(
             )
           )
 
-        if (keyCount >= MAX_BYOK_KEYS_PER_PROVIDER) {
+        if (keyCount >= maxByokKeysForProvider(providerId)) {
           return null
         }
 
-        const { encrypted } = await encryptSecret(apiKey)
+        const { encrypted } = await encryptSecret(apiKey ?? '')
 
         const [inserted] = await tx
           .insert(workspaceBYOKKeys)
@@ -182,6 +197,7 @@ export const POST = withRouteHandler(
             workspaceId,
             providerId,
             encryptedApiKey: encrypted,
+            baseUrl,
             name: name || null,
             createdBy: userId,
             createdAt: new Date(),
@@ -200,7 +216,7 @@ export const POST = withRouteHandler(
       if (!newKey) {
         return NextResponse.json(
           {
-            error: `A workspace can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`,
+            error: byokKeyLimitMessage('workspace', providerId),
           },
           { status: 400 }
         )
@@ -236,10 +252,17 @@ export const POST = withRouteHandler(
         success: true,
         key: {
           ...newKey,
-          maskedKey: maskApiKey(apiKey),
+          maskedKey: maskByokApiKey(apiKey ?? ''),
+          baseUrl,
         },
       })
     } catch (error: unknown) {
+      if (error instanceof OrchestrationError && error.code === 'validation') {
+        return NextResponse.json(
+          { error: error.message },
+          { status: statusForOrchestrationError(error.code) }
+        )
+      }
       logger.error('BYOK key POST error', error)
       return NextResponse.json(
         { error: getErrorMessage(error, 'Failed to save BYOK key') },

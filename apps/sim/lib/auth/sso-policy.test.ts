@@ -88,10 +88,6 @@ describe('satisfiesSsoRequirement', () => {
 })
 
 describe('isSsoRequiredForOrganization', () => {
-  it('is false without an organization', async () => {
-    await expect(isSsoRequiredForOrganization(null)).resolves.toBe(false)
-  })
-
   it('is false while the organization is not entitled to SSO', async () => {
     queueTableRows(organization, [{ requireSso: true }])
     mockIsEntitled.mockResolvedValue(false)

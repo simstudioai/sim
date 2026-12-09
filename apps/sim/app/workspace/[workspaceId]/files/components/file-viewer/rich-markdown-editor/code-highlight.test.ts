@@ -31,12 +31,6 @@ describe('changeTouchesCodeBlock (incremental re-tokenization gate)', () => {
     return editor
   }
 
-  it('is true when an edit lands inside a code block (forces a re-tokenize)', () => {
-    const ed = mount('intro\n\n```js\nconst x = 1\n```')
-    const tr = ed.state.tr.insertText('y', codeBlockPos(ed) + 1)
-    expect(changeTouchesCodeBlock(tr, tr.doc)).toBe(true)
-  })
-
   it('is true when the code block language changes via setNodeMarkup', () => {
     const ed = mount('```js\nconst x = 1\n```')
     const pos = codeBlockPos(ed)

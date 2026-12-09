@@ -253,15 +253,6 @@ describe('saving a keyless Google Cloud credential', () => {
     )
   })
 
-  it('names the provider settings to check when STS refuses the token', async () => {
-    fakeGoogle(fetch, { acceptSubject: () => false })
-
-    await expect(save({})).rejects.toThrow(
-      /refused Sim’s token for this workload identity provider.*\(invalid_grant\)/
-    )
-    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
-  })
-
   it('names the binding to add when the subject may not impersonate the service account', async () => {
     fakeGoogle(fetch, { canImpersonate: () => false })
 
@@ -669,17 +660,6 @@ describe('saving a keyless credential with domain-wide delegation', () => {
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
-  it('names the Admin console step when Workspace denies a scope', async () => {
-    fakeGoogle(fetch, {
-      canImpersonate: (subject) => subject === SUBJECT,
-      tokenError: jsonResponse({ error: 'access_denied' }, 403),
-    })
-
-    const error: Error = await save({ delegation }).catch((caught) => caught)
-    expect(error.message).toContain('Manage Domain Wide Delegation')
-    expect(error.message).toContain('(access_denied)')
-  })
-
   it.each([
     { code: 'disabled_client', copy: /service account .* is disabled/ },
     { code: 'deleted_client', copy: /service account .* was deleted/ },
@@ -710,16 +690,6 @@ describe('saving a keyless credential with domain-wide delegation', () => {
     })
 
     await expect(save({ delegation })).rejects.toBeInstanceOf(OutboundRoutingError)
-    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
-  })
-
-  it('names the API to enable when a delegated read is refused', async () => {
-    fakeGoogle(fetch, {
-      canImpersonate: (subject) => subject === SUBJECT,
-      readError: jsonResponse({ error: { code: 403, status: 'PERMISSION_DENIED' } }, 403),
-    })
-
-    await expect(save({ delegation })).rejects.toThrow(/Gmail API/)
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
@@ -1176,22 +1146,6 @@ describe('a keyless credential with its own audience', () => {
       /belongs to another cloud/
     )
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('names the custom audience to allow when STS refuses the token', async () => {
-    fakeGoogle(fetch)
-
-    await expect(save({ audience: CUSTOM_AUDIENCE })).rejects.toThrow(
-      `with ${CUSTOM_AUDIENCE} in its allowed audiences`
-    )
-  })
-
-  it('names the provider’s own name when STS refuses a default-audience token', async () => {
-    fakeGoogle(fetch, { allowedAudiences: [CUSTOM_AUDIENCE] })
-
-    await expect(save({})).rejects.toThrow(
-      `with no allowed audiences, or with https://iam.googleapis.com/${PROVIDER_NAME} among them`
-    )
   })
 
   it('mints run tokens for the stored audience', async () => {

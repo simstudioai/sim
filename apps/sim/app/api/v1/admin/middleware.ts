@@ -2,10 +2,12 @@ import type { AdminCredentialAccess } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import type { NextRequest, NextResponse } from 'next/server'
 import { setAdminRequestPrincipal } from '@/lib/admin/credentials/request-principal'
+import { adminApiRateLimit } from '@/lib/api/server/admin'
 import { authenticateAdminRequest } from '@/app/api/v1/admin/auth'
 import {
   adminForbiddenResponse,
   adminNotConfiguredResponse,
+  adminRateLimitedResponse,
   adminUnauthorizedResponse,
 } from '@/app/api/v1/admin/responses'
 
@@ -33,6 +35,9 @@ async function refuseAdminRequest(
   if (requiredAccess === 'write' && principal.access !== 'write') {
     return adminForbiddenResponse('Full Admin access required')
   }
+
+  const limited = await adminApiRateLimit.enforce(request, principal)
+  if (limited) return adminRateLimitedResponse(limited)
 
   if (principal.credential.kind === 'service') {
     logger.info('Admin service credential request', {

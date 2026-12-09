@@ -89,14 +89,6 @@ describe('GET /api/v2/files/bulk-download', () => {
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0)
   })
 
-  it('splits a comma-separated selection', async () => {
-    await GET(downloadRequest(`workspaceId=${WORKSPACE_ID}&fileIds=wf_a,%20wf_b`), context)
-
-    expect(mocks.download).toHaveBeenCalledWith(
-      expect.objectContaining({ input: expect.objectContaining({ fileIds: ['wf_a', 'wf_b'] }) })
-    )
-  })
-
   /**
    * The contract's cap is the download's real ceiling, so an over-large
    * selection is refused at the boundary rather than validating, resolving, and

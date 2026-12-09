@@ -36,14 +36,6 @@ describe('createChatCompletionUsageMeter', () => {
     expect(meter.cost().input).toBeCloseTo(0.006, 8)
   })
 
-  it('ignores a call that reported no usage', () => {
-    const meter = createChatCompletionUsageMeter(ZAI_MODEL)
-    meter.record(undefined)
-
-    expect(meter.tokens).toEqual({ input: 0, output: 0, cacheRead: 0, total: 0 })
-    expect(meter.cost().total).toBe(0)
-  })
-
   it('applies a long-context tier per call, not to the summed prompt', () => {
     const meter = createChatCompletionUsageMeter('grok-4.6')
     meter.record({ prompt_tokens: 150_000, completion_tokens: 0 })

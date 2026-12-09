@@ -6,6 +6,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS } from '@/lib/billing/constants'
 import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { rebaseUsageLimit } from '@/lib/billing/core/plan-switch'
 import { getOrganizationIdForSubscriptionReference } from '@/lib/billing/core/subscription'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -14,7 +15,10 @@ import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
+import { selectSponsorship } from '@/lib/billing/sponsorships/records'
+import { syncSponsoredTeamLimit } from '@/lib/billing/sponsorships/team-limit'
 import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/errors'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
@@ -263,6 +267,12 @@ export async function ensureOrganizationForTeamSubscription(
           })
           throw new Error('Organization already has an active subscription')
         }
+        if (
+          !(await getOrganizationBillingPolicy(tx, membership.organizationId)).policy.changes
+            .attachPersonalPlan
+        ) {
+          throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
+        }
 
         await tx
           .update(subscriptionTable)
@@ -335,6 +345,9 @@ export async function ensureOrganizationForTeamSubscription(
       .limit(1)
     if (existingOrgSub) {
       throw new Error('Organization already has an active subscription')
+    }
+    if (!(await getOrganizationBillingPolicy(tx, orgId)).policy.changes.attachPersonalPlan) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
 
     await tx
@@ -449,6 +462,11 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     if (existingOrganizationSubscription) {
       throw new Error('Organization already has an active subscription')
     }
+    if (
+      !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.attachPersonalPlan
+    ) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
+    }
   } else {
     await acquireUserBillingIdentityLock(tx, userId)
     const [userData] = await tx
@@ -548,18 +566,35 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const planBase = toDecimal(getOrgIncludedUsageDollars(priced)).toString()
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
-        await db
-          .update(organization)
-          .set({
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(organization.id, organizationId),
-              sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+        const sponsorship = await selectSponsorship(db, subscription.id)
+        if (billingPolicy(subscription, sponsorship).sponsorship) {
+          // A sponsored Team's cap is exactly its allowance plus prepaid credit, after its rollover
+          // is settled; headroom a previous paid plan left on the organization is
+          // dropped. The write sets the limit exactly, so it must come from the subscription that
+          // governs the organization now: a late webhook for an ended sponsorship must not
+          // overwrite its replacement's limit.
+          const applied = await syncSponsoredTeamLimit(organizationId, subscription.id)
+          if (!applied) {
+            logger.info('Skipped sponsored limit sync for a subscription that no longer governs', {
+              organizationId,
+              subscriptionId: subscription.id,
+            })
+            return
+          }
+        } else {
+          await db
+            .update(organization)
+            .set({
+              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(organization.id, organizationId),
+                sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+              )
             )
-          )
+        }
 
         logger.info('Synchronized organization plan-plus-prepaid minimum', {
           organizationId,

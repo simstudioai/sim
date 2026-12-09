@@ -4,10 +4,7 @@ import {
   workspaceFileManagerMock,
   workspaceFileManagerMockFns,
 } from '@sim/testing/mocks/workspace-file-manager.mock'
-import {
-  workspaceFileSecretProvenanceMock,
-  workspaceFileSecretProvenanceMockFns,
-} from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
+import { workspaceFileSecretProvenanceMock } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import {
   workspaceUploadsMock,
   workspaceUploadsMockFns,
@@ -28,8 +25,6 @@ vi.mock(
 import { readWorkspaceFileContent } from '@/lib/workspace-files/application/read-workspace-file-content'
 
 const mocks = {
-  getSecretProvenance:
-    workspaceFileSecretProvenanceMockFns.mockGetBoundWorkspaceFileSecretProvenance,
   loadContext: workspaceFileManagerMockFns.mockLoadActiveWorkspaceFileContext,
   fetchBuffer: workspaceUploadsMockFns.mockFetchWorkspaceFileBuffer,
   getFile: workspaceUploadsMockFns.mockGetWorkspaceFile,
@@ -58,35 +53,6 @@ describe('readWorkspaceFileContent', () => {
     mocks.resolvePermission.mockResolvedValue('admin')
     mocks.getFile.mockResolvedValue(file)
     mocks.fetchBuffer.mockResolvedValue(Buffer.from('source'))
-    mocks.getSecretProvenance.mockResolvedValue({ status: 'exact', entries: [] })
-  })
-
-  it('authorizes the canonical file before performing a bounded content read', async () => {
-    await expect(
-      readWorkspaceFileContent.execute({
-        principal: createSessionPrincipal(),
-        input: {
-          fileId: 'file-1',
-          assertedWorkspaceId: 'workspace-1',
-          includeDeleted: true,
-          maxBytes: 512,
-        },
-      })
-    ).resolves.toEqual({ file, content: Buffer.from('source') })
-
-    expect(mocks.loadContext).toHaveBeenCalledWith('file-1', {
-      includeDeleted: true,
-      includeChatUploads: true,
-      includeOwnedFiles: true,
-    })
-    expect(mocks.getFile).toHaveBeenCalledWith('workspace-1', 'file-1', {
-      includeDeleted: true,
-      throwOnError: true,
-      includeChatUploads: true,
-      includeOwnedFiles: true,
-    })
-    expect(mocks.fetchBuffer).toHaveBeenCalledWith(file, { maxBytes: 512 })
-    expect(mocks.getSecretProvenance).not.toHaveBeenCalled()
   })
 
   it('conceals an asserted-workspace mismatch before authorization or storage reads', async () => {

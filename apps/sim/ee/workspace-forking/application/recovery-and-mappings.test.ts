@@ -1,10 +1,9 @@
 import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
+import { resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
-import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
+import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import {
   workspaceAuthorizationMock,
   workspaceAuthorizationMockFns,
@@ -42,14 +41,10 @@ vi.mock('@/ee/workspace-forking/lib/background-work/store', () => ({
   recordBackgroundWork: hoistedMocks.activity,
 }))
 
-import {
-  rollbackWorkspaceFork,
-  updateWorkspaceForkExclusions,
-} from '@/ee/workspace-forking/application/recovery-and-mappings'
+import { rollbackWorkspaceFork } from '@/ee/workspace-forking/application/recovery-and-mappings'
 
 const mocks = {
   ...hoistedMocks,
-  analytics: posthogServerMockFns.mockCaptureServerEvent,
   audit: auditMockFns.mockRecordAudit,
   workspace: permissionsMockFns.mockGetWorkspaceWithOwner,
   authorize: workspaceAuthorizationMockFns.mockAuthorizeWorkspaceOperation,
@@ -79,53 +74,6 @@ beforeEach(() => {
 })
 
 describe('shared fork rollback effects', () => {
-  it.each([
-    { pendingActivations: [], skipped: 0, status: 'completed' },
-    { pendingActivations: [], skipped: 1, status: 'completed_with_warnings' },
-    { pendingActivations: ['workflow-1'], skipped: 0, status: 'completed_with_warnings' },
-  ])(
-    'records activity with $status for $skipped skipped workflows and $pendingActivations pending deployments',
-    async ({ pendingActivations, skipped, status }) => {
-      const result = { ...rollbackResult, pendingActivations, skipped }
-      mocks.rollback.mockResolvedValue(result)
-      queueTableRows(workspace, [{ name: 'Source', actorName: 'Acting user' }])
-
-      await expect(
-        rollbackWorkspaceFork.execute({
-          principal,
-          input: { workspaceId: 'target', otherWorkspaceId: 'source' },
-        })
-      ).resolves.toEqual(result)
-
-      expect(mocks.activity).toHaveBeenCalledWith(db, {
-        workspaceId: 'target',
-        kind: 'fork_rollback',
-        status,
-        message: pendingActivations.length
-          ? 'Undid the last sync from "Source" — 1 deployment(s) still activating'
-          : 'Undid the last sync from "Source"',
-        metadata: {
-          actorName: 'Acting user',
-          otherWorkspaceId: 'source',
-          otherWorkspaceName: 'Source',
-          restored: 2,
-          removed: 1,
-          unarchived: 0,
-          skipped,
-          pendingActivations: pendingActivations.length,
-        },
-      })
-      expect(mocks.audit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          actorId: 'actor-1',
-          resourceId: 'target',
-          resourceName: 'Destination',
-          description: 'Rolled back the last promote into "Destination"',
-        })
-      )
-    }
-  )
-
   it('keeps a committed rollback successful if activity recording fails', async () => {
     mocks.activity.mockRejectedValue(new Error('Activity storage unavailable'))
     await expect(
@@ -153,45 +101,4 @@ describe('shared fork rollback effects', () => {
     expect(mocks.activity).not.toHaveBeenCalled()
     expect(mocks.audit).not.toHaveBeenCalled()
   })
-})
-
-describe('shared fork exclusion effects', () => {
-  it.each([true, false])(
-    'captures changed workflow counts and bounded audit names for excluded=%s',
-    async (forkSyncExcluded) => {
-      const rows = Array.from({ length: 25 }, (_, index) => ({
-        id: `workflow-${index}`,
-        name: `Workflow ${index}`,
-      }))
-      dbChainMockFns.returning.mockResolvedValueOnce(rows)
-
-      const result = await updateWorkspaceForkExclusions.execute({
-        principal,
-        input: { workspaceId: 'target', workflowIds: rows.map((row) => row.id), forkSyncExcluded },
-      })
-
-      expect(result.updated).toBe(25)
-      expect(mocks.audit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: forkSyncExcluded ? 'workflow.fork_sync_excluded' : 'workflow.fork_sync_included',
-          resourceName: 'Destination',
-          metadata: expect.objectContaining({
-            forkSyncExcluded,
-            workflowCount: 25,
-            workflowNames: rows.slice(0, 20).map((row) => row.name),
-          }),
-        })
-      )
-      expect(mocks.analytics).toHaveBeenCalledWith(
-        'actor-1',
-        'fork_excluded_workflows_updated',
-        {
-          workspace_id: 'target',
-          workflow_count: 25,
-          fork_sync_excluded: forkSyncExcluded,
-        },
-        { groups: { workspace: 'target' } }
-      )
-    }
-  )
 })

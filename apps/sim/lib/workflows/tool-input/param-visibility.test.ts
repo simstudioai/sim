@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  isSubBlockRequired,
-  isUserSuppliedToolParam,
-  resolveToolParamRequired,
-} from '@/lib/workflows/tool-input/param-visibility'
+import { resolveToolParamRequired } from '@/lib/workflows/tool-input/param-visibility'
 import type { ParameterVisibility } from '@/tools/types'
-
-describe('isUserSuppliedToolParam', () => {
-  it('is true only for user-only', () => {
-    expect(isUserSuppliedToolParam({ paramVisibility: 'user-only' })).toBe(true)
-    expect(isUserSuppliedToolParam({ paramVisibility: 'user-or-llm' })).toBe(false)
-    expect(isUserSuppliedToolParam({ paramVisibility: 'llm-only' })).toBe(false)
-    expect(isUserSuppliedToolParam({ paramVisibility: 'hidden' })).toBe(false)
-  })
-})
 
 describe('resolveToolParamRequired', () => {
   const visibleAs = (paramVisibility: ParameterVisibility) => new Map([['param', paramVisibility]])
@@ -45,13 +32,5 @@ describe('resolveToolParamRequired', () => {
     expect(resolveToolParamRequired(config, { operation: 'read' }, visibleAs('user-only'))).toBe(
       false
     )
-  })
-})
-
-describe('isSubBlockRequired', () => {
-  it('evaluates the condition form', () => {
-    const required = { field: 'operation', value: ['write', 'read-bulk'] }
-    expect(isSubBlockRequired(required, { operation: 'write' })).toBe(true)
-    expect(isSubBlockRequired(required, { operation: 'search' })).toBe(false)
   })
 })

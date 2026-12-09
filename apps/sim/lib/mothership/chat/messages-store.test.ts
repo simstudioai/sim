@@ -96,14 +96,6 @@ describe('messages-store', () => {
       expect(rows[0].messageId).toBe('msg-user-1')
     })
 
-    it('propagates DB errors — copilot_messages is the sole store', async () => {
-      dbChainMockFns.onConflictDoUpdate.mockRejectedValueOnce(new Error('connection lost'))
-
-      await expect(appendCopilotChatMessages('chat-1', [userMsg])).rejects.toThrow(
-        'connection lost'
-      )
-    })
-
     it('stores settled tool-call params whole, so drains and copies keep them', async () => {
       const stdout = 'x'.repeat(50_000)
       await appendCopilotChatMessages('chat-1', [

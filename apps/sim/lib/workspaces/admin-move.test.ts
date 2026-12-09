@@ -3,7 +3,6 @@ import {
   invitationWorkspaceGrant,
   member,
   organization,
-  outboxEvent,
   project,
   subscription,
   workspace,
@@ -31,7 +30,6 @@ import type { WorkspaceMoveError } from '@/lib/workspaces/admin-move'
 import {
   buildPendingInvitationMergeScopeCondition,
   classifyWorkspaceMoveState,
-  getWorkspaceMoveOperation,
   getWorkspaceMovePreflight,
   invitationMigrationOutboxHandlers,
   moveWorkspaceToOrganization,
@@ -104,16 +102,6 @@ const EMPTY_CREDENTIALS = {
   byokKeyCount: 0,
   truncatedCredentials: 0,
   truncatedEnvironmentVariableKeys: 0,
-}
-
-const POPULATED_CREDENTIALS = {
-  ...EMPTY_CREDENTIALS,
-  items: [
-    { id: 'credential-1', displayName: 'Slack', type: 'oauth', backedBySourceOrgMember: true },
-  ],
-  credentialGroupCount: 1,
-  environmentVariableKeys: ['OPENAI_API_KEY'],
-  byokKeyCount: 2,
 }
 
 vi.mock('@sim/audit', () => auditMock)
@@ -199,30 +187,6 @@ function queueMoveSelects(workspaceRow: Record<string, unknown>) {
     ])
   }
   queueTableRows(workspace, [workspaceRow])
-  queueTableRows(organization, [destination])
-}
-
-/**
- * The reload path reads the completed operation, then the workspace twice — the
- * applied-state check and the summary reload — and the destination once.
- */
-function queueMoveOperationSelects(audit: Record<string, unknown>) {
-  queueTableRows(outboxEvent, [
-    {
-      eventType: 'admin.workspace-move-operation',
-      status: 'completed',
-      payload: {
-        request: {
-          workspaceId: movedWorkspace.id,
-          destinationOrganizationId: destination.id,
-          expectedOwnerId: movedWorkspace.ownerId,
-        },
-        audit,
-      },
-    },
-  ])
-  queueTableRows(workspace, [movedWorkspace])
-  queueTableRows(workspace, [movedWorkspace])
   queueTableRows(organization, [destination])
 }
 
@@ -495,28 +459,6 @@ describe('moveWorkspaceToOrganization retries', () => {
     ).rejects.toMatchObject<Partial<WorkspaceMoveError>>({ code: 'seat-capacity-exceeded' })
 
     expect(changeProjectAndWorkspaceStoragePayersInTx).not.toHaveBeenCalled()
-  })
-
-  it('reports the workspace credentials when a completed operation is reloaded', async () => {
-    collectWorkspaceCredentialSummary.mockResolvedValueOnce(POPULATED_CREDENTIALS)
-    queueMoveOperationSelects({
-      actor: { id: null, name: 'Admin Panel', email: 'admin@sim.ai' },
-      previousBillingOwnerId: personalWorkspace.billedAccountUserId,
-      newBillingOwnerId: destination.ownerId,
-      organizationAssignedAt: '2026-08-20T00:00:00.000Z',
-      sourceOrganizationId: 'org-source',
-    })
-
-    const view = await getWorkspaceMoveOperation(
-      movedWorkspace.id,
-      destination.id,
-      movedWorkspace.ownerId,
-      'operation-1'
-    )
-
-    /** Resolved against the recorded source, so `backedBySourceOrgMember` means something. */
-    expect(collectWorkspaceCredentialSummary).toHaveBeenCalledWith(movedWorkspace.id, 'org-source')
-    expect(view.credentials).toEqual(POPULATED_CREDENTIALS)
   })
 
   it('re-fences the payer transfer after a SourceOrganizationChangedError retry', async () => {

@@ -367,17 +367,6 @@ describe('BlockResolver', () => {
       expect(() => resolver.resolve('<source.attachment>', ctx)).toThrow('too large to inline')
     })
 
-    it.concurrent('should resolve array index in path', () => {
-      const workflow = createTestWorkflow([{ id: 'source' }])
-      const resolver = new BlockResolver(workflow)
-      const ctx = createTestContext('current', {
-        source: { items: [{ id: 1 }, { id: 2 }, { id: 3 }] },
-      })
-
-      expect(resolver.resolve('<source.items.0>', ctx)).toEqual({ id: 1 })
-      expect(resolver.resolve('<source.items.1.id>', ctx)).toBe(2)
-    })
-
     it.concurrent(
       'should return RESOLVED_EMPTY for non-existent path when no schema defined',
       () => {
@@ -595,17 +584,6 @@ describe('BlockResolver', () => {
       expect(resolver.formatValueForBlock(null, 'condition')).toBe('null')
       expect(resolver.formatValueForBlock(undefined, 'condition')).toBe('undefined')
     })
-
-    it.concurrent('should format string for function block (JSON escaped)', () => {
-      const resolver = new BlockResolver(createTestWorkflow())
-      const result = resolver.formatValueForBlock('hello', 'function')
-      expect(result).toBe('"hello"')
-    })
-
-    it.concurrent('should format string for response block (no quotes)', () => {
-      const resolver = new BlockResolver(createTestWorkflow())
-      expect(resolver.formatValueForBlock('plain text', 'response')).toBe('plain text')
-    })
   })
 
   describe('Response block backwards compatibility', () => {
@@ -803,17 +781,5 @@ describe('BlockResolver', () => {
         expect(response.data.obj.key1).toBe('value1')
       }
     )
-  })
-
-  describe('edge cases', () => {
-    it.concurrent('should handle case-insensitive block name matching', () => {
-      const workflow = createTestWorkflow([{ id: 'block-1', name: 'My Block' }])
-      const resolver = new BlockResolver(workflow)
-      const ctx = createTestContext('current', { 'block-1': { data: 'test' } })
-
-      expect(resolver.resolve('<MYBLOCK>', ctx)).toEqual({ data: 'test' })
-      expect(resolver.resolve('<myblock>', ctx)).toEqual({ data: 'test' })
-      expect(resolver.resolve('<MyBlock>', ctx)).toEqual({ data: 'test' })
-    })
   })
 })

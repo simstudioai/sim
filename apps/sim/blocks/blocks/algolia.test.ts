@@ -9,12 +9,6 @@ function toolCall(args: Record<string, unknown>, operation: string) {
 }
 
 describe('AlgoliaBlock agent tool calls', () => {
-  it('maps the block-field requests key on a tool call', () => {
-    expect(
-      toolCall({ indexName: 'products', getRecordsRequests: '[{"objectID":"1"}]' }, 'get_records')
-    ).toMatchObject({ requests: '[{"objectID":"1"}]' })
-  })
-
   it('keeps the model filters, requests, and copy-or-move operation', () => {
     expect(toolCall({ indexName: 'p', filters: 'brand:x' }, 'delete_by_filter')).toMatchObject({
       filters: 'brand:x',

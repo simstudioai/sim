@@ -31,7 +31,7 @@ const CHROMIUM_USER_AGENT = /^Mozilla\/5\.0 \(([^)]*)\).* Chrome\/(\d+)\./
  * Electron token. A string that is not a Chromium user agent is returned
  * unchanged rather than replaced with a guess.
  */
-export function stockChromeUserAgent(defaultUserAgent: string): string {
+function stockChromeUserAgent(defaultUserAgent: string): string {
   const match = defaultUserAgent.match(CHROMIUM_USER_AGENT)
   if (!match) return defaultUserAgent
   const [, platform, chromeMajor] = match

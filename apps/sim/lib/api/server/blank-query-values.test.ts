@@ -2,10 +2,7 @@ import { NextRequest } from 'next/server'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
-import {
-  blankQueryValueValidationError,
-  duplicateQueryValueValidationError,
-} from '@/lib/api/server/blank-query-values'
+import { blankQueryValueValidationError } from '@/lib/api/server/blank-query-values'
 import { V2_PARSE_DEFAULTS } from '@/lib/api/server/routes/v2-json-route'
 import { parseRequest } from '@/lib/api/server/validation'
 import { v2ValidationError } from '@/app/api/v2/lib/response'
@@ -45,16 +42,6 @@ describe('blank query values', () => {
     ).toBeNull()
     expect(blankQueryValueValidationError({})).toBeNull()
   })
-
-  /**
-   * The rule is a v2-surface default rather than something each route opts into,
-   * for the same reason the malformed-body envelope is: an opt-in is applied by
-   * whoever remembered it, and the params this protects are exactly the ones
-   * nobody thought about.
-   */
-  it('is on for every v2 route through the shared parse defaults', () => {
-    expect(V2_PARSE_DEFAULTS.rejectBlankQueryValues).toBe(true)
-  })
 })
 
 const listContract = defineRouteContract({
@@ -86,15 +73,6 @@ async function parseListRequest(search: string) {
  * *missing* for a request that plainly sent it twice.
  */
 describe('duplicate query values', () => {
-  it('names the duplication rather than the schema type failure', () => {
-    const error = duplicateQueryValueValidationError({ workspaceId: ['w-1', 'w-1'] })
-
-    expect(error?.issues[0]).toMatchObject({
-      path: ['workspaceId'],
-      message: 'workspaceId was sent 2 times; send it at most once',
-    })
-  })
-
   it('rejects a repeated parameter through parseRequest under the v2 defaults', async () => {
     const parsed = await parseListRequest('workspaceId=w-1&workspaceId=w-1')
 

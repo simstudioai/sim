@@ -1,9 +1,15 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription as subscriptionTable, user, userStats } from '@sim/db/schema'
+import {
+  member,
+  subscriptionSponsorship,
+  subscription as subscriptionTable,
+  user,
+  userStats,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, eq, getTableColumns, inArray, isNull, ne, or } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import {
   getEmailSubject,
@@ -15,6 +21,7 @@ import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { addCredits, getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import { blockOrgMembers, unblockOrgMembers } from '@/lib/billing/organizations/membership'
+import { addSponsoredTeamCredit } from '@/lib/billing/sponsorships/team-limit'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getCustomerId } from '@/lib/billing/stripe-payment-method'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -463,19 +470,28 @@ async function handleCreditPurchaseSuccess(invoice: Stripe.Invoice): Promise<voi
   // best-effort and wrapped; the subscription lookup before them is a
   // read, safe to rerun.
   await stripeWebhookIdempotency.executeWithIdempotency('credit-purchase', invoice.id, async () => {
-    await addCredits(entityType, entityId, amount)
+    // A sponsored Team's credit, its pending period's settlement and its limit change together.
+    const sponsoredTeam =
+      entityType === 'organization' && (await addSponsoredTeamCredit(entityId, amount))
+    if (!sponsoredTeam) await addCredits(entityType, entityId, amount)
 
     try {
-      const subscription = await db
-        .select()
-        .from(subscriptionTable)
-        .where(
-          and(
-            eq(subscriptionTable.referenceId, entityId),
-            inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-          )
-        )
-        .limit(1)
+      const subscription = sponsoredTeam
+        ? []
+        : await db
+            .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
+            .from(subscriptionTable)
+            .leftJoin(
+              subscriptionSponsorship,
+              eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+            )
+            .where(
+              and(
+                eq(subscriptionTable.referenceId, entityId),
+                inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+              )
+            )
+            .limit(1)
 
       if (subscription.length > 0) {
         const sub = subscription[0]

@@ -23,10 +23,10 @@ import {
   toBillingContext,
 } from '@/lib/billing/core/attribution'
 import {
-  isCappedRunPayer,
   type MidRunUsageVerdict,
   readMidRunAccountUsageVerdict,
   readMidRunUsageVerdict,
+  runCapEnforcement,
 } from '@/lib/billing/core/mid-run-usage'
 import {
   type CumulativeUsageContextField,
@@ -40,7 +40,7 @@ import {
   checkAndBillPayerOverageThreshold,
   ThresholdSettlementError,
 } from '@/lib/billing/threshold-billing'
-import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
+import { admittedPayerCard, resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -88,11 +88,11 @@ function invalidBillingProtocolResponse(requestId: string, span: Span): NextResp
  * A duplicate callback answers too: it is often a retry whose first answer was lost. The charge
  * is already recorded when this runs.
  *
- * A capped payer's spend past its limit is never billed, so its standing is read from the ledger
- * on every callback, and a standing that cannot be read (a gate that cannot answer, or a read
- * that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run. A paid payer's admission is
- * cached per payer and actor (briefly once near the limit) and a refusal is always re-read, so
- * most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
+ * Nothing pays for a strict payer's spend past its limit ({@link runCapEnforcement}), so its
+ * standing is read from the ledger on every callback, and a standing that cannot be read (a gate
+ * that cannot answer, or a read that outlasts {@link USAGE_STANDING_TIMEOUT_MS}) pauses the run.
+ * Any other payer's admission is cached per payer and actor (briefly once near the limit) and a
+ * refusal is always re-read, so most steps cost no ledger read; a standing that cannot be read answers not-exceeded and leaves
  * the refusal to the next step or re-check rather than ending a paying run on a database blip.
  * An exceeded verdict always pauses the run.
  */
@@ -109,7 +109,7 @@ async function readUsageStanding(
       ? () => readMidRunAccountUsageVerdict(accountDecision, readOptions)
       : null
   if (!isHosted || !payer || !readVerdict) return { usageExceeded: false }
-  const cappedPayer = isCappedRunPayer(payer)
+  const cappedPayer = runCapEnforcement(payer) === 'strict'
   let verdict: MidRunUsageVerdict
   try {
     verdict = await withinDeadline(readVerdict, Date.now() + USAGE_STANDING_TIMEOUT_MS)
@@ -130,12 +130,10 @@ async function readUsageStanding(
   // A blocked account is refused at the run's next continuation or re-check, with
   // blocked-account copy rather than the upgrade card.
   if (verdict.status !== 'unknown' || !cappedPayer) return { usageExceeded: false }
+  // The card follows what admission recorded about the payer, so it needs no read.
   return {
     usageExceeded: true,
-    usageUpgrade: await resolveUsageUpgradePayload(userId, {
-      billingEntity: payer.billingEntity,
-      payerSubscription: null,
-    }),
+    usageUpgrade: admittedPayerCard(billingAttribution, accountDecision),
   }
 }
 

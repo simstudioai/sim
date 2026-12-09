@@ -4,6 +4,7 @@ import type { JiraRetrieveBulkParams, JiraRetrieveResponseBulk } from '@/tools/j
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { extractAdfText } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrieveResponseBulk> = {
   id: 'jira_bulk_read',
@@ -46,7 +47,10 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
   },
 
   request: {
-    url: () => 'https://api.atlassian.com/oauth/token/accessible-resources',
+    url: (params: JiraRetrieveBulkParams) =>
+      params.cloudId
+        ? `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/project/${safeUrlPathSegment(params.projectId, 'projectId')}`
+        : 'https://api.atlassian.com/oauth/token/accessible-resources',
     method: 'GET',
     headers: (params: JiraRetrieveBulkParams) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -71,12 +75,19 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
       return project?.key || refTrimmed
     }
 
-    // The dispatcher's configured request IS the discovery call, and it only
-    // reaches here on a 2xx — so match against that payload rather than issuing
-    // the same request again through the cached resolver.
-    const cloudId =
-      params?.cloudId || selectAtlassianCloudId(await response.json(), params?.domain ?? '', 'Jira')
-    const projectKey = await resolveProjectKey(cloudId, params!.accessToken, params!.projectId)
+    // A service-account credential supplies the cloudId, so the configured request already read
+    // the project. Otherwise it was the discovery call: match the site against that payload rather
+    // than issuing the same request again through the cached resolver.
+    let cloudId: string
+    let projectKey: string
+    if (params?.cloudId) {
+      cloudId = params.cloudId
+      const project = await response.json()
+      projectKey = project?.key || params.projectId.trim()
+    } else {
+      cloudId = selectAtlassianCloudId(await response.json(), params?.domain ?? '', 'Jira')
+      projectKey = await resolveProjectKey(cloudId, params!.accessToken, params!.projectId)
+    }
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(projectKey)) {
       throw new Error(
         `Invalid Jira project key "${projectKey}". Expected an alphanumeric project key (e.g., PROJ).`
@@ -119,7 +130,10 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
       if (pageData.total != null) total = pageData.total
       collected = collected.concat(issues)
 
-      if (pageData.isLast || !pageData.nextPageToken || issues.length === 0) break
+      if (pageData.isLast || !pageData.nextPageToken || issues.length === 0) {
+        nextPageToken = undefined
+        break
+      }
       nextPageToken = pageData.nextPageToken
     }
 

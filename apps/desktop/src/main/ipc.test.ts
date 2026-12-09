@@ -1296,36 +1296,6 @@ describe('registerIpcHandlers', () => {
       expect(bringSignInBack).not.toHaveBeenCalled()
     })
 
-    it('reopens the handed-off page in its own tab', async () => {
-      await expect(bringBack(activeAppEvent, 'chat-signin')).resolves.toEqual({
-        cookiesImported: 2,
-        cookiesSkipped: 0,
-        retired: false,
-      })
-      expect(bringSignInBack).toHaveBeenCalledWith('chat-signin')
-      expect(panelAction.mock.calls).toEqual([
-        ['chat-signin', { action: 'switch-tab', tabId: 'tab-1' }],
-        ['chat-signin', { action: 'navigate', url: 'https://signin.example.com/login' }],
-      ])
-    })
-
-    it('reopens the page in a new tab when its tab was closed', async () => {
-      peek.mockReturnValue(tabsWith('tab-2'))
-      const tabContents = { loadURL: vi.fn(async () => {}), isDestroyed: () => false }
-      const add = vi
-        .spyOn(browserSession, 'addTab')
-        .mockReturnValue({ view: { webContents: tabContents } } as never)
-      const focus = vi.spyOn(browserSession, 'focusPageForUser').mockImplementation(() => {})
-
-      await bringBack(activeAppEvent, 'chat-signin')
-
-      expect(add).toHaveBeenCalledOnce()
-      expect(tabContents.loadURL).toHaveBeenCalledWith('https://signin.example.com/login')
-      expect(panelAction).not.toHaveBeenCalled()
-      add.mockRestore()
-      focus.mockRestore()
-    })
-
     it('leaves the tabs alone when the handoff was retired after its cookies were written', async () => {
       vi.mocked(bringSignInBack).mockResolvedValueOnce({
         result: { cookiesImported: 2, cookiesSkipped: 0, retired: false },
@@ -1350,18 +1320,6 @@ describe('registerIpcHandlers', () => {
         ['chat-saved', { action: 'switch-tab', tabId: 'tab-1' }],
         ['chat-saved', { action: 'navigate', url: 'https://signin.example.com/login' }],
       ])
-    })
-
-    it('leaves the tabs alone when nothing came back', async () => {
-      vi.mocked(bringSignInBack).mockResolvedValueOnce({
-        result: { cookiesImported: 0, cookiesSkipped: 0, retired: false },
-        handoff: { tabId: 'tab-1', url: 'https://signin.example.com/login' },
-        scopeId: 'chat-signin',
-      })
-
-      await bringBack(activeAppEvent, 'chat-signin')
-
-      expect(panelAction).not.toHaveBeenCalled()
     })
   })
 

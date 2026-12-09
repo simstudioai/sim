@@ -286,7 +286,7 @@ const SALESFORCE_AUTH_METHOD_OPTIONS: ReadonlyArray<ClientCredentialAccountOptio
  * branch existed — whose stored blob carries no `authMethod` — keep minting
  * exactly as they did.
  */
-export const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
+const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
 
 /** A Salesforce username is an email-shaped login, not necessarily a real mailbox. */
 export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

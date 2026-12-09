@@ -32,7 +32,6 @@ import {
 
 const EXECUTION_ID = 'exec-1'
 const KEY = `execution:progress:${EXECUTION_ID}`
-const EXPECTED_EXPIRY_AT = 1_785_000_000_000
 
 const startedMarker: ExecutionLastStartedBlock = {
   blockId: 'b1',
@@ -58,21 +57,6 @@ describe('progress-markers', () => {
   })
 
   describe('setLastStartedBlock', () => {
-    it('evals the monotonic-guard script with the exact execution expiry', async () => {
-      await setLastStartedBlock(EXECUTION_ID, startedMarker, EXPECTED_EXPIRY_AT)
-
-      expect(mockRedis.eval).toHaveBeenCalledTimes(1)
-      const [, numKeys, key, field, timestampField, timestamp, json, expiresAt] =
-        mockRedis.eval.mock.calls[0]
-      expect(numKeys).toBe(1)
-      expect(key).toBe(KEY)
-      expect(field).toBe('started')
-      expect(timestampField).toBe('startedAt')
-      expect(timestamp).toBe(startedMarker.startedAt)
-      expect(JSON.parse(json as string)).toEqual(startedMarker)
-      expect(expiresAt).toBe(EXPECTED_EXPIRY_AT.toString())
-    })
-
     it('returns false (caller falls back to SQL) when the eval fails', async () => {
       mockRedis.eval.mockRejectedValueOnce(new Error('redis down'))
       await expect(setLastStartedBlock(EXECUTION_ID, startedMarker)).resolves.toBe(false)

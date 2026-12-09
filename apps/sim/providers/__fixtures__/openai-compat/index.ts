@@ -31,20 +31,6 @@ export const openaiCompatReasoningAndTextChunks = [
   },
 ] as const
 
-export const openaiCompatTextOnlyChunks = [
-  {
-    choices: [{ delta: { content: 'Hello' } }],
-  },
-  {
-    choices: [{ delta: { content: ' world' } }],
-  },
-  // Usage arrives on a trailing chunk with empty choices (stream_options.include_usage).
-  {
-    choices: [],
-    usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
-  },
-] as const
-
 export const openaiCompatToolCallStartChunks = [
   {
     choices: [

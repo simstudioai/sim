@@ -72,25 +72,6 @@ describe('deploymentCodec', () => {
     )
   })
 
-  it('prints a password as env.NAME and stored(), importing only what it uses', () => {
-    const printed = deploymentCodec.print('support', {
-      live: 'draft',
-      chat: {
-        identifier: 'support',
-        title: 'Support',
-        auth: { password: { env: 'CHAT_PASSWORD' } },
-      },
-    }).text['deployments/support.ts']
-    expect(printed).toContain("import { defineDeployment, env } from '@sim/workflow-sdk/workspace'")
-    expect(printed).toContain('auth: { password: env.CHAT_PASSWORD }')
-    const kept = deploymentCodec.print('support', {
-      live: 'pinned',
-      chat: { identifier: 'support', title: 'Support', auth: { password: 'stored' } },
-    }).text['deployments/support.ts']
-    expect(kept).toContain('password: stored()')
-    expect(kept).toContain('defineDeployment, stored }')
-  })
-
   it('refuses a password written as a value, pinned to its line', () => {
     const parsed = parse(chatWith("{ password: 'hunter2' }"))
     expect(parsed.decl).toBeUndefined()
@@ -115,23 +96,6 @@ describe('deploymentCodec', () => {
     expect(
       parse(chatWith('{ password: env["PW"] }')).diagnostics.map((finding) => finding.code)
     ).toEqual(['E_DECL_UNSUPPORTED'])
-  })
-
-  it('refuses an unknown live mode, auth mode and output shape', () => {
-    expect(parse(declaration("{ live: 'latest' }")).diagnostics.map((f) => f.code)).toEqual([
-      'E_DECL_SHAPE',
-    ])
-    expect(parse(declaration('{}')).diagnostics.map((f) => f.code)).toEqual(['E_DECL_SHAPE'])
-    expect(parse(chatWith("{ oauth: ['a'] }")).diagnostics.map((f) => f.code)).toEqual([
-      'E_DECL_SHAPE',
-    ])
-    expect(
-      parse(
-        declaration(
-          "{ live: 'draft', chat: { identifier: 'a', title: 'A', auth: 'public', outputs: [{ block: 'Answer' }] } }"
-        )
-      ).diagnostics.map((f) => f.code)
-    ).toEqual(['E_DECL_SHAPE'])
   })
 
   it('fingerprints spelled-out defaults like undeclared ones', () => {

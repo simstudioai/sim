@@ -129,6 +129,12 @@ export interface CatalogSubBlock {
    */
   visibleForModel?: Record<string, boolean>
   required?: boolean | CatalogCondition
+  /**
+   * Per model id of the block's own `model` options, whether this subBlock is required, precomputed
+   * when `required` is a function of the selected model (and so `{ opaque: true }` here). A model it
+   * cannot decide alone is left out. Read by compile's field checks only.
+   */
+  requiredForModel?: Record<string, boolean>
   /** UI clearing and fetch ordering only; never part of types or visibility. */
   dependsOn?: { all: SubBlockId[]; any: SubBlockId[] }
   defaultValue?: Json

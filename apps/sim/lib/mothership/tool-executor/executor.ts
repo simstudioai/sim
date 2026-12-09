@@ -31,7 +31,7 @@ export function registerHandlers(entries: Record<string, ToolHandler>): void {
   }
 }
 
-export function hasHandler(toolId: string): boolean {
+function hasHandler(toolId: string): boolean {
   return handlerRegistry.has(toolId)
 }
 

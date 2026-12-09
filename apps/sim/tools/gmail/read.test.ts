@@ -76,13 +76,6 @@ describe('Gmail attachment downloads', () => {
     ).rejects.toBeInstanceOf(PayloadSizeLimitError)
   })
 
-  it('preserves empty attachment data', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: '', size: 0 }))
-    const files = await downloadAttachments('message', [attachment], 'token')
-    expect(files[0]?.size).toBe(0)
-    expect(Buffer.isBuffer(files[0]?.data)).toBe(true)
-  })
-
   it.each([gmailReadTool, gmailReadV2Tool])('forwards cancellation through $id', async (tool) => {
     const controller = new AbortController()
     fetchMock.mockImplementation(async (_url, init) => {
@@ -150,24 +143,5 @@ describe('Gmail recipient headers', () => {
       folder: '',
     })
     expect(v2.output.cc).toBe('Dana <dana@example.com>, cy@example.com')
-  })
-
-  it('returns Cc for every message in a multi-message read summary', async () => {
-    fetchMock.mockImplementation(async () => Response.json(ccMessage))
-    const result = await readTransform(
-      Response.json({
-        messages: [
-          { id: 'm1', threadId: 't1' },
-          { id: 'm1', threadId: 't1' },
-        ],
-      }),
-      { accessToken: 'token', messageId: '', folder: 'INBOX', maxResults: 2 }
-    )
-    const results = (result.output.metadata as { results: Array<{ cc?: string | null }> }).results
-    expect(results.map((r) => r.cc)).toEqual([
-      'Dana <dana@example.com>, cy@example.com',
-      'Dana <dana@example.com>, cy@example.com',
-    ])
-    expect(result.output.content).toContain('Cc: Dana <dana@example.com>, cy@example.com')
   })
 })

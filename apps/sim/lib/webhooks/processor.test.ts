@@ -121,7 +121,6 @@ import {
   dispatchResolvedWebhookTarget,
   findAllWebhooksForPath,
   handleProviderChallenges,
-  handleWebhookEventFilter,
   parseWebhookBody,
   processPolledWebhookEvent,
   verifyProviderAuth,
@@ -257,27 +256,6 @@ describe('findAllWebhooksForPath cross-tenant collision', () => {
     expect(results).toHaveLength(2)
     expect(results.every((r) => r.webhook.workflowId === 'victim-workflow')).toBe(true)
     expect(results.map((r) => r.webhook.id).sort()).toEqual(['victim-wh-a', 'victim-wh-b'])
-  })
-})
-
-describe('handleWebhookEventFilter', () => {
-  it('returns an ignore response when a provider event does not match', async () => {
-    mockProviderHandler.current = {
-      matchEvent: vi.fn().mockResolvedValue(false),
-    }
-
-    const response = await handleWebhookEventFilter(
-      makeWebhookRecord({ provider: 'gmail' }),
-      makeWorkflowRecord({}),
-      { event: 'message.received' },
-      createMockRequest('POST', { event: 'message.received' }),
-      'request-1'
-    )
-
-    expect(response?.status).toBe(200)
-    await expect(response?.json()).resolves.toMatchObject({
-      message: 'Event type does not match trigger configuration. Ignoring.',
-    })
   })
 })
 

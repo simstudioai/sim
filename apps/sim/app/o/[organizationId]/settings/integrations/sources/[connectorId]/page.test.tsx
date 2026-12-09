@@ -20,7 +20,6 @@ vi.mock(
   () => ({ OrganizationSourceDetail: 'source-detail' })
 )
 
-import OrganizationSourceLayout from '@/app/o/[organizationId]/settings/integrations/sources/[connectorId]/layout'
 import OrganizationSourceLoading from '@/app/o/[organizationId]/settings/integrations/sources/[connectorId]/loading'
 import OrganizationSourcePage from '@/app/o/[organizationId]/settings/integrations/sources/[connectorId]/page'
 
@@ -43,16 +42,6 @@ describe('organization source page authorization', () => {
       userId: 'admin-one',
       section: 'integrations',
     })
-  })
-  it('renders the persistent heading without waiting for page authorization', () => {
-    const layout = OrganizationSourceLayout({ children: <OrganizationSourceLoading /> })
-    expect(layout.type).toBe('header-provider')
-    expect(layout.props.children).toMatchObject({
-      type: 'header-shell',
-      props: { meta: { title: 'Search source' } },
-    })
-    expect(mockGetSession).not.toHaveBeenCalled()
-    expect(mocks.authorize).not.toHaveBeenCalled()
   })
   it('does not render when the admin or feature gate denies access', async () => {
     mocks.authorize.mockResolvedValue(false)

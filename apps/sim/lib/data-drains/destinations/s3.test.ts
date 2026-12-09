@@ -96,30 +96,4 @@ describe('s3Destination openSession', () => {
     await session.close()
     expect(mockDestroy).toHaveBeenCalledTimes(1)
   })
-
-  it('surfaces AWS error code in delivery errors', async () => {
-    mockSend.mockRejectedValueOnce(
-      Object.assign(new Error('Access Denied'), {
-        name: 'AccessDenied',
-        $metadata: { httpStatusCode: 403, requestId: 'req-1' },
-      })
-    )
-    const session = s3Destination.openSession({ config, credentials })
-    await expect(
-      session.deliver({
-        body: Buffer.from('x'),
-        contentType: 'application/x-ndjson',
-        metadata: {
-          drainId: 'd',
-          runId: 'r',
-          source: 'audit_logs',
-          sequence: 0,
-          rowCount: 1,
-          runStartedAt: new Date('2025-06-15T12:00:00Z'),
-        },
-        signal: new AbortController().signal,
-      })
-    ).rejects.toThrow(/AccessDenied 403/)
-    await session.close()
-  })
 })

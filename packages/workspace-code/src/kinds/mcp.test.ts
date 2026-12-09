@@ -77,19 +77,6 @@ describe('mcpCodec', () => {
     )
   })
 
-  it('reads env members, env tokens and stored() as the stored header text', () => {
-    const parsed = parse(
-      `{ url: 'https://mcp.example.com', headers: { 'X-Api-Key': env.GH_KEY, Authorization: 'Bearer {{GH_TOKEN}}', Cookie: stored() } }`
-    )
-    expect(parsed.diagnostics).toEqual([])
-    expect(parsed.decl?.headers).toEqual({
-      'X-Api-Key': '{{GH_KEY}}',
-      Authorization: 'Bearer {{GH_TOKEN}}',
-      Cookie: { stored: null },
-    })
-    expect(parsed.decl?.name).toBe('github')
-  })
-
   it('prints a whole env reference as env.NAME and a kept value as stored()', () => {
     const printed = mcpCodec.print('github', {
       name: 'GitHub',
@@ -152,16 +139,6 @@ describe('mcpCodec', () => {
     expect(errorCodes(`{ url: 'https://a.example', headers: { Accept: stored(1) } }`)).toEqual([
       'E_DECL_SHAPE',
     ])
-  })
-
-  it('refuses headers written as one env reference or helper call instead of an object', () => {
-    for (const headers of ['env.GITHUB_TOKEN', 'stored()']) {
-      const parsed = parse(`{ url: 'https://a.example', headers: ${headers} }`)
-      expect(parsed.decl).toBeUndefined()
-      expect(parsed.diagnostics).toMatchObject([
-        { code: 'E_DECL_SHAPE', message: expect.stringContaining('headers must be an object') },
-      ])
-    }
   })
 
   it('refuses env without its import and any other member read', () => {

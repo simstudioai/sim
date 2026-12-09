@@ -175,15 +175,6 @@ describe('presentV2TableDispatch', () => {
     canceledAt: null,
   }
 
-  it('serializes lifecycle timestamps and keeps a terminal status readable', () => {
-    const presented = presentV2TableDispatch(stored)
-
-    expect(presented.status).toBe('complete')
-    expect(presented.requestedAt).toBe('2026-01-01T00:00:00.000Z')
-    expect(presented.completedAt).toBe('2026-01-01T00:05:00.000Z')
-    expect(presented.canceledAt).toBeNull()
-  })
-
   /**
    * A field named `cursor` on a v2 resource reads as a pagination token, and the
    * scheduler's internal identities have no public meaning.
@@ -262,10 +253,6 @@ describe('toApiRow run state', () => {
     updatedAt: new Date('2026-01-02T00:00:00.000Z'),
   }
   const identity = (data: Record<string, unknown>) => data
-
-  it('omits run state entirely when the read did not ask for it', () => {
-    expect(toApiRow(row, identity)).not.toHaveProperty('runState')
-  })
 
   /**
    * `jobId` is the async scheduler's identity and addresses nothing public;
@@ -373,10 +360,6 @@ describe('toApiEnrichmentDetail', () => {
 
     expect(presented).toEqual(detail)
     expect(() => v2EnrichmentRunDetailSchema.parse(presented)).not.toThrow()
-  })
-
-  it('answers null for a missing cascade', () => {
-    expect(toApiEnrichmentDetail(null)).toBeNull()
   })
 
   /** A blob written before the cascade breakdown settled is a partial answer, not a 500. */

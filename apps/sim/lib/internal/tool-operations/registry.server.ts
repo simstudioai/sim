@@ -1146,6 +1146,7 @@ const ELEVENLABS_TOOL_IDS = [
 
 const JIRA_TOOL_IDS = [
   'jira_write',
+  'jira_bulk_create_issues',
   'jira_update',
   'jira_add_attachment',
   'jira_create_sprint',
@@ -2014,10 +2015,6 @@ handlerLoaders.set(
 
 export function isInternalToolOperationRegistered(toolId: string): boolean {
   return handlerLoaders.has(toolId) || isMcpTool(toolId)
-}
-
-export function getRegisteredInternalToolOperationIds(): string[] {
-  return [...handlerLoaders.keys()]
 }
 
 export async function getInternalToolOperationHandler(

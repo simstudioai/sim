@@ -98,13 +98,4 @@ describe('resolveManagedOAuthCredentialToken', () => {
     })
     expect(mocks.resolveToken).not.toHaveBeenCalled()
   })
-
-  it('allows token resolution after any policy allow, including workflow-wide access', async () => {
-    mocks.requireCredentialAccess.mockResolvedValueOnce(undefined)
-
-    await expect(
-      resolveManagedOAuthCredentialToken.execute({ principal: executorPrincipal(), input })
-    ).resolves.toEqual({ accessToken: 'access-token', refreshed: false })
-    expect(mocks.resolveToken).toHaveBeenCalledOnce()
-  })
 })

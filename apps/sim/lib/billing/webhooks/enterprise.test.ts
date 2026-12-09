@@ -16,7 +16,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   subscriptionsRetrieve: vi.fn(),
-  getEnterpriseIssuanceSeatRequirement: vi.fn(),
+  getIssuanceSeatRequirement: vi.fn(),
 }))
 
 vi.mock('@sim/audit', () => auditMock)
@@ -27,13 +27,14 @@ vi.mock('@/components/emails', () => emailTemplatesMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 
-vi.mock('@/lib/billing/enterprise-provisioning', () => ({
-  getEnterpriseIssuanceSeatRequirement: hoisted.getEnterpriseIssuanceSeatRequirement,
+vi.mock('@/lib/billing/issued-subscriptions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/issued-subscriptions')>()),
+  getIssuanceSeatRequirement: hoisted.getIssuanceSeatRequirement,
 }))
 
 vi.mock('@/lib/billing/stripe-client', () => stripeClientMock)
 
-vi.mock('@/lib/billing/webhooks/enterprise-reconciliation-lease', () => ({
+vi.mock('@/lib/billing/stripe-lease', () => ({
   assertEnterpriseReconciliationLeaseHeld: vi.fn(),
   withEnterpriseReconciliationLease: vi.fn(
     async (
@@ -120,6 +121,8 @@ function stripeSubscription(options: {
   configOperationId?: string
   seats?: number
   status?: Stripe.Subscription.Status
+  /** The sponsorship's terms: its 100% coupon and a `cancel_at` at this end. */
+  sponsoredUntil?: string
 }): Stripe.Subscription {
   const seats = options.seats ?? 12
   return {
@@ -130,7 +133,21 @@ function stripeSubscription(options: {
     days_until_due: 30,
     pause_collection: options.paused ? { behavior: 'keep_as_draft', resumes_at: null } : null,
     cancel_at_period_end: false,
-    cancel_at: null,
+    cancel_at: options.sponsoredUntil
+      ? Math.floor(new Date(options.sponsoredUntil).getTime() / 1000)
+      : null,
+    discounts: options.sponsoredUntil
+      ? [
+          {
+            coupon: {
+              id: 'sim_sponsorship_100',
+              percent_off: 100,
+              duration: 'forever',
+              valid: true,
+            },
+          },
+        ]
+      : [],
     canceled_at: null,
     ended_at: null,
     trial_start: null,
@@ -171,8 +188,23 @@ function eventFor(subscription: Stripe.Subscription): Stripe.Event {
 function queueSuccessfulExistingSubscriptionReconciliation(options: {
   operation?: ReturnType<typeof operationPayload>
   existingMetadata?: Record<string, unknown>
+  creditBalance?: string
+  selfServeUsageLimit?: string
+  sponsorship?: { kind: 'team' | 'enterprise'; continuedAt: Date | null }
+  /** Whether the webhook writes the row for the first time, with no sponsorship yet recorded. */
+  firstWrite?: boolean
 }) {
-  queueTableRows(schemaMock.organization, [{ creditBalance: '0' }])
+  // The row's recorded sponsorship, read before Stripe's metadata is trusted.
+  queueTableRows(
+    schemaMock.subscription,
+    options.firstWrite ? [] : [{ id: 'local-sub-1', sponsorship: options.sponsorship ?? null }]
+  )
+  queueTableRows(schemaMock.organization, [
+    {
+      creditBalance: options.creditBalance ?? '0',
+      selfServeUsageLimit: options.selfServeUsageLimit ?? null,
+    },
+  ])
   if (options.operation) {
     queueTableRows(schemaMock.outboxEvent, [
       { eventType: ENTERPRISE_PROVISION_EVENT_TYPE, payload: options.operation },
@@ -203,7 +235,7 @@ describe('Enterprise webhook issuance correlation', () => {
     mocks.reapplyPaidOrgJoinBillingForExistingMemberTx.mockResolvedValue(undefined)
     mocks.enqueueOutboxEvent.mockResolvedValue('move-event')
     mocks.enqueueOutboxEvents.mockResolvedValue(['move-event'])
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 1 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 1 })
   })
 
   afterAll(() => {
@@ -296,7 +328,7 @@ describe('Enterprise webhook issuance correlation', () => {
       status: 'incomplete',
     })
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 99 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 99 })
     queueSuccessfulExistingSubscriptionReconciliation({
       operation: operationPayload({
         workspaceIds: ['workspace-1'],
@@ -324,7 +356,7 @@ describe('Enterprise webhook issuance correlation', () => {
   it('refuses an entitled issuance when live reservations outgrow its Stripe seat capacity', async () => {
     const subscription = stripeSubscription({ operationId: 'operation-1', seats: 12 })
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
-    mocks.getEnterpriseIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 13 })
+    mocks.getIssuanceSeatRequirement.mockResolvedValue({ requiredSeats: 13 })
     queueSuccessfulExistingSubscriptionReconciliation({
       operation: operationPayload({
         workspaceIds: ['workspace-1'],
@@ -353,11 +385,109 @@ describe('Enterprise webhook issuance correlation', () => {
     expect(mocks.subscriptionsRetrieve).toHaveBeenCalledTimes(2)
   })
 
+  it("leaves a sponsored pilot's prepaid credit out of its usage limit", async () => {
+    const subscription = stripeSubscription({})
+    subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = '2027-01-01T00:00:00.000Z'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      creditBalance: '500',
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, with the $500 balance left out.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120' })
+    )
+  })
+
+  it('records a first write marked sponsored without a sponsored issue as a contract, whatever terms Stripe carries', async () => {
+    const endsAt = '2027-01-01T00:00:00.000Z'
+    const subscription = stripeSubscription({ sponsoredUntil: endsAt })
+    subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = endsAt
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({ creditBalance: '500', firstWrite: true })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance a contract counts.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '620' })
+    )
+    expect(dbChainMockFns.insert).not.toHaveBeenCalledWith(schemaMock.subscriptionSponsorship)
+  })
+
+  it('prices a pilot that continued on paid as its contract, counting its prepaid credit', async () => {
+    const subscription = stripeSubscription({})
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      creditBalance: '500',
+      sponsorship: { kind: 'enterprise', continuedAt: new Date('2026-12-01T00:00:00.000Z') },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '620' })
+    )
+  })
+
+  it("leaves a pilot's recorded seats alone when a webhook carries older contract seats", async () => {
+    const subscription = stripeSubscription({ seats: 12 })
+    subscription.metadata.sponsored = 'true'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // The webhook still reconciled: the pilot's limit is written at its allowance.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120' })
+    )
+    expect(dbChainMockFns.set).not.toHaveBeenCalledWith(expect.objectContaining({ seats: 12 }))
+  })
+
+  it('keeps a sponsored pilot at its allowance whatever self-serve headroom the org saved', async () => {
+    const subscription = stripeSubscription({})
+    subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = '2027-01-01T00:00:00.000Z'
+    subscription.metadata.selfServe = 'true'
+    subscription.metadata.seatPriceCents = '2500'
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      selfServeUsageLimit: '5000',
+      sponsorship: { kind: 'enterprise', continuedAt: null },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '120', selfServeUsageLimit: null })
+    )
+  })
+
   it('does not apply an unverified configuration delivery', async () => {
     const subscription = stripeSubscription({ configOperationId: 'config-unverified' })
     subscription.metadata.simConfigRevision = '2'
     subscription.metadata.simConfigDeliveryRevision = '1'
     mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueTableRows(schemaMock.subscription, [{ id: 'local-sub-1', sponsorship: null }])
     queueTableRows(schemaMock.organization, [{ creditBalance: '0' }])
     queueTableRows(schemaMock.member, [{ value: 1 }])
     queueTableRows(schemaMock.subscription, [])

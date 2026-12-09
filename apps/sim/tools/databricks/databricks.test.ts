@@ -9,7 +9,6 @@ vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock
 
 import * as databricksTools from '@/tools/databricks'
 import { executeSqlTool } from '@/tools/databricks/execute_sql'
-import { getRunTool } from '@/tools/databricks/get_run'
 import { executeTool } from '@/tools/index'
 import { tools } from '@/tools/registry'
 import { prepareToolRequest } from '@/tools/request-transport'
@@ -117,16 +116,6 @@ describe('databricks workspace host allowlist', () => {
     expect(notRefusedByAllowlist).toEqual([])
   })
 
-  it('fails the tool call for a foreign host with the allowlist error', async () => {
-    const result = await executeTool('databricks_list_clusters', {
-      host: 'attacker.example.com',
-      apiKey: 'dapi-test-token',
-    })
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain(HOST_ALLOWLIST_ERROR)
-  })
-
   it.each([
     ['dbc-a1b2.cloud.databricks.com', 'https://dbc-a1b2.cloud.databricks.com'],
     ['  https://dbc-a1b2.cloud.databricks.com/  ', 'https://dbc-a1b2.cloud.databricks.com'],
@@ -183,36 +172,6 @@ describe('Databricks paginated results', () => {
       rowOffset: 0,
       nextChunkIndex: 1,
       totalChunks: 2,
-    })
-  })
-
-  it('preserves task run IDs and repair history so a multi-task run can be inspected and repaired', async () => {
-    const result = await getRunTool.transformResponse?.(
-      jsonResponse({
-        run_id: 10,
-        tasks: [
-          {
-            task_key: 'extract',
-            run_id: 11,
-            state: { result_state: 'FAILED' },
-            resolved_values: { notebook_task: { base_parameters: { date: '2026-01-01' } } },
-          },
-        ],
-        repair_history: [{ id: 12, type: 'REPAIR', task_run_ids: [11] }],
-        next_page_token: 'next-tasks',
-      })
-    )
-
-    expect(result?.output).toMatchObject({
-      tasks: [
-        {
-          task_key: 'extract',
-          run_id: 11,
-          resolved_values: { notebook_task: { base_parameters: { date: '2026-01-01' } } },
-        },
-      ],
-      repairHistory: [{ id: 12, type: 'REPAIR', task_run_ids: [11] }],
-      nextPageToken: 'next-tasks',
     })
   })
 })

@@ -159,10 +159,4 @@ describe('SplunkBlock agent tool calls', () => {
       agentCall('splunk_dispatch_saved_search', { name: 'Errors', forceDispatch: 'false' })
     ).toMatchObject({ name: 'Errors', forceDispatch: false })
   })
-
-  it('keeps the name the model supplied for fired alerts', () => {
-    expect(agentCall('splunk_get_fired_alerts', { name: 'Disk full' })).toMatchObject({
-      name: 'Disk full',
-    })
-  })
 })

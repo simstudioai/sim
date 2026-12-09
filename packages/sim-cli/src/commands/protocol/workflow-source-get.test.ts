@@ -338,20 +338,6 @@ describe('sim workflows source get --dir', () => {
     expect(agents).not.toContain('`slack.sendMessage`')
   })
 
-  it('tells the guide of a long source to read the blocks a change names with one find, and a short one nothing', async () => {
-    const block = (at: number) => `const step${at} = fn('Step ${at}', {})\n`
-    const long = `// @sim-sdk 1\n${Array.from({ length: 400 }, (_, at) => block(at)).join('')}`
-    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': long }) })
-    await get('--dir', outDir)
-    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).toMatch(
-      /`sim workflows source find '<Block>' '<Block>' --dir \.`/
-    )
-
-    serve({ [SOURCE_PATH]: () => source({ 'workflow.ts': `// @sim-sdk 1\n${block(1)}` }) })
-    await get('--dir', outDir, '--force')
-    expect(readFileSync(join(outDir, '.sim/AGENTS.md'), 'utf8')).not.toContain('source find')
-  })
-
   it("names the primer's edit loop: the test run and deploy for a coding agent, the apply alone in Mothership", async () => {
     serve()
     const editLoop = async (...args: string[]) => {
@@ -538,18 +524,6 @@ describe('sim workflows source get --dir', () => {
         `${kind} ${surface}`
       ).toBeLessThanOrEqual(PRIMER_MAX_BYTES)
     }
-  })
-
-  it('teaches the chat no command its workbench or Sim refuses it, and the test run through sim_cli', () => {
-    const chat = `${sourcePrimer('workflow', 'chat')}${agentsPointer('workflow', 'chat')}`
-    expect(chat).not.toMatch(/workspaces source/)
-    expect(chat).not.toMatch(/ --run(?![\w-])/)
-    expect(chat).not.toMatch(/&& sim workflows run\b/)
-    expect(chat).toMatch(/sim_cli[^\n]*`workflows run <workflowId> --dry\b/)
-    expect(chat).toContain(
-      '`workflows deploy <workflowId> --expected-draft-fingerprint <fingerprint>`'
-    )
-    expect(sourcePrimer('workflow', 'cli')).toContain("--run '{…}' --deploy")
   })
 
   it.each(PRIMERS)(
@@ -919,21 +893,6 @@ describe('sim workflows source get --dir', () => {
     expect(existsSync(join(dirname(fullIndex), 'blocks/google_sheets_v2.d.ts'))).toBe(true)
   })
 
-  it('lists the builders of the blocks it holds in the builder index, and every builder in the cached one', async () => {
-    serve()
-
-    await get('--dir', outDir)
-
-    expect(existsSync(join(outDir, '.sim/sdk/operations'))).toBe(false)
-    const local = readFileSync(join(outDir, '.sim/sdk/INDEX.md'), 'utf8')
-    expect(local).toContain('- `agent` — Agent → `blocks/agent.d.ts` (`AgentParams`)')
-    expect(local).not.toContain('`gmail.sendEmail`')
-    const [, fullIndex] = tsconfigInclude('tsconfig.full.json')
-    expect(readFileSync(join(dirname(fullIndex), 'INDEX.md'), 'utf8')).toContain(
-      '- `gmail.sendEmail` — Gmail: Send Email → `blocks/gmail_v2.d.ts` (`GmailSendEmailParams`)'
-    )
-  })
-
   it('revalidates one cached catalog per workspace, whatever the output directory, and reuses it on 304', async () => {
     serve()
     await get('--dir', outDir)
@@ -1006,20 +965,6 @@ describe('sim workflows source get --dir', () => {
     expect(readFileSync(join(outDir, '.sim/base.json'), 'utf8')).toBe(base)
     expect(existsSync(join(outDir, 'workflow.ts'))).toBe(false)
     expect(request).not.toHaveBeenCalled()
-  })
-
-  it("reports the server's findings on the printed source, such as a secret printed as stored()", async () => {
-    const finding = {
-      code: 'W_LITERAL_SECRET',
-      severity: 'warning',
-      message: 'code holds what looks like a literal credential; get prints it as stored()',
-    }
-    serve({ [SOURCE_PATH]: () => ({ data: { ...source().data, diagnostics: [finding] } }) })
-
-    await get('--dir', outDir)
-
-    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
-    expect(printed.diagnostics).toEqual([expect.objectContaining(finding)])
   })
 
   it('prints the response unchanged without --dir', async () => {

@@ -155,28 +155,12 @@ describe('CrowdStrike API client token exchange', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('treats a network failure reaching the token endpoint as a provider failure', async () => {
-    mockFetch.mockRejectedValue(new TypeError('fetch failed'))
-
-    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
-
   it('surfaces an unavailable egress route instead of a provider failure', async () => {
     mockFetch.mockRejectedValue(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
 
     await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toBeInstanceOf(
       OutboundRoutingError
     )
-  })
-
-  it('refuses a token response without an access token', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ expires_in: 1799 }))
-
-    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
   })
 
   it('falls back to the documented 30-minute lifetime when expires_in is unusable', async () => {

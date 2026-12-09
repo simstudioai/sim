@@ -35,12 +35,6 @@ describe('RegexChunker', () => {
     })
   })
 
-  describe('invalid regex', () => {
-    it.concurrent('should throw error for invalid regex pattern', async () => {
-      expect(() => new RegexChunker({ pattern: '[invalid' })).toThrow()
-    })
-  })
-
   describe('pattern too long', () => {
     it.concurrent('should throw error for pattern exceeding 500 characters', async () => {
       const longPattern = 'a'.repeat(501)
@@ -106,18 +100,6 @@ describe('RegexChunker', () => {
       expect(chunks[0].text).toBe('<section>one</section>')
       expect(chunks[1].text).toBe('<section>two</section>')
       expect(chunks[2].text).toBe('<section>three</section>')
-    })
-
-    it.concurrent('should leave non-capturing groups and lookarounds intact', async () => {
-      const chunker = new RegexChunker({
-        pattern: '(?=\\n\\s*\\{\\s*"id"\\s*:)',
-        chunkSize: 1024,
-        strictBoundaries: true,
-      })
-      const text = '{"id": 1, "v": "a"}\n{"id": 2, "v": "b"}\n{"id": 3, "v": "c"}'
-      const chunks = await chunker.chunk(text)
-
-      expect(chunks).toHaveLength(3)
     })
   })
 

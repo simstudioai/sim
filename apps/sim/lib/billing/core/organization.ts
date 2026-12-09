@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { and, count, eq, gte, lt, sql } from 'drizzle-orm'
 import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
 import {
@@ -15,14 +16,13 @@ import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   getEffectiveSeats,
   getFreeTierLimit,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
   hasUsableSubscriptionStatus,
-  isEnterpriseSelfServe,
-  isHardCappedEnterprise,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
@@ -332,9 +332,10 @@ export async function getOrganizationBillingData(
 
     if (isEnterprise(subscription.plan)) {
       const configuredLimit = toNumber(toDecimal(organizationData.orgUsageLimit))
-      minimumBillingAmount = isHardCappedEnterprise(subscription)
-        ? configuredLimit
-        : getOrgIncludedUsageDollars(subscription)
+      minimumBillingAmount =
+        billingPolicy(subscription, subscription.sponsorship).enterprise === 'contract'
+          ? configuredLimit
+          : getOrgIncludedUsageDollars(subscription)
       totalUsageLimit = configuredLimit
     } else {
       minimumBillingAmount = getOrgIncludedUsageDollars(subscription)
@@ -413,7 +414,10 @@ async function updateSelfServeEnterpriseUsageLimit(
       executor: tx,
       onError: 'throw',
     })
-    if (!subscription || !isEnterpriseSelfServe(subscription)) {
+    if (
+      !subscription ||
+      billingPolicy(subscription, subscription.sponsorship).enterprise !== 'self-serve'
+    ) {
       return {
         success: false,
         error: 'Enterprise plans have fixed usage limits that cannot be changed',
@@ -467,7 +471,7 @@ export async function updateOrganizationUsageLimit(
     }
 
     // Get subscription to validate minimum
-    const subscription = await getOrganizationSubscription(organizationId)
+    const { subscription, policy } = await getOrganizationBillingPolicy(db, organizationId)
     if (!subscription) {
       return { success: false, error: 'No active subscription found' }
     }
@@ -479,13 +483,20 @@ export async function updateOrganizationUsageLimit(
       return { success: false, error: 'An active subscription is required to edit usage limits' }
     }
 
-    if (isEnterprise(subscription.plan)) {
-      if (isHardCappedEnterprise(subscription)) {
-        return {
-          success: false,
-          error: 'Enterprise plans have fixed usage limits that cannot be changed',
-        }
+    if (policy.sponsorship) {
+      return {
+        success: false,
+        error: 'Sponsored plans have fixed usage limits that cannot be changed',
       }
+    }
+
+    if (policy.enterprise === 'contract') {
+      return {
+        success: false,
+        error: 'Enterprise plans have fixed usage limits that cannot be changed',
+      }
+    }
+    if (policy.enterprise === 'self-serve') {
       return await updateSelfServeEnterpriseUsageLimit(organizationId, newLimit)
     }
 

@@ -44,7 +44,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Priority to filter by (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+      description: 'Priority to filter by (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
     },
     labelIds: {
       type: 'array',
@@ -87,7 +87,7 @@ export const linearReadIssuesTool: ToolConfig<LinearReadIssuesParams, LinearRead
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Sort order: "createdAt" or "updatedAt" (default: "updatedAt")',
+      description: 'Sort order: "createdAt" or "updatedAt" (default: "createdAt")',
     },
     stateType: {
       type: 'string',

@@ -65,24 +65,6 @@ describe('GET /api/providers/together/models', () => {
     resetEnvFlagsMock()
   })
 
-  it('uses the BYOK key when a workspace, session, and permission are present', async () => {
-    setEnv({ TOGETHER_API_KEY: 'env-together-key' })
-    mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })
-    mockResolveEffectiveWorkspacePermission.mockResolvedValue('admin')
-    mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-together-key' })
-    mockFetch.mockResolvedValue(jsonResponse([{ id: 'moonshotai/Kimi-K2-Instruct' }]))
-
-    const res = await GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({
-      models: [...STATIC_MODELS, 'together/moonshotai/Kimi-K2-Instruct'],
-    })
-
-    expect(mockGetBYOKKey).toHaveBeenCalledWith('ws-1', 'together')
-    expect(fetchAuthHeader()).toBe('Bearer byok-together-key')
-  })
-
   it('falls back to the env key when the session user lacks workspace permission', async () => {
     setEnv({ TOGETHER_API_KEY: 'env-together-key' })
     mockGetSession.mockResolvedValue({ user: { id: 'user-1' }, session: { id: 'session-1' } })

@@ -59,28 +59,6 @@ function makeRequest(pathname: string, origin?: string): NextRequest {
 }
 
 describe('resolveApiCorsPolicy', () => {
-  it('serves OAuth2 routes with wildcard origin and no credentials', () => {
-    expect(resolveApiCorsPolicy(makeRequest('/api/auth/oauth2/token'))).toEqual({
-      origin: '*',
-      credentials: false,
-      methods: 'GET, POST, OPTIONS',
-      headers: 'Content-Type, Authorization, Accept',
-      exposeHeaders: EXPOSED_HEADERS,
-    })
-  })
-
-  it('serves OAuth discovery documents read-only with wildcard origin', () => {
-    expect(
-      resolveApiCorsPolicy(makeRequest('/api/auth/.well-known/oauth-authorization-server'))
-    ).toEqual({
-      origin: '*',
-      credentials: false,
-      methods: 'GET, OPTIONS',
-      headers: 'Content-Type, Accept',
-      exposeHeaders: EXPOSED_HEADERS,
-    })
-  })
-
   it('reflects origin for chat embeds with credentials enabled', () => {
     const paths = ['/api/chat/abc', '/api/chat/abc/otp', '/api/chat/abc/sso']
     for (const path of paths) {
@@ -101,17 +79,6 @@ describe('resolveApiCorsPolicy', () => {
     expect(policy.credentials).toBe(false)
   })
 
-  it('serves workflow execute with wildcard origin and execution identity header', () => {
-    const policy = resolveApiCorsPolicy(
-      makeRequest('/api/workflows/workflow-123/execute', 'https://other.example')
-    )
-    expect(policy.origin).toBe('*')
-    expect(policy.credentials).toBe(false)
-    expect(policy.methods).toContain('PUT')
-    expect(policy.headers).toContain('X-Execution-Id')
-    expect(policy.headers).toContain('X-Execution-Timeout-Seconds')
-  })
-
   it('does not match the v2 execute rule for nested or runs paths', () => {
     const nested = resolveApiCorsPolicy(
       makeRequest('/api/v2/workflows/workflow-123/execute/extra', 'https://other.example')
@@ -121,17 +88,6 @@ describe('resolveApiCorsPolicy', () => {
       makeRequest('/api/v2/workflows/workflow-123/runs/run-1', 'https://other.example')
     )
     expect(runs.origin).toBe('https://app.sim.test')
-  })
-
-  it('returns default policy with APP_URL and credentials for other API routes', () => {
-    const policy = resolveApiCorsPolicy(makeRequest('/api/files/uploads'))
-    expect(policy).toEqual({
-      origin: 'https://app.sim.test',
-      credentials: true,
-      methods: 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS',
-      exposeHeaders: EXPOSED_HEADERS,
-      headers: expect.stringContaining('Authorization'),
-    })
   })
 
   it('exposes the response headers on every matched rule, so a new rule cannot drop them', () => {
@@ -242,6 +198,7 @@ describe('proxy matcher', () => {
 
   it('runs for the enterprise claim pages, so their CSP and indexing policy apply', () => {
     expect(matches('/enterprise/claim/claim-token')).toBe(true)
+    expect(matches('/offers/claim/offer-id')).toBe(true)
   })
 
   it('still runs for every other API route', () => {

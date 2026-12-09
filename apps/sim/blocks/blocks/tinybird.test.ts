@@ -17,14 +17,6 @@ describe('Tinybird on an Agent tool call', () => {
     })
   })
 
-  it('appends from the source URL the model supplied as url', () => {
-    expect(
-      toolCallParams(
-        { token: 'tok', datasource: 'events', url: 'https://example.com/data.csv' },
-        'tinybird_append_datasource'
-      )
-    ).toMatchObject({ datasource: 'events', url: 'https://example.com/data.csv', format: 'csv' })
-  })
   it('keeps the source format the model supplied as format', () => {
     expect(
       toolCallParams(

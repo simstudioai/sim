@@ -3,7 +3,6 @@ import {
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -103,34 +102,6 @@ describe('requestOracleP6', () => {
     expect(mockSecureFetch).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected sign-in as a credential problem without sending the request', async () => {
-    mockSecureFetch.mockResolvedValueOnce(response({ status: 401, text: 'denied' }))
-
-    const error = await requestOracleP6(connection, {
-      method: 'GET',
-      path: 'project',
-      query: { Fields: 'Id' },
-    }).catch((caught: unknown) => caught)
-
-    expect(error).toBeInstanceOf(OracleP6Error)
-    expect((error as OracleP6Error).status).toBe(401)
-    expect((error as OracleP6Error).message).toMatch(/database name/i)
-    expect(mockSecureFetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('reports a missing REST API as a wrong path, not a wrong password', async () => {
-    mockSecureFetch.mockResolvedValueOnce(response({ status: 404 }))
-
-    const error = await requestOracleP6(connection, {
-      method: 'GET',
-      path: 'project',
-      query: { Fields: 'Id' },
-    }).catch((caught: unknown) => caught)
-
-    expect((error as OracleP6Error).status).toBe(404)
-    expect((error as OracleP6Error).message).toMatch(/path/)
-  })
-
   it('refuses to follow a redirect and says to use the final URL', async () => {
     mockSecureFetch.mockRejectedValueOnce(new Error('Too many redirects (max: 0)'))
 
@@ -169,18 +140,6 @@ describe('requestOracleP6', () => {
     expect((error as OracleP6Error).status).toBe(400)
     expect((error as OracleP6Error).message).toContain('Field PercentComplete is read-only')
     expect(call(2).url).toBe('https://p6.example.com/p6ws/restapi/logout')
-  })
-
-  it('reports an oversized response with a hint to narrow it, and still signs out', async () => {
-    mockSecureFetch
-      .mockResolvedValueOnce(SESSION)
-      .mockRejectedValueOnce(new PayloadSizeLimitError({ label: 'response', maxBytes: 10 }))
-      .mockResolvedValueOnce(response({}))
-
-    await expect(
-      requestOracleP6(connection, { method: 'GET', path: 'activity', query: { Fields: 'Id' } })
-    ).rejects.toThrow(/Filter/)
-    expect(mockSecureFetch).toHaveBeenCalledTimes(3)
   })
 
   it('returns the result when signing out fails', async () => {

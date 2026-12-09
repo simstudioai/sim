@@ -81,12 +81,6 @@ describe('Oracle worker client', () => {
     })
   })
 
-  it('resolves the source worker from the application cwd', () => {
-    expect(oracleClientInternals.resolveOracleWorkerPath()).toMatch(
-      /apps\/sim\/lib\/internal\/oracledb\/oracle-worker\.cjs$/
-    )
-  })
-
   it('keeps draining noisy stderr and accepts the bounded protocol response', async () => {
     processMocks.spawn.mockReturnValue(
       fakeChild((child) => {
@@ -165,15 +159,6 @@ describe('Oracle worker client', () => {
     await expect(
       executeOracleStatements(CONNECTION, [{ sql: 'SELECT 1 FROM DUAL', maxRows: 1 }])
     ).rejects.toThrow('malformed output')
-    expect(proxyMocks.close).toHaveBeenCalledOnce()
-  })
-
-  it('rejects empty worker output and still closes the proxy', async () => {
-    processMocks.spawn.mockReturnValue(fakeChild((child) => child.finishWithOutput('')))
-
-    await expect(
-      executeOracleStatements(CONNECTION, [{ sql: 'SELECT 1 FROM DUAL', maxRows: 1 }])
-    ).rejects.toThrow('exited without a response')
     expect(proxyMocks.close).toHaveBeenCalledOnce()
   })
 

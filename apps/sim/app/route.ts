@@ -5,10 +5,12 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import {
   acceptsMarkdown,
-  type ContentCoding,
-  getWebsiteHomepage,
+  encodedBody,
+  getWebsiteDocument,
   negotiateContentCoding,
-} from '@/lib/website/homepage'
+  WEBSITE_DOCUMENT_SECURITY_HEADERS,
+} from '@/lib/website/documents'
+import { throttledWarning } from '@/lib/website/warnings'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,9 +25,7 @@ const logger = createLogger('WebsiteHomepage')
 const HOMEPAGE_HEADERS = {
   'Cache-Control': 'private, no-store',
   Vary: 'Accept, Accept-Encoding, Cookie',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  ...WEBSITE_DOCUMENT_SECURITY_HEADERS,
 } as const
 
 /** Nothing on the fallback page loads anything. */
@@ -35,38 +35,9 @@ const FALLBACK_POLICY =
 const FALLBACK_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
 
-/** Each kind of website trouble is logged at most this often; visitors meanwhile get the same answer. */
-const FAILURE_LOG_INTERVAL_MS = 60_000
-
-function throttledWarning(message: string): (details: Record<string, string>) => void {
-  let lastLoggedAt = Number.NEGATIVE_INFINITY
-  return (details) => {
-    const now = Date.now()
-    if (now - lastLoggedAt < FAILURE_LOG_INTERVAL_MS) return
-    lastLoggedAt = now
-    logger.warn(message, details)
-  }
-}
-
-/**
- * Next.js never compresses a route handler's response and drops a `Content-Encoding` it sets, so
- * the homepage is sent in a coding cached with its copy, and the patched `sendResponse` keeps the
- * `Content-Encoding` of a body marked as encoded here (`patches/next@*.patch`).
- */
-function encodedBody(
-  copy: { body: string; encodedBodies: Record<ContentCoding, Uint8Array<ArrayBuffer>> },
-  coding: ContentCoding | null
-): { body: string | Uint8Array<ArrayBuffer>; headers: Record<string, string> } {
-  if (!coding) return { body: copy.body, headers: {} }
-  return {
-    body: copy.encodedBodies[coding],
-    headers: { 'Content-Encoding': coding, 'X-Sim-Encoded-Body': '1' },
-  }
-}
-
-const warnUnavailable = throttledWarning('Website homepage unavailable')
-const warnStale = throttledWarning('Serving a stale website homepage')
-const warnMarkdownUnavailable = throttledWarning('Website Markdown homepage unavailable')
+const warnUnavailable = throttledWarning(logger, 'Website homepage unavailable')
+const warnStale = throttledWarning(logger, 'Serving a stale website homepage')
+const warnMarkdownUnavailable = throttledWarning(logger, 'Website Markdown homepage unavailable')
 
 /**
  * The anonymous homepage on Sim Cloud: the public website's static root, fetched privately from
@@ -90,7 +61,7 @@ export const GET = withRouteHandler(
     const coding = negotiateContentCoding(request.headers.get('accept-encoding'))
 
     if (acceptsMarkdown(request.headers.get('accept'))) {
-      const markdown = await getWebsiteHomepage(origin, 'markdown')
+      const markdown = await getWebsiteDocument(origin, 'home-markdown')
       if (markdown.ok) {
         if (markdown.refreshFailure)
           warnStale({ format: 'markdown', reason: markdown.refreshFailure })
@@ -109,7 +80,7 @@ export const GET = withRouteHandler(
       warnMarkdownUnavailable({ reason: markdown.reason })
     }
 
-    const homepage = await getWebsiteHomepage(origin, 'html')
+    const homepage = await getWebsiteDocument(origin, 'home')
     if (!homepage.ok) {
       warnUnavailable({ reason: homepage.reason })
       return new Response(FALLBACK_HTML, {

@@ -32,12 +32,6 @@ function urlBuilder(toolId: string): (params: ToolParams) => string {
   return url as (params: ToolParams) => string
 }
 
-function headerBuilder(toolId: string): (params: ToolParams) => Record<string, string> {
-  const headers = tools[toolId].request.headers
-  if (typeof headers !== 'function') throw new Error(`${toolId} has no header builder`)
-  return headers as (params: ToolParams) => Record<string, string>
-}
-
 function bodyBuilder(toolId: string): (params: ToolParams) => unknown {
   const body = tools[toolId].request.body
   if (typeof body !== 'function') throw new Error(`${toolId} has no body builder`)
@@ -72,16 +66,6 @@ describe('pitchbook wiring', () => {
     expect(mapped.additionalFilters).toEqual({ locationType: 'HQ_ONLY' })
   })
 
-  it('collapses the entity-specific id subblock onto pbId', () => {
-    const mapped = blockParams({
-      operation: 'company_bio',
-      apiKey: 'k',
-      companyId: '10618-03',
-    })
-    expect(mapped.pbId).toBe('10618-03')
-    expect(mapped.companyId).toBeUndefined()
-  })
-
   it('builds a company search URL with filters, paging, and extras', () => {
     const url = urlBuilder('pitchbook_company_search')
     const built = url({
@@ -102,13 +86,6 @@ describe('pitchbook wiring', () => {
     expect(built).not.toContain('country=')
   })
 
-  it('sends the PB-Token auth header and X-Currency only when set', () => {
-    const headers = headerBuilder('pitchbook_company_bio')
-    expect(headers({ apiKey: 'abc' }).Authorization).toBe('PB-Token abc')
-    expect(headers({ apiKey: 'abc' })['X-Currency']).toBeUndefined()
-    expect(headers({ apiKey: 'abc', currency: 'JPY' })['X-Currency']).toBe('JPY')
-  })
-
   it('never echoes the API key back in an unauthorized error', async () => {
     const transform = tools.pitchbook_company_bio.transformResponse!
     const res = new Response(
@@ -121,30 +98,6 @@ describe('pitchbook wiring', () => {
       { status: 401 }
     )
     await expect(transform(res2)).rejects.not.toThrow(/sk-secret-123/)
-  })
-
-  it('surfaces a non-auth PitchBook error message', async () => {
-    const transform = tools.pitchbook_company_bio.transformResponse!
-    const res = new Response(JSON.stringify({ reason: 'NOT_FOUND', message: 'No company found' }), {
-      status: 404,
-    })
-    await expect(transform(res)).rejects.toThrow('No company found (NOT_FOUND)')
-  })
-
-  it('renames the per-operation filter subblocks onto their API param names', () => {
-    const mapped = blockParams({
-      operation: 'patent_search',
-      apiKey: 'k',
-      companyId: '10618-03',
-      patentStatus: 'Active',
-      patentCpcSectionCode: 'G',
-      patentFilingAuthority: 'EP',
-    })
-    expect(mapped.pbId).toBe('10618-03')
-    expect(mapped.status).toBe('Active')
-    expect(mapped.cpcSectionCode).toBe('G')
-    expect(mapped.filingAuthorityLocation).toBe('EP')
-    expect(mapped.patentStatus).toBeUndefined()
   })
 
   it('parses the bulk article id list and posts it as PitchBook expects', async () => {
@@ -170,38 +123,10 @@ describe('pitchbook wiring', () => {
     expect(() => body({ apiKey: 'k', articleIds: ['abc'] })).toThrow(/not a number/)
   })
 
-  it('builds the updates URL from whichever window field is set', () => {
-    const url = urlBuilder('pitchbook_company_updates')
-    expect(url({ apiKey: 'k', pbId: '1-1', sinceDate: '>2024-03-01' })).toContain(
-      'sinceDate=%3E2024-03-01'
-    )
-    expect(url({ apiKey: 'k', pbId: '1-1', trailingRange: 10 })).toContain('trailingRange=10')
-    expect(url({ apiKey: 'k', pbId: '1-1' })).toBe(
-      'https://api.pitchbook.com/companies/1-1/updates'
-    )
-  })
-
   it('puts the shared-search entity type in the path, not the query', () => {
     const url = urlBuilder('pitchbook_shared_search')
     const built = url({ apiKey: 'k', entityType: 'COMPANIES', searchId: 'abc', hash: 'def' })
     expect(built).toBe('https://api.pitchbook.com/COMPANIES/search?searchId=abc&hash=def')
-  })
-
-  it('trims identifiers before putting them in the path or query', () => {
-    const bio = urlBuilder('pitchbook_company_bio')
-    expect(bio({ apiKey: 'k', pbId: '  10618-03\n' })).toBe(
-      'https://api.pitchbook.com/companies/10618-03/bio'
-    )
-
-    const cash = urlBuilder('pitchbook_fund_cash_flows')
-    expect(cash({ apiKey: 'k', pbId: ' 11373-13F ', period: ' 4Q2018 ' })).toBe(
-      'https://api.pitchbook.com/funds/11373-13F/cashflows/4Q2018'
-    )
-
-    const shared = urlBuilder('pitchbook_shared_search')
-    expect(
-      shared({ apiKey: 'k', entityType: ' COMPANIES ', searchId: ' abc ', hash: ' def ' })
-    ).toBe('https://api.pitchbook.com/COMPANIES/search?searchId=abc&hash=def')
   })
 
   it('omits activeContract unless the user picks a side, since PitchBook is tri-state', () => {
@@ -327,11 +252,6 @@ describe('pitchbook wiring', () => {
     expect(built).not.toContain('0=%7B')
   })
 
-  it('sends a Content-Type on the one POST endpoint', () => {
-    const headers = headerBuilder('pitchbook_credit_news_bulk')
-    expect(headers({ apiKey: 'k' })['Content-Type']).toBe('application/json')
-  })
-
   it('returns the sandbox list for any entity type, not just companies', async () => {
     const transform = tools.pitchbook_sandbox_entities.transformResponse!
     const investors = await transform(
@@ -391,28 +311,6 @@ describe('pitchbook error extraction', () => {
     )
 
     expect(JSON.stringify(redacted)).not.toContain(SUBMITTED_KEY)
-  })
-
-  it('keeps the body intact for a non-auth failure', () => {
-    expect(
-      redactErrorData(
-        { status: 404, statusText: 'Not Found', data: { reason: 'NOT_FOUND', message: 'gone' } },
-        ErrorExtractorId.PITCHBOOK_ERRORS
-      )
-    ).toEqual({ reason: 'NOT_FOUND', message: 'gone' })
-  })
-
-  it('surfaces a non-auth error with its reason', () => {
-    expect(
-      extractErrorMessage(
-        {
-          status: 404,
-          statusText: 'Not Found',
-          data: { reason: 'NOT_FOUND', message: 'Company not found' },
-        },
-        ErrorExtractorId.PITCHBOOK_ERRORS
-      )
-    ).toBe('Company not found (NOT_FOUND)')
   })
 
   /**

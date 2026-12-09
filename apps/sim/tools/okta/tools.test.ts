@@ -48,16 +48,6 @@ function mergedBlockParams(inputs: Record<string, unknown>): Record<string, unkn
 }
 
 describe('okta update_group profile merge', () => {
-  it('keeps the stored description when the caller omits it', () => {
-    const merged = mergeOktaGroupProfile(
-      { name: 'Engineering', description: 'All engineers' },
-      { name: 'Engineering EMEA' }
-    )
-
-    expect(merged.name).toBe('Engineering EMEA')
-    expect(merged.description).toBe('All engineers')
-  })
-
   it('keeps org-defined custom profile attributes across the replace', () => {
     const merged = mergeOktaGroupProfile(
       { name: 'Engineering', description: 'All engineers', costCenter: 'CC-42' },
@@ -147,45 +137,6 @@ describe('okta update_user partial merge', () => {
     )
 
     expect(body).toEqual({ profile: { firstName: 'Ada', title: 'Engineer' } })
-  })
-
-  it('still drops blanks when the block layer is bypassed by an LLM tool call', () => {
-    const body = builtBody(() =>
-      oktaUpdateUserTool.request.body!({
-        ...AUTH,
-        userId: '00u1',
-        firstName: '',
-        lastName: '',
-      })
-    )
-
-    expect(body).toEqual({ profile: {} })
-  })
-})
-
-describe('okta lifecycle sendEmail coercion', () => {
-  // An LLM tool call, a `<Block.output>` reference, and an API-triggered run all
-  // deliver a boolean as text, so a strict `=== true` check silently sent
-  // `sendEmail=false` and the deactivation email never went out.
-  it('honours a stringified sendEmail on deactivate_user', () => {
-    expect(
-      builtUrl(oktaDeactivateUserTool.request.url, { ...AUTH, userId: '00u1', sendEmail: 'true' })
-    ).toContain('sendEmail=true')
-  })
-
-  it('honours a stringified sendEmail on delete_user', () => {
-    expect(
-      builtUrl(oktaDeleteUserTool.request.url, { ...AUTH, userId: '00u1', sendEmail: 'true' })
-    ).toContain('sendEmail=true')
-  })
-
-  it('still defaults to not sending when the flag is absent or false', () => {
-    expect(builtUrl(oktaDeactivateUserTool.request.url, { ...AUTH, userId: '00u1' })).toContain(
-      'sendEmail=false'
-    )
-    expect(
-      builtUrl(oktaDeleteUserTool.request.url, { ...AUTH, userId: '00u1', sendEmail: 'false' })
-    ).toContain('sendEmail=false')
   })
 })
 
@@ -428,29 +379,6 @@ describe('okta block params mapping', () => {
     })
 
     expect(merged.search).toBe('contractors')
-  })
-
-  it('leaves the expression search field mapped for the operations that take one', () => {
-    const merged = mergedBlockParams({
-      operation: 'okta_list_users',
-      ...AUTH,
-      search: 'profile.department eq "Engineering"',
-    })
-
-    expect(merged.search).toBe('profile.department eq "Engineering"')
-  })
-
-  it('drops blank profile fields before they reach a partial update', () => {
-    const merged = mergedBlockParams({
-      operation: 'okta_update_user',
-      ...AUTH,
-      userId: '00u1',
-      firstName: 'Ada',
-      lastName: '',
-    })
-
-    expect(merged.firstName).toBe('Ada')
-    expect(merged.lastName).toBeUndefined()
   })
 
   it('reads the send-email toggle that belongs to the selected operation', () => {

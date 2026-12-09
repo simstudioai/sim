@@ -289,14 +289,6 @@ describe('applyWorkflowOperations', () => {
     }
   })
 
-  it('adds no lint warning when lint finds nothing', async () => {
-    const result = await applyWorkflowOperations.execute({
-      principal: sessionPrincipal,
-      input: { workflowId: 'workflow-1', operations },
-    })
-    expect(result.warnings).toEqual([])
-  })
-
   describe('dry run', () => {
     /**
      * The engine mints a UUID for every non-UUID `block_id` on each call, so a

@@ -41,7 +41,6 @@ import { ensureProductionComposeFile } from './compose-asset'
 import { SetupError } from './errors'
 import {
   composeInstallFromDirectory,
-  composeServiceQuery,
   composeServiceState,
   type Install,
   refreshComposeFileForUpdate,
@@ -120,19 +119,6 @@ describe('status service rows', () => {
       const key = `${project?.split('=').pop()}/${service?.split('=').pop()}`
       return key in states ? states[key]! : ''
     }
-
-  it('queries Compose services by project and service label', () => {
-    expect(composeServiceQuery('sim-abc', 'db')).toEqual([
-      'ps',
-      '-a',
-      '--filter',
-      'label=com.docker.compose.project=sim-abc',
-      '--filter',
-      'label=com.docker.compose.service=db',
-      '--format',
-      '{{.State}}',
-    ])
-  })
 
   it('shows only Compose rows for a Compose install', () => {
     const rows = serviceStatusRows(

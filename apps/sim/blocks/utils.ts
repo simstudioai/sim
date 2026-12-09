@@ -15,6 +15,7 @@ import type {
   OutputFieldDefinition,
   SubBlockConfig,
 } from '@/blocks/types'
+import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import {
   findProviderFromModel,
@@ -27,6 +28,7 @@ import {
   isCustomModelId,
   isEvaluationModel,
   orderModelIdsByReleaseDate,
+  resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
@@ -414,9 +416,18 @@ function hasOllamaInstance(): boolean {
   return useProvidersStore.getState().providers.ollama.models.length > 0
 }
 
+/** The `model` value a condition matches when no model is chosen. */
+const NO_MODEL_SELECTED = '__no_model_selected__'
+
+/**
+ * A `required` result meaning "required once a model is chosen", decided without reading the
+ * block's values, so the workflow SDK and public catalogs can project it as data.
+ */
+const REQUIRED_WHERE_SHOWN = { field: 'model', value: NO_MODEL_SELECTED, not: true } as const
+
 function buildModelVisibilityCondition(model: string, shouldShow: boolean) {
   if (!model) {
-    return { field: 'model', value: '__no_model_selected__' }
+    return { field: 'model', value: NO_MODEL_SELECTED }
   }
 
   return shouldShow ? { field: 'model', value: model } : { field: 'model', value: model, not: true }
@@ -536,13 +547,23 @@ export function findConfiguredModelProvider(model: string): ProviderId | null {
  * reasoning effort or verbosity. Gates on the capability list, but keeps the field visible
  * when `model` itself holds a variable or block reference — the concrete model id is only
  * known at execution time then, so matching a reference against a static list would hide
- * the field for every workflow that binds its model dynamically.
+ * the field for every workflow that binds its model dynamically. With `gatewayModels`, a
+ * gateway model (Vercel AI Gateway) shows the field when its upstream catalogue model has it.
  */
-export function getModelCapabilityCondition(capableModels: string[]) {
+export function getModelCapabilityCondition(
+  capableModels: string[],
+  options: { gatewayModels?: boolean } = {}
+) {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
     if (containsReference(model)) {
       return buildModelVisibilityCondition(model, true)
+    }
+    if (options.gatewayModels) {
+      const tuningModel = resolveTuningModelId(model).toLowerCase()
+      if (tuningModel !== model.toLowerCase() && capableModels.includes(tuningModel)) {
+        return buildModelVisibilityCondition(model, true)
+      }
     }
     return { field: 'model', value: capableModels }
   }
@@ -557,6 +578,27 @@ export function getApiKeyCondition() {
     const model = typeof values?.model === 'string' ? values.model : ''
     const shouldShow = shouldRequireApiKeyForModel(model)
     return buildModelVisibilityCondition(model, shouldShow)
+  }
+}
+
+/**
+ * Whether the API Key field must be filled where it shows. It always must on self-hosted Sim,
+ * decided without reading `values` so the workflow SDK catalog still marks the key required.
+ * On hosted Sim a provider that runs on the workspace's BYOK key ({@link runsOnHostedWorkspaceKey})
+ * needs nothing typed here; the field stays visible, and a key typed into it is used when the
+ * workspace has no BYOK key. A run with no key anywhere fails with the provider's own error.
+ */
+export function getApiKeyRequiredCondition() {
+  return (values?: Record<string, unknown>) => {
+    if (!getDeploymentShape().hosted) return REQUIRED_WHERE_SHOWN
+    const model = typeof values?.model === 'string' ? values.model : ''
+    // A reference after the namespace still names its provider; a bare reference names none.
+    const literalProvider = model && !containsReference(model.split('/')[0])
+    const provider = literalProvider ? findConfiguredModelProvider(model) : null
+    if (provider && runsOnHostedWorkspaceKey(provider)) {
+      return { field: 'model', value: model, not: true }
+    }
+    return REQUIRED_WHERE_SHOWN
   }
 }
 
@@ -785,7 +827,7 @@ export function getProviderCredentialSubBlocks(
       placeholder: 'Enter your API key',
       password: true,
       connectionDroppable: false,
-      required: true,
+      required: getApiKeyRequiredCondition(),
       condition: getApiKeyCondition(),
     },
     {

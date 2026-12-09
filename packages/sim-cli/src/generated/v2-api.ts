@@ -9257,6 +9257,7 @@ export type GetSourceCatalogResponse = {
                 | {
                     opaque: true
                   }
+              requiredForModel?: Record<string, boolean>
               dependsOn?: {
                 all: Array<string>
                 any: Array<string>
@@ -9489,6 +9490,7 @@ export type GetSourceCatalogResponse = {
                 | {
                     opaque: true
                   }
+              requiredForModel?: Record<string, boolean>
               dependsOn?: {
                 all: Array<string>
                 any: Array<string>
@@ -9681,6 +9683,7 @@ export type GetSourceCatalogResponse = {
         | {
             opaque: true
           }
+      requiredForModel?: Record<string, boolean>
       dependsOn?: {
         all: Array<string>
         any: Array<string>

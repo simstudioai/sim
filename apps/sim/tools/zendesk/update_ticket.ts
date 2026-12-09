@@ -117,7 +117,8 @@ export const zendeskUpdateTicketTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated tags (e.g., "billing, urgent")',
+      description:
+        'Comma-separated tags that replace the existing tags on the ticket (e.g., "billing, urgent")',
     },
     assigneeId: {
       type: 'string',

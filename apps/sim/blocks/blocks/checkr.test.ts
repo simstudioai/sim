@@ -15,17 +15,6 @@ const toolCall = (operation: string, merged: Record<string, unknown>) => ({
 })
 
 describe('CheckrBlock tool calls', () => {
-  it('sends the stored report tags when ordering a report', () => {
-    const params = toolCall('create_report', {
-      apiKey: 'key',
-      candidateId: 'cand_1',
-      package: 'basic',
-      reportTags: 'urgent, onsite',
-    })
-
-    expect(params.tags).toEqual(['urgent', 'onsite'])
-  })
-
   it('keeps the model node and work locations when updating a continuous check', () => {
     const params = toolCall('update_continuous_check', {
       apiKey: 'key',

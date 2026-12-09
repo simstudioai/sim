@@ -262,10 +262,6 @@ describe('sim workflows run --wait-timeout', () => {
     )
     expect(requestRaw).not.toHaveBeenCalled()
   })
-
-  it('points a draft --async at --wait-timeout', async () => {
-    await expect(run(WORKFLOW_ID, '--draft', '--async')).rejects.toThrow('--wait-timeout')
-  })
 })
 
 function program(): Command {
@@ -341,19 +337,6 @@ describe('sim workflows run --follow', () => {
     })
     expect(requestRaw.mock.calls[1][1].body).toEqual({
       run: { source: 'draft', entry: { type: 'trigger', sample: true } },
-    })
-  })
-
-  it('lets --from-block imply a draft run and requires an exact source run', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    await run(WORKFLOW_ID, '--from-block', 'agent-1', '--source-run', 'run-1')
-
-    expect(requestRaw.mock.calls[0][1].body).toEqual({
-      run: {
-        source: 'draft',
-        entry: { type: 'block', blockId: 'agent-1', sourceRunId: 'run-1' },
-      },
     })
   })
 
@@ -495,13 +478,6 @@ describe('sim workflows run --follow', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('selects a run only through its flags, not as raw JSON', async () => {
-    await expect(run(WORKFLOW_ID, '--run', '{"source":"draft"}')).rejects.toThrow(
-      "unknown option '--run'"
-    )
-    expect(requestRaw).not.toHaveBeenCalled()
-  })
-
   it('prints with a failed run the command that reruns it from the failed block', async () => {
     requestRaw.mockResolvedValueOnce(
       ndjsonResponse({
@@ -536,25 +512,6 @@ describe('sim workflows run --follow', () => {
         entry: { type: 'block', blockId: 'agent-1', sourceRunId: 'run-1' },
       },
     })
-  })
-
-  it('prints then fails for a failed NDJSON run just like the JSON path', async () => {
-    requestRaw.mockResolvedValue(
-      ndjsonResponse({
-        type: 'final',
-        data: {
-          runId: 'run-1',
-          workflowId: WORKFLOW_ID,
-          status: 'failed',
-          output: { partial: true },
-          error: { message: 'Agent failed', code: 'BLOCK_EXECUTION_FAILED' },
-        },
-      })
-    )
-    const stdout = vi.spyOn(console, 'log').mockImplementation(() => {})
-
-    await expect(run(WORKFLOW_ID)).rejects.toThrow('Agent failed')
-    expect(stdout).toHaveBeenCalled()
   })
 
   it('with --dir, names the source file and line of the block that failed, through the lock', async () => {

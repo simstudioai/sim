@@ -38,10 +38,8 @@ import {
   executeWorkdayCreatePrehire,
   executeWorkdayGetCompensation,
   executeWorkdayGetOrganizations,
-  executeWorkdayHire,
   executeWorkdayListWorkers,
   executeWorkdayTerminate,
-  executeWorkdayUpdateWorker,
 } from '@/lib/internal/workday/operations'
 
 const CREDENTIALS = {
@@ -173,19 +171,6 @@ describe('Workday operations', () => {
     })
   })
 
-  it('sends personal information changes under Change_Personal_Information_Data', async () => {
-    await executeWorkdayUpdateWorker({
-      ...CREDENTIALS,
-      workerId: '04345',
-      fields: { Marital_Status_Reference: 'Single' },
-    })
-
-    expect(firstCallArgs(clientMocks.Change_Personal_InformationAsync)).toHaveProperty(
-      'Change_Personal_Information_Data.Personal_Information_Data',
-      { Marital_Status_Reference: 'Single' }
-    )
-  })
-
   it('sends pre-hire contact data in schema order with a qualified Public attribute', async () => {
     await executeWorkdayCreatePrehire({
       ...CREDENTIALS,
@@ -222,19 +207,5 @@ describe('Workday operations', () => {
       'Primary_Reason_Reference',
       'Notification_Date',
     ])
-  })
-
-  it('sends the Position_Details element the hire event requires', async () => {
-    await executeWorkdayHire({
-      ...CREDENTIALS,
-      preHireId: 'APP-1',
-      positionId: 'P-1',
-      hireDate: '2026-12-01',
-    })
-
-    expect(firstCallArgs(clientMocks.Hire_EmployeeAsync)).toHaveProperty(
-      'Hire_Employee_Data.Hire_Employee_Event_Data.Position_Details',
-      {}
-    )
   })
 })

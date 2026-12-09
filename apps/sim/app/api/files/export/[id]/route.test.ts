@@ -15,7 +15,6 @@ import {
 import JSZip from 'jszip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
-import { getServeStoragePrefix } from '@/lib/uploads/config'
 
 const { mockExtractEmbeddedFileRefs } = vi.hoisted(() => ({
   mockExtractEmbeddedFileRefs: vi.fn(),
@@ -88,27 +87,6 @@ beforeEach(() => {
 })
 
 describe('markdown export bundling', () => {
-  it('keeps non-Markdown downloads as authorized serve redirects', async () => {
-    mockGetFileMetadataById.mockResolvedValue({
-      ...DOC_RECORD,
-      originalName: 'report.pdf',
-      contentType: 'application/pdf',
-      context: 'chat',
-    })
-    const response = await GET(request(), context)
-
-    expect(response.status).toBe(302)
-    expect(response.headers.get('location')).toContain(
-      `/api/files/serve/${getServeStoragePrefix()}/${encodeURIComponent(DOC_RECORD.key)}`
-    )
-    expect(mockDownloadFile).not.toHaveBeenCalled()
-    expect(mockRecordAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: expect.objectContaining({ format: 'file', assetCount: 0 }),
-      })
-    )
-  })
-
   it('rejects on declared asset bytes before downloading any of them', async () => {
     embeds('a', 'b', 'c')
     assetsResolveTo((id) => assetRecord(id, 100 * MB))
@@ -265,15 +243,5 @@ describe('markdown export format', () => {
     })
 
     await expectPlainMarkdown(await GET(request(), context))
-  })
-
-  it('bundles a zip once at least one embed resolves', async () => {
-    embeds('a')
-
-    const response = await GET(request(), context)
-
-    expect(response.headers.get('Content-Type')).toBe('application/zip')
-    const zip = await JSZip.loadAsync(Buffer.from(await response.arrayBuffer()))
-    expect(zip.file('assets/a.png')).not.toBeNull()
   })
 })

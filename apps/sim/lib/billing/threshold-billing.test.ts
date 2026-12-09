@@ -362,6 +362,7 @@ describe('checkAndBillOverageThreshold', () => {
   })
 
   it('does not compare a hard-capped Enterprise reporting window to Stripe before the ineligible no-op', async () => {
+    mockIsEnterprise.mockReturnValue(true)
     mockGetHighestPrioritySubscription.mockResolvedValue({
       ...userSubscription,
       plan: 'enterprise',

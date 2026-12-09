@@ -515,7 +515,7 @@ export const env = createEnv({
     SOCKET_SERVER_URL:                     z.string().url().optional(),            // WebSocket server URL for real-time features
     PORT:                                  z.number().optional(),                  // Main application port
     SIM_MCP_URL:                           z.string().url().optional(),            // Public URL of the Sim MCP server when served on its own host (e.g., https://mcp.sim.ai/mcp); defaults to <NEXT_PUBLIC_APP_URL>/api/mcp
-    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website (simstudioai/site), e.g. http://site.landing.production.sim.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors. Unset, / goes to sign-in
+    LANDING_INTERNAL_ORIGIN:               z.string().url().optional(),            // Private origin of the public website (simstudioai/site), e.g. http://site.landing.production.sim.internal:8080; Sim Cloud serves its homepage at / for anonymous visitors, and its 404 page for a path the platform has no page for. Unset, / goes to sign-in
     INTERNAL_API_BASE_URL:                 z.string().optional(),                  // Optional internal base URL for server-side self-calls; must include protocol if set (e.g., http://sim-app.namespace.svc.cluster.local:3000)
     ALLOWED_ORIGINS:                       z.string().optional(),                  // CORS allowed origins
     PII_URL:                               z.string().optional(),                  // Presidio PII service base URL serving /analyze + /anonymize (standalone ECS service; default http://localhost:5001 for local dev)
@@ -631,6 +631,7 @@ export const env = createEnv({
     CHANGELOG:                             z.boolean().optional(),                 // Fallback for the `changelog` feature flag off AppConfig
     SIM_LINKS:                             z.boolean().optional(),                 // Fallback for the `sim-links` feature flag off AppConfig
     PEOPLE:                                z.boolean().optional(),                 // Fallback for the `people` feature flag off AppConfig
+    SPONSORED_SUBSCRIPTIONS:               z.boolean().optional(),                 // Fallback for the `sponsored-subscriptions` feature flag off AppConfig
     ORGANIZATION_ACTIVITY_ROLLUP_READS:    z.boolean().optional(),                 // Fallback for the `organization-activity-rollup-reads` feature flag off AppConfig
     ACTIVITY_ROLLUP_MAINTENANCE:           z.boolean().optional(),                 // Fallback for the `activity-rollup-maintenance` feature flag off AppConfig
     ACTIVITY_ROLLUP_BACKFILL_ROWS_PER_SECOND: z.coerce.number().int().positive().optional(), // Source rows the activity rollup backfill reads per second (default 20000)

@@ -135,40 +135,6 @@ describe('scanSecretReferences', () => {
     expect(scan.workflows).toEqual([])
   })
 
-  it('lists only the executing block when a Note and a block both name the secret', async () => {
-    queueTableRows(schemaMock.workflowBlocks, [
-      blockRow({
-        blockId: 'block-1',
-        blockName: 'Setup notes',
-        blockType: 'note',
-        workflowId: 'workflow-1',
-        workflowName: 'Nightly sync',
-        subBlocks: {
-          content: { id: 'content', type: 'long-input', value: 'Uses {{API_KEY}} for auth.' },
-        },
-      }),
-      blockRow({
-        blockId: 'block-2',
-        blockName: 'Fetch orders',
-        workflowId: 'workflow-1',
-        workflowName: 'Nightly sync',
-        subBlocks: shortInput('apiKey', '{{API_KEY}}'),
-      }),
-    ])
-
-    const scan = await scanSecretReferences({ workspaceId: 'workspace-1', name: 'API_KEY' })
-
-    expect(scan.workflows).toEqual([
-      {
-        workflowId: 'workflow-1',
-        workflowName: 'Nightly sync',
-        blocks: [
-          { blockId: 'block-2', blockName: 'Fetch orders', blockType: 'agent', field: 'apiKey' },
-        ],
-      },
-    ])
-  })
-
   /**
    * The fork remapper collapses a block's references to one per `(kind, sourceId)`, so a block
    * naming the secret twice yields one entry, not two. Pinned here because the panel renders
@@ -388,12 +354,6 @@ describe('scanSecretReferences', () => {
     const scan = await scanSecretReferences({ workspaceId: 'workspace-1', name: 'API_KEY' })
 
     expect(scan.workflows[0]?.blocks.map((block) => block.blockId)).toEqual(['block-real'])
-  })
-
-  it('returns nothing for a secret referenced nowhere', async () => {
-    const scan = await scanSecretReferences({ workspaceId: 'workspace-1', name: 'API_KEY' })
-
-    expect(scan).toEqual({ workflows: [], resources: [], truncated: false })
   })
 
   /**

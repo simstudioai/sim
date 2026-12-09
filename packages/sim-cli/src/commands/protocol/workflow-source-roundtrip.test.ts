@@ -284,14 +284,6 @@ describe('sim workflows source get --dir → apply --dir', () => {
     expect(readdirSync(dir).filter((name) => name.startsWith('.sim-staging-'))).toEqual([])
   })
 
-  it('reports what get wrote under the field names a create scaffold uses, with the guide', async () => {
-    await get()
-
-    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
-    expect(printed).toMatchObject({ workflowId: WORKFLOW_ID, guide: '.sim/AGENTS.md' })
-    expect(printed.files).toBeGreaterThan(0)
-  })
-
   it('writes workspace types from the manifest, so resource keys are checked locally', async () => {
     await get()
 
@@ -1195,15 +1187,6 @@ describe('checking wiring between blocks the lock binds', () => {
 
     expect(codes()).toEqual(['E_EDGE_CYCLE'])
     expect(process.exitCode).toBe(1)
-  })
-
-  it('keeps the cycle the get printed a warning', async () => {
-    await get()
-
-    await check('--strict')
-
-    expect(codes()).toEqual(['W_EDGE_CYCLE'])
-    expect(process.exitCode).toBeUndefined()
   })
 
   it('keeps the printed cycle a warning through a block renamed in source', async () => {

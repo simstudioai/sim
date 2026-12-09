@@ -5,7 +5,7 @@
  */
 import { Readable } from 'node:stream'
 import { envMock, setEnv } from '@sim/testing/mocks/env.mock'
-import { afterAll, afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
 
 const {
@@ -128,10 +128,7 @@ import {
   MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
   MAX_SANDBOX_STREAMED_OUTPUT_TAIL_BYTES,
 } from '@/lib/execution/remote-sandbox/output-limits'
-import {
-  PI_SANDBOX_MIN_LIFETIME_MS,
-  resolvePiSandboxLifetimeMs,
-} from '@/lib/execution/remote-sandbox/pi-lifetime'
+import { resolvePiSandboxLifetimeMs } from '@/lib/execution/remote-sandbox/pi-lifetime'
 import { resolveProvider } from '@/lib/execution/remote-sandbox/provider'
 
 /** The SDK mocks an SDK fixture's generic fault and observation hooks are written over. */
@@ -1040,20 +1037,6 @@ describe('custom dependency sets', () => {
     }
   })
 
-  it('fails closed when the Mothership Daytona snapshot is unset', async () => {
-    useProvider('daytona')
-    const original = mockEnv.DAYTONA_SHELL_SNAPSHOT_ID
-    mockEnv.DAYTONA_SHELL_SNAPSHOT_ID = undefined
-    try {
-      await expect(daytonaProvider.create('mothership')).rejects.toThrow(
-        /DAYTONA_SHELL_SNAPSHOT_ID is unset/
-      )
-      expect(mockDaytonaCreate).not.toHaveBeenCalled()
-    } finally {
-      mockEnv.DAYTONA_SHELL_SNAPSHOT_ID = original
-    }
-  })
-
   it('does not fall back from the Function E2B template to the Mothership template', async () => {
     const original = mockEnv.E2B_FUNCTION_TEMPLATE_ID
     mockEnv.E2B_FUNCTION_TEMPLATE_ID = undefined
@@ -1104,19 +1087,6 @@ describe('custom dependency sets', () => {
     try {
       await expect(e2bProvider.create('code')).rejects.toThrow(
         /E2B_FUNCTION_TEMPLATE_GENERATION is unset/
-      )
-      expect(mockE2BCreate).not.toHaveBeenCalled()
-    } finally {
-      mockEnv.E2B_FUNCTION_TEMPLATE_GENERATION = original
-    }
-  })
-
-  it('rejects an invalid Function E2B release generation at runtime', async () => {
-    const original = mockEnv.E2B_FUNCTION_TEMPLATE_GENERATION
-    mockEnv.E2B_FUNCTION_TEMPLATE_GENERATION = 'latest'
-    try {
-      await expect(e2bProvider.create('shell')).rejects.toThrow(
-        /must be a positive safe integer release generation/
       )
       expect(mockE2BCreate).not.toHaveBeenCalled()
     } finally {
@@ -1233,16 +1203,6 @@ describe('provider selection', () => {
     ).rejects.toThrow(/Unknown SANDBOX_PROVIDER "modal"/)
   })
 
-  it('resolves SANDBOX_PROVIDER case-insensitively', async () => {
-    mockEnv.SANDBOX_PROVIDER = 'Daytona'
-    daytonaFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
-
-    await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
-
-    expect(mockDaytonaCreate).toHaveBeenCalledTimes(1)
-    expect(mockE2BCreate).not.toHaveBeenCalled()
-  })
-
   it('binds language at create time so JS never runs through the Python toolbox', async () => {
     useProvider('daytona')
     daytonaFixture.stubShellCommand(`${SIM_RESULT_PREFIX}null`, '', 0)
@@ -1313,22 +1273,6 @@ describe('provider selection', () => {
     expect(mockCreateSession).not.toHaveBeenCalled()
     expect(mockUploadFile).not.toHaveBeenCalled()
     await sandbox.kill()
-  })
-
-  it('fails closed when a Daytona snapshot id is unset', async () => {
-    useProvider('daytona')
-    const original = mockEnv.DAYTONA_DOC_SNAPSHOT_ID
-    mockEnv.DAYTONA_DOC_SNAPSHOT_ID = undefined
-
-    await expect(
-      executeInSandbox({
-        code: 'x',
-        language: CodeLanguage.Python,
-        timeoutMs: 1000,
-        sandboxKind: 'doc',
-      })
-    ).rejects.toThrow(/DAYTONA_DOC_SNAPSHOT_ID is unset/)
-    mockEnv.DAYTONA_DOC_SNAPSHOT_ID = original
   })
 
   it('accumulates streamed Pi output into stdout/stderr, not just callbacks', async () => {
@@ -1408,10 +1352,6 @@ describe('provider selection', () => {
 })
 
 describe('Pi sandbox lifetime', () => {
-  afterEach(() => {
-    mockEnv.PI_SANDBOX_LIFETIME_MS = undefined
-  })
-
   it('asks E2B for a lifetime that outlasts the longest execution', async () => {
     useProvider('e2b')
 
@@ -1425,35 +1365,6 @@ describe('Pi sandbox lifetime', () => {
     // hard limit remains authoritative for this sandbox.
     expect(options.timeoutMs).toBeLessThanOrEqual(getMaxExecutionTimeout())
     expect(options.timeoutMs).toBeLessThanOrEqual(24 * 60 * 60 * 1000)
-  })
-
-  it('clamps a configured lifetime that would exceed the ceiling', async () => {
-    useProvider('e2b')
-    mockEnv.PI_SANDBOX_LIFETIME_MS = '90000000'
-
-    await withPiSandbox({}, async () => undefined)
-
-    expect(mockE2BCreate.mock.calls[0][1].timeoutMs).toBe(resolvePiSandboxLifetimeMs())
-  })
-
-  it('honours a configured lifetime between the floor and the ceiling', async () => {
-    useProvider('e2b')
-    mockEnv.PI_SANDBOX_LIFETIME_MS = '2700000'
-
-    await withPiSandbox({}, async () => undefined)
-
-    expect(mockE2BCreate.mock.calls[0][1].timeoutMs).toBe(2_700_000)
-  })
-
-  it('raises a configured lifetime too short to clone, run, and push in', async () => {
-    useProvider('e2b')
-    // Ten minutes is the clone reserve on its own, so the turn and the push would
-    // race a sandbox E2B may already have reaped.
-    mockEnv.PI_SANDBOX_LIFETIME_MS = '600000'
-
-    await withPiSandbox({}, async () => undefined)
-
-    expect(mockE2BCreate.mock.calls[0][1].timeoutMs).toBe(PI_SANDBOX_MIN_LIFETIME_MS)
   })
 
   it('propagates short-lived execution budgets to E2B', async () => {

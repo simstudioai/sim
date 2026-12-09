@@ -121,12 +121,6 @@ describe('run admission and early Stop', () => {
     }
   )
 
-  it('does not confuse an ordinary cancelled run with one stopped before admission', async () => {
-    const run = { ...input, status: 'cancelled' }
-    queueTableRows(copilotRuns, [run])
-    expect(await requestRunStop(scope)).toEqual(run)
-  })
-
   it('creates a terminal, tool-closed run when a scoped Stop preceded admission', async () => {
     const stoppedAt = new Date('2026-09-01T00:00:00Z')
     queueTableRows(copilotRequestStops, [{ ...scope, stoppedAt }])

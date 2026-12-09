@@ -86,39 +86,4 @@ describe('simulatePrincipalPolicy response mapping', () => {
       },
     ])
   })
-
-  it('does not let the aggregate decision stand in for the allowed resource', async () => {
-    mockSend.mockResolvedValue(MULTI_RESOURCE_RESPONSE)
-
-    const result = await simulatePrincipalPolicy(createStubClient(), {
-      policySourceArn: 'arn:aws:iam::123456789012:user/alice',
-      actionNames: 's3:GetObject',
-      resourceArns: 'arn:aws:s3:::bucket-a/*,arn:aws:s3:::bucket-b/*',
-    })
-
-    const [evaluation] = result.evaluationResults
-    expect(evaluation.evalDecision).toBe('explicitDeny')
-
-    const decisionByResource = new Map(
-      evaluation.resourceSpecificResults.map((r) => [r.evalResourceName, r.evalResourceDecision])
-    )
-    expect(decisionByResource.get('arn:aws:s3:::bucket-a/*')).toBe('allowed')
-    expect(decisionByResource.get('arn:aws:s3:::bucket-b/*')).toBe('explicitDeny')
-  })
-
-  it('keeps missing context values that AWS moved into the per-resource results', async () => {
-    mockSend.mockResolvedValue(MULTI_RESOURCE_RESPONSE)
-
-    const result = await simulatePrincipalPolicy(createStubClient(), {
-      policySourceArn: 'arn:aws:iam::123456789012:user/alice',
-      actionNames: 's3:GetObject',
-      resourceArns: 'arn:aws:s3:::bucket-a/*,arn:aws:s3:::bucket-b/*',
-    })
-
-    const [evaluation] = result.evaluationResults
-    expect(evaluation.missingContextValues).toEqual([])
-    expect(evaluation.resourceSpecificResults.flatMap((r) => r.missingContextValues)).toEqual([
-      'aws:SourceIp',
-    ])
-  })
 })

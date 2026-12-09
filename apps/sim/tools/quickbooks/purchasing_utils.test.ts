@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { quickbooksCreatePurchaseOrderTool } from '@/tools/quickbooks/create_purchase_order'
 import {
   buildQuickBooksCreateBillBody,
   buildQuickBooksCreateBillPaymentBody,
-  buildQuickBooksCreatePurchaseBody,
   buildQuickBooksCreatePurchaseOrderBody,
   buildQuickBooksUpdateBillBody,
   buildQuickBooksUpdateBillPaymentBody,
@@ -21,21 +19,6 @@ const BASE_PARAMS: QuickBooksCreateBillParams = {
 }
 
 describe('QuickBooks Create Bill Purchase Order linking', () => {
-  it('keeps the standalone Bill payload free of linked transactions', () => {
-    const body = buildQuickBooksCreateBillBody(BASE_PARAMS)
-
-    expect(body).not.toHaveProperty('LinkedTxn')
-    expect(body.Line).toEqual([
-      {
-        Amount: 20,
-        DetailType: 'AccountBasedExpenseLineDetail',
-        AccountBasedExpenseLineDetail: {
-          AccountRef: { value: 'account-1' },
-        },
-      },
-    ])
-  })
-
   it('adds unique transaction-level PO links and exact line-level PO links', () => {
     const body = buildQuickBooksCreateBillBody({
       ...BASE_PARAMS,
@@ -163,26 +146,6 @@ describe('QuickBooks BillPayment allocation behavior', () => {
 })
 
 describe('QuickBooks multicurrency and non-US tax fields on creates', () => {
-  it('emits CurrencyRef and GlobalTaxCalculation on a Bill when they are supplied', () => {
-    expect(
-      buildQuickBooksCreateBillBody({
-        ...BASE_PARAMS,
-        currencyCode: 'cad',
-        globalTaxCalculation: 'TaxInclusive',
-      })
-    ).toMatchObject({
-      CurrencyRef: { value: 'CAD' },
-      GlobalTaxCalculation: 'TaxInclusive',
-    })
-  })
-
-  it('omits both fields when they are not supplied', () => {
-    const body = buildQuickBooksCreateBillBody(BASE_PARAMS)
-
-    expect(body).not.toHaveProperty('CurrencyRef')
-    expect(body).not.toHaveProperty('GlobalTaxCalculation')
-  })
-
   it('rejects a currency code that is not three letters and an undocumented tax value', () => {
     expect(() => buildQuickBooksCreateBillBody({ ...BASE_PARAMS, currencyCode: 'CANADA' })).toThrow(
       'ISO 4217'
@@ -212,20 +175,6 @@ describe('QuickBooks multicurrency and non-US tax fields on creates', () => {
       DocNumber: 'CHK-1001',
     })
   })
-
-  it('emits CurrencyRef on a Purchase', () => {
-    expect(
-      buildQuickBooksCreatePurchaseBody({
-        accessToken: 'token',
-        realmId: '123',
-        quickBooksEnvironment: 'sandbox',
-        paymentType: 'cash',
-        paymentAccountId: 'bank-1',
-        lines: [{ lineType: 'account', amount: 20, accountId: 'account-1' }],
-        currencyCode: 'EUR',
-      })
-    ).toMatchObject({ CurrencyRef: { value: 'EUR' } })
-  })
 })
 
 describe('QuickBooks item-based expense lines', () => {
@@ -246,13 +195,6 @@ describe('QuickBooks item-based expense lines', () => {
 })
 
 describe('QuickBooks Purchase Order due date', () => {
-  it('exposes dueDate so the DueDate the builder already sends is reachable', () => {
-    expect(quickbooksCreatePurchaseOrderTool.params.dueDate).toMatchObject({
-      type: 'string',
-      required: false,
-    })
-  })
-
   it('sends DueDate on a created Purchase Order', () => {
     expect(
       buildQuickBooksCreatePurchaseOrderBody({

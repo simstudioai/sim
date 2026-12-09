@@ -28,7 +28,7 @@ export interface AdminUser {
   banReason: string | null
 }
 
-export interface AddUserInput {
+interface AddUserInput {
   name: string
   email: string
   /**
@@ -63,7 +63,7 @@ function mapUser(u: {
   }
 }
 
-export interface AddUserResult {
+interface AddUserResult {
   user: AdminUser
   /**
    * Why the provisioning reset email could not be sent, when the account itself
@@ -75,7 +75,7 @@ export interface AddUserResult {
   resetEmailError?: string
 }
 
-export async function addUser({
+async function addUser({
   name,
   email,
   password,

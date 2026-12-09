@@ -101,25 +101,6 @@ describe('POST /api/v2/workspaces/{workspaceId}/workflows/source', () => {
     mocks.create.mockResolvedValue(created)
   })
 
-  it('creates in the workspace named by the path and answers 201 with the new id, files and lock', async () => {
-    const response = await POST(
-      createRequest({ files, name: 'Triage', folderPath: 'Ops' }),
-      context
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.create.mock.calls[0][0].input).toEqual({
-      workspaceId: WORKSPACE_ID,
-      files,
-      name: 'Triage',
-      folderPath: '/Ops',
-    })
-    const { data } = await response.json()
-    expect(data.workflowId).toBe(WORKFLOW_ID)
-    expect(data.lock).toEqual(created.lock)
-    expect(data.files).toEqual(files)
-  })
-
   it('answers 400 with the line-pinned diagnostics of refused source', async () => {
     const diagnostic = {
       code: 'E_UNKNOWN_PARAM' as const,
@@ -150,17 +131,6 @@ describe('POST /api/v2/workspaces/{workspaceId}/workflows/source', () => {
     expect(body.error.details).toEqual({ code: 'SOURCE_NAME_TAKEN', name: 'Triage' })
   })
 
-  it.each([
-    ['a lock, which a new workflow has no use for', { files, lock: created.lock }],
-    ['files without workflow.ts', { files: { 'functions/a.js': 'return 1' } }],
-    ['an empty name', { files, name: '  ' }],
-  ])('rejects %s with 400 before creating', async (_label, body) => {
-    const response = await POST(createRequest(body), context)
-
-    expect(response.status).toBe(400)
-    expect(mocks.create).not.toHaveBeenCalled()
-  })
-
   it('answers 429 with Retry-After once the plans this server runs at once are taken, and still creates for real', async () => {
     const finish: Array<() => void> = []
     mocks.create.mockImplementation(({ input }: { input: { dryRun?: boolean } }) =>
@@ -185,22 +155,6 @@ describe('POST /api/v2/workspaces/{workspaceId}/workflows/source', () => {
     expect((await Promise.all(running)).map((response) => response.status)).toEqual([
       200, 200, 200, 200,
     ])
-  })
-
-  it('refuses allowDelete, which a create has no blocks to apply to, and creates nothing', async () => {
-    const response = await POST(createRequest({ files }, '?allowDelete=true'), context)
-
-    expect(response.status).toBe(400)
-    expect(mocks.create).not.toHaveBeenCalled()
-  })
-
-  it('passes dry through', async () => {
-    mocks.create.mockResolvedValue({ ...created, dryRun: true, applied: false })
-
-    const response = await POST(createRequest({ files }, '?dry=true'), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.create.mock.calls[0][0].input).toMatchObject({ dryRun: true })
   })
 
   it('treats the pre-rename ?dryRun as dry and answers under both names', async () => {

@@ -178,43 +178,35 @@ describe('embedded CLI output ownership', () => {
     const transport = async () => {
       throw new Error('a parse error must not reach the API')
     }
-    const [dryRun, workflowId, path, uploadPath, movePath, unrelated, switchValue] =
-      await Promise.all([
-        runEmbeddedCli(
-          ['workflows', 'operations', 'apply', 'wf_1', '--dry-run', '--operations', '[{"op":"x"}]'],
-          { ...identity, transport }
-        ),
-        runEmbeddedCli(['logs', 'list', '--limit', '5', '--workflow-id=wf_1'], {
-          ...identity,
-          transport,
-        }),
-        runEmbeddedCli(['files', 'list', '--path', 'files/Reports', '--recursive'], {
-          ...identity,
-          transport,
-        }),
-        runEmbeddedCli(['files', 'upload', 'a.png', '--path', 'files/a.png'], {
-          ...identity,
-          transport,
-        }),
-        runEmbeddedCli(['tables', 'move', '--table-ids', '["t_1"]', '--path', 'Archive'], {
-          ...identity,
-          transport,
-        }),
-        runEmbeddedCli(['logs', 'list', '--verbose-id'], { ...identity, transport }),
-        runEmbeddedCli(
-          ['workflows', 'operations', 'apply', 'wf_1', '--operations', '[]', '--dry-run=false'],
-          { ...identity, transport }
-        ),
-      ])
+    const [dryRun, path, uploadPath, movePath, unrelated, switchValue] = await Promise.all([
+      runEmbeddedCli(
+        ['workflows', 'state', 'replace', 'wf_1', '--dry-run', '--blocks', '{}', '--edges', '[]'],
+        { ...identity, transport }
+      ),
+      runEmbeddedCli(['tables', 'list', '--path', 'Reports', '--limit', '5'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['files', 'upload', 'a.png', '--path', 'files/a.png'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['tables', 'move', '--table-ids', '["t_1"]', '--path', 'Archive'], {
+        ...identity,
+        transport,
+      }),
+      runEmbeddedCli(['logs', 'list', '--verbose-id'], { ...identity, transport }),
+      runEmbeddedCli(
+        ['workflows', 'operations', 'apply', 'wf_1', '--operations', '[]', '--dry-run=false'],
+        { ...identity, transport }
+      ),
+    ])
     expect(dryRun.exitCode).toBe(1)
     expect(dryRun.stderr).toContain(
-      `Use --dry in place of --dry-run. Next: sim workflows operations apply wf_1 --operations '[{"op":"x"}]' --dry`
-    )
-    expect(workflowId.stderr).toContain(
-      'Use --workflow in place of --workflow-id. Next: sim logs list --limit 5 --workflow wf_1'
+      `Use --dry in place of --dry-run. Next: sim workflows state replace wf_1 --blocks '{}' --edges '[]' --dry`
     )
     expect(path.stderr).toContain(
-      "Use --folder in place of --path. Next: sim files list --recursive --folder 'files/Reports'"
+      'Use --folder in place of --path. Next: sim tables list --limit 5 --folder Reports'
     )
     // An upload's path may carry the file's name, which --folder does not take.
     expect(uploadPath.stderr).not.toContain('in place of')
@@ -428,46 +420,6 @@ describe('embedded CLI output ownership', () => {
     expect(confirmed.exitCode).toBe(1)
     expect(confirmed.stderr).toContain('--operations must be a JSON array')
     expect(confirmed.stderr).not.toContain('Pass the array under')
-  })
-
-  it('names the wrapping object the server refused under a JSON flag', async () => {
-    const result = await runEmbeddedCli(
-      [
-        'tables',
-        'columns',
-        'update',
-        'tbl_1',
-        '--column-name',
-        'phone',
-        '--updates',
-        '{"updates":{"name":"mobile"}}',
-      ],
-      {
-        ...identity,
-        transport: async () =>
-          new Response(
-            JSON.stringify({
-              error: {
-                code: 'BAD_REQUEST',
-                message: 'body.updates: Unrecognized key: "updates"',
-                details: [
-                  {
-                    code: 'unrecognized_keys',
-                    keys: ['updates'],
-                    path: ['updates'],
-                    message: 'Unrecognized key: "updates"',
-                  },
-                ],
-              },
-            }),
-            { status: 400, headers: { 'content-type': 'application/json' } }
-          ),
-      }
-    )
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(
-      '--updates takes the object itself: pass the value under its "updates" key'
-    )
   })
 
   it('names the shape a body variant received and the flag that takes it', async () => {

@@ -30,13 +30,4 @@ describe('S3 block agent tool calls', () => {
 
     expect(params.keys).toEqual(['a.txt', 'b.txt'])
   })
-
-  it('presigns with the URL method the model sent', () => {
-    const params = toolCall(
-      { ...CONNECTION, bucketName: 'bucket', objectKey: 'a.txt', method: 'put', expiresIn: 600 },
-      'presigned_url'
-    )
-
-    expect(params).toMatchObject({ method: 'put', expiresIn: 600, bucketName: 'bucket' })
-  })
 })

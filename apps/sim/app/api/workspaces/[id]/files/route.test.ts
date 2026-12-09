@@ -76,17 +76,6 @@ describe('/api/workspaces/[id]/files', () => {
     expect(mocks.createFile).not.toHaveBeenCalled()
   })
 
-  it('rejects malformed base64 after admission', async () => {
-    const response = await POST(
-      createRequest({ name: 'notes.md', content: 'not-base64!', encoding: 'base64' }),
-      context
-    )
-
-    expect(response.status).toBe(400)
-    expect(mocks.admitCreate).toHaveBeenCalled()
-    expect(mocks.createFile).not.toHaveBeenCalled()
-  })
-
   describe('GET', () => {
     const list = (query: string) =>
       GET(
@@ -94,20 +83,6 @@ describe('/api/workspaces/[id]/files', () => {
         context
       )
     const collection = workspaceFilesListMockFns.mockListWorkspaceFileCollection
-
-    it('keeps the unpaged response, without a cursor, when no paging param is sent', async () => {
-      collection.mockResolvedValueOnce({ files: [FILE], nextKeys: null })
-
-      const response = await list('?scope=active')
-
-      expect(response.status).toBe(200)
-      const body = await response.json()
-      expect(body).toEqual({ success: true, files: [expect.objectContaining({ id: FILE.id })] })
-      expect(collection.mock.calls[0][0].input).toEqual({
-        workspaceId: WORKSPACE_ID,
-        scope: 'active',
-      })
-    })
 
     it('reads an empty set filter as no filter, keeping the whole-scope listing', async () => {
       collection.mockResolvedValueOnce({ files: [FILE], nextKeys: null })

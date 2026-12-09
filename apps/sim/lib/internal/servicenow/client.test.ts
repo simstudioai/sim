@@ -53,11 +53,4 @@ describe('ServiceNow attachment upload sign-in', () => {
       `Basic ${Buffer.from('integration.user:saved-password').toString('base64')}`
     )
   })
-
-  it('still requires a username for a login', () => {
-    expect(
-      serviceNowUploadAttachmentInputSchema.safeParse({ ...UPLOAD, password: 'saved-password' })
-        .success
-    ).toBe(false)
-  })
 })

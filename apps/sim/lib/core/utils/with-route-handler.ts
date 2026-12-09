@@ -46,6 +46,11 @@ interface RouteHandlerOptions {
    * logging), so each one is logged at info rather than as a server error.
    */
   degradedStatuses?: readonly number[]
+  /**
+   * 4xx statuses that are the route's ordinary answer (a missing page served on purpose), so each
+   * one is logged at info rather than as a client error.
+   */
+  expectedStatuses?: readonly number[]
   /** Masks a credential in the URL before the path reaches logs, analytics, and monitoring. */
   maskLoggedPath?: (pathname: string) => string
   clientAbortResponse?: (context: RouteHandlerErrorContext) => NextResponse | Response
@@ -286,6 +291,8 @@ export function withRouteHandler<T>(
         logger.info('Degraded response', { status, duration })
       } else if (status >= 500) {
         logger.error('Server error response', { status, duration, ...readResponseError(response) })
+      } else if (status >= 400 && options.expectedStatuses?.includes(status)) {
+        logger.info('Expected client error response', { status, duration })
       } else if (status >= 400) {
         logger.warn('Client error response', { status, duration, ...readResponseError(response) })
       } else if (status > 0) {

@@ -15,7 +15,6 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('next/navigation', () => nextNavigationMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
-import { listOrganizationAccountPeopleContract } from '@/lib/api/contracts/organization-accounts'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { useOrganizationAccountPeople } from '@/hooks/queries/organization-accounts'
 import {
@@ -99,49 +98,6 @@ describe('organization accounts', () => {
     await act(async () => root.unmount())
     client.clear()
     container.remove()
-  })
-
-  it('keeps provider projection on every page and isolates another provider’s first page', async () => {
-    mockRequestJson
-      .mockResolvedValueOnce({ enrollments: [], nextCursor: 'next' })
-      .mockResolvedValueOnce({ enrollments: [], nextCursor: null })
-      .mockResolvedValueOnce({ enrollments: [], nextCursor: null })
-    await render('', 'org-1', true, 'gmail-option')
-    await act(async () => {
-      await result.fetchNextPage()
-    })
-    await flushQueries()
-    expect(mockRequestJson).toHaveBeenNthCalledWith(
-      2,
-      listOrganizationAccountPeopleContract,
-      expect.objectContaining({
-        query: { limit: 50, cursor: 'next', search: undefined, optionId: 'gmail-option' },
-      })
-    )
-    await render('', 'org-1', true, 'confluence-option')
-    expect(mockRequestJson).toHaveBeenNthCalledWith(
-      3,
-      listOrganizationAccountPeopleContract,
-      expect.objectContaining({
-        query: { limit: 50, cursor: undefined, search: undefined, optionId: 'confluence-option' },
-      })
-    )
-    expect(result.data?.pages).toHaveLength(1)
-  })
-
-  it('keeps search pages scoped to the organization and omits whitespace-only search', async () => {
-    mockRequestJson
-      .mockResolvedValueOnce({ enrollments: [], nextCursor: 'org-1-next' })
-      .mockResolvedValueOnce({ enrollments: [], nextCursor: null })
-    await render('   ')
-    await render('', 'org-2')
-    expect(mockRequestJson).toHaveBeenLastCalledWith(listOrganizationAccountPeopleContract, {
-      params: { id: 'org-2' },
-      query: { limit: 50, cursor: undefined, search: undefined },
-      signal: expect.any(AbortSignal),
-    })
-    expect(result.hasNextPage).toBe(false)
-    expect(result.data?.pages).toHaveLength(1)
   })
 
   it.each(['remove', 'reconnect'] as const)(

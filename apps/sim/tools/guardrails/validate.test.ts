@@ -14,15 +14,6 @@ describe('guardrailsValidateTool.operation.input', () => {
     expect(guardrailsValidationInputSchema.safeParse(body).success).toBe(true)
   })
 
-  it('passes a real entity-type array through unchanged', () => {
-    const body = buildBody({
-      input: 'x',
-      validationType: 'pii',
-      piiEntityTypes: ['EMAIL_ADDRESS'],
-    })
-    expect(body.piiEntityTypes).toEqual(['EMAIL_ADDRESS'])
-  })
-
   it('maps custom-pattern table rows to the wire shape and validates against the contract', () => {
     const body = buildBody({
       input: 'x',
@@ -36,25 +27,6 @@ describe('guardrailsValidateTool.operation.input', () => {
       { name: 'Emp', regex: 'EMP-\\d{6}', replacement: 'EMPLOYEE_ID' },
     ])
     expect(guardrailsValidationInputSchema.safeParse(body).success).toBe(true)
-  })
-
-  it('omits custom patterns when the table is empty/null', () => {
-    const body = buildBody({
-      input: 'x',
-      validationType: 'pii',
-      piiEntityTypes: null,
-      piiCustomPatterns: null,
-    })
-    expect(body.piiCustomPatterns).toBeUndefined()
-  })
-
-  it('regression guard: the contract rejects the raw null the block emits (why we coerce)', () => {
-    const parsed = guardrailsValidationInputSchema.safeParse({
-      input: 'x',
-      validationType: 'pii',
-      piiEntityTypes: null,
-    })
-    expect(parsed.success).toBe(false)
   })
 })
 

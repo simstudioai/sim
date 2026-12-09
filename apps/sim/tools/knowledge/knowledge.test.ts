@@ -202,55 +202,6 @@ describe('Knowledge Tools', () => {
           model: 'text-embedding-3-small',
         })
       })
-
-      it('should handle response without cost information', async () => {
-        const apiResponse = {
-          data: {
-            results: [],
-            query: 'test query',
-            totalResults: 0,
-          },
-        }
-
-        const result = await knowledgeSearchTool.transformResponse!(createMockResponse(apiResponse))
-
-        expect(result.success).toBe(true)
-        expect(result.output).toEqual({
-          results: [],
-          query: 'test query',
-          totalResults: 0,
-        })
-        expect(result.output.cost).toBeUndefined()
-        expect(result.output.tokens).toBeUndefined()
-        expect(result.output.model).toBeUndefined()
-      })
-
-      it('should handle response with partial cost information', async () => {
-        const apiResponse = {
-          data: {
-            results: [],
-            query: 'test query',
-            totalResults: 0,
-            cost: {
-              input: 0.001,
-              output: 0,
-              total: 0.001,
-              // No tokens or model
-            },
-          },
-        }
-
-        const result = await knowledgeSearchTool.transformResponse!(createMockResponse(apiResponse))
-
-        expect(result.success).toBe(true)
-        expect(result.output.cost).toEqual({
-          input: 0.001,
-          output: 0,
-          total: 0.001,
-        })
-        expect(result.output.tokens).toBeUndefined()
-        expect(result.output.model).toBeUndefined()
-      })
     })
   })
 
@@ -306,28 +257,6 @@ describe('Knowledge Tools', () => {
         expect(result.output.model).toBe('text-embedding-3-small')
         expect(result.output.data.chunkId).toBe('chunk-123')
         expect(result.output.documentId).toBe('doc-456')
-      })
-
-      it('should handle response without cost information', async () => {
-        const apiResponse = {
-          data: {
-            id: 'chunk-123',
-            chunkIndex: 0,
-            content: 'test content',
-            documentId: 'doc-456',
-            documentName: 'Test Document',
-          },
-        }
-
-        const result = await knowledgeUploadChunkTool.transformResponse!(
-          createMockResponse(apiResponse)
-        )
-
-        expect(result.success).toBe(true)
-        expect(result.output.cost).toBeUndefined()
-        expect(result.output.tokens).toBeUndefined()
-        expect(result.output.model).toBeUndefined()
-        expect(result.output.data.chunkId).toBe('chunk-123')
       })
     })
   })

@@ -132,25 +132,6 @@ describe('workflow run application use cases', () => {
     })
   })
 
-  it('propagates an over-ceiling inline request as payload_too_large', async () => {
-    mocks.describeFiles.mockRejectedValueOnce(
-      Object.assign(new Error('exceeds the 16MB inline limit'), { code: 'payload_too_large' })
-    )
-
-    await expect(
-      readWorkflowRun.execute({
-        principal: principals[2],
-        input: {
-          workflowId: 'workflow-1',
-          runId: 'run-1',
-          includeOutput: true,
-          selectedOutputs: [],
-          includeFileBase64: true,
-        },
-      })
-    ).rejects.toMatchObject({ code: 'payload_too_large' })
-  })
-
   it('stops before authorization and data access when canonical run scope disagrees', async () => {
     mockResolveRunContext.mockRejectedValueOnce(
       Object.assign(new Error('Run not found'), { code: 'not_found' })

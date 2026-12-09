@@ -9,13 +9,22 @@ import { member, organizationBYOKKeys, workspaceBYOKKeys } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
-import { MAX_BYOK_KEYS_PER_PROVIDER } from '@/lib/api/contracts/byok-keys'
+import {
+  byokKeyLimitMessage,
+  isByokEndpointProvider,
+  maxByokKeysForProvider,
+} from '@/lib/api/contracts/byok-keys'
 import {
   byokKeyOperations,
   type OrganizationByokOperation,
   type OrganizationByokPrincipal,
 } from '@/lib/api-key/application/operations'
 import { maskByokApiKey } from '@/lib/api-key/byok-display'
+import {
+  assertByokEndpointAllowed,
+  keepStoredKeyForUpdate,
+  maskStoredOrSubmittedKey,
+} from '@/lib/api-key/byok-endpoint'
 import { isOrganizationBYOKEntitled } from '@/lib/api-key/byok-entitlement'
 import {
   defineAuthorizedWorkspaceUseCase,
@@ -134,7 +143,14 @@ function providerIdFromStorage(providerId: string): BYOKProviderId {
 
 type OrganizationByokKeyRow = Pick<
   typeof organizationBYOKKeys.$inferSelect,
-  'id' | 'providerId' | 'encryptedApiKey' | 'name' | 'createdBy' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'providerId'
+  | 'encryptedApiKey'
+  | 'baseUrl'
+  | 'name'
+  | 'createdBy'
+  | 'createdAt'
+  | 'updatedAt'
 >
 
 export interface OrganizationByokKeyProjection {
@@ -142,6 +158,7 @@ export interface OrganizationByokKeyProjection {
   providerId: BYOKProviderId
   name: string | null
   maskedKey: string
+  baseUrl: string | null
   createdBy: string | null
   createdAt: Date
   updatedAt: Date
@@ -152,6 +169,7 @@ export interface OrganizationByokKeyMutationProjection {
   providerId: BYOKProviderId
   name: string | null
   maskedKey: string
+  baseUrl: string | null
   createdAt?: Date
   updatedAt?: Date
 }
@@ -178,6 +196,7 @@ async function projectOrganizationByokKey(
     providerId: providerIdFromStorage(key.providerId),
     name: key.name,
     maskedKey,
+    baseUrl: key.baseUrl,
     createdBy: key.createdBy,
     createdAt: key.createdAt,
     updatedAt: key.updatedAt,
@@ -238,6 +257,7 @@ export const listOrganizationByokKeys = defineAuthorizedOrganizationByokUseCase(
           id: organizationBYOKKeys.id,
           providerId: organizationBYOKKeys.providerId,
           encryptedApiKey: organizationBYOKKeys.encryptedApiKey,
+          baseUrl: organizationBYOKKeys.baseUrl,
           name: organizationBYOKKeys.name,
           createdBy: organizationBYOKKeys.createdBy,
           createdAt: organizationBYOKKeys.createdAt,
@@ -265,7 +285,10 @@ export const listOrganizationByokKeys = defineAuthorizedOrganizationByokUseCase(
 export interface SaveOrganizationByokKeyInput {
   organizationId: string
   providerId: BYOKProviderId
-  apiKey: string
+  /** Absent only for an endpoint provider: a new entry stores no key, an update keeps its key. */
+  apiKey?: string
+  /** Set only for an endpoint provider (the contract refuses it for any other). */
+  baseUrl?: string
   keyId?: string
   name?: string
 }
@@ -278,9 +301,17 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
     principal,
     request,
   }: AuthorizedOrganizationByokExecuteArgs<SaveOrganizationByokKeyInput>) {
+    const baseUrl = isByokEndpointProvider(input.providerId) ? (input.baseUrl ?? null) : null
+    if (baseUrl) await assertByokEndpointAllowed(baseUrl)
+
     if (input.keyId) {
       const [existingKey] = await db
-        .select({ id: organizationBYOKKeys.id, name: organizationBYOKKeys.name })
+        .select({
+          id: organizationBYOKKeys.id,
+          name: organizationBYOKKeys.name,
+          encryptedApiKey: organizationBYOKKeys.encryptedApiKey,
+          baseUrl: organizationBYOKKeys.baseUrl,
+        })
         .from(organizationBYOKKeys)
         .where(
           and(
@@ -293,12 +324,19 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
 
       if (!existingKey) throw new OrchestrationError('not_found', 'BYOK key not found')
 
-      const { encrypted } = await encryptSecret(input.apiKey)
+      const encryptedApiKey =
+        input.apiKey === undefined
+          ? await keepStoredKeyForUpdate({
+              storedEncryptedApiKey: existingKey.encryptedApiKey,
+              storedBaseUrl: existingKey.baseUrl,
+              nextBaseUrl: baseUrl,
+            })
+          : (await encryptSecret(input.apiKey)).encrypted
       const updatedAt = new Date()
       const updatedName = input.name === undefined ? existingKey.name : input.name || null
       const [updatedKey] = await db
         .update(organizationBYOKKeys)
-        .set({ encryptedApiKey: encrypted, name: updatedName, updatedAt })
+        .set({ encryptedApiKey, baseUrl, name: updatedName, updatedAt })
         .where(
           and(
             eq(organizationBYOKKeys.organizationId, context.organizationId),
@@ -326,7 +364,8 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
           id: updatedKey.id,
           providerId: input.providerId,
           name: updatedName,
-          maskedKey: maskByokApiKey(input.apiKey),
+          maskedKey: await maskStoredOrSubmittedKey(input.apiKey, encryptedApiKey),
+          baseUrl,
           updatedAt,
         } satisfies OrganizationByokKeyMutationProjection,
       }
@@ -352,14 +391,14 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
           )
         )
 
-      if (keyCount >= MAX_BYOK_KEYS_PER_PROVIDER) {
+      if (keyCount >= maxByokKeysForProvider(input.providerId)) {
         throw new OrchestrationError(
           'validation',
-          `An organization can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`
+          byokKeyLimitMessage('organization', input.providerId)
         )
       }
 
-      const { encrypted } = await encryptSecret(input.apiKey)
+      const { encrypted } = await encryptSecret(input.apiKey ?? '')
       const now = new Date()
       const [inserted] = await tx
         .insert(organizationBYOKKeys)
@@ -368,6 +407,7 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
           organizationId: context.organizationId,
           providerId: input.providerId,
           encryptedApiKey: encrypted,
+          baseUrl,
           name: input.name || null,
           createdBy: context.actorUserId,
           createdAt: now,
@@ -410,7 +450,8 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
         id: newKey.id,
         providerId: providerIdFromStorage(newKey.providerId),
         name: newKey.name,
-        maskedKey: maskByokApiKey(input.apiKey),
+        maskedKey: maskByokApiKey(input.apiKey ?? ''),
+        baseUrl,
         createdAt: newKey.createdAt,
         updatedAt: newKey.updatedAt,
       } satisfies OrganizationByokKeyMutationProjection,

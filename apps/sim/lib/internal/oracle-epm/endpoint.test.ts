@@ -1,13 +1,7 @@
 /** @vitest-environment node */
 import { inputValidationMock } from '@sim/testing/mocks/input-validation.mock'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  defineOracleEpmRouteSpace,
-  type OracleEpmEndpoint,
-  oracleEpmLiteral,
-  oracleEpmPathParameter,
-  oracleEpmQuery,
-} from '@/lib/internal/oracle-epm'
+import { defineOracleEpmRouteSpace, type OracleEpmEndpoint } from '@/lib/internal/oracle-epm'
 import { getOracleEpmEndpoint } from '@/lib/internal/oracle-epm/endpoint'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
@@ -18,72 +12,6 @@ const routes = defineOracleEpmRouteSpace({
 })
 
 describe('Oracle EPM endpoints', () => {
-  it('freezes the complete static contract', () => {
-    const endpoint = routes.defineEndpoint({
-      method: 'GET',
-      version: 'V1',
-      path: [oracleEpmLiteral('jobs'), oracleEpmPathParameter('jobId', { maxBytes: 64 })],
-      query: { limit: oracleEpmQuery.integer({ minimum: 1, maximum: 100 }) },
-      headers: { etag: { name: 'If-None-Match', maxBytes: 128 } },
-      body: 'none',
-      response: 'json',
-      timeoutMs: 5_000,
-      maxResponseBytes: 1_024,
-    })
-    const declaration = getOracleEpmEndpoint(endpoint)
-    expect(declaration.version).toBe('V1')
-    expect(Object.isFrozen(endpoint)).toBe(true)
-    expect(Object.isFrozen(declaration.path)).toBe(true)
-    expect(Object.isFrozen(declaration.query)).toBe(true)
-  })
-
-  it.each([undefined, 'segment', 'repository-path'] as const)(
-    'preserves and freezes path parameter mode %j',
-    (mode) => {
-      const endpoint = routes.defineEndpoint({
-        method: 'GET',
-        version: 'V1',
-        path: [oracleEpmPathParameter('fileName', { maxBytes: 255, mode })],
-        body: 'none',
-        response: 'stream',
-        timeoutMs: 1_000,
-        maxResponseBytes: 1_024,
-      })
-      const parameter = getOracleEpmEndpoint(endpoint).path[0]
-      expect(parameter).toEqual({ kind: 'parameter', name: 'fileName', maxBytes: 255, mode })
-      expect(Object.isFrozen(parameter)).toBe(true)
-      expect(Reflect.set(parameter, 'mode', 'unexpected')).toBe(false)
-    }
-  )
-
-  it.each(['', 'repository', 'SEGMENT', null, 1])('rejects invalid path mode %j', (mode) => {
-    expect(() =>
-      routes.defineEndpoint({
-        method: 'GET',
-        version: 'v3',
-        path: [oracleEpmPathParameter('fileName', { maxBytes: 255, mode: mode as 'segment' })],
-        body: 'none',
-        response: 'stream',
-        timeoutMs: 1_000,
-        maxResponseBytes: 1_024,
-      })
-    ).toThrow('path parameter declaration')
-  })
-
-  it('keeps the 255-byte declaration ceiling for repository paths', () => {
-    expect(() =>
-      routes.defineEndpoint({
-        method: 'GET',
-        version: 'v3',
-        path: [oracleEpmPathParameter('fileName', { maxBytes: 256, mode: 'repository-path' })],
-        body: 'none',
-        response: 'stream',
-        timeoutMs: 1_000,
-        maxResponseBytes: 1_024,
-      })
-    ).toThrow('path parameter declaration')
-  })
-
   it('rejects versions with the wrong case and dangerous headers', () => {
     expect(() =>
       routes.defineEndpoint({

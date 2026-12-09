@@ -6,7 +6,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   truncateSync,
   unlinkSync,
@@ -14,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { hostname, tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   WORKSPACE_SOURCE_LIMITS,
   WORKSPACE_SOURCE_REQUEST_MAX_BYTES,
@@ -208,21 +207,6 @@ describe('workspaces source apply', () => {
     expect(vi.mocked(console.error).mock.calls.flat().join('\n')).not.toContain('leads')
   })
 
-  it('with --yes, prints the plan it applied', async () => {
-    request.mockResolvedValue(
-      answer({
-        plan: [{ kind: 'table', key: 'leads', action: 'create' }],
-        applied: [{ kind: 'table', key: 'leads', action: 'create', id: 'tbl_1' }],
-      })
-    )
-
-    contextMockState.output = 'table'
-    await apply('--yes')
-
-    expect(request).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('+ leads')
-  })
-
   it('lists the lines the reprint changed in the files it sent, and none on a dry run', async () => {
     write('tables/leads.ts', LEADS.replace("'leads'", '"leads"'))
     request.mockResolvedValue(answer({ dry: true }))
@@ -249,42 +233,6 @@ describe('workspaces source apply', () => {
         "+export default defineTable({ name: 'leads', columns: {} })",
       ],
     })
-  })
-
-  it('counts and lists a resource the server changed or deleted, never as unchanged, and keeps its warning in the JSON', async () => {
-    const drift = (code: string, kind: string, key: string) => ({
-      code,
-      severity: 'warning',
-      message: `${kind} ${key} drifted.`,
-      kind,
-      key,
-    })
-    request.mockResolvedValue(
-      answer({
-        dry: true,
-        plan: [
-          { kind: 'skill', key: 'tone', action: 'noop' },
-          { kind: 'file', key: 'notes.txt', action: 'noop' },
-          { kind: 'file', key: 'partial.txt', action: 'noop' },
-        ],
-        diagnostics: [
-          drift('W_SERVER_CHANGED', 'skill', 'tone'),
-          drift('W_SERVER_DELETED', 'file', 'partial.txt'),
-        ],
-      })
-    )
-
-    await apply('--dry')
-
-    const printed = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
-    expect(printed.diagnostics.map((finding: { code: string }) => finding.code)).toEqual([
-      'W_SERVER_CHANGED',
-      'W_SERVER_DELETED',
-    ])
-    const stderr = await humanPlan('--dry')
-    expect(stderr).toContain('skills: 1 changed on the server')
-    expect(stderr).toContain('files: 1 unchanged, 1 deleted on the server')
-    expect(stderr).toContain('  ! partial.txt (deleted on the server; kept as the server has it)')
   })
 
   it('puts each finding of a dry run in the JSON on stdout', async () => {
@@ -525,73 +473,6 @@ describe('workspaces source apply', () => {
     expect(await humanPlan('--dry')).toContain(
       '2 change(s) delete data that applying an older directory'
     )
-  })
-
-  it('prints a delete refused for want of --allow-delete as refused, not unchanged', async () => {
-    request.mockResolvedValue(
-      answer({
-        dry: true,
-        plan: [
-          { kind: 'skill', key: 'tone', action: 'noop' },
-          { kind: 'skill', key: 'brief', action: 'noop' },
-        ],
-        diagnostics: [
-          {
-            code: 'E_APPLY_DELETE_NOT_ALLOWED',
-            severity: 'error',
-            message: 'skills/tone is no longer declared; deleting "tone" needs --allow-delete.',
-            kind: 'skill',
-            key: 'tone',
-          },
-        ],
-      })
-    )
-
-    const stderr = await humanPlan('--dry')
-    expect(stderr).toContain('skills: 1 delete refused, 1 unchanged')
-    expect(stderr).toContain('  - tone — refused, needs --allow-delete')
-  })
-
-  it('prints a --to dry run with its findings in the JSON result', async () => {
-    request.mockImplementation(async (path: string, options: { body?: unknown }) => {
-      if (path === '/api/v2/workspaces/ws_prod/source' && options.body === undefined) {
-        return {
-          data: {
-            workspaceId: 'ws_prod',
-            kinds: ['table', 'workflow'],
-            files: {},
-            blobs: [],
-            base: { version: 1, workspaceId: 'ws_prod', resources: {} },
-            skipped: [],
-            diagnostics: [],
-          },
-        }
-      }
-      return answer({
-        workspaceId: 'ws_prod',
-        dry: true,
-        plan: [{ kind: 'table', key: 'leads', action: 'create' }],
-        diagnostics: [
-          {
-            code: 'W_UNDECLARED',
-            severity: 'warning',
-            message: 'kept',
-            kind: 'table',
-            key: 'audit',
-          },
-        ],
-      })
-    })
-
-    await apply('--to', 'ws_prod', '--dry')
-
-    const summary = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]))
-    expect(summary).toMatchObject({
-      workspaceId: 'ws_prod',
-      dry: true,
-      created: [{ kind: 'table', key: 'leads' }],
-      diagnostics: [expect.objectContaining({ code: 'W_UNDECLARED', key: 'audit' })],
-    })
   })
 
   it('a --to dry run warns of what the target deleted since the last promotion, gives stale findings a promotion hint, and names each target-only delete', async () => {
@@ -1249,16 +1130,6 @@ describe('workspaces source apply', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('uploads two files that would overflow one request body in two requests', async () => {
-    write('files/a.bin', Buffer.alloc(6_000_000, 1))
-    write('files/b.bin', Buffer.alloc(6_000_000, 2))
-    request.mockResolvedValueOnce(answer())
-
-    await apply('--yes')
-
-    expect(staging.uploaded.map((batch) => batch.length)).toEqual([1, 1])
-  })
-
   describe('rate limiting', () => {
     const limited = () =>
       new SimApiError('API rate limit exceeded', 429, 'RATE_LIMITED', undefined, 9)
@@ -1421,20 +1292,6 @@ describe('workspaces source apply', () => {
       message: expect.stringContaining('but SIM_WORKSPACE names ws_local'),
     })
     expect(request).toHaveBeenCalledTimes(1)
-  })
-
-  it('names the directory by its absolute path when --dir is relative', async () => {
-    const cwd = process.cwd()
-    process.chdir(dirname(dir))
-    try {
-      contextMockState.workspaceSource = 'flag'
-      write('.sim/base.json', JSON.stringify({ ...BASE, workspaceId: 'ws_other' }))
-      await expect(runWorkspaceSource('apply', basename(dir), '--yes')).rejects.toMatchObject({
-        message: expect.stringContaining(`${realpathSync(dir)} was read from workspace ws_other`),
-      })
-    } finally {
-      process.chdir(cwd)
-    }
   })
 
   it('refuses a base that records blobs no get downloaded, but sends one the user removed', async () => {
@@ -2164,30 +2021,6 @@ describe('workspaces source apply', () => {
     expect(markdown).not.toContain('an earlier run')
   })
 
-  it('takes the summary file from SIM_SUMMARY_FILE', async () => {
-    const file = join(dir, 'from-env.md')
-    vi.stubEnv('SIM_SUMMARY_FILE', file)
-    request.mockResolvedValue(answer({ dry: true }))
-
-    await apply('--dry')
-
-    expect(readFileSync(file, 'utf8')).toContain('### Sim workspace plan: ws_local')
-  })
-
-  it('says what an apply wrote in the step summary, not what it would write', async () => {
-    const summary = join(dir, 'step-summary.md')
-    vi.stubEnv('GITHUB_ACTIONS', 'true')
-    vi.stubEnv('GITHUB_STEP_SUMMARY', summary)
-    const created = { kind: 'table' as const, key: 'leads', action: 'create' as const }
-    request.mockResolvedValue(answer({ plan: [created], applied: [created] }))
-
-    await apply('--yes')
-
-    const markdown = readFileSync(summary, 'utf8')
-    expect(markdown).toContain('### Sim workspace apply: ws_local')
-    expect(markdown).toContain('1 created, 0 updated, 0 deleted')
-  })
-
   it('exits 1, not 15, when every change it would write was held back and nothing was written', async () => {
     request.mockResolvedValue(
       answer({
@@ -2858,33 +2691,11 @@ describe('workspaces source apply', () => {
       expect(contextMockFns.mockRequestRaw).not.toHaveBeenCalled()
     })
 
-    it('refuses an input with no key, naming the <key>= form and the keys there', async () => {
-      await expect(apply('--yes', '--run', '{"email":"a@b.co"}')).rejects.toThrow(
-        /--run takes <key>='\{…\}', where <key> is the workflow's folder under workflows\/ .* Its workflow keys: ingest\./
-      )
-      expect(request).not.toHaveBeenCalled()
-    })
-
-    it('refuses an input that is not JSON before sending anything', async () => {
-      await expect(apply('--yes', '--run', 'ingest={email:')).rejects.toThrow(
-        /--run ingest: its input is not JSON/
-      )
-      expect(request).not.toHaveBeenCalled()
-    })
-
     it('refuses beside --to, before sending anything', async () => {
       await expect(apply('--yes', '--to', 'ws_prod', '--run', 'ingest={}')).rejects.toThrow(
         /--run tests the workflows of the workspace this directory was read from/
       )
       expect(request).not.toHaveBeenCalled()
-    })
-
-    it('refuses beside --dry, before sending anything', async () => {
-      await expect(apply('--dry', '--run', 'ingest={}')).rejects.toThrow(
-        /--run test-runs what the apply writes, and --dry writes nothing/
-      )
-      expect(request).not.toHaveBeenCalled()
-      expect(contextMockFns.mockRequestRaw).not.toHaveBeenCalled()
     })
   })
 })

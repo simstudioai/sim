@@ -39,6 +39,7 @@ import { linearHandler } from '@/lib/webhooks/providers/linear'
 import { linqHandler } from '@/lib/webhooks/providers/linq'
 import { loopsHandler } from '@/lib/webhooks/providers/loops'
 import { microsoftTeamsHandler } from '@/lib/webhooks/providers/microsoft-teams'
+import { monacoHandler } from '@/lib/webhooks/providers/monaco'
 import { mondayHandler } from '@/lib/webhooks/providers/monday'
 import { notionHandler } from '@/lib/webhooks/providers/notion'
 import { otterHandler } from '@/lib/webhooks/providers/otter'
@@ -112,6 +113,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   linear: linearHandler,
   linq: linqHandler,
   loops: loopsHandler,
+  monaco: monacoHandler,
   monday: mondayHandler,
   resend: resendHandler,
   revenuecat: revenueCatHandler,

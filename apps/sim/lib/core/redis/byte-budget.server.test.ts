@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getRedisBudgetKeys, getRedisBudgetLimits } from '@/lib/core/redis/byte-budget.server'
+import { getRedisBudgetKeys } from '@/lib/core/redis/byte-budget.server'
 
 describe('getRedisBudgetKeys', () => {
   it('charges the owner only when no user is in scope', () => {
@@ -26,16 +26,5 @@ describe('getRedisBudgetKeys', () => {
       'execution:redis-budget:copilot_stream:stream-1',
       'execution:redis-budget:copilot_stream_user:user-1',
     ])
-  })
-})
-
-describe('getRedisBudgetLimits', () => {
-  it('preserves the ceilings the execution buffer has always enforced', () => {
-    expect(getRedisBudgetLimits('execution')).toEqual({
-      maxSingleWriteBytes: 8 * 1024 * 1024,
-      maxOwnerBytes: 64 * 1024 * 1024,
-      maxUserBytes: 256 * 1024 * 1024,
-      ttlSeconds: 60 * 60,
-    })
   })
 })

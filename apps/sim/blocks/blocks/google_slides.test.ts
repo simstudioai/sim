@@ -13,29 +13,6 @@ function mapParams(
 }
 
 describe('Google Slides agent tool calls', () => {
-  it('forwards the model slide index for write', () => {
-    const mapped = mapParams(
-      GoogleSlidesV2Block,
-      { presentationId: 'p1', content: 'Hello', slideIndex: 2 },
-      { operation: 'write' }
-    )
-    expect(mapped.slideIndex).toBe(2)
-  })
-
-  it('forwards the model folder for create and copy', () => {
-    expect(
-      mapParams(GoogleSlidesV2Block, { title: 'Deck', folderId: 'f1' }, { operation: 'create' })
-        .folderId
-    ).toBe('f1')
-    expect(
-      mapParams(
-        GoogleSlidesV2Block,
-        { sourcePresentationId: 'src', title: 'Copy', folderId: 'f2' },
-        { operation: 'copy_presentation' }
-      ).folderId
-    ).toBe('f2')
-  })
-
   it('keeps the model object id instead of the empty block field', () => {
     const mapped = mapParams(
       GoogleSlidesV2Block,
@@ -53,15 +30,6 @@ describe('Google Slides agent tool calls', () => {
     )
     expect(mapped.operation).toBe('SEND_TO_BACK')
   })
-
-  it('accepts a model image URL for add_image without an uploaded file', () => {
-    const mapped = mapParams(
-      GoogleSlidesV2Block,
-      { presentationId: 'p1', pageObjectId: 's1', imageUrl: 'https://example.com/a.png' },
-      { operation: 'add_image' }
-    )
-    expect(mapped.imageUrl).toBe('https://example.com/a.png')
-  })
 })
 
 describe('Google Slides canvas', () => {
@@ -72,16 +40,6 @@ describe('Google Slides canvas', () => {
       zOrderObjectIds: 'a',
     })
     expect(mapped.operation).toBeUndefined()
-  })
-
-  it('sends the legacy image source as the image URL', () => {
-    const mapped = mapParams(GoogleSlidesBlock, {
-      operation: 'add_image',
-      presentationId: 'p1',
-      pageObjectId: 's1',
-      imageSource: 'https://example.com/a.png',
-    })
-    expect(mapped.imageUrl).toBe('https://example.com/a.png')
   })
 
   it('extracts the URL from a referenced file serialized into the legacy image source', () => {

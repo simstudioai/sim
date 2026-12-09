@@ -504,11 +504,15 @@ const TYPE_MEMBER = /(?:^|[{;]\s*)('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|[A-Za-z_$
 /** What tsc prints in place of the members a long type leaves out. */
 const ELIDED_MEMBERS = /\.\.\. \d+ more \.\.\./
 
-/** The member names of a printed object type, unquoted. */
+/**
+ * The member names of a printed object type, unquoted, each once: a param that also takes a
+ * reference to the row prints its members twice (`RefTo<{ a?: … }> | { a?: … }`).
+ */
 function typeMembers(printed: string): string[] {
-  return [...printed.matchAll(TYPE_MEMBER)].map(([, name]) =>
+  const names = [...printed.matchAll(TYPE_MEMBER)].map(([, name]) =>
     /^['"]/.test(name) ? name.slice(1, -1).replace(/\\(.)/g, '$1') : name
   )
+  return [...new Set(names)]
 }
 
 /**

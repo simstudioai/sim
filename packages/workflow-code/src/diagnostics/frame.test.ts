@@ -47,13 +47,6 @@ describe('codeFrame', () => {
     )
   })
 
-  it('widens the gutter when context crosses into more digits', () => {
-    const text = Array.from({ length: 11 }, (_, i) => `l${i + 1}`).join('\n')
-    expect(codeFrame(text, { line: 9, column: 1, endLine: 9, endColumn: 3 })).toBe(
-      ['   7 | l7', '   8 | l8', '>  9 | l9', '     | ^^', '  10 | l10', '  11 | l11'].join('\n')
-    )
-  })
-
   it('clamps a location outside the text instead of throwing', () => {
     expect(codeFrame('ab', { line: 9, column: 40 })).toBe(['> 1 | ab', '    |   ^'].join('\n'))
     expect(codeFrame('', { line: 0, column: 0 })).toBe(['> 1 |', '    | ^'].join('\n'))

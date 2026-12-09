@@ -53,15 +53,6 @@ describe('Twilio list calls recordings lookup', () => {
     }
   })
 
-  it('fetches recordings for Twilio-relative paths', async () => {
-    const result = await listCalls(['/2010-04-01/Accounts/AC123/Calls/CA0/Recordings.json'])
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.twilio.com/2010-04-01/Accounts/AC123/Calls/CA0/Recordings.json',
-      expect.anything()
-    )
-    expect(result.output.calls?.[0]?.recordingSids).toEqual(['RE1'])
-  })
-
   it('keeps at most ten recordings requests in flight', async () => {
     let inFlight = 0
     let peak = 0

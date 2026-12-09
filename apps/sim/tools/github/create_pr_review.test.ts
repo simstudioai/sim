@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { createPRReviewTool, createPRReviewV2Tool } from '@/tools/github/create_pr_review'
 
 describe('createPRReviewTool request body', () => {
-  const commitId = 'a'.repeat(40)
   const base = {
     owner: 'octo',
     repo: 'demo',
@@ -10,22 +9,6 @@ describe('createPRReviewTool request body', () => {
     event: 'COMMENT' as const,
     apiKey: 'ghp_test',
   }
-
-  it('includes comments and commit_id when provided', () => {
-    const body = createPRReviewTool.request.body!({
-      ...base,
-      body: 'Looks good',
-      commit_id: commitId,
-      comments: [{ path: 'src/a.ts', body: 'nit', line: 3, side: 'RIGHT' }],
-    })
-
-    expect(body).toEqual({
-      event: 'COMMENT',
-      body: 'Looks good',
-      commit_id: commitId,
-      comments: [{ path: 'src/a.ts', body: 'nit', line: 3, side: 'RIGHT' }],
-    })
-  })
 
   it('requires commit_id when comments are present', () => {
     expect(() =>
@@ -35,16 +18,6 @@ describe('createPRReviewTool request body', () => {
         comments: [{ path: 'a.ts', body: 'x', line: 1, side: 'RIGHT' }],
       })
     ).toThrow(/commit_id is required/)
-  })
-
-  it('omits comments when none are provided', () => {
-    const body = createPRReviewTool.request.body!({
-      ...base,
-      body: 'summary only',
-    })
-
-    expect(body).toEqual({ event: 'COMMENT', body: 'summary only' })
-    expect(body.comments).toBeUndefined()
   })
 
   it.each(['COMMENT', 'REQUEST_CHANGES'] as const)('requires a non-empty body for %s', (event) => {

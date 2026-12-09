@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatInternalOutputSelector,
-  formatPublicOutputSelector,
   parseInternalOutputSelector,
   parsePublicOutputSelector,
   parseStoredOutputSelector,
-  scopeOutputBlockId,
   selectChildOutputSelectors,
 } from '@/lib/workflows/streaming/output-selector'
 
@@ -70,18 +68,6 @@ describe('output selector scoping', () => {
       blockId: 'my_agent',
       path: 'content',
     })
-  })
-
-  it('formats workflow-scoped selectors without invocation paths', () => {
-    expect(formatPublicOutputSelector('writer', 'content', CHILD_WORKFLOW_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.writer.content`
-    )
-    expect(formatInternalOutputSelector(CHILD_BLOCK_ID, 'content', CHILD_WORKFLOW_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.${CHILD_BLOCK_ID}_content`
-    )
-    expect(scopeOutputBlockId(CHILD_WORKFLOW_ID, CHILD_BLOCK_ID)).toBe(
-      `${CHILD_WORKFLOW_ID}.${CHILD_BLOCK_ID}`
-    )
   })
 
   it('routes direct selections locally and forwards descendant workflow selections', () => {

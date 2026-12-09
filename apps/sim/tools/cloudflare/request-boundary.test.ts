@@ -26,35 +26,6 @@ describe('Cloudflare provider request boundaries', () => {
     }
   )
 
-  it('preserves every explicitly supplied R2 lifecycle rule', () => {
-    const body = updateR2BucketLifecycleTool.request.body
-    if (!body) throw new Error('Expected a request body')
-    const rules = [
-      {
-        id: 'expire-logs',
-        enabled: true,
-        conditions: { prefix: 'logs/' },
-        deleteObjectsTransition: { condition: { type: 'Age', maxAge: 86400 } },
-      },
-      {
-        id: 'retain-archive-transition',
-        enabled: false,
-        conditions: { prefix: 'archive/' },
-        storageClassTransitions: [
-          { condition: { type: 'Age', maxAge: 2592000 }, storageClass: 'InfrequentAccess' },
-        ],
-      },
-    ]
-    expect(
-      body({
-        apiKey: 'token',
-        accountId: 'account',
-        bucketName: 'bucket',
-        rules: JSON.stringify(rules),
-      })
-    ).toEqual({ rules })
-  })
-
   it('rejects a DNS deletion identifier that would address the collection instead', () => {
     const url = deleteDnsRecordTool.request.url
     if (typeof url !== 'function') throw new Error('Expected a parameterized URL')

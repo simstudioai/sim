@@ -310,7 +310,7 @@ export function shouldSkipWebhookEvent(
  * Applies an asynchronous provider event matcher before execution admission.
  * Returns the provider's ignore response, or null when execution should proceed.
  */
-export async function handleWebhookEventFilter(
+async function handleWebhookEventFilter(
   webhookRecord: WebhookRecord,
   workflowRecord: WorkflowRecord,
   body: unknown,

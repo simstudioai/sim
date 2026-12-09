@@ -1,6 +1,11 @@
 import type { LinearListCustomersParams, LinearListCustomersResponse } from '@/tools/linear/types'
 import { CUSTOMER_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { containsText, linearAuthorizationHeader, linearFilter } from '@/tools/linear/utils'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearPage,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomersTool: ToolConfig<
@@ -23,7 +28,7 @@ export const linearListCustomersTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of customers to return (default: 50)',
+      description: 'Number of customers to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -84,8 +89,7 @@ export const linearListCustomersTool: ToolConfig<
       `,
       variables: {
         filter: linearFilter({ name: containsText(params.nameFilter) }),
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
         includeArchived: params.includeArchived || false,
       },
     }),

@@ -132,6 +132,10 @@ const catalogSubBlockSchema = z
       .union([z.boolean(), catalogConditionSchema])
       .optional()
       .describe('Whether a value is required, or the condition under which it is.'),
+    requiredForModel: z
+      .record(z.string(), z.boolean())
+      .optional()
+      .describe('Per model id: whether an opaque required condition requires this field.'),
     dependsOn: z
       .object({
         all: z.array(z.string()).describe('Fields that must all hold values.'),

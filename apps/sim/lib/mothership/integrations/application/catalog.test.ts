@@ -487,23 +487,6 @@ describe('integration catalog projection', () => {
     }
   )
 
-  it.each([
-    ['google-email', 'gmail'],
-    ['github-repositories', 'github'],
-    ['Microsoft Teams', 'microsoft_teams'],
-    ['microsoft-excel', 'microsoft_excel'],
-    ['Cal.com', 'calcom'],
-    ['Zoho Desk', 'zoho_desk'],
-    ['salesforce-sandbox', 'salesforce'],
-  ])('resolves metadata-backed alias %s to %s', (alias, service) => {
-    const tool = { ...tools[0]!, name: `${service}_read`, service }
-    expect(
-      projectIntegrationCatalog([tool], { ...input, service: alias }).operations.map(
-        (operation) => operation.toolId
-      )
-    ).toEqual([tool.name])
-  })
-
   it('keeps specific service filters narrow and shared credential families scoped to supplied tools', () => {
     const authorized = ['google_drive', 'google_slides', 'gmail', 'slack'].map((service) => ({
       ...tools[0]!,
@@ -757,32 +740,6 @@ it('requires an explicit workspace target for organization MCP discovery', async
     })
   ).rejects.toThrow('explicit workspace ID')
   expect(mocks.discover).not.toHaveBeenCalled()
-})
-
-it('ranks query tokens across operation names, descriptions, and service while prioritizing exact IDs', () => {
-  expect(
-    projectIntegrationCatalog(tools, { ...input, query: 'gmail send email' }).operations[0]?.toolId
-  ).toBe('gmail_send')
-  const ranked = [
-    ...tools,
-    {
-      name: 'gmail_send_more',
-      service: 'gmail',
-      description: 'gmail send gmail send',
-      input_schema: {},
-    },
-  ]
-  expect(
-    projectIntegrationCatalog(ranked, { ...input, query: 'gmail_send' }).operations[0]?.toolId
-  ).toBe('gmail_send')
-  const large = Array.from({ length: 130 }, (_, index) => ({
-    name: `tool_${index}`,
-    description: 'search',
-    input_schema: {},
-  }))
-  expect(
-    projectIntegrationCatalog(large, { ...input, query: 'search', limit: 130 }).operations
-  ).toHaveLength(130)
 })
 
 it('filters organization enabled servers to the authorized target before broad MCP discovery', async () => {

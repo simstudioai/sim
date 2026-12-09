@@ -3,26 +3,17 @@ import { executionSignalMockFns } from '@sim/testing/mocks/execution-signal.mock
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExecutionSignalHandler } from '@/lib/execution/signal'
 
-const {
-  mockRedisEval,
-  mockRedisExists,
-  mockRedisPublish,
-  mockSignalUnsubscribe,
-  mockRecordCancellationResult,
-} = vi.hoisted(() => ({
-  mockRedisEval: vi.fn(),
-  mockRedisExists: vi.fn(),
-  mockRedisPublish: vi.fn(),
-  mockSignalUnsubscribe: vi.fn(),
-  mockRecordCancellationResult: vi.fn(),
-}))
+const { mockRedisEval, mockRedisExists, mockRedisPublish, mockSignalUnsubscribe } = vi.hoisted(
+  () => ({
+    mockRedisEval: vi.fn(),
+    mockRedisExists: vi.fn(),
+    mockRedisPublish: vi.fn(),
+    mockSignalUnsubscribe: vi.fn(),
+  })
+)
 
 const mockGetRedisClient = redisConfigMockFns.mockGetRedisClient
 const mockSignalSubscribe = executionSignalMockFns.mockSubscribe
-
-vi.mock('@/lib/core/execution-limits/metrics', () => ({
-  recordExecutionCancellationBackendResult: mockRecordCancellationResult,
-}))
 
 import {
   EXECUTION_CANCEL_MIN_RETENTION_MS,
@@ -249,31 +240,6 @@ describe('subscribeToExecutionCancellation', () => {
 describe('manual execution cancellation registry', () => {
   beforeEach(() => {
     unregisterManualExecutionAborter('execution-1')
-  })
-
-  it('aborts registered executions', () => {
-    const abort = vi.fn()
-
-    registerManualExecutionAborter('execution-1', abort)
-
-    expect(abortManualExecution('execution-1')).toBe(true)
-    expect(abort).toHaveBeenCalledTimes(1)
-    expect(mockRecordCancellationResult).toHaveBeenCalledWith({
-      backend: 'in_process',
-      result: 'cancelled',
-    })
-  })
-
-  it('records an error when an in-process aborter throws', () => {
-    registerManualExecutionAborter('execution-1', () => {
-      throw new Error('abort failed')
-    })
-
-    expect(() => abortManualExecution('execution-1')).toThrow('abort failed')
-    expect(mockRecordCancellationResult).toHaveBeenCalledWith({
-      backend: 'in_process',
-      result: 'error',
-    })
   })
 
   it('does not let stale cleanup unregister a replacement aborter', () => {

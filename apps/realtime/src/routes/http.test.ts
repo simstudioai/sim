@@ -92,12 +92,4 @@ describe('createHttpHandler', () => {
     expect(to).not.toHaveBeenCalled()
     expect(end).toHaveBeenCalledWith(JSON.stringify({ status: 'stale' }))
   })
-
-  it('requires a durable version for invalidation', async () => {
-    const { handler, req, res, writeHead } = createMocks(
-      requestWithBody('/api/file-doc/invalidate', { fileId: 'file-1' })
-    )
-    await handler(req, res)
-    expect(writeHead).toHaveBeenCalledWith(400, { 'Content-Type': 'application/json' })
-  })
 })

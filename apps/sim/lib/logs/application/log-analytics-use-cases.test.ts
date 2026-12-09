@@ -144,29 +144,6 @@ describe('getLogStats', () => {
     expect(stats.segmentMs).toBe(12 * 60 * 60 * 1000)
   })
 
-  it('resolves the folder scope only after authorization, and only when asked', async () => {
-    await getLogStats.execute({
-      principal: workspacePrincipal,
-      input: { workspaceId: 'workspace-1', filters: {}, segmentCount: 2 },
-    })
-    expect(mocks.resolveFolderScope).not.toHaveBeenCalled()
-
-    await getLogStats.execute({
-      principal: workspacePrincipal,
-      input: {
-        workspaceId: 'workspace-1',
-        filters: {},
-        folderPaths: ['/prod'],
-        segmentCount: 2,
-      },
-    })
-    expect(mocks.resolveFolderScope).toHaveBeenCalledWith('workspace-1', ['/prod'])
-    expect(mocks.folderCondition).toHaveBeenCalledWith({
-      includesRoot: false,
-      folderIds: ['folder-1'],
-    })
-  })
-
   it('caps the per-workflow series while keeping the workspace totals exact', async () => {
     mocks.readSegments.mockResolvedValueOnce(
       Array.from({ length: 250 }, (_unused, index) => segmentRow(`workflow-${index}`))

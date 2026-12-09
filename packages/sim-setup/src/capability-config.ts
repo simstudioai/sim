@@ -1069,7 +1069,7 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
   optionOrder: ['openai', 'azure-openai', 'gemini', 'ollama', 'openrouter'],
 })
 
-export const CAPABILITY_SETUPS = [
+const CAPABILITY_SETUPS = [
   EMAIL_SETUP,
   STORAGE_SETUP,
   SANDBOX_SETUP,

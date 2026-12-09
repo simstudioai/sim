@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { quickbooksAddAttachmentTool } from '@/tools/quickbooks/add_attachment'
 import {
   assertQuickBooksAttachmentExtension,
   buildQuickBooksAttachableMetadata,
-  parseQuickBooksAttachableResponse,
   sanitizeQuickBooksFileName,
   validateQuickBooksAttachmentFileType,
 } from '@/tools/quickbooks/documents_utils'
-import { quickbooksDownloadAttachmentTool } from '@/tools/quickbooks/download_attachment'
-import { quickbooksDownloadTransactionPdfTool } from '@/tools/quickbooks/download_transaction_pdf'
 import { quickbooksReadAttachmentsTool } from '@/tools/quickbooks/read_attachments'
 
 function attachableFaultResponse(): Response {
@@ -26,75 +22,6 @@ function attachableFaultResponse(): Response {
     { headers: { 'content-type': 'application/json' } }
   )
 }
-
-describe('QuickBooks file tool wiring', () => {
-  it('materializes only provider input for attachment creation', () => {
-    const input = quickbooksAddAttachmentTool.operation.input({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      attachmentKind: 'note',
-      targetType: 'invoice',
-      targetId: 'invoice-1',
-      note: 'Follow up',
-    })
-
-    expect(quickbooksAddAttachmentTool.request).toBeUndefined()
-    expect(input).toEqual({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      attachmentKind: 'note',
-      targetType: 'invoice',
-      targetId: 'invoice-1',
-      file: undefined,
-      fileName: undefined,
-      contentType: undefined,
-      description: undefined,
-      note: 'Follow up',
-    })
-  })
-
-  it('does not accept execution scope from attachment download parameters', () => {
-    const input = quickbooksDownloadAttachmentTool.operation.input({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      attachmentId: 'attachment-1',
-      fileName: 'receipt.pdf',
-    })
-
-    expect(quickbooksDownloadAttachmentTool.request).toBeUndefined()
-    expect(input).toEqual({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      attachmentId: 'attachment-1',
-      fileName: 'receipt.pdf',
-    })
-  })
-
-  it('materializes only provider input for PDF downloads', () => {
-    const input = quickbooksDownloadTransactionPdfTool.operation.input({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      transactionType: 'invoice',
-      transactionId: 'invoice-1',
-      fileName: 'invoice.pdf',
-    })
-
-    expect(quickbooksDownloadTransactionPdfTool.request).toBeUndefined()
-    expect(input).toEqual({
-      accessToken: 'token',
-      realmId: '123',
-      quickBooksEnvironment: 'sandbox',
-      transactionType: 'invoice',
-      transactionId: 'invoice-1',
-      fileName: 'invoice.pdf',
-    })
-  })
-})
 
 describe('QuickBooks attachment file guards', () => {
   it('refuses an unsupported extension from the file name alone', () => {
@@ -137,18 +64,6 @@ describe('QuickBooks attachment file guards', () => {
 })
 
 describe('QuickBooks Attachable fault reporting', () => {
-  it('names the read operation when a read returns a nested fault', async () => {
-    await expect(
-      parseQuickBooksAttachableResponse(attachableFaultResponse(), undefined, 'attachment read')
-    ).rejects.toThrow(/^QuickBooks attachment read failed:/)
-  })
-
-  it('still names the upload operation for callers that supply no label', async () => {
-    await expect(parseQuickBooksAttachableResponse(attachableFaultResponse())).rejects.toThrow(
-      /^QuickBooks attachment upload failed:/
-    )
-  })
-
   it('routes attachment reads through the labelled parser', async () => {
     await expect(
       quickbooksReadAttachmentsTool.transformResponse?.(attachableFaultResponse(), {

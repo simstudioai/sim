@@ -124,7 +124,7 @@ export function connectorDisplayName(connectorType: string): string {
   )
 }
 
-export interface OAuthServiceAvailabilityContext {
+interface OAuthServiceAvailabilityContext {
   oauthServiceAvailability: ReadonlyMap<string, boolean>
   isIntegrationAvailabilityReady: boolean
 }
@@ -187,7 +187,7 @@ export function getConnectorAccessAvailability(
  * use the deployment's OAuth client. The custom-app path remains available on
  * a limited deployment, matching the Integrations setup surface.
  */
-export function isSearchConnectorAvailable(
+function isSearchConnectorAvailable(
   connector: Pick<SearchConnector, 'type' | 'blockType' | 'providerId'>,
   integrationAvailability: ReadonlyMap<string, SearchIntegrationAvailability>,
   context: OAuthServiceAvailabilityContext

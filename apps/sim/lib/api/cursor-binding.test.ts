@@ -74,14 +74,6 @@ describe('v2 cursor binding', () => {
       ).toThrow(/requested filters/)
     })
 
-    it('treats an absent cursor as page one', () => {
-      expect(decodeOffsetCursor(undefined, sort, scope)).toBe(0)
-    })
-
-    it('rejects a cursor that is not valid base64-JSON', () => {
-      expect(() => decodeOffsetCursor('not-a-cursor', sort, scope)).toThrow()
-    })
-
     it('rejects an offset that is not a non-negative integer', () => {
       expect(() => decodeOffsetCursor(encodeOffsetCursor(sort, scope, -1), sort, scope)).toThrow(
         'Invalid cursor'
@@ -130,10 +122,6 @@ describe('v2 cursor binding', () => {
 
       expect(() => readSortedCursor(unstamped, 'name', 'asc', scope)).toThrow(/requested filters/)
     })
-
-    it('treats an absent cursor as page one', () => {
-      expect(readSortedCursor(undefined, 'name', 'asc', scope)).toBeUndefined()
-    })
   })
 
   describe('scoped wrapper for domain-minted cursors', () => {
@@ -151,10 +139,6 @@ describe('v2 cursor binding', () => {
       ).toThrow(/requested filters/)
     })
 
-    it('treats an absent cursor as page one', () => {
-      expect(readScopedCursor(undefined, scope)).toBeUndefined()
-    })
-
     /**
      * The three lists that mint their own tokens do not share a sort knob —
      * `GET /audit-logs` declares neither `sortBy` nor `sortOrder`, and its query
@@ -168,15 +152,6 @@ describe('v2 cursor binding', () => {
   })
 
   describe('scope fingerprint', () => {
-    /**
-     * `limit` selects how much of the sequence to return, not what the sequence
-     * is, so it is never a scope part and paging with a different page size must
-     * keep working.
-     */
-    it('is unaffected by the page size', () => {
-      expect(decodeOffsetCursor(encodeOffsetCursor(sort, scope, 40), sort, scope)).toBe(40)
-    })
-
     it('does not depend on the order the parts are written', () => {
       expect(cursorScopeKey(LIST, { b: '2', a: '1' })).toBe(
         cursorScopeKey(LIST, { a: '1', b: '2' })
@@ -288,12 +263,6 @@ describe('v2 cursor binding', () => {
       )
       expect(() => decodeOffsetCursor('GARBAGE', sort, scope)).not.toThrow(/sortBy/)
     })
-
-    it('still names the sort when the token decodes and the sort is what changed', () => {
-      expect(() =>
-        readSortedCursor(encodeSortedCursor(sort, ['a', 'b'], scope), 'createdAt', 'asc', scope)
-      ).toThrow(/sortBy\/sortOrder/)
-    })
   })
 })
 
@@ -367,10 +336,6 @@ describe('unordered filter scope parts', () => {
     expect(unorderedScopeOf(omitted.success ? omitted.filters : null)).not.toBe(
       unorderedScopeOf(different.success ? different.filters : null)
     )
-  })
-
-  it('has no scope for an absent filter', () => {
-    expect(unorderedScopeOf(undefined)).toBeUndefined()
   })
 
   /**

@@ -72,6 +72,8 @@ Configure Confluence and Jira with their respective OAuth credentials and callba
 
 Add the scopes listed for [Confluence](/integrations/confluence#oauth-scopes) and [Jira](/integrations/jira#oauth-scopes). A service-account credential for Search is configured separately.
 
+Jira's List Boards, List Sprints, and Get Sprint actions use `read:board-scope:jira-software`, `read:project:jira`, and `read:sprint:jira-software`. Sim requests them on every Jira connect, so add them to the Jira OAuth app before upgrading: Atlassian accepts only scopes already added to the app, so a connect that asks for a missing one fails. Accounts connected before these scopes were requested keep working for every other action; reconnect them to use the board and sprint actions. Service-account credentials need the scopes [on the token](/integrations/atlassian-service-account#workflow-actions) instead.
+
 ### GitHub Search
 
 Self-hosted GitHub Search uses a GitHub App for personal account connections and optional organization repository boundaries. Register your own App and configure the server variables below. Sim Cloud users use the [GitHub Search setup flow](/search/github#add-a-repository) directly.

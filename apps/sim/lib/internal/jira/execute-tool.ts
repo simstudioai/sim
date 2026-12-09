@@ -6,12 +6,14 @@ import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { JiraOperationError } from '@/lib/internal/jira/errors'
 import {
   jiraAddAttachmentInputSchema,
+  jiraBulkCreateIssuesInputSchema,
   jiraCreateSprintInputSchema,
   jiraUpdateInputSchema,
   jiraWriteInputSchema,
 } from '@/lib/internal/jira/input'
 import {
   executeJiraAddAttachment,
+  executeJiraBulkCreateIssues,
   executeJiraCreateSprint,
   executeJiraUpdate,
   executeJiraWrite,
@@ -40,6 +42,13 @@ function validateInput<S extends z.ZodType>(schema: S, input: unknown): z.output
       )
 }
 
+/** Names each invalid issue (from 1) and field, so a refused bulk create says what to correct. */
+function describeBulkCreateIssue({ path, message }: z.core.$ZodIssue): string {
+  const [root, index, ...field] = path
+  if (root !== 'issues' || typeof index !== 'number') return `${path.join('.')}: ${message}`
+  return [`Issue ${index + 1}`, field.join('.'), message].filter(Boolean).join(': ')
+}
+
 async function dispatch(
   request: InternalToolOperationCall,
   context: JiraOperationContext
@@ -52,6 +61,17 @@ async function dispatch(
     case 'jira_write': {
       const input = validateInput(jiraWriteInputSchema, request.input)
       return input instanceof Response ? input : executeJiraWrite(input, context)
+    }
+    case 'jira_bulk_create_issues': {
+      const parsed = jiraBulkCreateIssuesInputSchema.safeParse(request.input)
+      if (!parsed.success) {
+        const problems = parsed.error.issues.map(describeBulkCreateIssue).join('; ')
+        return Response.json(
+          { success: false, error: `No issues were created. ${problems}` },
+          { status: 400 }
+        )
+      }
+      return executeJiraBulkCreateIssues(parsed.data, context)
     }
     case 'jira_update': {
       const input = validateInput(jiraUpdateInputSchema, request.input)

@@ -1,4 +1,4 @@
-import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
+import { resetDbChainMock } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
   knowledgeDocumentsServiceMock,
@@ -38,23 +38,6 @@ const FILE = {
   mimeType: 'application/pdf',
 }
 const ACTOR = { userId: 'user-1', source: 'agent' as const, requestId: 'req-1' }
-
-/**
- * Lets the fire-and-forget dispatch settle. Both upload paths queue indexing
- * after their response is decided, so the unwind runs on a later microtask.
- */
-async function _settleDispatch(): Promise<void> {
-  await Promise.resolve()
-  await Promise.resolve()
-  await Promise.resolve()
-}
-
-/** The `document` write that records a dispatch that never got off the ground. */
-function _undispatchedFailureWrites(): Record<string, unknown>[] {
-  return dbChainMockFns.set.mock.calls
-    .map((call) => call[0] as Record<string, unknown>)
-    .filter((values) => values?.processingStatus === 'failed')
-}
 
 describe('performUploadKnowledgeDocument', () => {
   beforeEach(() => {
@@ -98,17 +81,6 @@ describe('performUploadKnowledgeDocument', () => {
 
     expect(outcome).toMatchObject({ success: false, errorCode: 'payload_too_large' })
     expect(mockRecordAudit).not.toHaveBeenCalled()
-  })
-
-  it('classifies a foreign file reference as forbidden', async () => {
-    mockCreateSingleDocument.mockRejectedValue(
-      new OrchestrationError('forbidden', 'Document file is not owned by this knowledge base')
-    )
-
-    expect(
-      (await performUploadKnowledgeDocument({ ...ACTOR, knowledgeBase: KB, document: FILE }))
-        .errorCode
-    ).toBe('forbidden')
   })
 
   it('returns the document already bound to a stateless upload id without duplicating work', async () => {

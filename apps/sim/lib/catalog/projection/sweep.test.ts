@@ -125,16 +125,6 @@ it('preserves credential gates in the Slack trigger contract sent to clients', (
 
 describe("a block detail's effect", () => {
   const registry = getBlockRegistry()
-  const effectOf = (type: string) =>
-    v2BlockDetailSchema.parse(projectBlockDetail(registry[type], { deployment: HOSTED })).effect
-
-  it('is write for a block running tools its user chooses, read for a model-only one, absent without tools', () => {
-    expect(effectOf('agent')).toBe('write')
-    expect(effectOf('human_in_the_loop_v2')).toBe('write')
-    expect(effectOf('router')).toBe('read')
-    expect(effectOf('condition')).toBeUndefined()
-  })
-
   it('is the effect the workflow-code catalog gives every block', () => {
     for (const block of Object.values(registry)) {
       expect(projectBlockDetail(block, { deployment: HOSTED }).effect, block.type).toBe(

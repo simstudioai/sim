@@ -132,6 +132,7 @@ beforeAll(async () => {
   await connection`CREATE SCHEMA ${connection(schemaName)}`
   for (const table of [
     'subscription',
+    'subscription_sponsorship',
     'outbox_event',
     'idempotency_key',
     'member',

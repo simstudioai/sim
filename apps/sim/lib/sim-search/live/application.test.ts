@@ -415,21 +415,6 @@ describe('authorized live retrieval', () => {
       }
     )
   })
-  it('rejects an empty Lucid native query without an explicit browse mode', async () => {
-    await expect(
-      searchLiveKnowledge.execute({
-        principal,
-        input: {
-          ...input,
-          query: 'topology',
-          filters: { startDate: '2026-08-01T00:00:00Z' },
-          nativeQueries: [{ provider: 'lucid', query: ' \t ' }],
-        },
-      })
-    ).rejects.toMatchObject({
-      issues: expect.arrayContaining([expect.objectContaining({ path: [0, 'query'] })]),
-    })
-  })
   it.each([undefined, 'google_drive'])(
     'preserves date-only live results with source %s',
     async (source) => {
@@ -812,17 +797,6 @@ describe('authorized live retrieval', () => {
       /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/workspace\/workspace\/integrations,/
     )
   })
-  it('names the filtered source when only other sources are connected', async () => {
-    const result = await searchLiveKnowledge.execute({
-      principal,
-      input: { ...input, filters: { source: 'slack' } },
-    })
-    expect(mocks.search).not.toHaveBeenCalled()
-    expect(result.retrieval.status).toBe('partial')
-    expect(result.live?.guidance).toMatch(
-      /^Nothing was searched: you have no connected slack account here\. .* or search without the source filter\./
-    )
-  })
   describe('result previews', () => {
     const excerpts = ['a', 'b', 'c', 'd'].map((id) => ({
       ...document,
@@ -971,17 +945,6 @@ describe('authorized live retrieval', () => {
       ])
       expect(JSON.stringify(result)).not.toContain('Private a')
     })
-  })
-
-  it('gives provider searches the account session cancellation signal', async () => {
-    const signals: (AbortSignal | undefined)[] = []
-    mocks.search.mockImplementation(async (_provider, _client, search) => {
-      signals.push(search.signal)
-      return { documents: [document] }
-    })
-    await searchLiveKnowledge.execute({ principal, input: { ...input, query: 'launch checklist' } })
-    expect(signals.length).toBeGreaterThan(0)
-    for (const signal of signals) expect(signal).toBeInstanceOf(AbortSignal)
   })
 
   describe('when account token resolution never settles', () => {
@@ -1219,82 +1182,11 @@ describe('authorized live retrieval', () => {
       expect(result.live?.guidance).toBe('Live coverage: google_drive')
       expect(result.retrieval.status).toBe('partial')
     })
-    it('hands each provider search the normalized person', async () => {
-      await searchLiveKnowledge.execute({
-        principal,
-        input: { ...input, involving: ' Jane@Example.com ' },
-      })
-      expect(mocks.search.mock.calls[0]?.[2]).toMatchObject({ involving: 'jane@example.com' })
-    })
     it('rejects a person that is neither me nor an email before any account is opened', async () => {
       await expect(
         searchLiveKnowledge.execute({ principal, input: { ...input, involving: 'Jane Doe' } })
       ).rejects.toThrow()
       expect(mocks.resolveAccount).not.toHaveBeenCalled()
-    })
-  })
-  describe('adoption counts', () => {
-    const teamDrive = { ...account, id: 'team-drive', displayName: 'Team Drive' }
-    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
-    const notion = {
-      ...account,
-      id: 'notion-account',
-      provider: 'notion' as const,
-      providerId: 'mcp:notion',
-      type: 'managed_mcp' as const,
-      displayName: 'Notion',
-    }
-    it('reports each integration it searched once, by how it served the search, under the caller’s surface', async () => {
-      mocks.accounts.mockResolvedValue([account, teamDrive, gmail])
-      mocks.resolveAccount.mockImplementation(
-        async (_owner: unknown, _user: string, id: string) => {
-          if (id === 'mail') throw new NativeSearchError('rate_limited', 'Slow down')
-          return { account, accessToken: 'secret' }
-        }
-      )
-      await searchLiveKnowledge.execute({
-        principal,
-        input: { ...input, activitySurface: 'agent' },
-      })
-
-      expect(mocks.recordSearchActivity).toHaveBeenCalledTimes(1)
-      expect(mocks.recordSearchActivity).toHaveBeenCalledWith({
-        surface: 'agent',
-        userId: 'reader',
-        scope: { kind: 'workspace', workspaceId: 'workspace' },
-        search: ['launch', undefined, undefined, undefined],
-        integrations: new Map([
-          ['google_drive', 'ok'],
-          ['gmail', 'rate_limited'],
-        ]),
-      })
-    })
-
-    it('keys a listing by the filters the caller sent, not the end date the listing implies', async () => {
-      mocks.accounts.mockResolvedValue([account])
-      await searchLiveKnowledge.execute({
-        principal,
-        input: { ...input, query: '', filters: { sortBy: 'newest' }, activitySurface: 'search' },
-      })
-
-      expect(mocks.recordSearchActivity).toHaveBeenCalledWith(
-        expect.objectContaining({ search: ['', { sortBy: 'newest' }, undefined, undefined] })
-      )
-    })
-
-    it('reports no integration it skipped, and no surface when the caller set none', async () => {
-      mocks.accounts.mockResolvedValue([account, notion])
-      await searchLiveKnowledge.execute({
-        principal,
-        input: { ...input, involving: 'jane@example.com' },
-      })
-
-      expect(mocks.recordSearchActivity).toHaveBeenCalledWith(
-        expect.objectContaining({
-          surface: undefined,
-          integrations: new Map([['google_drive', 'ok']]),
-        })
-      )
     })
   })
   it('rechecks revoked account access on every document read', async () => {

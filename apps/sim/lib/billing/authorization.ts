@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
 import { holdsMarketplaceLicense } from '@/lib/billing/aws-marketplace/repository'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import {
   getOrganizationCoverageForMember,
@@ -14,7 +16,9 @@ import {
   assertNoUnresolvedEnterpriseIssuance,
   EnterpriseIssuanceInProgressError,
 } from '@/lib/billing/enterprise-outbox'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
+import type { BillingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('BillingAuthorization')
@@ -208,6 +212,32 @@ export async function assertPersonalCheckoutAllowed(userId: string): Promise<voi
   }
 }
 
+/** The policy change each Better Auth subscription action makes. */
+const SELF_SERVE_CHANGES: Partial<Record<string, keyof BillingPolicy['changes']>> = {
+  'cancel-subscription': 'cancelAtPeriodEnd',
+  'restore-subscription': 'restore',
+  'upgrade-subscription': 'checkout',
+}
+
+/**
+ * The changes the organization's billing policy allows, read under the organization mutation lock
+ * so a sponsorship whose issue is in flight is seen.
+ */
+async function readOrganizationChanges(organizationId: string): Promise<BillingPolicy['changes']> {
+  try {
+    return await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      return (await getOrganizationBillingPolicy(tx, organizationId)).policy.changes
+    })
+  } catch (error) {
+    // The organization lock timed out behind another change: a retry, not a server error.
+    if (getPostgresErrorCode(error) !== '55P03') throw error
+    throw new APIError('SERVICE_UNAVAILABLE', {
+      message: "The organization's billing is being changed. Please try again in a moment.",
+    })
+  }
+}
+
 /**
  * Check if a user is authorized to manage billing for a given reference ID.
  * Only invoked for organization references — the Stripe plugin skips this
@@ -259,6 +289,23 @@ export async function authorizeSubscriptionReference(
 
   if (action === 'upgrade-subscription') {
     await assertNoBoundIncompleteSubscription(referenceId)
+  }
+
+  // A sponsorship ends on the date an admin set: canceling it would rewrite that end date as a
+  // period-end cancel, restoring it would clear it, and a checkout during its issue would start a
+  // second subscription. Better Auth writes its checkout row outside this lock, so this is
+  // admission, not the fence: the issue itself refuses an org that already holds a live
+  // subscription row, and Better Auth never binds a Checkout to the sponsored row it holds.
+  const change = SELF_SERVE_CHANGES[action ?? '']
+  if (change && !(await readOrganizationChanges(referenceId))[change]) {
+    logger.warn('Blocking self-service change to a sponsored subscription', {
+      userId,
+      referenceId,
+      action,
+    })
+    throw new APIError('FORBIDDEN', {
+      message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
+    })
   }
 
   if (action === 'upgrade-subscription' && (await hasPaidSubscription(referenceId))) {

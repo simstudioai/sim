@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { JiraBlock } from '@/blocks/blocks/jira'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 
 /**
  * What a tool call (agent, Pi, Human v2) hands the tool: the merged stored-row and model args,
@@ -23,6 +24,9 @@ describe('JiraBlock tool calls', () => {
 
   it.each([
     ['add_comment', { issueKey: 'PROJ-1', body: 'Model comment' }],
+    ['add_comment', { issueKey: 'PROJ-1', body: 'x', visibility: { type: 'role', value: 'Dev' } }],
+    ['get_comments', { issueKey: 'PROJ-1', orderBy: 'created' }],
+    ['update_sprint', { sprintId: 7, name: 'Sprint 8', state: 'active' }],
     ['transition', { issueKey: 'PROJ-1', transitionId: '31', comment: 'Done', fields: { a: 1 } }],
     ['update_worklog', { issueKey: 'PROJ-1', worklogId: '9', timeSpentSeconds: 600 }],
     ['search_users', { query: 'ada', maxResults: 10, startAt: 20 }],
@@ -52,5 +56,46 @@ describe('JiraBlock tool calls', () => {
     expect(
       toolCallParams('delete', { issueKey: 'PROJ-1', deleteSubtasks: true }).deleteSubtasks
     ).toBe(true)
+  })
+
+  it('refuses a half-filled visibility restriction instead of posting to everyone', () => {
+    const args = { issueKey: 'PROJ-1', commentBody: 'Internal', visibilityType: 'role' }
+    expect(() => toolCallParams('add_comment', args)).toThrow(ToolCallParamsError)
+  })
+})
+
+describe('JiraBlock canvas requests', () => {
+  it('does not send values left over from other operations', () => {
+    const mapper = JiraBlock.tools.config?.params
+    if (!mapper) throw new Error('Jira block is missing tools.config.params')
+    const leftovers = {
+      name: 'Old sprint',
+      goal: 'Old goal',
+      startDate: '2026-01-01T00:00:00Z',
+      endDate: '2026-01-02T00:00:00Z',
+      startAt: '40',
+      maxResults: '5',
+      accountId: 'old-account',
+    }
+    const sent = (inputs: Record<string, unknown>) => ({ ...inputs, ...mapper(inputs) })
+    expect(
+      sent({ operation: 'update_sprint', sprintId: '7', sprintState: 'closed', ...leftovers })
+    ).toMatchObject({
+      state: 'closed',
+      name: undefined,
+      goal: undefined,
+      startDate: undefined,
+      endDate: undefined,
+    })
+    expect(sent({ operation: 'list_filters', ...leftovers })).toMatchObject({
+      accountId: undefined,
+      startAt: undefined,
+      maxResults: undefined,
+    })
+    expect(sent({ operation: 'list_boards', ...leftovers })).toMatchObject({
+      name: undefined,
+      startAt: undefined,
+      maxResults: undefined,
+    })
   })
 })

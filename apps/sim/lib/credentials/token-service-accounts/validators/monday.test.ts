@@ -10,33 +10,6 @@ describe('validateMondayServiceAccount', () => {
     vi.stubGlobal('fetch', mockFetch)
   })
 
-  it('sends the raw token with the pinned API version', async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse({
-        data: {
-          me: { id: '12345', name: 'Jane Ops', email: 'jane@example.com' },
-          account: { id: 987, name: 'Acme', slug: 'acme' },
-        },
-      })
-    )
-
-    await validateMondayServiceAccount({ apiToken: 'eyJtoken' })
-
-    expect(mockFetch).toHaveBeenCalledWith('https://api.monday.com/v2', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'eyJtoken',
-        'API-Version': '2026-04',
-      },
-      body: JSON.stringify({
-        query: 'query { me { id name email } account { id name slug } }',
-      }),
-      redirect: 'error',
-      signal: expect.any(AbortSignal),
-    })
-  })
-
   it.each([{ errors: [{ message: 'Not Authenticated' }] }, { error_message: 'Not Authenticated' }])(
     'throws invalid_credentials on a 200 auth error body %#',
     async (body) => {

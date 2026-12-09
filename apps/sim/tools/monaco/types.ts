@@ -1734,6 +1734,14 @@ export interface MonacoSequence {
   exclusion_info: MonacoSequenceExclusionInfo | null
 }
 
+/** Monaco's documented `StepAttachmentResponse`: a file a sequence task sends with its message. */
+interface MonacoStepAttachment {
+  id: string
+  filename: string | null
+  size: number | null
+  mime_type: string | null
+}
+
 /** Monaco's documented `SequenceTaskResponse`: one task within a sequence. */
 export interface MonacoSequenceTask {
   id: string
@@ -1749,6 +1757,7 @@ export interface MonacoSequenceTask {
   outcome: string | null
   hold_reason: string | null
   hold_until: string | null
+  attachments: MonacoStepAttachment[]
 }
 
 /** Monaco's documented `SequenceDetailResponse`: a sequence with its ordered tasks. */
@@ -1996,6 +2005,31 @@ const MONACO_SEQUENCE_TASK_OUTPUT_PROPERTIES = {
     type: 'string',
     description: 'When the engine will try the task again, if the hold clears on its own',
     nullable: true,
+  },
+  attachments: {
+    type: 'array',
+    description: 'Files the task sends with its message, in order',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'ID of the file' },
+        filename: {
+          type: 'string',
+          description: 'Name the recipient sees; null when the file was deleted or is not readable',
+          nullable: true,
+        },
+        size: {
+          type: 'number',
+          description: 'File size in bytes; null when the file was deleted or is not readable',
+          nullable: true,
+        },
+        mime_type: {
+          type: 'string',
+          description: 'MIME type; null when the file was deleted or is not readable',
+          nullable: true,
+        },
+      },
+    },
   },
 } as const satisfies Record<string, OutputProperty>
 

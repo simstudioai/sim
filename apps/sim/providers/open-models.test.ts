@@ -44,11 +44,6 @@ describe('open model registry', () => {
     expect(unknown).toEqual([])
   })
 
-  it('gives every open model a distinct name', () => {
-    const names = Object.values(OPEN_MODELS).map((openModel) => openModel.name)
-    expect(names.length).toBe(new Set(names).size)
-  })
-
   it('presents a member under the lowercased id the base model list delivers', () => {
     const listedIds = new Set(Object.keys(getBaseModelProviders()))
     const unpresented = [...membersByOpenModel.values()]

@@ -101,7 +101,7 @@ interface ResumeContextVariables {
   input?: unknown
 }
 
-export function shouldRetryResumeExecutionDetail(failureCount: number, error: unknown): boolean {
+function shouldRetryResumeExecutionDetail(failureCount: number, error: unknown): boolean {
   if (isApiClientError(error) && error.status >= 400 && error.status < 500) return false
   return failureCount < 1
 }

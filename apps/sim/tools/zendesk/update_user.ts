@@ -82,7 +82,8 @@ export const zendeskUpdateUserTool: ToolConfig<ZendeskUpdateUserParams, ZendeskU
         type: 'string',
         required: false,
         visibility: 'user-or-llm',
-        description: 'New user email address (e.g., "john@example.com")',
+        description:
+          'Email address to add as a secondary email; the primary email stays the same (e.g., "john@example.com")',
       },
       role: {
         type: 'string',

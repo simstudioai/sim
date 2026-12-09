@@ -9,16 +9,6 @@ function resolveToolCall(args: Record<string, unknown>, operation: string) {
 }
 
 describe('SixtyfourBlock agent tool calls', () => {
-  it('maps the struct saved on the tool row when the operation arrives only in context', () => {
-    const struct = { website: 'Company website' }
-    const result = resolveToolCall(
-      { targetCompany: { name: 'Acme' }, companyStruct: struct },
-      'enrich_company'
-    )
-
-    expect(result.struct).toEqual(struct)
-  })
-
   it('keeps the struct the model sends under the tool param name', () => {
     const struct = { title: 'Job title' }
     const result = resolveToolCall({ leadInfo: { name: 'Ada' }, struct }, 'enrich_lead')

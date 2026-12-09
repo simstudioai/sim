@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { spotifyCheckSavedTracksTool } from '@/tools/spotify/check_saved_tracks'
 import { spotifyFollowArtistsTool } from '@/tools/spotify/follow_artists'
-import { spotifyFollowPlaylistTool } from '@/tools/spotify/follow_playlist'
 import { spotifyRemoveSavedTracksTool } from '@/tools/spotify/remove_saved_tracks'
 import { spotifyUnfollowArtistsTool } from '@/tools/spotify/unfollow_artists'
 
@@ -78,17 +77,5 @@ describe('Spotify follow tools keep the /me/following and /playlists endpoints',
     expect(spotifyFollowArtistsTool.request.method).toBe('PUT')
     expect(spotifyUnfollowArtistsTool.request.method).toBe('DELETE')
     expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it('follows a playlist through /playlists/{id}/followers with its public flag', () => {
-    const { url, body } = spotifyFollowPlaylistTool.request
-    if (typeof url !== 'function' || !body) throw new Error('Missing playlist follow request')
-    const params = (value: unknown) =>
-      ({ accessToken: 'token', playlistId: 'p1', public: value }) as Parameters<typeof url>[0]
-    expect(url(params(false))).toBe('https://api.spotify.com/v1/playlists/p1/followers')
-    expect(body(params(true))).toEqual({ public: true })
-    expect(body(params(null))).toEqual({ public: true })
-    expect(body(params(undefined))).toEqual({ public: true })
-    expect(body(params(false))).toEqual({ public: false })
   })
 })

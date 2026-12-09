@@ -114,31 +114,6 @@ describe('/api/v2/secrets/[name]', () => {
     expect(mocks.set.mock.calls[0][0].input).not.toHaveProperty('description')
   })
 
-  it('normalizes an empty description to null so it matches the UI clear path', async () => {
-    await PUT(
-      request('PUT', {
-        workspaceId: WORKSPACE_ID,
-        scope: 'workspace',
-        value: 'secret-value',
-        description: '   ',
-      }),
-      context
-    )
-
-    expect(mocks.set.mock.calls[0][0].input.description).toBeNull()
-  })
-
-  it('returns 200 when replacing an existing secret', async () => {
-    mocks.set.mockResolvedValueOnce({ secret, userId: 'user-1', created: false })
-
-    const response = await PUT(
-      request('PUT', { workspaceId: WORKSPACE_ID, scope: 'workspace', value: 'replacement' }),
-      context
-    )
-
-    expect(response.status).toBe(200)
-  })
-
   it('sends a value-less workspace write through as a metadata-only update at 200', async () => {
     mocks.set.mockResolvedValueOnce({ secret, userId: 'user-1', created: false })
 

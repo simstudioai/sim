@@ -18,12 +18,6 @@ describe('AgentMailBlock agent tool calls', () => {
     ).toMatchObject({ messageId: 'msg-1', to: 'a@example.com', replyAll: true })
   })
 
-  it('keeps a boolean permanent flag from the model', () => {
-    expect(
-      toolCall({ inboxId: 'inbox', threadId: 't-1', permanent: true }, 'delete_thread')
-    ).toMatchObject({ permanent: true })
-  })
-
   it('treats a stored "false" permanent dropdown as a trash move, not a permanent delete', () => {
     expect(
       toolCall({ inboxId: 'inbox', threadId: 't-1', permanent: 'false' }, 'delete_thread')

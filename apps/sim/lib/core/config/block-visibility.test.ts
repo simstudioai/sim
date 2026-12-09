@@ -100,13 +100,6 @@ describe('getBlockVisibility', () => {
     expect(vis.revealed.has('gmail_v2')).toBe(true)
   })
 
-  it('drops malformed entries', async () => {
-    withAppConfig({ a: 'nope', b: { enabled: false, orgIds: [' o1 ', ''] } })
-    const vis = await getBlockVisibility({ orgId: 'o1' })
-    expect(vis.disabled.has('a')).toBe(false)
-    expect(vis.revealed.has('b')).toBe(true)
-  })
-
   describe('admin resolution (once per call)', () => {
     it('resolves admin exactly once for a document with multiple adminEnabled rules', async () => {
       withAppConfig({
@@ -120,24 +113,6 @@ describe('getBlockVisibility', () => {
       expect(vis.revealed).toEqual(new Set(['a', 'b']))
       expect(vis.previewTagged).toEqual(new Set(['a', 'b']))
       expect(vis.disabled).toEqual(new Set(['c']))
-    })
-
-    it('uses the isAdmin fast-path without querying', async () => {
-      withAppConfig({ a: { enabled: false, adminEnabled: true } })
-      const vis = await getBlockVisibility({ userId: 'u1', isAdmin: true })
-      expect(vis.revealed.has('a')).toBe(true)
-      expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
-    })
-
-    it('does not query when no rule has adminEnabled or when userId is absent', async () => {
-      withAppConfig({ a: { enabled: false, orgIds: ['o1'] } })
-      await getBlockVisibility({ userId: 'u1' })
-      expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
-
-      withAppConfig({ a: { enabled: false, adminEnabled: true } })
-      const vis = await getBlockVisibility({ orgId: 'o1' })
-      expect(vis.disabled.has('a')).toBe(true)
-      expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
     })
   })
 

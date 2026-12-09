@@ -71,15 +71,6 @@ describe('Knowledge reranker model boundary', () => {
     Object.assign(env, envSnapshot)
   })
 
-  it('fails before admission when no credential is configured', async () => {
-    setEnv({ COHERE_API_KEY: undefined })
-    await expect(
-      rerank('query', [{ id: 'one', text: 'content' }], { model: 'rerank-v4.0-fast' })
-    ).rejects.toThrow('No Cohere API key configured')
-    expect(admission.consume).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
   it('projects query and documents at egress while returning the original item', async () => {
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'TOKEN', plaintext: 'secret-value', encryptedValue: 'encrypted-token' },

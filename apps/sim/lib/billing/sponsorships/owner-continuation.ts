@@ -1,0 +1,287 @@
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import { db } from '@sim/db'
+import type { subscription } from '@sim/db/schema'
+import type Stripe from 'stripe'
+import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
+import { getDisplayPlanName, getPlanTierDollars } from '@/lib/billing/plan-helpers'
+import { getPlanByName } from '@/lib/billing/plans'
+import {
+  commitSponsorshipLifecycle,
+  lockLiveSponsorship,
+  readChangeableSponsorship,
+  type SponsorshipContinuationView,
+  SponsorshipLifecycleError,
+  toContinuationView,
+} from '@/lib/billing/sponsorships/lifecycle'
+import { selectLiveSponsorship } from '@/lib/billing/sponsorships/records'
+import { isStripeResourceMissing } from '@/lib/billing/sponsorships/stripe-terms'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
+import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
+
+/** Marks a Checkout setup session as saving the card a sponsorship continues on. */
+const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
+
+/** What the billing page shows of an organization's live sponsorship. */
+export interface SponsorshipSummary {
+  kind: SponsorshipKind
+  planName: string
+  seats: number
+  endsAt: string
+  originalEndsAt: string
+  continuation: SponsorshipContinuationView | null
+  /** The catalog price a Team sponsorship continues at; null for Enterprise. */
+  pricePerSeatDollars: number | null
+  monthlyTotalDollars: number | null
+}
+
+function teamPrice(plan: string, seats: number) {
+  const pricePerSeatDollars = getPlanTierDollars(plan)
+  return { pricePerSeatDollars, monthlyTotalDollars: pricePerSeatDollars * seats }
+}
+
+/** The organization's live sponsorship as its billing page shows it, or null when it has none. */
+export async function describeSponsorship(
+  organizationId: string
+): Promise<SponsorshipSummary | null> {
+  const live = await selectLiveSponsorship(db, organizationId)
+  if (!live || live.sponsorship.endRequestedAt) return null
+  const { subscription: row, sponsorship } = live
+  const kind = sponsorship.kind
+  const { seats } = sponsorship
+  return {
+    kind,
+    planName: getDisplayPlanName(row.plan),
+    seats,
+    endsAt: sponsorship.endsAt.toISOString(),
+    originalEndsAt: sponsorship.originalEndsAt.toISOString(),
+    continuation: toContinuationView(sponsorship.continuation),
+    ...(kind === 'team'
+      ? teamPrice(row.plan, seats)
+      : { pricePerSeatDollars: null, monthlyTotalDollars: null }),
+  }
+}
+
+function assertOwnerCanChange(sponsorship: { kind: string }): void {
+  if (sponsorship.kind === 'enterprise') {
+    throw new SponsorshipLifecycleError(
+      'forbidden',
+      'An Enterprise sponsorship continues through your account team'
+    )
+  }
+}
+
+function withSetupReturnMarker(returnUrl: string): string {
+  const url = new URL(returnUrl)
+  url.searchParams.delete(SPONSORSHIP_SETUP_RETURN_PARAM)
+  // Appended after a fragment, the marker would never reach the server.
+  url.hash = ''
+  const separator = url.search ? '&' : '?'
+  // Stripe fills the placeholder in; it must reach Stripe unencoded.
+  return `${url.toString()}${separator}${SPONSORSHIP_SETUP_RETURN_PARAM}={CHECKOUT_SESSION_ID}`
+}
+
+/**
+ * Opens Stripe's hosted page that saves a card on the organization's customer, charging nothing.
+ * The owner confirms the continuation after returning, with the session id Stripe appends.
+ */
+export async function startSponsorshipContinuationSetup(input: {
+  organizationId: string
+  actorUserId: string
+  returnUrl: string
+}): Promise<{ url: string }> {
+  const { subscription: row, sponsorship } = await readChangeableSponsorship(input.organizationId)
+  assertOwnerCanChange(sponsorship)
+  if (sponsorship.continuation) {
+    throw new SponsorshipLifecycleError(
+      'conflict',
+      'The organization is already continuing on paid'
+    )
+  }
+  const priceId = getPlanByName(row.plan)?.priceId
+  if (!row.stripeCustomerId || !priceId) {
+    throw new SponsorshipLifecycleError('conflict', 'This sponsorship is not linked to Stripe yet')
+  }
+  const metadata = {
+    purpose: SPONSORSHIP_CONTINUATION_PURPOSE,
+    organizationId: input.organizationId,
+    sponsorshipSubscriptionId: row.id,
+    priceId,
+    seats: String(sponsorship.seats),
+    requestedByUserId: input.actorUserId,
+  }
+  const session = await requireStripeClient().checkout.sessions.create({
+    mode: 'setup',
+    customer: row.stripeCustomerId,
+    currency: 'usd',
+    payment_method_types: ['card'],
+    success_url: withSetupReturnMarker(input.returnUrl),
+    cancel_url: input.returnUrl,
+    metadata,
+    setup_intent_data: { metadata },
+  })
+  if (!session.url) throw new Error('Stripe did not return a setup URL')
+  return { url: session.url }
+}
+
+function cardLabel(paymentMethod: Stripe.PaymentMethod): string {
+  const card = paymentMethod.card
+  if (!card) return 'Card'
+  const brand = (card.display_brand ?? card.brand)
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+  return `${brand} •••• ${card.last4}`
+}
+
+interface VerifiedCard {
+  paymentMethodId: string
+  setupSessionId: string
+  label: string
+}
+
+/**
+ * Reads the completed setup session back from Stripe and checks it saved a card for this
+ * sponsorship, on its customer, at the terms the owner saw. Nothing from the client is trusted
+ * past the session id.
+ */
+async function verifySetupSession(
+  setupSessionId: string,
+  row: typeof subscription.$inferSelect,
+  seats: number
+): Promise<VerifiedCard> {
+  const stripe = requireStripeClient()
+  let session: Stripe.Checkout.Session
+  try {
+    session = await stripe.checkout.sessions.retrieve(setupSessionId, {
+      expand: ['setup_intent.payment_method'],
+    })
+  } catch (error) {
+    if (!isStripeResourceMissing(error)) throw error
+    throw new SponsorshipLifecycleError('validation', 'The card setup could not be found')
+  }
+  const metadata = session.metadata ?? {}
+  const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id
+  if (
+    session.mode !== 'setup' ||
+    session.status !== 'complete' ||
+    metadata.purpose !== SPONSORSHIP_CONTINUATION_PURPOSE ||
+    metadata.organizationId !== row.referenceId ||
+    metadata.sponsorshipSubscriptionId !== row.id ||
+    customerId !== row.stripeCustomerId
+  ) {
+    throw new SponsorshipLifecycleError(
+      'validation',
+      'The card setup does not belong to this sponsorship'
+    )
+  }
+  if (metadata.priceId !== getPlanByName(row.plan)?.priceId || metadata.seats !== String(seats)) {
+    throw new SponsorshipLifecycleError(
+      'conflict',
+      'The plan changed since the card was added; add the card again'
+    )
+  }
+  const setupIntent = session.setup_intent
+  if (!setupIntent || typeof setupIntent === 'string' || setupIntent.status !== 'succeeded') {
+    throw new SponsorshipLifecycleError('validation', 'The card setup did not finish')
+  }
+  const paymentMethod = setupIntent.payment_method
+  if (!paymentMethod || typeof paymentMethod === 'string' || paymentMethod.type !== 'card') {
+    throw new SponsorshipLifecycleError('validation', 'The card setup did not save a card')
+  }
+  return { paymentMethodId: paymentMethod.id, setupSessionId, label: cardLabel(paymentMethod) }
+}
+
+/**
+ * Continues a Team sponsorship on paid from its end date, on the card the owner just saved.
+ * Repeating the same confirmation returns the continuation it made; a second, different one is
+ * refused while the first stands.
+ */
+export async function confirmSponsorshipContinuation(input: {
+  organizationId: string
+  actorUserId: string
+  setupSessionId: string
+}): Promise<SponsorshipSummary> {
+  const { subscription: current, sponsorship: currentSponsorship } =
+    await readChangeableSponsorship(input.organizationId)
+  assertOwnerCanChange(currentSponsorship)
+  const card = await verifySetupSession(input.setupSessionId, current, currentSponsorship.seats)
+
+  const changed = await db.transaction(async (tx) => {
+    const locked = await lockLiveSponsorship(tx, input.organizationId)
+    if (locked.subscription.id !== current.id) {
+      throw new SponsorshipLifecycleError('conflict', 'The sponsorship changed; try again')
+    }
+    const existing = locked.sponsorship.continuation
+    if (existing?.card?.setupSessionId === input.setupSessionId) return false
+    if (existing) {
+      throw new SponsorshipLifecycleError(
+        'conflict',
+        'The organization is already continuing on paid'
+      )
+    }
+    await commitSponsorshipLifecycle(tx, locked, {
+      continuation: {
+        source: 'owner',
+        requestedAt: new Date().toISOString(),
+        requestedByUserId: input.actorUserId,
+        card,
+      },
+    })
+    return true
+  })
+
+  if (changed) {
+    recordAudit({
+      actorId: input.actorUserId,
+      action: AuditAction.SPONSORSHIP_CONTINUATION_SCHEDULED,
+      resourceType: AuditResourceType.SUBSCRIPTION,
+      resourceId: current.id,
+      description: `Owner chose to continue organization ${current.referenceId} on paid after its sponsorship`,
+      metadata: {
+        organizationId: current.referenceId,
+        plan: current.plan,
+        seats: currentSponsorship.seats,
+      },
+    })
+  }
+  const summary = await describeSponsorship(input.organizationId)
+  if (!summary) throw new Error('Sponsorship disappeared after continuing')
+  return summary
+}
+
+/**
+ * Withdraws the owner's choice to continue: the sponsorship again simply ends on its end date.
+ * A conversion an admin made stands; the owner's account team changes that.
+ */
+export async function withdrawSponsorshipContinuation(input: {
+  organizationId: string
+  actorUserId: string
+}): Promise<SponsorshipSummary> {
+  const row = await db.transaction(async (tx) => {
+    const locked = await lockLiveSponsorship(tx, input.organizationId)
+    assertOwnerCanChange(locked.sponsorship)
+    const continuation = locked.sponsorship.continuation
+    if (!continuation) {
+      throw new SponsorshipLifecycleError('conflict', 'The organization is not continuing on paid')
+    }
+    if (continuation.source === 'admin') {
+      throw new SponsorshipLifecycleError(
+        'forbidden',
+        'Your account team set up this continuation; contact them to change it'
+      )
+    }
+    await commitSponsorshipLifecycle(tx, locked, { continuation: null })
+    return locked.subscription
+  })
+  recordAudit({
+    actorId: input.actorUserId,
+    action: AuditAction.SPONSORSHIP_CONTINUATION_WITHDRAWN,
+    resourceType: AuditResourceType.SUBSCRIPTION,
+    resourceId: row.id,
+    description: `Owner withdrew the paid continuation of organization ${row.referenceId}`,
+    metadata: { organizationId: row.referenceId, plan: row.plan },
+  })
+  const summary = await describeSponsorship(input.organizationId)
+  if (!summary) throw new Error('Sponsorship disappeared after withdrawing')
+  return summary
+}

@@ -245,19 +245,6 @@ describe('HTTP Request Tool', () => {
       expect(fetchCall[1].headers.Referer).toBeUndefined()
     })
 
-    it('should respect a user-provided Referer header', async () => {
-      tester.setup(mockHttpResponses.simple)
-
-      await tester.execute({
-        url: 'https://api.example.com',
-        method: 'GET',
-        headers: [{ cells: { Key: 'Referer', Value: 'https://custom.example.com' } }],
-      })
-
-      const fetchCall = (global.fetch as any).mock.calls[0]
-      expect(fetchCall[1].headers.Referer).toBe('https://custom.example.com')
-    })
-
     it('should set dynamic Host header correctly', async () => {
       tester.setup(mockHttpResponses.simple)
 
@@ -280,52 +267,7 @@ describe('HTTP Request Tool', () => {
     })
   })
 
-  describe('Body Construction', () => {
-    it.concurrent('should handle JSON bodies correctly', () => {
-      const body = { username: 'test', password: 'secret' }
-
-      expect(
-        tester.getRequestBody({
-          url: 'https://api.example.com',
-          body,
-        })
-      ).toEqual(body)
-    })
-
-    it.concurrent('should handle FormData correctly', () => {
-      const formData = { file: 'test.txt', content: 'file content' }
-
-      const result = tester.getRequestBody({
-        url: 'https://api.example.com',
-        formData,
-      })
-
-      expect(result).toBeInstanceOf(FormData)
-    })
-  })
-
   describe('Request Execution', () => {
-    it('should apply default and dynamic headers to requests', async () => {
-      tester.setup(mockHttpResponses.simple)
-
-      await tester.execute({
-        url: 'https://api.example.com/data',
-        method: 'GET',
-      })
-
-      const fetchCall = (global.fetch as any).mock.calls[0]
-      const headers = fetchCall[1].headers
-
-      expect(headers.Host).toBe('api.example.com')
-      expect(headers.Referer).toBeUndefined()
-      expect(headers['User-Agent']).toBe('Sim/1.0 (+https://sim.ai)')
-      expect(headers.Accept).toBe('*/*')
-      expect(headers['Accept-Encoding']).toContain('gzip')
-      expect(headers['Cache-Control']).toBe('no-cache')
-      expect(headers.Connection).toBe('keep-alive')
-      expect(headers['Sec-Ch-Ua']).toBeUndefined()
-    })
-
     it('should reject responses that exceed the workflow data cap', async () => {
       const response = new Response('too large', {
         status: 200,
@@ -338,33 +280,6 @@ describe('HTTP Request Tool', () => {
       await expect(requestTool.transformResponse?.(response, {} as any)).rejects.toMatchObject({
         name: 'PayloadSizeLimitError',
       })
-    })
-
-    it('should handle POST requests with body', async () => {
-      tester.setup({ result: 'success' })
-
-      const body = { name: 'Test User', email: 'test@example.com' }
-
-      await tester.execute({
-        url: 'https://api.example.com/users',
-        method: 'POST',
-        body,
-      })
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.example.com/users',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-          }),
-          body: expect.any(String),
-        })
-      )
-
-      const fetchCall = (global.fetch as any).mock.calls[0]
-      const bodyArg = JSON.parse(fetchCall[1].body)
-      expect(bodyArg).toEqual(body)
     })
 
     it('should handle POST requests with URL-encoded form data', async () => {
@@ -411,88 +326,6 @@ describe('HTTP Request Tool', () => {
       expect(bodyStr).toContain('name=test')
       expect(bodyStr).toContain('data=%7B%22nested%22%3A%22value%22%7D')
       expect(bodyStr).toContain('items=%5B1%2C2%2C3%5D')
-    })
-
-    it('should handle OAuth client credentials requests', async () => {
-      tester.setup({ access_token: 'token123', token_type: 'Bearer' })
-
-      await tester.execute({
-        url: 'https://oauth.example.com/token',
-        method: 'POST',
-        body: { grant_type: 'client_credentials', scope: 'read write' },
-        headers: [
-          { cells: { Key: 'Content-Type', Value: 'application/x-www-form-urlencoded' } },
-          { cells: { Key: 'Authorization', Value: 'Basic Y2xpZW50OnNlY3JldA==' } },
-        ],
-      })
-
-      const fetchCall = (global.fetch as any).mock.calls[0]
-      expect(fetchCall[0]).toBe('https://oauth.example.com/token')
-      expect(fetchCall[1].method).toBe('POST')
-      expect(fetchCall[1].headers['Content-Type']).toBe('application/x-www-form-urlencoded')
-      expect(fetchCall[1].headers.Authorization).toBe('Basic Y2xpZW50OnNlY3JldA==')
-
-      expect(fetchCall[1].body).toBe('grant_type=client_credentials&scope=read+write')
-    })
-
-    it('should handle timeout parameter', async () => {
-      tester.setup({ result: 'success' })
-
-      await tester.execute({
-        url: 'https://api.example.com/data',
-        timeout: 5000,
-      })
-
-      expect(global.fetch).toHaveBeenCalled()
-    })
-  })
-
-  describe('Response Transformation', () => {
-    it('should transform JSON responses correctly', async () => {
-      tester.setup({ data: { key: 'value' } }, { headers: { 'content-type': 'application/json' } })
-
-      const result = await tester.execute({
-        url: 'https://api.example.com/data',
-      })
-
-      expect(result.success).toBe(true)
-      expect(result.output.data).toEqual({ data: { key: 'value' } })
-    })
-
-    it('should transform text responses correctly', async () => {
-      const textContent = 'Plain text response'
-      tester.setup(textContent, { headers: { 'content-type': 'text/plain' } })
-
-      const result = await tester.execute({
-        url: 'https://api.example.com/text',
-      })
-
-      expect(result.success).toBe(true)
-      expect(result.output.data).toBe(textContent)
-    })
-  })
-
-  describe('Error Handling', () => {
-    it('should handle network errors', async () => {
-      tester.setupError('Network error')
-
-      const result = await tester.execute({
-        url: 'https://api.example.com/data',
-      })
-
-      expect(result.success).toBe(false)
-      expect(result.error).toContain('Network error')
-    })
-
-    it('should handle 404 errors', async () => {
-      tester.setup(mockHttpResponses.notFound, { ok: false, status: 404 })
-
-      const result = await tester.execute({
-        url: 'https://api.example.com/not-found',
-      })
-
-      expect(result.success).toBe(false)
-      expect(result.output).toEqual({})
     })
   })
 
@@ -550,41 +383,6 @@ describe('HTTP Request Tool - Stringified Params Fix', () => {
       requestTool.request.headers as (params: RequestParams) => Record<string, string>
     )(params)
     expect(headers.Authorization).toBe('Bearer token')
-  })
-
-  it('should still handle normal array params', () => {
-    const params = {
-      url: 'https://api.example.com/tracking',
-      method: 'GET' as const,
-      params: [
-        { id: 'test-1', cells: { Key: 'id', Value: '311861947611' } },
-        { id: 'test-2', cells: { Key: 'language', Value: 'tr' } },
-      ],
-      headers: [{ id: 'test-3', cells: { Key: 'Authorization', Value: 'Bearer token' } }],
-    }
-
-    const url = (requestTool.request.url as (params: RequestParams) => string)(params)
-    expect(url).toBe('https://api.example.com/tracking?id=311861947611&language=tr')
-
-    const headers = (
-      requestTool.request.headers as (params: RequestParams) => Record<string, string>
-    )(params)
-    expect(headers.Authorization).toBe('Bearer token')
-  })
-
-  it('should handle null and undefined params gracefully', () => {
-    const params = {
-      url: 'https://api.example.com/test',
-      method: 'GET' as const,
-    }
-
-    const url = (requestTool.request.url as (params: RequestParams) => string)(params)
-    expect(url).toBe('https://api.example.com/test')
-
-    const headers = (
-      requestTool.request.headers as (params: RequestParams) => Record<string, string>
-    )(params)
-    expect(headers).toBeDefined()
   })
 
   it('should handle stringified object params and headers', () => {

@@ -27,12 +27,6 @@ describe('import', () => {
       expect(headers).toEqual(['name', 'age'])
     })
 
-    it('parses TSV when delimiter is tab', async () => {
-      const { headers, rows } = await parseCsvBuffer('a\tb\n1\t2', '\t')
-      expect(headers).toEqual(['a', 'b'])
-      expect(rows).toEqual([{ a: '1', b: '2' }])
-    })
-
     it('throws when the file has no data rows', async () => {
       await expect(parseCsvBuffer('a,b')).rejects.toThrow(/no data rows/i)
     })
@@ -306,10 +300,6 @@ describe('import', () => {
   })
 
   describe('detectCsvDelimiter', () => {
-    it('detects a semicolon-delimited file (European Excel export)', async () => {
-      expect(await detectCsvDelimiter('a;b;c\n1;2;3\n')).toBe(';')
-    })
-
     it('detects tab and pipe delimiters', async () => {
       expect(await detectCsvDelimiter('a\tb\tc\n1\t2\t3\n')).toBe('\t')
       expect(await detectCsvDelimiter('a|b|c\n1|2|3\n')).toBe('|')

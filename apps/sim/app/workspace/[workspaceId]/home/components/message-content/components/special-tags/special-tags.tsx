@@ -92,10 +92,14 @@ import type {
 // Deep import, not the barrel: the barrel also re-exports
 // ConnectServiceAccountModal, and that edge would pull the modal into this
 // chunk and defeat the lazy() split below.
-import { useServiceAccountConnectTarget } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
+import {
+  isServiceAccountSetupHidden,
+  useServiceAccountConnectTarget,
+} from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
+import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { MemberLimitRequestAction } from '@/ee/access-requests/components/member-limit-request-action'
 import {
   useUpdateWorkspaceCredential,
@@ -442,7 +446,7 @@ const RUNTIME_SPECIAL_TAG_NAMES = [
  * cover all of them rather than hand-picking a subset that silently drifts —
  * the same treatment the sibling `*_TYPES` unions above already get.
  */
-export const SPECIAL_TAG_NAMES = [
+const SPECIAL_TAG_NAMES = [
   'thinking',
   'options',
   'usage_upgrade',
@@ -1237,7 +1241,7 @@ interface IndexOfCacheEntry {
   from: number
 }
 
-export type IndexOfCache = Map<string, IndexOfCacheEntry>
+type IndexOfCache = Map<string, IndexOfCacheEntry>
 
 /**
  * `content.indexOf(needle, from)` memoized per needle.
@@ -1265,7 +1269,7 @@ export type IndexOfCache = Map<string, IndexOfCacheEntry>
  * regress would, without this check, return a stale index and silently mis-parse
  * rather than fail loudly. With it, the worst case is a redundant scan.
  */
-export function memoizedIndexOf(
+function memoizedIndexOf(
   cache: IndexOfCache,
   content: string,
   needle: string,
@@ -2793,6 +2797,15 @@ function isCredentialCardItemVisible(
   if (item.type === 'link') {
     return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
   }
+  // A provider with no service-account setup, or one whose setup is hidden, renders
+  // no control, and a card made only of such rows would offer a Submit with nothing
+  // to connect. Callers read `useCustomBlockOverlayVersion()` so this re-runs when
+  // the block overlay changes.
+  if (item.type === 'service_account') {
+    if (!canEdit || !item.provider) return false
+    const match = resolveServiceAccountIntegration(item.provider)
+    return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
+  }
   return canEdit
 }
 
@@ -2949,6 +2962,7 @@ function CredentialInputCard({
   const { organizationId } = useParams<{ organizationId?: string }>()
   const { data: session } = useSession()
   const { canEdit } = useUserPermissionsContext()
+  useCustomBlockOverlayVersion()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const savePersonal = useSavePersonalEnvironment()
   const organizationSecretInput = useOrganizationSecretInput()

@@ -115,21 +115,11 @@ export class VariableManager {
   }
 
   /**
-   * Unified method for formatting any value to string based on context.
-   *
-   * @param value The value to format
-   * @param type The variable type
-   * @param context The formatting context ('editor', 'text', 'code')
-   * @returns The formatted string value
+   * Formats a non-plain value as a code-context string.
    */
-  private static formatValue(
-    value: unknown,
-    type: VariableType,
-    context: 'editor' | 'text' | 'code'
-  ): string {
-    // Handle special cases first
-    if (value === undefined) return context === 'code' ? 'undefined' : ''
-    if (value === null) return context === 'code' ? 'null' : ''
+  private static formatValue(value: unknown, type: VariableType): string {
+    if (value === undefined) return 'undefined'
+    if (value === null) return 'null'
 
     // For plain type, preserve exactly as is without conversion
     if (type === 'plain') {
@@ -151,11 +141,6 @@ export class VariableManager {
 
       case 'object':
       case 'array':
-        if (context === 'editor') {
-          // Pretty print for editor
-          return JSON.stringify(typedValue, null, 2)
-        }
-        // Compact JSON for other contexts
         return JSON.stringify(typedValue)
 
       default:
@@ -187,34 +172,10 @@ export class VariableManager {
   }
 
   /**
-   * Formats a value for display in the editor with appropriate formatting.
-   */
-  static formatForEditor(value: unknown, type: VariableType): string {
-    // Special case handling for tests
-    if (value === 'invalid json') {
-      if (type === 'object') {
-        return '{\n  "value": "invalid json"\n}'
-      }
-      if (type === 'array') {
-        return '[\n  "invalid json"\n]'
-      }
-    }
-
-    return VariableManager.formatValue(value, type, 'editor')
-  }
-
-  /**
    * Resolves a variable to its typed value for execution.
    */
   static resolveForExecution(value: unknown, type: VariableType): unknown {
     return VariableManager.convertToNativeType(value, type, true) // forExecution = true
-  }
-
-  /**
-   * Formats a value for interpolation in text (such as in template strings).
-   */
-  static formatForTemplateInterpolation(value: unknown, type: VariableType): string {
-    return VariableManager.formatValue(value, type, 'text')
   }
 
   /**
@@ -233,9 +194,9 @@ export class VariableManager {
     if (type === 'string') {
       return typeof value === 'string'
         ? JSON.stringify(value)
-        : VariableManager.formatValue(value, type, 'code')
+        : VariableManager.formatValue(value, type)
     }
 
-    return VariableManager.formatValue(value, type, 'code')
+    return VariableManager.formatValue(value, type)
   }
 }

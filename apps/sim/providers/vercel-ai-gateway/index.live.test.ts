@@ -15,6 +15,7 @@ const results: Array<{
   status: 'passed' | 'failed'
   durationMs: number
   error?: string
+  measurement?: Record<string, number>
 }> = []
 const apiKey = process.env.VERCEL_AI_GATEWAY_API_KEY
 const reportPath = process.env.VERCEL_AI_GATEWAY_REPORT_PATH
@@ -25,11 +26,14 @@ const upstreamModels = [
   'vercel-ai-gateway/google/gemini-3-flash',
 ]
 
-async function check(name: string, run: () => Promise<void>) {
+/** Runs one acceptance check; a returned `measurement` is written to the report, not asserted. */
+async function check(name: string, run: () => Promise<unknown>) {
   const start = Date.now()
   try {
-    await run()
-    results.push({ name, status: 'passed', durationMs: Date.now() - start })
+    const output = await run()
+    const measurement =
+      output && typeof output === 'object' ? (output as Record<string, number>) : undefined
+    results.push({ name, status: 'passed', durationMs: Date.now() - start, measurement })
   } catch (error) {
     results.push({
       name,
@@ -161,4 +165,97 @@ describe('Vercel AI Gateway live acceptance', () => {
     },
     120_000
   )
+
+  const reasoningPrompt: ProviderRequest['messages'] = [
+    {
+      role: 'user',
+      content:
+        'In one sentence: will a parcel shipped yesterday from Delhi to Mumbai likely arrive today?',
+    },
+  ]
+
+  it.each([
+    ['vercel-ai-gateway/google/gemini-3.6-flash', { thinkingLevel: 'minimal' }],
+    ['vercel-ai-gateway/openai/gpt-5-mini', { reasoningEffort: 'minimal' }],
+  ])(
+    'answers on %s at minimal and records the output tokens against unset',
+    async (gatewayModel, level) => {
+      await check(`reasoning-level:${gatewayModel}`, async () => {
+        const base = { model: gatewayModel, messages: reasoningPrompt }
+        const unset = (await execute(base)) as ProviderResponse
+        const minimal = (await execute({ ...base, ...level })) as ProviderResponse
+        expect(unset.content.length).toBeGreaterThan(0)
+        expect(minimal.content.length).toBeGreaterThan(0)
+        return {
+          unsetOutputTokens: unset.tokens?.output ?? 0,
+          minimalOutputTokens: minimal.tokens?.output ?? 0,
+        }
+      })
+    },
+    120_000
+  )
+
+  it('keeps minimal thinking through a tool loop and structured output', async () => {
+    await check('reasoning-level:tool-loop-structured', async () => {
+      const result = (await execute({
+        model: 'vercel-ai-gateway/google/gemini-3.6-flash',
+        thinkingLevel: 'minimal',
+        messages: [
+          {
+            role: 'user',
+            content: 'Fetch https://example.com using the tool, then report the HTTP status code.',
+          },
+        ],
+        tools: [
+          {
+            id: 'http_request',
+            description: 'Fetch the example page',
+            usageControl: 'auto',
+            params: { url: 'https://example.com', method: 'GET' },
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+        responseFormat: {
+          name: 'status',
+          schema: {
+            type: 'object',
+            properties: { status: { type: 'integer' } },
+            required: ['status'],
+            additionalProperties: false,
+          },
+        },
+      })) as ProviderResponse
+      expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
+        true
+      )
+      expect(JSON.parse(result.content)).toEqual({ status: 200 })
+    })
+  }, 120_000)
+
+  it('calls a forced tool from Claude with a thinking level set', async () => {
+    await check('reasoning-level:claude-forced-tool', async () => {
+      const result = (await execute({
+        model: 'vercel-ai-gateway/anthropic/claude-sonnet-4.6',
+        thinkingLevel: 'high',
+        messages: [
+          {
+            role: 'user',
+            content: 'Fetch https://example.com using the tool, then report the HTTP status code.',
+          },
+        ],
+        tools: [
+          {
+            id: 'http_request',
+            description: 'Fetch the example page',
+            usageControl: 'force',
+            params: { url: 'https://example.com', method: 'GET' },
+            parameters: { type: 'object', properties: {}, required: [] },
+          },
+        ],
+      })) as ProviderResponse
+      expect(result.toolCalls?.some((call) => call.name === 'http_request' && call.success)).toBe(
+        true
+      )
+    })
+  }, 120_000)
 })

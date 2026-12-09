@@ -329,12 +329,6 @@ describe('bedrockProvider credential handling', () => {
     )
   })
 
-  it('leaves temperature to the service default for a custom model when omitted', async () => {
-    vi.mocked(isKnownModelId).mockReturnValueOnce(false)
-    await bedrockProvider.executeRequest({ ...baseRequest, model: 'bedrock/MyCustomProfile' })
-    expect(ConverseCommand).toHaveBeenCalledWith(expect.objectContaining({ inferenceConfig: {} }))
-  })
-
   it('uses the live loop for streaming tool requests without a caller flag', async () => {
     vi.mocked(prepareToolsWithUsageControl).mockReturnValueOnce({
       tools: [

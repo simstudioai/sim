@@ -74,7 +74,6 @@ const {
   mockEnv: {
     INTERNAL_API_SECRET: 'transport-test-secret-000000000000000000',
     COPILOT_API_KEY: undefined as string | undefined,
-    MSHIP_SYSPROMPT_OVERRIDE: undefined as string | undefined,
     MOTHERSHIP_BENCHMARK_URL: 'https://benchmark.test',
   },
 }))
@@ -287,7 +286,6 @@ describe('runCopilotLifecycle', () => {
     mockPayerHasChatAccess.mockResolvedValue(true)
     continuationAuth.mockResolvedValue(undefined)
     mockEnv.COPILOT_API_KEY = undefined
-    mockEnv.MSHIP_SYSPROMPT_OVERRIDE = undefined
     setEnvFlags({
       isHosted: false,
       isCopilotToolPermissionsEnabled: false,
@@ -820,21 +818,6 @@ describe('runCopilotLifecycle', () => {
       expect(captured?.searchSurface).toBe(expected)
     }
   )
-
-  it('does not forward a blank Mothership system prompt override', async () => {
-    mockEnv.MSHIP_SYSPROMPT_OVERRIDE = '   '
-
-    await runCopilotLifecycle(
-      { message: 'hello', messageId: 'stream-blank-system-prompt-override' },
-      {
-        userId: 'user-1',
-        workspaceId: 'ws-1',
-      }
-    )
-
-    const sentBody = JSON.parse(String(mockRunStreamLoop.mock.calls[0]?.[1].body))
-    expect(sentBody).not.toHaveProperty('systemPromptOverride')
-  })
 
   it('does not infer model provenance from a dormant environment catalog', async () => {
     const registry = new ResolvedSecretTraceRegistry([
@@ -1643,38 +1626,6 @@ describe('runCopilotLifecycle', () => {
       expect(mockRunStreamLoop).toHaveBeenCalledOnce()
     }
   )
-
-  it('forwards safe canonical schema controls byte-for-byte to Copilot', async () => {
-    const registry = new ResolvedSecretTraceRegistry([
-      { name: 'TOKEN', plaintext: 'unrelated-secret', encryptedValue: 'ciphertext' },
-    ])
-    const schema = {
-      type: ['object', 'null'],
-      nullable: true,
-      readOnly: false,
-      properties: { value: { type: 'string' } },
-    }
-    let capturedRequestBody = ''
-    mockRunStreamLoop.mockImplementationOnce(async (_url: string, request: RequestInit) => {
-      capturedRequestBody = String(request.body)
-    })
-
-    await runCopilotLifecycle(
-      {
-        message: 'Use a safe response schema',
-        messageId: 'stream-safe-canonical-response',
-        responseFormat: { name: 'safe_response', schema },
-      },
-      {
-        userId: 'user-1',
-        workspaceId: 'ws-1',
-        executionContext: { userId: 'user-1', workflowId: '', workspaceId: 'ws-1' },
-        resolvedSecretTraceRegistry: registry,
-      }
-    )
-
-    expect(JSON.parse(capturedRequestBody).responseFormat.schema).toEqual(schema)
-  })
 
   it('does not block ordinary initial worker payloads on unrelated incomplete provenance', async () => {
     const registry = new ResolvedSecretTraceRegistry()

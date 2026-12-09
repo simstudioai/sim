@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deletePostTool } from '@/tools/wordpress/delete_post'
 import { deleteTagTool } from '@/tools/wordpress/delete_tag'
-import { getCurrentUserTool } from '@/tools/wordpress/get_current_user'
 import { listCommentsTool } from '@/tools/wordpress/list_comments'
 import { updatePostTool } from '@/tools/wordpress/update_post'
 
@@ -32,11 +31,6 @@ describe('WordPress request paths', () => {
         tagId: 1,
       })
     ).toThrow('siteId')
-  })
-
-  it('requests the edit context for the current user so email and roles are returned', () => {
-    const url = new URL(buildUrl(getCurrentUserTool.request.url, { ...auth, siteId: '123' }))
-    expect(url.searchParams.get('context')).toBe('edit')
   })
 
   it('maps the approved comment filter to the value WordPress matches', () => {

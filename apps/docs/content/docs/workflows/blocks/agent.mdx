@@ -50,7 +50,15 @@ Bring your own Nebius Token Factory API key. On Sim Cloud, a workspace admin can
 
 Select a model beginning with `vercel-ai-gateway/` to run any chat model Vercel AI Gateway serves, such as `vercel-ai-gateway/openai/gpt-5` or `vercel-ai-gateway/anthropic/claude-haiku-4.5`. The list comes from the gateway's model catalog and shows chat models only; it appears once the workspace has a Vercel AI Gateway key.
 
-Bring your own Vercel AI Gateway API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Vercel AI Gateway**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Usage is billed by Vercel, not Sim, so gateway models have no Sim catalog pricing. Tools, structured outputs, and image input depend on the selected model.
+Bring your own Vercel AI Gateway API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Vercel AI Gateway**, and the Agent block's **API Key** field can then stay empty. A key entered there is used only when the workspace has no Vercel AI Gateway BYOK key. On self-hosted Sim, provide the key in the **API Key** field, using a [secret reference](/platform/credentials). Usage is billed by Vercel, not Sim, so gateway models have no Sim catalog pricing. Tools, structured outputs, and image input depend on the selected model.
+
+When Sim's catalog has the same model on its own provider, the block offers that model's **Thinking Level** or **Reasoning Effort**, and the gateway applies it upstream. For example, `vercel-ai-gateway/google/gemini-3.6-flash` takes Gemini 3.6 Flash's thinking levels, so `minimal` keeps replies fast. Thinking Level `none` turns thinking off, or sets the lowest level on a model that always thinks. A level the gateway doesn't list for a model is adjusted to one it supports. Models Sim's catalog doesn't have run at the upstream's default.
+
+#### LiteLLM and other OpenAI-compatible servers
+
+Select a model beginning with `litellm/` to run a model your own LiteLLM proxy serves. Any server that speaks the OpenAI API works the same way, such as vLLM or LM Studio. The list comes from the server's `/models` endpoint.
+
+On Sim Cloud, a workspace admin adds the server under **Workspace settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. Enter the URL without credentials or query parameters; the key goes in the API key field, which is stored encrypted. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
 
 #### Thinking Machines
 

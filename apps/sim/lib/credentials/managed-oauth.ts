@@ -296,7 +296,10 @@ async function assertManagedCredentialUsable(
 
   if (
     (row.grantedScopes.length === 0 && policy.requiredScopes.length > 0) ||
-    !adapter.hasRequiredScopes(policy.requiredScopes, requiredScopes) ||
+    !adapter.hasRequiredScopes(
+      [...policy.requiredScopes, ...(policy.optionalScopes ?? [])],
+      requiredScopes
+    ) ||
     !adapter.hasRequiredScopes(row.grantedScopes, requiredScopes)
   ) {
     throw new ManagedOAuthCredentialError(

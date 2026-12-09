@@ -47,13 +47,6 @@ const buildBody = (tool: ToolConfig, params: Record<string, unknown>): Record<st
   return body as Record<string, unknown>
 }
 
-/** Harmonic answers job submission with 202; the executor still runs transformResponse. */
-const accepted202Response = (body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status: 202,
-    headers: { 'Content-Type': 'application/json' },
-  })
-
 const expectOutputParity = (tool: ToolConfig, output: Record<string, unknown>) => {
   expect(Object.keys(output).sort()).toEqual(Object.keys(tool.outputs ?? {}).sort())
 }
@@ -312,54 +305,6 @@ describe('Harmonic Scout', () => {
       modelInput?.mode === 'project' &&
         modelInput.select({ accessToken: 'secret', query: 'Find FDEs' } as never)
     ).toEqual({ query: 'Find FDEs' })
-  })
-
-  it('normalizes Scout people into the shared contacts table', async () => {
-    const result = await harmonicSearchPeopleScoutTool.transformResponse!(
-      jsonResponse({
-        task_id: 'task-1',
-        status: 'success',
-        content: {
-          people: [
-            {
-              name: 'Grace Hopper',
-              linkedin_url: 'https://linkedin.com/in/grace',
-              person_urn: 'urn:harmonic:person:456',
-              title: 'Forward Deployed Engineer',
-              company: 'Enterprise Co',
-              location: 'New York, NY',
-              email: 'grace@example.com',
-              one_liner: 'Builds enterprise deployment systems.',
-            },
-          ],
-        },
-      })
-    )
-
-    expect(result.output).toMatchObject({ taskId: 'task-1', status: 'success', count: 1 })
-    expectOutputParity(harmonicSearchPeopleScoutTool, result.output)
-    expect(result.output.contacts[0]).toEqual({
-      personUrn: 'urn:harmonic:person:456',
-      personId: null,
-      fullName: 'Grace Hopper',
-      firstName: null,
-      lastName: null,
-      headline: 'Forward Deployed Engineer',
-      currentTitles: ['Forward Deployed Engineer'],
-      currentCompanyNames: ['Enterprise Co'],
-      currentCompanyUrns: null,
-      primaryEmail: 'grace@example.com',
-      emails: ['grace@example.com'],
-      phoneNumbers: null,
-      linkedinUrl: 'https://linkedin.com/in/grace',
-      formattedLocation: 'New York, NY',
-      city: null,
-      state: null,
-      country: null,
-      profilePictureUrl: null,
-      summary: 'Builds enterprise deployment systems.',
-      isRedacted: null,
-    })
   })
 
   it('accepts only canonical HTTPS LinkedIn profile URLs and strips query fragments', async () => {
@@ -687,13 +632,6 @@ describe('Harmonic people retrieval', () => {
     expect(result.output.contacts[0].linkedinUrl).toBe('https://www.linkedin.com/in/ada-safe')
   })
 
-  it('falls back to the first current title when the LinkedIn headline is unavailable', async () => {
-    const result = await harmonicBatchGetPeopleTool.transformResponse!(
-      jsonResponse([{ ...personFixture, linkedin_headline: null }])
-    )
-    expect(result.output.contacts[0].headline).toBe('Forward Deployed Engineer')
-  })
-
   it.each([undefined, 'not-a-uuid', 1.5, Number.MAX_SAFE_INTEGER + 1])(
     'rejects a full person with invalid required ID %s',
     async (id) => {
@@ -831,28 +769,6 @@ describe('Harmonic person enrichment', () => {
     ).toBe(
       'https://api.harmonic.ai/persons?linkedin_url=https%3A%2F%2Fwww.linkedin.com%2Fin%2Fada&email=ada%40example.com'
     )
-  })
-
-  it('projects an enriched person and flags a queued background refresh', async () => {
-    const enriched = await harmonicEnrichPersonTool.transformResponse!(
-      new Response(
-        JSON.stringify({
-          ...personFixture,
-          enrichment_urn: 'urn:harmonic:enrichment:9',
-          merged_person_urn: 'urn:harmonic:person:456',
-          requested_entity_urn: 'urn:harmonic:person:123',
-        }),
-        { status: 201, headers: { 'Content-Type': 'application/json' } }
-      ),
-      {}
-    )
-
-    expect(enriched.output.found).toBe(true)
-    expect(enriched.output.contact?.fullName).toBe('Ada Lovelace')
-    expect(enriched.output.enrichmentUrn).toBe('urn:harmonic:enrichment:9')
-    expect(enriched.output.mergedPersonUrn).toBe('urn:harmonic:person:456')
-    expect(enriched.output.enrichmentQueued).toBe(true)
-    expectOutputParity(harmonicEnrichPersonTool, enriched.output)
   })
 
   it('reports a null body as not found rather than throwing', async () => {
@@ -1167,39 +1083,6 @@ describe('Harmonic email enrichment', () => {
     })
   })
 
-  it('sends exactly one identifier array', () => {
-    expect(
-      buildBody(harmonicSubmitEmailEnrichmentJobTool, {
-        personUrns: '["urn:harmonic:person:1","urn:harmonic:person:1"]',
-      })
-    ).toEqual({ person_urns: ['urn:harmonic:person:1'] })
-    expect(
-      buildBody(harmonicSubmitEmailEnrichmentJobTool, {
-        personLinkedinUrls: ['https://www.linkedin.com/in/ada?trk=nav'],
-      })
-    ).toEqual({ person_linkedin_urls: ['https://www.linkedin.com/in/ada'] })
-  })
-
-  it("projects the submitted job from Harmonic's documented 202 with its dropped identifiers", async () => {
-    const submitted = await harmonicSubmitEmailEnrichmentJobTool.transformResponse!(
-      accepted202Response({
-        job_id: 'job-1',
-        status: 'PENDING',
-        accepted_count: 2,
-        monthly_remaining: 98,
-        created_at: '2026-08-20T00:00:00Z',
-        dropped: [{ submitted_identifier: 'urn:harmonic:person:9', reason: 'ALREADY_HAS_EMAIL' }],
-      }),
-      {}
-    )
-
-    expect(submitted.output.jobId).toBe('job-1')
-    expect(submitted.output.dropped).toEqual([
-      { submittedIdentifier: 'urn:harmonic:person:9', reason: 'ALREADY_HAS_EMAIL' },
-    ])
-    expectOutputParity(harmonicSubmitEmailEnrichmentJobTool, submitted.output)
-  })
-
   it('keeps results null until the job is terminal and surfaces succeeded URNs after', async () => {
     const counts = {
       total_processed: 2,
@@ -1241,21 +1124,6 @@ describe('Harmonic email enrichment', () => {
     expect(done.output.succeededPersonUrns).toEqual(['urn:harmonic:person:1'])
     expect(done.output.counts.totalNotFound).toBe(1)
     expectOutputParity(harmonicGetEmailEnrichmentJobTool, done.output)
-  })
-
-  it('reads the monthly quota counters', async () => {
-    const usage = await harmonicGetEmailEnrichmentUsageTool.transformResponse!(
-      jsonResponse({ monthly_usage: 10, monthly_limit: 100, monthly_remaining: 90 }),
-      {}
-    )
-    expect(usage.output).toEqual({ monthlyUsage: 10, monthlyLimit: 100, monthlyRemaining: 90 })
-
-    await expect(
-      harmonicGetEmailEnrichmentUsageTool.transformResponse!(
-        jsonResponse({ monthly_usage: 10, monthly_limit: null, monthly_remaining: 90 }),
-        {}
-      )
-    ).rejects.toThrow('without usable counters')
   })
 })
 

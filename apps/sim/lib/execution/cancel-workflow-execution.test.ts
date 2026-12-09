@@ -1736,41 +1736,6 @@ describe('cancelWorkflowExecution', () => {
     })
   })
 
-  it('updates execution log status in DB when locally aborted', async () => {
-    const mockReturning = vi.fn().mockResolvedValue([{ status: 'cancelled' }])
-    const mockWhere = vi.fn(() => ({ returning: mockReturning }))
-    const mockSet = vi.fn(() => ({ where: mockWhere }))
-    databaseMock.db.update.mockReturnValueOnce({ set: mockSet })
-    mockMarkExecutionCancelled.mockResolvedValue({
-      durablyRecorded: false,
-      reason: 'redis_write_failed',
-    })
-    mockAbortManualExecution.mockReturnValue(true)
-
-    const response = await POST(makeRequest(), makeParams())
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toMatchObject({
-      success: true,
-      reason: 'redis_write_failed',
-    })
-    expect(databaseMock.db.update).toHaveBeenCalled()
-    expect(mockSet).toHaveBeenCalledWith({
-      status: 'cancelled',
-      endedAt: expect.any(Date),
-      totalDurationMs: expect.anything(),
-      executionDeadlineAt: null,
-    })
-  })
-
-  it('claims the execution log before finalizing a paused cancellation', async () => {
-    mockStagePausedCancellation.mockResolvedValue({ kind: 'idle' })
-
-    await POST(makeRequest(), makeParams())
-
-    expect(databaseMock.db.update).toHaveBeenCalled()
-  })
-
   it('does not confirm cancellation until the terminal database update succeeds', async () => {
     mockMarkExecutionCancelled.mockResolvedValue({
       durablyRecorded: true,

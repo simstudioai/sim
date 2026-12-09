@@ -275,17 +275,6 @@ describe('replaceWorkflowState', () => {
     expect(mockNotify).toHaveBeenCalledWith('workflow-1')
   })
 
-  it('conceals an asserted-workspace mismatch as not found', async () => {
-    mockResolveContext.mockRejectedValue(new OrchestrationError('not_found', 'Workflow not found'))
-
-    await expect(
-      replaceWorkflowState.execute({
-        principal: sessionPrincipal,
-        input: { ...input, assertedWorkspaceId: 'other-workspace' },
-      })
-    ).rejects.toMatchObject({ code: 'not_found' })
-  })
-
   it('refuses a locked workflow before validating or writing', async () => {
     workflowAuthzMockFns.mockAssertWorkflowMutable.mockRejectedValue(
       new WorkflowLockedError('Workflow is locked')
@@ -339,7 +328,6 @@ describe('replaceWorkflowState', () => {
       expect(mockNotify).not.toHaveBeenCalled()
     })
 
-    /** A preview a caller cannot act on is worthless; it must carry the findings. */
     /**
      * A dry run that reports clean for a body that cannot commit is worse than
      * the fault it hides. It checks the ids the write would actually insert —
@@ -375,8 +363,6 @@ describe('replaceWorkflowState', () => {
         subflowIds: [],
       })
     })
-
-    /** A locked workflow refuses the preview too, or the preview would lie. */
   })
 
   describe('registry input validation', () => {

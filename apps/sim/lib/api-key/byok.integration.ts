@@ -48,11 +48,11 @@ describe('BYOK resolution across database failures', () => {
       CREATE SEQUENCE lookup_attempt;
       CREATE TABLE failure_policy (failures integer, code text);
       CREATE TABLE stored_keys (
-        id text, workspace_id text, provider_id text, encrypted_api_key text, created_at timestamp
+        id text, workspace_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
       CREATE TABLE workspace (id text, organization_id text);
       CREATE TABLE organization_byok_keys (
-        id text, organization_id text, provider_id text, encrypted_api_key text, created_at timestamp
+        id text, organization_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
       CREATE FUNCTION guard_lookup() RETURNS boolean LANGUAGE plpgsql AS $$
       DECLARE policy failure_policy; attempt bigint;
@@ -76,7 +76,7 @@ describe('BYOK resolution across database failures', () => {
     await admin`TRUNCATE stored_keys, failure_policy`
     await admin`ALTER SEQUENCE lookup_attempt RESTART WITH 1`
     await admin`INSERT INTO failure_policy VALUES (0, '57P01')`
-    await admin`INSERT INTO stored_keys VALUES ('fixture-key', 'fixture-workspace', 'openai', ${encryptedKey}, now())`
+    await admin`INSERT INTO stored_keys (id, workspace_id, provider_id, encrypted_api_key, created_at) VALUES ('fixture-key', 'fixture-workspace', 'openai', ${encryptedKey}, now())`
   })
 
   afterAll(async () => {
@@ -98,6 +98,7 @@ describe('BYOK resolution across database failures', () => {
       apiKey: 'customer-fixture-key',
       isBYOK: true,
       scope: 'workspace',
+      baseUrl: null,
     })
     expect(await attempts()).toBe(2)
   })

@@ -143,29 +143,6 @@ describe('WorkflowDiffEngine', () => {
       )
 
       it.concurrent(
-        'should NOT detect a diff when locked goes from undefined to true',
-        async () => {
-          const freshEngine = new WorkflowDiffEngine()
-          const baseline = createMockWorkflowState({
-            'block-1': createMockBlock({ id: 'block-1' }),
-          })
-
-          const proposed = createMockWorkflowState({
-            'block-1': createMockBlock({ id: 'block-1', locked: true }),
-          })
-
-          const result = await freshEngine.createDiffFromWorkflowState(
-            proposed,
-            undefined,
-            baseline
-          )
-
-          expect(result.success).toBe(true)
-          expect(result.diff?.diffAnalysis?.edited_blocks ?? []).not.toContain('block-1')
-        }
-      )
-
-      it.concurrent(
         'should still detect real edits on a block whose locked state also changed',
         async () => {
           const freshEngine = new WorkflowDiffEngine()

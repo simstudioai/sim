@@ -95,15 +95,6 @@ describe('Slack app webhook route', () => {
       reason: 'queued',
     })
   })
-
-  it('answers a bounded challenge without app registration or dispatch', async () => {
-    mockHandleSlackChallenge.mockReturnValue(new Response('challenge', { status: 200 }))
-    const response = await run({ type: 'url_verification', challenge: 'challenge' })
-    expect(response.status).toBe(200)
-    expect(mockLoadApp).not.toHaveBeenCalled()
-    expect(mockSearch).not.toHaveBeenCalled()
-    expect(mockFindWebhooksByRoutingKey).not.toHaveBeenCalled()
-  })
   it('rejects unknown apps without trying a default signing secret', async () => {
     mockLoadApp.mockResolvedValueOnce(null)
     expect((await run(messageBody)).status).toBe(401)

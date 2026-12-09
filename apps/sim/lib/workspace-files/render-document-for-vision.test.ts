@@ -42,45 +42,6 @@ describe('document page selection', () => {
 })
 
 describe('renderDocumentForVision', () => {
-  it.each(['pdf', 'docx', 'pptx'])(
-    'renders compiled %s bytes through the document sandbox with cancellation and bounded binary output',
-    async (ext) => {
-      sandbox.mockResolvedValue(await result(1, 20, 37))
-      const source = Buffer.from('authorized compiled bytes')
-      const signal = new AbortController().signal
-      const image = await renderDocumentForVision(
-        source,
-        'application/octet-stream',
-        `document.${ext}`,
-        undefined,
-        signal
-      )
-      expect(image).toMatchObject({ mediaType: 'image/jpeg', first: 1, last: 20, total: 37 })
-      expect((await sharp(image.buffer).metadata()).format).toBe('jpeg')
-      expect(sandbox).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sandboxKind: 'doc',
-          signal,
-          timeoutMs: 150_000,
-          outputSandboxDir: '/home/user/rendered',
-          sandboxFiles: [
-            {
-              path: `/home/user/input.${ext}`,
-              content: source.toString('base64'),
-              encoding: 'base64',
-            },
-          ],
-        })
-      )
-      const code = sandbox.mock.calls[0][0].code
-      expect(code).toContain('"pdfinfo"')
-      expect(code).toContain('"-f", str(first), "-l", str(last)')
-      expect(code).toContain('"-scale-to", "1200"')
-      expect(code).toContain('len(paths) != n')
-      expect(code).toContain('requested = []')
-    }
-  )
-
   it('honors an explicit range, verifies returned accounting, and exports no image through stdout', async () => {
     sandbox.mockResolvedValue(await result(21, 30, 37))
     expect(

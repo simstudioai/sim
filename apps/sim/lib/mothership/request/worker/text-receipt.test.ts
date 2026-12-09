@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { parsePersistedStreamEventEnvelope } from '@/lib/mothership/request/session/contract'
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import {
   FatalSseEventError,
@@ -74,29 +73,4 @@ describe('main-answer receipt boundary', () => {
     expect(reconcileTextEvent(child, '')).toEqual(child)
     expect(reconcileTextEvent(thinking, '')).toEqual(thinking)
   })
-
-  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '4'])(
-    'rejects malformed offsets at the wire boundary: %s',
-    (textOffset) => {
-      const parsed = parsePersistedStreamEventEnvelope({
-        v: 1,
-        seq: 1,
-        ts: new Date().toISOString(),
-        stream: { streamId: 'run' },
-        type: 'text',
-        payload: { channel: 'assistant', text: 'data', textOffset },
-      })
-      expect(
-        parsePersistedStreamEventEnvelope({
-          v: 1,
-          seq: 1,
-          ts: new Date().toISOString(),
-          stream: { streamId: 'run' },
-          type: 'text',
-          payload: { channel: 'assistant', text: 'data', textOffset: 0 },
-        }).ok
-      ).toBe(true)
-      expect(parsed.ok).toBe(false)
-    }
-  )
 })

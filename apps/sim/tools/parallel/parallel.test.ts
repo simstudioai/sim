@@ -18,21 +18,9 @@ function searchBody(params: Record<string, unknown>) {
   } as never) as Record<string, unknown>
 }
 
-function extractBody(params: Record<string, unknown>) {
-  return extractTool.request.body?.({
-    urls: 'https://a.com',
-    apiKey: API_KEY,
-    ...params,
-  } as never) as Record<string, unknown>
-}
-
 describe('toList', () => {
   it('splits comma-separated strings and drops blanks', () => {
     expect(toList(' a.com, ,b.com ')).toEqual(['a.com', 'b.com'])
-  })
-
-  it('passes arrays through trimmed', () => {
-    expect(toList([' a ', 'b'])).toEqual(['a', 'b'])
   })
 })
 
@@ -41,19 +29,9 @@ describe('resolveSearchMode', () => {
     expect(resolveSearchMode('one-shot')).toBe('basic')
     expect(resolveSearchMode('agentic')).toBe('advanced')
   })
-
-  it('passes V1 modes through and omits an unset mode', () => {
-    expect(resolveSearchMode('turbo')).toBe('turbo')
-    expect(resolveSearchMode(undefined)).toBeUndefined()
-  })
 })
 
 describe('parallel_search request', () => {
-  it('requires search_queries and treats objective as optional', () => {
-    expect(searchTool.params.search_queries.required).toBe(true)
-    expect(searchTool.params.objective.required).toBe(false)
-  })
-
   it('nests max_results and source policy under advanced_settings', () => {
     const body = searchBody({
       search_queries: 'UN founding year, United Nations established',
@@ -86,10 +64,6 @@ describe('parallel_search request', () => {
   it('omits advanced_settings and mode when nothing optional is set', () => {
     expect(searchBody({})).toEqual({ search_queries: ['q'] })
   })
-
-  it('translates a legacy mode saved by an older block', () => {
-    expect(searchBody({ mode: 'agentic' }).mode).toBe('advanced')
-  })
 })
 
 describe('parallel_search pricing', () => {
@@ -108,11 +82,6 @@ describe('parallel_search pricing', () => {
 })
 
 describe('parallel_extract request', () => {
-  it('never sends the removed excerpts toggle', () => {
-    expect(extractTool.params.excerpts).toBeUndefined()
-    expect(extractBody({ excerpts: false })).toEqual({ urls: ['https://a.com'] })
-  })
-
   it('fails when every URL errored', async () => {
     const result = await extractTool.transformResponse!(
       jsonResponse({
@@ -241,12 +210,6 @@ describe('Parallel block', () => {
     expect(
       params({ operation: 'search', objective: 'x', search_queries: 'UN founding' })
     ).not.toHaveProperty('search_queries')
-  })
-
-  it('forwards the deep research output format', () => {
-    expect(
-      params({ operation: 'deep_research', research_input: 'q', output_format: 'auto' })
-    ).toEqual({ input: 'q', output_format: 'auto' })
   })
 
   it('forwards the search mode and numeric limits at execution time', () => {

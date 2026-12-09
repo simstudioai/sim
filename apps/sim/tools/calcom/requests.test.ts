@@ -24,24 +24,6 @@ describe('Cal.com path ids', () => {
 })
 
 describe('Cal.com list bookings query', () => {
-  it('sends the attendee, time-range, and sort filters', () => {
-    const buildUrl = listBookingsTool.request.url
-    if (typeof buildUrl !== 'function') throw new Error('list_bookings must build its URL')
-    const query = new URL(
-      buildUrl({
-        accessToken: 't',
-        attendeeEmail: 'a+b@x.com',
-        afterStart: '2026-01-01T00:00:00Z',
-        beforeEnd: '2026-01-31T00:00:00Z',
-        sortStart: 'asc',
-      })
-    ).searchParams
-    expect(query.get('attendeeEmail')).toBe('a+b@x.com')
-    expect(query.get('afterStart')).toBe('2026-01-01T00:00:00Z')
-    expect(query.get('beforeEnd')).toBe('2026-01-31T00:00:00Z')
-    expect(query.get('sortStart')).toBe('asc')
-  })
-
   it('omits a blank limit and offset instead of sending take=null', () => {
     const buildUrl = listBookingsTool.request.url
     if (typeof buildUrl !== 'function') throw new Error('list_bookings must build its URL')

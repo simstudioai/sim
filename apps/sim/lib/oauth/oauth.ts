@@ -215,6 +215,16 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
 
+/**
+ * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
+ * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
+ */
+const JIRA_SOFTWARE_READ_SCOPES = [
+  'read:board-scope:jira-software',
+  'read:project:jira',
+  'read:sprint:jira-software',
+]
+
 const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:jira-user',
   'read:jira-work',
@@ -983,8 +993,13 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: JiraIcon,
         baseProviderIcon: JiraIcon,
         serviceAccountProviderId: 'atlassian-service-account',
-        scopes: [...JIRA_DEFAULT_TOOL_SCOPES, 'write:sprint:jira-software'],
+        scopes: [
+          ...JIRA_DEFAULT_TOOL_SCOPES,
+          'write:sprint:jira-software',
+          ...JIRA_SOFTWARE_READ_SCOPES,
+        ],
         defaultToolScopes: JIRA_DEFAULT_TOOL_SCOPES,
+        optionalScopes: JIRA_SOFTWARE_READ_SCOPES,
       },
     },
     defaultService: 'jira',

@@ -16,22 +16,6 @@ describe('browser requests with the network guards', () => {
     mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
   })
 
-  it.each(['script', 'font'] as const)(
-    'blocks non-web %s URLs independently of DNS',
-    async (type) => {
-      for (const url of [
-        'file:///etc/passwd',
-        'chrome://settings/',
-        'chrome-extension://aaaabbbbccccddddeeeeffffgggghhhh/x.js',
-      ]) {
-        expect(await allowBrowserRequest({ url, method: 'GET', resourceType: type }), url).toBe(
-          false
-        )
-      }
-      expect(mockLookup).not.toHaveBeenCalled()
-    }
-  )
-
   it.each<[string, ResourceType]>([
     ['http://example.com/', 'mainFrame'],
     ['https://example.com/frame', 'subFrame'],

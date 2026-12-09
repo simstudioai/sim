@@ -1,16 +1,18 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, subscription } from '@sim/db/schema'
+import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { syncSubscriptionUsageLimits } from '@/lib/billing/organization'
 import { isTeam } from '@/lib/billing/plan-helpers'
+import { sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import {
   enqueueSubscriptionSeatsSync,
   readCommittedSeats,
 } from '@/lib/billing/webhooks/subscription-sync'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import type { DbTransaction } from '@/lib/db/types'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('OrganizationSeats')
@@ -42,8 +44,17 @@ interface ReconcileOrganizationSeatsParams {
   actorId?: string
 }
 
+async function countMemberSeats(tx: DbTransaction, organizationId: string): Promise<number> {
+  const [memberCountRow] = await tx
+    .select({ value: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId))
+  return Math.max(1, memberCountRow?.value ?? 1)
+}
+
 /**
- * Reconcile a Team organization's seat count to its current member count and
+ * Reconcile a Team organization's seat count to its current member count (or, for a live
+ * sponsorship, to the seats it was issued with) and
  * enqueue an outbox event to push the change to Stripe. This is the single
  * seat-accounting path for both joins and removals: paid seats always equal
  * the number of organization members.
@@ -88,8 +99,12 @@ export async function reconcileOrganizationSeats({
 
   const outcome = await db.transaction<ReconcileOutcome>(async (tx) => {
     const [orgSubscription] = await tx
-      .select()
+      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, organizationId),
@@ -98,7 +113,7 @@ export async function reconcileOrganizationSeats({
         )
       )
       .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .for('update')
+      .for('update', { of: subscription })
       .limit(1)
 
     if (!orgSubscription) {
@@ -111,12 +126,10 @@ export async function reconcileOrganizationSeats({
       return { kind: 'skip', reason: 'No Stripe subscription found for this organization' }
     }
 
-    const [memberCountRow] = await tx
-      .select({ value: count() })
-      .from(member)
-      .where(eq(member.organizationId, organizationId))
-
-    const targetSeats = Math.max(1, memberCountRow?.value ?? 1)
+    // A live sponsorship's seats are fixed at what it was issued with: reconciling restores them
+    // when they drifted (an older release, or a stale webhook) instead of following membership.
+    const sponsoredSeats = sponsoredSeatCount(orgSubscription, orgSubscription.sponsorship)
+    const targetSeats = sponsoredSeats ?? (await countMemberSeats(tx, organizationId))
     const currentSeats = await readCommittedSeats(
       tx,
       orgSubscription.id,

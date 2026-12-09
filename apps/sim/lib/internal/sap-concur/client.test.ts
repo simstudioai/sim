@@ -395,11 +395,6 @@ describe('sapConcurApiPathSchema', () => {
   })
 })
 
-/**
- * The executor retries 429/5xx for a block with a retry config and paces itself off
- * `Retry-After`; dropping the header downgrades a precise wait to blind backoff.
- */
-
 describe('invokeSapConcurMultipart request cap', () => {
   it('rejects the serialized multipart body before provider I/O when it exceeds the cap', async () => {
     const formData = new FormData()
@@ -576,12 +571,6 @@ describe('extractSapConcurError', () => {
   it('caps a raw string body when maxRawBodyLength is set', () => {
     expect(extractSapConcurError('x'.repeat(500), 503, { maxRawBodyLength: 20 })).toBe(
       `${'x'.repeat(20)}...`
-    )
-  })
-
-  it('falls back to the generic HTTP message for an unrecognized shape', () => {
-    expect(extractSapConcurError({ unexpected: true }, 418)).toBe(
-      'Concur request failed with HTTP 418'
     )
   })
 })

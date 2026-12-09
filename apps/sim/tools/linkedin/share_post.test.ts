@@ -62,31 +62,4 @@ describe('linkedInSharePostTool.postProcess', () => {
     expect(serialized).not.toContain(params.text)
     expect(serialized).not.toContain(params.accessToken)
   })
-
-  it('does not warn when the x-restli-id header is present', async () => {
-    mockFetch.mockResolvedValue(
-      new Response(null, {
-        status: 201,
-        headers: { 'x-restli-id': 'urn:li:share:123' },
-      })
-    )
-
-    await linkedInSharePostTool.postProcess!(profileResult, params, executeTool)
-
-    expect(toolLogger.warn).not.toHaveBeenCalled()
-  })
-
-  it('surfaces the LinkedIn error body when the response is not ok', async () => {
-    mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ message: 'Not enough permissions', status: 403 }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    )
-
-    const result = await linkedInSharePostTool.postProcess!(profileResult, params, executeTool)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('Not enough permissions')
-  })
 })

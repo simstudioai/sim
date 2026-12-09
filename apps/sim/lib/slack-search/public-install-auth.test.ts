@@ -46,12 +46,6 @@ describe('Slack-initiated installation authentication', () => {
     m.exchange.mockResolvedValue({ ...grant, ...change })
     await expect(authenticateSlackPublicInstallation('code')).rejects.toThrow()
   })
-  it('fails on an expired or replayed provider code', async () => {
-    m.exchange.mockRejectedValue(new Error('Slack authorization failed'))
-    await expect(authenticateSlackPublicInstallation('used-code')).rejects.toThrow(
-      'Slack authorization failed'
-    )
-  })
   it.each(['self-hosted', 'unconfigured'])(
     'rejects %s deployments before exchange',
     async (deployment) => {

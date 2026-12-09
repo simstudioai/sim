@@ -49,10 +49,7 @@ vi.mock('@/lib/integrations/tool-projection', () => ({
   projectIntegrationToolsForViewer: hoisted.projection,
 }))
 
-import {
-  prepareOrganizationPersonalConnection,
-  resolveOrganizationPersonalToken,
-} from '@/lib/credentials/application/resolve-organization-personal-token'
+import { resolveOrganizationPersonalToken } from '@/lib/credentials/application/resolve-organization-personal-token'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 
 const mocks = {
@@ -126,14 +123,6 @@ describe('organization personal token authorization', () => {
     })
     mocks.token.mockResolvedValue({ accessToken: 'secret', refreshed: false })
   })
-
-  it('uses current personal OAuth inventory in live mode without consulting indexed sources', async () => {
-    queueOwnedCredential()
-    await expect(
-      resolveOrganizationPersonalToken.execute({ principal, input })
-    ).resolves.toHaveProperty('accessToken', 'secret')
-    expect(mocks.inventory).not.toHaveBeenCalled()
-  })
   it('does not let direct integration tools bypass current organization scope restrictions', async () => {
     queueOwnedCredential()
     mocks.policies.mockResolvedValue({
@@ -200,26 +189,5 @@ describe('organization personal token authorization', () => {
       'operation is unavailable'
     )
     expect(mocks.token).not.toHaveBeenCalled()
-  })
-
-  it('returns the live account target for a connection request without an indexed source', async () => {
-    const target = {
-      type: 'link',
-      provider: 'google-drive',
-      connectorType: 'google_drive',
-      connectionMode: 'live',
-      optionId: 'option',
-    }
-    mocks.inventory.mockResolvedValue({
-      connections: [],
-      available: [{ target }],
-      nextCursor: null,
-    })
-    const result = await prepareOrganizationPersonalConnection.execute({
-      principal,
-      input: { organizationId: 'org', providerName: 'Google Drive' },
-    })
-    expect(result).toEqual({ provider: 'Google Drive', providerId: 'google-drive', target })
-    expect(result).not.toHaveProperty('settingsPath')
   })
 })

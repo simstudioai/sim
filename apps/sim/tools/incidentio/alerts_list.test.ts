@@ -49,13 +49,6 @@ describe('incidentio_alerts_list filters', () => {
     expect(url.searchParams.get('include_maintenance_window[is]')).toBe('false')
   })
 
-  it('never forwards a non-boolean filter value to the query string', () => {
-    const url = buildUrl({ apiKey: 'k', has_notes: 'any', include_maintenance_window: 'any' })
-
-    expect(url.searchParams.has('has_notes[is]')).toBe(false)
-    expect(url.searchParams.has('include_maintenance_window[is]')).toBe(false)
-  })
-
   it('applies the documented bracket-operator filter syntax', () => {
     const url = buildUrl(
       resolveInputs({

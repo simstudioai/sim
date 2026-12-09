@@ -4,27 +4,11 @@ import {
   parseDashboardSpec,
   resolveDashboardSource,
 } from '@/lib/dashboards/spec'
-import {
-  dashboardRangeFromCalendar,
-  parseDashboardCustomRange,
-  relativeDashboardRange,
-} from '@/lib/dashboards/time'
+import { parseDashboardCustomRange, relativeDashboardRange } from '@/lib/dashboards/time'
 
 const dashboard = (block: object) =>
   JSON.stringify({ title: 'Test', source: { tableId: 'tbl_test' }, blocks: [block] })
 describe('dashboard source', () => {
-  it('supports rows, tabs, weights and per-panel sources', () => {
-    expect(
-      parseDashboardSpec(
-        dashboard({
-          row: [
-            { stat: 'Total', flex: 2, source: { aggregate: { total: { op: 'count' } } } },
-            { tabs: { Detail: [{ table: 'Recent', source: { columns: ['createdAt'] } }] } },
-          ],
-        })
-      ).spec
-    ).toBeDefined()
-  })
   it.each([
     { stat: 'Bad', source: { aggregate: { v: { op: 'percentile' } } } },
     { stat: 'Bad', source: { aggregate: { v: { op: 'avg' } } } },
@@ -86,16 +70,6 @@ describe('dashboard source', () => {
   })
 })
 describe('UTC ranges', () => {
-  it('includes the whole end minute selected in the calendar', () => {
-    expect(dashboardRangeFromCalendar('2026-09-30T00:00', '2026-09-30T23:59:59')).toEqual({
-      from: '2026-09-30T00:00:00.000Z',
-      to: '2026-10-01T00:00:00.000Z',
-    })
-    expect(dashboardRangeFromCalendar('2026-09-18T12:30', '2026-09-18T12:30:59')).toEqual({
-      from: '2026-09-18T12:30:00.000Z',
-      to: '2026-09-18T12:31:00.000Z',
-    })
-  })
   it('shares exact boundaries even across DST', () => {
     expect(relativeDashboardRange('24h', Date.parse('2026-03-09T00:00:00Z'))).toEqual({
       from: '2026-03-08T00:00:00.000Z',
@@ -157,12 +131,6 @@ describe('dashboard parse errors', () => {
     ).error
     expect(error).toMatch(/^source\.aggregate\.n\.op: |^blocks\.0\.source\.aggregate\.n/)
     expect(error).not.toContain('expected a block')
-  })
-
-  it('reports field errors at their path', () => {
-    expect(parseDashboardSpec('title: Probe\nblocks: []\n').error).toBe(
-      'blocks: Too small: expected array to have >=1 items'
-    )
   })
 })
 
