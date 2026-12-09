@@ -23,6 +23,7 @@ const MONACO_TRIGGER_EVENTS: Readonly<Record<string, string>> = {
   monaco_linkedin_connection_made: 'linkedin.connection_made',
 }
 
+/** Options of the trigger type dropdown, shared by every Monaco trigger. */
 export const monacoTriggerOptions = [
   { label: 'Deal Created', id: 'monaco_deal_created' },
   { label: 'Deal Stage Changed', id: 'monaco_deal_stage_changed' },
@@ -132,6 +133,7 @@ export function buildMonacoTriggerFields(
   return fields
 }
 
+/** Setup steps shown in the trigger panel. Sim registers the webhook, so the user only picks a key. */
 export function monacoSetupInstructions(eventLabel: string): string {
   const instructions = [
     'Select a saved Monaco API key above, or add one. Create keys in Monaco under <strong>Settings &gt; API Keys</strong>.',
@@ -163,6 +165,7 @@ function buildMonacoEnvelopeOutputs(data: TriggerOutput): Record<string, Trigger
   }
 }
 
+/** Outputs of events about a whole record, whose fields Monaco does not document. */
 export function buildMonacoRecordOutputs(): Record<string, TriggerOutput> {
   return buildMonacoEnvelopeOutputs({
     type: 'json',
@@ -170,6 +173,7 @@ export function buildMonacoRecordOutputs(): Record<string, TriggerOutput> {
   })
 }
 
+/** Outputs of `meeting.booked`. */
 export function buildMonacoMeetingBookedOutputs(): Record<string, TriggerOutput> {
   return buildMonacoEnvelopeOutputs({
     type: 'json',
@@ -178,6 +182,7 @@ export function buildMonacoMeetingBookedOutputs(): Record<string, TriggerOutput>
   })
 }
 
+/** Outputs of `message.received` and `message.sent`, which carry a List Messages row. */
 export function buildMonacoMessageOutputs(): Record<string, TriggerOutput> {
   return buildMonacoEnvelopeOutputs({
     message: {
@@ -196,6 +201,7 @@ export function buildMonacoMessageOutputs(): Record<string, TriggerOutput> {
   })
 }
 
+/** Outputs of `sequence.replied`. */
 export function buildMonacoReplyOutputs(): Record<string, TriggerOutput> {
   return buildMonacoEnvelopeOutputs({
     reply: {
@@ -217,6 +223,7 @@ export function buildMonacoReplyOutputs(): Record<string, TriggerOutput> {
   })
 }
 
+/** Outputs of `tag.added` and `tag.removed`. */
 export function buildMonacoTagOutputs(): Record<string, TriggerOutput> {
   return buildMonacoEnvelopeOutputs({
     tag: {
