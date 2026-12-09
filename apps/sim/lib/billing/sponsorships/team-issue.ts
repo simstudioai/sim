@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { organization, outboxEvent, subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
@@ -424,8 +425,8 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     expectedStripeSubscriptionId: payload.stripeProgress.subscriptionId ?? null,
   })
 
-  if (!stripeSubscription) {
-    await assertIssuanceStillHolds({
+  const assertStillHolds = () =>
+    assertIssuanceStillHolds({
       executor: db,
       organizationId: payload.organizationId,
       ownerUserId: payload.ownerUserId,
@@ -433,6 +434,26 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
       workspaceIds: payload.workspaceIds,
       invitationEmails: payload.invitations.map((invite) => invite.email),
     })
+
+  if (stripeSubscription && !row.stripeSubscriptionId) {
+    // An earlier attempt created the subscription but never activated it: the issue must still
+    // hold before activation, as before the create. A refusal leaves the subscription for an
+    // operator, as a refused create leaves the operation, and the outbox retries the check.
+    try {
+      await assertStillHolds()
+    } catch (error) {
+      logger.error('Sponsored Team issue no longer holds; its Stripe subscription awaits review', {
+        operationId,
+        subscriptionId: payload.subscriptionId,
+        stripeSubscriptionId: stripeSubscription.id,
+        error: toError(error).message,
+      })
+      throw error
+    }
+  }
+
+  if (!stripeSubscription) {
+    await assertStillHolds()
     const couponId = await ensureSponsorshipCoupon(stripe)
     stripeSubscription = await stripe.subscriptions.create(
       {

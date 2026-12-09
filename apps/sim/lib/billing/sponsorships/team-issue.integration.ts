@@ -630,6 +630,27 @@ describe('the issue operation', () => {
     expect(stripeFake.state.subscriptions).toHaveLength(1)
   })
 
+  it('does not activate a recovered subscription once the issue no longer holds', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    // The first attempt creates the Stripe subscription, then fails before activating it.
+    stripeFake.subscriptions.retrieve.mockRejectedValueOnce(new Error('Stripe unavailable'))
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow('Stripe unavailable')
+    expect(stripeFake.state.subscriptions).toHaveLength(1)
+    // Meanwhile the organization's owner changed.
+    await db
+      .update(member)
+      .set({ role: 'admin' })
+      .where(and(eq(member.organizationId, result.organizationId), eq(member.userId, ownerId)))
+
+    await expect(runIssueOperation(result.operationId)).rejects.toThrow(
+      'The organization owner changed'
+    )
+
+    expect(stripeFake.subscriptions.create).toHaveBeenCalledTimes(1)
+    expect((await readSubscription(result.subscriptionId)).status).toBe('incomplete')
+  })
+
   it('recovers a subscription whose checkpoint was lost instead of creating another', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)
