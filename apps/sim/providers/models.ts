@@ -620,6 +620,18 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     },
     models: [
       {
+        id: 'minimax/minimax-m4',
+        pricing: { input: 0.8, cachedInput: 0.05, output: 3.1, updatedAt: '2026-12-10' },
+        capabilities: {
+          reasoningEffort: {
+            values: ['low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          maxOutputTokens: 262144,
+        },
+        contextWindow: 1000000,
+        releaseDate: '2026-12-03',
+      },
+      {
         id: 'minimax/minimax-m3.1-flash',
         openModel: 'minimax-m3.1-flash',
         pricing: { input: 0.15, cachedInput: 0.015, output: 0.6, updatedAt: '2026-12-01' },
