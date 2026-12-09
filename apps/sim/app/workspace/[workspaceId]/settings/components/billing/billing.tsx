@@ -172,7 +172,12 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   // A disabled query still returns its cached data, so a no-longer-sponsored org would keep it.
   const sponsored = isOrganizationScope && organizationBillingData?.data.sponsored === true
-  const { data: sponsorshipData } = useOrganizationSponsorship(billingOrganizationId ?? '', {
+  const {
+    data: sponsorshipData,
+    isPending: isSponsorshipPending,
+    isFetching: isSponsorshipFetching,
+    refetch: refetchSponsorship,
+  } = useOrganizationSponsorship(billingOrganizationId ?? '', {
     enabled: sponsored,
   })
   const sponsorship = sponsored ? (sponsorshipData ?? null) : null
@@ -686,10 +691,21 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                 <SponsorshipSubscriptionRows actions={sponsorshipActions}>
                   {weeklyRefreshRow}
                 </SponsorshipSubscriptionRows>
-              ) : (
+              ) : isSponsorshipPending ? (
                 <div className='flex flex-col gap-2'>
                   <Skeleton className='h-4 w-1/2' />
                   <Skeleton className='h-4 w-1/3' />
+                </div>
+              ) : (
+                // Settled without a sponsorship (an error, or none while the summary still says
+                // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
+                <div className='flex items-center justify-between'>
+                  <span className='text-[var(--text-muted)] text-small'>
+                    Couldn't load the sponsorship details
+                  </span>
+                  <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
+                    Retry
+                  </Chip>
                 </div>
               ))}
 
