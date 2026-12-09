@@ -21,7 +21,7 @@ export const listCheckRunsTool: ToolConfig<
   id: 'github_list_check_runs',
   name: 'GitHub List Check Runs',
   description:
-    'List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token; GitHub does not accept fine-grained personal access tokens here.',
+    'List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token with the repo scope, or a GitHub App token; GitHub does not accept fine-grained personal access tokens here.',
   version: '1.0.0',
   effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,

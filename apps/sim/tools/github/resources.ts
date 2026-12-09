@@ -19,6 +19,7 @@ export function toUserSummary(user: GitHubUserSummary | null): GitHubUserSummary
   }
 }
 
+/** The profile fields GitHub returns for every account, whichever token asks. */
 export function toUserProfile(user: GitHubUserProfile): GitHubUserProfile {
   return {
     login: user.login,
@@ -43,6 +44,7 @@ export function toUserProfile(user: GitHubUserProfile): GitHubUserProfile {
   }
 }
 
+/** A repository label, without its archive details. */
 export function toLabel(label: GitHubLabel): GitHubLabel {
   return {
     id: label.id,
@@ -55,6 +57,7 @@ export function toLabel(label: GitHubLabel): GitHubLabel {
   }
 }
 
+/** A commit status as it appears on its own and inside a combined status. */
 export function toCommitStatus(status: GitHubCommitStatus): GitHubCommitStatus {
   return {
     id: status.id,
@@ -72,6 +75,7 @@ export interface GitHubIssueResource extends Omit<GitHubIssueSummary, 'labels'> 
   labels?: Array<string | { name?: string; color?: string | null; description?: string | null }>
 }
 
+/** An issue with its labels in one shape, whichever form GitHub sent. */
 export function toIssueSummary(issue: GitHubIssueResource): GitHubIssueSummary {
   return {
     id: issue.id,
@@ -99,6 +103,7 @@ export function toIssueSummary(issue: GitHubIssueResource): GitHubIssueSummary {
   }
 }
 
+/** A repository from a list, where GitHub may omit the counts and settings. */
 export function toRepositorySummary(repo: GitHubRepositorySummary): GitHubRepositorySummary {
   return {
     id: repo.id,

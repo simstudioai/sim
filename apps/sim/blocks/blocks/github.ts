@@ -545,7 +545,17 @@ export const GitHubBlock: BlockConfig = {
       title: 'Pull Request Number',
       type: 'short-input',
       placeholder: 'e.g., 123',
-      condition: { field: 'operation', value: 'github_pr' },
+      condition: {
+        field: 'operation',
+        value: [
+          'github_pr',
+          'github_list_pr_reviews',
+          'github_list_pr_commits',
+          'github_update_pr_branch',
+          'github_reply_pr_comment',
+          'github_list_review_threads',
+        ],
+      },
       required: true,
     },
     {
@@ -586,7 +596,10 @@ export const GitHubBlock: BlockConfig = {
       type: 'long-input',
       placeholder: 'Enter comment text',
       required: true,
-      condition: { field: 'operation', value: 'github_issue_comment' },
+      condition: {
+        field: 'operation',
+        value: ['github_issue_comment', 'github_reply_pr_comment', 'github_reply_review_thread'],
+      },
     },
     {
       id: 'issue_number',
@@ -1135,7 +1148,16 @@ export const GitHubBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., 123',
       required: true,
-      condition: { field: 'operation', value: 'github_get_issue' },
+      condition: {
+        field: 'operation',
+        value: [
+          'github_get_issue',
+          'github_remove_assignees',
+          'github_list_sub_issues',
+          'github_add_sub_issue',
+          'github_remove_sub_issue',
+        ],
+      },
     },
     {
       id: 'issue_number',
@@ -1191,7 +1213,7 @@ export const GitHubBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated: user1,user2',
       required: true,
-      condition: { field: 'operation', value: 'github_add_assignees' },
+      condition: { field: 'operation', value: ['github_add_assignees', 'github_remove_assignees'] },
     },
     {
       id: 'tag_name',
@@ -1199,7 +1221,14 @@ export const GitHubBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., v1.0.0',
       required: true,
-      condition: { field: 'operation', value: 'github_create_release' },
+      condition: {
+        field: 'operation',
+        value: [
+          'github_create_release',
+          'github_get_release_by_tag',
+          'github_generate_release_notes',
+        ],
+      },
     },
     {
       id: 'name',
@@ -1386,7 +1415,15 @@ export const GitHubBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., 123456789',
       required: true,
-      condition: { field: 'operation', value: 'github_rerun_workflow' },
+      condition: {
+        field: 'operation',
+        value: [
+          'github_rerun_workflow',
+          'github_list_workflow_jobs',
+          'github_rerun_failed_jobs',
+          'github_list_workflow_artifacts',
+        ],
+      },
     },
     {
       id: 'owner_login',
@@ -1621,7 +1658,15 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'SHA, branch, or tag',
       required: true,
-      condition: { field: 'operation', value: 'github_get_commit' },
+      condition: {
+        field: 'operation',
+        value: [
+          'github_get_commit',
+          'github_list_check_runs',
+          'github_get_commit_status',
+          'github_get_git_tree',
+        ],
+      },
     },
     {
       id: 'base',
@@ -1924,6 +1969,17 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           'github_search_issues',
           'github_search_repos',
           'github_search_users',
+          'github_list_check_runs',
+          'github_get_commit_status',
+          'github_list_commit_pulls',
+          'github_list_pr_reviews',
+          'github_list_pr_commits',
+          'github_list_workflow_jobs',
+          'github_list_workflow_artifacts',
+          'github_list_labels',
+          'github_list_sub_issues',
+          'github_list_org_repos',
+          'github_list_my_repos',
           'github_list_commits',
           'github_list_gists',
           'github_list_forks',
@@ -2026,7 +2082,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       id: 'commit_id',
       title: 'Commit SHA',
       type: 'short-input',
-      placeholder: 'e.g., 6dcb09b (defaults to the latest commit)',
+      placeholder: 'Full 40- or 64-character SHA (required with inline comments)',
       condition: { field: 'operation', value: 'github_create_pr_review' },
       mode: 'advanced',
     },
@@ -2055,6 +2111,17 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         field: 'operation',
         value: [
           'github_list_tags',
+          'github_list_check_runs',
+          'github_get_commit_status',
+          'github_list_commit_pulls',
+          'github_list_pr_reviews',
+          'github_list_pr_commits',
+          'github_list_workflow_jobs',
+          'github_list_workflow_artifacts',
+          'github_list_labels',
+          'github_list_sub_issues',
+          'github_list_org_repos',
+          'github_list_my_repos',
           'github_list_branches',
           'github_list_commits',
           'github_list_forks',
@@ -2553,19 +2620,39 @@ const GITHUB_V2_ONLY_TOOLS = [
 const V2_ONLY_OPERATIONS: ReadonlySet<string> = new Set(GITHUB_V2_ONLY_TOOLS)
 
 /**
- * A list that replaces what is on the issue: a comma-separated string, a JSON array, or an array.
- * Only an explicit `[]` gives an empty list, which clears the issue's current values.
+ * A list that replaces what is on the issue: comma-separated text, or an array (or its JSON) of
+ * text. Only an explicit `[]` gives an empty list, which clears the issue's current values. Text
+ * that could be a mistyped array is refused, since its pieces would replace the real values.
  */
-function parseReplacementList(value: unknown): unknown[] | undefined {
-  if (Array.isArray(value)) return value
-  if (typeof value !== 'string') return undefined
-  // Not any leading `[`: `[triage]` is a label name, not JSON.
-  if (/^\s*\[\s*["{\]]/.test(value)) return parseOptionalJsonInput<unknown[]>(value, 'list')
-  const items = value
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
-  return items.length > 0 ? items : undefined
+function parseReplacementList(value: unknown, label: string): string[] | undefined {
+  const invalid = () =>
+    new Error(
+      `Invalid ${label}: use comma-separated text, or a JSON array of text such as ["[triage]"]`
+    )
+  let list = value
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text.startsWith('[') || !text.endsWith(']')) {
+      const items = text
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+      const isArrayFragment = (item: string) =>
+        /^\[\s*["'`]/.test(item) || item.split('[').length !== item.split(']').length
+      if (items.some(isArrayFragment)) throw invalid()
+      return items.length > 0 ? items : undefined
+    }
+    try {
+      list = JSON.parse(text)
+    } catch {
+      throw invalid()
+    }
+  }
+  if (!Array.isArray(list)) throw invalid()
+  return list.map((item) => {
+    if (typeof item !== 'string' || !item.trim()) throw invalid()
+    return item.trim()
+  })
 }
 
 const GITHUB_V2_PARSERS = {
@@ -2697,6 +2784,13 @@ const GITHUB_V2_FIELDS: ReadonlyArray<{
     to: 'filter',
     operations: ['github_list_check_runs', 'github_list_workflow_jobs'],
   },
+  {
+    from: 'commit_sha',
+    to: 'sha',
+    operations: ['github_create_commit_status', 'github_list_commit_pulls'],
+  },
+  { from: 'review_comment_id', to: 'comment_id', operations: ['github_reply_pr_comment'] },
+  { from: 'user_login', to: 'username', operations: ['github_get_user'] },
   { from: 'status_state', to: 'state', operations: ['github_create_commit_status'] },
   { from: 'status_context', to: 'context', operations: ['github_create_commit_status'] },
   { from: 'status_description', to: 'description', operations: ['github_create_commit_status'] },
@@ -2786,6 +2880,14 @@ const githubV2Params: NonNullable<NonNullable<BlockConfig['tools']['config']>['p
       const value = isBlank ? undefined : parse ? GITHUB_V2_PARSERS[parse](raw, to) : raw
       if (value !== undefined || isNew) result[to] = value
     }
+    // GitHub ignores the direction of this list unless a sort is sent with it.
+    if (
+      operation === 'github_list_pr_comments' &&
+      params.pr_comments_direction &&
+      !blockFieldOrToolArg(context, params.pr_comments_sort, params.sort)
+    ) {
+      result.sort = 'created'
+    }
     return result
   })
 }
@@ -2817,11 +2919,11 @@ export const GitHubV2Block: BlockConfig = {
           { text: 'in', field: 'repo' },
         ],
         github_create_commit_status: [
-          { text: 'Set the status of commit', field: 'sha', core: true },
+          { text: 'Set the status of commit', field: 'commit_sha', core: true },
           { text: 'to', field: 'status_state', core: true },
         ],
         github_list_commit_pulls: [
-          { text: 'List pull requests for commit', field: 'sha', core: true },
+          { text: 'List pull requests for commit', field: 'commit_sha', core: true },
           { text: 'in', field: 'repo' },
         ],
         github_list_pr_reviews: [
@@ -2838,7 +2940,7 @@ export const GitHubV2Block: BlockConfig = {
         ],
         github_reply_pr_comment: [
           { text: 'Reply', field: 'body', core: true },
-          { text: 'to review comment', field: 'comment_id', core: true },
+          { text: 'to review comment', field: 'review_comment_id', core: true },
         ],
         github_list_review_threads: [
           { text: 'List review threads on pull request', field: 'pullNumber', core: true },
@@ -2912,7 +3014,7 @@ export const GitHubV2Block: BlockConfig = {
           { text: ', sorted by', field: 'repos_sort' },
         ],
         github_get_authenticated_user: ['Read the authenticated user'],
-        github_get_user: [{ text: 'Read user', field: 'username', core: true }],
+        github_get_user: [{ text: 'Read user', field: 'user_login', core: true }],
       },
     },
   },
@@ -3018,7 +3120,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Sort By',
       type: 'dropdown',
       options: [
-        { label: 'Default (created)', id: '' },
+        { label: 'Default', id: '' },
         { label: 'Created', id: 'created' },
         { label: 'Updated', id: 'updated' },
       ],
@@ -3030,7 +3132,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Sort Direction',
       type: 'dropdown',
       options: [
-        { label: 'Default (descending)', id: '' },
+        { label: 'Default', id: '' },
         { label: 'Ascending', id: 'asc' },
         { label: 'Descending', id: 'desc' },
       ],
@@ -3113,7 +3215,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Sort Direction',
       type: 'dropdown',
       options: [
-        { label: 'Default (descending)', id: '' },
+        { label: 'Default (descending for created, otherwise ascending)', id: '' },
         { label: 'Ascending', id: 'asc' },
         { label: 'Descending', id: 'desc' },
       ],
@@ -3137,7 +3239,7 @@ For a multi-line comment also set "start_line" and "start_side".
 
 Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         placeholder: 'Describe the inline comments...',
-        generationType: 'json-object',
+        generationType: 'json-array',
       },
     },
     {
@@ -3545,25 +3647,6 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
     },
 
     {
-      id: 'ref',
-      title: 'Commit, Branch, or Tag',
-      type: 'short-input',
-      placeholder: 'SHA, heads/branch, or tags/tag',
-      condition: {
-        field: 'operation',
-        value: ['github_list_check_runs', 'github_get_commit_status'],
-      },
-      required: true,
-    },
-    {
-      id: 'ref',
-      title: 'Branch, Tag, or Tree SHA',
-      type: 'short-input',
-      placeholder: 'e.g., main',
-      condition: { field: 'operation', value: 'github_get_git_tree' },
-      required: true,
-    },
-    {
       id: 'tree_recursive',
       title: 'Include Subfolders',
       type: 'dropdown',
@@ -3612,20 +3695,15 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       mode: 'advanced',
     },
     {
-      id: 'sha',
+      id: 'commit_sha',
       title: 'Commit SHA',
       type: 'short-input',
       placeholder: 'e.g., 6dcb09b5b57875f334f61aebed695e2e4193db5e',
-      condition: { field: 'operation', value: 'github_create_commit_status' },
       required: true,
-    },
-    {
-      id: 'sha',
-      title: 'Commit SHA',
-      type: 'short-input',
-      placeholder: 'Commit SHA or branch name',
-      condition: { field: 'operation', value: 'github_list_commit_pulls' },
-      required: true,
+      condition: {
+        field: 'operation',
+        value: ['github_create_commit_status', 'github_list_commit_pulls'],
+      },
     },
     {
       id: 'status_state',
@@ -3665,30 +3743,6 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       mode: 'advanced',
     },
     {
-      id: 'pullNumber',
-      title: 'Pull Request Number',
-      type: 'short-input',
-      placeholder: 'e.g., 123',
-      condition: {
-        field: 'operation',
-        value: [
-          'github_list_pr_reviews',
-          'github_list_pr_commits',
-          'github_update_pr_branch',
-          'github_reply_pr_comment',
-        ],
-      },
-      required: true,
-    },
-    {
-      id: 'pullNumber',
-      title: 'Pull Request Number',
-      type: 'short-input',
-      placeholder: 'e.g., 123',
-      condition: { field: 'operation', value: 'github_list_review_threads' },
-      required: true,
-    },
-    {
       id: 'update_expected_head_sha',
       title: 'Expected Head SHA',
       type: 'short-input',
@@ -3697,12 +3751,12 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       mode: 'advanced',
     },
     {
-      id: 'comment_id',
+      id: 'review_comment_id',
       title: 'Review Comment ID',
       type: 'short-input',
       placeholder: 'ID of a top-level review comment',
-      condition: { field: 'operation', value: 'github_reply_pr_comment' },
       required: true,
+      condition: { field: 'operation', value: 'github_reply_pr_comment' },
     },
     {
       id: 'threadId',
@@ -3712,17 +3766,6 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       condition: {
         field: 'operation',
         value: ['github_reply_review_thread', 'github_resolve_review_thread'],
-      },
-      required: true,
-    },
-    {
-      id: 'body',
-      title: 'Reply',
-      type: 'long-input',
-      placeholder: 'Enter reply text',
-      condition: {
-        field: 'operation',
-        value: ['github_reply_pr_comment', 'github_reply_review_thread'],
       },
       required: true,
     },
@@ -3749,21 +3792,6 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       placeholder: 'endCursor from the previous page',
       condition: { field: 'operation', value: 'github_list_review_threads' },
       mode: 'advanced',
-    },
-    {
-      id: 'run_id',
-      title: 'Run ID',
-      type: 'short-input',
-      placeholder: 'e.g., 123456789',
-      condition: {
-        field: 'operation',
-        value: [
-          'github_list_workflow_jobs',
-          'github_rerun_failed_jobs',
-          'github_list_workflow_artifacts',
-        ],
-      },
-      required: true,
     },
     {
       id: 'job_id',
@@ -3830,40 +3858,6 @@ Return ONLY the date filter - no explanations, no quotes, no extra text.`,
       mode: 'advanced',
     },
     {
-      id: 'issue_number',
-      title: 'Issue Number',
-      type: 'short-input',
-      placeholder: 'e.g., 123',
-      condition: { field: 'operation', value: 'github_remove_assignees' },
-      required: true,
-    },
-    {
-      id: 'assignees',
-      title: 'Assignees to Remove',
-      type: 'short-input',
-      placeholder: 'Comma-separated usernames',
-      condition: { field: 'operation', value: 'github_remove_assignees' },
-      required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of GitHub usernames based on the user's description.
-
-Return ONLY the comma-separated list - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the assignees...',
-      },
-    },
-    {
-      id: 'issue_number',
-      title: 'Parent Issue Number',
-      type: 'short-input',
-      placeholder: 'e.g., 123',
-      condition: {
-        field: 'operation',
-        value: ['github_list_sub_issues', 'github_add_sub_issue', 'github_remove_sub_issue'],
-      },
-      required: true,
-    },
-    {
       id: 'sub_issue_id',
       title: 'Sub-Issue ID',
       type: 'short-input',
@@ -3882,17 +3876,6 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       ],
       condition: { field: 'operation', value: 'github_add_sub_issue' },
       mode: 'advanced',
-    },
-    {
-      id: 'tag_name',
-      title: 'Tag Name',
-      type: 'short-input',
-      placeholder: 'e.g., v1.0.0',
-      condition: {
-        field: 'operation',
-        value: ['github_get_release_by_tag', 'github_generate_release_notes'],
-      },
-      required: true,
     },
     {
       id: 'notes_target_commitish',
@@ -3917,6 +3900,14 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       placeholder: 'e.g., .github/release.yml',
       condition: { field: 'operation', value: 'github_generate_release_notes' },
       mode: 'advanced',
+    },
+    {
+      id: 'user_login',
+      title: 'Username',
+      type: 'short-input',
+      placeholder: 'e.g., octocat',
+      required: true,
+      condition: { field: 'operation', value: 'github_get_user' },
     },
     {
       id: 'org',
@@ -3987,60 +3978,6 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       condition: { field: 'operation', value: ['github_list_org_repos', 'github_list_my_repos'] },
       mode: 'advanced',
     },
-    {
-      id: 'username',
-      title: 'Username',
-      type: 'short-input',
-      placeholder: 'e.g., octocat',
-      condition: { field: 'operation', value: 'github_get_user' },
-      required: true,
-    },
-    {
-      id: 'per_page',
-      title: 'Results Per Page',
-      type: 'short-input',
-      placeholder: 'e.g., 30 (default: 30, max: 100)',
-      condition: {
-        field: 'operation',
-        value: [
-          'github_list_check_runs',
-          'github_get_commit_status',
-          'github_list_commit_pulls',
-          'github_list_pr_reviews',
-          'github_list_pr_commits',
-          'github_list_workflow_jobs',
-          'github_list_workflow_artifacts',
-          'github_list_labels',
-          'github_list_sub_issues',
-          'github_list_org_repos',
-          'github_list_my_repos',
-        ],
-      },
-      mode: 'advanced',
-    },
-    {
-      id: 'page',
-      title: 'Page',
-      type: 'short-input',
-      placeholder: 'e.g., 1',
-      condition: {
-        field: 'operation',
-        value: [
-          'github_list_check_runs',
-          'github_get_commit_status',
-          'github_list_commit_pulls',
-          'github_list_pr_reviews',
-          'github_list_pr_commits',
-          'github_list_workflow_jobs',
-          'github_list_workflow_artifacts',
-          'github_list_labels',
-          'github_list_sub_issues',
-          'github_list_org_repos',
-          'github_list_my_repos',
-        ],
-      },
-      mode: 'advanced',
-    },
   ],
   tools: {
     ...GitHubBlock.tools,
@@ -4059,6 +3996,9 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
   },
   inputs: {
     ...GitHubBlock.inputs,
+    commit_sha: { type: 'string', description: 'Commit SHA' },
+    review_comment_id: { type: 'number', description: 'Review comment ID' },
+    user_login: { type: 'string', description: 'Username' },
     pr_include_files: { type: 'string', description: 'Changed Files' },
     comment_side: { type: 'string', description: 'Diff Side' },
     comment_commit_id: { type: 'string', description: 'Commit SHA' },

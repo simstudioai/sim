@@ -52,7 +52,7 @@ export function githubRestUrl(
 ): string {
   const url = new URL(`https://api.github.com${path}`)
   for (const [name, value] of Object.entries(query)) {
-    if (value === undefined || value === null || value === '') continue
+    if (value === undefined || value === null || String(value).trim() === '') continue
     url.searchParams.set(name, String(value))
   }
   return url.toString()

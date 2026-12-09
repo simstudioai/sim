@@ -41,11 +41,16 @@ export const createLabelTool: ToolConfig<CreateLabelParams, CreateLabelResponse>
     url: (params) => githubRestUrl(`/repos/${githubRepoPath(params.owner, params.repo)}/labels`),
     method: 'POST',
     headers: githubRestHeaders,
-    body: (params) => ({
-      name: params.name,
-      ...(params.color ? { color: params.color.trim().replace(/^#/, '') } : {}),
-      ...(params.description ? { description: params.description } : {}),
-    }),
+    body: (params) => {
+      const color = String(params.color ?? '')
+        .trim()
+        .replace(/^#/, '')
+      return {
+        name: params.name,
+        ...(color ? { color } : {}),
+        ...(params.description ? { description: params.description } : {}),
+      }
+    },
   },
 
   transformResponse: async (response) => {

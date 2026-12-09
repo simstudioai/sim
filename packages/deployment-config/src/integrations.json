@@ -10505,7 +10505,7 @@
         },
         {
           "name": "List check runs",
-          "description": "List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token; GitHub does not accept fine-grained personal access tokens here."
+          "description": "List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token with the repo scope, or a GitHub App token; GitHub does not accept fine-grained personal access tokens here."
         },
         {
           "name": "Get commit status",
@@ -10565,7 +10565,7 @@
         },
         {
           "name": "Download artifact",
-          "description": "Download a GitHub Actions artifact as a zip file."
+          "description": "Download a GitHub Actions artifact as a zip file, up to 100 MB."
         },
         {
           "name": "List labels",

@@ -12,7 +12,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 [GitHub](https://github.com/) hosts repositories and their pull requests, issues, and commit history. Use this integration to read repository content, automate code-review and issue workflows, check commit statuses and GitHub Actions runs, and respond to GitHub events. Select an action below for its required repository identifiers, permissions, and inputs.
 
-Connect GitHub with a saved personal access token: in **Integrations**, open GitHub, click **Add to Sim**, and choose **Add personal access token**. Prefer a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) limited to the repositories and permissions the workflow needs; a classic token with the `repo` scope also works. Sim verifies the token against `api.github.com/user`. GitHub answers **404 Not Found** or **403 Forbidden** when a token cannot reach a repository (a fine-grained token sees only the repositories it was given, plus public ones), and an organization that requires approval leaves a new fine-grained token read-only on public repositories until an owner approves it. **List check runs** on a private repository needs a classic token, because GitHub does not accept fine-grained personal access tokens for it. GitHub Enterprise Server is not supported.
+Connect GitHub with a saved personal access token: in **Integrations**, open GitHub, click **Add to Sim**, and choose **Add personal access token**. Prefer a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) limited to the repositories and permissions the workflow needs; a classic token with the `repo` scope also works. Sim verifies the token against `api.github.com/user`. GitHub answers **404 Not Found** or **403 Forbidden** when a token cannot reach a repository (a fine-grained token sees only the repositories it was given, plus public ones), and an organization that requires approval leaves a new fine-grained token read-only on public repositories until an owner approves it. **List check runs** on a private repository needs a classic token with the `repo` scope, because GitHub does not accept fine-grained personal access tokens for it. GitHub Enterprise Server is not supported.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -405,7 +405,7 @@ List all review comments on a GitHub pull request
 | `repo` | string | Yes | Repository name |
 | `pullNumber` | number | Yes | Pull request number |
 | `sort` | string | No | Sort by created or updated |
-| `direction` | string | No | Sort direction \(asc or desc\) |
+| `direction` | string | No | Sort direction \(asc or desc\); ignored unless sort is set |
 | `since` | string | No | Only show comments updated after this ISO 8601 timestamp |
 | `per_page` | number | No | Number of results per page \(max 100\) |
 | `page` | number | No | Page number |
@@ -1537,7 +1537,7 @@ Create a new release for a GitHub repository. Specify tag name, target commit, t
 | `draft` | boolean | No | true to create a draft \(unpublished\) release, false to create a published one |
 | `prerelease` | boolean | No | true to identify the release as a prerelease, false to identify as a full release |
 | `generate_release_notes` | boolean | No | Generate the release name and notes automatically. A given name is kept, and a given body is placed before the generated notes. |
-| `make_latest` | string | No | Whether to mark this as the latest release: true, false, or legacy \(by creation date and version\) |
+| `make_latest` | string | No | Whether to mark this as the latest release: true, false, or legacy \(by creation date and version\). Drafts and prereleases cannot be the latest. |
 
 #### Output
 
@@ -3672,7 +3672,7 @@ List users who have starred a repository
 
 ### GitHub List Check Runs
 
-List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token; GitHub does not accept fine-grained personal access tokens here.
+List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token with the repo scope, or a GitHub App token; GitHub does not accept fine-grained personal access tokens here.
 
 <ReferenceDetails>
 
@@ -4205,7 +4205,7 @@ List the artifacts of a GitHub Actions workflow run.
 
 ### GitHub Download Artifact
 
-Download a GitHub Actions artifact as a zip file.
+Download a GitHub Actions artifact as a zip file, up to 100 MB.
 
 <ReferenceDetails>
 

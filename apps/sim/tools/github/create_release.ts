@@ -192,14 +192,14 @@ export const createReleaseV2Tool: ToolConfig<CreateReleaseV2Params> = {
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Whether to mark this as the latest release: true, false, or legacy (by creation date and version)',
+        'Whether to mark this as the latest release: true, false, or legacy (by creation date and version). Drafts and prereleases cannot be the latest.',
     },
   },
   request: {
     ...createReleaseTool.request,
     body: (params) => ({
       ...createReleaseBody(params),
-      ...(params.generate_release_notes === undefined
+      ...(params.generate_release_notes == null
         ? {}
         : { generate_release_notes: params.generate_release_notes }),
       // A model may send the boolean `false`, which must not fall back to GitHub's default of true.

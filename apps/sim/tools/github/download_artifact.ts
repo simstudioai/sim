@@ -12,7 +12,7 @@ import type { ToolConfig } from '@/tools/types'
 export const downloadArtifactTool: ToolConfig<DownloadArtifactParams, DownloadArtifactResponse> = {
   id: 'github_download_artifact',
   name: 'GitHub Download Artifact',
-  description: 'Download a GitHub Actions artifact as a zip file.',
+  description: 'Download a GitHub Actions artifact as a zip file, up to 100 MB.',
   version: '1.0.0',
   effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
@@ -47,12 +47,13 @@ export const downloadArtifactTool: ToolConfig<DownloadArtifactParams, DownloadAr
   },
 
   transformResponse: async (response, params) => {
+    const name = String(params?.file_name ?? '').trim() || `artifact-${params?.artifact_id}.zip`
     const data = Buffer.from(await response.arrayBuffer())
     return {
       success: true,
       output: {
         file: {
-          name: params?.file_name?.trim() || `artifact-${params?.artifact_id}.zip`,
+          name,
           mimeType: 'application/zip',
           data,
           size: data.length,

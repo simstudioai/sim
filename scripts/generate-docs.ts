@@ -1314,7 +1314,7 @@ export function extractBlockSuppliedParamIds(
  * `const NAME = [...]`, so block versions can share one list. A spread that names no such array is
  * left in place, for the caller to report as unreadable.
  */
-function resolveConstObjectSpreads(arrayContent: string, fileContent: string): string {
+function resolveConstArraySpreads(arrayContent: string, fileContent: string): string {
   return arrayContent.replace(/\.\.\.(\w+)(?=\s*(?:,|$))/g, (spread, name: string) => {
     const declaration = new RegExp(`^const ${name} = \\[`, 'm').exec(fileContent)
     if (!declaration) return spread
@@ -1367,7 +1367,7 @@ function extractOperationsFromContent(
         const optArrayStart = optionsMatch.index + optionsMatch[0].length - 1
         const optArrayEnd = findMatchingClose(objContent, optArrayStart, '[', ']')
         if (optArrayEnd === -1) return none
-        const optionsContent = resolveConstObjectSpreads(
+        const optionsContent = resolveConstArraySpreads(
           objContent.substring(optArrayStart + 1, optArrayEnd - 1),
           fileContent
         )
