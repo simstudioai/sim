@@ -10,9 +10,10 @@ import {
  * The public website (`simstudioai/site`) is a separately deployed static service. The platform
  * keeps `/`, and answers an anonymous visitor there with the website's homepage, fetched privately
  * from `LANDING_INTERNAL_ORIGIN` (or its Markdown copy, `/index.md`, for a client that asks for
- * Markdown); on Sim Cloud a path the platform has no page for gets the website's 404 page. The fetch forwards nothing from the visitor's request and accepts only a small,
- * prompt, cookie-free document of the expected type, an HTML page also needing its own page policy
- * that keeps script execution tight: anything else is refused, and the caller serves its fallback.
+ * Markdown); on Sim Cloud a path the platform has no page for gets the website's 404 page. The
+ * fetch forwards nothing from the visitor's request and accepts only a small, prompt, cookie-free
+ * document of the expected type, an HTML page also needing its own page policy that keeps script
+ * execution tight: anything else is refused, and the caller serves its fallback.
  */
 
 /** Bounds on a document fetch; the website's homepage, its largest, is a few hundred kilobytes. */

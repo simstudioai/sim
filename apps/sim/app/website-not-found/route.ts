@@ -62,8 +62,8 @@ export const GET = withRouteHandler(
 
 /**
  * The fallback rewrite applies to every method, and a missing page is missing for all of them.
- * Without these exports, Next would answer the others itself: 405, and 204 for `OPTIONS`. `HEAD` is left
- * to Next, which answers it from `GET` without a body.
+ * Without these exports Next would answer the others itself: 405, and 204 for `OPTIONS`. `HEAD`
+ * is left to Next, which answers it from `GET` without a body.
  */
 export const POST = GET
 export const PUT = GET

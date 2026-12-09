@@ -513,7 +513,6 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return {
-      beforeFiles: [],
       afterFiles: [
         {
           source: '/favicon.ico',
@@ -526,13 +525,14 @@ const nextConfig: NextConfig = {
        * website address lands on a path the platform has no page for: on a Sim Cloud host
        * (`sim.ai` and its subdomains, as `isHosted` reads them; Next matches the `Host` header,
        * lowercased and without its port, anchored) it gets the website's 404 page from
-       * `app/website-not-found/route.ts`. Other hosts keep the not-found page, and so do `/api/*`
-       * (programs expect the platform's answer) and `/_next/*` (stale build assets). Headers set
-       * above and in `proxy.ts` for the original path still apply to the response.
+       * `app/website-not-found/route.ts`. Other hosts keep the platform's not-found page, and so
+       * do `/api` (programs expect the platform's answer), `/_next` (stale build assets) and the
+       * signed-in app's surfaces (`/home`, `/workspace`, `/o`, as `isAppSurfacePath` lists them).
+       * Headers set above and in `proxy.ts` for the original path still apply to the response.
        */
       fallback: [
         {
-          source: '/:path((?!(?:api|_next)(?:/|$)).*)',
+          source: '/:path((?!(?:api|_next|home|workspace|o)(?:/|$)).*)',
           has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)*sim\\.ai' }],
           destination: '/website-not-found',
         },
