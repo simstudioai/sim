@@ -1,7 +1,10 @@
 import { db } from '@sim/db'
 import { outboxEvent, workspace } from '@sim/db/schema'
 import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
-import { parseEnterpriseProvisionPayload } from '@/lib/billing/enterprise-outbox'
+import {
+  deriveEnterpriseOperationStatus,
+  parseEnterpriseProvisionPayload,
+} from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
@@ -12,7 +15,7 @@ import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-
  * - `pending`: steps are still running.
  * - `retrying`: a step failed and is being retried, so setup is taking longer than usual.
  * - `ready`: the plan applied and every chosen workspace moved.
- * - `failed`: a step ran out of retries and needs an operator.
+ * - `failed`: a step ran out of retries, or the sponsorship ended before setup; needs an operator.
  */
 type SubscriptionOfferSetupStatus = 'pending' | 'retrying' | 'ready' | 'failed'
 
@@ -29,12 +32,32 @@ interface OutboxStepState {
 
 const RUNNING_STATUSES = new Set(['pending', 'processing'])
 
-/** Reads the issue operation's selection: a sponsored Team payload or an Enterprise request. */
-function selectedWorkspaceIds(payload: unknown): string[] | null {
+interface IssueOperation {
+  /** The workspaces the claimant chose to move. */
+  workspaceIds: string[]
+  /**
+   * Whether the plan applied and its setup (the workspace moves) was scheduled: Enterprise once
+   * Stripe's webhook recorded the application, a sponsored Team once the issue enqueued setup.
+   */
+  applied: boolean
+  /** A sponsored Team issue completes without setting up when its sponsorship ended first. */
+  ended: boolean
+}
+
+/** Reads a sponsored Team issue or an Enterprise provisioning operation. */
+function readIssueOperation(status: string, payload: unknown): IssueOperation | null {
   const team = parseSponsoredTeamIssuePayload(payload)
-  if (team) return team.workspaceIds
+  if (team) {
+    const applied = Boolean(team.setupEnqueuedAt)
+    return { workspaceIds: team.workspaceIds, applied, ended: !applied && status === 'completed' }
+  }
   const enterprise = parseEnterpriseProvisionPayload(payload)
-  return enterprise ? enterprise.request.workspaceIds : null
+  if (!enterprise) return null
+  return {
+    workspaceIds: enterprise.request.workspaceIds,
+    applied: deriveEnterpriseOperationStatus(status, enterprise) === 'applied',
+    ended: false,
+  }
 }
 
 function hasRetried(step: OutboxStepState): boolean {
@@ -50,8 +73,8 @@ function unfinished(...steps: OutboxStepState[]): SubscriptionOfferSetup {
 
 /**
  * The setup state of a claim whose issue operation is `operationId`, or null when the operation
- * cannot be read. Setup is ready only once the issue operation completed and every chosen
- * workspace's move completed; any step in `dead_letter` fails it. A backfilled owner claim points
+ * cannot be read. Setup is ready only once the plan applied and every chosen workspace's move
+ * completed; any step in `dead_letter` fails it. A backfilled owner claim points
  * at its activation event until that event starts the real issue operation and repoints the offer,
  * so the activation reports as unfinished rather than unreadable.
  */
@@ -69,17 +92,16 @@ export async function readSubscriptionOfferSetup(
     })
     .from(outboxEvent)
     .where(eq(outboxEvent.id, operationId))
-    .limit(1)
   if (!operation) return null
   if (operation.eventType === ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE) return unfinished(operation)
-  const workspaceIds = selectedWorkspaceIds(operation.payload)
-  if (!workspaceIds) return null
-  if (operation.status === 'dead_letter') return unfinished(operation)
+  const issue = readIssueOperation(operation.status, operation.payload)
+  if (!issue) return null
+  if (issue.ended) return { status: 'failed', workspaceId: null }
+  if (!issue.applied) return unfinished(operation)
 
-  const workspaceIdExpression = sql<string>`${outboxEvent.payload} ->> 'workspaceId'`
   const moves = await db
     .select({
-      workspaceId: workspaceIdExpression,
+      workspaceId: sql<string>`${outboxEvent.payload} ->> 'workspaceId'`,
       status: outboxEvent.status,
       lastError: outboxEvent.lastError,
     })
@@ -94,23 +116,21 @@ export async function readSubscriptionOfferSetup(
   const moved = new Set(
     moves.filter((move) => move.status === 'completed').map((move) => move.workspaceId)
   )
-  if (operation.status !== 'completed' || !workspaceIds.every((id) => moved.has(id))) {
-    return unfinished(operation, ...moves)
-  }
+  if (!issue.workspaceIds.every((id) => moved.has(id))) return unfinished(...moves)
 
-  const active =
-    workspaceIds.length === 0
-      ? []
-      : await db
-          .select({ id: workspace.id })
-          .from(workspace)
-          .where(
-            and(
-              inArray(workspace.id, workspaceIds),
-              eq(workspace.organizationId, organizationId),
-              isNull(workspace.archivedAt)
-            )
-          )
+  const active = await db
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        inArray(workspace.id, issue.workspaceIds),
+        eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt)
+      )
+    )
   const activeIds = new Set(active.map((row) => row.id))
-  return { status: 'ready', workspaceId: workspaceIds.find((id) => activeIds.has(id)) ?? null }
+  return {
+    status: 'ready',
+    workspaceId: issue.workspaceIds.find((id) => activeIds.has(id)) ?? null,
+  }
 }

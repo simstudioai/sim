@@ -82,7 +82,7 @@ export const viewSubscriptionOffer: OperationUseCase<
 export const claimSubscriptionOffer: OperationUseCase<
   typeof subscriptionOfferOperations.accept,
   { offerId: string; token: string | null; workspaceIds: string[] },
-  { organizationId: string | null; redirectPath: string }
+  { organizationId: string | null }
 > = {
   operation: subscriptionOfferOperations.accept,
   async execute({ principal, input }) {
@@ -98,7 +98,7 @@ export const claimSubscriptionOffer: OperationUseCase<
     })
     // The claim already logged its refusal with the reason.
     if (!result.success) throw new SubscriptionOfferAcceptRefusedError(result.kind, result.message)
-    return { organizationId: result.offer.organizationId, redirectPath: result.redirectPath }
+    return { organizationId: result.offer.organizationId }
   },
 }
 

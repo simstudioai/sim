@@ -20,7 +20,8 @@
  *   offer without a price, or Enterprise limits on a Team offer;
  * - the admin routes act without the admin key, or accept terms the contract refuses;
  * - a claim's setup reads as ready before every chosen workspace moved (an archived one moving
- *   first included), opens an archived workspace, or hides a retrying or failed step.
+ *   first included), opens an archived workspace, hides a retrying or failed step, keeps an
+ *   ended issue pending forever, or fails on another claim's move.
  */
 import { db } from '@sim/db'
 import {
@@ -367,7 +368,6 @@ async function claimTeam(workspaceIds: (recipient: TestUser) => Promise<string[]
   if (!claimed.issueOperationId) throw new Error('claim incomplete')
   const operationId = claimed.issueOperationId
   return {
-    chosen,
     offerId: issued.id,
     operationId,
     setup: async () =>
@@ -831,7 +831,7 @@ describe('the setup a claim reports', () => {
     let active = ''
     let archived = ''
     const claim = await claimTeam(async (recipient) => {
-      // Moves run in workspace-id order, so these ids make the archived workspace move first.
+      // The selection is stored and moved in id order, so these ids put the archived workspace first.
       archived = await archivedPersonalWorkspace(recipient.id, `a-${generateId()}`)
       active = await personalWorkspace(recipient.id, [], `b-${generateId()}`)
       return [active, archived]
@@ -863,20 +863,10 @@ describe('the setup a claim reports', () => {
     expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: null })
   })
 
-  it('stays pending until the plan applies when the claim selected no workspace', async () => {
-    const claim = await claimTeam(async () => [])
-    const [operation] = await db
-      .select({ payload: outboxEvent.payload })
-      .from(outboxEvent)
-      .where(eq(outboxEvent.id, claim.operationId))
-    await db
-      .update(outboxEvent)
-      .set({ payload: { ...(operation?.payload as Record<string, unknown>), workspaceIds: [] } })
-      .where(eq(outboxEvent.id, claim.operationId))
-    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
-
+  it('reports failed when the issue completed without applying because the sponsorship ended', async () => {
+    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
     await setStep(claim.operationId, 'completed')
-    expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: null })
+    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
   })
 
   it('reports a backfilled claim still on its activation step as unfinished', async () => {
@@ -900,25 +890,26 @@ describe('the setup a claim reports', () => {
     expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
   })
 
-  it('reports retrying while a step that failed is being retried', async () => {
+  it('reports retrying, then failed, as the Stripe issue fails and runs out of retries', async () => {
     const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
     await setStep(claim.operationId, 'pending', 'Stripe request timed out')
     expect(await claim.setup()).toEqual({ status: 'retrying', workspaceId: null })
-  })
 
-  it('reports failed when the Stripe issue runs out of retries', async () => {
-    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
     await setStep(claim.operationId, 'dead_letter', 'Stripe rejected the subscription')
     expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
   })
 
-  it('reports failed when a workspace move runs out of retries', async () => {
-    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
-    await claim.issue()
-    const [move] = (await workspaceMoves(claim.operationId)).values()
-    if (!move) throw new Error('workspace move not scheduled')
-    await setStep(move.id, 'dead_letter', 'Workspace move failed')
-    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
+  it("reports failed when a workspace move runs out of retries, without failing another claim's setup", async () => {
+    const failing = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    const other = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    await failing.issue()
+    await other.issue()
+    const [failedMove] = (await workspaceMoves(failing.operationId)).values()
+    if (!failedMove) throw new Error('workspace move not scheduled')
+    await setStep(failedMove.id, 'dead_letter', 'Workspace move failed')
+
+    expect(await failing.setup()).toEqual({ status: 'failed', workspaceId: null })
+    expect(await other.setup()).toEqual({ status: 'pending', workspaceId: null })
   })
 })
 

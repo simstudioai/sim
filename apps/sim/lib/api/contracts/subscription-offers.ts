@@ -78,7 +78,6 @@ export const acceptSubscriptionOfferContract = defineRouteContract({
     schema: z.object({
       success: z.literal(true),
       organizationId: z.string().nullable(),
-      redirectPath: z.string().min(1),
     }),
   },
 })

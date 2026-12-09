@@ -10,7 +10,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { acceptInvitationContract } from '@/lib/api/contracts/invitations'
-import { client, useSession } from '@/lib/auth/client'
+import { useSession } from '@/lib/auth/client'
+import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure, InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -19,7 +20,6 @@ import { organizationKeys } from '@/hooks/queries/organization'
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { workspaceKeys } from '@/hooks/queries/workspace'
-import { clearUserData } from '@/stores'
 
 const logger = createLogger('InviteById')
 
@@ -456,21 +456,8 @@ export default function Invite({ registrationDisabled }: InviteProps) {
             actions={[
               {
                 label: 'Sign in with a different account',
-                onClick: async () => {
-                  const loginUrl = inviteAuthLink('/login', callbackUrl)
-                  let canNavigateInApp = false
-                  try {
-                    const [, inMemoryResetSucceeded] = await Promise.all([
-                      client.signOut(),
-                      clearUserData(),
-                    ])
-                    canNavigateInApp = inMemoryResetSucceeded
-                  } catch (error) {
-                    logger.error('Error signing out:', { error })
-                  }
-                  if (canNavigateInApp) router.push(loginUrl)
-                  else window.location.assign(loginUrl)
-                },
+                onClick: () =>
+                  signOutAndRedirect(router.push, inviteAuthLink('/login', callbackUrl)),
               },
               { label: 'Return to Home', onClick: returnHome },
             ]}

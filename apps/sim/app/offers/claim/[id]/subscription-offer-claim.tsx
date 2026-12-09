@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Checkbox, Label, OverflowText } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -11,7 +10,8 @@ import {
   SUBSCRIPTION_OFFER_PLAN_NAMES,
   type SubscriptionOfferDetails,
 } from '@/lib/api/contracts/subscription-offers'
-import { client, useSession } from '@/lib/auth/client'
+import { useSession } from '@/lib/auth/client'
+import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -21,9 +21,15 @@ import {
   useAcceptSubscriptionOffer,
   useSubscriptionOfferDetails,
 } from '@/hooks/queries/subscription-offers'
-import { clearUserData } from '@/stores'
 
-const logger = createLogger('SubscriptionOfferClaim')
+const SETUP_DESCRIPTIONS = {
+  pending: 'Your organization is created. The plan is usually ready within a few minutes.',
+  retrying: 'Setup is taking longer than usual and is retrying on its own.',
+  ready: null,
+} as const
+/** A claimed offer whose setup cannot be read. */
+const NO_SETUP_DESCRIPTION =
+  'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
 
 interface SubscriptionOfferClaimProps {
   registrationDisabled: boolean
@@ -189,10 +195,10 @@ export default function SubscriptionOfferClaim({
   const callbackUrl = `/offers/claim/${offerId}${token ? `?token=${encodeURIComponent(token)}` : ''}`
   const details = detailsQuery.data
   const selectedIds = selected ?? new Set((details?.workspaces ?? []).map((row) => row.id))
-  /** Until the claim's own read returns, a claim just made here is setting up. */
-  const setup =
-    details?.setup ??
-    (acceptOffer.isSuccess ? { status: 'pending' as const, workspaceId: null } : null)
+  const claimed = acceptOffer.isSuccess || details?.status === 'claimed'
+  // Until the claim's own read returns, a claim just made here is setting up.
+  const setupStatus = details?.setup?.status ?? (acceptOffer.isSuccess ? 'pending' : null)
+  const setupWorkspaceId = details?.setup?.workspaceId ?? null
   const openedSetupRef = useRef(false)
 
   const openClaimedWorkspace = async (workspaceId: string | null) => {
@@ -202,24 +208,32 @@ export default function SubscriptionOfferClaim({
     router.push(workspaceId ? `/workspace/${workspaceId}/home` : '/')
   }
 
-  /** Accepting here waits on this card until the plan and workspace moves finish, then opens. */
   useEffect(() => {
-    if (acceptOffer.isSuccess && setup?.status === 'ready') {
-      void openClaimedWorkspace(setup.workspaceId)
+    if (acceptOffer.isSuccess && setupStatus === 'ready') {
+      void openClaimedWorkspace(setupWorkspaceId)
     }
-  }, [acceptOffer.isSuccess, setup?.status, setup?.workspaceId])
+  }, [acceptOffer.isSuccess, setupStatus, setupWorkspaceId])
 
-  const switchAccount = async (path: '/login' | '/signup') => {
-    const url = authLink(path, callbackUrl)
-    let canNavigateInApp = false
-    try {
-      const [, inMemoryResetSucceeded] = await Promise.all([client.signOut(), clearUserData()])
-      canNavigateInApp = inMemoryResetSucceeded
-    } catch (error) {
-      logger.error('Error signing out:', { error })
-    }
-    if (canNavigateInApp) router.push(url)
-    else window.location.assign(url)
+  const switchAccount = (path: '/login' | '/signup') =>
+    signOutAndRedirect(router.push, authLink(path, callbackUrl))
+
+  // Applying an Enterprise plan signs its owner out, which a claim waiting on setup sees as a
+  // missing session or a refused setup read.
+  const claimSessionEnded =
+    (acceptOffer.isSuccess && !session?.user && !sessionPending) ||
+    (claimed && isSessionEndedError(detailsQuery.error))
+  if (claimSessionEnded) {
+    return (
+      <InviteLayout>
+        <InviteStatusCard
+          type='login'
+          title='Sign in again'
+          description='Applying your plan signed you out. Sign in with the same account to open your workspace.'
+          icon='userPlus'
+          actions={[{ label: 'Sign in', onClick: () => switchAccount('/login') }]}
+        />
+      </InviteLayout>
+    )
   }
 
   if (!session?.user && !sessionPending) {
@@ -262,14 +276,9 @@ export default function SubscriptionOfferClaim({
     )
   }
 
-  /** A claim waiting on setup whose session ended asks to sign in again, below. */
-  const claimSessionEnded =
-    (acceptOffer.isSuccess || details?.status === 'claimed') &&
-    isSessionEndedError(detailsQuery.error)
-  const queryErrorCode =
-    detailsQuery.error && !claimSessionEnded
-      ? (apiErrorField(detailsQuery.error, 'error') ?? 'server-error')
-      : null
+  const queryErrorCode = detailsQuery.error
+    ? (apiErrorField(detailsQuery.error, 'error') ?? 'server-error')
+    : null
   const acceptErrorCode = acceptOffer.error
     ? (apiErrorField(acceptOffer.error, 'error') ?? 'server-error')
     : null
@@ -282,7 +291,7 @@ export default function SubscriptionOfferClaim({
     (acceptErrorCode && acceptErrorMessage && TERMINAL_ACCEPT_ERRORS.has(acceptErrorCode)
       ? { code: acceptErrorCode, message: acceptErrorMessage }
       : null) ??
-    (!acceptOffer.isSuccess && queryErrorCode
+    (!acceptOffer.isSuccess && !details && queryErrorCode
       ? {
           code: queryErrorCode,
           message:
@@ -301,9 +310,7 @@ export default function SubscriptionOfferClaim({
           title={wrongAccount ? 'Wrong account' : 'Offer unavailable'}
           description={
             wrongAccount
-              ? registrationDisabled
-                ? 'This offer was sent to a different email address. Sign in with that email to claim it.'
-                : 'This offer was sent to a different email address. Create an account or sign in with that email to claim it.'
+              ? `This offer was sent to a different email address. ${registrationDisabled ? 'Sign in' : 'Create an account or sign in'} with that email to claim it.`
               : error.message
           }
           icon={wrongAccount ? 'userPlus' : 'error'}
@@ -340,65 +347,40 @@ export default function SubscriptionOfferClaim({
       </InviteLayout>
     )
   }
-  if (acceptOffer.isSuccess || details.status === 'claimed') {
+  if (claimed) {
     const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
-    if (claimSessionEnded) {
-      return (
-        <InviteLayout>
-          <InviteStatusCard
-            type='login'
-            title='Sign in again'
-            description={`Applying your ${planName} plan signed you out. Sign in with the same account to open your workspace.`}
-            icon='userPlus'
-            actions={[{ label: 'Sign in', onClick: () => void switchAccount('/login') }]}
-          />
-        </InviteLayout>
-      )
-    }
-    if (setup?.status === 'failed') {
+    if (setupStatus === 'failed') {
       return (
         <InviteLayout>
           <InviteStatusCard
             type='error'
             title={`${planName} setup failed`}
-            description={`Your organization is created, but setting up its plan failed. Contact ${SIM_SUPPORT_EMAIL} and we'll finish it. This page updates once it's done.`}
+            description={`Your organization is created. Contact ${SIM_SUPPORT_EMAIL} to finish setting up its plan. This page updates once it's done.`}
             icon='error'
             actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
           />
         </InviteLayout>
       )
     }
-    const ready = setup?.status === 'ready'
-    const settingUp = setup?.status === 'pending' || setup?.status === 'retrying'
+    const settingUp = setupStatus === 'pending' || setupStatus === 'retrying'
     return (
       <InviteLayout>
         <InviteStatusCard
           type='success'
-          title={ready ? `${planName} is ready` : `${planName} is being set up`}
-          description={
-            ready
-              ? 'Your organization and its workspaces are ready.'
-              : setup?.status === 'retrying'
-                ? 'Setup is taking longer than usual and is retrying on its own. Your workspace opens here once it finishes.'
-                : settingUp
-                  ? 'Your organization is created. Your workspace opens here once the plan is ready, usually within a few minutes.'
-                  : 'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
-          }
+          title={setupStatus === 'ready' ? `${planName} is ready` : `${planName} is being set up`}
+          description={setupStatus ? SETUP_DESCRIPTIONS[setupStatus] : NO_SETUP_DESCRIPTION}
           icon='success'
           actions={[
-            ...(setup?.workspaceId || settingUp
+            ...(setupWorkspaceId || settingUp
               ? [
                   {
                     label: 'Open workspace',
-                    onClick: () => {
-                      if (ready) void openClaimedWorkspace(setup.workspaceId)
-                    },
-                    disabled: settingUp,
+                    onClick: () => void openClaimedWorkspace(setupWorkspaceId),
                     loading: settingUp,
                   },
                 ]
               : []),
-            ...(setup?.status === 'pending'
+            ...(setupStatus === 'pending'
               ? []
               : [{ label: 'Go to Sim', onClick: () => router.push('/') }]),
           ]}

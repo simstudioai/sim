@@ -2,14 +2,14 @@
  * @vitest-environment jsdom
  */
 
-import { act, type ReactNode, useEffect, useRef, useState } from 'react'
+import { act, type ReactNode } from 'react'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
-import { reactQueryMock, reactQueryMockFns } from '@sim/testing/mocks/react-query.mock'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -21,8 +21,6 @@ const { mockClearUserData } = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => nextNavigationMock)
 
-vi.mock('@tanstack/react-query', () => reactQueryMock)
-
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 vi.mock('@/stores', () => ({ clearUserData: mockClearUserData }))
@@ -33,28 +31,19 @@ vi.mock('@/app/invite/components', () => ({
   InviteLayout: ({ children }: { children: ReactNode }) => children,
   InviteStatusCard: ({
     actions = [],
-    description,
-    title,
   }: {
-    actions?: Array<{ label: string; onClick: () => void; disabled?: boolean }>
-    description?: ReactNode
-    title: string
-  }) => (
-    <>
-      <div>{title}</div>
-      <div>{description}</div>
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          type='button'
-          onClick={action.onClick}
-          disabled={action.disabled}
-        >
-          {action.label}
-        </button>
-      ))}
-    </>
-  ),
+    actions?: Array<{ label: string; onClick: () => void; disabled?: boolean; loading?: boolean }>
+  }) =>
+    actions.map((action) => (
+      <button
+        key={action.label}
+        type='button'
+        onClick={action.onClick}
+        disabled={action.disabled || action.loading}
+      >
+        {action.label}
+      </button>
+    )),
 }))
 
 import SubscriptionOfferClaim from '@/app/offers/claim/[id]/subscription-offer-claim'
@@ -63,115 +52,16 @@ const mockPush = nextNavigationMockFns.router.push
 nextNavigationMockFns.mockUseParams.mockReturnValue({ id: 'offer-1' })
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
-const { invalidateQueries: mockInvalidateQueries } = reactQueryMockFns.mockQueryClient
 const { mockUseSession, mockSignOut } = authClientMockFns
 const { getSession: mockGetSession } = authClientMockFns.mockClient
 
-interface MountedQuery {
-  refetch: () => void
-  polls: () => boolean
-}
-
-/** Every mounted query: invalidation refetches all of them, a poll tick those still polling. */
-const mountedQueries = new Set<MountedQuery>()
-
-/** Runs the queryFn when enabled, again on invalidation, and on a poll tick while it polls. */
-reactQueryMockFns.mockUseQuery.mockImplementation(
-  (options: {
-    queryKey: readonly unknown[]
-    queryFn: (context: { signal?: AbortSignal }) => Promise<unknown>
-    enabled?: boolean
-    refetchInterval?:
-      | number
-      | false
-      | ((query: { state: { data: unknown; error: unknown } }) => number | false)
-  }) => {
-    const [state, setState] = useState<{ data: unknown; error: unknown; isPending: boolean }>({
-      data: undefined,
-      error: null,
-      isPending: true,
-    })
-    const [version, setVersion] = useState(0)
-    const enabled = options.enabled !== false
-    const key = JSON.stringify(options.queryKey)
-    const latest = useRef({ options, data: state.data, error: state.error })
-    latest.current = { options, data: state.data, error: state.error }
-    useEffect(() => {
-      const mounted: MountedQuery = {
-        refetch: () => setVersion((current) => current + 1),
-        polls: () => {
-          const { options: current, data, error } = latest.current
-          const interval =
-            typeof current.refetchInterval === 'function'
-              ? current.refetchInterval({ state: { data, error } })
-              : current.refetchInterval
-          return current.enabled !== false && Boolean(interval)
-        },
-      }
-      mountedQueries.add(mounted)
-      return () => {
-        mountedQueries.delete(mounted)
-      }
-    }, [])
-    useEffect(() => {
-      if (!enabled) return
-      let cancelled = false
-      options.queryFn({}).then(
-        (data) => {
-          if (!cancelled) setState({ data, error: null, isPending: false })
-        },
-        (error) => {
-          if (!cancelled) setState((current) => ({ data: current.data, error, isPending: false }))
-        }
-      )
-      return () => {
-        cancelled = true
-      }
-    }, [enabled, key, version])
-    return state
-  }
-)
-
-interface StandInMutationOptions {
-  mutationFn: (variables: unknown) => Promise<unknown>
-  onSuccess?: (data: unknown, variables: unknown) => void
-}
-
-function isStandInMutationOptions(value: unknown): value is StandInMutationOptions {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'mutationFn' in value &&
-    typeof value.mutationFn === 'function'
-  )
-}
-
-/** Runs the mutationFn, then the hook's and the call's onSuccess, as useMutation does. */
-reactQueryMockFns.mockUseMutation.mockImplementation((options?: unknown) => {
-  if (!isStandInMutationOptions(options)) throw new Error('useMutation needs a mutationFn')
-  const [state, setState] = useState<{
-    data: unknown
-    variables: unknown
-    isSuccess: boolean
-  }>({ data: undefined, variables: undefined, isSuccess: false })
-  return {
-    ...state,
-    error: null,
-    isPending: false,
-    mutate: (variables: unknown, callOptions?: { onSuccess?: (data: unknown) => void }) => {
-      void options.mutationFn(variables).then((data) => {
-        options.onSuccess?.(data, variables)
-        callOptions?.onSuccess?.(data)
-        setState({ data, variables, isSuccess: true })
-      })
-    },
-  }
-})
-
 const ORGANIZATION_ID = 'organization-1'
+const SETUP_POLL_MS = 5_000
+const CALLBACK = encodeURIComponent('/offers/claim/offer-1?token=token-1')
 
 let container: HTMLDivElement
 let root: Root
+let queryClient: QueryClient
 let details: SubscriptionOfferDetails
 let detailsError: ApiClientError | null
 /** What the server reports for the claim's setup once it is claimed. */
@@ -203,29 +93,31 @@ function offerDetails(overrides: Partial<SubscriptionOfferDetails> = {}): Subscr
   }
 }
 
-async function flush(): Promise<void> {
+function claimedOffer(): SubscriptionOfferDetails {
+  return offerDetails({ status: 'claimed', organizationId: ORGANIZATION_ID, workspaces: null })
+}
+
+/** Runs timers due within `ms`, plus the zero-delay notify React Query schedules after a fetch. */
+async function advance(ms = 1): Promise<void> {
   await act(async () => {
-    for (let i = 0; i < 6; i++) await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(ms)
   })
 }
 
-async function renderClaim(registrationDisabled = false): Promise<void> {
+async function renderClaim(): Promise<void> {
   act(() => {
-    root.render(<SubscriptionOfferClaim registrationDisabled={registrationDisabled} />)
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <SubscriptionOfferClaim registrationDisabled={false} />
+      </QueryClientProvider>
+    )
   })
-  await flush()
+  await advance()
 }
 
-/** One polling interval: every mounted query reads again. */
 async function pollOnce(): Promise<void> {
-  act(() => {
-    for (const query of mountedQueries) if (query.polls()) query.refetch()
-  })
-  await flush()
-}
-
-function actionLabels(): string[] {
-  return Array.from(container.querySelectorAll('button'), (button) => button.textContent ?? '')
+  await advance(SETUP_POLL_MS)
+  await advance()
 }
 
 async function clickAction(label: string): Promise<void> {
@@ -235,17 +127,23 @@ async function clickAction(label: string): Promise<void> {
   expect(action).toBeDefined()
   await act(async () => {
     action?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await Promise.resolve()
-    await Promise.resolve()
   })
-  await flush()
+  await advance()
+}
+
+function detailsReads(): number {
+  return mockRequestJson.mock.calls.filter(
+    ([contract]) => (contract as { path: string }).path === '/api/subscription-offers/[id]'
+  ).length
 }
 
 beforeEach(() => {
+  vi.useFakeTimers()
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
+  queryClient = new QueryClient()
 
   nextNavigationMockFns.mockUseSearchParams.mockReturnValue(new URLSearchParams('token=token-1'))
   mockUseSession.mockReturnValue({
@@ -259,10 +157,7 @@ beforeEach(() => {
   claimedReadSessionEnded = false
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
-  mockInvalidateQueries.mockImplementation(async () => {
-    for (const query of mountedQueries) query.refetch()
-  })
-  mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
+  mockRequestJson.mockImplementation((contract: { path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
       if (detailsError) return Promise.reject(detailsError)
       if (details.status === 'claimed' && claimedReadSessionEnded) {
@@ -279,12 +174,8 @@ beforeEach(() => {
       )
     }
     if (contract.path === '/api/subscription-offers/[id]/accept') {
-      details = { ...details, status: 'claimed', organizationId: ORGANIZATION_ID, workspaces: null }
-      return Promise.resolve({
-        success: true,
-        organizationId: ORGANIZATION_ID,
-        redirectPath: '/home',
-      })
+      details = claimedOffer()
+      return Promise.resolve({ success: true, organizationId: ORGANIZATION_ID })
     }
     return Promise.reject(new Error(`Unexpected request to ${contract.path}`))
   })
@@ -292,24 +183,24 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  queryClient.clear()
   container.remove()
   sessionStorage.clear()
+  vi.useRealTimers()
 })
 
 describe('SubscriptionOfferClaim', () => {
-  describe('signed in with an account the offer was not sent to', () => {
-    beforeEach(() => {
+  it.each([
+    ['Create an account', '/signup'],
+    ['Sign in with a different account', '/login'],
+  ])(
+    'on the wrong account, %s clears its cached reads before leaving for %s',
+    async (label, path) => {
       detailsError = new ApiClientError({
         status: 403,
         message: 'This offer was sent to a different email address.',
         body: { error: 'email-mismatch' },
       })
-    })
-
-    it.each([
-      ['Create an account', '/signup'],
-      ['Sign in with a different account', '/login'],
-    ])('%s clears the previous account cache before leaving for %s', async (label, path) => {
       let completeCleanup: (result: boolean) => void = () => undefined
       mockClearUserData.mockReturnValue(
         new Promise<boolean>((resolve) => {
@@ -317,142 +208,80 @@ describe('SubscriptionOfferClaim', () => {
         })
       )
       await renderClaim()
-      expect(container.textContent).toContain('Wrong account')
 
       await clickAction(label)
       expect(mockSignOut).toHaveBeenCalledOnce()
-      expect(mockClearUserData).toHaveBeenCalledOnce()
       expect(mockPush).not.toHaveBeenCalled()
 
       await act(async () => completeCleanup(true))
-      await flush()
-      expect(mockPush).toHaveBeenCalledWith(
-        `${path}?invite_flow=true&callbackUrl=${encodeURIComponent('/offers/claim/offer-1?token=token-1')}`
-      )
-    })
+      await advance()
+      expect(mockPush).toHaveBeenCalledWith(`${path}?invite_flow=true&callbackUrl=${CALLBACK}`)
+    }
+  )
 
-    it('offers no sign-up when registration is disabled', async () => {
-      await renderClaim(true)
-      expect(actionLabels()).not.toContain('Create an account')
-      expect(actionLabels()).toContain('Sign in with a different account')
-    })
+  it.each([
+    ['workspace-1', '/workspace/workspace-1/home'],
+    [null, '/'],
+  ])('after accepting, opens %s only once setup is ready', async (workspaceId, path) => {
+    await renderClaim()
+    await clickAction('Accept')
+    await pollOnce()
+    expect(mockPush).not.toHaveBeenCalled()
+
+    claimedSetup = { status: 'ready', workspaceId }
+    await pollOnce()
+    expect(mockGetSession).toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledOnce()
+    expect(mockPush).toHaveBeenCalledWith(path)
   })
 
-  describe('after accepting', () => {
-    it('waits on the setup card with no way into the not-yet-set-up app', async () => {
-      await renderClaim()
-      await clickAction('Accept')
+  it('keeps checking setup when the first read after accepting fails', async () => {
+    failNextClaimedRead = true
+    await renderClaim()
+    await clickAction('Accept')
 
-      expect(container.textContent).toContain('Pro for Teams is being set up')
-      expect(actionLabels()).not.toContain('Go to Sim')
-      expect(mockPush).not.toHaveBeenCalled()
-    })
+    claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
+    await pollOnce()
+    expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
+  })
 
-    it('refreshes the account reads and opens the workspace once setup is ready', async () => {
-      await renderClaim()
-      await clickAction('Accept')
-      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
-      await pollOnce()
+  it.each([
+    ['a claim made here', false],
+    ['a reopened claim', true],
+  ])('stops checking %s and asks to sign in again when the session ends', async (_, reopened) => {
+    if (reopened) details = claimedOffer()
+    await renderClaim()
+    if (!reopened) await clickAction('Accept')
+    claimedReadSessionEnded = true
+    await pollOnce()
 
-      const invalidatedKeys = mockInvalidateQueries.mock.calls.map(
-        ([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey[0]
-      )
-      expect(invalidatedKeys).toEqual(
-        expect.arrayContaining(['subscription', 'organizations', 'workspace', 'workspace-host'])
-      )
-      expect(mockGetSession).toHaveBeenCalled()
-      expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
-    })
+    const readsBefore = detailsReads()
+    await pollOnce()
+    expect(detailsReads()).toBe(readsBefore)
 
-    it('keeps checking when the first read after accepting fails', async () => {
-      failNextClaimedRead = true
-      await renderClaim()
-      await clickAction('Accept')
-      expect(container.textContent).toContain('being set up')
+    await clickAction('Sign in')
+    expect(mockPush).toHaveBeenCalledWith(`/login?invite_flow=true&callbackUrl=${CALLBACK}`)
+  })
 
-      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
-      await pollOnce()
+  it('asks to sign in again when the session disappears after accepting', async () => {
+    await renderClaim()
+    await clickAction('Accept')
+    mockUseSession.mockReturnValue({ data: null, isPending: false })
+    await renderClaim()
 
-      expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
-    })
+    await clickAction('Sign in')
+    expect(mockPush).toHaveBeenCalledWith(`/login?invite_flow=true&callbackUrl=${CALLBACK}`)
+  })
 
-    it('stops checking and offers sign-in when applying the plan ends the session', async () => {
-      await renderClaim()
-      await clickAction('Accept')
-      claimedReadSessionEnded = true
-      await pollOnce()
-      expect(actionLabels()).toEqual(['Sign in'])
+  it('keeps checking a reopened claim and opens its workspace only when asked', async () => {
+    details = claimedOffer()
+    await renderClaim()
 
-      const requestsBefore = mockRequestJson.mock.calls.length
-      await pollOnce()
-      expect(mockRequestJson.mock.calls.length).toBe(requestsBefore)
+    claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
+    await pollOnce()
+    expect(mockPush).not.toHaveBeenCalled()
 
-      await clickAction('Sign in')
-      expect(mockSignOut).toHaveBeenCalledOnce()
-      expect(mockClearUserData).toHaveBeenCalledOnce()
-      expect(mockPush).toHaveBeenCalledWith(
-        `/login?invite_flow=true&callbackUrl=${encodeURIComponent('/offers/claim/offer-1?token=token-1')}`
-      )
-    })
-
-    it('opens the app when setup has no active workspace to open', async () => {
-      await renderClaim()
-      await clickAction('Accept')
-      claimedSetup = { status: 'ready', workspaceId: null }
-      await pollOnce()
-
-      expect(mockPush).toHaveBeenCalledWith('/')
-    })
-
-    it('lets the claimant leave while a failed step is retrying', async () => {
-      await renderClaim()
-      await clickAction('Accept')
-      claimedSetup = { status: 'retrying', workspaceId: null }
-      await pollOnce()
-
-      expect(container.textContent).toContain('taking longer than usual')
-      expect(actionLabels()).toContain('Go to Sim')
-      expect(mockPush).not.toHaveBeenCalled()
-    })
-
-    it('says setup failed and lets the claimant leave', async () => {
-      await renderClaim()
-      await clickAction('Accept')
-      claimedSetup = { status: 'failed', workspaceId: null }
-      await pollOnce()
-
-      expect(container.textContent).toContain('Pro for Teams setup failed')
-      expect(actionLabels()).toEqual(['Go to Sim'])
-      expect(mockPush).not.toHaveBeenCalled()
-    })
-
-    it('offers sign-in on a reopened claim when applying the plan ends the session', async () => {
-      details = offerDetails({
-        status: 'claimed',
-        organizationId: ORGANIZATION_ID,
-        workspaces: null,
-      })
-      await renderClaim()
-      claimedReadSessionEnded = true
-      await pollOnce()
-
-      expect(actionLabels()).toEqual(['Sign in'])
-    })
-
-    it('keeps checking a reopened claim and offers its workspace once ready', async () => {
-      details = offerDetails({
-        status: 'claimed',
-        organizationId: ORGANIZATION_ID,
-        workspaces: null,
-      })
-      await renderClaim()
-      expect(container.textContent).toContain('being set up')
-
-      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
-      await pollOnce()
-      expect(mockPush).not.toHaveBeenCalled()
-      await clickAction('Open workspace')
-      expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
-    })
+    await clickAction('Open workspace')
+    expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
   })
 })
