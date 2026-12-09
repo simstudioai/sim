@@ -1776,6 +1776,54 @@ describe('the paid phase starting', () => {
     expect(invoices).toHaveLength(0)
   })
 
+  it('closes only the latest renewed period after an end date that never reached Stripe', async () => {
+    const team = await activeSponsoredTeam(3, 60)
+    await grantDashboardOrganizationBalance(team.organizationId, 1000, 'prize', generateId(), admin)
+    // January closed; an admin moved the end to mid-January, the sync never landed, and Stripe
+    // renewed into February and then March.
+    const january = fromNow(-90 * DAY_MS)
+    const february = fromNow(-60 * DAY_MS)
+    const march = fromNow(-30 * DAY_MS)
+    await db
+      .update(subscriptionSponsorship)
+      .set({ endsAt: fromNow(-75 * DAY_MS) })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
+    await db
+      .update(subscription)
+      .set({ periodStart: march, lastClosedPeriodStart: january })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    const usage = (cost: number, start: Date, end: Date) => ({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model' as const,
+      source: 'workflow' as const,
+      description: 'usage while Stripe still billed on the coupon',
+      cost: String(cost),
+      billingEntityType: 'organization' as const,
+      billingEntityId: team.organizationId,
+      billingPeriodStart: start,
+      billingPeriodEnd: end,
+      createdAt: new Date(start.getTime() + DAY_MS),
+    })
+    // January sat almost idle; February went 50 past its allowance.
+    await db
+      .insert(usageLog)
+      .values([usage(1, january, february), usage(2 * allowance + 50, february, march)])
+
+    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    // February alone pays from credit: $110 past its own month's included usage. Summed with
+    // January, January's idle allowance offset all but $50 of it.
+    expect(Number(org?.creditBalance)).toBeCloseTo(890, 6)
+  })
+
   it('closes the first paid period as paid when an extension never reached Stripe', async () => {
     const team = await activeSponsoredTeam(3)
     await continueOnCard(team.ownerId, team.organizationId)

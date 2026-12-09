@@ -16,17 +16,6 @@ export interface LiveSponsorship {
 }
 
 /**
- * Where the sponsored phase ended, or is to end: once the paid phase started, when Stripe started
- * it (`continuedAt`), which a change of end date that never reached Stripe leaves apart from the
- * recorded end; before that, the recorded end.
- */
-export function sponsoredPhaseEnd(
-  sponsorship: Pick<SubscriptionSponsorship, 'continuedAt' | 'endsAt'>
-): Date {
-  return sponsorship.continuedAt ?? sponsorship.endsAt
-}
-
-/**
  * Whether a Team's billing period ending at `periodEnd` was sponsored, so its usage past the
  * allowance is paid from prepaid credit, never invoiced. Follows Stripe's actual boundary: until
  * the paid phase starts every period is sponsored, since Stripe still bills on the coupon whatever

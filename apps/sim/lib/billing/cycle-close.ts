@@ -27,7 +27,6 @@ import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refre
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
 import {
   type SubscriptionSponsorship,
-  sponsoredPhaseEnd,
   sponsoredTeamPeriod,
 } from '@/lib/billing/sponsorships/records'
 import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
@@ -416,17 +415,20 @@ function closedLedgerRange(
 }
 
 /**
- * Where a sponsored Team's last period, from `from` to `periodEnd`, was cut short: the sponsored
- * phase's end ({@link sponsoredPhaseEnd}) when it falls inside the period or ends it, whether the
- * paid phase was accepted as a continuation, ran after an end request, or the subscription simply
- * ended. Null for a period that ends before the sponsored phase does, and for the paid period,
- * which starts at that end.
+ * Where a sponsored Team's last period, from `from` to `periodEnd`, was cut short, when this
+ * close ends exactly there: the paid phase's recorded start (`continuedAt`), or, for a
+ * sponsorship an admin ended whose paid phase Stripe started anyway, its end date. Stripe stamps
+ * that period's rows with the end it was expected to run to, so they are matched by stamped
+ * start. Any other close, including one after an end date that never reached Stripe while Stripe
+ * kept renewing, closes its own period by its own stamps. Null otherwise.
  */
 function cutShortSponsorshipEnd(sub: SubscriptionRow, from: Date, periodEnd: Date): Date | null {
   const { sponsorship } = sub
-  if (!sponsorship || sponsorship.kind !== 'team') return null
-  const end = sponsoredPhaseEnd(sponsorship)
-  return end.getTime() > from.getTime() && end.getTime() <= periodEnd.getTime() ? end : null
+  const end =
+    sponsorship?.kind !== 'team'
+      ? null
+      : (sponsorship.continuedAt ?? (sponsorship.endRequestedAt ? sponsorship.endsAt : null))
+  return end && end.getTime() > from.getTime() && end.getTime() === periodEnd.getTime() ? end : null
 }
 
 /**
