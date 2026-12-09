@@ -18,7 +18,7 @@ import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/repo
 import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isPaid } from '@/lib/billing/plan-helpers'
-import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {
   type EnterpriseSelfServeTerms,
   getEffectiveSeats,
@@ -52,7 +52,7 @@ export interface OrganizationBillingSummaryResult {
   blockedByOrgOwner: boolean
   upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
-  /** Whether the organization's current or latest subscription is a sponsorship. */
+  /** Whether a live sponsorship governs the organization now; false once it ended or continued. */
   sponsored: boolean
   /** The contract terms when the organization's Enterprise contract is self-serve, else null. */
   enterpriseSelfServe:
@@ -210,7 +210,12 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       : billingPolicy(entitledSubscription, entitledSubscription.sponsorship).enterprise ===
           'contract'
         ? (configuredLimit ?? 0)
-        : getOrgIncludedUsageDollars(entitledSubscription)
+        : getOrgIncludedUsageDollars({
+            ...entitledSubscription,
+            seats:
+              sponsoredSeatCount(entitledSubscription, entitledSubscription.sponsorship) ??
+              entitledSubscription.seats,
+          })
     const totalUsageLimit =
       configuredLimit === null
         ? minimumBillingAmount
