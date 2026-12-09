@@ -395,6 +395,7 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 }))
 
 import { createDeferred } from '@sim/testing/helpers/deferred'
+import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
@@ -1478,7 +1479,8 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ context: 'organization', organizationId: team.organizationId }),
-      })
+      }),
+      createRouteContext({})
     )
     expect(response.status).toBe(403)
   })
