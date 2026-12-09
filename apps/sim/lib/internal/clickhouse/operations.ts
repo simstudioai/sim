@@ -7,7 +7,6 @@ import type {
   ClickhouseDropDatabaseInput,
   ClickhouseDropPartitionInput,
   ClickhouseDropTableInput,
-  ClickhouseExecuteInput,
   ClickhouseInsertInput,
   ClickhouseInsertRowsInput,
   ClickhouseIntrospectInput,
@@ -77,7 +76,7 @@ export async function executeClickHouseQuery(
 }
 
 export async function executeClickHouseStatement(
-  input: ClickhouseExecuteInput,
+  input: ClickhouseQueryInput,
   signal?: AbortSignal
 ): Promise<RowsResponse> {
   const result = await executeQuery(input, input.query, {}, signal)

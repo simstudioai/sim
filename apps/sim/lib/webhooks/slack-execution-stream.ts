@@ -24,7 +24,10 @@ import {
   type SlackStreamSessionTarget,
   unregisterSlackStreamSession,
 } from '@/lib/webhooks/slack-stream-sessions'
-import { formatOutputSelector, scopeOutputBlockId } from '@/lib/workflows/streaming/output-selector'
+import {
+  formatInternalOutputSelector,
+  scopeOutputBlockId,
+} from '@/lib/workflows/streaming/output-selector'
 import { isMcpTool } from '@/executor/constants'
 import type { BlockCompletionCallbackData, ExecutionCallbacks } from '@/executor/execution/types'
 import type { ExecutionResult, StreamingExecution } from '@/executor/types'
@@ -595,10 +598,10 @@ export class SlackExecutionStreamController {
     this.target = target
     this.selectedOutputs = [
       ...options.config.outputConfigs.map((output) =>
-        formatOutputSelector(output.blockId, output.path, output.workflowId)
+        formatInternalOutputSelector(output.blockId, output.path, output.workflowId)
       ),
       ...options.config.timelineSources.map((source) =>
-        formatOutputSelector(source.blockId, SLACK_TIMELINE_SOURCE_PATH, source.workflowId)
+        formatInternalOutputSelector(source.blockId, SLACK_TIMELINE_SOURCE_PATH, source.workflowId)
       ),
     ]
     this.callbacks = {

@@ -924,8 +924,6 @@ export const GrainBlockMeta = {
   ],
 } as const satisfies BlockMeta
 
-export const GrainV2BlockMeta = GrainBlockMeta
-
 export const GrainV3Block: BlockConfig = {
   ...GrainV2Block,
   type: 'grain_v3',

@@ -1,8 +1,8 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { GoogleDocsReadResponse, GoogleDocsToolParams } from '@/tools/google_docs/types'
 import {
   extractTextFromDocument,
   flattenDocumentTabs,
-  parseOptionalBoolean,
   resolveDocumentId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -59,7 +59,7 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
     url: (params) => {
       const documentId = resolveDocumentId(params)
       const url = new URL(`https://docs.googleapis.com/v1/documents/${documentId}`)
-      if (parseOptionalBoolean(params.includeTabsContent)) {
+      if (toBooleanFromInput(params.includeTabsContent)) {
         url.searchParams.set('includeTabsContent', 'true')
       }
       const mode = params.suggestionsViewMode?.trim().toUpperCase()

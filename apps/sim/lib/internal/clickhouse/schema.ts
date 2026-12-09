@@ -25,7 +25,6 @@ const tableInputSchema = clickhouseConnectionInputSchema.extend({
 export const clickhouseQueryInputSchema = clickhouseConnectionInputSchema.extend({
   query: z.string().min(1, 'Query is required'),
 })
-export const clickhouseExecuteInputSchema = clickhouseQueryInputSchema
 export const clickhouseInsertInputSchema = clickhouseConnectionInputSchema.extend({
   table: z.string().min(1, 'Table name is required'),
   data: nonEmptyRecordSchema('Data object cannot be empty'),
@@ -96,7 +95,6 @@ export const clickhouseInsertRowsInputSchema = tableInputSchema.extend({
 })
 
 export type ClickhouseQueryInput = z.output<typeof clickhouseQueryInputSchema>
-export type ClickhouseExecuteInput = z.output<typeof clickhouseExecuteInputSchema>
 export type ClickhouseInsertInput = z.output<typeof clickhouseInsertInputSchema>
 export type ClickhouseUpdateInput = z.output<typeof clickhouseUpdateInputSchema>
 export type ClickhouseDeleteInput = z.output<typeof clickhouseDeleteInputSchema>

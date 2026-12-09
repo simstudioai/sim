@@ -10,6 +10,7 @@ import {
   SelectorOptionsUnavailableError,
 } from '@/lib/selectors/server/errors'
 import { fetchProviderJson } from '@/lib/selectors/server/providers/http'
+import { graphPageUrl } from '@/lib/selectors/server/providers/microsoft'
 import {
   detailSelectorResult,
   type ExecuteServerSelectorArgs,
@@ -18,7 +19,7 @@ import {
   type ServerSelectorAttachmentMap,
 } from '@/lib/selectors/server/types'
 import type { SafeSelectorOption } from '@/lib/selectors/types'
-import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
+import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 
 type SharePointSelectorKey = Extract<ServerSelectorKey, 'sharepoint.lists' | 'sharepoint.sites'>
 
@@ -47,20 +48,6 @@ async function graphToken(args: ExecuteServerSelectorArgs): Promise<string> {
 interface GraphPage<T> {
   items: T[]
   nextCursor?: string
-}
-
-function graphPageUrl(cursor: string | undefined, initialUrl: string): string {
-  if (!cursor) return initialUrl
-  let cursorUrl: string
-  try {
-    cursorUrl = assertGraphNextPageUrl(cursor)
-  } catch {
-    throw new SelectorContextUnavailableError()
-  }
-  if (new URL(cursorUrl).pathname !== new URL(initialUrl).pathname) {
-    throw new SelectorContextUnavailableError()
-  }
-  return cursorUrl
 }
 
 async function fetchGraphPage<T>(

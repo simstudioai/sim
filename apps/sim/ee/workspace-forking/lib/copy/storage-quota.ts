@@ -1,5 +1,4 @@
 import { document, knowledgeBase, workspaceFiles } from '@sim/db/schema'
-import { isRecordLike } from '@sim/utils/object'
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
@@ -8,6 +7,7 @@ import {
   resolveStorageBillingContext,
   type StorageBillingContext,
 } from '@/lib/billing/storage'
+import { readCustomStorageLimitGB } from '@/lib/billing/storage/context'
 import type { DbOrTx } from '@/lib/db/types'
 import type { WorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import { ForkError } from '@/ee/workspace-forking/lib/lineage/authz'
@@ -98,13 +98,6 @@ type ForkStorageHeadroomParams =
       creationPolicy: ForkCreationPayerPolicy
       bytes: number
     }
-
-/** Read the organization-only custom storage limit from subscription metadata. */
-function readCustomStorageLimitGB(metadata: unknown): number | null {
-  if (!isRecordLike(metadata)) return null
-  const value = metadata.customStorageLimitGB
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
-}
 
 /**
  * Resolve the payer selected by a not-yet-created workspace's trusted creation policy.

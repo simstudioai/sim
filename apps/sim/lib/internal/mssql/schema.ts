@@ -62,7 +62,6 @@ export const mssqlConnectionInputSchema = z.object({
 export const mssqlQueryInputSchema = mssqlConnectionInputSchema.extend({
   query: z.string().min(1, 'Query is required'),
 })
-export const mssqlExecuteInputSchema = mssqlQueryInputSchema
 export const mssqlInsertInputSchema = mssqlConnectionInputSchema.extend({
   table: z.string().min(1, 'Table name is required'),
   data: insertDataSchema,
@@ -81,7 +80,6 @@ export const mssqlIntrospectInputSchema = mssqlConnectionInputSchema.extend({
 })
 
 export type MssqlQueryInput = z.output<typeof mssqlQueryInputSchema>
-export type MssqlExecuteInput = z.output<typeof mssqlExecuteInputSchema>
 export type MssqlInsertInput = z.output<typeof mssqlInsertInputSchema>
 export type MssqlUpdateInput = z.output<typeof mssqlUpdateInputSchema>
 export type MssqlDeleteInput = z.output<typeof mssqlDeleteInputSchema>
