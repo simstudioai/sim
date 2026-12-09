@@ -537,7 +537,12 @@ export const LABEL_OUTPUT_PROPERTIES = {
   node_id: { type: 'string', description: 'GraphQL node ID' },
   url: { type: 'string', description: 'API URL' },
   name: { type: 'string', description: 'Label name' },
-  description: { type: 'string', description: 'Label description', optional: true },
+  description: {
+    type: 'string',
+    description: 'Label description',
+    optional: true,
+    nullable: true,
+  },
   color: { type: 'string', description: 'Hex color code (without #)' },
   default: { type: 'boolean', description: 'Whether this is a default label' },
 } as const satisfies Record<string, OutputProperty>
@@ -844,6 +849,133 @@ export const PR_SUMMARY_OUTPUT_PROPERTIES = {
   merged_at: { type: 'string', description: 'Merge timestamp', optional: true },
 } as const satisfies Record<string, OutputProperty>
 
+/**
+ * Output definition for label objects on an issue
+ * @see https://docs.github.com/en/rest/issues/sub-issues
+ */
+const ISSUE_LABEL_OUTPUT_PROPERTIES = {
+  name: { type: 'string', description: 'Label name' },
+  color: { type: 'string', description: 'Hex color code (without #)', nullable: true },
+  description: { type: 'string', description: 'Label description', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for the issue returned by the sub-issue and assignee tools
+ * @see https://docs.github.com/en/rest/issues/sub-issues
+ */
+export const ISSUE_SUMMARY_OUTPUT_PROPERTIES = {
+  id: { type: 'number', description: 'Issue ID (not the issue number)' },
+  number: { type: 'number', description: 'Issue number' },
+  title: { type: 'string', description: 'Issue title' },
+  state: { type: 'string', description: 'Issue state (open/closed)' },
+  state_reason: {
+    type: 'string',
+    description: 'State reason (completed, reopened, not_planned, duplicate)',
+    nullable: true,
+  },
+  html_url: { type: 'string', description: 'GitHub web URL' },
+  repository_url: { type: 'string', description: 'API URL of the repository the issue is in' },
+  body: { type: 'string', description: 'Issue body', nullable: true },
+  user: {
+    type: 'object',
+    description: 'Issue author',
+    nullable: true,
+    properties: USER_OUTPUT_PROPERTIES,
+  },
+  labels: {
+    type: 'array',
+    description: 'Labels on the issue',
+    items: { type: 'object', properties: ISSUE_LABEL_OUTPUT_PROPERTIES },
+  },
+  assignees: {
+    type: 'array',
+    description: 'Users assigned to the issue',
+    items: { type: 'object', properties: USER_OUTPUT_PROPERTIES },
+  },
+  created_at: { type: 'string', description: 'Creation timestamp' },
+  updated_at: { type: 'string', description: 'Last update timestamp' },
+  closed_at: { type: 'string', description: 'Close timestamp', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for commit status objects
+ * @see https://docs.github.com/en/rest/commits/statuses
+ */
+export const COMMIT_STATUS_OUTPUT_PROPERTIES = {
+  id: { type: 'number', description: 'Status ID' },
+  state: { type: 'string', description: 'Status state (error, failure, pending, success)' },
+  context: { type: 'string', description: 'Label of the system that set the status' },
+  description: { type: 'string', description: 'Short description', nullable: true },
+  target_url: { type: 'string', description: 'URL linked from the status', nullable: true },
+  created_at: { type: 'string', description: 'Creation timestamp' },
+  updated_at: { type: 'string', description: 'Last update timestamp' },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for repositories in the organization and user lists
+ * @see https://docs.github.com/en/rest/repos/repos
+ */
+export const REPOSITORY_SUMMARY_OUTPUT_PROPERTIES = {
+  id: { type: 'number', description: 'Repository ID' },
+  name: { type: 'string', description: 'Repository name' },
+  full_name: { type: 'string', description: 'Full name (owner/repo)' },
+  owner: {
+    type: 'object',
+    description: 'Repository owner',
+    nullable: true,
+    properties: USER_OUTPUT_PROPERTIES,
+  },
+  private: { type: 'boolean', description: 'Whether the repository is private' },
+  html_url: { type: 'string', description: 'GitHub web URL' },
+  description: { type: 'string', description: 'Repository description', nullable: true },
+  fork: { type: 'boolean', description: 'Whether the repository is a fork' },
+  archived: { type: 'boolean', description: 'Whether the repository is archived', nullable: true },
+  visibility: { type: 'string', description: 'Repository visibility', nullable: true },
+  default_branch: { type: 'string', description: 'Default branch name', nullable: true },
+  language: { type: 'string', description: 'Primary language', nullable: true },
+  topics: {
+    type: 'array',
+    description: 'Repository topics',
+    items: { type: 'string', description: 'Topic' },
+  },
+  stargazers_count: { type: 'number', description: 'Number of stars', nullable: true },
+  forks_count: { type: 'number', description: 'Number of forks', nullable: true },
+  open_issues_count: {
+    type: 'number',
+    description: 'Number of open issues and pull requests',
+    nullable: true,
+  },
+  created_at: { type: 'string', description: 'Creation timestamp', nullable: true },
+  updated_at: { type: 'string', description: 'Last update timestamp', nullable: true },
+  pushed_at: { type: 'string', description: 'Last push timestamp', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * Output definition for user profiles
+ * @see https://docs.github.com/en/rest/users/users
+ */
+export const USER_PROFILE_OUTPUT_PROPERTIES = {
+  login: { type: 'string', description: 'GitHub username' },
+  id: { type: 'number', description: 'User ID' },
+  node_id: { type: 'string', description: 'GraphQL node ID' },
+  avatar_url: { type: 'string', description: 'Avatar image URL' },
+  html_url: { type: 'string', description: 'Profile URL' },
+  type: { type: 'string', description: 'Account type (User or Organization)' },
+  name: { type: 'string', description: 'Display name', nullable: true },
+  company: { type: 'string', description: 'Company', nullable: true },
+  blog: { type: 'string', description: 'Website URL', nullable: true },
+  location: { type: 'string', description: 'Location', nullable: true },
+  email: { type: 'string', description: 'Publicly visible email address', nullable: true },
+  bio: { type: 'string', description: 'Profile bio', nullable: true },
+  twitter_username: { type: 'string', description: 'X (Twitter) username', nullable: true },
+  public_repos: { type: 'number', description: 'Number of public repositories' },
+  public_gists: { type: 'number', description: 'Number of public gists' },
+  followers: { type: 'number', description: 'Number of followers' },
+  following: { type: 'number', description: 'Number of accounts followed' },
+  created_at: { type: 'string', description: 'Account creation timestamp' },
+  updated_at: { type: 'string', description: 'Last profile update timestamp' },
+} as const satisfies Record<string, OutputProperty>
+
 export interface BaseGitHubParams {
   owner: string
   repo: string
@@ -894,6 +1026,11 @@ export interface MergePRParams extends BaseGitHubParams {
   commit_title?: string
   commit_message?: string
   merge_method?: 'merge' | 'squash' | 'rebase'
+}
+
+/** Parameters accepted only by the V2 merge tool. */
+export interface MergePRV2Params extends MergePRParams {
+  expected_head_sha?: string
 }
 
 export interface ListPRsParams extends BaseGitHubParams {
@@ -1531,6 +1668,12 @@ export interface ListWorkflowRunsParams extends BaseGitHubParams {
   page?: number
 }
 
+/** Parameters accepted only by the V2 workflow run list. */
+export interface ListWorkflowRunsV2Params extends ListWorkflowRunsParams {
+  created?: string
+  head_sha?: string
+}
+
 export interface GetWorkflowRunParams extends BaseGitHubParams {
   run_id: number
 }
@@ -1701,6 +1844,12 @@ export interface CreateReleaseParams extends BaseGitHubParams {
   prerelease?: boolean
 }
 
+/** Parameters accepted only by the V2 release creator. */
+export interface CreateReleaseV2Params extends CreateReleaseParams {
+  generate_release_notes?: boolean
+  make_latest?: 'true' | 'false' | 'legacy'
+}
+
 export interface UpdateReleaseParams extends BaseGitHubParams {
   release_id: number
   tag_name?: string
@@ -1781,6 +1930,12 @@ export interface UpdateIssueParams extends BaseGitHubParams {
   assignees?: string[]
 }
 
+/** Parameters accepted only by the V2 issue updater. */
+export interface UpdateIssueV2Params extends UpdateIssueParams {
+  state_reason?: 'completed' | 'not_planned' | 'duplicate' | 'reopened'
+  milestone?: number
+}
+
 export interface ListIssuesParams extends BaseGitHubParams {
   state?: 'open' | 'closed' | 'all'
   assignee?: string
@@ -1790,6 +1945,12 @@ export interface ListIssuesParams extends BaseGitHubParams {
   direction?: 'asc' | 'desc'
   per_page?: number
   page?: number
+}
+
+/** Parameters accepted only by the V2 issue list. */
+export interface ListIssuesV2Params extends ListIssuesParams {
+  milestone?: string | number
+  updated_since?: string
 }
 
 export interface GetIssueParams extends BaseGitHubParams {
@@ -2121,4 +2282,428 @@ export interface JobLogsResponse extends ToolResponse {
      */
     totalBytes: number | null
   }
+}
+
+interface GitHubPagingParams {
+  per_page?: number
+  page?: number
+}
+
+export interface GitHubUserSummary {
+  login: string
+  id: number
+  avatar_url: string
+  html_url: string
+  type: string
+}
+
+export interface GitHubUserProfile extends GitHubUserSummary {
+  node_id: string
+  name: string | null
+  company: string | null
+  blog: string | null
+  location: string | null
+  email: string | null
+  bio: string | null
+  twitter_username: string | null
+  public_repos: number
+  public_gists: number
+  followers: number
+  following: number
+  created_at: string
+  updated_at: string
+}
+
+export interface GitHubLabel {
+  id: number
+  node_id: string
+  url: string
+  name: string
+  description: string | null
+  color: string
+  default: boolean
+}
+
+export interface GitHubCommitStatus {
+  id: number
+  state: string
+  context: string
+  description: string | null
+  target_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface GitHubIssueSummary {
+  id: number
+  number: number
+  title: string
+  state: string
+  state_reason: string | null
+  html_url: string
+  repository_url: string
+  body: string | null
+  user: GitHubUserSummary | null
+  labels: Array<{ name: string; color: string | null; description: string | null }>
+  assignees: GitHubUserSummary[]
+  created_at: string
+  updated_at: string
+  closed_at: string | null
+}
+
+export interface GitHubRepositorySummary {
+  id: number
+  name: string
+  full_name: string
+  owner: GitHubUserSummary | null
+  private: boolean
+  html_url: string
+  description: string | null
+  fork: boolean
+  archived: boolean | null
+  visibility: string | null
+  default_branch: string | null
+  language: string | null
+  topics: string[]
+  stargazers_count: number | null
+  forks_count: number | null
+  open_issues_count: number | null
+  created_at: string | null
+  updated_at: string | null
+  pushed_at: string | null
+}
+
+export interface GitHubCheckRun {
+  id: number
+  name: string
+  head_sha: string
+  status: string
+  conclusion: string | null
+  html_url: string | null
+  details_url: string | null
+  started_at: string | null
+  completed_at: string | null
+  output: { title: string | null; summary: string | null; annotations_count: number }
+  app: { id: number; name: string } | null
+}
+
+export interface GitHubWorkflowJob {
+  id: number
+  run_id: number
+  name: string
+  status: string
+  conclusion: string | null
+  html_url: string | null
+  head_sha: string
+  head_branch: string | null
+  workflow_name: string | null
+  runner_name: string | null
+  labels: string[]
+  created_at: string | null
+  started_at: string
+  completed_at: string | null
+  steps: Array<{
+    number: number
+    name: string
+    status: string
+    conclusion: string | null
+    started_at: string | null
+    completed_at: string | null
+  }>
+}
+
+export interface GitHubArtifact {
+  id: number
+  name: string
+  size_in_bytes: number
+  expired: boolean
+  digest: string | null
+  created_at: string | null
+  expires_at: string | null
+  updated_at: string | null
+}
+
+export interface GitHubPullRequestReview {
+  id: number
+  user: GitHubUserSummary | null
+  state: string
+  body: string
+  html_url: string
+  commit_id: string | null
+  submitted_at: string | null
+  author_association: string
+}
+
+export interface GitHubPullRequestCommit {
+  sha: string
+  html_url: string
+  commit: {
+    message: string
+    author: GitHubCommitActor | null
+    committer: GitHubCommitActor | null
+  }
+  author: GitHubUserSummary | null
+  committer: GitHubUserSummary | null
+  parents: Array<{ sha: string }>
+}
+
+export interface GitHubCommitActor {
+  name: string | null
+  email: string | null
+  date: string | null
+}
+
+export interface GitHubReviewCommentReply {
+  id: number
+  in_reply_to_id: number | null
+  pull_request_review_id: number | null
+  body: string
+  html_url: string
+  path: string
+  commit_id: string
+  user: GitHubUserSummary | null
+  created_at: string
+  updated_at: string
+}
+
+export interface GitHubTreeEntry {
+  path: string
+  mode: string
+  type: string
+  sha: string
+  size: number | null
+}
+
+export interface GitHubCommitPullRequest {
+  id: number
+  number: number
+  title: string
+  state: string
+  draft: boolean
+  html_url: string
+  body: string | null
+  user: GitHubUserSummary | null
+  head: { ref: string; sha: string }
+  base: { ref: string; sha: string }
+  merge_commit_sha: string | null
+  created_at: string
+  updated_at: string
+  closed_at: string | null
+  merged_at: string | null
+}
+
+export interface GitHubListResponse<T> extends ToolResponse {
+  output: { items: T[]; count: number }
+}
+
+export interface GitHubCountedListResponse<T> extends ToolResponse {
+  output: { total_count: number; items: T[] }
+}
+
+export interface ListCheckRunsParams extends BaseGitHubParams, GitHubPagingParams {
+  ref: string
+  check_name?: string
+  status?: 'queued' | 'in_progress' | 'completed'
+  filter?: 'latest' | 'all'
+}
+
+export interface GetCommitStatusParams extends BaseGitHubParams, GitHubPagingParams {
+  ref: string
+}
+
+export interface GetCommitStatusResponse extends ToolResponse {
+  output: {
+    state: string
+    sha: string
+    total_count: number
+    statuses: GitHubCommitStatus[]
+  }
+}
+
+export interface CreateCommitStatusParams extends BaseGitHubParams {
+  sha: string
+  state: 'error' | 'failure' | 'pending' | 'success'
+  target_url?: string
+  description?: string
+  context?: string
+}
+
+export interface CreateCommitStatusResponse extends ToolResponse {
+  output: GitHubCommitStatus & { creator: GitHubUserSummary | null }
+}
+
+export interface ListWorkflowJobsParams extends BaseGitHubParams, GitHubPagingParams {
+  run_id: number
+  filter?: 'latest' | 'all'
+}
+
+export interface RerunFailedJobsParams extends BaseGitHubParams {
+  run_id: number
+  enable_debug_logging?: boolean
+}
+
+export interface RerunFailedJobsResponse extends ToolResponse {
+  output: { rerun_requested: boolean; run_id: number | null }
+}
+
+export interface ListWorkflowArtifactsParams extends BaseGitHubParams, GitHubPagingParams {
+  run_id: number
+  name?: string
+}
+
+export interface DownloadArtifactParams extends BaseGitHubParams {
+  artifact_id: number
+  file_name?: string
+}
+
+export interface DownloadArtifactResponse extends ToolResponse {
+  output: { file: ToolFileData }
+}
+
+export interface ListPullRequestItemsParams extends BaseGitHubParams, GitHubPagingParams {
+  pullNumber: number
+}
+
+export interface UpdatePRBranchParams extends BaseGitHubParams {
+  pullNumber: number
+  expected_head_sha?: string
+}
+
+export interface UpdatePRBranchResponse extends ToolResponse {
+  output: { message: string | null; url: string | null }
+}
+
+export interface ReplyPRCommentParams extends BaseGitHubParams {
+  pullNumber: number
+  comment_id: number
+  body: string
+}
+
+export interface ReplyPRCommentResponse extends ToolResponse {
+  output: GitHubReviewCommentReply
+}
+
+export interface ListLabelsParams extends BaseGitHubParams, GitHubPagingParams {}
+
+export interface CreateLabelParams extends BaseGitHubParams {
+  name: string
+  color?: string
+  description?: string
+}
+
+export interface CreateLabelResponse extends ToolResponse {
+  output: GitHubLabel
+}
+
+export interface RemoveAssigneesParams extends BaseGitHubParams {
+  issue_number: number
+  assignees: string
+}
+
+export interface IssueSummaryResponse extends ToolResponse {
+  output: GitHubIssueSummary
+}
+
+export interface ListSubIssuesParams extends BaseGitHubParams, GitHubPagingParams {
+  issue_number: number
+}
+
+export interface RemoveSubIssueParams extends BaseGitHubParams {
+  issue_number: number
+  sub_issue_id: number
+}
+
+export interface AddSubIssueParams extends RemoveSubIssueParams {
+  replace_parent?: boolean
+}
+
+export interface GetReleaseByTagParams extends BaseGitHubParams {
+  tag_name: string
+}
+
+export interface GitHubRelease {
+  id: number
+  node_id: string
+  tag_name: string
+  name: string | null
+  body: string | null
+  html_url: string
+  tarball_url: string | null
+  zipball_url: string | null
+  draft: boolean
+  prerelease: boolean
+  target_commitish: string
+  created_at: string
+  published_at: string | null
+  author: GitHubUserSummary | null
+  assets: Array<{
+    id: number
+    node_id: string
+    name: string
+    label: string | null
+    state: string
+    content_type: string
+    size: number
+    download_count: number
+    browser_download_url: string
+    created_at: string
+    updated_at: string
+  }>
+}
+
+export interface GetReleaseByTagResponse extends ToolResponse {
+  output: GitHubRelease
+}
+
+export interface GenerateReleaseNotesParams extends BaseGitHubParams {
+  tag_name: string
+  target_commitish?: string
+  previous_tag_name?: string
+  configuration_file_path?: string
+}
+
+export interface GenerateReleaseNotesResponse extends ToolResponse {
+  output: { name: string; body: string }
+}
+
+export interface GetGitTreeParams extends BaseGitHubParams {
+  ref: string
+  recursive?: boolean
+}
+
+export interface GetGitTreeResponse extends ToolResponse {
+  output: { sha: string; truncated: boolean; items: GitHubTreeEntry[]; count: number }
+}
+
+export interface ListOrgReposParams extends GitHubPagingParams {
+  org: string
+  type?: 'all' | 'public' | 'private' | 'forks' | 'sources' | 'member'
+  sort?: 'created' | 'updated' | 'pushed' | 'full_name'
+  direction?: 'asc' | 'desc'
+  apiKey: string
+}
+
+export interface ListMyReposParams extends GitHubPagingParams {
+  visibility?: 'all' | 'public' | 'private'
+  affiliation?: string
+  sort?: 'created' | 'updated' | 'pushed' | 'full_name'
+  direction?: 'asc' | 'desc'
+  apiKey: string
+}
+
+export interface GetAuthenticatedUserParams {
+  apiKey: string
+}
+
+export interface GetUserParams {
+  username: string
+  apiKey: string
+}
+
+export interface UserProfileResponse extends ToolResponse {
+  output: GitHubUserProfile
+}
+
+export interface ListCommitPullsParams extends BaseGitHubParams, GitHubPagingParams {
+  sha: string
 }

@@ -10,9 +10,9 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-[GitHub](https://github.com/) hosts repositories and their pull requests, issues, and commit history. Use this integration to read repository content, automate code-review and issue workflows, and respond to GitHub events. Select an action below for its required repository identifiers, permissions, and inputs.
+[GitHub](https://github.com/) hosts repositories and their pull requests, issues, and commit history. Use this integration to read repository content, automate code-review and issue workflows, check commit statuses and GitHub Actions runs, and respond to GitHub events. Select an action below for its required repository identifiers, permissions, and inputs.
 
-Connect GitHub with a saved personal access token: in **Integrations**, open GitHub, click **Add to Sim**, and choose **Add personal access token**. Prefer a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) limited to the repositories and permissions the workflow needs; a classic token with the `repo` scope also works. Sim verifies the token against `api.github.com/user`. GitHub answers **404 Not Found** or **403 Forbidden** when a token cannot reach a repository (a fine-grained token sees only the repositories it was given, plus public ones), and an organization that requires approval leaves a new fine-grained token read-only on public repositories until an owner approves it. GitHub Enterprise Server is not supported.
+Connect GitHub with a saved personal access token: in **Integrations**, open GitHub, click **Add to Sim**, and choose **Add personal access token**. Prefer a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) limited to the repositories and permissions the workflow needs; a classic token with the `repo` scope also works. Sim verifies the token against `api.github.com/user`. GitHub answers **404 Not Found** or **403 Forbidden** when a token cannot reach a repository (a fine-grained token sees only the repositories it was given, plus public ones), and an organization that requires approval leaves a new fine-grained token read-only on public repositories until an owner approves it. **List check runs** on a private repository needs a classic token with the `repo` scope, because GitHub does not accept fine-grained personal access tokens for it. GitHub Enterprise Server is not supported.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -405,7 +405,7 @@ List all review comments on a GitHub pull request
 | `repo` | string | Yes | Repository name |
 | `pullNumber` | number | Yes | Pull request number |
 | `sort` | string | No | Sort by created or updated |
-| `direction` | string | No | Sort direction \(asc or desc\) |
+| `direction` | string | No | Sort direction \(asc or desc\); ignored unless sort is set |
 | `since` | string | No | Only show comments updated after this ISO 8601 timestamp |
 | `per_page` | number | No | Number of results per page \(max 100\) |
 | `page` | number | No | Page number |
@@ -531,6 +531,7 @@ Merge a pull request in a GitHub repository
 | `commit_title` | string | No | Title for the merge commit |
 | `commit_message` | string | No | Extra detail to append to merge commit message |
 | `merge_method` | string | No | Merge method: merge, squash, or rebase |
+| `expected_head_sha` | string | No | SHA the head of the pull request must match; the merge is refused if it does not |
 
 #### Output
 
@@ -1208,6 +1209,8 @@ Update an existing issue in a GitHub repository
 | `state` | string | No | Issue state \(open or closed\) |
 | `labels` | array | No | Array of label names \(replaces all existing labels\) |
 | `assignees` | array | No | Array of usernames \(replaces all existing assignees\) |
+| `state_reason` | string | No | Reason for the state change: completed, not_planned, duplicate, or reopened. Ignored unless state changes. |
+| `milestone` | number | No | Milestone number to set on the issue |
 
 #### Output
 
@@ -1282,6 +1285,8 @@ List issues in a GitHub repository. Note: This includes pull requests as PRs are
 | `direction` | string | No | Sort direction: asc or desc \(default: desc\) |
 | `per_page` | number | No | Results per page \(max 100, default: 30\) |
 | `page` | number | No | Page number \(default: 1\) |
+| `milestone` | string | No | Milestone number, * for issues with any milestone, or none for issues without one |
+| `updated_since` | string | No | Only return issues updated after this time \(ISO 8601, e.g. 2024-01-01T00:00:00Z\) |
 
 #### Output
 
@@ -1531,6 +1536,8 @@ Create a new release for a GitHub repository. Specify tag name, target commit, t
 | `body` | string | No | Text describing the contents of the release \(markdown supported\) |
 | `draft` | boolean | No | true to create a draft \(unpublished\) release, false to create a published one |
 | `prerelease` | boolean | No | true to identify the release as a prerelease, false to identify as a full release |
+| `generate_release_notes` | boolean | No | Generate the release name and notes automatically. A given name is kept, and a given body is placed before the generated notes. |
+| `make_latest` | string | No | Whether to mark this as the latest release: true, false, or legacy \(by creation date and version\). Drafts and prereleases cannot be the latest. |
 
 #### Output
 
@@ -1951,6 +1958,8 @@ List workflow runs for a repository, or for a single workflow when a workflow ID
 | `status` | string | No | Filter by check run status or conclusion: queued, in_progress, completed, waiting, requested, pending, success, failure, cancelled, skipped, timed_out, action_required, neutral, or stale. Omit \(or pass "all"\) for every run. |
 | `per_page` | number | No | Number of results per page \(default: 30, max: 100\) |
 | `page` | number | No | Page number of results to fetch \(default: 1\) |
+| `created` | string | No | Only return runs created in this date range, in GitHub search syntax \(e.g. &gt;=2024-01-01\) |
+| `head_sha` | string | No | Only return runs for this commit SHA |
 
 #### Output
 
@@ -3661,6 +3670,322 @@ List users who have starred a repository
 
 </ReferenceDetails>
 
+### GitHub List Check Runs
+
+List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token with the repo scope, or a GitHub App token; GitHub does not accept fine-grained personal access tokens here.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `ref` | string | Yes | Commit SHA, branch name \(heads/BRANCH_NAME\), or tag name \(tags/TAG_NAME\) |
+| `check_name` | string | No | Only return check runs with this name |
+| `status` | string | No | Only return check runs with this status: queued, in_progress, or completed |
+| `filter` | string | No | latest \(default\) for the most recent check runs, or all |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `total_count` | number | Total number of check runs |
+| `items` | array | Check runs |
+|   ↳ `id` | number | Check run ID |
+|   ↳ `name` | string | Check name |
+|   ↳ `head_sha` | string | Commit SHA |
+|   ↳ `status` | string | Status \(queued, in_progress, completed, waiting, requested, pending\) |
+|   ↳ `conclusion` | string | Conclusion once completed \(success, failure, neutral, cancelled, skipped, timed_out, action_required\) |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `details_url` | string | Details URL |
+|   ↳ `started_at` | string | Start timestamp |
+|   ↳ `completed_at` | string | Completion timestamp |
+|   ↳ `output` | object | Output reported by the check |
+|     ↳ `title` | string | Title |
+|     ↳ `summary` | string | Summary |
+|     ↳ `annotations_count` | number | Number of annotations |
+|   ↳ `app` | object | GitHub App that created the check run |
+|     ↳ `id` | number | App ID |
+|     ↳ `name` | string | App name |
+
+</ReferenceDetails>
+
+### GitHub Get Commit Status
+
+Get the combined commit status for a commit, branch, or tag, with the latest status from each context. Check runs, including GitHub Actions, are not part of it; use List check runs for those.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `ref` | string | Yes | Commit SHA, branch name \(heads/BRANCH_NAME\), or tag name \(tags/TAG_NAME\) |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `state` | string | Combined state: failure, pending \(also when there are no statuses\), or success |
+| `sha` | string | Commit SHA |
+| `total_count` | number | Total number of statuses |
+| `statuses` | array | Statuses on the commit |
+|   ↳ `id` | number | Status ID |
+|   ↳ `state` | string | Status state \(error, failure, pending, success\) |
+|   ↳ `context` | string | Label of the system that set the status |
+|   ↳ `description` | string | Short description |
+|   ↳ `target_url` | string | URL linked from the status |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### GitHub Create Commit Status
+
+Set a commit status, such as the result of an external build or review.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `sha` | string | Yes | Commit SHA |
+| `state` | string | Yes | Status state: error, failure, pending, or success |
+| `target_url` | string | No | URL to link from the status |
+| `description` | string | No | Short description of the status |
+| `context` | string | No | Label that separates this status from other systems \(default: default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Status ID |
+| `state` | string | Status state \(error, failure, pending, success\) |
+| `context` | string | Label of the system that set the status |
+| `description` | string | Short description |
+| `target_url` | string | URL linked from the status |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last update timestamp |
+| `creator` | object | User who created the status |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+
+</ReferenceDetails>
+
+### GitHub List Pull Requests for Commit
+
+List the pull requests associated with a commit. For a commit on the default branch this is the merged pull request that introduced it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `sha` | string | Yes | Commit SHA, or a branch name |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Pull requests |
+|   ↳ `id` | number | Pull request ID |
+|   ↳ `number` | number | Pull request number |
+|   ↳ `title` | string | Title |
+|   ↳ `state` | string | State \(open/closed\) |
+|   ↳ `draft` | boolean | Whether the pull request is a draft |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `body` | string | Description |
+|   ↳ `user` | object | Author |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `head` | object | Head branch |
+|     ↳ `ref` | string | Branch name |
+|     ↳ `sha` | string | Commit SHA |
+|   ↳ `base` | object | Base branch |
+|     ↳ `ref` | string | Branch name |
+|     ↳ `sha` | string | Commit SHA |
+|   ↳ `merge_commit_sha` | string | Merge commit SHA |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+|   ↳ `closed_at` | string | Close timestamp |
+|   ↳ `merged_at` | string | Merge timestamp |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub List PR Reviews
+
+List the reviews on a pull request in chronological order.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `pullNumber` | number | Yes | Pull request number |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Pull request reviews |
+|   ↳ `id` | number | Review ID |
+|   ↳ `user` | object | Reviewer |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `state` | string | Review state, such as APPROVED |
+|   ↳ `body` | string | Review text |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `commit_id` | string | Reviewed commit SHA |
+|   ↳ `submitted_at` | string | Submission timestamp |
+|   ↳ `author_association` | string | How the reviewer is associated with the repository |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub List PR Commits
+
+List the commits on a pull request. GitHub returns at most 250 commits; use List commits for larger pull requests.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `pullNumber` | number | Yes | Pull request number |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Commits on the pull request |
+|   ↳ `sha` | string | Commit SHA |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `commit` | object | Git commit data |
+|     ↳ `message` | string | Commit message |
+|     ↳ `author` | object | Git author |
+|       ↳ `name` | string | Name |
+|       ↳ `email` | string | Email address |
+|       ↳ `date` | string | Timestamp |
+|     ↳ `committer` | object | Git committer |
+|       ↳ `name` | string | Name |
+|       ↳ `email` | string | Email address |
+|       ↳ `date` | string | Timestamp |
+|   ↳ `author` | object | GitHub account of the author |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `committer` | object | GitHub account of the committer |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `parents` | array | Parent commits |
+|     ↳ `sha` | string | Parent SHA |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub Update PR Branch
+
+Update a pull request branch by merging the latest base branch into it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `pullNumber` | number | Yes | Pull request number |
+| `expected_head_sha` | string | No | SHA the head of the pull request must match; the update is refused if it does not |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Result message from GitHub |
+| `url` | string | URL returned by GitHub |
+
+</ReferenceDetails>
+
+### GitHub Reply to PR Comment
+
+Reply to a review comment on a pull request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `pullNumber` | number | Yes | Pull request number |
+| `comment_id` | number | Yes | ID of a top-level review comment; replies to replies are not supported |
+| `body` | string | Yes | Reply text |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Comment ID |
+| `in_reply_to_id` | number | ID of the comment replied to |
+| `pull_request_review_id` | number | Review ID |
+| `body` | string | Comment text |
+| `html_url` | string | GitHub web URL |
+| `path` | string | File path |
+| `commit_id` | string | Commit SHA |
+| `user` | object | Comment author |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last update timestamp |
+
+</ReferenceDetails>
+
 ### GitHub List Review Threads
 
 List one page of a pull request's review threads with their comments, plus the newest submitted review.
@@ -3701,6 +4026,745 @@ List one page of a pull request's review threads with their comments, plus the n
 |   ↳ `submittedAt` | string | Submission timestamp |
 |   ↳ `authorLogin` | string | Reviewer login |
 |   ↳ `authorType` | string | Reviewer GraphQL type \(User, Bot\) |
+
+</ReferenceDetails>
+
+### GitHub Reply To Review Thread
+
+Post a reply comment on a pull request review thread.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `threadId` | string | Yes | Review thread node ID |
+| `body` | string | Yes | Reply body |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Node ID of the created reply comment |
+| `url` | string | GitHub web URL of the reply |
+| `createdAt` | string | Creation timestamp |
+
+</ReferenceDetails>
+
+### GitHub Resolve Review Thread
+
+Mark a pull request review thread as resolved.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `threadId` | string | Yes | Review thread node ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Review thread node ID |
+| `isResolved` | boolean | Whether the thread is now resolved |
+
+</ReferenceDetails>
+
+### GitHub List Workflow Jobs
+
+List the jobs of a GitHub Actions workflow run with the result of each step.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `run_id` | number | Yes | Workflow run ID |
+| `filter` | string | No | latest \(default\) for jobs from the most recent execution of the run, or all |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `total_count` | number | Total number of jobs |
+| `items` | array | Workflow jobs |
+|   ↳ `id` | number | Job ID |
+|   ↳ `run_id` | number | Workflow run ID |
+|   ↳ `name` | string | Job name |
+|   ↳ `status` | string | Status \(queued, in_progress, completed, waiting, requested, pending\) |
+|   ↳ `conclusion` | string | Conclusion once completed |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `head_sha` | string | Commit SHA |
+|   ↳ `head_branch` | string | Branch name |
+|   ↳ `workflow_name` | string | Workflow name |
+|   ↳ `runner_name` | string | Runner name |
+|   ↳ `labels` | array | Runner labels |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `started_at` | string | Start timestamp |
+|   ↳ `completed_at` | string | Completion timestamp |
+|   ↳ `steps` | array | Job steps |
+|     ↳ `number` | number | Step number |
+|     ↳ `name` | string | Step name |
+|     ↳ `status` | string | Status \(queued, in_progress, completed\) |
+|     ↳ `conclusion` | string | Conclusion once completed |
+|     ↳ `started_at` | string | Start timestamp |
+|     ↳ `completed_at` | string | Completion timestamp |
+
+</ReferenceDetails>
+
+### GitHub Job Logs
+
+Read the tail of a GitHub Actions job log. Takes the job id, which is a check run's databaseId for an Actions check.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner |
+| `repo` | string | Yes | Repository name |
+| `job_id` | number | Yes | Actions job id \(a check run's databaseId for an Actions check run\) |
+| `maxCharacters` | number | No | Characters of log tail to return \(1-200000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `logs` | string | Trailing portion of the job log |
+| `truncated` | boolean | Whether earlier output was dropped to fit maxCharacters |
+| `totalBytes` | number | Full size of the log in bytes, null when the server did not report it |
+
+</ReferenceDetails>
+
+### GitHub Rerun Failed Jobs
+
+Rerun all failed jobs, and the jobs that depend on them, in a GitHub Actions workflow run.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `run_id` | number | Yes | Workflow run ID |
+| `enable_debug_logging` | boolean | No | Enable debug logging for the rerun \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `rerun_requested` | boolean | Whether the rerun was requested |
+| `run_id` | number | Workflow run ID |
+
+</ReferenceDetails>
+
+### GitHub List Workflow Artifacts
+
+List the artifacts of a GitHub Actions workflow run.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `run_id` | number | Yes | Workflow run ID |
+| `name` | string | No | Only return artifacts with this name |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `total_count` | number | Total number of artifacts |
+| `items` | array | Workflow artifacts |
+|   ↳ `id` | number | Artifact ID |
+|   ↳ `name` | string | Artifact name |
+|   ↳ `size_in_bytes` | number | Size in bytes |
+|   ↳ `expired` | boolean | Whether the artifact has expired |
+|   ↳ `digest` | string | SHA256 digest of the artifact |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `expires_at` | string | Expiry timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### GitHub Download Artifact
+
+Download a GitHub Actions artifact as a zip file, up to 100 MB.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `artifact_id` | number | Yes | Artifact ID, from List workflow artifacts |
+| `file_name` | string | No | Name for the downloaded file \(default: artifact-ID.zip\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | Artifact zip file |
+
+</ReferenceDetails>
+
+### GitHub List Labels
+
+List the labels in a repository.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Repository labels |
+|   ↳ `id` | number | Label ID |
+|   ↳ `node_id` | string | GraphQL node ID |
+|   ↳ `url` | string | API URL |
+|   ↳ `name` | string | Label name |
+|   ↳ `description` | string | Label description |
+|   ↳ `color` | string | Hex color code \(without #\) |
+|   ↳ `default` | boolean | Whether this is a default label |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub Create Label
+
+Create a label in a repository.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `name` | string | Yes | Label name |
+| `color` | string | No | Hexadecimal color code without the leading # |
+| `description` | string | No | Short description, 100 characters or fewer |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Label ID |
+| `node_id` | string | GraphQL node ID |
+| `url` | string | API URL |
+| `name` | string | Label name |
+| `description` | string | Label description |
+| `color` | string | Hex color code \(without #\) |
+| `default` | boolean | Whether this is a default label |
+
+</ReferenceDetails>
+
+### GitHub Remove Assignees
+
+Remove assignees from an issue or pull request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `issue_number` | number | Yes | Issue number |
+| `assignees` | string | Yes | Comma-separated usernames to remove |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Issue ID \(not the issue number\) |
+| `number` | number | Issue number |
+| `title` | string | Issue title |
+| `state` | string | Issue state \(open/closed\) |
+| `state_reason` | string | State reason \(completed, reopened, not_planned, duplicate\) |
+| `html_url` | string | GitHub web URL |
+| `repository_url` | string | API URL of the repository the issue is in |
+| `body` | string | Issue body |
+| `user` | object | Issue author |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `labels` | array | Labels on the issue |
+| `assignees` | array | Users assigned to the issue |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last update timestamp |
+| `closed_at` | string | Close timestamp |
+
+</ReferenceDetails>
+
+### GitHub List Sub-Issues
+
+List the sub-issues of an issue.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `issue_number` | number | Yes | Issue number |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Sub-issues |
+|   ↳ `id` | number | Issue ID \(not the issue number\) |
+|   ↳ `number` | number | Issue number |
+|   ↳ `title` | string | Issue title |
+|   ↳ `state` | string | Issue state \(open/closed\) |
+|   ↳ `state_reason` | string | State reason \(completed, reopened, not_planned, duplicate\) |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `repository_url` | string | API URL of the repository the issue is in |
+|   ↳ `body` | string | Issue body |
+|   ↳ `user` | object | Issue author |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `labels` | array | Labels on the issue |
+|     ↳ `name` | string | Label name |
+|     ↳ `color` | string | Hex color code \(without #\) |
+|     ↳ `description` | string | Label description |
+|   ↳ `assignees` | array | Users assigned to the issue |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+|   ↳ `closed_at` | string | Close timestamp |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub Add Sub-Issue
+
+Add an existing issue as a sub-issue of another issue.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `issue_number` | number | Yes | Parent issue number |
+| `sub_issue_id` | number | Yes | ID of the issue to add \(the id field, not the issue number\); it must belong to the same repository owner as the parent |
+| `replace_parent` | boolean | No | Replace the current parent of the sub-issue |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Issue ID \(not the issue number\) |
+| `number` | number | Issue number |
+| `title` | string | Issue title |
+| `state` | string | Issue state \(open/closed\) |
+| `state_reason` | string | State reason \(completed, reopened, not_planned, duplicate\) |
+| `html_url` | string | GitHub web URL |
+| `repository_url` | string | API URL of the repository the issue is in |
+| `body` | string | Issue body |
+| `user` | object | Issue author |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `labels` | array | Labels on the issue |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Hex color code \(without #\) |
+|   ↳ `description` | string | Label description |
+| `assignees` | array | Users assigned to the issue |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last update timestamp |
+| `closed_at` | string | Close timestamp |
+
+</ReferenceDetails>
+
+### GitHub Remove Sub-Issue
+
+Remove a sub-issue from its parent issue. The sub-issue itself is not deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `issue_number` | number | Yes | Parent issue number |
+| `sub_issue_id` | number | Yes | ID of the sub-issue to remove \(the id field, not the issue number\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | number | Issue ID \(not the issue number\) |
+| `number` | number | Issue number |
+| `title` | string | Issue title |
+| `state` | string | Issue state \(open/closed\) |
+| `state_reason` | string | State reason \(completed, reopened, not_planned, duplicate\) |
+| `html_url` | string | GitHub web URL |
+| `repository_url` | string | API URL of the repository the issue is in |
+| `body` | string | Issue body |
+| `user` | object | Issue author |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `labels` | array | Labels on the issue |
+|   ↳ `name` | string | Label name |
+|   ↳ `color` | string | Hex color code \(without #\) |
+|   ↳ `description` | string | Label description |
+| `assignees` | array | Users assigned to the issue |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `created_at` | string | Creation timestamp |
+| `updated_at` | string | Last update timestamp |
+| `closed_at` | string | Close timestamp |
+
+</ReferenceDetails>
+
+### GitHub Get Release by Tag
+
+Get a published release by its tag name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `tag_name` | string | Yes | Tag name of the release |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `author` | object | GitHub user object |
+|   ↳ `login` | string | GitHub username |
+|   ↳ `id` | number | User ID |
+|   ↳ `avatar_url` | string | Avatar image URL |
+|   ↳ `html_url` | string | Profile URL |
+|   ↳ `type` | string | Account type \(User or Organization\) |
+| `id` | number | Release ID |
+| `node_id` | string | GraphQL node ID |
+| `tag_name` | string | Git tag name |
+| `name` | string | Release name |
+| `body` | string | Release notes \(markdown\) |
+| `html_url` | string | GitHub web URL |
+| `tarball_url` | string | Source tarball URL |
+| `zipball_url` | string | Source zipball URL |
+| `draft` | boolean | Whether this is a draft release |
+| `prerelease` | boolean | Whether this is a prerelease |
+| `target_commitish` | string | Target branch or commit SHA |
+| `created_at` | string | Creation timestamp |
+| `published_at` | string | Publication timestamp |
+| `assets` | array | Release assets |
+|   ↳ `id` | number | Asset ID |
+|   ↳ `node_id` | string | GraphQL node ID |
+|   ↳ `name` | string | Asset filename |
+|   ↳ `label` | string | Asset label |
+|   ↳ `state` | string | Asset state \(uploaded/open\) |
+|   ↳ `content_type` | string | MIME type |
+|   ↳ `size` | number | File size in bytes |
+|   ↳ `download_count` | number | Number of downloads |
+|   ↳ `browser_download_url` | string | Direct download URL |
+|   ↳ `created_at` | string | Upload timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+
+</ReferenceDetails>
+
+### GitHub Generate Release Notes
+
+Generate a name and Markdown body for a release from the changes since the previous one. Nothing is saved or published. Needs write access to repository contents.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `tag_name` | string | Yes | Tag for the release; an existing tag or a new one |
+| `target_commitish` | string | No | Branch or commit the tag will point to; required when the tag does not exist yet |
+| `previous_tag_name` | string | No | Tag to start the notes from |
+| `configuration_file_path` | string | No | Path to a release notes configuration file in the repository |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Generated release name |
+| `body` | string | Generated release notes \(Markdown\) |
+
+</ReferenceDetails>
+
+### GitHub Get Git Tree
+
+List the files and folders of a repository at a branch, tag, or tree SHA, optionally with every nested file in one call.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `owner` | string | Yes | Repository owner \(user or organization\) |
+| `repo` | string | Yes | Repository name |
+| `ref` | string | Yes | Branch name, tag name, or tree SHA |
+| `recursive` | boolean | No | Include the contents of all subfolders \(default false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sha` | string | Tree SHA |
+| `truncated` | boolean | Whether GitHub cut the list at its size limit |
+| `items` | array | Tree entries |
+|   ↳ `path` | string | Path relative to the tree |
+|   ↳ `mode` | string | File mode |
+|   ↳ `type` | string | Entry type, such as blob \(file\) or tree \(folder\) |
+|   ↳ `sha` | string | Object SHA |
+|   ↳ `size` | number | File size in bytes |
+| `count` | number | Number of entries returned |
+
+</ReferenceDetails>
+
+### GitHub List Organization Repositories
+
+List the repositories of an organization.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `org` | string | Yes | Organization name |
+| `type` | string | No | Repository type: all \(default\), public, private, forks, sources, or member |
+| `sort` | string | No | Sort by created, updated, pushed, or full_name \(default: created\) |
+| `direction` | string | No | Sort direction: asc or desc \(default: asc for full_name, otherwise desc\) |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Repositories |
+|   ↳ `id` | number | Repository ID |
+|   ↳ `name` | string | Repository name |
+|   ↳ `full_name` | string | Full name \(owner/repo\) |
+|   ↳ `owner` | object | Repository owner |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `private` | boolean | Whether the repository is private |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `description` | string | Repository description |
+|   ↳ `fork` | boolean | Whether the repository is a fork |
+|   ↳ `archived` | boolean | Whether the repository is archived |
+|   ↳ `visibility` | string | Repository visibility |
+|   ↳ `default_branch` | string | Default branch name |
+|   ↳ `language` | string | Primary language |
+|   ↳ `topics` | array | Repository topics |
+|   ↳ `stargazers_count` | number | Number of stars |
+|   ↳ `forks_count` | number | Number of forks |
+|   ↳ `open_issues_count` | number | Number of open issues and pull requests |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+|   ↳ `pushed_at` | string | Last push timestamp |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub List My Repositories
+
+List the repositories the connected account can access.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `visibility` | string | No | Repository visibility: all \(default\), public, or private |
+| `affiliation` | string | No | Comma-separated list of owner, collaborator, and organization_member \(default: all three\) |
+| `sort` | string | No | Sort by created, updated, pushed, or full_name \(default: full_name\) |
+| `direction` | string | No | Sort direction: asc or desc \(default: asc for full_name, otherwise desc\) |
+| `per_page` | number | No | Results per page \(default 30, max 100\) |
+| `page` | number | No | Page number of the results to fetch \(default 1\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Repositories |
+|   ↳ `id` | number | Repository ID |
+|   ↳ `name` | string | Repository name |
+|   ↳ `full_name` | string | Full name \(owner/repo\) |
+|   ↳ `owner` | object | Repository owner |
+|     ↳ `login` | string | GitHub username |
+|     ↳ `id` | number | User ID |
+|     ↳ `avatar_url` | string | Avatar image URL |
+|     ↳ `html_url` | string | Profile URL |
+|     ↳ `type` | string | Account type \(User or Organization\) |
+|   ↳ `private` | boolean | Whether the repository is private |
+|   ↳ `html_url` | string | GitHub web URL |
+|   ↳ `description` | string | Repository description |
+|   ↳ `fork` | boolean | Whether the repository is a fork |
+|   ↳ `archived` | boolean | Whether the repository is archived |
+|   ↳ `visibility` | string | Repository visibility |
+|   ↳ `default_branch` | string | Default branch name |
+|   ↳ `language` | string | Primary language |
+|   ↳ `topics` | array | Repository topics |
+|   ↳ `stargazers_count` | number | Number of stars |
+|   ↳ `forks_count` | number | Number of forks |
+|   ↳ `open_issues_count` | number | Number of open issues and pull requests |
+|   ↳ `created_at` | string | Creation timestamp |
+|   ↳ `updated_at` | string | Last update timestamp |
+|   ↳ `pushed_at` | string | Last push timestamp |
+| `count` | number | Number of items in this page |
+
+</ReferenceDetails>
+
+### GitHub Get Authenticated User
+
+Get the profile of the connected account.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `login` | string | GitHub username |
+| `id` | number | User ID |
+| `node_id` | string | GraphQL node ID |
+| `avatar_url` | string | Avatar image URL |
+| `html_url` | string | Profile URL |
+| `type` | string | Account type \(User or Organization\) |
+| `name` | string | Display name |
+| `company` | string | Company |
+| `blog` | string | Website URL |
+| `location` | string | Location |
+| `email` | string | Publicly visible email address |
+| `bio` | string | Profile bio |
+| `twitter_username` | string | X \(Twitter\) username |
+| `public_repos` | number | Number of public repositories |
+| `public_gists` | number | Number of public gists |
+| `followers` | number | Number of followers |
+| `following` | number | Number of accounts followed |
+| `created_at` | string | Account creation timestamp |
+| `updated_at` | string | Last profile update timestamp |
+
+</ReferenceDetails>
+
+### GitHub Get User
+
+Get the public profile of a GitHub user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | GitHub username |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `login` | string | GitHub username |
+| `id` | number | User ID |
+| `node_id` | string | GraphQL node ID |
+| `avatar_url` | string | Avatar image URL |
+| `html_url` | string | Profile URL |
+| `type` | string | Account type \(User or Organization\) |
+| `name` | string | Display name |
+| `company` | string | Company |
+| `blog` | string | Website URL |
+| `location` | string | Location |
+| `email` | string | Publicly visible email address |
+| `bio` | string | Profile bio |
+| `twitter_username` | string | X \(Twitter\) username |
+| `public_repos` | number | Number of public repositories |
+| `public_gists` | number | Number of public gists |
+| `followers` | number | Number of followers |
+| `following` | number | Number of accounts followed |
+| `created_at` | string | Account creation timestamp |
+| `updated_at` | string | Last profile update timestamp |
 
 </ReferenceDetails>
 

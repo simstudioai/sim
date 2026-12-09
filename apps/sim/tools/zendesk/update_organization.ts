@@ -82,7 +82,8 @@ export const zendeskUpdateOrganizationTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated domain names (e.g., "acme.com, acme.org")',
+      description:
+        'Comma-separated domain names that replace all existing ones (e.g., "acme.com, acme.org")',
     },
     details: {
       type: 'string',

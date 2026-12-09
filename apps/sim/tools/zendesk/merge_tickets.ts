@@ -5,6 +5,7 @@ import {
   buildZendeskUrl,
   handleZendeskError,
   JOB_STATUS_OUTPUT,
+  parseZendeskBoolean,
   ZENDESK_CREDENTIAL_PARAMS,
   zendeskAuthorization,
 } from '@/tools/zendesk/types'
@@ -16,6 +17,7 @@ export interface ZendeskMergeTicketsParams {
   targetTicketId: string
   sourceTicketIds: string
   targetComment?: string
+  targetCommentPublic?: boolean | string
 }
 
 export interface ZendeskMergeTicketsResponse {
@@ -77,7 +79,14 @@ export const zendeskMergeTicketsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comment text to add to the target ticket after merge, posted as a public reply',
+      description:
+        'Comment text to add to the target ticket after merge, posted as a public reply unless targetCommentPublic is false',
+    },
+    targetCommentPublic: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Set to false to add the target comment as an internal note (default: true)',
     },
   },
 
@@ -97,7 +106,8 @@ export const zendeskMergeTicketsTool: ToolConfig<
       const body: any = { ids }
       if (params.targetComment) {
         body.target_comment = params.targetComment
-        body.target_comment_is_public = true
+        body.target_comment_is_public =
+          parseZendeskBoolean(params.targetCommentPublic, 'targetCommentPublic') ?? true
       }
       return body
     },

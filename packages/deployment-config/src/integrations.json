@@ -10502,9 +10502,125 @@
         {
           "name": "List stargazers",
           "description": "List users who have starred a repository"
+        },
+        {
+          "name": "List check runs",
+          "description": "List the check runs for a commit, branch, or tag, such as GitHub Actions jobs. On private repositories this needs a classic token with the repo scope, or a GitHub App token; GitHub does not accept fine-grained personal access tokens here."
+        },
+        {
+          "name": "Get commit status",
+          "description": "Get the combined commit status for a commit, branch, or tag, with the latest status from each context. Check runs, including GitHub Actions, are not part of it; use List check runs for those."
+        },
+        {
+          "name": "Create commit status",
+          "description": "Set a commit status, such as the result of an external build or review."
+        },
+        {
+          "name": "List pull requests for commit",
+          "description": "List the pull requests associated with a commit. For a commit on the default branch this is the merged pull request that introduced it."
+        },
+        {
+          "name": "List PR reviews",
+          "description": "List the reviews on a pull request in chronological order."
+        },
+        {
+          "name": "List PR commits",
+          "description": "List the commits on a pull request. GitHub returns at most 250 commits; use List commits for larger pull requests."
+        },
+        {
+          "name": "Update PR branch",
+          "description": "Update a pull request branch by merging the latest base branch into it."
+        },
+        {
+          "name": "Reply to PR comment",
+          "description": "Reply to a review comment on a pull request."
+        },
+        {
+          "name": "List review threads",
+          "description": "List one page of a pull request's review threads with their comments, plus the newest submitted review."
+        },
+        {
+          "name": "Reply to review thread",
+          "description": "Post a reply comment on a pull request review thread."
+        },
+        {
+          "name": "Resolve review thread",
+          "description": "Mark a pull request review thread as resolved."
+        },
+        {
+          "name": "List workflow jobs",
+          "description": "List the jobs of a GitHub Actions workflow run with the result of each step."
+        },
+        {
+          "name": "Get job logs",
+          "description": "Read the tail of a GitHub Actions job log. Takes the job id, which is a check run's databaseId for an Actions check."
+        },
+        {
+          "name": "Rerun failed jobs",
+          "description": "Rerun all failed jobs, and the jobs that depend on them, in a GitHub Actions workflow run."
+        },
+        {
+          "name": "List workflow artifacts",
+          "description": "List the artifacts of a GitHub Actions workflow run."
+        },
+        {
+          "name": "Download artifact",
+          "description": "Download a GitHub Actions artifact as a zip file, up to 100 MB."
+        },
+        {
+          "name": "List labels",
+          "description": "List the labels in a repository."
+        },
+        {
+          "name": "Create label",
+          "description": "Create a label in a repository."
+        },
+        {
+          "name": "Remove issue assignees",
+          "description": "Remove assignees from an issue or pull request."
+        },
+        {
+          "name": "List sub-issues",
+          "description": "List the sub-issues of an issue."
+        },
+        {
+          "name": "Add sub-issue",
+          "description": "Add an existing issue as a sub-issue of another issue."
+        },
+        {
+          "name": "Remove sub-issue",
+          "description": "Remove a sub-issue from its parent issue. The sub-issue itself is not deleted."
+        },
+        {
+          "name": "Get release by tag",
+          "description": "Get a published release by its tag name."
+        },
+        {
+          "name": "Generate release notes",
+          "description": "Generate a name and Markdown body for a release from the changes since the previous one. Nothing is saved or published. Needs write access to repository contents."
+        },
+        {
+          "name": "Get git tree",
+          "description": "List the files and folders of a repository at a branch, tag, or tree SHA, optionally with every nested file in one call."
+        },
+        {
+          "name": "List organization repositories",
+          "description": "List the repositories of an organization."
+        },
+        {
+          "name": "List my repositories",
+          "description": "List the repositories the connected account can access."
+        },
+        {
+          "name": "Get authenticated user",
+          "description": "Get the profile of the connected account."
+        },
+        {
+          "name": "Get user",
+          "description": "Get the public profile of a GitHub user."
         }
       ],
-      "operationCount": 87,
+      "operationCount": 116,
       "triggers": [
         {
           "id": "github_issue_opened",
@@ -10568,7 +10684,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2026-12-09"
     },
     {
       "type": "gitlab_v2",
@@ -31838,7 +31954,7 @@
       "slug": "zendesk",
       "name": "Zendesk",
       "description": "Manage support tickets, users, and organizations in Zendesk",
-      "longDescription": "Read, create, update, or delete tickets, users, and organizations, including supported bulk operations. Merge tickets, autocomplete organizations, search records, or count search results. Ticket events can start workflows.",
+      "longDescription": "Read, create, update, or delete tickets, users, and organizations, including supported bulk operations. Read ticket comments and history, add internal notes or public replies, and add or remove tags. Merge tickets, list views, macros, groups, and ticket fields, search records or Help Center articles, or count search results. Ticket events can start workflows.",
       "bgColor": "#03363D",
       "iconName": "ZendeskIcon",
       "docsUrl": "https://docs.sim.ai/integrations/zendesk",
@@ -31946,9 +32062,85 @@
         {
           "name": "Search Count",
           "description": "Count the number of search results matching a query in Zendesk"
+        },
+        {
+          "name": "Get Ticket Comments",
+          "description": "List the public replies and internal notes on a ticket"
+        },
+        {
+          "name": "Add Ticket Comment",
+          "description": "Add an internal note or a public reply to a ticket. Internal unless public is chosen"
+        },
+        {
+          "name": "Add Ticket Tags",
+          "description": "Add tags to a ticket and keep its existing tags. Does not work on closed tickets"
+        },
+        {
+          "name": "Remove Ticket Tags",
+          "description": "Remove tags from a ticket and keep the rest. Does not work on closed tickets"
+        },
+        {
+          "name": "Get Ticket Audits",
+          "description": "List the full update history of a ticket, including field changes and comments"
+        },
+        {
+          "name": "Get Ticket Metrics",
+          "description": "Get the reply, wait, and resolution times of a ticket"
+        },
+        {
+          "name": "Get Views",
+          "description": "List the shared and personal views available to the signed-in user"
+        },
+        {
+          "name": "Get View Tickets",
+          "description": "List the tickets in a view"
+        },
+        {
+          "name": "Get Macros",
+          "description": "List the macros available to the signed-in user. Admins also get the personal macros of agents and other admins"
+        },
+        {
+          "name": "Preview Macro",
+          "description": "Show a ticket as it would be after applying a macro, without changing the ticket"
+        },
+        {
+          "name": "Get Groups",
+          "description": "List the agent groups tickets can be assigned to"
+        },
+        {
+          "name": "Get Group Users",
+          "description": "List the users in a group"
+        },
+        {
+          "name": "Get Ticket Fields",
+          "description": "List system and custom ticket fields with their IDs and dropdown options"
+        },
+        {
+          "name": "Get User Tickets",
+          "description": "List the tickets a user requested, is assigned, is CC'd on, or follows"
+        },
+        {
+          "name": "Create or Update User",
+          "description": "Create a user, or update the one that already has the same email or external ID. New users are end users. Requires an admin, or an agent whose custom role can manage users"
+        },
+        {
+          "name": "Get Organization Users",
+          "description": "List the users in an organization"
+        },
+        {
+          "name": "Get Job Status",
+          "description": "Check the progress and results of a bulk or merge job. Zendesk keeps job data for one day"
+        },
+        {
+          "name": "Search Help Center Articles",
+          "description": "Search Help Center articles. Returns matches without their body; use Get Article for the full text"
+        },
+        {
+          "name": "Get Help Center Article",
+          "description": "Get a Help Center article with its full HTML body"
         }
       ],
-      "operationCount": 26,
+      "operationCount": 45,
       "triggers": [
         {
           "id": "zendesk_ticket_created",
@@ -31982,7 +32174,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-09"
     },
     {
       "type": "zep_v2",

@@ -1,5 +1,5 @@
 import { githubRepoPath } from '@/tools/github/request-path'
-import type { IssuesListResponse, ListIssuesParams } from '@/tools/github/types'
+import type { IssuesListResponse, ListIssuesParams, ListIssuesV2Params } from '@/tools/github/types'
 import {
   ISSUE_OUTPUT_PROPERTIES,
   LABEL_OUTPUT,
@@ -8,6 +8,21 @@ import {
 } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+
+function listIssuesUrl(params: ListIssuesParams): string {
+  const url = new URL(
+    `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/issues`
+  )
+  if (params.state) url.searchParams.append('state', params.state)
+  if (params.assignee) url.searchParams.append('assignee', params.assignee)
+  if (params.creator) url.searchParams.append('creator', params.creator)
+  if (params.labels) url.searchParams.append('labels', params.labels)
+  if (params.sort) url.searchParams.append('sort', params.sort)
+  if (params.direction) url.searchParams.append('direction', params.direction)
+  if (params.per_page) url.searchParams.append('per_page', Number(params.per_page).toString())
+  if (params.page) url.searchParams.append('page', Number(params.page).toString())
+  return url.toString()
+}
 
 export const listIssuesTool: ToolConfig<ListIssuesParams, IssuesListResponse> = {
   id: 'github_list_issues',
@@ -93,20 +108,7 @@ export const listIssuesTool: ToolConfig<ListIssuesParams, IssuesListResponse> = 
   },
 
   request: {
-    url: (params) => {
-      const url = new URL(
-        `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/issues`
-      )
-      if (params.state) url.searchParams.append('state', params.state)
-      if (params.assignee) url.searchParams.append('assignee', params.assignee)
-      if (params.creator) url.searchParams.append('creator', params.creator)
-      if (params.labels) url.searchParams.append('labels', params.labels)
-      if (params.sort) url.searchParams.append('sort', params.sort)
-      if (params.direction) url.searchParams.append('direction', params.direction)
-      if (params.per_page) url.searchParams.append('per_page', Number(params.per_page).toString())
-      if (params.page) url.searchParams.append('page', Number(params.page).toString())
-      return url.toString()
-    },
+    url: listIssuesUrl,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -180,15 +182,39 @@ ${transformedIssues
   },
 }
 
-export const listIssuesV2Tool: ToolConfig<ListIssuesParams, any> = {
+export const listIssuesV2Tool: ToolConfig<ListIssuesV2Params, any> = {
   id: 'github_list_issues_v2',
   name: listIssuesTool.name,
   description: listIssuesTool.description,
   version: '2.0.0',
   effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
-  params: listIssuesTool.params,
-  request: listIssuesTool.request,
+  params: {
+    ...listIssuesTool.params,
+    milestone: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Milestone number, * for issues with any milestone, or none for issues without one',
+    },
+    updated_since: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only return issues updated after this time (ISO 8601, e.g. 2024-01-01T00:00:00Z)',
+    },
+  },
+  request: {
+    ...listIssuesTool.request,
+    url: (params) => {
+      const url = new URL(listIssuesUrl(params))
+      if (params.milestone) url.searchParams.append('milestone', String(params.milestone))
+      if (params.updated_since) url.searchParams.append('since', params.updated_since)
+      return url.toString()
+    },
+  },
 
   transformResponse: async (response: Response) => {
     const issues = await response.json()
