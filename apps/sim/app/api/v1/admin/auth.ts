@@ -8,11 +8,7 @@ type AdminAuthResult =
   | { authenticated: true; principal: AdminPrincipal }
   | { authenticated: false; error: string; notConfigured?: boolean }
 
-/**
- * Both Admin adapters share deployment-key and service-key authentication. A deployment-key
- * request carries the admin the dashboard asserts, which attributes it and gives that admin a rate
- * budget of their own; it grants nothing the key does not.
- */
+/** Both Admin adapters share deployment-key and service-key authentication. */
 export async function authenticateAdminRequest(request: NextRequest): Promise<AdminAuthResult> {
   if (!env.ADMIN_API_KEY) {
     return { authenticated: false, error: 'Admin API is not configured', notConfigured: true }

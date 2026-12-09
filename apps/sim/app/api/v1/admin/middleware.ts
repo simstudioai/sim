@@ -20,10 +20,7 @@ export type AdminRouteHandlerWithParams<TParams> = (
   context: { params: Promise<TParams> }
 ) => Promise<NextResponse>
 
-/**
- * Returns the refusal (unauthenticated, read-only for a write, or over the caller's Admin request
- * budget), or null once the request's principal is recorded.
- */
+/** Returns the refusal, or null once the request's principal is recorded. */
 async function refuseAdminRequest(
   request: NextRequest,
   readAccess: AdminCredentialAccess
