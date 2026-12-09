@@ -4,6 +4,7 @@ import { Banner } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import type { PendingSubscriptionOffer } from '@/lib/api/contracts/subscription-offers'
 import { useSession } from '@/lib/auth/client'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { usePendingSubscriptionOffers } from '@/hooks/queries/subscription-offers'
 
 const PLAN_NAMES: Record<PendingSubscriptionOffer['plan'], string> = {
@@ -16,7 +17,12 @@ const PLAN_NAMES: Record<PendingSubscriptionOffer['plan'], string> = {
 export function SubscriptionOfferBanner() {
   const router = useRouter()
   const { data: session } = useSession()
-  const viewerId = session?.session?.impersonatedBy ? null : (session?.user?.id ?? null)
+  const { billingEnabled } = useDeploymentShape()
+  // Offers are matched to a verified email, so an unverified viewer never has one to see.
+  const viewerId =
+    billingEnabled && session?.user?.emailVerified && !session.session?.impersonatedBy
+      ? session.user.id
+      : null
   const { data } = usePendingSubscriptionOffers(viewerId)
   const offer = data?.offers[0]
   if (!offer) return null

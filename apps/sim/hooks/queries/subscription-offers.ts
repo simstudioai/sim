@@ -7,7 +7,8 @@ import {
 } from '@/lib/api/contracts/subscription-offers'
 
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
-const PENDING_SUBSCRIPTION_OFFERS_STALE_TIME = 5 * 60 * 1000
+/** Offers change rarely and claiming one drops this read, so the banner reads it about hourly. */
+const PENDING_SUBSCRIPTION_OFFERS_STALE_TIME = 60 * 60 * 1000
 
 const subscriptionOfferKeys = {
   all: ['subscription-offers'] as const,
