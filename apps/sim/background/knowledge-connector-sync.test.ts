@@ -196,21 +196,6 @@ describe('knowledge connector sync worker', () => {
     expect(mockWarn).not.toHaveBeenCalled()
   })
 
-  it('classifies a persisted connector error as a failed task', () => {
-    expect(
-      classifyConnectorSyncResult({
-        docsAdded: 0,
-        docsUpdated: 0,
-        docsDeleted: 0,
-        docsUnchanged: 0,
-        docsSkipped: 0,
-        docsFailed: 0,
-        processingDispatch: { requested: 0, accepted: 0, failed: 0 },
-        error: 'provider unavailable',
-      })
-    ).toBe('failed')
-  })
-
   it('fails the Trigger run for a persisted connector error without a whole-sync retry', async () => {
     mockAssertConnectorSyncPayload.mockReturnValue({
       connectorId: 'connector-1',
