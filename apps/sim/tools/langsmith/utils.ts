@@ -40,7 +40,7 @@ const ERROR_TEXT_SUFFIX = '...'
  * large payload echo would otherwise land whole in the error string, the
  * execution log, and the model's context.
  */
-export const ERROR_TEXT_MAX_LENGTH = 500
+const ERROR_TEXT_MAX_LENGTH = 500
 
 /**
  * Caps an upstream error body at {@link ERROR_TEXT_MAX_LENGTH} characters in

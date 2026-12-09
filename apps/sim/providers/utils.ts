@@ -106,7 +106,7 @@ async function fetchWorkflowMetadata(
  * This object contains only model lists and patterns - no executeRequest implementations.
  * For server-side execution, use @/providers/registry.
  */
-export interface ProviderMetadata {
+interface ProviderMetadata {
   id: string
   name: string
   description: string
@@ -301,11 +301,6 @@ export function getProviderFromModel(model: string): ProviderId {
   }
 
   return providerId
-}
-
-export function getProvider(id: string): ProviderMetadata | undefined {
-  const providerId = id.split('/')[0] as ProviderId
-  return providers[providerId]
 }
 
 export function getAllProviderIds(): ProviderId[] {

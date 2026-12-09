@@ -41,7 +41,7 @@ interface ResolvedDocPreview {
  * yields `loading` (committed, still fetching) or `empty` (nothing committed). An
  * error is surfaced only when there is no binary to render.
  */
-export function resolveDocPreviewBinary({
+function resolveDocPreviewBinary({
   data,
   isPlaceholderData,
   error,

@@ -12,7 +12,7 @@
  * session for the matching existing user. SSO uses a separate `/sign-in/sso`
  * endpoint and is unaffected by this list.
  */
-export const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
+const SIGN_IN_PROVIDER_IDS = ['google', 'github', 'microsoft'] as const
 
 const signInProviderIdSet: ReadonlySet<string> = new Set(SIGN_IN_PROVIDER_IDS)
 

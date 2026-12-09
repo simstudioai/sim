@@ -100,7 +100,7 @@ export type SyntheticFilePreviewPayload =
   | SyntheticFilePreviewContentPayload
   | SyntheticFilePreviewCompletePayload
 
-export type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
+type SyntheticFilePreviewEventEnvelope = MothershipStreamV1Envelope<
   'tool',
   SyntheticFilePreviewPayload
 >
@@ -394,7 +394,7 @@ function isSyntheticFilePreviewPayload(value: unknown): value is SyntheticFilePr
   }
 }
 
-export function isSyntheticFilePreviewEventEnvelope(
+function isSyntheticFilePreviewEventEnvelope(
   value: unknown
 ): value is SyntheticFilePreviewEventEnvelope {
   return isSyntheticEnvelopeBase(value) && isSyntheticFilePreviewPayload(value.payload)

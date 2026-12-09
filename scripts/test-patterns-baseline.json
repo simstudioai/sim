@@ -9,7 +9,6 @@
   "global-remock\tapps/sim/lib/knowledge/documents/processing-recovery-queue.test.ts\t@trigger.dev/core/v3",
   "global-remock\tapps/sim/lib/mothership/request/lifecycle/run.test.ts\t@/lib/core/config/env",
   "global-remock\tapps/sim/scripts/backfill-trace-spans.test.ts\t@sim/db",
-  "global-remock\tapps/sim/tools/github/branch_protection_and_workflow_runs.test.ts\t@/tools/registry",
   "global-remock\tapps/sim/tools/pitchbook/pitchbook.test.ts\t@/tools/registry",
   "global-remock\tapps/sim/tools/semrush/semrush.test.ts\t@/tools/registry",
   "local-factory\tapps/sim/app/(interfaces)/chat/components/message/message.test.tsx\t@sim/emcn",

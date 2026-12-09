@@ -446,7 +446,7 @@ const RUNTIME_SPECIAL_TAG_NAMES = [
  * cover all of them rather than hand-picking a subset that silently drifts —
  * the same treatment the sibling `*_TYPES` unions above already get.
  */
-export const SPECIAL_TAG_NAMES = [
+const SPECIAL_TAG_NAMES = [
   'thinking',
   'options',
   'usage_upgrade',
