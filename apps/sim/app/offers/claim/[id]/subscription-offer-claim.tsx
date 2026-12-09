@@ -262,9 +262,14 @@ export default function SubscriptionOfferClaim({
     )
   }
 
-  const queryErrorCode = detailsQuery.error
-    ? (apiErrorField(detailsQuery.error, 'error') ?? 'server-error')
-    : null
+  /** A claim waiting on setup whose session ended asks to sign in again, below. */
+  const claimSessionEnded =
+    (acceptOffer.isSuccess || details?.status === 'claimed') &&
+    isSessionEndedError(detailsQuery.error)
+  const queryErrorCode =
+    detailsQuery.error && !claimSessionEnded
+      ? (apiErrorField(detailsQuery.error, 'error') ?? 'server-error')
+      : null
   const acceptErrorCode = acceptOffer.error
     ? (apiErrorField(acceptOffer.error, 'error') ?? 'server-error')
     : null
@@ -337,7 +342,7 @@ export default function SubscriptionOfferClaim({
   }
   if (acceptOffer.isSuccess || details.status === 'claimed') {
     const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
-    if (isSessionEndedError(detailsQuery.error)) {
+    if (claimSessionEnded) {
       return (
         <InviteLayout>
           <InviteStatusCard

@@ -426,6 +426,19 @@ describe('SubscriptionOfferClaim', () => {
       expect(mockPush).not.toHaveBeenCalled()
     })
 
+    it('offers sign-in on a reopened claim when applying the plan ends the session', async () => {
+      details = offerDetails({
+        status: 'claimed',
+        organizationId: ORGANIZATION_ID,
+        workspaces: null,
+      })
+      await renderClaim()
+      claimedReadSessionEnded = true
+      await pollOnce()
+
+      expect(actionLabels()).toEqual(['Sign in'])
+    })
+
     it('keeps checking a reopened claim and offers its workspace once ready', async () => {
       details = offerDetails({
         status: 'claimed',
