@@ -192,7 +192,7 @@ describe('parseWorkflowLock', () => {
   })
 
   it('checks a long parent chain in linear time', () => {
-    // 64 to 512 blocks, not the cap: a chain at the cap outgrows the CPU cache, which narrows the
+    // 32 to 512 blocks, not the cap: a chain at the cap outgrows the CPU cache, which narrows the
     // gap between linear and quadratic growth.
     expectLinearGrowth((n) => {
       const blocks: Record<string, unknown> = {}
@@ -206,7 +206,7 @@ describe('parseWorkflowLock', () => {
       }
       const lock = { version: 1, blocks, variables: {} }
       return () => parseWorkflowLock(lock)
-    }, 64)
+    }, 32)
   })
 
   it('refuses more blocks or variables than a workflow may hold, before reading them', () => {

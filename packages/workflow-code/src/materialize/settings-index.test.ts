@@ -28,6 +28,6 @@ describe('settingsIndex', () => {
         const matches = settingsIndex(indexed)
         for (const [, block] of lookups) Array.from(matches(block))
       }
-    }, 250)
+    }, 125)
   })
 })

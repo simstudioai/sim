@@ -15,9 +15,9 @@ import { expect } from 'vitest'
 export const SCALING_FACTOR = 16
 
 /**
- * Linear growth is 16x and n log n about 20x; 64x leaves 3-4x room for allocation, cache and GC
- * noise on a slow runner and still fails anything quadratic (256x) by a factor of four. At 8x with a
- * 20x bound, linear steps measured 20-25x on CI.
+ * Linear growth is 16x and n log n about 20x; quadratic is 256x, four times this bound. With an 8x
+ * gap and a 20x bound, linear steps measured 20-25x on CI, so that bound sat inside the noise of
+ * correct code; every caller passes under this one.
  */
 const MAX_GROWTH = 64
 
