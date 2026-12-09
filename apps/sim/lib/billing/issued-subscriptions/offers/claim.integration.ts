@@ -128,7 +128,8 @@ async function createUser({ verified = true }: { verified?: boolean } = {}): Pro
 }
 
 function inDays(days: number): string {
-  return new Date(Date.now() + days * DAY_MS).toISOString()
+  // On a whole second, as a sponsorship's end is stored.
+  return new Date(Math.floor((Date.now() + days * DAY_MS) / 1000) * 1000).toISOString()
 }
 
 function teamTerms(email: string, overrides: Partial<AdminSubscriptionOfferTerms> = {}) {
