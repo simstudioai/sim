@@ -83,6 +83,7 @@ import {
   ENTERPRISE_PROVISION_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
+import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import { enterpriseIssuanceOutboxHandlers } from '@/lib/billing/enterprise-provisioning'
 import {
   acceptSubscriptionOffer,
@@ -238,9 +239,12 @@ async function memberships(userId: string) {
     .where(eq(member.userId, userId))
 }
 
-async function personalWorkspace(ownerId: string, collaboratorIds: string[] = []) {
+async function personalWorkspace(
+  ownerId: string,
+  collaboratorIds: string[] = [],
+  workspaceId = generateId()
+) {
   const projectId = generateId()
-  const workspaceId = generateId()
   await db.insert(project).values({ id: projectId, name: 'Personal', ownerId })
   await db.insert(workspace).values({
     id: workspaceId,
@@ -322,25 +326,32 @@ async function workspaceMoves(operationId: string) {
   return new Map(rows.map((row) => [(row.payload as { workspaceId: string }).workspaceId, row]))
 }
 
-/** Runs one scheduled workspace move as the outbox worker would, completing it. */
+/**
+ * Runs one scheduled workspace move as the outbox worker would, completing it. Throws when the
+ * handler defers it behind an earlier move, which the worker would leave pending.
+ */
 async function runWorkspaceMove(event: typeof outboxEvent.$inferSelect) {
   let payload = event.payload as Record<string, unknown>
-  await enterpriseIssuanceOutboxHandlers[ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE](payload, {
-    eventId: event.id,
-    eventType: event.eventType,
-    attempts: 0,
-    maxAttempts: 10,
-    signal: new AbortController().signal,
-    checkpointPayload: async (patch) => {
-      payload = { ...payload, ...patch }
-      await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
-    },
-  })
+  const result = await enterpriseIssuanceOutboxHandlers[ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE](
+    payload,
+    {
+      eventId: event.id,
+      eventType: event.eventType,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload: async (patch) => {
+        payload = { ...payload, ...patch }
+        await db.update(outboxEvent).set({ payload }).where(eq(outboxEvent.id, event.id))
+      },
+    }
+  )
+  if (result) throw new Error(`workspace move deferred: ${result.reason}`)
   await setStep(event.id, 'completed')
 }
 
-async function archivedPersonalWorkspace(ownerId: string) {
-  const workspaceId = await personalWorkspace(ownerId)
+async function archivedPersonalWorkspace(ownerId: string, workspaceId = generateId()) {
+  await personalWorkspace(ownerId, [], workspaceId)
   await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, workspaceId))
   return workspaceId
 }
@@ -357,6 +368,7 @@ async function claimTeam(workspaceIds: (recipient: TestUser) => Promise<string[]
   const operationId = claimed.issueOperationId
   return {
     chosen,
+    offerId: issued.id,
     operationId,
     setup: async () =>
       (
@@ -819,8 +831,9 @@ describe('the setup a claim reports', () => {
     let active = ''
     let archived = ''
     const claim = await claimTeam(async (recipient) => {
-      active = await personalWorkspace(recipient.id)
-      archived = await archivedPersonalWorkspace(recipient.id)
+      // Moves run in workspace-id order, so these ids make the archived workspace move first.
+      archived = await archivedPersonalWorkspace(recipient.id, `a-${generateId()}`)
+      active = await personalWorkspace(recipient.id, [], `b-${generateId()}`)
       return [active, archived]
     })
     expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
@@ -848,6 +861,43 @@ describe('the setup a claim reports', () => {
       await runWorkspaceMove(move)
     }
     expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: null })
+  })
+
+  it('stays pending until the plan applies when the claim selected no workspace', async () => {
+    const claim = await claimTeam(async () => [])
+    const [operation] = await db
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(eq(outboxEvent.id, claim.operationId))
+    await db
+      .update(outboxEvent)
+      .set({ payload: { ...(operation?.payload as Record<string, unknown>), workspaceIds: [] } })
+      .where(eq(outboxEvent.id, claim.operationId))
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    await setStep(claim.operationId, 'completed')
+    expect(await claim.setup()).toEqual({ status: 'ready', workspaceId: null })
+  })
+
+  it('reports a backfilled claim still on its activation step as unfinished', async () => {
+    const claim = await claimTeam(async (recipient) => [await personalWorkspace(recipient.id)])
+    const activationId = generateId()
+    await db.insert(outboxEvent).values({
+      id: activationId,
+      eventType: ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
+      payload: { claimId: claim.offerId },
+    })
+    await db
+      .update(issuedSubscriptionOffer)
+      .set({ issueOperationId: activationId })
+      .where(eq(issuedSubscriptionOffer.id, claim.offerId))
+    expect(await claim.setup()).toEqual({ status: 'pending', workspaceId: null })
+
+    await setStep(activationId, 'pending', 'Stripe request timed out')
+    expect(await claim.setup()).toEqual({ status: 'retrying', workspaceId: null })
+
+    await setStep(activationId, 'dead_letter', 'Stripe rejected the subscription')
+    expect(await claim.setup()).toEqual({ status: 'failed', workspaceId: null })
   })
 
   it('reports retrying while a step that failed is being retried', async () => {

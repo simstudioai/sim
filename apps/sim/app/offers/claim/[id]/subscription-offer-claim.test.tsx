@@ -129,31 +129,41 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
   }
 )
 
+interface StandInMutationOptions {
+  mutationFn: (variables: unknown) => Promise<unknown>
+  onSuccess?: (data: unknown, variables: unknown) => void
+}
+
+function isStandInMutationOptions(value: unknown): value is StandInMutationOptions {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'mutationFn' in value &&
+    typeof value.mutationFn === 'function'
+  )
+}
+
 /** Runs the mutationFn, then the hook's and the call's onSuccess, as useMutation does. */
-reactQueryMockFns.mockUseMutation.mockImplementation(
-  (options: {
-    mutationFn: (variables: unknown) => Promise<unknown>
-    onSuccess?: (data: unknown, variables: unknown) => void
-  }) => {
-    const [state, setState] = useState<{
-      data: unknown
-      variables: unknown
-      isSuccess: boolean
-    }>({ data: undefined, variables: undefined, isSuccess: false })
-    return {
-      ...state,
-      error: null,
-      isPending: false,
-      mutate: (variables: unknown, callOptions?: { onSuccess?: (data: unknown) => void }) => {
-        void options.mutationFn(variables).then((data) => {
-          options.onSuccess?.(data, variables)
-          callOptions?.onSuccess?.(data)
-          setState({ data, variables, isSuccess: true })
-        })
-      },
-    }
+reactQueryMockFns.mockUseMutation.mockImplementation((options?: unknown) => {
+  if (!isStandInMutationOptions(options)) throw new Error('useMutation needs a mutationFn')
+  const [state, setState] = useState<{
+    data: unknown
+    variables: unknown
+    isSuccess: boolean
+  }>({ data: undefined, variables: undefined, isSuccess: false })
+  return {
+    ...state,
+    error: null,
+    isPending: false,
+    mutate: (variables: unknown, callOptions?: { onSuccess?: (data: unknown) => void }) => {
+      void options.mutationFn(variables).then((data) => {
+        options.onSuccess?.(data, variables)
+        callOptions?.onSuccess?.(data)
+        setState({ data, variables, isSuccess: true })
+      })
+    },
   }
-)
+})
 
 const ORGANIZATION_ID = 'organization-1'
 

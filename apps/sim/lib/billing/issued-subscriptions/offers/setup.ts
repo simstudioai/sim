@@ -3,6 +3,7 @@ import { outboxEvent, workspace } from '@sim/db/schema'
 import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { parseEnterpriseProvisionPayload } from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
+import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
 
 /**
@@ -40,10 +41,19 @@ function hasRetried(step: OutboxStepState): boolean {
   return RUNNING_STATUSES.has(step.status) && step.lastError !== null
 }
 
+function unfinished(...steps: OutboxStepState[]): SubscriptionOfferSetup {
+  if (steps.some((step) => step.status === 'dead_letter')) {
+    return { status: 'failed', workspaceId: null }
+  }
+  return { status: steps.some(hasRetried) ? 'retrying' : 'pending', workspaceId: null }
+}
+
 /**
  * The setup state of a claim whose issue operation is `operationId`, or null when the operation
- * cannot be read. Moves are scheduled only after the plan applies, so a chosen workspace with no
- * completed move keeps setup pending; any step in `dead_letter` fails it.
+ * cannot be read. Setup is ready only once the issue operation completed and every chosen
+ * workspace's move completed; any step in `dead_letter` fails it. A backfilled owner claim points
+ * at its activation event until that event starts the real issue operation and repoints the offer,
+ * so the activation reports as unfinished rather than unreadable.
  */
 export async function readSubscriptionOfferSetup(
   operationId: string,
@@ -51,6 +61,7 @@ export async function readSubscriptionOfferSetup(
 ): Promise<SubscriptionOfferSetup | null> {
   const [operation] = await db
     .select({
+      eventType: outboxEvent.eventType,
       status: outboxEvent.status,
       lastError: outboxEvent.lastError,
       payload: outboxEvent.payload,
@@ -60,9 +71,10 @@ export async function readSubscriptionOfferSetup(
     .where(eq(outboxEvent.id, operationId))
     .limit(1)
   if (!operation) return null
+  if (operation.eventType === ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE) return unfinished(operation)
   const workspaceIds = selectedWorkspaceIds(operation.payload)
   if (!workspaceIds) return null
-  if (operation.status === 'dead_letter') return { status: 'failed', workspaceId: null }
+  if (operation.status === 'dead_letter') return unfinished(operation)
 
   const workspaceIdExpression = sql<string>`${outboxEvent.payload} ->> 'workspaceId'`
   const moves = await db
@@ -79,16 +91,11 @@ export async function readSubscriptionOfferSetup(
         sql`${outboxEvent.payload} ->> 'provisioningOperationId' = ${operationId}`
       )
     )
-  if (moves.some((move) => move.status === 'dead_letter')) {
-    return { status: 'failed', workspaceId: null }
-  }
-
   const moved = new Set(
     moves.filter((move) => move.status === 'completed').map((move) => move.workspaceId)
   )
-  if (!workspaceIds.every((id) => moved.has(id))) {
-    const retrying = hasRetried(operation) || moves.some(hasRetried)
-    return { status: retrying ? 'retrying' : 'pending', workspaceId: null }
+  if (operation.status !== 'completed' || !workspaceIds.every((id) => moved.has(id))) {
+    return unfinished(operation, ...moves)
   }
 
   const active =
