@@ -197,16 +197,6 @@ afterAll(async () => {
 })
 
 describe('selectedOutputs on a run that calls a child workflow', () => {
-  it('completes and returns a parent block output selected by name and path', async () => {
-    const result = await run(['done.data'])
-
-    expect(result).toMatchObject({
-      ok: true,
-      status: 'completed',
-      blockOutputs: { 'done.data': { answer: 'from child' } },
-    })
-  })
-
   it('returns a child block output selected by child workflow, block name, and path', async () => {
     const childSelector = `${childWorkflowId}.childdone.data`
     const result = await run([childSelector, 'done.data'])

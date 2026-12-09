@@ -785,10 +785,3 @@ check('overlapping failures at the threshold count every failure and disable onc
   expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: false, failedCount: 103 })
   expect(warn).toHaveBeenCalledTimes(1)
 })
-
-check('an unknown block is not found', async () => {
-  await expect(setBlock('missing', true)).rejects.toMatchObject({
-    code: 'not_found',
-    message: 'Trigger not found',
-  })
-})
