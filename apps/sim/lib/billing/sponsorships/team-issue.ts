@@ -182,11 +182,19 @@ export async function startSponsoredTeamIssue(
     },
   })
 
+  // An owner who already has a Stripe customer gets it on the row now, so the customer's own
+  // tools (the billing portal) are refused from the issue on; the issue bills that customer.
+  const [owner] = await tx
+    .select({ stripeCustomerId: user.stripeCustomerId })
+    .from(user)
+    .where(eq(user.id, input.ownerUserId))
+    .limit(1)
   await tx.insert(subscription).values({
     id: subscriptionId,
     plan,
     referenceId: resolved.organizationId,
     status: ISSUING_STATUS,
+    stripeCustomerId: owner?.stripeCustomerId || null,
     seats: input.seats,
     billingInterval: 'month',
     metadata: { [SPONSORED_TEAM_ISSUED_SUBSCRIPTION.metadataKey]: operationId },
@@ -416,8 +424,8 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
     await context.checkpointPayload({ stripeProgress })
     payload.stripeProgress = stripeProgress
   }
-  // The row names its customer before Stripe can hold the subscription, so the customer's own
-  // tools (the billing portal) are refused from then on, not only once activation records it.
+  // An owner without a customer at issue gets one above: the row names it before Stripe can hold
+  // the subscription, so the portal is refused from then on, not only once activation records it.
   await db
     .update(subscription)
     .set({ stripeCustomerId: customerId })

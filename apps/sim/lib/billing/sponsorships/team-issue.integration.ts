@@ -165,6 +165,7 @@ import {
   applySponsoredTeamLimitTx,
   measureSponsoredTeamOwed,
 } from '@/lib/billing/sponsorships/team-limit'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
@@ -2403,7 +2404,7 @@ describe("the Stripe plugin and a sponsored Team's row", () => {
       emailAndPassword: { enabled: true },
       plugins: [
         stripePlugin({
-          stripeClient: stripeFake as unknown as Stripe,
+          stripeClient: requireStripeClient(),
           stripeWebhookSecret: 'whsec_fixture',
           subscription: {
             enabled: true,
