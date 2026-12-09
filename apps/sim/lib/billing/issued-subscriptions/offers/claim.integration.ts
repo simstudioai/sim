@@ -22,6 +22,7 @@
  */
 import { db } from '@sim/db'
 import {
+  auditLog,
   invitation,
   invitationWorkspaceGrant,
   issuedSubscriptionOffer,
@@ -38,7 +39,7 @@ import { createRouteContext } from '@sim/testing/helpers/http'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 
@@ -61,6 +62,7 @@ const { restoreEnvironment } = vi.hoisted(() => {
 })
 
 // Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
+const previousSponsoredSubscriptions = env.SPONSORED_SUBSCRIPTIONS
 Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
 vi.mock('@/lib/billing/stripe-client', async () => {
@@ -350,12 +352,29 @@ afterAll(async () => {
       await db.delete(organization).where(inArray(organization.id, organizationIds))
     }
     await db.delete(outboxEvent).where(gte(outboxEvent.createdAt, testStartedAt))
+    // Audit rows this suite's offers, claims and issues wrote, by the offers, organizations and
+    // users they name as resource, actor or organization.
+    const auditedIds = [...offerIds, ...organizationIds, ...userIds]
+    if (auditedIds.length > 0) {
+      await db
+        .delete(auditLog)
+        .where(
+          or(
+            inArray(auditLog.resourceId, auditedIds),
+            userIds.length > 0 ? inArray(auditLog.actorId, userIds) : undefined,
+            organizationIds.length > 0
+              ? inArray(sql`${auditLog.metadata} ->> 'organizationId'`, organizationIds)
+              : undefined
+          )
+        )
+    }
     if (userIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
       await db.delete(user).where(inArray(user.id, userIds))
     }
   } finally {
     restoreEnvironment()
+    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
 

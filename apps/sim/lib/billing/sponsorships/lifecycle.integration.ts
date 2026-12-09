@@ -26,6 +26,7 @@
  */
 import { db } from '@sim/db'
 import {
+  auditLog,
   member,
   organization,
   outboxEvent,
@@ -38,7 +39,7 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
+import { eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { restoreEnvironment } = vi.hoisted(() => {
@@ -163,6 +164,7 @@ function toSeconds(iso: string): number {
 /** A sponsored Team, issued and active in Stripe, as the issue operation leaves it. */
 async function activeSponsoredTeam(seats = 3, endsInDays = 30) {
   const ownerId = await createUser()
+  // Below the use case and its `sponsored-subscriptions` flag gate, which this suite never turns on.
   const issued = await issueSponsoredTeam({
     ownerUserId: ownerId,
     organizationName: 'Lifecycle Team',
@@ -431,6 +433,22 @@ afterAll(async () => {
       await db.delete(organization).where(inArray(organization.id, organizationIds))
     }
     await db.delete(outboxEvent).where(gte(outboxEvent.createdAt, testStartedAt))
+    // Audit rows this suite's issues, credits and lifecycle changes wrote, by the organizations
+    // and users they name as resource, actor or organization.
+    const auditedIds = [...organizationIds, ...userIds]
+    if (auditedIds.length > 0) {
+      await db
+        .delete(auditLog)
+        .where(
+          or(
+            inArray(auditLog.resourceId, auditedIds),
+            userIds.length > 0 ? inArray(auditLog.actorId, userIds) : undefined,
+            organizationIds.length > 0
+              ? inArray(sql`${auditLog.metadata} ->> 'organizationId'`, organizationIds)
+              : undefined
+          )
+        )
+    }
     if (userIds.length > 0) {
       await db.delete(subscription).where(inArray(subscription.referenceId, userIds))
       await db.delete(user).where(inArray(user.id, userIds))

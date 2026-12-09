@@ -75,6 +75,7 @@ const { restoreEnvironment } = vi.hoisted(() => {
 })
 
 // Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
+const previousSponsoredSubscriptions = env.SPONSORED_SUBSCRIPTIONS
 Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
 vi.mock('@/lib/billing/stripe-client', async () => {
@@ -480,6 +481,7 @@ afterAll(async () => {
     }
   } finally {
     restoreEnvironment()
+    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: previousSponsoredSubscriptions })
   }
 })
 
