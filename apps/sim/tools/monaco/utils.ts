@@ -1093,6 +1093,15 @@ function mapMonacoSequenceTask(value: unknown): MonacoSequenceTask {
     outcome: toStringOrNull(task.outcome),
     hold_reason: toStringOrNull(task.hold_reason),
     hold_until: toStringOrNull(task.hold_until),
+    attachments: toArray(task.attachments).map((item) => {
+      const attachment = toRecord(item)
+      return {
+        id: toStringOrNull(attachment.id) ?? '',
+        filename: toStringOrNull(attachment.filename),
+        size: toNumberOrNull(attachment.size),
+        mime_type: toStringOrNull(attachment.mime_type),
+      }
+    }),
   }
 }
 

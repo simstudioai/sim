@@ -19022,13 +19022,104 @@
         }
       ],
       "operationCount": 46,
-      "triggers": [],
-      "triggerCount": 0,
+      "triggers": [
+        {
+          "id": "monaco_deal_created",
+          "name": "Monaco Deal Created",
+          "description": "Trigger workflow when a deal (opportunity) is created in Monaco"
+        },
+        {
+          "id": "monaco_deal_stage_changed",
+          "name": "Monaco Deal Stage Changed",
+          "description": "Trigger workflow when a deal (opportunity) moves to another stage in Monaco"
+        },
+        {
+          "id": "monaco_deal_won",
+          "name": "Monaco Deal Won",
+          "description": "Trigger workflow when a deal (opportunity) is won in Monaco"
+        },
+        {
+          "id": "monaco_deal_field_changed",
+          "name": "Monaco Deal Field Changed",
+          "description": "Trigger workflow when a chosen field changes on a deal (opportunity) in Monaco"
+        },
+        {
+          "id": "monaco_account_created",
+          "name": "Monaco Account Created",
+          "description": "Trigger workflow when an account is created in Monaco"
+        },
+        {
+          "id": "monaco_account_field_changed",
+          "name": "Monaco Account Field Changed",
+          "description": "Trigger workflow when a chosen field changes on an account in Monaco"
+        },
+        {
+          "id": "monaco_contact_created",
+          "name": "Monaco Contact Created",
+          "description": "Trigger workflow when a user or the API creates a contact in Monaco"
+        },
+        {
+          "id": "monaco_contact_field_changed",
+          "name": "Monaco Contact Field Changed",
+          "description": "Trigger workflow when a chosen field changes on a contact in Monaco"
+        },
+        {
+          "id": "monaco_meeting_booked",
+          "name": "Monaco Meeting Booked",
+          "description": "Trigger workflow when a meeting is booked with an external domain in Monaco"
+        },
+        {
+          "id": "monaco_meeting_transcript_ready",
+          "name": "Monaco Meeting Transcript Ready",
+          "description": "Trigger workflow when a meeting transcript is ready in Monaco"
+        },
+        {
+          "id": "monaco_task_created",
+          "name": "Monaco Task Created",
+          "description": "Trigger workflow when a task is created in Monaco"
+        },
+        {
+          "id": "monaco_task_updated",
+          "name": "Monaco Task Updated",
+          "description": "Trigger workflow when a task is updated in Monaco"
+        },
+        {
+          "id": "monaco_message_received",
+          "name": "Monaco Message Received",
+          "description": "Trigger workflow when an inbound email is received in Monaco"
+        },
+        {
+          "id": "monaco_message_sent",
+          "name": "Monaco Message Sent",
+          "description": "Trigger workflow when an outbound email is sent in Monaco"
+        },
+        {
+          "id": "monaco_sequence_replied",
+          "name": "Monaco Sequence Replied",
+          "description": "Trigger workflow when a contact replies to a sequence in Monaco"
+        },
+        {
+          "id": "monaco_tag_added",
+          "name": "Monaco Tag Added",
+          "description": "Trigger workflow when a tag is added to a contact or account in Monaco"
+        },
+        {
+          "id": "monaco_tag_removed",
+          "name": "Monaco Tag Removed",
+          "description": "Trigger workflow when a tag is removed from a contact or account in Monaco"
+        },
+        {
+          "id": "monaco_linkedin_connection_made",
+          "name": "Monaco LinkedIn Connection Made",
+          "description": "Trigger workflow when a LinkedIn connection is made in Monaco"
+        }
+      ],
+      "triggerCount": 18,
       "authType": "api-key",
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement", "automation", "agentic"],
-      "updatedAt": "2026-11-13"
+      "updatedAt": "2026-12-09"
     },
     {
       "type": "monday",

@@ -19,7 +19,7 @@ export const MONACO_LIST_PARAMS = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Filters as an array of {"field", "condition", "value"} rules (ANDed), or an {"operator": "and"|"or", "filters": [...]} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields.',
+      'Filters as an array of {"field", "condition", "value"} rules (ANDed), or an {"operator": "and"|"or", "filters": [...]} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than (after) and less_than (before). Use Get Field Schemas to find filterable fields and the conditions each allows.',
   },
   sort: {
     type: 'string',
@@ -93,7 +93,7 @@ export const MONACO_CONTACT_WRITE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Job title of the contact',
+    description: 'Job title of the contact (max 1024 characters)',
   },
   phoneNumber: {
     type: 'string',
@@ -105,7 +105,7 @@ export const MONACO_CONTACT_WRITE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Location of the contact (max 256 characters)',
+    description: 'Location of the contact (max 512 characters)',
   },
   accountId: {
     type: 'string',
@@ -145,7 +145,7 @@ export const MONACO_CONTACT_WRITE_PARAMS = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false.',
+      'Deprecated by Monaco. Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false.',
   },
   customFields: {
     type: 'json',
@@ -165,14 +165,14 @@ export const MONACO_ACCOUNT_WRITE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Display name for the account (max 256 characters)',
+    description: 'Display name for the account (max 1024 characters)',
   },
   status: {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
     description:
-      'Account status (max 64 characters). Suggested values: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED; any string is accepted.',
+      'Account status. One of: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED.',
   },
   notes: {
     type: 'string',
@@ -216,7 +216,7 @@ export const MONACO_ACCOUNT_WRITE_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Company description (max 8192 characters)',
+    description: 'Company description (max 32,768 characters)',
   },
   employeeCount: {
     type: 'number',
@@ -261,7 +261,7 @@ export const MONACO_ACCOUNT_WRITE_PARAMS = {
     required: false,
     visibility: 'user-or-llm',
     description:
-      "Industries from Monaco's standard list (each max 128 characters), as an array or comma-separated list. Replaces the current list.",
+      "Industries from Monaco's standard list (at most 32, each max 128 characters), as an array or comma-separated list. Replaces the current list.",
   },
   businessModel: {
     type: 'string',

@@ -3,7 +3,11 @@ import { account } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toRecord } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
-import { refreshAccessTokenIfNeeded, resolveOAuthAccountId } from '@/lib/oauth/credential-service'
+import {
+  refreshAccessTokenIfNeeded,
+  resolveOAuthAccountId,
+  resolveServiceAccountToken,
+} from '@/lib/oauth/credential-service'
 import { buildWebhookTriggerUrl } from '@/lib/webhooks/trigger-url'
 
 const logger = createLogger('WebhookProviderSubscriptions')
@@ -60,4 +64,22 @@ export async function getCredentialAccessToken(
 ): Promise<string | null> {
   const owner = await getCredentialOwner(credentialId, requestId)
   return owner ? refreshAccessTokenIfNeeded(owner.accountId, owner.userId, requestId) : null
+}
+
+/**
+ * Resolve a saved service-account credential to its provider token.
+ *
+ * Returns null unless the credential is a service account of exactly `providerId`, so a saved
+ * secret is never sent to another provider.
+ */
+export async function getServiceAccountAccessToken(
+  credentialId: string,
+  providerId: string
+): Promise<string | null> {
+  const resolved = await resolveOAuthAccountId(credentialId)
+  if (resolved?.credentialType !== 'service_account' || resolved.providerId !== providerId) {
+    return null
+  }
+  const { accessToken } = await resolveServiceAccountToken(credentialId, providerId)
+  return accessToken
 }
