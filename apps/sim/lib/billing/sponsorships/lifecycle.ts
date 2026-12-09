@@ -86,6 +86,15 @@ export async function lockLiveSponsorship(
   if (!live) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
+  assertSponsorshipChangeable(live)
+  return live
+}
+
+/**
+ * Refuses a change to a sponsorship still being issued, one an admin already ended, and one
+ * ending within {@link MIN_CHANGE_WINDOW_MS}, whose Stripe terms may already be the paid phase's.
+ */
+function assertSponsorshipChangeable(live: LiveSponsorship): void {
   if (
     !live.subscription.stripeSubscriptionId ||
     !hasUsableSubscriptionStatus(live.subscription.status)
@@ -101,7 +110,6 @@ export async function lockLiveSponsorship(
       'The sponsorship ends within the hour; contact support to change how it ends'
     )
   }
-  return live
 }
 
 /**
@@ -125,16 +133,25 @@ export async function scheduleSponsorshipSync(
 /**
  * Records an admin's seat change on a live sponsorship, under the organization lock the caller
  * holds: the sponsorship's seats are its cap, and the only writer of them after the issue. Moves
- * the revision and schedules the sync so Stripe follows. Returns false when the subscription has
- * no live sponsorship.
+ * the revision and schedules the sync so Stripe follows. Refuses the change as the lifecycle
+ * lock does when the sponsorship is ending or nearly over. Returns false when the subscription
+ * has no live sponsorship.
  */
 export async function recordSponsorshipSeatsTx(
   tx: DbTransaction,
   subscriptionId: string,
   seats: number
 ): Promise<boolean> {
-  const current = await selectSponsorship(tx, subscriptionId, { forUpdate: true })
-  if (!current || current.continuedAt) return false
+  const [live] = await tx
+    .select({ subscription, sponsorship: subscriptionSponsorship })
+    .from(subscriptionSponsorship)
+    .innerJoin(subscription, eq(subscription.id, subscriptionSponsorship.subscriptionId))
+    .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
+    .for('update')
+    .limit(1)
+  if (!live || live.sponsorship.continuedAt) return false
+  assertSponsorshipChangeable(live)
+  const current = live.sponsorship
   if (current.seats === seats) return true
   await tx
     .update(subscriptionSponsorship)
