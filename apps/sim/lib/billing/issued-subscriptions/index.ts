@@ -38,6 +38,7 @@ export {
   assertSponsorshipIssueEnabled,
   carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
+  hasSponsorshipSubscriptionTerms,
   isStripeResourceMissing,
   parseSponsorshipEnd,
   sponsorshipSubscriptionTerms,

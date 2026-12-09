@@ -121,6 +121,8 @@ function stripeSubscription(options: {
   configOperationId?: string
   seats?: number
   status?: Stripe.Subscription.Status
+  /** The sponsorship's terms: its 100% coupon and a `cancel_at` at this end. */
+  sponsoredUntil?: string
 }): Stripe.Subscription {
   const seats = options.seats ?? 12
   return {
@@ -131,7 +133,21 @@ function stripeSubscription(options: {
     days_until_due: 30,
     pause_collection: options.paused ? { behavior: 'keep_as_draft', resumes_at: null } : null,
     cancel_at_period_end: false,
-    cancel_at: null,
+    cancel_at: options.sponsoredUntil
+      ? Math.floor(new Date(options.sponsoredUntil).getTime() / 1000)
+      : null,
+    discounts: options.sponsoredUntil
+      ? [
+          {
+            coupon: {
+              id: 'sim_sponsorship_100',
+              percent_off: 100,
+              duration: 'forever',
+              valid: true,
+            },
+          },
+        ]
+      : [],
     canceled_at: null,
     ended_at: null,
     trial_start: null,
@@ -175,11 +191,14 @@ function queueSuccessfulExistingSubscriptionReconciliation(options: {
   creditBalance?: string
   selfServeUsageLimit?: string
   sponsorship?: { kind: string; continuedAt: Date | null }
+  /** Whether the webhook writes the row for the first time, with no sponsorship yet recorded. */
+  firstWrite?: boolean
 }) {
   // The row's recorded sponsorship, read before Stripe's metadata is trusted.
-  queueTableRows(schemaMock.subscription, [
-    { id: 'local-sub-1', sponsorship: options.sponsorship ?? null },
-  ])
+  queueTableRows(
+    schemaMock.subscription,
+    options.firstWrite ? [] : [{ id: 'local-sub-1', sponsorship: options.sponsorship ?? null }]
+  )
   queueTableRows(schemaMock.organization, [
     {
       creditBalance: options.creditBalance ?? '0',
@@ -383,6 +402,27 @@ describe('Enterprise webhook issuance correlation', () => {
     // 24,000 configured credits at 200 credits per dollar, with the $500 balance left out.
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({ orgUsageLimit: '120' })
+    )
+  })
+
+  it.each([
+    { label: 'without the sponsorship coupon', coupon: false, limit: '620' },
+    { label: 'with the sponsorship coupon and end date', coupon: true, limit: '120' },
+  ])('records a first write marked sponsored as a pilot only $label', async ({ coupon, limit }) => {
+    const endsAt = '2027-01-01T00:00:00.000Z'
+    const subscription = stripeSubscription(coupon ? { sponsoredUntil: endsAt } : {})
+    subscription.metadata.sponsored = 'true'
+    subscription.metadata.sponsorshipEndsAt = endsAt
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({ creditBalance: '500', firstWrite: true })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance unless sponsored.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: limit })
     )
   })
 

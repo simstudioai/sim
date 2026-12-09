@@ -37,6 +37,7 @@ import {
 import {
   enqueueIssuanceSetup,
   getIssuanceSeatRequirement,
+  hasSponsorshipSubscriptionTerms,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { insertSponsorship } from '@/lib/billing/sponsorships/records'
@@ -74,14 +75,16 @@ const logger = createLogger('BillingEnterprise')
 
 /**
  * When a sponsored Enterprise pilot ends, as issued: the `sponsorshipEndsAt` its issue wrote to
- * Stripe, or its `cancel_at`. A sponsored subscription with neither is malformed, so the webhook
- * fails and retries rather than record a pilot with no end.
+ * Stripe, but only when the subscription carries the sponsorship's terms for that end (read with
+ * `expand: ['discounts']`). Null when the metadata names no valid end or Stripe lacks the terms.
  */
-function sponsoredEnterpriseEnd(sponsorshipEndsAt: unknown, cancelAt: number | null): Date {
-  const issued = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
-  if (issued && Number.isFinite(issued.getTime())) return issued
-  if (cancelAt) return new Date(cancelAt * 1000)
-  throw new Error('Sponsored Enterprise subscription has no end date')
+function issuedSponsorshipEnd(
+  sponsorshipEndsAt: unknown,
+  stripeSubscription: Stripe.Subscription
+): Date | null {
+  const end = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
+  if (!end || !Number.isFinite(end.getTime())) return null
+  return hasSponsorshipSubscriptionTerms(stripeSubscription, end) ? end : null
 }
 export async function handleManualEnterpriseSubscription(event: Stripe.Event) {
   return processManualEnterpriseSubscription(event)
@@ -269,17 +272,6 @@ async function reconcileManualEnterpriseSubscription(
       )
       .where(eq(subscription.stripeSubscriptionId, stripeSubscription.id))
       .limit(1)
-    const sponsorshipEnd =
-      !recorded && issuedSponsored
-        ? sponsoredEnterpriseEnd(metadata.sponsorshipEndsAt, stripeSubscription.cancel_at)
-        : null
-    // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
-    // seats stay a cap and no saved self-serve headroom can lift its limit.
-    const sponsored = recorded
-      ? billingPolicy(null, recorded.sponsorship).sponsorship !== null
-      : issuedSponsored
-    const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
-
     const operationId = metadata.enterpriseOperationId
     let correlatedOperation: EnterpriseProvisionPayload | null = null
     let operationNewlyApplied = false
@@ -352,6 +344,33 @@ async function reconcileManualEnterpriseSubscription(
         })
       }
     }
+
+    // A first write records a sponsorship only when Stripe carries its terms: the one valid 100%
+    // coupon and a `cancel_at` at the end its metadata names. Metadata alone is not enough.
+    const sponsorshipEnd =
+      !recorded && issuedSponsored
+        ? issuedSponsorshipEnd(metadata.sponsorshipEndsAt, stripeSubscription)
+        : null
+    if (!recorded && issuedSponsored && !sponsorshipEnd) {
+      if (correlatedOperation) {
+        throw new Error(
+          `Enterprise issuance operation ${String(operationId)} does not yet match the Stripe subscription`
+        )
+      }
+      logger.error(
+        '[subscription] Sponsored metadata without sponsorship terms; treating as a contract',
+        {
+          subscriptionId: stripeSubscription.id,
+          referenceId,
+        }
+      )
+    }
+    // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
+    // seats stay a cap and no saved self-serve headroom can lift its limit.
+    const sponsored = recorded
+      ? billingPolicy(null, recorded.sponsorship).sponsorship !== null
+      : sponsorshipEnd !== null
+    const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
 
     const seatRequirement = await getIssuanceSeatRequirement({
       executor: tx,
