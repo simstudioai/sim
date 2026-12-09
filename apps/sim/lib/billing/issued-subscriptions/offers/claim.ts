@@ -221,12 +221,20 @@ async function reviewAcceptance(
 export async function getSubscriptionOfferDetails(
   claimant: Omit<SubscriptionOfferClaimant, 'userName'>
 ): Promise<SubscriptionOfferDetails | null> {
-  await ensureLegacyOwnerClaimOffer(claimant.offerId)
-  const [row] = await db
-    .select()
-    .from(issuedSubscriptionOffer)
-    .where(eq(issuedSubscriptionOffer.id, claimant.offerId))
-    .limit(1)
+  const readOffer = async () =>
+    (
+      await db
+        .select()
+        .from(issuedSubscriptionOffer)
+        .where(eq(issuedSubscriptionOffer.id, claimant.offerId))
+        .limit(1)
+    )[0]
+  let row = await readOffer()
+  if (!row) {
+    // An owner claim the backfill has not reached yet still opens.
+    await ensureLegacyOwnerClaimOffer(claimant.offerId)
+    row = await readOffer()
+  }
   if (!row) return null
   if (normalizeEmail(claimant.userEmail) !== row.recipientEmail) {
     if (claimant.token !== null && tokenMatches(row, claimant.token)) {

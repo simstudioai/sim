@@ -1223,9 +1223,13 @@ export async function moveWorkspaceToOrganization(params: {
             )
           }
         }
-        if (destinationSubscription && hasPaidSubscriptionStatus(destinationSubscription.status)) {
-          const [seatCap, memberRows, movedWorkspaceInvitations] = await Promise.all([
-            resolveSeatCap(destinationSubscription, tx),
+        const seatCap =
+          destinationSubscription && hasPaidSubscriptionStatus(destinationSubscription.status)
+            ? await resolveSeatCap(destinationSubscription, tx)
+            : null
+        // Only a fixed cap can refuse the move, so only it pays for counting seats.
+        if (seatCap?.kind === 'fixed') {
+          const [memberRows, movedWorkspaceInvitations] = await Promise.all([
             tx
               .select({ value: count() })
               .from(member)
@@ -1238,7 +1242,7 @@ export async function moveWorkspaceToOrganization(params: {
             executor: tx,
           })
           const currentMembers = memberRows[0]?.value ?? 0
-          if (seatCap.kind === 'fixed' && currentMembers + projectedPendingSeats > seatCap.seats) {
+          if (currentMembers + projectedPendingSeats > seatCap.seats) {
             throw new WorkspaceMoveError(
               `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the organization's ${seatCap.seats}-seat capacity`,
               'seat-capacity-exceeded'
