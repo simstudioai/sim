@@ -113,33 +113,23 @@ import {
   getPlans,
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
-import { handleSponsorshipContinuationStarted } from '@/lib/billing/sponsorships/lifecycle'
 import {
   activateSubscription,
   logUnresolvedStripePlan,
 } from '@/lib/billing/subscriptions/activation'
-import {
-  chargeConvertedTrial,
-  enforceOneTrialPerCardForCheckout,
-  getProTrialCheckoutParams,
-} from '@/lib/billing/trial'
+import { enforceOneTrialPerCardForCheckout, getProTrialCheckoutParams } from '@/lib/billing/trial'
 import { syncSeatsFromStripeQuantity } from '@/lib/billing/validation/seat-management'
 import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
-import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
 import { handleEnterpriseAutoPaySetup } from '@/lib/billing/webhooks/enterprise-auto-pay'
-import { SponsorshipStripeBusyError } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import {
   handleInvoicePaymentFailed,
   handleInvoicePaymentSucceeded,
 } from '@/lib/billing/webhooks/invoices'
 import { handleTrialWillEnd } from '@/lib/billing/webhooks/plan-notices'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
-import {
-  reconcileSubscriptionSyncFromStripe,
-  recordCustomerRestoreAfterHook,
-} from '@/lib/billing/webhooks/subscription-sync'
-import { handleSubscriptionUsageUpdate } from '@/lib/billing/webhooks/subscription-usage'
+import { handleStripeSubscriptionChange } from '@/lib/billing/webhooks/subscription-events'
+import { recordCustomerRestoreAfterHook } from '@/lib/billing/webhooks/subscription-sync'
 import { env } from '@/lib/core/config/env'
 import {
   isAuthDisabled,
@@ -1832,22 +1822,7 @@ export const auth = betterAuth({
                   }
                   case 'customer.subscription.created':
                   case 'customer.subscription.updated': {
-                    // The paid-phase step runs first, so the reconcilers below price a pilot that
-                    // just continued as its contract, not its sponsorship. A sponsorship write in
-                    // progress defers it to Stripe's redelivery; the steps after it still run now
-                    // and are idempotent on it.
-                    const continuationBusy = await handleSponsorshipContinuationStarted(event).then(
-                      () => null,
-                      (error: unknown) => {
-                        if (error instanceof SponsorshipStripeBusyError) return error
-                        throw error
-                      }
-                    )
-                    await handleManualEnterpriseSubscription(event)
-                    await reconcileSubscriptionSyncFromStripe(event)
-                    await handleSubscriptionUsageUpdate(event)
-                    await chargeConvertedTrial(event)
-                    if (continuationBusy) throw continuationBusy
+                    await handleStripeSubscriptionChange(event)
                     break
                   }
                   case 'checkout.session.completed': {

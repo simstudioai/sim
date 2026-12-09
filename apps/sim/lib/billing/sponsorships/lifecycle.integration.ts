@@ -449,9 +449,11 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { getOrgIncludedUsageDollars } from '@/lib/billing/subscriptions/utils'
+import { withSponsorshipStripeLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { billingOutboxHandlers } from '@/lib/billing/webhooks/outbox-handlers'
 import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
+import { handleStripeSubscriptionChange } from '@/lib/billing/webhooks/subscription-events'
 import { enqueueCancelAtPeriodEndSync } from '@/lib/billing/webhooks/subscription-sync'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -1270,6 +1272,81 @@ describe('the paid phase starting', () => {
     expect(stripeSchedule(team.stripeSubscriptionId)?.status).toBe('released')
     await syncPeriodEndCancel(team)
     expect(stripeSubscription(team.stripeSubscriptionId).cancel_at_period_end).toBe(true)
+  })
+
+  /**
+   * A sponsored Enterprise pilot converted to a $2,500 contract with 24,000 configured credits and
+   * $100 of prepaid credit, whose Stripe subscription carries the pilot's Enterprise terms, up to
+   * the moment its paid phase starts in Stripe.
+   */
+  async function enterprisePilotAtPaidPhase() {
+    const team = await activeSponsoredTeam()
+    await makeEnterprisePilot(team.subscriptionId)
+    const sub = stripeSubscription(team.stripeSubscriptionId)
+    const { subscriptionId: _checkoutRowId, ...issuedMetadata } = sub.metadata
+    sub.metadata = {
+      ...issuedMetadata,
+      plan: 'enterprise',
+      referenceId: team.organizationId,
+      seats: '5',
+      invoiceAmountCents: '100000',
+      usageLimitCredits: '24000',
+    }
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    await convertSponsorship({
+      organizationId: team.organizationId,
+      enterprise: { invoiceAmountUsd: 2500, billingInterval: 'month' },
+      actor: admin,
+    })
+    await runSync(team.subscriptionId)
+    const paidPhaseStarted = startPaidPhase(team.stripeSubscriptionId)
+    const [item] = sub.items.data
+    Object.assign(item.price, { currency: 'usd', unit_amount: 250_000 })
+    Object.assign(item.price.recurring, { interval_count: 1 })
+    return { team, paidPhaseStarted }
+  }
+
+  async function readUsageLimit(organizationId: string): Promise<number> {
+    const [org] = await db
+      .select({ limit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    return Number(org?.limit)
+  }
+
+  it('prices a pilot as its contract after the one delivery that starts its paid phase', async () => {
+    const { team, paidPhaseStarted } = await enterprisePilotAtPaidPhase()
+
+    await handleStripeSubscriptionChange(paidPhaseStarted)
+
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).not.toBeNull()
+    // 24,000 credits at 200 per dollar, plus the $100 prepaid credit the contract now counts.
+    expect(await readUsageLimit(team.organizationId)).toBe(220)
+  })
+
+  it('prices a pilot as its contract on redelivery when a sponsorship write deferred the first', async () => {
+    const { team, paidPhaseStarted } = await enterprisePilotAtPaidPhase()
+    const releaseLease = createDeferred<void>()
+    const leaseHeld = createDeferred<void>()
+    const holder = withSponsorshipStripeLease(team.stripeSubscriptionId, async () => {
+      leaseHeld.resolve()
+      await releaseLease.promise
+    })
+    await leaseHeld.promise
+    try {
+      await expect(handleStripeSubscriptionChange(paidPhaseStarted)).rejects.toMatchObject({
+        name: 'SponsorshipStripeBusyError',
+      })
+      expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
+    } finally {
+      releaseLease.resolve()
+      await holder
+    }
+
+    await handleStripeSubscriptionChange(paidPhaseStarted)
+
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).not.toBeNull()
+    expect(await readUsageLimit(team.organizationId)).toBe(220)
   })
 
   it("leaves a continued Enterprise pilot's credit and limit alone when its last sponsored period closes", async () => {
