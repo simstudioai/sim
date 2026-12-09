@@ -121,6 +121,18 @@
               "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
               "description": "Encryption key: exactly 64 hex characters (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
             },
+            "INTERNAL_API_SECRET": {
+              "type": "string",
+              "description": "Shared secret for calls between the app and realtime. At least 32 characters when realtime is enabled (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
+            },
+            "CRON_SECRET": {
+              "type": "string",
+              "description": "Token the scheduled jobs send to the job endpoints (openssl rand -hex 32). Required when cronjobs.enabled is true"
+            },
+            "REDIS_URL": {
+              "type": "string",
+              "description": "External Redis URL (redis:// or rediss://). Leave empty to use the bundled Redis"
+            },
             "API_ENCRYPTION_KEY": {
               "type": "string",
               "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],

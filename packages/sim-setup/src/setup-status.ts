@@ -15,7 +15,7 @@ import {
 } from './capability-status'
 import { REQUIRED_APP_KEYS } from './checks'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
-import { isPlaceholder, isUsableSecret } from './env-files'
+import { isPlaceholder, isUsableSecret, SECRET_KEYS, URL_KEYS } from './env-files'
 import { glyph, theme } from './theme'
 
 type FeatureStatus = EnvCapabilityFeatureStatuses[keyof EnvCapabilityFeatureStatuses]
@@ -42,8 +42,7 @@ export interface SetupStatusReport {
   failed: boolean
 }
 
-const SECRET_KEYS = new Set(['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'])
-const URL_KEYS = new Set(['DATABASE_URL', 'NEXT_PUBLIC_APP_URL'])
+const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 const FEATURE_ORDER: readonly SetupStatusFeatureId[] = SETUP_FEATURES.flatMap((feature) =>
   feature.id === 'chat' || feature.id === 'integration' ? [] : [feature.id]
 )
@@ -62,7 +61,7 @@ function inspectCoreConfiguration(values: EnvCapabilityValues): CoreConfiguratio
       issues.push({ key, reason: 'missing' })
     } else if (value && isPlaceholder(value)) {
       issues.push({ key, reason: 'placeholder' })
-    } else if (value && SECRET_KEYS.has(key) && !isUsableSecret(key, value)) {
+    } else if (value && GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
       issues.push({ key, reason: 'invalid secret' })
     } else if (value && URL_KEYS.has(key)) {
       try {

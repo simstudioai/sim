@@ -2,8 +2,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import {
+  deploymentSettingKeys,
+  isGeneratedSetting,
+  requiredDeploymentSettingKeys,
+} from '@sim/deployment-config/deployment-settings'
+import {
   ASYNC_JOBS_CAPABILITY,
-  CORE_CONFIGURATION_KEYS,
   EMAIL_CAPABILITY,
   EnvCapabilityConfigurationError,
   getRedisConfigurationError,
@@ -35,6 +39,7 @@ import {
   SECRET_KEYS,
   SHARED_KEYS,
   secretRequirement,
+  URL_KEYS,
   writeEnvValues,
 } from './env-files'
 import { httpHealth, pgProbe, redisPing } from './probes'
@@ -148,23 +153,17 @@ function productionComposeFileInUse(): string | undefined {
   return recorded ? file : undefined
 }
 
-export const REQUIRED_APP_KEYS = CORE_CONFIGURATION_KEYS
+export const REQUIRED_APP_KEYS = requiredDeploymentSettingKeys('app')
 
 const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   sim: REQUIRED_APP_KEYS,
-  realtime: [
-    'DATABASE_URL',
-    'BETTER_AUTH_SECRET',
-    'INTERNAL_API_SECRET',
-    'NEXT_PUBLIC_APP_URL',
-    'REDIS_URL',
-  ],
-  db: ['DATABASE_URL'],
+  realtime: requiredDeploymentSettingKeys('realtime'),
+  db: requiredDeploymentSettingKeys('db'),
   // Compose's single root .env only carries the secrets that have no safe
   // interpolation default in docker-compose.*.yml. DATABASE_URL and
   // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
-  root: ['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'],
+  root: deploymentSettingKeys((setting) => setting.required && isGeneratedSetting(setting)),
 }
 
 /** Required keys for `target`, including those only the production Compose file needs. */
@@ -182,8 +181,7 @@ function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined 
   return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
 }
 
-const MIN_32_KEYS = new Set<string>(SECRET_KEYS)
-const URL_KEYS = ['DATABASE_URL', 'NEXT_PUBLIC_APP_URL']
+const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 
 function rel(file: EnvFile): string {
   return `${file.target === 'root' ? '' : file.target === 'db' ? 'packages/db/' : `apps/${file.target}/`}.env`
@@ -255,7 +253,7 @@ function autofixForMissing(
     if (mirrorBlocker(ctx.env.sim, key, simValue)) return undefined
     return () => writeEnvValues(target, { [key]: simValue })
   }
-  if (MIN_32_KEYS.has(key)) {
+  if (GENERATED_KEYS.has(key)) {
     return () => writeEnvValues(target, { [key]: generateSecret() })
   }
   return undefined
@@ -278,14 +276,14 @@ function checkSchema(ctx: CheckContext): Finding[] {
           message: `${rel(file)}: ${key} is missing or empty`,
           fix:
             missingKeyFollowUp(ctx, key) ??
-            (MIN_32_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
+            (GENERATED_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
           autofix: autofixForMissing(ctx, target, key),
         })
         continue
       }
       if (isPlaceholder(value)) {
         // Same fix as a missing key: a shared secret is mirrored from the app, never regenerated.
-        const autofix = MIN_32_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
+        const autofix = GENERATED_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
         findings.push({
           group: 'schema',
           status: production ? 'fail' : 'warn',
@@ -297,7 +295,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (MIN_32_KEYS.has(key) && !isUsableSecret(key, value)) {
+      if (GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
         findings.push({
           group: 'schema',
           status: 'fail',
@@ -306,7 +304,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (URL_KEYS.includes(key)) {
+      if (URL_KEYS.has(key)) {
         try {
           new URL(value)
         } catch {

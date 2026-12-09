@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
@@ -14,17 +15,9 @@ import {
   type SANDBOX_PROVIDER_IDS,
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
+import { DEPLOYMENT_SETTINGS } from './deployment-settings'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
-
-export const CORE_CONFIGURATION_KEYS = [
-  'DATABASE_URL',
-  'BETTER_AUTH_SECRET',
-  'NEXT_PUBLIC_APP_URL',
-  'ENCRYPTION_KEY',
-  'INTERNAL_API_SECRET',
-  'REDIS_URL',
-] as const
 
 export type EnvCapabilityValues =
   | ReadonlyMap<string, EnvCapabilityValue>
@@ -1847,7 +1840,7 @@ export const LLM_KEY_POOLS = {
  */
 export const DEPLOYMENT_CONFIGURATION_KEYS: readonly string[] = [
   ...new Set([
-    ...CORE_CONFIGURATION_KEYS,
+    ...DEPLOYMENT_SETTINGS.map((setting) => setting.key),
     ...ENV_CAPABILITIES.flatMap(capabilityKeys),
     'REDIS_TLS_SERVERNAME',
     'COPILOT_API_KEY',

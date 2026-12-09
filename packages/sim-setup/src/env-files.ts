@@ -1,5 +1,9 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 import path from 'node:path'
+import {
+  deploymentSettingKeys,
+  isGeneratedSetting,
+} from '@sim/deployment-config/deployment-settings'
 import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
@@ -23,24 +27,15 @@ const EXAMPLE_PATHS: Partial<Record<EnvTarget, string>> = {
 }
 
 /** Keys that must be byte-identical between apps/sim/.env and apps/realtime/.env. */
-export const SHARED_KEYS = [
-  'DATABASE_URL',
-  'BETTER_AUTH_SECRET',
-  'INTERNAL_API_SECRET',
-  'NEXT_PUBLIC_APP_URL',
-  'REDIS_URL',
-  'TRUSTED_ORIGINS',
-] as const
+export const SHARED_KEYS = deploymentSettingKeys((setting) => setting.services.includes('realtime'))
 
-export const SECRET_KEYS = [
-  'BETTER_AUTH_SECRET',
-  'ENCRYPTION_KEY',
-  'INTERNAL_API_SECRET',
-  'API_ENCRYPTION_KEY',
-  // Authenticates the scheduler against the background job endpoints. Without
-  // it the cron service exits and no scheduled work runs, so setup generates it.
-  'CRON_SECRET',
-] as const
+/** Keys setup generates as random values and keeps once usable. */
+export const SECRET_KEYS = deploymentSettingKeys(isGeneratedSetting)
+
+/** Keys whose value must parse as a URL. */
+export const URL_KEYS: ReadonlySet<string> = new Set(
+  deploymentSettingKeys((setting) => setting.kind === 'url')
+)
 
 const PLACEHOLDER_VALUES = new Set([
   'your_password',
@@ -244,7 +239,9 @@ export function generateSecret(): string {
  * Lives here so setup (which replaces an unusable secret) and doctor (which
  * reports one) apply the same rule — they disagreed while it was duplicated.
  */
-const HEX_SECRET_KEYS = new Set<string>(['ENCRYPTION_KEY', 'API_ENCRYPTION_KEY'])
+const HEX_SECRET_KEYS = new Set<string>(
+  deploymentSettingKeys((setting) => setting.kind === 'hexKey')
+)
 
 export function isUsableSecret(key: string, value: string): boolean {
   if (isPlaceholder(value)) return false
