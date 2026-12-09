@@ -50,12 +50,13 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 
-const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
+const { restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
     STRIPE_PRICE_TEAM_25_MO: 'price_team_pro_tier_month',
     STRIPE_PRICE_TEAM_100_MO: 'price_team_max_tier_month',
@@ -63,147 +64,7 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
   }
   const previous = Object.fromEntries(Object.keys(fixture).map((key) => [key, process.env[key]]))
   Object.assign(process.env, fixture)
-
-  const state = {
-    customers: [] as Array<{ id: string; email: string; metadata: Record<string, string> }>,
-    subscriptions: [] as Array<Record<string, unknown>>,
-    coupon: null as null | Record<string, unknown>,
-    products: [] as Array<Record<string, unknown> & { id: string }>,
-    prices: [] as Array<Record<string, unknown> & { id: string; product: string }>,
-  }
-  const resourceMissing = () =>
-    Object.assign(new Error('No such coupon'), { code: 'resource_missing' })
-  const page = <T>(data: T[]) => ({ data, has_more: false })
-
-  const stripeFake = {
-    state,
-    reset() {
-      state.customers = []
-      state.subscriptions = []
-      state.coupon = null
-      state.products = []
-      state.prices = []
-      for (const group of [
-        stripeFake.customers,
-        stripeFake.subscriptions,
-        stripeFake.coupons,
-        stripeFake.products,
-        stripeFake.prices,
-      ]) {
-        for (const fn of Object.values(group)) fn.mockClear()
-      }
-    },
-    customers: {
-      list: vi.fn(async (params: { email: string }) =>
-        page(state.customers.filter((customer) => customer.email === params.email))
-      ),
-      create: vi.fn(async (params: { email: string; metadata: Record<string, string> }) => {
-        const customer = { id: `cus_${state.customers.length + 1}`, ...params }
-        state.customers.push(customer)
-        return customer
-      }),
-    },
-    coupons: {
-      retrieve: vi.fn(async () => {
-        if (!state.coupon) throw resourceMissing()
-        return state.coupon
-      }),
-      create: vi.fn(async (params: Record<string, unknown>) => {
-        state.coupon = { ...params, valid: true }
-        return state.coupon
-      }),
-    },
-    products: {
-      retrieve: vi.fn(async (id: string) => {
-        const found = state.products.find((product) => product.id === id)
-        if (!found) throw Object.assign(new Error('No such product'), { code: 'resource_missing' })
-        return found
-      }),
-      create: vi.fn(
-        async (params: {
-          id: string
-          metadata: Record<string, string>
-          default_price_data: {
-            currency: string
-            unit_amount: number
-            recurring: { interval: string }
-            metadata: Record<string, string>
-          }
-        }) => {
-          const price = {
-            id: `price_${state.prices.length + 1}`,
-            product: params.id,
-            currency: params.default_price_data.currency,
-            unit_amount: params.default_price_data.unit_amount,
-            recurring: { ...params.default_price_data.recurring, interval_count: 1 },
-            metadata: params.default_price_data.metadata,
-          }
-          state.prices.push(price)
-          const product = { id: params.id, metadata: params.metadata, default_price: price }
-          state.products.push(product)
-          return product
-        }
-      ),
-    },
-    prices: {
-      list: vi.fn(async (params: { product: string }) =>
-        page(state.prices.filter((price) => price.product === params.product))
-      ),
-      retrieve: vi.fn(async (id: string) => {
-        const found = state.prices.find((price) => price.id === id)
-        if (!found) throw new Error(`No such price: ${id}`)
-        return found
-      }),
-    },
-    subscriptions: {
-      list: vi.fn(async (params: { customer: string }) =>
-        page(state.subscriptions.filter((sub) => sub.customer === params.customer))
-      ),
-      create: vi.fn(
-        async (params: {
-          customer: string
-          items: Array<{ price: string; quantity: number }>
-          cancel_at: number
-          metadata: Record<string, string>
-        }) => {
-          const now = Math.floor(Date.now() / 1000)
-          const item = params.items[0]
-          const created = {
-            id: `sub_${state.subscriptions.length + 1}`,
-            object: 'subscription',
-            status: 'active',
-            customer: params.customer,
-            metadata: params.metadata,
-            cancel_at: params.cancel_at,
-            cancel_at_period_end: false,
-            canceled_at: null,
-            ended_at: null,
-            trial_end: null,
-            items: {
-              data: [
-                {
-                  quantity: item.quantity,
-                  current_period_start: now,
-                  current_period_end: now + 30 * 86_400,
-                  price: { id: item.price, recurring: { interval: 'month' } },
-                },
-              ],
-            },
-          }
-          state.subscriptions.push(created)
-          return created
-        }
-      ),
-      retrieve: vi.fn(async (id: string) => {
-        const found = state.subscriptions.find((sub) => sub.id === id)
-        if (!found) throw new Error(`No such subscription: ${id}`)
-        return found
-      }),
-    },
-  }
-
   return {
-    stripeFake,
     restoreEnvironment() {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key]
@@ -216,10 +77,10 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
 // Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
 Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
-vi.mock('@/lib/billing/stripe-client', () => ({
-  requireStripeClient: () => stripeFake,
-  getStripeClient: () => stripeFake,
-}))
+vi.mock('@/lib/billing/stripe-client', async () => {
+  const { stripeBillingFake } = await import('@sim/testing/mocks/stripe-billing.mock')
+  return { requireStripeClient: () => stripeBillingFake, getStripeClient: () => stripeBillingFake }
+})
 // Seat caps and overage are enforced only where billing runs.
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -732,10 +593,11 @@ describe('the issue operation', () => {
     expect(stripeFake.state.coupon).toMatchObject({ percent_off: 100, duration: 'forever' })
 
     const row = await readSubscription(result.subscriptionId)
+    const [created] = stripeFake.state.subscriptions
     expect(row).toMatchObject({
       status: 'active',
-      stripeSubscriptionId: 'sub_1',
-      stripeCustomerId: 'cus_1',
+      stripeSubscriptionId: created?.id,
+      stripeCustomerId: created?.customer,
       seats: 4,
       billingInterval: 'month',
     })
@@ -743,7 +605,7 @@ describe('the issue operation', () => {
       Math.floor(new Date(result.endsAt).getTime() / 1000) * 1000
     )
     const [owner] = await db.select().from(user).where(eq(user.id, ownerId))
-    expect(owner?.stripeCustomerId).toBe('cus_1')
+    expect(owner?.stripeCustomerId).toBe(stripeFake.state.customers[0]?.id)
     const [org] = await db
       .select({ orgUsageLimit: organization.orgUsageLimit })
       .from(organization)

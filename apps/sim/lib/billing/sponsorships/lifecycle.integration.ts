@@ -41,76 +41,7 @@ import { generateId } from '@sim/utils/id'
 import { eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-interface FakeItem {
-  quantity: number
-  current_period_start: number
-  current_period_end: number
-  price: { id: string; product: string; recurring: { interval: string } }
-}
-
-interface FakeInvoice {
-  id: string
-  subscription: string
-  status: 'draft' | 'open' | 'paid' | 'void'
-  total: number
-  auto_advance?: boolean
-  lines: { data: Array<{ period: { start: number; end: number } }> }
-}
-
-interface FakePhase {
-  start_date: number
-  end_date?: number
-  items: Array<{ price: string; quantity: number }>
-  discounts?: Array<{ coupon: string }>
-  metadata?: Record<string, string>
-  collection_method?: string
-  default_payment_method?: string
-  billing_cycle_anchor?: string
-}
-
-interface FakeSubscription {
-  id: string
-  object: 'subscription'
-  status: string
-  customer: string
-  metadata: Record<string, string>
-  cancel_at: number | null
-  cancel_at_period_end: boolean
-  canceled_at: number | null
-  ended_at: number | null
-  trial_end: null
-  schedule: string | null
-  discounts: Array<{ coupon: { id: string } }>
-  collection_method: string
-  default_payment_method: string | null
-  days_until_due: number | null
-  items: { data: FakeItem[] }
-}
-
-interface FakeSchedule {
-  id: string
-  subscription: string
-  status: 'active' | 'released' | 'canceled'
-  end_behavior: string
-  phases: FakePhase[]
-  current_phase: { start_date: number; end_date: number | null }
-}
-
-interface FakeSession {
-  id: string
-  mode: string
-  status: string
-  customer: string
-  metadata: Record<string, string>
-  url: string
-  setup_intent: null | {
-    id: string
-    status: string
-    payment_method: { id: string; type: string; card: { brand: string; last4: string } }
-  }
-}
-
-const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
+const { restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
     STRIPE_PRICE_TEAM_25_MO: 'price_team_pro_tier_month',
     STRIPE_PRICE_TEAM_100_MO: 'price_team_max_tier_month',
@@ -118,321 +49,7 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
   }
   const previous = Object.fromEntries(Object.keys(fixture).map((key) => [key, process.env[key]]))
   Object.assign(process.env, fixture)
-
-  const state = {
-    customers: [] as Array<{ id: string; email: string; metadata: Record<string, string> }>,
-    subscriptions: [] as FakeSubscription[],
-    schedules: [] as FakeSchedule[],
-    prices: new Map<string, { id: string; product: string; unit_amount: number }>(),
-    sessions: [] as FakeSession[],
-    coupon: null as null | Record<string, unknown>,
-    invoices: [] as FakeInvoice[],
-  }
-  const page = <T>(data: T[]) => ({ data, has_more: false })
-  // Ids stay unique across tests: rows from earlier tests keep the Stripe ids they were bound to.
-  const run = Date.now().toString(36)
-  let sequence = 0
-  const nextId = (prefix: string) => `${prefix}_${run}_${++sequence}`
-  const stripeError = (message: string, code?: string) =>
-    Object.assign(new Error(message), code ? { code } : {})
-  const findSubscription = (id: string) => {
-    const found = state.subscriptions.find((sub) => sub.id === id)
-    if (!found) throw stripeError(`No such subscription: ${id}`, 'resource_missing')
-    return found
-  }
-  const findSchedule = (id: string) => {
-    const found = state.schedules.find((schedule) => schedule.id === id)
-    if (!found) throw stripeError(`No such schedule: ${id}`, 'resource_missing')
-    return found
-  }
-  /** Stripe unsets a metadata key written as an empty string. */
-  const mergeMetadata = (current: Record<string, string>, patch: Record<string, string>) => {
-    const next = { ...current }
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === '') delete next[key]
-      else next[key] = value
-    }
-    return next
-  }
-
-  const stripeFake = {
-    state,
-    reset() {
-      state.customers = []
-      state.subscriptions = []
-      state.schedules = []
-      state.prices = new Map()
-      state.sessions = []
-      state.coupon = null
-      state.invoices = []
-      for (const group of [
-        stripeFake.customers,
-        stripeFake.coupons,
-        stripeFake.subscriptions,
-        stripeFake.subscriptionSchedules,
-        stripeFake.prices,
-        stripeFake.invoices,
-        stripeFake.checkout.sessions,
-      ]) {
-        for (const fn of Object.values(group)) fn.mockClear()
-      }
-    },
-    customers: {
-      list: vi.fn(async (params: { email: string }) =>
-        page(state.customers.filter((customer) => customer.email === params.email))
-      ),
-      create: vi.fn(async (params: { email: string; metadata: Record<string, string> }) => {
-        const customer = { id: nextId('cus'), ...params }
-        state.customers.push(customer)
-        return customer
-      }),
-    },
-    coupons: {
-      retrieve: vi.fn(async () => {
-        if (!state.coupon) throw stripeError('No such coupon', 'resource_missing')
-        return state.coupon
-      }),
-      create: vi.fn(async (params: Record<string, unknown>) => {
-        state.coupon = { ...params, valid: true }
-        return state.coupon
-      }),
-    },
-    subscriptions: {
-      list: vi.fn(async (params: { customer: string }) =>
-        page(state.subscriptions.filter((sub) => sub.customer === params.customer))
-      ),
-      create: vi.fn(
-        async (params: {
-          customer: string
-          items: Array<{ price: string; quantity: number }>
-          discounts?: Array<{ coupon: string }>
-          cancel_at: number
-          collection_method?: string
-          days_until_due?: number
-          metadata: Record<string, string>
-        }) => {
-          const now = Math.floor(Date.now() / 1000)
-          const item = params.items[0]
-          const created: FakeSubscription = {
-            id: nextId('sub'),
-            object: 'subscription',
-            status: 'active',
-            customer: params.customer,
-            metadata: params.metadata,
-            cancel_at: params.cancel_at,
-            cancel_at_period_end: false,
-            canceled_at: null,
-            ended_at: null,
-            trial_end: null,
-            schedule: null,
-            discounts: (params.discounts ?? []).map((discount) => ({
-              coupon: { id: discount.coupon },
-            })),
-            collection_method: params.collection_method ?? 'charge_automatically',
-            default_payment_method: null,
-            days_until_due: params.days_until_due ?? null,
-            items: {
-              data: [
-                {
-                  quantity: item.quantity,
-                  current_period_start: now,
-                  current_period_end: now + 30 * 86_400,
-                  price: {
-                    id: item.price,
-                    product: 'prod_sponsored',
-                    recurring: { interval: 'month' },
-                  },
-                },
-              ],
-            },
-          }
-          state.subscriptions.push(created)
-          return created
-        }
-      ),
-      retrieve: vi.fn(async (id: string) => findSubscription(id)),
-      update: vi.fn(
-        async (
-          id: string,
-          params: {
-            metadata?: Record<string, string>
-            cancel_at?: number | null
-            cancel_at_period_end?: boolean
-            items?: Array<{ id: string; quantity?: number }>
-          }
-        ) => {
-          const sub = findSubscription(id)
-          if (
-            (params.cancel_at !== undefined || params.cancel_at_period_end !== undefined) &&
-            sub.schedule
-          ) {
-            throw stripeError(
-              'You cannot update cancelation behavior on a subscription managed by a subscription schedule.'
-            )
-          }
-          // A schedule owns a managed subscription's items; they change through its phases.
-          if (params.items && sub.schedule) {
-            throw stripeError(
-              'You cannot update items on a subscription managed by a subscription schedule.'
-            )
-          }
-          for (const item of params.items ?? []) {
-            if (item.quantity !== undefined) sub.items.data[0].quantity = item.quantity
-          }
-          if (params.metadata) sub.metadata = mergeMetadata(sub.metadata, params.metadata)
-          if (params.cancel_at !== undefined) sub.cancel_at = params.cancel_at
-          if (params.cancel_at_period_end !== undefined) {
-            sub.cancel_at_period_end = params.cancel_at_period_end
-          }
-          return sub
-        }
-      ),
-      cancel: vi.fn(async (id: string) => {
-        const sub = findSubscription(id)
-        sub.status = 'canceled'
-        sub.ended_at = Math.floor(Date.now() / 1000)
-        return sub
-      }),
-    },
-    subscriptionSchedules: {
-      create: vi.fn(async (params: { from_subscription: string }) => {
-        const sub = findSubscription(params.from_subscription)
-        if (sub.schedule) throw stripeError('Subscription already has a schedule')
-        const start = sub.items.data[0].current_period_start
-        const schedule: FakeSchedule = {
-          id: nextId('sub_sched'),
-          subscription: sub.id,
-          status: 'active',
-          end_behavior: sub.cancel_at ? 'cancel' : 'release',
-          phases: [
-            {
-              start_date: start,
-              ...(sub.cancel_at ? { end_date: sub.cancel_at } : {}),
-              items: [{ price: sub.items.data[0].price.id, quantity: sub.items.data[0].quantity }],
-              discounts: sub.discounts.map((discount) => ({ coupon: discount.coupon.id })),
-            },
-          ],
-          current_phase: { start_date: start, end_date: sub.cancel_at },
-        }
-        state.schedules.push(schedule)
-        sub.schedule = schedule.id
-        return schedule
-      }),
-      retrieve: vi.fn(async (id: string) => findSchedule(id)),
-      update: vi.fn(async (id: string, params: { end_behavior: string; phases: FakePhase[] }) => {
-        const schedule = findSchedule(id)
-        if (schedule.status !== 'active') throw stripeError('Schedule is not active')
-        if (params.phases[0]?.start_date !== schedule.current_phase.start_date) {
-          throw stripeError('The current phase start date cannot be changed')
-        }
-        schedule.end_behavior = params.end_behavior
-        schedule.phases = params.phases
-        schedule.current_phase.end_date = params.phases[0].end_date ?? null
-        const sub = findSubscription(schedule.subscription)
-        // A schedule that cancels after its last phase ends the subscription then; one that
-        // releases leaves it running.
-        sub.cancel_at =
-          params.end_behavior === 'cancel' ? (params.phases.at(-1)?.end_date ?? null) : null
-        return schedule
-      }),
-      release: vi.fn(async (id: string, params?: { preserve_cancel_date?: boolean }) => {
-        const schedule = findSchedule(id)
-        schedule.status = 'released'
-        const sub = findSubscription(schedule.subscription)
-        sub.schedule = null
-        // Without `preserve_cancel_date`, releasing drops the cancellation the schedule had set.
-        if (!params?.preserve_cancel_date) sub.cancel_at = null
-        return schedule
-      }),
-      cancel: vi.fn(async (id: string) => {
-        const schedule = findSchedule(id)
-        schedule.status = 'canceled'
-        const sub = findSubscription(schedule.subscription)
-        sub.schedule = null
-        sub.status = 'canceled'
-        sub.ended_at = Math.floor(Date.now() / 1000)
-        return schedule
-      }),
-    },
-    invoices: {
-      list: vi.fn(async (params: { subscription: string }) =>
-        page(state.invoices.filter((invoice) => invoice.subscription === params.subscription))
-      ),
-      retrieve: vi.fn(async (id: string) => {
-        const invoice = state.invoices.find((candidate) => candidate.id === id)
-        if (!invoice) throw stripeError(`No such invoice: ${id}`, 'resource_missing')
-        return invoice
-      }),
-      finalizeInvoice: vi.fn(async (id: string, params?: { auto_advance?: boolean }) => {
-        const invoice = state.invoices.find((candidate) => candidate.id === id)
-        if (!invoice || invoice.status !== 'draft') throw stripeError('Only a draft finalizes')
-        invoice.status = invoice.total > 0 ? 'open' : 'paid'
-        invoice.auto_advance = params?.auto_advance ?? true
-        return invoice
-      }),
-      voidInvoice: vi.fn(async (id: string) => {
-        const invoice = state.invoices.find((candidate) => candidate.id === id)
-        if (!invoice || invoice.status !== 'open') throw stripeError('Only an open invoice voids')
-        invoice.status = 'void'
-        return invoice
-      }),
-      // Stripe deletes only one-off drafts: a subscription's invoice must be voided.
-      del: vi.fn(async (id: string) => {
-        const invoice = state.invoices.find((candidate) => candidate.id === id)
-        if (!invoice || invoice.status !== 'draft' || invoice.subscription) {
-          throw stripeError('Only a one-off draft deletes')
-        }
-        state.invoices = state.invoices.filter((candidate) => candidate.id !== id)
-        return { id, deleted: true }
-      }),
-    },
-    prices: {
-      create: vi.fn(
-        async (
-          params: { product: string; unit_amount: number },
-          options: { idempotencyKey: string }
-        ) => {
-          const existing = state.prices.get(options.idempotencyKey)
-          if (existing) return existing
-          const price = {
-            id: nextId('price_contract'),
-            product: params.product,
-            unit_amount: params.unit_amount,
-          }
-          state.prices.set(options.idempotencyKey, price)
-          return price
-        }
-      ),
-    },
-    checkout: {
-      sessions: {
-        create: vi.fn(
-          async (params: { mode: string; customer: string; metadata: Record<string, string> }) => {
-            const id = nextId('cs_test')
-            const session: FakeSession = {
-              id,
-              mode: params.mode,
-              status: 'open',
-              customer: params.customer,
-              metadata: params.metadata,
-              url: `https://checkout.stripe.test/${id}`,
-              setup_intent: null,
-            }
-            state.sessions.push(session)
-            return session
-          }
-        ),
-        retrieve: vi.fn(async (id: string) => {
-          const found = state.sessions.find((session) => session.id === id)
-          if (!found) throw stripeError(`No such checkout.session: ${id}`, 'resource_missing')
-          return found
-        }),
-      },
-    },
-  }
-
   return {
-    stripeFake,
     restoreEnvironment() {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key]
@@ -443,10 +60,10 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
 })
 
 vi.mock('@/lib/auth', () => authMock)
-vi.mock('@/lib/billing/stripe-client', () => ({
-  requireStripeClient: () => stripeFake,
-  getStripeClient: () => stripeFake,
-}))
+vi.mock('@/lib/billing/stripe-client', async () => {
+  const { stripeBillingFake } = await import('@sim/testing/mocks/stripe-billing.mock')
+  return { requireStripeClient: () => stripeBillingFake, getStripeClient: () => stripeBillingFake }
+})
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
   isBillingEnabled: true,
@@ -455,6 +72,7 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
+import { stripeBillingFake as stripeFake } from '@sim/testing/mocks/stripe-billing.mock'
 import { APIError } from 'better-auth/api'
 import { NextRequest } from 'next/server'
 import type Stripe from 'stripe'
@@ -1215,7 +833,7 @@ describe('converting a sponsorship', () => {
     )
     const paid = stripeSchedule(team.stripeSubscriptionId)?.phases[1]
     expect(paid).toMatchObject({
-      items: [{ price: stripeFake.state.prices.values().next().value?.id, quantity: 1 }],
+      items: [{ price: stripeFake.state.prices[0]?.id, quantity: 1 }],
       collection_method: 'send_invoice',
       metadata: expect.objectContaining({
         sponsored: '',
@@ -1827,6 +1445,10 @@ describe('the paid phase starting', () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
     await runSync(team.subscriptionId)
+    // The marker is gone but the coupon stays: only the coupon, which Stripe returns as an id
+    // unless discounts are expanded, says the paid phase has not started.
+    const sub = stripeSubscription(team.stripeSubscriptionId)
+    sub.metadata = { ...sub.metadata, sponsored: '' }
 
     await handleSponsorshipContinuationStarted(subscriptionUpdated(team.stripeSubscriptionId))
 
