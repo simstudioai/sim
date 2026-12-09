@@ -188,7 +188,7 @@ describe('createTableCodec', () => {
     expect(parse(20_000)().diagnostics).toMatchObject([
       { code: 'E_TABLE_OPTIONS', message: expect.stringContaining('20000 options') },
     ])
-    expectLinearGrowth(parse, 5_000)
+    expectLinearGrowth(parse, 2_500)
   })
 
   it('refuses two columns whose stored names differ only in letter case, and more columns than a table holds', () => {

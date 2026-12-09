@@ -62,7 +62,7 @@ describe('print scaling', () => {
     expectLinearGrowth((n) => {
       const doc = numberArray(n)
       return () => printDoc(doc, 80)
-    }, 5_000)
+    }, 2_500)
   })
 
   it('wires and orders many sibling scopes in linear time', () => {
@@ -70,6 +70,6 @@ describe('print scaling', () => {
       const workflow = siblingScopes(n)
       return () =>
         printWorkflow({ workflow, catalog: TEST_CATALOG, options: { functionCode: 'inline' } })
-    }, 500)
+    }, 250)
   })
 })

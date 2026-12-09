@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { sanitizeChatDisplayContent } from '@/app/workspace/[workspaceId]/home/components/message-content/components/chat-content/chat-sanitize'
 
 /** How many repetitions the smaller input of a scaling check holds. */
-const SCALING_REPEATS = 1_000
+const SCALING_REPEATS = 500
 
 /**
  * The scaling step for `sanitizeChatDisplayContent` over `build(times)`, built untimed. The

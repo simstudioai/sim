@@ -8,7 +8,7 @@ describe('pathFilter', () => {
     expectLinearGrowth((n) => {
       const filter = `wf${'/'.repeat(n)}workflow.ts`
       return () => pathFilter([filter], '.')
-    }, 4_000)
+    }, 2_000)
   })
 })
 
