@@ -49,7 +49,7 @@ function daysLeft(endsAt: string): number {
 export function sponsoredPriceText(sponsorship: OrganizationSponsorship): string {
   const until = `Sponsored until ${formatSponsorshipDate(sponsorship.endsAt, 'short')}`
   if (sponsorship.continuation && sponsorship.pricePerSeatDollars !== null) {
-    return `${until}, then $${sponsorship.pricePerSeatDollars} per user/month`
+    return `${until}, then ${formatDollars(sponsorship.pricePerSeatDollars)} per user/month`
   }
   return until
 }
@@ -156,11 +156,11 @@ export function SponsoredBadge() {
   )
 }
 
-/** The plan chip, disabled while sponsored, with the reason on hover. */
 interface SponsoredExplorePlansChipProps {
   label: string
 }
 
+/** The plan chip, disabled while sponsored, with the reason on hover. */
 export function SponsoredExplorePlansChip({ label }: SponsoredExplorePlansChipProps) {
   return (
     <Tooltip.Root>
@@ -190,20 +190,19 @@ function AccountTeamLink({ primary }: AccountTeamLinkProps) {
   )
 }
 
-/**
- * The prominent notice in the sponsorship's last two weeks, while nothing continues it: where the
- * workspaces go, and the owner's way to keep them on a paid plan.
- */
 interface SponsorshipEndingCalloutProps {
   actions: SponsorshipActions
 }
 
+/**
+ * The prominent notice in the sponsorship's last two weeks, while nothing continues it: where the
+ * workspaces go, and the owner's way to keep them on a paid plan.
+ */
 export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutProps) {
   const { sponsorship, isOwner } = actions
   const days = daysLeft(sponsorship.endsAt)
   if (sponsorship.continuation || days > ENDING_SOON_DAYS) return null
   const end = formatSponsorshipDate(sponsorship.endsAt)
-  const isTeam = sponsorship.kind === 'team'
   return (
     <div className='flex items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3'>
       <span className='mt-[7px] size-[7px] shrink-0 self-start rounded-full bg-[var(--badge-orange-text)]' />
@@ -220,7 +219,7 @@ export function SponsorshipEndingCallout({ actions }: SponsorshipEndingCalloutPr
       {isOwner && (
         <span className='flex shrink-0 items-center gap-2'>
           <Chip onClick={actions.openPersonal}>Personal plan</Chip>
-          {isTeam ? (
+          {sponsorship.canManage ? (
             <Chip variant='primary' onClick={actions.openContinue}>
               {`Continue on ${sponsorship.planName}`}
             </Chip>
@@ -255,11 +254,11 @@ function Value({ children }: ValueProps) {
   return <span className='shrink-0 text-[var(--text-muted)] text-small'>{children}</span>
 }
 
-/** The end date, with "Extended" when an admin moved it, and the date it was issued with. */
 interface EndRowProps {
   sponsorship: OrganizationSponsorship
 }
 
+/** The end date, with "Extended" when an admin moved it, and the date it was issued with. */
 function EndRow({ sponsorship }: EndRowProps) {
   const extended = sponsorship.endsAt !== sponsorship.originalEndsAt
   return (
@@ -298,17 +297,17 @@ function firstChargeText(sponsorship: OrganizationSponsorship): string | null {
   return `${date} · ${formatDollars(sponsorship.monthlyTotalDollars)}`
 }
 
-/**
- * The Subscription section's rows while sponsored: the end date, the first charge once
- * continuing, the card it continues on, and what happens after the end date. The choice is quiet
- * here until the ending callout takes it over in the last two weeks.
- */
 interface SponsorshipSubscriptionRowsProps {
   actions: SponsorshipActions
   /** Plan rows that sit between the charge rows and the payment method, as weekly refresh. */
   children?: React.ReactNode
 }
 
+/**
+ * The Subscription section's rows while sponsored: the end date, the first charge once
+ * continuing, the card it continues on, and what happens after the end date. The choice is quiet
+ * here until the ending callout takes it over in the last two weeks.
+ */
 export function SponsorshipSubscriptionRows({
   actions,
   children,
@@ -342,7 +341,7 @@ export function SponsorshipSubscriptionRows({
       )}
       {continuation ? (
         <Row label={`Continues on ${sponsorship.planName} after ${endShort}`}>
-          {isOwner && continuation.source === 'owner' ? (
+          {sponsorship.canManage && continuation.source === 'owner' ? (
             <Chip disabled={actions.isWithdrawing} onClick={actions.withdraw}>
               Stop paid continuation
             </Chip>
@@ -352,7 +351,7 @@ export function SponsorshipSubscriptionRows({
         <Row label={`After ${endShort}, workspaces move to you`}>
           <span className='flex shrink-0 items-center gap-2'>
             <Chip onClick={actions.openPersonal}>Personal plan</Chip>
-            {isTeam ? (
+            {sponsorship.canManage ? (
               <Chip onClick={actions.openContinue}>{`Continue on ${sponsorship.planName}`}</Chip>
             ) : (
               <AccountTeamLink />
@@ -368,7 +367,6 @@ export function SponsorshipSubscriptionRows({
   )
 }
 
-/** The consent dialog: the plan, seats, price and first charge, before Stripe saves the card. */
 interface ContinueModalProps {
   organizationId: string
   sponsorship: OrganizationSponsorship
@@ -376,6 +374,7 @@ interface ContinueModalProps {
   onOpenChange: (open: boolean) => void
 }
 
+/** The consent dialog: the plan, seats, price and first charge, before Stripe saves the card. */
 function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: ContinueModalProps) {
   const startSetup = useStartSponsorshipContinuation()
   const firstCharge = formatSponsorshipDate(sponsorship.endsAt, 'short')
@@ -413,7 +412,7 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
         </ChipModalField>
         {sponsorship.pricePerSeatDollars !== null && (
           <ChipModalField type='custom' title='Price'>
-            <Value>{`$${sponsorship.pricePerSeatDollars} per user/month`}</Value>
+            <Value>{`${formatDollars(sponsorship.pricePerSeatDollars)} per user/month`}</Value>
           </ChipModalField>
         )}
         <ChipModalField
@@ -441,13 +440,13 @@ function ContinueModal({ organizationId, sponsorship, open, onOpenChange }: Cont
   )
 }
 
-/** Explains the personal path: let the sponsorship end, then choose a personal plan. */
 interface PersonalModalProps {
   sponsorship: OrganizationSponsorship
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
+/** Explains the personal path: let the sponsorship end, then choose a personal plan. */
 function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) {
   const end = formatSponsorshipDate(sponsorship.endsAt)
   return (
@@ -482,13 +481,13 @@ function PersonalModal({ sponsorship, open, onOpenChange }: PersonalModalProps) 
   )
 }
 
-/** The sponsorship's two dialogs, rendered once for the callout and the rows to share. */
 interface SponsorshipModalsProps {
   organizationId: string
   actions: SponsorshipActions
   modals: SponsorshipModalsState
 }
 
+/** The sponsorship's two dialogs, rendered once for the callout and the rows to share. */
 export function SponsorshipModals({ organizationId, actions, modals }: SponsorshipModalsProps) {
   return (
     <>
