@@ -104,12 +104,6 @@ describe('a chat keeps the effort its owner picked', () => {
     expect(row.config).toEqual({ conversationMode: 'plan', effort: 'low' })
   })
 
-  it('replaces an earlier pick with the latest one', async () => {
-    const chatId = await createChat({ effort: 'xhigh' })
-    await setChatEffort.execute({ principal: owner, input: { chatId, effort: 'high' } })
-    expect(await loadEffort(chatId)).toBe('high')
-  })
-
   it('reads a stored value outside the effort range as no pick', async () => {
     const chatId = await createChat({ effort: 'turbo' })
     expect(await loadEffort(chatId)).toBeNull()

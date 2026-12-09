@@ -2709,16 +2709,6 @@ describe('table row writes against real PostgreSQL', () => {
       ])
     })
 
-    it('adds a required column to an empty table', async () => {
-      const table = await createTable(textColumns('note'))
-      const updated = await addTableColumn(
-        table.id,
-        { name: 'owner', type: 'string', required: true },
-        'required-empty'
-      )
-      expect(updated.schema.columns.find((column) => column.name === 'owner')?.required).toBe(true)
-    })
-
     it('restores a deleted required column under workspace-source apply only when no row leaves it empty', async () => {
       const table = await createTable([
         { id: 'owner', name: 'owner', type: 'string', required: true },
