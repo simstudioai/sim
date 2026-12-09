@@ -67,6 +67,7 @@
   "apps/sim/lib/core/async-jobs/config.ts#getCurrentBackendType",
   "apps/sim/lib/core/async-jobs/config.ts#resetJobQueueCache",
   "apps/sim/lib/core/http/classes.ts#DELIVERY_CLASSES",
+  "apps/sim/lib/desktop/min-version.ts#MIN_DESKTOP_VERSION",
   "apps/sim/lib/execution/remote-sandbox/cli-tools.ts#SANDBOX_CLI_TOOL_IDS=SANDBOX_SELECTABLE_CLI_TOOL_IDS",
   "apps/sim/lib/file-parsers/office-text.ts#MAX_OFFICE_TEXT_BYTES=MAX_OFFICE_XML_PART_BYTES",
   "apps/sim/lib/internal/clickhouse/schema.ts#clickhouseExecuteInputSchema=clickhouseQueryInputSchema",
