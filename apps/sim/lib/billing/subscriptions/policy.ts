@@ -3,7 +3,12 @@ import {
   hasUsableSubscriptionStatus,
   isSelfServeEnterpriseMetadata,
   isTrialingSubscription,
+  TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
+
+function isTerminal(status: string | null | undefined): boolean {
+  return (TERMINAL_SUBSCRIPTION_STATUSES as readonly (string | null | undefined)[]).includes(status)
+}
 
 /** Which kind of plan a sponsorship covers: a Pro or Max for Teams plan, or an Enterprise pilot. */
 export type SponsorshipKind = 'team' | 'enterprise'
@@ -96,8 +101,12 @@ export function billingPolicy(
   subscription: BillingPolicySubscription | null | undefined,
   sponsorship: BillingPolicySponsorship | null | undefined
 ): BillingPolicy {
-  // A sponsorship stops governing once its paid phase started.
-  const sponsored = sponsorship && !sponsorship.continuedAt ? sponsorship.kind : null
+  // A sponsorship governs only while it is live: not once its paid phase started, nor on a
+  // subscription that ended.
+  const sponsored =
+    sponsorship && !sponsorship.continuedAt && !isTerminal(subscription?.status)
+      ? sponsorship.kind
+      : null
   const plan = subscription?.plan
   const enterprise = isEnterprise(plan)
     ? !sponsored && isSelfServeEnterpriseMetadata(subscription?.metadata)

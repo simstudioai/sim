@@ -2103,6 +2103,27 @@ describe('admin billing edits on a sponsorship', () => {
     expect(await readOrganizationUsageLimit(result.organizationId)).toBe(limitBefore + 50)
   })
 
+  it('reports a sponsorship that ended without continuing as not sponsored, so plans can be chosen', async () => {
+    const ownerId = await createUser()
+    const result = await issue(ownerId)
+    await runIssueOperation(result.operationId)
+    const read = () =>
+      getOrganizationBillingSummary.execute({
+        principal: createSessionPrincipal({ userId: ownerId }),
+        input: { organizationId: result.organizationId },
+      })
+    expect((await read()).sponsored).toBe(true)
+
+    // Stripe ended the sponsored subscription; nothing replaced it.
+    await db
+      .update(subscription)
+      .set({ status: 'canceled', endedAt: new Date() })
+      .where(eq(subscription.id, result.subscriptionId))
+
+    // The billing page enables Explore plans and the plan controls from this flag.
+    expect((await read()).sponsored).toBe(false)
+  })
+
   it('shows the allowance as included usage and the credit on top of it in the billing summary', async () => {
     const ownerId = await createUser()
     const result = await issue(ownerId)

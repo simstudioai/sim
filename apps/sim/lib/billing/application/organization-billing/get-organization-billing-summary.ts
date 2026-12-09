@@ -9,6 +9,7 @@ import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
   getOrganizationBillingBlockState,
   getUpgradeWorkspaceId,
@@ -106,6 +107,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       latestSubscriptionRows,
       billingStatus,
       upgradeWorkspaceId,
+      governing,
     ] = await Promise.all([
       db
         .select({
@@ -132,6 +134,8 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         .limit(1),
       getOrganizationBillingBlockState(organizationId, actorUserId, db),
       getUpgradeWorkspaceId({ type: 'organization', id: organizationId }, db),
+      // A sponsorship governs only while it is live: never an ended or continued one.
+      getOrganizationBillingPolicy(db, organizationId),
     ])
 
     const organizationRecord = organizationRows[0]
@@ -228,9 +232,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ...billingStatus,
       upgradeWorkspaceId,
       userRole,
-      sponsored: [entitledSubscription, latestSubscription].some(
-        (row) => row !== null && billingPolicy(row, row.sponsorship).sponsorship !== null
-      ),
+      sponsored: governing.policy.sponsorship !== null,
       enterpriseSelfServe,
     }
   },

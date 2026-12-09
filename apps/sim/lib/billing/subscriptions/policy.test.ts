@@ -96,6 +96,19 @@ const rows: Row[] = [
     },
   },
   {
+    label: 'a sponsorship on a subscription that ended no longer governs',
+    subscription: { plan: 'team_6000', status: 'canceled' },
+    sponsorship: sponsorship('team'),
+    expected: {
+      sponsorship: null,
+      overage: 'invoice',
+      creditCountsTowardLimit: true,
+      seats: 'on-demand',
+      capEnforcement: 'none',
+      changes: { ...allowed, switchPlan: true },
+    },
+  },
+  {
     label: 'a Team that continued on paid is billed like any paid Team',
     subscription: { plan: 'team_6000', status: 'active' },
     sponsorship: sponsorship('team', { continuedAt: new Date('2026-12-01T00:00:00Z') }),
