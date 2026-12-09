@@ -14,6 +14,7 @@ import {
   listAdminCredentialsInput,
 } from '@/lib/admin/credentials/inputs'
 import { adminCredentialOperations } from '@/lib/admin/credentials/operations'
+import { requireAdmin } from '@/lib/admin/operation'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
@@ -45,11 +46,10 @@ function humanAdminUseCase<const O extends AdminOperation, I, R>(
   return {
     operation,
     async execute({ principal, input }) {
-      if (principal.kind !== 'admin')
-        throw new OrchestrationError('forbidden', 'Admin credential required')
-      if (principal.credential.kind !== 'environment' || !principal.credential.humanEmail)
+      const admin = requireAdmin(principal, 'read')
+      if (admin.credential.kind !== 'environment' || !admin.credential.humanEmail)
         throw new OrchestrationError('forbidden', 'Human Admin dashboard access required')
-      return execute(input, principal.credential.humanEmail)
+      return execute(input, admin.credential.humanEmail)
     },
   }
 }
@@ -176,8 +176,6 @@ export const readCurrentAdminCredential: OperationUseCase<
 > = {
   operation: adminCredentialOperations.current,
   async execute({ principal }: { principal: Principal }) {
-    if (principal.kind !== 'admin')
-      throw new OrchestrationError('forbidden', 'Admin credential required')
-    return { principal }
+    return { principal: requireAdmin(principal, 'read') }
   },
 }

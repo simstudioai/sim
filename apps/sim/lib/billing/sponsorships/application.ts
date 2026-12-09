@@ -1,7 +1,6 @@
 import type { AdminPrincipal, Principal } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { foldedEmail, user } from '@sim/db/schema'
-import { eq } from 'drizzle-orm'
+import { resolveAdminActor } from '@/lib/admin/actor'
+import { requireAdmin } from '@/lib/admin/operation'
 import type { ContractBody } from '@/lib/api/contracts/types'
 import type { adminDashboardIssueSponsorshipContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
@@ -42,14 +41,9 @@ export const issueSponsorship: OperationUseCase<
 > = {
   operation: sponsorshipOperations.issue,
   async execute({ principal, input }: { principal: Principal; input: IssueSponsorshipInput }) {
-    if (principal.kind !== 'admin') {
-      throw new OrchestrationError('forbidden', 'Admin credential required')
-    }
-    if (principal.access !== 'write') {
-      throw new OrchestrationError('forbidden', 'Full Admin access required')
-    }
+    const admin = requireAdmin(principal, 'write')
     try {
-      return await issue(input, await resolveRequester(principal))
+      return await issue(input, await resolveRequester(admin))
     } catch (error) {
       if (error instanceof IssuedSubscriptionError) {
         throw new OrchestrationError('validation', error.message, { cause: error })
@@ -59,31 +53,14 @@ export const issueSponsorship: OperationUseCase<
   },
 }
 
-/**
- * The Admin a deployment-key request names, matched to their Sim account when they have one; a
- * service credential is recorded by its id.
- */
+/** The Admin actor, in the requester fields issuance records. */
 async function resolveRequester(principal: AdminPrincipal): Promise<SponsorshipRequester> {
-  const { credential } = principal
-  if (credential.kind === 'service') {
-    return {
-      requestedByEmail: 'admin-api',
-      requestedByUserId: null,
-      requestedByName: `Admin service credential ${credential.credentialId}`,
-    }
+  const actor = await resolveAdminActor(principal.credential)
+  return {
+    requestedByEmail: actor.email ?? 'admin-api',
+    requestedByUserId: actor.id,
+    requestedByName: actor.name,
   }
-  const email = credential.humanEmail
-  if (!email) {
-    return { requestedByEmail: 'admin-api', requestedByUserId: null, requestedByName: 'Admin API' }
-  }
-  const [admin] = await db
-    .select({ id: user.id, name: user.name, email: user.email })
-    .from(user)
-    .where(eq(foldedEmail(user.email), email))
-    .limit(1)
-  return admin
-    ? { requestedByEmail: admin.email, requestedByUserId: admin.id, requestedByName: admin.name }
-    : { requestedByEmail: email, requestedByUserId: null, requestedByName: 'Admin Panel' }
 }
 
 async function issue(

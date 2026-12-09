@@ -1,9 +1,10 @@
-import type { AdminPrincipal, Principal, SessionPrincipal } from '@sim/auth/principal'
+import type { Principal, SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { foldedEmail, user } from '@sim/db/schema'
+import { user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
+import { resolveAdminActor } from '@/lib/admin/actor'
+import { requireAdmin } from '@/lib/admin/operation'
 import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
 import {
   type AcceptSubscriptionOfferFailure,
@@ -19,7 +20,6 @@ import {
   resendSubscriptionOffer,
   reviewSubscriptionOffer,
   revokeSubscriptionOffer,
-  type SubscriptionOfferActor,
   SubscriptionOfferNotFoundError,
 } from '@/lib/billing/issued-subscriptions/offers/issue'
 import {
@@ -127,40 +127,6 @@ export const listPendingSubscriptionOffers: OperationUseCase<
   },
 }
 
-function requireAdmin(principal: Principal, access: 'read' | 'write'): AdminPrincipal {
-  if (principal.kind !== 'admin') {
-    throw new OrchestrationError('forbidden', 'Admin credential required')
-  }
-  if (access === 'write' && principal.access !== 'write') {
-    throw new OrchestrationError('forbidden', 'Full Admin access required')
-  }
-  return principal
-}
-
-/**
- * Who the offer records as acting: the asserted dashboard human when that is a known account,
- * otherwise the credential itself. Attribution, not authority.
- */
-async function resolveOfferActor(principal: AdminPrincipal): Promise<SubscriptionOfferActor> {
-  if (principal.credential.kind === 'service') {
-    return {
-      id: null,
-      name: `Admin service credential ${principal.credential.credentialId}`,
-      email: null,
-    }
-  }
-  const email = principal.credential.humanEmail
-    ? normalizeEmail(principal.credential.humanEmail)
-    : ''
-  if (!email) return { id: null, name: 'Admin API', email: null }
-  const [admin] = await db
-    .select({ id: user.id, name: user.name, email: user.email })
-    .from(user)
-    .where(eq(foldedEmail(user.email), email))
-    .limit(1)
-  return admin ?? { id: null, name: 'Admin Panel', email }
-}
-
 type IssueOffersInput = Parameters<typeof issueSubscriptionOffers>[0]['offers']
 
 export const issueSubscriptionOffersUseCase: OperationUseCase<
@@ -173,7 +139,7 @@ export const issueSubscriptionOffersUseCase: OperationUseCase<
     const admin = requireAdmin(principal, adminSubscriptionOfferOperations.issue.access)
     const offers = await issueSubscriptionOffers({
       offers: input.offers,
-      actor: await resolveOfferActor(admin),
+      actor: await resolveAdminActor(admin.credential),
     })
     return { offers }
   },
@@ -211,7 +177,7 @@ export const revokeSubscriptionOfferUseCase: OperationUseCase<
   operation: adminSubscriptionOfferOperations.revoke,
   async execute({ principal, input }) {
     const admin = requireAdmin(principal, adminSubscriptionOfferOperations.revoke.access)
-    return revokeSubscriptionOffer(input.offerId, await resolveOfferActor(admin))
+    return revokeSubscriptionOffer(input.offerId, await resolveAdminActor(admin.credential))
   },
 }
 
@@ -223,6 +189,6 @@ export const resendSubscriptionOfferUseCase: OperationUseCase<
   operation: adminSubscriptionOfferOperations.resend,
   async execute({ principal, input }) {
     const admin = requireAdmin(principal, adminSubscriptionOfferOperations.resend.access)
-    return resendSubscriptionOffer(input.offerId, await resolveOfferActor(admin))
+    return resendSubscriptionOffer(input.offerId, await resolveAdminActor(admin.credential))
   },
 }

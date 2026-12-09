@@ -1,21 +1,5 @@
+import { defineAdminOperation } from '@/lib/admin/operation'
 import { defineOperation } from '@/lib/core/application'
-import type { ApplicationOperation } from '@/lib/core/application/operation'
-import { assertOperationCapability } from '@/lib/core/application/operation'
-
-interface AdminSubscriptionOfferOperation extends ApplicationOperation {
-  readonly authority: 'admin'
-  readonly principalKinds: readonly ['admin']
-  /** `write` refuses a read-only Admin credential. */
-  readonly access: 'read' | 'write'
-}
-
-function defineAdminOfferOperation<const O extends AdminSubscriptionOfferOperation>(
-  operation: O
-): O {
-  assertOperationCapability(operation)
-  Object.freeze(operation.principalKinds)
-  return Object.freeze(operation)
-}
 
 /**
  * The offer's recipient claims it as themselves: no workspace or organization exists yet to
@@ -44,7 +28,7 @@ export const subscriptionOfferOperations = {
 
 export const adminSubscriptionOfferOperations = {
   // permission-group-exempt: platform administration has no human or workspace membership
-  issue: defineAdminOfferOperation({
+  issue: defineAdminOperation({
     id: 'admin.subscription_offers.issue',
     capability: 'none',
     authority: 'admin',
@@ -52,7 +36,7 @@ export const adminSubscriptionOfferOperations = {
     access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  review: defineAdminOfferOperation({
+  review: defineAdminOperation({
     id: 'admin.subscription_offers.review',
     capability: 'none',
     authority: 'admin',
@@ -60,7 +44,7 @@ export const adminSubscriptionOfferOperations = {
     access: 'read',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  list: defineAdminOfferOperation({
+  list: defineAdminOperation({
     id: 'admin.subscription_offers.list',
     capability: 'none',
     authority: 'admin',
@@ -68,7 +52,7 @@ export const adminSubscriptionOfferOperations = {
     access: 'read',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  revoke: defineAdminOfferOperation({
+  revoke: defineAdminOperation({
     id: 'admin.subscription_offers.revoke',
     capability: 'none',
     authority: 'admin',
@@ -76,7 +60,7 @@ export const adminSubscriptionOfferOperations = {
     access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  resend: defineAdminOfferOperation({
+  resend: defineAdminOperation({
     id: 'admin.subscription_offers.resend',
     capability: 'none',
     authority: 'admin',
