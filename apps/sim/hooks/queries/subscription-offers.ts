@@ -69,7 +69,8 @@ export interface ClaimedOfferSetup {
 /**
  * Null until one of the viewer's workspaces has moved into `organizationId`, then the first active
  * one among them. A claim commits the organization at once, but its subscription and workspace
- * moves finish in background steps afterwards, so this polls until a workspace has joined. With
+ * moves finish in background steps afterwards, so this polls until an active workspace has joined:
+ * a page reopened mid-setup cannot tell whether one is still on its way. With
  * `awaitActive`, only an active workspace counts, for a claim that brings or creates one: an
  * archived one moving first would otherwise end the wait before there is anything to open.
  */
@@ -85,7 +86,8 @@ export function useClaimedOfferSetup(organizationId: string | null, awaitActive:
     },
     enabled: Boolean(organizationId),
     staleTime: CLAIMED_OFFER_SETUP_STALE_TIME,
-    refetchInterval: (query) => (query.state.data ? false : CLAIMED_OFFER_SETUP_POLL_INTERVAL),
+    refetchInterval: (query) =>
+      query.state.data?.workspaceId ? false : CLAIMED_OFFER_SETUP_POLL_INTERVAL,
     retry: false,
   })
 }

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 
-import { act, type ReactNode, useEffect, useState } from 'react'
+import { act, type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
@@ -67,15 +67,21 @@ const { invalidateQueries: mockInvalidateQueries } = reactQueryMockFns.mockQuery
 const { mockUseSession, mockSignOut } = authClientMockFns
 const { getSession: mockGetSession } = authClientMockFns.mockClient
 
-/** Each invalidation refetches every mounted query, as React Query does for active queries. */
-const refetchListeners = new Set<() => void>()
+interface MountedQuery {
+  refetch: () => void
+  polls: () => boolean
+}
 
-/** Runs the queryFn when enabled and again on invalidation; polling is the real query's concern. */
+/** Every mounted query: invalidation refetches all of them, a poll tick those still polling. */
+const mountedQueries = new Set<MountedQuery>()
+
+/** Runs the queryFn when enabled, again on invalidation, and on a poll tick while it polls. */
 reactQueryMockFns.mockUseQuery.mockImplementation(
   (options: {
     queryKey: readonly unknown[]
     queryFn: (context: { signal?: AbortSignal }) => Promise<unknown>
     enabled?: boolean
+    refetchInterval?: number | false | ((query: { state: { data: unknown } }) => number | false)
   }) => {
     const [state, setState] = useState<{ data: unknown; error: unknown; isPending: boolean }>({
       data: undefined,
@@ -85,11 +91,23 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
     const [version, setVersion] = useState(0)
     const enabled = options.enabled !== false
     const key = JSON.stringify(options.queryKey)
+    const latest = useRef({ options, data: state.data })
+    latest.current = { options, data: state.data }
     useEffect(() => {
-      const refetch = () => setVersion((current) => current + 1)
-      refetchListeners.add(refetch)
+      const mounted: MountedQuery = {
+        refetch: () => setVersion((current) => current + 1),
+        polls: () => {
+          const { options: current, data } = latest.current
+          const interval =
+            typeof current.refetchInterval === 'function'
+              ? current.refetchInterval({ state: { data } })
+              : current.refetchInterval
+          return current.enabled !== false && Boolean(interval)
+        },
+      }
+      mountedQueries.add(mounted)
       return () => {
-        refetchListeners.delete(refetch)
+        mountedQueries.delete(mounted)
       }
     }, [])
     useEffect(() => {
@@ -182,7 +200,7 @@ async function renderClaim(registrationDisabled = false): Promise<void> {
 /** One polling interval: every mounted query reads again. */
 async function pollOnce(): Promise<void> {
   act(() => {
-    for (const refetch of refetchListeners) refetch()
+    for (const query of mountedQueries) if (query.polls()) query.refetch()
   })
   await flush()
 }
@@ -221,7 +239,7 @@ beforeEach(() => {
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
   mockInvalidateQueries.mockImplementation(async () => {
-    for (const refetch of refetchListeners) refetch()
+    for (const query of mountedQueries) query.refetch()
   })
   mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
@@ -334,6 +352,35 @@ describe('SubscriptionOfferClaim', () => {
       await pollOnce()
 
       expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('offers the workspace on a page reopened mid-setup once it joins after an archived one', async () => {
+      details = offerDetails({
+        status: 'claimed',
+        organizationId: ORGANIZATION_ID,
+        workspaces: null,
+      })
+      listedWorkspaces = [
+        { id: 'workspace-1', organizationId: null },
+        {
+          id: 'workspace-2',
+          organizationId: ORGANIZATION_ID,
+          archivedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ]
+      await renderClaim()
+      expect(actionLabels()).not.toContain('Open workspace')
+
+      listedWorkspaces = [
+        { id: 'workspace-1', organizationId: ORGANIZATION_ID },
+        {
+          id: 'workspace-2',
+          organizationId: ORGANIZATION_ID,
+          archivedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ]
+      await pollOnce()
+      expect(actionLabels()).toContain('Open workspace')
     })
 
     it('opens the app once setup moves a claim that brought only archived workspaces', async () => {
