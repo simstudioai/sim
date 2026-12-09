@@ -51,7 +51,7 @@ export const issueSponsorship: OperationUseCase<
 > = {
   operation: sponsorshipOperations.issue,
   async execute({ principal, input }: { principal: Principal; input: IssueSponsorshipInput }) {
-    const admin = requireAdmin(principal, 'write')
+    const admin = requireAdmin(principal, sponsorshipOperations.issue.access)
     try {
       return await issue(input, await resolveRequester(admin))
     } catch (error) {
@@ -114,7 +114,7 @@ function sponsorshipLifecycleUseCase<
   return {
     operation,
     async execute({ principal, input }) {
-      const admin = requireAdmin(principal, 'write')
+      const admin = requireAdmin(principal, operation.access)
       return change(input, await resolveAdminActor(admin.credential))
     },
   }

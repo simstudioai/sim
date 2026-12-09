@@ -7,6 +7,7 @@ export const sponsorshipOperations = {
     capability: 'none',
     authority: 'admin',
     principalKinds: ['admin'],
+    access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
   extend: defineAdminOperation({
