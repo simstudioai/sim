@@ -33,9 +33,10 @@ export interface OwnerClaimBackfillOptions {
   statementTimeoutMs?: number
   lockTimeoutMs?: number
   /**
-   * Verifies only the claims that existed when the copy started. The migration runs while the
-   * previous release still serves and can create a claim after the copy passed its place; the
-   * catch-up pass after that release drains verifies every claim.
+   * Verifies only the claims that existed a minute before the copy started. The migration runs
+   * while the previous release still serves and can create a claim after the copy passed its
+   * place, or be mid-write on one as it starts; the catch-up pass after that release drains
+   * verifies every claim.
    */
   verifyOnlyClaimsBeforeStart?: boolean
 }
@@ -84,7 +85,11 @@ export async function backfillIssuedSubscriptionOffers(
   const budget = { statementTimeoutMs, lockTimeoutMs }
   const startedAtSnapshot = verifyOnlyClaimsBeforeStart
     ? await withBudget(sql, budget, async (tx) => {
-        const [row] = await tx<{ now: string }[]>`SELECT now()::timestamp::text AS now`
+        // A minute back, so a claim the old release was still writing as the copy started is left
+        // to the catch-up pass rather than failing this one.
+        const [row] = await tx<
+          { now: string }[]
+        >`SELECT (now() - interval '1 minute')::timestamp::text AS now`
         return row.now
       })
     : null
