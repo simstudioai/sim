@@ -34,31 +34,32 @@ describe('resolveOAuthServiceForSlug', () => {
     expect(resolveOAuthServiceForSlug('not-a-real-integration')).toBeNull()
   })
 
-  it.concurrent('returns null for non-OAuth integrations', () => {
-    const apiKeyIntegration = INTEGRATIONS.find((entry) => entry.authType === 'api-key')
-    expect(apiKeyIntegration).toBeDefined()
-    expect(resolveOAuthServiceForSlug(apiKeyIntegration!.slug)).toBeNull()
+  it.concurrent('returns null for integrations without a credential picker', () => {
+    const pickerless = INTEGRATIONS.find(
+      (entry) => entry.authType === 'api-key' && !entry.oauthServiceId
+    )
+    expect(pickerless).toBeDefined()
+    expect(resolveOAuthServiceForSlug(pickerless?.slug ?? '')).toBeNull()
   })
 
-  it.concurrent('resolves every OAuth integration in the catalog', () => {
-    const oauthIntegrations = INTEGRATIONS.filter((entry) => entry.authType === 'oauth')
-    expect(oauthIntegrations.length).toBeGreaterThan(0)
-
-    const unresolved = oauthIntegrations
-      .filter((entry) => resolveOAuthServiceForSlug(entry.slug) === null)
-      .map((entry) => entry.slug)
-    expect(unresolved).toEqual([])
+  it.concurrent('resolves an API-key integration whose key is a service-account credential', () => {
+    const monaco = resolveOAuthServiceForSlug('monaco')
+    expect(monaco?.providerId).toBe('monaco')
+    expect(monaco?.serviceAccountProviderId).toBe('monaco-service-account')
+    // Callers branch on this to open the service-account flow instead of OAuth.
+    expect(monaco?.authType).toBe('service_account')
+    expect(resolveOAuthServiceForSlug('jira')?.authType).toBe('oauth')
   })
 
-  it.concurrent('carries oauthServiceId for exactly the OAuth catalog entries', () => {
+  it.concurrent('carries an oauthServiceId on every OAuth entry, and each one resolves', () => {
     const missing = INTEGRATIONS.filter(
       (entry) => entry.authType === 'oauth' && !entry.oauthServiceId
     ).map((entry) => entry.slug)
-    const unexpected = INTEGRATIONS.filter(
-      (entry) => entry.authType !== 'oauth' && entry.oauthServiceId
+    const unresolved = INTEGRATIONS.filter(
+      (entry) => entry.oauthServiceId && resolveOAuthServiceForSlug(entry.slug) === null
     ).map((entry) => entry.slug)
     expect(missing).toEqual([])
-    expect(unexpected).toEqual([])
+    expect(unresolved).toEqual([])
   })
 })
 
@@ -100,6 +101,13 @@ describe('resolveServiceAccountIntegration', () => {
       expect(resolveServiceAccountIntegration('google service account')?.slug).toBe('google-drive')
     }
   )
+
+  it.concurrent('resolves the service account of an API-key integration', () => {
+    // Monaco's block is labelled API key but saves the key as a service-account
+    // credential; without a match the chat's setup card renders no field to paste into.
+    expect(resolveServiceAccountIntegration('monaco-service-account')?.slug).toBe('monaco')
+    expect(resolveServiceAccountIntegration('snowflake')?.slug).toBe('snowflake')
+  })
 
   it.concurrent('returns null rather than inventing a link for unsupported input', () => {
     // The handler turns null into "use oauth_get_auth_link instead"; a wrong

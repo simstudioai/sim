@@ -2178,7 +2178,7 @@ async function writeIntegrationsJson(iconMapping: Record<string, IconRef>): Prom
           .replace(/^-|-$/g, '')
 
         const authType = extractAuthType(fileContent)
-        const oauthServiceId = authType === 'oauth' ? extractOAuthServiceId(fileContent) : undefined
+        const oauthServiceId = extractOAuthServiceId(fileContent)
         // OAuth integrations resolve their connect UI through the service id
         // (see `resolveOAuthServiceForIntegration`), so fail loudly rather than
         // shipping a catalog entry that silently falls back to the API-key path.
@@ -2237,6 +2237,10 @@ export interface IntegrationMetadata {
   slug: string
   name: string
   authType: 'oauth' | 'api-key' | 'none'
+  /**
+   * \`OAUTH_PROVIDERS\` service behind the block's credential picker. Present for
+   * every block with one, including API-key blocks that save a service-account credential.
+   */
   oauthServiceId?: string
   bgColor: string
   integrationType: string

@@ -1348,7 +1348,6 @@
     "apps/sim/lib/function-execution/application/execute-function.test.ts": 1,
     "apps/sim/lib/function-execution/execute-request.test.ts": 1,
     "apps/sim/lib/function-execution/execute-request.ts": 1,
-    "apps/sim/lib/integrations/oauth-service.test.ts": 1,
     "apps/sim/lib/internal/agiloft/file-input.ts": 1,
     "apps/sim/lib/internal/cloudwatch/client.ts": 1,
     "apps/sim/lib/internal/file/operations.test.ts": 1,
