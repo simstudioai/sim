@@ -203,7 +203,9 @@ try {
       ? 'Opt-in knowledge scale measurements passed'
       : testFilters.length > 0
         ? 'Selected disposable integration tests passed'
-        : 'Integration tests passed against disposable PostgreSQL and Redis'
+        : keepDatabase
+          ? 'apps/sim integration tests passed; packages/db and apps/realtime skipped to keep the retained database'
+          : 'Integration tests passed against disposable PostgreSQL and Redis'
   )
   if (scale) logger.info('Scale query plans and measurements', { reportFile: scaleReportFile })
 } finally {
