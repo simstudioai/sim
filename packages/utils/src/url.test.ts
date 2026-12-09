@@ -22,6 +22,14 @@ describe('parseOriginList', () => {
     expect(invalid).toEqual(['not-a-url'])
   })
 
+  it('drops entries without an http or https scheme', () => {
+    const invalid: string[] = []
+    expect(
+      parseOriginList('localhost:3000, ftp://files.example.com', (v) => invalid.push(v))
+    ).toEqual([])
+    expect(invalid).toEqual(['localhost:3000', 'ftp://files.example.com'])
+  })
+
   it('preserves non-default ports in the origin', () => {
     expect(parseOriginList('http://10.0.3.36:8080')).toEqual(['http://10.0.3.36:8080'])
   })

@@ -243,7 +243,7 @@ If you prefer not to use Docker. **All commands run from the repository root unl
    The same `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET`, and `DATABASE_URL` must appear in both `apps/sim/.env` and `apps/realtime/.env` so the two services share auth and DB. After editing `apps/sim/.env`, you can mirror the shared subset into the realtime env in one shot:
 
    ```bash
-   grep -E '^(DATABASE_URL|BETTER_AUTH_SECRET|INTERNAL_API_SECRET|NEXT_PUBLIC_APP_URL|REDIS_URL)=' apps/sim/.env > apps/realtime/.env
+   grep -E '^(DATABASE_URL|BETTER_AUTH_SECRET|INTERNAL_API_SECRET|NEXT_PUBLIC_APP_URL|REDIS_URL|TRUSTED_ORIGINS)=' apps/sim/.env > apps/realtime/.env
    grep -E '^DATABASE_URL=' apps/sim/.env > packages/db/.env
    ```
 

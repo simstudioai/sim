@@ -1,6 +1,7 @@
 /**
  * Parses a comma-separated list of origins (e.g. from a `TRUSTED_ORIGINS` env
- * var) into a deduped array of normalized origins. Invalid entries are dropped.
+ * var) into a deduped array of normalized origins. Entries that are not http(s) URLs are dropped:
+ * `localhost:3000` parses with the scheme `localhost:` and the opaque origin `null`.
  *
  * @param raw - Comma-separated origin list, or undefined/empty
  * @param onInvalid - Optional callback invoked once per invalid entry
@@ -15,14 +16,14 @@ export function parseOriginList(
   for (const candidate of raw.split(',')) {
     const trimmed = candidate.trim()
     if (!trimmed) continue
-    try {
-      const { origin } = new URL(trimmed)
-      if (!seen.has(origin)) {
-        seen.add(origin)
-        origins.push(origin)
-      }
-    } catch {
+    const url = URL.parse(trimmed)
+    if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
       onInvalid?.(trimmed)
+      continue
+    }
+    if (!seen.has(url.origin)) {
+      seen.add(url.origin)
+      origins.push(url.origin)
     }
   }
   return origins

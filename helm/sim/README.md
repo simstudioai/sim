@@ -343,7 +343,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 Nothing to change: every value from 1.24.2 keeps working. You can delete the ones this release made redundant.
 
 * **Storage needs two buckets.** Knowledge base, deployed chat, Chat attachment, and profile picture files now use `S3_BUCKET_NAME` or `AZURE_STORAGE_CONTAINER_NAME` when their own bucket is unset, instead of failing to store. Only execution files still need their own (`S3_EXECUTION_FILES_BUCKET_NAME`). Buckets you already set keep being used.
-* **`BETTER_AUTH_URL` is no longer read, and realtime's `ALLOWED_ORIGINS` is redundant.** Auth and realtime use `NEXT_PUBLIC_APP_URL`, and realtime trusts `app.env.TRUSTED_ORIGINS` like the app. `ALLOWED_ORIGINS` is still read.
+* **`BETTER_AUTH_URL` is no longer read, and realtime's `ALLOWED_ORIGINS` is redundant.** Auth and realtime use `NEXT_PUBLIC_APP_URL`, and realtime trusts `app.env.TRUSTED_ORIGINS` like the app. `ALLOWED_ORIGINS` is still read. If you pin a realtime image older than this chart with `app.secrets.existingSecret`, keep `BETTER_AUTH_URL` in that Secret: older realtime images refuse to start without it, and the chart sets it only when it manages the Secret.
 * **`app.env.ANTHROPIC_API_KEY_1`–`_3` are gone from `values.yaml`.** Only sim.ai reads them; a self-hosted app never did.
 * **GovCloud: Bedrock follows `AWS_REGION`** when `AWS_BEDROCK_REGION` is unset, instead of `us-east-1`.
 
