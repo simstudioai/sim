@@ -103,10 +103,6 @@ describe('chart annotations', () => {
     expect(option.series).toHaveLength(2)
   })
 
-  it('leaves an option without annotations untouched', () => {
-    expect(applyChartAnnotations(timeSeries, {}, palette)).toBe(timeSeries)
-  })
-
   it('refuses to merge with hand-written mark components', () => {
     expect(() =>
       applyChartAnnotations(

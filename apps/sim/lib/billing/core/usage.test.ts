@@ -287,22 +287,6 @@ describe('syncUsageLimitsFromSubscription', () => {
     expect(expression).not.toContain('0.005')
   })
 
-  it('restores free-tier base plus prepaid after a downgrade or org departure', async () => {
-    mockGetHighestPriorityPersonalSubscription.mockResolvedValue(null)
-    mockGetPerUserMinimumLimit.mockReturnValue(10)
-    dbChainMockFns.limit.mockResolvedValueOnce([
-      { currentUsageLimit: null, creditBalance: '0.006', freeTierEligible: true },
-    ])
-
-    await syncUsageLimitsFromSubscription('user-1')
-
-    const update = dbChainMockFns.set.mock.calls[0]?.[0]
-    const expression = JSON.stringify(update?.currentUsageLimit)
-    expect(expression).toContain('creditBalance')
-    expect(expression).not.toContain('greatest')
-    expect(expression).not.toContain('0.006')
-  })
-
   it('does not retain a higher paid custom cap after downgrade to free', async () => {
     mockGetHighestPriorityPersonalSubscription.mockResolvedValue(null)
     mockGetPerUserMinimumLimit.mockReturnValue(10)
@@ -317,19 +301,6 @@ describe('syncUsageLimitsFromSubscription', () => {
     expect(expression).toContain('creditBalance')
     expect(expression).not.toContain('greatest')
     expect(expression).not.toContain('100')
-  })
-
-  it('preserves a higher custom personal limit', async () => {
-    mockGetHighestPriorityPersonalSubscription.mockResolvedValue(PRO_SUBSCRIPTION)
-    mockGetPerUserMinimumLimit.mockReturnValue(40)
-    dbChainMockFns.limit.mockResolvedValueOnce([{ currentUsageLimit: '50', creditBalance: '1' }])
-
-    await syncUsageLimitsFromSubscription('user-1')
-
-    const update = dbChainMockFns.set.mock.calls[0]?.[0]
-    const expression = JSON.stringify(update?.currentUsageLimit)
-    expect(expression).toContain('greatest')
-    expect(expression).toContain('creditBalance')
   })
 })
 

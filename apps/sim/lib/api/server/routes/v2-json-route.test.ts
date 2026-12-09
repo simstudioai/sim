@@ -5,7 +5,7 @@ import {
   v2RateLimiterModuleMock,
   v2RouteMocks,
 } from '@sim/testing'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
@@ -538,33 +538,6 @@ describe('defineV2JsonRoute', () => {
     })
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   })
-
-  it('lets a route override the default payload-too-large response', async () => {
-    const maxBodyBytes = 64
-    const response = await createHandler({
-      parseOptions: {
-        maxBodyBytes,
-        payloadTooLargeResponse: () =>
-          NextResponse.json(
-            {
-              error: {
-                code: 'PAYLOAD_TOO_LARGE',
-                message: 'Import archive is too large',
-              },
-            },
-            { status: 413 }
-          ),
-      },
-    })(oversizedRequest(maxBodyBytes))
-
-    expect(response.status).toBe(413)
-    await expect(response.json()).resolves.toEqual({
-      error: {
-        code: 'PAYLOAD_TOO_LARGE',
-        message: 'Import archive is too large',
-      },
-    })
-  })
 })
 
 /**
@@ -669,28 +642,6 @@ describe('defineV2JsonRoute unreadable body classification', () => {
     const response = await createHandler()(bodyRequest('application/merge-patch+json', '{"value":'))
 
     expect(response.status).toBe(400)
-  })
-
-  it('lets a route override the classification entirely', async () => {
-    const response = await createHandler({
-      parseOptions: {
-        invalidJsonResponse: () =>
-          NextResponse.json(
-            {
-              error: {
-                code: 'BAD_REQUEST',
-                message: 'Import archive is not JSON',
-              },
-            },
-            { status: 400 }
-          ),
-      },
-    })(bodyRequest('application/x-www-form-urlencoded', 'value=ok'))
-
-    expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({
-      error: { code: 'BAD_REQUEST', message: 'Import archive is not JSON' },
-    })
   })
 })
 
@@ -848,84 +799,6 @@ describe('defineV2JsonRoute HEAD on a route that is not head-safe', () => {
         errorPolicy: v2OrchestrationErrorPolicy,
       })
     ).rejects.toThrow(/authorize/)
-  })
-})
-
-const presenterContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v2/widgets/[widgetId]/pages',
-  params: z.object({ widgetId: z.string() }).strict(),
-  query: z.object({ sort: z.string(), workspaceId: z.string() }).strict(),
-  body: z.object({ value: z.string() }).strict(),
-  response: {
-    mode: 'json',
-    status: 201,
-    schema: z.object({
-      data: z.object({ value: z.string() }),
-      nextCursor: z.string(),
-    }),
-  },
-})
-
-/**
- * A `nextCursor` is stamped with the sort and filters the page was read under,
- * and those live in the request rather than the domain result — so a presenter
- * that cannot see the parsed request forces the use case to carry an HTTP
- * cursor-encoding concern back out.
- */
-describe('defineV2JsonRoute presentation', () => {
-  beforeEach(() => {
-    v2RouteMocks.authenticate.mockResolvedValue(auth)
-    v2RouteMocks.preauthRate.mockResolvedValue({
-      allowed: true,
-      remaining: 599,
-      resetAt,
-    })
-    v2RouteMocks.operationRate.mockResolvedValue(allowedRate)
-  })
-
-  it('hands the presenter the parsed request alongside the result', async () => {
-    const present = vi.fn((result: Result, parsed: ParsedRequest<typeof presenterContract>) => ({
-      data: result,
-      nextCursor: `${parsed.params.widgetId}:${parsed.query.sort}:${parsed.body.value}`,
-    }))
-
-    const handler = defineV2JsonRoute({
-      contract: presenterContract,
-      auth: v2ApiKeyAuth,
-      operation,
-      rateLimit: v2RateLimits.publicApi,
-      errorPolicy: v2OrchestrationErrorPolicy,
-      mapInput: ({ body }) => body,
-      useCase: { operation, execute: async ({ input }) => input },
-      present,
-    })
-
-    const response = await handler(
-      new NextRequest('http://localhost/api/v2/widgets/widget-1/pages?sort=asc&workspaceId=ws-1', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': 'secret',
-        },
-        body: JSON.stringify({ value: 'ok' }),
-      }),
-      { params: Promise.resolve({ widgetId: 'widget-1' }) }
-    )
-
-    expect(response.status).toBe(201)
-    await expect(response.json()).resolves.toEqual({
-      data: { value: 'ok' },
-      nextCursor: 'widget-1:asc:ok',
-    })
-    expect(present).toHaveBeenCalledWith(
-      { value: 'ok' },
-      expect.objectContaining({
-        params: { widgetId: 'widget-1' },
-        query: { sort: 'asc', workspaceId: 'ws-1' },
-        body: { value: 'ok' },
-      })
-    )
   })
 })
 

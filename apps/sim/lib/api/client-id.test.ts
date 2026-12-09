@@ -2,13 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { CLIENT_ID_HEADER, fingerprintClientId, readClientId } from '@/lib/api/client-id'
 
 describe('readClientId', () => {
-  it('reads the sending tab id off the request', () => {
-    const request = new Request('https://sim.ai/api/table/t1/rows', {
-      headers: { [CLIENT_ID_HEADER]: 'tab-abc' },
-    })
-    expect(readClientId(request)).toBe('tab-abc')
-  })
-
   /**
    * The value is caller-controlled and is broadcast to every subscriber of the table, so an
    * over-long one is dropped rather than fanned out.

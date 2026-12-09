@@ -59,7 +59,7 @@ const oauthCredentialDraftIdSchema = z
   .min(1, 'draftId is required')
   .max(255, 'draftId must be at most 255 characters')
 
-export const trelloAuthorizeQuerySchema = z.object({
+const trelloAuthorizeQuerySchema = z.object({
   returnUrl: z
     .string()
     .min(1, 'Return URL cannot be empty')
@@ -156,7 +156,7 @@ const MAX_OAUTH_RETURN_URL_LENGTH = 2048
 const MAX_OAUTH_STATE_LENGTH = 256
 const MAX_OAUTH_ERROR_LENGTH = 2048
 
-export const instagramAuthorizeQuerySchema = z.object({
+const instagramAuthorizeQuerySchema = z.object({
   returnUrl: z
     .string()
     .min(1, 'Return URL cannot be empty')
@@ -173,7 +173,7 @@ export const authorizeInstagramContract = defineRouteContract({
   response: { mode: 'redirect' },
 })
 
-export const instagramCallbackQuerySchema = z.object({
+const instagramCallbackQuerySchema = z.object({
   code: z
     .string()
     .min(1, 'Authorization code cannot be empty')
