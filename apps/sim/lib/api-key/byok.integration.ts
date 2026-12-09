@@ -48,11 +48,11 @@ describe('BYOK resolution across database failures', () => {
       CREATE SEQUENCE lookup_attempt;
       CREATE TABLE failure_policy (failures integer, code text);
       CREATE TABLE stored_keys (
-        id text, workspace_id text, provider_id text, encrypted_api_key text, created_at timestamp
+        id text, workspace_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
       CREATE TABLE workspace (id text, organization_id text);
       CREATE TABLE organization_byok_keys (
-        id text, organization_id text, provider_id text, encrypted_api_key text, created_at timestamp
+        id text, organization_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
       CREATE FUNCTION guard_lookup() RETURNS boolean LANGUAGE plpgsql AS $$
       DECLARE policy failure_policy; attempt bigint;

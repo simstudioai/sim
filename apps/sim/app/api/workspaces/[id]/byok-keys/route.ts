@@ -28,7 +28,11 @@ import {
   listWorkspaceByokKeys,
 } from '@/lib/api-key/application/workspace-byok-keys'
 import { maskByokApiKey } from '@/lib/api-key/byok-display'
-import { assertByokEndpointAllowed, maskStoredOrSubmittedKey } from '@/lib/api-key/byok-endpoint'
+import {
+  assertByokEndpointAllowed,
+  keepStoredKeyForUpdate,
+  maskStoredOrSubmittedKey,
+} from '@/lib/api-key/byok-endpoint'
 import { workspaceByokErrorPolicy } from '@/lib/api-key/byok-error-policy'
 import { getSession } from '@/lib/auth'
 import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
@@ -98,6 +102,7 @@ export const POST = withRouteHandler(
             id: workspaceBYOKKeys.id,
             name: workspaceBYOKKeys.name,
             encryptedApiKey: workspaceBYOKKeys.encryptedApiKey,
+            baseUrl: workspaceBYOKKeys.baseUrl,
           })
           .from(workspaceBYOKKeys)
           .where(
@@ -115,7 +120,11 @@ export const POST = withRouteHandler(
 
         const encryptedApiKey =
           apiKey === undefined
-            ? existingKey.encryptedApiKey
+            ? await keepStoredKeyForUpdate({
+                storedEncryptedApiKey: existingKey.encryptedApiKey,
+                storedBaseUrl: existingKey.baseUrl,
+                nextBaseUrl: baseUrl,
+              })
             : (await encryptSecret(apiKey)).encrypted
         const updatedName = name === undefined ? existingKey.name : name || null
         const updatedAt = new Date()

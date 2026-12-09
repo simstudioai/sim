@@ -254,7 +254,12 @@ describe('organization BYOK application boundary', () => {
     queueOrganizationAdmin()
     mocks.isEntitled.mockResolvedValue(true)
     queueTableRows(schemaMock.organizationBYOKKeys, [
-      { id: 'litellm-1', name: null, encryptedApiKey: 'encrypted-kept-proxy-key' },
+      {
+        id: 'litellm-1',
+        name: null,
+        encryptedApiKey: 'encrypted-kept-proxy-key',
+        baseUrl: 'https://93.184.216.34',
+      },
     ])
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'litellm-1' }])
 
@@ -273,6 +278,62 @@ describe('organization BYOK application boundary', () => {
         encryptedApiKey: 'encrypted-kept-proxy-key',
         baseUrl: 'https://93.184.216.34',
       })
+    )
+  })
+
+  it('refuses to move a keyed LiteLLM endpoint to another URL without its key', async () => {
+    queueOrganizationAdmin()
+    mocks.isEntitled.mockResolvedValue(true)
+    queueTableRows(schemaMock.organizationBYOKKeys, [
+      {
+        id: 'litellm-1',
+        name: null,
+        encryptedApiKey: 'encrypted-kept-proxy-key',
+        baseUrl: 'https://93.184.216.34',
+      },
+    ])
+
+    await expect(
+      saveOrganizationByokKey.execute({
+        principal: sessionPrincipal,
+        input: {
+          organizationId: ORGANIZATION_ID,
+          providerId: 'litellm',
+          baseUrl: 'https://1.1.1.1',
+          keyId: 'litellm-1',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('API key') })
+
+    expect(dbChainMockFns.set).not.toHaveBeenCalled()
+  })
+
+  it('lets a keyless LiteLLM endpoint move to another URL', async () => {
+    queueOrganizationAdmin()
+    mocks.isEntitled.mockResolvedValue(true)
+    queueTableRows(schemaMock.organizationBYOKKeys, [
+      {
+        id: 'litellm-1',
+        name: null,
+        encryptedApiKey: 'encrypted-empty-key',
+        baseUrl: 'https://93.184.216.34',
+      },
+    ])
+    encryptionMockFns.mockDecryptSecret.mockResolvedValueOnce({ decrypted: '' })
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'litellm-1' }])
+
+    await saveOrganizationByokKey.execute({
+      principal: sessionPrincipal,
+      input: {
+        organizationId: ORGANIZATION_ID,
+        providerId: 'litellm',
+        baseUrl: 'https://1.1.1.1',
+        keyId: 'litellm-1',
+      },
+    })
+
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ baseUrl: 'https://1.1.1.1' })
     )
   })
 

@@ -20,7 +20,11 @@ import {
   type OrganizationByokPrincipal,
 } from '@/lib/api-key/application/operations'
 import { maskByokApiKey } from '@/lib/api-key/byok-display'
-import { assertByokEndpointAllowed, maskStoredOrSubmittedKey } from '@/lib/api-key/byok-endpoint'
+import {
+  assertByokEndpointAllowed,
+  keepStoredKeyForUpdate,
+  maskStoredOrSubmittedKey,
+} from '@/lib/api-key/byok-endpoint'
 import { isOrganizationBYOKEntitled } from '@/lib/api-key/byok-entitlement'
 import {
   defineAuthorizedWorkspaceUseCase,
@@ -306,6 +310,7 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
           id: organizationBYOKKeys.id,
           name: organizationBYOKKeys.name,
           encryptedApiKey: organizationBYOKKeys.encryptedApiKey,
+          baseUrl: organizationBYOKKeys.baseUrl,
         })
         .from(organizationBYOKKeys)
         .where(
@@ -321,7 +326,11 @@ export const saveOrganizationByokKey = defineAuthorizedOrganizationByokUseCase({
 
       const encryptedApiKey =
         input.apiKey === undefined
-          ? existingKey.encryptedApiKey
+          ? await keepStoredKeyForUpdate({
+              storedEncryptedApiKey: existingKey.encryptedApiKey,
+              storedBaseUrl: existingKey.baseUrl,
+              nextBaseUrl: baseUrl,
+            })
           : (await encryptSecret(input.apiKey)).encrypted
       const updatedAt = new Date()
       const updatedName = input.name === undefined ? existingKey.name : input.name || null
