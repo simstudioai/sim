@@ -1,18 +1,18 @@
 /**
- * The homepage fetch against a real loopback HTTP server: nothing between the helper and the
+ * The website document fetch against a real loopback HTTP server: nothing between the helper and the
  * socket is mocked, so each refusal is the one a misbehaving website would trigger.
  */
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
-  fetchWebsiteHomepage,
-  getWebsiteHomepage,
-  type HomepageFetchLimits,
-} from '@/lib/website/homepage'
+  type DocumentFetchLimits,
+  fetchWebsiteDocument,
+  getWebsiteDocument,
+} from '@/lib/website/documents'
 
 const PAGE = '<!doctype html><title>Sim</title><h1>Agents for the work that runs itself</h1>'
-const LIMITS: HomepageFetchLimits = { timeoutMs: 300, maxBytes: 64 * 1024 }
+const LIMITS: DocumentFetchLimits = { timeoutMs: 300, maxBytes: 64 * 1024 }
 const POLICY = "default-src 'none'; script-src 'self'"
 
 interface Upstream {
@@ -57,11 +57,11 @@ afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
-describe('fetchWebsiteHomepage', () => {
+describe('fetchWebsiteDocument', () => {
   it('returns the page and the website policy, requesting only the root', async () => {
     const upstream = await startUpstream((response) => html(response))
 
-    const result = await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)
+    const result = await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)
 
     expect(result).toEqual({ ok: true, body: PAGE, contentSecurityPolicy: POLICY, robotsTag: null })
     expect(upstream.requests).toHaveLength(1)
@@ -73,7 +73,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toMatchObject({
       ok: true,
       contentSecurityPolicy: policy,
     })
@@ -86,7 +86,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toMatchObject({
       ok: true,
       contentSecurityPolicy: policy,
     })
@@ -113,7 +113,7 @@ describe('fetchWebsiteHomepage', () => {
         })
         response.end(PAGE)
       })
-      expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+      expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toMatchObject({
         ok: true,
         robotsTag: expected,
       })
@@ -125,7 +125,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(200, { 'Content-Type': 'text/html' })
       response.end(PAGE)
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'no_policy',
     })
@@ -150,7 +150,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'unsafe_policy',
     })
@@ -164,7 +164,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'unsafe_policy',
     })
@@ -175,7 +175,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Content-Security-Policy': policy })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toMatchObject({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toMatchObject({
       ok: true,
       contentSecurityPolicy: policy,
     })
@@ -187,7 +187,7 @@ describe('fetchWebsiteHomepage', () => {
       response.setHeader('Content-Security-Policy', [POLICY, "script-src 'unsafe-inline'"])
       response.end(PAGE)
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'multiple_policies',
     })
@@ -198,7 +198,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': POLICY })
       response.end()
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'empty',
     })
@@ -206,7 +206,7 @@ describe('fetchWebsiteHomepage', () => {
 
   it('refuses a website that is slow to answer', async () => {
     const upstream = await startUpstream(() => {})
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'timeout',
     })
@@ -217,7 +217,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': POLICY })
       response.write('<!doctype html><title>Sim</title>')
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'timeout',
     })
@@ -239,7 +239,7 @@ describe('fetchWebsiteHomepage', () => {
       response.end(body.slice(LIMITS.maxBytes))
     })
     for (const upstream of [declared, chunked]) {
-      expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+      expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
         ok: false,
         reason: 'too_large',
       })
@@ -251,7 +251,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(200, { 'Content-Type': 'application/json' })
       response.end('{"html":false}')
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'wrong_type',
     })
@@ -262,7 +262,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(302, { Location: '/elsewhere' })
       response.end()
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'redirect',
     })
@@ -273,7 +273,7 @@ describe('fetchWebsiteHomepage', () => {
     const upstream = await startUpstream((response) =>
       html(response, { 'Set-Cookie': 'session=planted; Path=/' })
     )
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'sets_cookie',
     })
@@ -284,7 +284,7 @@ describe('fetchWebsiteHomepage', () => {
       response.writeHead(500, { 'Content-Type': 'text/html' })
       response.end('<p>upstream failure</p>')
     })
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'bad_status',
     })
@@ -300,7 +300,7 @@ describe('fetchWebsiteHomepage', () => {
       `ftp://${host}`,
       'not a url',
     ]) {
-      expect(await fetchWebsiteHomepage(origin, 'html', LIMITS)).toEqual({
+      expect(await fetchWebsiteDocument(origin, 'home', LIMITS)).toEqual({
         ok: false,
         reason: 'invalid_origin',
       })
@@ -311,27 +311,27 @@ describe('fetchWebsiteHomepage', () => {
   it('reports an origin nothing listens on as unreachable', async () => {
     const upstream = await startUpstream((response) => html(response))
     await Promise.all(closers.splice(0).map((close) => close()))
-    expect(await fetchWebsiteHomepage(upstream.origin, 'html', LIMITS)).toEqual({
+    expect(await fetchWebsiteDocument(upstream.origin, 'home', LIMITS)).toEqual({
       ok: false,
       reason: 'unreachable',
     })
   })
 })
 
-describe('getWebsiteHomepage', () => {
+describe('getWebsiteDocument', () => {
   it('answers from a recent failure, without asking the website again, while it has no copy', async () => {
     const upstream = await startUpstream((response) => {
       response.writeHead(500, { 'Content-Type': 'text/html' })
       response.end('<p>upstream failure</p>')
     })
     const failure = { ok: false, reason: 'bad_status' }
-    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
-    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
+    expect(await getWebsiteDocument(upstream.origin, 'home')).toEqual(failure)
+    expect(await getWebsiteDocument(upstream.origin, 'home')).toEqual(failure)
     expect(upstream.requests).toHaveLength(1)
 
     const later = Date.now() + 11_000
     vi.spyOn(Date, 'now').mockReturnValue(later)
-    expect(await getWebsiteHomepage(upstream.origin, 'html')).toEqual(failure)
+    expect(await getWebsiteDocument(upstream.origin, 'home')).toEqual(failure)
     expect(upstream.requests).toHaveLength(2)
   })
 })

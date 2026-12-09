@@ -525,8 +525,8 @@ const nextConfig: NextConfig = {
        * public website's known paths to the website and everything else here, so a mistyped
        * website address lands on a path the platform has no page for: on a Sim Cloud host
        * (`sim.ai` and its subdomains, as `isHosted` reads them; Next matches the `Host` header,
-       * lowercased and without its port, anchored) it gets the website's own answer from
-       * `app/website-fallback/route.ts`. Other hosts keep the not-found page, and so do `/api/*`
+       * lowercased and without its port, anchored) it gets the website's 404 page from
+       * `app/website-not-found/route.ts`. Other hosts keep the not-found page, and so do `/api/*`
        * (programs expect the platform's answer) and `/_next/*` (stale build assets). Headers set
        * above and in `proxy.ts` for the original path still apply to the response.
        */
@@ -534,7 +534,7 @@ const nextConfig: NextConfig = {
         {
           source: '/:path((?!api(?:/|$)|_next/).*)',
           has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)*sim\\.ai' }],
-          destination: '/website-fallback',
+          destination: '/website-not-found',
         },
       ],
     }
