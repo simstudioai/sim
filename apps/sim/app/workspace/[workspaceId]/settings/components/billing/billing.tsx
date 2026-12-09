@@ -9,6 +9,7 @@ import {
   cn,
   Label,
   OverflowText,
+  Skeleton,
   Switch,
   Tooltip,
   toast,
@@ -508,8 +509,10 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     ? subscription.isFree
       ? 'AWS Marketplace setup in progress'
       : 'Billed through AWS Marketplace'
-    : sponsorship
-      ? sponsoredPriceText(sponsorship)
+    : sponsored
+      ? sponsorship
+        ? sponsoredPriceText(sponsorship)
+        : 'Sponsored'
       : organizationSubscriptionState === 'free'
         ? 'No active organization subscription'
         : organizationSubscriptionState === 'lapsed'
@@ -544,7 +547,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const hasEditableLimit = !subscription.isEnterprise || enterpriseSelfServe !== null
   const showUsageLimit = subscription.isPaid && hasEditableLimit
   // A sponsorship bills nothing past its allowance: its limit is shown, not changed.
-  const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing && !sponsorship
+  const showOnDemand = hasUsablePaidAccess && hasEditableLimit && !isTrialing && !sponsored
 
   const usageLimitCurrent =
     subscription.isOrgScoped && organizationBilling
@@ -578,7 +581,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           <div className='flex min-w-0 flex-col'>
             <div className='flex min-w-0 items-center gap-2'>
               <OverflowText label={planTitle} className='text-[var(--text-body)] text-sm' />
-              {sponsorship && <SponsoredBadge />}
+              {sponsored && <SponsoredBadge />}
             </div>
             <OverflowText label={priceText} className='text-[var(--text-muted)] text-caption' />
           </div>
@@ -586,7 +589,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         {!subscription.isEnterprise &&
           marketplaceBilling.isResolved &&
           !billedThroughMarketplace &&
-          (sponsorship ? (
+          (sponsored ? (
             <SponsoredExplorePlansChip label={explorePlansLabel} />
           ) : canExplorePlans && upgradeHref ? (
             <ChipLink
@@ -610,7 +613,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         <UsageLimitField
           currentLimit={usageLimitCurrent}
           minimumLimit={usageLimitMinimum}
-          canEdit={permissions.canEditUsageLimit && !sponsorship}
+          canEdit={permissions.canEditUsageLimit && !sponsored}
           context={shouldUseOrganizationBillingContext ? 'organization' : 'user'}
           organizationId={
             shouldUseOrganizationBillingContext ? (billingOrganizationId ?? undefined) : undefined
@@ -678,13 +681,19 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       {(subscription.isPaid || subscription.isEnterprise) && (
         <SettingsSection label='Subscription'>
           <div className='flex flex-col gap-4'>
-            {sponsorshipActions && (
-              <SponsorshipSubscriptionRows actions={sponsorshipActions}>
-                {weeklyRefreshRow}
-              </SponsorshipSubscriptionRows>
-            )}
+            {sponsored &&
+              (sponsorshipActions ? (
+                <SponsorshipSubscriptionRows actions={sponsorshipActions}>
+                  {weeklyRefreshRow}
+                </SponsorshipSubscriptionRows>
+              ) : (
+                <div className='flex flex-col gap-2'>
+                  <Skeleton className='h-4 w-1/2' />
+                  <Skeleton className='h-4 w-1/3' />
+                </div>
+              ))}
 
-            {periodEnd && !sponsorship && (
+            {periodEnd && !sponsored && (
               <div className='flex items-center justify-between'>
                 <span className='text-[var(--text-body)] text-small'>
                   {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
@@ -717,9 +726,9 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               </div>
             )}
 
-            {!sponsorship && weeklyRefreshRow}
+            {!sponsored && weeklyRefreshRow}
 
-            {sponsorship ? null : enterpriseSelfServe && billingOrganizationId ? (
+            {sponsored ? null : enterpriseSelfServe && billingOrganizationId ? (
               <EnterprisePaymentMethodRow
                 organizationId={billingOrganizationId}
                 canManage={permissions.canManageEnterprisePayment}
@@ -739,7 +748,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
               </div>
             )}
 
-            {!subscription.isEnterprise && !sponsorship && (
+            {!subscription.isEnterprise && !sponsored && (
               <div className='flex items-center justify-between'>
                 <span className='text-[var(--text-body)] text-small'>
                   {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
