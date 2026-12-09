@@ -7,6 +7,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import type { AdminSubscriptionOffer } from '@/lib/api/contracts/v1/admin/subscription-offers'
+import { CREDIT_MULTIPLIER } from '@/lib/billing/credits/conversion'
 import {
   finishEnterpriseProvisioningIssue,
   startEnterpriseProvisioning,
@@ -47,7 +48,7 @@ import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-wo
 const logger = createLogger('SubscriptionOfferClaim')
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const CREDITS_PER_CENT = 2
+const CREDITS_PER_CENT = CREDIT_MULTIPLIER / 100
 
 /** The signed-in user's email is not the address the offer was sent to. */
 export class SubscriptionOfferEmailMismatchError extends Error {
@@ -109,7 +110,7 @@ export type AcceptSubscriptionOfferResult =
   | { success: true; offer: AdminSubscriptionOffer; redirectPath: string }
   | { success: false; kind: AcceptSubscriptionOfferFailure; message?: string }
 
-type Failure = { success: false; kind: AcceptSubscriptionOfferFailure; message?: string }
+type Failure = Extract<AcceptSubscriptionOfferResult, { success: false }>
 
 function failure(kind: AcceptSubscriptionOfferFailure, message?: string): Failure {
   return { success: false, kind, ...(message ? { message } : {}) }

@@ -26,13 +26,3 @@ export function metadataString(metadata: unknown, key: string): string | null {
 export function isNonterminalSubscriptionStatus(status: string | null | undefined): boolean {
   return !status || !TERMINAL_STATUSES.has(status)
 }
-
-/**
- * The organization a Stripe subscription's metadata names: its `referenceId` when set, otherwise
- * its `organizationId`. Null when the one it reads is not a non-empty string.
- */
-export function subscriptionOrganizationId(metadata: unknown): string | null {
-  const record = toRecord(metadata)
-  const value = record.referenceId ?? record.organizationId
-  return typeof value === 'string' && value.length > 0 ? value : null
-}

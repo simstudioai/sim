@@ -107,7 +107,8 @@ function stripeErrorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
-function isStripeResourceMissing(error: unknown): boolean {
+/** Whether a Stripe call failed because the object it named does not exist. */
+export function isStripeResourceMissing(error: unknown): boolean {
   return stripeErrorCode(error) === 'resource_missing'
 }
 

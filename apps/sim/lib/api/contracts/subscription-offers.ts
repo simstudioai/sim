@@ -6,6 +6,16 @@ const subscriptionOfferParamsSchema = z.object({ id: z.string().min(1) })
 
 const subscriptionOfferPlanSchema = z.enum(['pro_for_teams', 'max_for_teams', 'enterprise'])
 
+/** How each offered plan is named to the people it is offered to. */
+export const SUBSCRIPTION_OFFER_PLAN_NAMES: Record<
+  z.output<typeof subscriptionOfferPlanSchema>,
+  string
+> = {
+  pro_for_teams: 'Pro for Teams',
+  max_for_teams: 'Max for Teams',
+  enterprise: 'Enterprise',
+}
+
 const subscriptionOfferDetailsSchema = z.object({
   id: z.string(),
   kind: z.enum(['sponsored', 'paid']),

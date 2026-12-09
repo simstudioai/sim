@@ -37,6 +37,7 @@ export { findLocalIssuedSubscription, findStripeIssuedSubscription } from './rec
 export {
   carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
+  isStripeResourceMissing,
   parseSponsorshipEnd,
   sponsorshipSubscriptionTerms,
 } from './sponsorship'

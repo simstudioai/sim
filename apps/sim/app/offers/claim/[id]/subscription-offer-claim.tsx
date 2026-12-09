@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react'
 import { Checkbox, OverflowText } from '@sim/emcn'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
-import type { SubscriptionOfferDetails } from '@/lib/api/contracts/subscription-offers'
+import {
+  SUBSCRIPTION_OFFER_PLAN_NAMES,
+  type SubscriptionOfferDetails,
+} from '@/lib/api/contracts/subscription-offers'
 import { client, useSession } from '@/lib/auth/client'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
@@ -15,12 +18,6 @@ import {
 
 interface SubscriptionOfferClaimProps {
   registrationDisabled: boolean
-}
-
-const PLAN_NAMES: Record<SubscriptionOfferDetails['plan'], string> = {
-  pro_for_teams: 'Pro for Teams',
-  max_for_teams: 'Max for Teams',
-  enterprise: 'Enterprise',
 }
 
 const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
@@ -81,7 +78,8 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
   return (
     <span className='block space-y-3 text-left'>
       <span className='block text-pretty text-center'>
-        Accept to become the owner of {organization} on {PLAN_NAMES[details.plan]}.
+        Accept to become the owner of {organization} on{' '}
+        {SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]}.
         {details.kind === 'paid' && ' Billing starts only after you accept.'}
       </span>
       <span className='block rounded-lg border border-[var(--border)] p-4 text-sm tabular-nums'>
@@ -296,7 +294,7 @@ export default function SubscriptionOfferClaim({
       <InviteLayout>
         <InviteStatusCard
           type='success'
-          title={`${PLAN_NAMES[details.plan]} is being set up`}
+          title={`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]} is being set up`}
           description='Your organization is created. The plan and your workspaces will be ready in a few minutes.'
           icon='success'
           actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
@@ -328,7 +326,7 @@ export default function SubscriptionOfferClaim({
     <InviteLayout>
       <InviteStatusCard
         type='invitation'
-        title={`${PLAN_NAMES[details.plan]} offer`}
+        title={`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]} offer`}
         description={
           <OfferSummary
             details={details}

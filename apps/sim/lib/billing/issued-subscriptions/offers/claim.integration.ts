@@ -164,7 +164,7 @@ import {
   subscriptionOfferOutboxHandlers,
 } from '@/lib/billing/issued-subscriptions/offers'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
-import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import { issueSponsoredTeamInStripe } from '@/lib/billing/sponsorships/team-issue'
 import { POST as resendOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/resend/route'
 import { POST as revokeOfferRoute } from '@/app/api/v1/admin/dashboard/subscription-offers/[id]/revoke/route'

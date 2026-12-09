@@ -417,7 +417,7 @@ import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
-import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/continuation-events'
+import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   convertSponsorship,
   endSponsorship,

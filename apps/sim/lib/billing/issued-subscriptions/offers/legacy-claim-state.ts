@@ -1,12 +1,16 @@
 import { db } from '@sim/db'
-import { copyOwnerClaimOffer, OwnerClaimPayloadError } from '@sim/db/legacy-owner-claim-offers'
+import {
+  copyOwnerClaimOffer,
+  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
+  OwnerClaimPayloadError,
+} from '@sim/db/legacy-owner-claim-offers'
 import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateSecureToken } from '@sim/security/tokens'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 
 /**
@@ -104,12 +108,7 @@ export async function retireLegacyOwnerClaimToken(
       'The previous release already accepted or revoked this claim; the owner-claim catch-up backfill records it'
     )
   }
-  await tx
-    .update(outboxEvent)
-    .set({
-      payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify({ token: generateSecureToken() })}::jsonb)::json`,
-    })
-    .where(eq(outboxEvent.id, offerId))
+  await patchOutboxEventPayload(tx, offerId, { token: generateSecureToken() })
 }
 
 /**

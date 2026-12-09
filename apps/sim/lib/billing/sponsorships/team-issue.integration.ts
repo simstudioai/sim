@@ -282,7 +282,7 @@ import {
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
 import { issueSponsorship } from '@/lib/billing/sponsorships/application'
-import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import {
   issueSponsoredTeam,

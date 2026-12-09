@@ -82,6 +82,7 @@ import {
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  isStripeResourceMissing,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
@@ -96,7 +97,7 @@ import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
-import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
@@ -172,15 +173,6 @@ async function findOperationPrice(
   return match
 }
 
-function isStripeMissingResource(error: unknown): boolean {
-  return Boolean(
-    error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      (error as { code?: unknown }).code === 'resource_missing'
-  )
-}
-
 async function retrieveOperationProduct(
   stripe: Stripe,
   operationId: string
@@ -193,7 +185,7 @@ async function retrieveOperationProduct(
     }
     return product
   } catch (error) {
-    if (isStripeMissingResource(error)) return null
+    if (isStripeResourceMissing(error)) return null
     throw error
   }
 }

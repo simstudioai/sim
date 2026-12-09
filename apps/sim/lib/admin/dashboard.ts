@@ -65,7 +65,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
+import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/constants'
 import {
   getLiveSponsorshipKind,
   SPONSORED_TEAM_LIMIT_EDIT_REFUSAL,

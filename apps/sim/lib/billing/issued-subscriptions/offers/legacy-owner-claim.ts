@@ -1,4 +1,5 @@
 import { db } from '@sim/db'
+import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@sim/db/legacy-owner-claim-offers'
 import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
@@ -6,10 +7,7 @@ import { normalizeEmail } from '@sim/utils/string'
 import { and, count, desc, eq, exists, gt, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import {
-  ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
-  ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
-} from '@/lib/billing/enterprise-owner-claim-events'
+import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import {
   getEnterpriseProvisioningById,
   issueEnterpriseProvisioning,

@@ -29,7 +29,7 @@ import {
 } from '@/lib/billing/issued-subscriptions'
 import { buildPlanName } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
-import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   parseSponsoredTeamIssuePayload,
   type SponsoredTeamIssuePayload,
@@ -346,7 +346,7 @@ async function writeStripeFields(
     .where(eq(subscription.id, subscriptionId))
     .limit(1)
   if (!existing) throw new Error('Sponsored subscription row disappeared before activation')
-  if ((TERMINAL_SUBSCRIPTION_STATUSES as readonly (string | null)[]).includes(existing.status)) {
+  if (!isNonterminalSubscriptionStatus(existing.status)) {
     return null
   }
   throw new Error('Sponsored subscription changed while its issue read Stripe; retrying')
@@ -461,10 +461,7 @@ export const issueSponsoredTeamInStripe: OutboxHandler<unknown> = async (rawPayl
   // deletion webhook can land between the read above and the write. Either way the ended state
   // stands, and activation, workspace moves and member billing would move the owner into an
   // organization that no longer has coverage.
-  if (
-    !activatedRow ||
-    (TERMINAL_SUBSCRIPTION_STATUSES as readonly string[]).includes(live.status)
-  ) {
+  if (!activatedRow || !isNonterminalSubscriptionStatus(live.status)) {
     logger.warn('Sponsored subscription ended before its issue finished; skipping activation', {
       operationId,
       subscriptionId: payload.subscriptionId,

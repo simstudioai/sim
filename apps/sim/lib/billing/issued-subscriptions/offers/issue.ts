@@ -9,6 +9,7 @@ import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import { and, desc, eq, gt, inArray, isNotNull, lt, lte, or, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderSubscriptionOfferEmail } from '@/components/emails'
+import { SUBSCRIPTION_OFFER_PLAN_NAMES } from '@/lib/api/contracts/subscription-offers'
 import type {
   AdminSubscriptionOffer,
   AdminSubscriptionOfferReview,
@@ -98,9 +99,9 @@ export function effectiveOfferStatus(
 }
 
 function offerPlanName(plan: string): string {
-  if (plan === 'pro_for_teams') return 'Pro for Teams'
-  if (plan === 'max_for_teams') return 'Max for Teams'
-  return 'Enterprise'
+  return plan === 'pro_for_teams' || plan === 'max_for_teams'
+    ? SUBSCRIPTION_OFFER_PLAN_NAMES[plan]
+    : SUBSCRIPTION_OFFER_PLAN_NAMES.enterprise
 }
 
 export function toSubscriptionOfferView(

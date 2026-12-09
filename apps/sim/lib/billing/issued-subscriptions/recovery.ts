@@ -1,12 +1,12 @@
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
+import { toRecord } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import {
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
   metadataString,
-  subscriptionOrganizationId,
 } from '@/lib/billing/issued-subscriptions/metadata'
 
 /**
@@ -112,4 +112,14 @@ export async function findStripeIssuedSubscription(params: {
     throw new Error('Recorded Stripe subscription could not be recovered')
   }
   return matching
+}
+
+/**
+ * The organization a Stripe subscription's metadata names: its `referenceId` when set, otherwise
+ * its `organizationId`. Null when the one it reads is not a non-empty string.
+ */
+function subscriptionOrganizationId(metadata: unknown): string | null {
+  const record = toRecord(metadata)
+  const value = record.referenceId ?? record.organizationId
+  return typeof value === 'string' && value.length > 0 ? value : null
 }

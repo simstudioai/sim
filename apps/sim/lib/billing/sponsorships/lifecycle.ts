@@ -20,8 +20,10 @@ import {
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
-import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/continuation-events'
-import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
+import {
+  SPONSORSHIP_LIFECYCLE_METADATA_KEY,
+  SPONSORSHIP_SYNC_EVENT_TYPE,
+} from '@/lib/billing/sponsorships/constants'
 import { selectLiveSponsoredRow, sponsorshipKind } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
