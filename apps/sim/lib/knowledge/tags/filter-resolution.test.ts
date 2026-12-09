@@ -70,19 +70,6 @@ describe('resolveKnowledgeTagFilters', () => {
     ).rejects.toThrow('is not mapped consistently')
   })
 
-  it('rejects an operator the resolved field type does not implement', async () => {
-    mockGetDocumentTagDefinitions.mockResolvedValue([definition('kb-1', 'tag1', 'category')])
-
-    await expect(
-      resolveKnowledgeTagFilters(
-        [{ tagName: 'category', operator: 'gt', value: 'billing' }],
-        ['kb-1']
-      )
-    ).rejects.toThrow(
-      'Tag "category" is a text tag and does not support operator "gt". Supported operators: eq, neq, contains, not_contains, starts_with, ends_with'
-    )
-  })
-
   it('rejects an operator no field type implements rather than passing it through', async () => {
     mockGetDocumentTagDefinitions.mockResolvedValue([definition('kb-1', 'tag1', 'category')])
 

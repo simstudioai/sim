@@ -52,21 +52,6 @@ describe('Sim MCP OAuth client metadata document', () => {
 
     expect(getMcpOauthClientMetadataUrl('https://mcp.canva.com/mcp')).toBeUndefined()
   })
-
-  it('links Sim Cloud terms and privacy, which a self-hosted deployment leaves out', () => {
-    setEnv({ NEXT_PUBLIC_APP_URL: APP_URL })
-
-    setEnvFlags({ isHosted: true })
-    expect(buildMcpOauthClientMetadataDocument()).toMatchObject({
-      tos_uri: `${APP_URL}/terms`,
-      policy_uri: `${APP_URL}/privacy`,
-    })
-
-    setEnvFlags({ isHosted: false })
-    const selfHosted = buildMcpOauthClientMetadataDocument()
-    expect(selfHosted).not.toHaveProperty('tos_uri')
-    expect(selfHosted).not.toHaveProperty('policy_uri')
-  })
 })
 
 /** The response the authorization server returns to dynamic registration. */

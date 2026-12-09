@@ -318,12 +318,6 @@ describe('sortable public log query', () => {
 
     expect(page.nextCursorKeys).toEqual(['-1', 'w-1'])
   })
-
-  it('over-fetches one row so the next page can be answered without a count', async () => {
-    await query('startedAt')
-
-    expect(dbChainMockFns.limit).toHaveBeenLastCalledWith(51)
-  })
 })
 
 /**

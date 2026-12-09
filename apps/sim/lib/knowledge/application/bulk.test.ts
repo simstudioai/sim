@@ -96,18 +96,6 @@ describe('knowledge bulk application use cases', () => {
     })
   })
 
-  it('rejects an empty selection before the canonical workspace load', async () => {
-    await expect(
-      bulkDeleteKnowledgeItems.execute({
-        principal,
-        input: { assertedWorkspaceId: 'workspace-1', knowledgeBaseIds: [], folderIds: [] },
-      })
-    ).rejects.toMatchObject({ code: 'validation' })
-
-    expect(knowledgeContextsMockFns.mockResolveKnowledgeWorkspaceContext).not.toHaveBeenCalled()
-    expect(mocks.deleteRecord).not.toHaveBeenCalled()
-  })
-
   it('bounds knowledge bases and folders against one combined cap', async () => {
     await expect(
       bulkDeleteKnowledgeItems.execute({

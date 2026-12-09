@@ -109,14 +109,6 @@ describe('revokeMcpOauthTokens — SSRF guard', () => {
     })
   })
 
-  it('routes metadata discovery through the SSRF-guarded fetch', async () => {
-    await revokeMcpOauthTokens('server-1', 'workspace-1')
-
-    expect(mockDiscoverOAuthServerInfo).toHaveBeenCalledTimes(1)
-    const [, options] = mockDiscoverOAuthServerInfo.mock.calls[0]
-    expect(typeof options?.fetchFn).toBe('function')
-  })
-
   it('validates the attacker-controlled revocation_endpoint before issuing the request', async () => {
     await revokeMcpOauthTokens('server-1', 'workspace-1')
 

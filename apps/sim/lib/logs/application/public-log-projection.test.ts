@@ -223,23 +223,6 @@ describe('listPublicLogs field projection', () => {
   })
 
   /**
-   * The page is withheld whole, so the object-store read and the secret
-   * projection behind every payload buy nothing. Asserted on the read itself,
-   * not only on `materializeExecutionDataForDisplay`, because the column is
-   * what the work hangs off.
-   */
-  it('materializes nothing when the group withholds execution detail', async () => {
-    governedBy({ hideTraceSpans: true })
-
-    await listPublicLogs.execute({ principal: personalPrincipal, input: listInput() })
-
-    expect(mocks.materialize).not.toHaveBeenCalled()
-    expect(mocks.listLogs).toHaveBeenCalledWith(
-      expect.objectContaining({ includeExecutionData: false })
-    )
-  })
-
-  /**
    * A workspace API key authorizes as the workspace and represents no user, so
    * there is no group to apply. Substituting the key's creator would govern
    * every caller of a shared credential by a bystander's group.

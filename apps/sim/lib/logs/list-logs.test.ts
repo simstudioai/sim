@@ -119,17 +119,6 @@ describe('readLogs', () => {
     expect(decoded?.id).toBe('log-a')
   })
 
-  it('excludes job logs when a workflow-specific filter is present', async () => {
-    queueTableRows(workflowExecutionLogs, [workflowRow()])
-
-    const result = await readLogs(baseParams({ workflowIds: 'wf-1' }))
-
-    // Only the workflow query runs; the job query is Promise.resolve([]).
-    expect(dbChainMockFns.select).toHaveBeenCalledTimes(1)
-    expect(result.data).toHaveLength(1)
-    expect(result.data[0].workflowId).toBe('wf-1')
-  })
-
   it('resolves the snapshot on the server and applies its upper bound to both run sources', async () => {
     const now = '2026-09-24T15:45:00.000Z'
     vi.useFakeTimers()

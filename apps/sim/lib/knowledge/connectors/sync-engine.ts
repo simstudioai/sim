@@ -611,7 +611,7 @@ export const SUPERSEDED_SYNC_ERROR = 'sync_superseded'
  * Marks a superseded run with typed control flow so provider diagnostics can
  * never collide with a lifecycle reason.
  */
-export function markSyncSuperseded(result: SyncResult): SyncResult {
+function markSyncSuperseded(result: SyncResult): SyncResult {
   return { ...result, skipReason: SUPERSEDED_SYNC_ERROR }
 }
 
