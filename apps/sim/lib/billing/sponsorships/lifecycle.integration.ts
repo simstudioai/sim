@@ -1421,10 +1421,17 @@ describe('the paid phase starting', () => {
     expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
   })
 
-  it('restores drifted seats through the schedule of a sponsorship that is continuing', async () => {
+  it('restores drifted seats through the sponsorship sync, keeping a change made meanwhile', async () => {
     const team = await activeSponsoredTeam(3)
     await continueOnCard(team.ownerId, team.organizationId)
     await runSync(team.subscriptionId)
+    // An extension committed, its sync not yet run, when the seat repair arrives.
+    const extendedTo = inDays(45)
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: extendedTo,
+      actor: admin,
+    })
     // An older release reconciled the row, and the Stripe item, to the one member.
     await db.update(subscription).set({ seats: 1 }).where(eq(subscription.id, team.subscriptionId))
     stripeSubscription(team.stripeSubscriptionId).items.data[0].quantity = 1
@@ -1444,11 +1451,21 @@ describe('the paid phase starting', () => {
       signal: new AbortController().signal,
       checkpointPayload: async () => {},
     })
+    await runSync(team.subscriptionId)
 
     const [sponsored, paid] = stripeSchedule(team.stripeSubscriptionId)?.phases ?? []
-    expect(sponsored?.items).toEqual([{ price: 'price_team_pro_tier_month', quantity: 3 }])
-    expect(paid?.items).toEqual([{ price: 'price_team_pro_tier_month', quantity: 3 }])
+    expect(sponsored).toMatchObject({
+      end_date: toSeconds(extendedTo),
+      items: [{ price: 'price_team_pro_tier_month', quantity: 3 }],
+    })
+    expect(paid).toMatchObject({
+      start_date: toSeconds(extendedTo),
+      items: [{ price: 'price_team_pro_tier_month', quantity: 3 }],
+    })
     expect((await readRow(team.subscriptionId)).seats).toBe(3)
+    expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(
+      (await readLifecycle(team.subscriptionId)).revision
+    )
   })
 
   it('leaves the row sponsored on an update that still carries the sponsorship coupon', async () => {

@@ -7,10 +7,9 @@ import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
 import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { applySponsorshipStripeTarget } from '@/lib/billing/issued-subscriptions'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
-import { buildStripeTarget } from '@/lib/billing/sponsorships/lifecycle'
+import { scheduleSponsorshipSync } from '@/lib/billing/sponsorships/lifecycle'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { resolveDefaultPaymentMethod } from '@/lib/billing/stripe-payment-method'
 import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
@@ -302,9 +301,10 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     const priceNeedsChange = Boolean(targetPriceId) && subscriptionItem.price?.id !== targetPriceId
     const quantityNeedsChange = subscriptionItem.quantity !== desiredSeats
 
-    // A live sponsorship on a schedule takes its seats through the schedule's phases, as the
-    // lifecycle sync writes its end date and coupon: a schedule-managed subscription refuses a
-    // direct item update, and the paid phase must keep the seats the owner agreed to.
+    // A live sponsorship on a schedule takes its seats through the sponsorship sync, which writes
+    // the schedule's phases from the sponsorship's current revision: a schedule-managed
+    // subscription refuses a direct item update, and writing the terms here could overwrite a
+    // change committed since.
     const scheduleId =
       typeof stripeSubscription.schedule === 'string'
         ? stripeSubscription.schedule
@@ -316,11 +316,14 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
       (scheduleId || sponsored.subscription.stripeScheduleId)
     ) {
       if (quantityNeedsChange) {
-        await applySponsorshipStripeTarget(
-          stripe,
-          row.stripeSubscriptionId,
-          buildStripeTarget(sponsored.subscription, sponsored.sponsorship)
+        const syncOperationId = await db.transaction((tx) =>
+          scheduleSponsorshipSync(tx, payload.subscriptionId)
         )
+        logger.info('Routed sponsored seat repair through the sponsorship sync', {
+          eventId: ctx.eventId,
+          subscriptionId: payload.subscriptionId,
+          syncOperationId,
+        })
       }
     } else if (priceNeedsChange || quantityNeedsChange) {
       await stripe.subscriptions.update(

@@ -96,6 +96,24 @@ export async function lockLiveSponsorship(
 }
 
 /**
+ * Schedules the sync that makes the subscription's Stripe terms match its sponsorship, coalesced
+ * with any sync still pending for it. The sync reads the sponsorship when it runs and records the
+ * revision it applied, so a later change is never overwritten with older terms. Returns the sync
+ * operation id.
+ */
+export async function scheduleSponsorshipSync(
+  tx: DbTransaction,
+  subscriptionId: string
+): Promise<string> {
+  return enqueueOrReschedulePendingOutboxEvent(
+    tx,
+    SPONSORSHIP_SYNC_EVENT_TYPE,
+    { subscriptionId },
+    { coalesceOn: { payloadKey: 'subscriptionId', payloadValue: subscriptionId } }
+  )
+}
+
+/**
  * Writes the next lifecycle onto the locked sponsorship and schedules its sync to Stripe,
  * coalesced with any sync still pending for the same subscription. Returns the sync operation id.
  */
@@ -105,12 +123,7 @@ export async function commitSponsorshipLifecycle(
   changes: { endsAt?: Date; continuation?: SponsorshipContinuation | null }
 ): Promise<{ sponsorship: SubscriptionSponsorship; operationId: string }> {
   const subscriptionId = locked.subscription.id
-  const operationId = await enqueueOrReschedulePendingOutboxEvent(
-    tx,
-    SPONSORSHIP_SYNC_EVENT_TYPE,
-    { subscriptionId },
-    { coalesceOn: { payloadKey: 'subscriptionId', payloadValue: subscriptionId } }
-  )
+  const operationId = await scheduleSponsorshipSync(tx, subscriptionId)
   const [sponsorship] = await tx
     .update(subscriptionSponsorship)
     .set({ ...changes, revision: locked.sponsorship.revision + 1, updatedAt: new Date() })
@@ -445,8 +458,7 @@ function buildPaidPhase(
   }
 }
 
-/** What a live sponsorship's Stripe subscription and schedule should carry. */
-export function buildStripeTarget(
+function buildStripeTarget(
   row: SubscriptionRow,
   sponsorship: SubscriptionSponsorship
 ): SponsorshipStripeTarget {
