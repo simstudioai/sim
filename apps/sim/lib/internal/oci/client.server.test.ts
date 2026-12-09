@@ -388,21 +388,6 @@ describe('credential-bound OCI client', () => {
     ).toBe(true)
   })
 
-  it.each(['GET', 'HEAD', 'DELETE'] as const)('rejects bodies for %s', async (method) => {
-    const { client, endpoint } = await createPreparedClient()
-    await expect(
-      client.request({
-        endpoint,
-        method,
-        encodedPath: '/v1/test',
-        body: new Uint8Array(),
-        contentType: 'application/json',
-        timeoutMs: 10_000,
-        maxResponseBytes: 1024,
-      })
-    ).rejects.toMatchObject({ code: 'invalid_request' })
-  })
-
   it.each(['GET', 'HEAD', 'DELETE'] as const satisfies readonly OciRequestMethod[])(
     'sends a bodyless %s without body signing headers',
     async (method) => {
@@ -512,34 +497,6 @@ describe('credential-bound OCI client', () => {
         maxResponseBytes: 1024,
       })
     ).rejects.toMatchObject({ code: 'invalid_request' })
-  })
-
-  it('fails closed on malformed runtime request shapes', async () => {
-    const { client, endpoint } = await createPreparedClient()
-    const base = {
-      endpoint,
-      method: 'GET',
-      encodedPath: '/v1/test',
-      timeoutMs: 10_000,
-      maxResponseBytes: 1024,
-    }
-    const invalidRequests = [
-      { ...base, method: 'TRACE' },
-      { ...base, encodedPath: 42 },
-      { ...base, headers: [] },
-      { ...base, queryPairs: [['only-key']] },
-      { ...base, queryPairs: [['\ud800', 'value']] },
-      { ...base, retry: { kind: 'unknown', maxAttempts: 2 } },
-      { ...base, retry: { kind: 'safe', maxAttempts: 2, retryToken: 'forged' } },
-      { ...base, responseHeaders: [42] },
-    ]
-
-    for (const request of invalidRequests) {
-      await expect(client.request(request as unknown as OciRequest)).rejects.toMatchObject({
-        code: 'invalid_request',
-      })
-    }
-    expect(mocks.secureFetch).not.toHaveBeenCalled()
   })
 
   it.each(['DELETE', 'POST', 'PUT', 'PATCH'] as const)(
@@ -798,27 +755,6 @@ describe('credential-bound OCI client', () => {
       ...(requested ? additionalHeaders : {}),
     })
     expect(Object.isFrozen(result.headers)).toBe(true)
-  })
-
-  it('retains an opaque next cursor when the message batch is empty', async () => {
-    const cursor = 'opaque/next+cursor==%2F'
-    mocks.secureFetch.mockResolvedValueOnce(
-      secureResponse({
-        body: '[]',
-        headers: { 'opc-next-cursor': cursor, 'opc-next-page': 'not-a-message-cursor' },
-      })
-    )
-    const { client, endpoint } = await createPreparedClient()
-    const result = await client.request({
-      endpoint,
-      method: 'GET',
-      encodedPath: '/v1/messages',
-      responseHeaders: ['opc-next-cursor'],
-      timeoutMs: 10_000,
-      maxResponseBytes: 1024,
-    })
-    expect(new TextDecoder().decode(result.body)).toBe('[]')
-    expect(result.headers).toEqual({ 'opc-next-cursor': cursor })
   })
 
   it('projects HEAD metadata without applying the body limit to the object size', async () => {

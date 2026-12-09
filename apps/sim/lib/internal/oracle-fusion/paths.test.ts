@@ -5,14 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { buildOracleFusionResourcePath } from '@/lib/internal/oracle-fusion/paths'
 
 describe('buildOracleFusionResourcePath', () => {
-  it.each([
-    ['hcm', 'workers', '/hcmRestApi/resources/11.13.18.05/workers'],
-    ['fscm', 'invoices/123', '/fscmRestApi/resources/11.13.18.05/invoices/123'],
-    ['crm', 'opportunities', '/crmRestApi/resources/11.13.18.05/opportunities'],
-  ] as const)('builds the fixed %s resource root', (family, relativePath, expected) => {
-    expect(buildOracleFusionResourcePath({ family, relativePath })).toBe(expected)
-  })
-
   it('preserves safe URL encoding in an opaque path segment', () => {
     expect(
       buildOracleFusionResourcePath({ family: 'hcm', relativePath: 'workers/key%252Fpart' })

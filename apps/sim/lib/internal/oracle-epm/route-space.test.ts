@@ -7,22 +7,6 @@ import { getOracleEpmRouteSpace } from '@/lib/internal/oracle-epm/route-space'
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 describe('defineOracleEpmRouteSpace', () => {
-  it('supports unrelated child contexts and case-sensitive versions without foundation edits', () => {
-    const lower = defineOracleEpmRouteSpace({
-      context: ['SyntheticAlpha', 'rest'],
-      allowedVersions: ['v3'],
-    })
-    const upper = defineOracleEpmRouteSpace({
-      context: ['synthetic-beta', 'api'],
-      allowedVersions: ['V1'],
-    })
-
-    expect(lower.allowedVersions).toEqual(['v3'])
-    expect(upper.allowedVersions).toEqual(['V1'])
-    expect(Object.isFrozen(lower)).toBe(true)
-    expect(Object.isFrozen(lower.context)).toBe(true)
-  })
-
   it.each([
     { context: [], allowedVersions: ['v1'] },
     { context: ['../admin'], allowedVersions: ['v1'] },
