@@ -50,6 +50,12 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
+import {
+  applySponsoredTeamLimitTx,
+  holdSponsoredTeamCreditTx,
+  measureSponsoredTeamOwed,
+  syncSponsoredTeamLimit,
+} from '@/lib/billing/organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
@@ -59,6 +65,7 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { getLiveSponsorshipKind } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -66,6 +73,7 @@ import {
   hasPaidSubscriptionStatus,
   isEnterpriseSelfServe,
   isOrgScopedSubscription,
+  isSponsoredSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { parseEnterpriseSubscriptionMetadata } from '@/lib/billing/types'
 import { toDecimal } from '@/lib/billing/utils/decimal'
@@ -1186,6 +1194,11 @@ export async function updateDashboardEnterpriseSelfServe(
       .for('update')
       .limit(1)
     if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
+    // it on would hand out unbilled seats and usage.
+    if (values.enabled && isSponsoredSubscription(subscriptionRow)) {
+      throw new Error('Sponsored pilots cannot use self-serve')
+    }
 
     if (!values.enabled) {
       // Off restores the hard seat cap, which the contract webhook refuses below occupied seats.
@@ -1339,7 +1352,10 @@ export async function updateDashboardOrganizationLimits(
       if (!hasPaidSubscriptionStatus(subscriptionRow.status)) {
         throw new Error('Enterprise limits can be changed only for an active subscription')
       }
-      const prepaidBalanceDollars = Number(org.creditBalance ?? 0)
+      // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
+      const prepaidBalanceDollars = isSponsoredSubscription(subscriptionRow)
+        ? 0
+        : Number(org.creditBalance ?? 0)
       if (
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
@@ -1375,6 +1391,11 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(member.organizationId, organizationId))
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
+    if ((await getLiveSponsorshipKind(tx, organizationId)) !== null) {
+      throw new Error(
+        "A sponsored Team's usage limit is its allowance plus prepaid credit; grant credit to raise it"
+      )
+    }
     const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
       values.usageLimitDollars ??
@@ -1421,6 +1442,8 @@ export async function grantDashboardOrganizationBalance(
   actor: AdminMutationActor
 ) {
   const normalizedReason = reason?.trim() || null
+  // Read before the locks: it sums the ledger, and the transaction checks the period it measured.
+  const sponsoredTeamOwed = await measureSponsoredTeamOwed(organizationId)
   const outcome = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     return executeTransactionallyIdempotent(tx, {
@@ -1475,33 +1498,69 @@ export async function grantDashboardOrganizationBalance(
             ? null
             : creditsToDollars(configuredUsageLimitCredits)
         const grantDollarDelta = toDecimal(amountDollars).toString()
+        // A sponsored Enterprise pilot's credit waits for a paid contract, so its grant does not
+        // raise the admin-set limit; a sponsored Team's grant raises it like any paid Team's.
+        const creditWaits = (await getLiveSponsorshipKind(tx, organizationId)) === 'enterprise'
         const usageLimitFallback = getOrganizationUsageLimitFallbackDollars({
           creditBalanceDollarsBeforeGrant: org.creditBalance,
           planAllowanceDollars,
           configuredUsageLimitDollars,
         })
-        const [updated] = await tx
+        await tx
           .update(organization)
           .set({
             creditBalance: sql`${organization.creditBalance} + ${grantDollarDelta}::numeric`,
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
             updatedAt: new Date(),
           })
           .where(eq(organization.id, organizationId))
-          .returning({
+        // A sponsored Team's limit is exactly its allowance plus credit once its rollover is
+        // settled; other paid plans keep any higher limit and add the grant.
+        const sponsoredTeam = creditWaits
+          ? 'not-governing'
+          : await applySponsoredTeamLimitTx(tx, organizationId, sponsoredTeamOwed)
+        // The period rolled after the measurement: hold all credit now, and settle it below.
+        if (sponsoredTeam === 'unmeasured') await holdSponsoredTeamCreditTx(tx, organizationId)
+        if (!creditWaits && sponsoredTeam === 'not-governing') {
+          await tx
+            .update(organization)
+            .set({
+              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${usageLimitFallback}::numeric) + ${grantDollarDelta}::numeric`,
+            })
+            .where(eq(organization.id, organizationId))
+        }
+        const [updated] = await tx
+          .select({
             creditBalance: organization.creditBalance,
             orgUsageLimit: organization.orgUsageLimit,
           })
+          .from(organization)
+          .where(eq(organization.id, organizationId))
         if (!updated || updated.orgUsageLimit === null) {
           throw new Error('Organization disappeared during credit grant')
         }
         return {
           prepaidBalanceDollars: Number(updated.creditBalance),
           usageLimitDollars: Number(updated.orgUsageLimit),
+          settlementPending: sponsoredTeam === 'unmeasured',
         }
       },
     })
   })
+  const { settlementPending, ...granted } = outcome.result
+  if (settlementPending) {
+    await syncSponsoredTeamLimit(organizationId)
+    const [settled] = await db
+      .select({
+        creditBalance: organization.creditBalance,
+        orgUsageLimit: organization.orgUsageLimit,
+      })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    if (settled?.orgUsageLimit != null) {
+      granted.prepaidBalanceDollars = Number(settled.creditBalance)
+      granted.usageLimitDollars = Number(settled.orgUsageLimit)
+    }
+  }
   if (outcome.isFirstTime) {
     recordAudit({
       actorId: actor.id,
@@ -1514,7 +1573,7 @@ export async function grantDashboardOrganizationBalance(
       metadata: { amountDollars, reason: normalizedReason, operationId },
     })
   }
-  return outcome.result
+  return granted
 }
 
 export async function grantDashboardUserBalance(

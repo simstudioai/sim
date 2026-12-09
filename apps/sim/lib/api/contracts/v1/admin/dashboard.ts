@@ -122,6 +122,8 @@ export const adminDashboardProvisioningSchema = z.object({
     .positive()
     .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS),
   pausePaymentCollection: z.boolean(),
+  /** Set when the contract was issued as a sponsorship (a pilot) ending at this ISO time. */
+  sponsorshipEndsAt: z.string().nullable(),
   stripeSubscriptionId: z.string().nullable(),
   error: z.string().nullable(),
   createdAt: z.string(),
@@ -292,6 +294,65 @@ export const adminDashboardIssueEnterpriseBodySchema = z
     pausePaymentCollection: z.boolean().optional(),
   })
   .strict()
+
+const adminDashboardSponsorshipBaseShape = {
+  ownerUserId: z.string().min(1),
+  organizationName: z.string().trim().min(1).max(120).optional(),
+  /** ISO time the sponsorship ends; the subscription cancels then. */
+  endsAt: z.string().datetime({ offset: true }),
+  /** Owner's personal workspaces to move into the organization, as on an Enterprise issue. */
+  workspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
+  invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
+}
+
+/**
+ * Issues a sponsorship: a fully discounted, hard-capped subscription that ends on `endsAt`. Pro for
+ * Teams and Max for Teams use the catalog plans; Enterprise is an Enterprise issue with
+ * sponsorship terms, for pilots. Every plan moves only the owner's workspaces the admin selects
+ * (listed by the Enterprise preflight) and invites people to them once they move.
+ */
+const adminDashboardIssueSponsorshipBodySchema = z.discriminatedUnion('plan', [
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.enum(['pro_for_teams', 'max_for_teams']),
+      seats: z.number().int().positive().max(500),
+    })
+    .strict(),
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.literal('enterprise'),
+      seats: z.number().int().positive().max(100_000),
+      invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
+      billingInterval: adminDashboardBillingIntervalSchema.default('year'),
+      reportingPeriodAnchorDate: adminDashboardDateOnlySchema.optional(),
+      usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
+      concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
+      workflowExecutionTimeoutSeconds: z
+        .number()
+        .int()
+        .positive()
+        .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
+        .optional(),
+    })
+    .strict(),
+])
+
+const adminDashboardSponsorshipResultSchema = z.discriminatedUnion('plan', [
+  z.object({
+    plan: z.enum(['pro_for_teams', 'max_for_teams']),
+    operationId: z.string(),
+    organizationId: z.string(),
+    subscriptionId: z.string(),
+    seats: z.number().int().positive(),
+    endsAt: z.string(),
+  }),
+  z.object({
+    plan: z.literal('enterprise'),
+    provisioning: adminDashboardProvisioningSchema,
+  }),
+])
 
 export const adminDashboardEnterpriseOwnerClaimBodySchema = z
   .object({
@@ -782,6 +843,16 @@ export const adminDashboardIssueEnterpriseContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: adminV1SingleResponseSchema(adminDashboardProvisioningSchema),
+  },
+})
+
+export const adminDashboardIssueSponsorshipContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/sponsored-organizations',
+  body: adminDashboardIssueSponsorshipBodySchema,
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminDashboardSponsorshipResultSchema),
   },
 })
 

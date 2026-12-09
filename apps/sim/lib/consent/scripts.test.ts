@@ -170,6 +170,7 @@ describe('consent scripts', () => {
     ['/slack-search/install/team-id', '/slack-search'],
     ['/credential-groups/enroll/signed-token', '/credential-groups/enroll'],
     ['/enterprise/claim/signed-token', '/enterprise/claim'],
+    ['/offers/claim/offer-id', '/offers/claim'],
     ['/%66/share-token', '/f'],
     ['/%77orkspace/workspace-id/w/workflow-id', '/workspace'],
   ])('removes resource IDs and access tokens from %s', (path, expected) => {

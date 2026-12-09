@@ -120,6 +120,11 @@ interface AttachOwnedWorkspacesToOrganizationParams {
    * later can never resurface a personal workspace outside the organization.
    */
   includeArchived?: boolean
+  /**
+   * Attach nothing unless `ownerUserId` still owns the organization, checked under its mutation
+   * lock. For a caller that acts on an owner it read earlier, across an ownership transfer.
+   */
+  requireCurrentOwner?: boolean
 }
 
 export async function attachOwnedWorkspacesToOrganization({
@@ -127,6 +132,7 @@ export async function attachOwnedWorkspacesToOrganization({
   organizationId,
   externalMemberPolicy = 'reject',
   includeArchived = false,
+  requireCurrentOwner = false,
 }: AttachOwnedWorkspacesToOrganizationParams): Promise<AttachOwnedWorkspacesToOrganizationResult> {
   const ownedWorkspaces = await db
     .select({ id: workspace.id })
@@ -157,6 +163,7 @@ export async function attachOwnedWorkspacesToOrganization({
       externalMemberPolicy,
       ownerMatch: 'owner',
       includeArchived,
+      requireCurrentOwner,
     })
   })
 
@@ -213,6 +220,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy = 'keep-external',
     ownerMatch = 'billing-account',
     includeArchived = false,
+    requireCurrentOwner = false,
   }: {
     ownerUserId: string
     organizationId: string
@@ -220,6 +228,8 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy?: ExternalMemberPolicy
     ownerMatch?: 'owner' | 'billing-account'
     includeArchived?: boolean
+    /** Callers hold the organization mutation lock, so the owner read below is current. */
+    requireCurrentOwner?: boolean
   }
 ): Promise<AttachOwnedWorkspacesToOrganizationTxResult> {
   if (workspaceIds.length === 0) {
@@ -267,6 +277,18 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     .limit(1)
   if (!ownerMembership) {
     throw new Error(`Organization ${organizationId} has no owner membership`)
+  }
+  if (requireCurrentOwner && ownerMembership.userId !== ownerUserId) {
+    logger.warn('Skipping workspace attachment for a user who no longer owns the organization', {
+      ownerUserId,
+      organizationId,
+    })
+    return {
+      attachedWorkspaceIds: [],
+      addedMemberIds: [],
+      skippedMembers: [],
+      usageLimitUserIds: [],
+    }
   }
 
   const ownedWorkspaceIds = ownedWorkspaces.map((row) => row.id)

@@ -1,0 +1,31 @@
+import { backfillIssuedSubscriptionOffers } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
+import { createLogger } from '@sim/logger'
+import postgres from 'postgres'
+
+/**
+ * Second pass of script migration 0038, run once the release before offers has drained: copies
+ * owner claims that release created, accepted or revoked after the migrate step. Idempotent.
+ */
+const logger = createLogger('IssuedSubscriptionOfferBackfill', { enabled: true, logLevel: 'INFO' })
+
+const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL
+if (!url) throw new Error('Missing MIGRATION_DATABASE_URL or DATABASE_URL')
+
+/** The pass reads and writes unqualified tables, so a URL-supplied path cannot redirect it. */
+const databaseUrl = new URL(url)
+databaseUrl.searchParams.set('search_path', 'public, pg_temp')
+
+const sql = postgres(databaseUrl.toString(), {
+  max: 1,
+  prepare: false,
+  connect_timeout: 10,
+  max_lifetime: null,
+  connection: { application_name: 'sim-issued-subscription-offer-backfill' },
+})
+
+try {
+  const result = await backfillIssuedSubscriptionOffers(sql)
+  logger.info('Issued subscription offer backfill finished', result)
+} finally {
+  await sql.end()
+}

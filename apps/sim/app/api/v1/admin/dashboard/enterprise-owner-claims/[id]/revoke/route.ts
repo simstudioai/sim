@@ -2,8 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { adminDashboardRevokeEnterpriseOwnerClaimContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import { revokeEnterpriseOwnerClaim } from '@/lib/billing/enterprise-owner-claim'
-import { EnterpriseProvisioningError } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { revokeLegacyOwnerClaim } from '@/lib/billing/issued-subscriptions/offers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -27,16 +27,9 @@ export const POST = withRouteHandler(
     if (!parsed.success) return parsed.response
     try {
       const actor = await getAdminAuditActor(request)
-      return singleResponse(
-        await revokeEnterpriseOwnerClaim(parsed.data.params.id, {
-          id: actor.id,
-          name: actor.name,
-          email: actor.email,
-        })
-      )
+      return singleResponse(await revokeLegacyOwnerClaim(parsed.data.params.id, actor))
     } catch (error) {
-      if (error instanceof EnterpriseProvisioningError)
-        return adminBadRequestResponse(error.message)
+      if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
       logger.error('Failed to revoke Enterprise owner invitation', { error })
       return adminInternalErrorResponse(getErrorMessage(error, 'Failed to revoke owner invitation'))
     }

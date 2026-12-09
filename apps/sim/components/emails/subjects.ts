@@ -13,7 +13,7 @@ export type EmailSubjectType =
   | 'two-factor-disabled'
   | 'two-factor-reset'
   | 'invitation'
-  | 'enterprise-owner-invitation'
+  | 'subscription-offer'
   | 'batch-invitation'
   | 'workspace-added'
   | 'permission-access-request-created'
@@ -63,8 +63,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `Two-factor authentication reset on your Sim account`
     case 'invitation':
       return `You've been invited to join a team on Sim`
-    case 'enterprise-owner-invitation':
-      return `Activate your Enterprise organization on Sim`
+    case 'subscription-offer':
+      return `Your plan on Sim is ready to claim`
     case 'batch-invitation':
       return `You've been invited to join a team and workspaces on Sim`
     case 'workspace-added':

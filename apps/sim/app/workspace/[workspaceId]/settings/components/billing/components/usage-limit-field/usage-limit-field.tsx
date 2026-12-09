@@ -5,7 +5,11 @@ import { ChipInput, Info, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
-import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
+import {
+  creditsToDollars,
+  dollarsToCredits,
+  formatCreditCost,
+} from '@/lib/billing/credits/conversion'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useUpdateUsageLimit } from '@/hooks/queries/subscription'
@@ -57,8 +61,15 @@ export function UsageLimitField({
 
   const [draft, setDraft] = useState<string | null>(null)
   const debouncedDraft = useDebounce(draft, AUTOSAVE_DELAY_MS)
+  // A limit the viewer can edit stays a bare number to type over; a read-only one reads like the
+  // other credit amounts on the page.
   const value =
-    draft ?? (currentLimit >= ON_DEMAND_UNLIMITED ? '' : String(dollarsToCredits(currentLimit)))
+    draft ??
+    (currentLimit >= ON_DEMAND_UNLIMITED
+      ? ''
+      : canEdit
+        ? String(dollarsToCredits(currentLimit))
+        : (formatCreditCost(currentLimit) ?? ''))
   const currentLimitRef = useRef(currentLimit)
   const draftRef = useRef(draft)
   const pendingRef = useRef(false)

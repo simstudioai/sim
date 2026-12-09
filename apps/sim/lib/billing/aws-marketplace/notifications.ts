@@ -28,7 +28,7 @@ const logger = createLogger('AwsMarketplaceNotifications')
  * billed entirely through its dimensions, so paused collection is the one safe way to provision.
  */
 const PROVISION =
-  'Provision through the admin API (POST /api/v1/admin/dashboard/enterprise-provisioning, or enterprise-owner-claims for a new owner) with pausePaymentCollection: true, sized from the dimension, quantity, and expiry above. Never send a Stripe invoice for a Marketplace customer: AWS bills them.'
+  'Provision through the admin API (POST /api/v1/admin/dashboard/enterprise-provisioning, or POST /api/v1/admin/dashboard/subscription-offers with kind paid for a new owner) with pausePaymentCollection: true, sized from the dimension, quantity, and expiry above. Never send a Stripe invoice for a Marketplace customer: AWS bills them.'
 const LINK =
   'Then link the license with POST /api/v1/admin/dashboard/aws-marketplace-licenses (licenseId, organizationId).'
 const CANCEL =

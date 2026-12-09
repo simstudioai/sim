@@ -15,7 +15,10 @@ import {
   ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
   ENTERPRISE_OWNER_CLAIM_EVENT_TYPE,
 } from '@/lib/billing/enterprise-owner-claim-events'
+import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/continuation-events'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/events'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -150,12 +153,38 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [SPONSORED_TEAM_ISSUE_EVENT_TYPE],
+    load: async () => {
+      const { sponsoredTeamOutboxHandlers } = await import('@/lib/billing/sponsorships/team-issue')
+      return sponsoredTeamOutboxHandlers
+    },
+  },
+  {
+    events: [SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE],
+    load: async () => {
+      const { subscriptionOfferOutboxHandlers } = await import(
+        '@/lib/billing/issued-subscriptions/offers/issue'
+      )
+      return subscriptionOfferOutboxHandlers
+    },
+  },
+  {
+    events: [SPONSORSHIP_SYNC_EVENT_TYPE],
+    load: async () => {
+      const { sponsorshipLifecycleOutboxHandlers } = await import(
+        '@/lib/billing/sponsorships/lifecycle'
+      )
+      return sponsorshipLifecycleOutboxHandlers
+    },
+  },
+  {
+    // Owner-claim events the previous release queued; removed once none are pending.
     events: [ENTERPRISE_OWNER_CLAIM_EVENT_TYPE, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE],
     load: async () => {
-      const { enterpriseOwnerClaimOutboxHandlers } = await import(
-        '@/lib/billing/enterprise-owner-claim'
+      const { legacyOwnerClaimOutboxHandlers } = await import(
+        '@/lib/billing/issued-subscriptions/offers/legacy-owner-claim'
       )
-      return enterpriseOwnerClaimOutboxHandlers
+      return legacyOwnerClaimOutboxHandlers
     },
   },
   {

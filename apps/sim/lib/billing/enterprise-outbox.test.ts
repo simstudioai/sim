@@ -12,8 +12,8 @@ import {
   resolveEnterpriseMetadataIntent,
 } from '@/lib/billing/enterprise-outbox'
 
-const payload = {
-  version: 1 as const,
+const payload = enterpriseProvisionPayloadSchema.parse({
+  version: 1,
   request: {
     requestKey: 'enterprise-v3:owner-1:org-1:10000:20000:5:1250',
     ownerUserId: 'owner-1',
@@ -21,7 +21,7 @@ const payload = {
     requestedByEmail: 'admin@sim.ai',
     requestedByUserId: 'admin-1',
     invoiceAmountCents: 10000,
-    billingInterval: 'month' as const,
+    billingInterval: 'month',
     usageLimitCredits: 20000,
     seats: 5,
     concurrencyLimit: 1250,
@@ -29,7 +29,7 @@ const payload = {
   },
   retryRevision: 0,
   stripeProgress: {},
-}
+})
 
 function stripeSubscription(
   options: {
@@ -43,6 +43,8 @@ function stripeSubscription(
     daysUntilDue?: number
     metadata?: Record<string, string>
     pauseCollection?: { behavior: 'keep_as_draft'; resumes_at: number | null } | null
+    cancelAt?: number | null
+    discounts?: unknown[]
   } = {}
 ): Stripe.Subscription {
   const price = {
@@ -58,6 +60,8 @@ function stripeSubscription(
     collection_method: options.collectionMethod ?? 'send_invoice',
     days_until_due: options.daysUntilDue ?? 30,
     pause_collection: options.pauseCollection ?? null,
+    cancel_at: options.cancelAt ?? null,
+    discounts: options.discounts ?? [],
     items: { data: Array.from({ length: options.itemCount ?? 1 }, () => item) },
     metadata: {
       invoiceAmountCents: '10000',
@@ -120,6 +124,66 @@ describe('Enterprise issuance Stripe-term correlation', () => {
   ] as const)('rejects %s', (_name, options) => {
     expect(
       enterpriseOperationMatchesStripeSubscription(payload, stripeSubscription(options), 'org-1')
+    ).toBe(false)
+  })
+
+  const sponsorshipEndsAt = '2027-03-01T00:00:00.000Z'
+  const sponsoredPayload = { ...payload, request: { ...payload.request, sponsorshipEndsAt } }
+  const sponsorshipCoupon = {
+    id: 'sim_sponsorship_100',
+    percent_off: 100,
+    duration: 'forever',
+    valid: true,
+  }
+  const sponsoredTerms = {
+    metadata: { sponsored: 'true', sponsorshipEndsAt },
+    cancelAt: Date.parse(sponsorshipEndsAt) / 1000,
+    discounts: [{ coupon: sponsorshipCoupon }],
+  }
+
+  it('accepts a sponsored pilot carrying its marker, end date, coupon and cancel_at', () => {
+    expect(
+      enterpriseOperationMatchesStripeSubscription(
+        sponsoredPayload,
+        stripeSubscription(sponsoredTerms),
+        'org-1'
+      )
+    ).toBe(true)
+  })
+
+  it.each([
+    ['no sponsored marker', { metadata: { sponsorshipEndsAt } }],
+    [
+      'another end date',
+      { metadata: { sponsored: 'true', sponsorshipEndsAt: '2027-04-01T00:00:00.000Z' } },
+    ],
+    ['no cancel_at', { cancelAt: null }],
+    ['a later cancel_at', { cancelAt: Date.parse(sponsorshipEndsAt) / 1000 + 86_400 }],
+    ['no coupon', { discounts: [] }],
+    ['an unexpanded discount', { discounts: ['di_1'] }],
+    ['another coupon', { discounts: [{ coupon: { ...sponsorshipCoupon, id: 'other' } }] }],
+    ['a partial coupon', { discounts: [{ coupon: { ...sponsorshipCoupon, percent_off: 50 } }] }],
+    [
+      'a second discount',
+      { discounts: [{ coupon: sponsorshipCoupon }, { coupon: sponsorshipCoupon }] },
+    ],
+  ] as const)('rejects a sponsored pilot with %s', (_name, change) => {
+    expect(
+      enterpriseOperationMatchesStripeSubscription(
+        sponsoredPayload,
+        stripeSubscription({ ...sponsoredTerms, ...change }),
+        'org-1'
+      )
+    ).toBe(false)
+  })
+
+  it('rejects a paid contract whose Stripe subscription is marked sponsored', () => {
+    expect(
+      enterpriseOperationMatchesStripeSubscription(
+        payload,
+        stripeSubscription(sponsoredTerms),
+        'org-1'
+      )
     ).toBe(false)
   })
 })

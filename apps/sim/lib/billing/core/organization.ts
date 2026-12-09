@@ -22,7 +22,8 @@ import {
   getSubscriptionWeeklyRefreshDollars,
   hasUsableSubscriptionStatus,
   isEnterpriseSelfServe,
-  isHardCappedEnterprise,
+  isHardCappedSubscription,
+  isSponsoredSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
@@ -332,7 +333,7 @@ export async function getOrganizationBillingData(
 
     if (isEnterprise(subscription.plan)) {
       const configuredLimit = toNumber(toDecimal(organizationData.orgUsageLimit))
-      minimumBillingAmount = isHardCappedEnterprise(subscription)
+      minimumBillingAmount = isHardCappedSubscription(subscription)
         ? configuredLimit
         : getOrgIncludedUsageDollars(subscription)
       totalUsageLimit = configuredLimit
@@ -479,8 +480,15 @@ export async function updateOrganizationUsageLimit(
       return { success: false, error: 'An active subscription is required to edit usage limits' }
     }
 
+    if (isSponsoredSubscription(subscription)) {
+      return {
+        success: false,
+        error: 'Sponsored plans have fixed usage limits that cannot be changed',
+      }
+    }
+
     if (isEnterprise(subscription.plan)) {
-      if (isHardCappedEnterprise(subscription)) {
+      if (isHardCappedSubscription(subscription)) {
         return {
           success: false,
           error: 'Enterprise plans have fixed usage limits that cannot be changed',

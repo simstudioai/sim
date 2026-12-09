@@ -1,10 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { adminDashboardEnterprisePreflightContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import {
-  EnterpriseProvisioningError,
-  getEnterpriseIssuancePreflight,
-} from '@/lib/billing/enterprise-provisioning'
+import { getEnterpriseIssuancePreflight } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
 import {
@@ -26,7 +24,7 @@ export const GET = withRouteHandler(
       return singleResponse(await getEnterpriseIssuancePreflight(parsed.data.query))
     } catch (error) {
       return adminBadRequestResponse(
-        error instanceof EnterpriseProvisioningError
+        error instanceof IssuedSubscriptionError
           ? error.message
           : getErrorMessage(error, 'Failed to prepare Enterprise issuance')
       )

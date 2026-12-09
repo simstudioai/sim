@@ -87,6 +87,7 @@ import {
   needsTwoFactorSetup,
 } from '@/lib/auth/two-factor/policy'
 import {
+  assertCheckoutRowNotSponsored,
   assertPersonalCheckoutAllowed,
   assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
@@ -101,25 +102,24 @@ import {
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
 import {
   getOrganizationIdForSubscriptionReference,
-  sendPlanWelcomeEmail,
   syncSubscriptionPlan,
   writeBillingInterval,
 } from '@/lib/billing/core/subscription'
 import { handleNewSignInAccount, handleNewUser } from '@/lib/billing/core/usage'
-import {
-  ensureOrganizationForTeamSubscription,
-  syncSubscriptionUsageLimits,
-} from '@/lib/billing/organization'
-import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
-import { isEnterprise, isLegacyPlan, isPro, isTeam } from '@/lib/billing/plan-helpers'
+import { ensureOrganizationForTeamSubscription } from '@/lib/billing/organization'
+import { isEnterprise, isTeam } from '@/lib/billing/plan-helpers'
 import {
   didSubscriptionPriceChange,
   getPlans,
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
+import { handleSponsorshipContinuationStarted } from '@/lib/billing/sponsorships/lifecycle'
+import {
+  activateSubscription,
+  logUnresolvedStripePlan,
+} from '@/lib/billing/subscriptions/activation'
 import {
   chargeConvertedTrial,
-  enforceOneTrialPerCard,
   enforceOneTrialPerCardForCheckout,
   getProTrialCheckoutParams,
 } from '@/lib/billing/trial'
@@ -133,10 +133,7 @@ import {
   handleInvoicePaymentSucceeded,
 } from '@/lib/billing/webhooks/invoices'
 import { handleTrialWillEnd } from '@/lib/billing/webhooks/plan-notices'
-import {
-  handleSubscriptionCreated,
-  handleSubscriptionDeleted,
-} from '@/lib/billing/webhooks/subscription'
+import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import {
   reconcileSubscriptionSyncFromStripe,
   recordCustomerRestoreAfterHook,
@@ -209,27 +206,6 @@ import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 
 const logger = createLogger('Auth')
-
-/**
- * A Stripe price that maps to no catalog plan leaves the stored plan in place. That is expected
- * for enterprise (priced per customer) and for a legacy plan still on the price it was sold at;
- * a catalog plan, or a legacy plan moved to a new price, means a price env var is missing or wrong.
- */
-function logUnresolvedStripePlan(
-  hook: 'onSubscriptionComplete' | 'onSubscriptionUpdate',
-  details: { subscriptionId: string; dbPlan: string | null; priceId: string | undefined },
-  priceChanged: boolean
-): void {
-  if (isEnterprise(details.dbPlan) || (isLegacyPlan(details.dbPlan) && !priceChanged)) {
-    logger.info('Off-catalog Stripe price; keeping the stored plan', details, { hook })
-    return
-  }
-  logger.error(
-    'Could not resolve plan from Stripe price; keeping the stored plan — check env var configuration',
-    details,
-    { hook }
-  )
-}
 
 function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | null): string {
   const callbackUrl =
@@ -1661,16 +1637,19 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async ({ user, plan, subscription }) => ({
-                params: {
-                  allow_promotion_codes: true,
-                  ...(await getProTrialCheckoutParams({
-                    userId: user.id,
-                    referenceId: subscription.referenceId,
-                    planName: plan.name,
-                  })),
-                },
-              }),
+              getCheckoutSessionParams: async ({ user, plan, subscription }) => {
+                await assertCheckoutRowNotSponsored(subscription.id)
+                return {
+                  params: {
+                    allow_promotion_codes: true,
+                    ...(await getProTrialCheckoutParams({
+                      userId: user.id,
+                      referenceId: subscription.referenceId,
+                      planName: plan.name,
+                    })),
+                  },
+                }
+              },
               onSubscriptionComplete: async ({
                 event,
                 stripeSubscription,
@@ -1680,111 +1659,10 @@ export const auth = betterAuth({
                 stripeSubscription: Stripe.Subscription
                 subscription: any
               }) => {
-                const { priceId, planFromStripe, isAnnual } =
-                  resolvePlanFromStripeSubscription(stripeSubscription)
-
-                logger.info('[onSubscriptionComplete] Subscription created', {
-                  subscriptionId: subscription.id,
-                  referenceId: subscription.referenceId,
-                  dbPlan: subscription.plan,
-                  planFromStripe,
-                  priceId,
-                  isAnnual,
-                  status: subscription.status,
-                })
-
-                // The plugin swallows this hook's errors, so a failed check must not skip the rest of
-                // it; `onEvent` runs the check again on the retried checkout webhook.
-                const keptTrial = await enforceOneTrialPerCard(
+                await activateSubscription({
+                  idempotencyKey: event.id,
                   stripeSubscription,
-                  subscription
-                ).catch((error: unknown) => {
-                  logger.error(
-                    '[onSubscriptionComplete] Trial card check failed; retrying via onEvent',
-                    {
-                      subscriptionId: subscription.id,
-                      error: toError(error).message,
-                    }
-                  )
-                  // Unconfirmed until the retry settles it, so the welcome email promises no trial.
-                  return false
-                })
-
-                if (!planFromStripe) {
-                  logUnresolvedStripePlan(
-                    'onSubscriptionComplete',
-                    { subscriptionId: subscription.id, dbPlan: subscription.plan, priceId },
-                    false
-                  )
-                }
-
-                const syncedPlan = await syncSubscriptionPlan(
-                  subscription.id,
-                  subscription.plan,
-                  planFromStripe,
-                  subscription.referenceId
-                )
-
-                const subscriptionForOrg = {
-                  ...subscription,
-                  plan: syncedPlan ?? subscription.plan,
-                  enterpriseOperationId: stripeSubscription.metadata?.enterpriseOperationId ?? null,
-                }
-
-                let resolvedSubscription = subscription
-                try {
-                  resolvedSubscription =
-                    await ensureOrganizationForTeamSubscription(subscriptionForOrg)
-                } catch (orgError) {
-                  logger.error(
-                    '[onSubscriptionComplete] Failed to ensure organization for team subscription',
-                    {
-                      subscriptionId: subscription.id,
-                      referenceId: subscription.referenceId,
-                      dbPlan: subscription.plan,
-                      planFromStripe,
-                      error: toError(orgError).message,
-                      stack: orgError instanceof Error ? orgError.stack : undefined,
-                    }
-                  )
-                  throw orgError
-                }
-
-                /**
-                 * Transactional fence behind the personal-checkout admission
-                 * guard: if the user joined a paid organization while their
-                 * checkout was in flight, pause the fresh personal Pro at
-                 * period end (same state a paid-org joiner's personal Pro
-                 * enters; restored automatically if they leave the org).
-                 *
-                 * Runs BEFORE the free→paid transition handling: a personal
-                 * subscription born covered is not a free→paid transition —
-                 * the org plan keeps governing the user — so the usage reset
-                 * (which would wipe org-attributed current-period usage) and
-                 * its instrumentation must not run. Gated on `covered`, not
-                 * `paused`, so event retries decide identically even when the
-                 * join path already paused the subscription.
-                 */
-                const coveredByOrganization = isPro(resolvedSubscription.plan)
-                  ? (await pauseProSubscriptionForOrgCoverage(resolvedSubscription.referenceId))
-                      .covered
-                  : false
-
-                if (!coveredByOrganization) {
-                  await handleSubscriptionCreated(resolvedSubscription, event.id)
-                }
-
-                const billingInterval = isAnnual ? 'year' : 'month'
-                // The interval decides the included usage, so it is written before the limit sync.
-                await writeBillingInterval(resolvedSubscription.id, billingInterval)
-
-                await syncSubscriptionUsageLimits({ ...resolvedSubscription, billingInterval })
-
-                await sendPlanWelcomeEmail(resolvedSubscription, {
-                  trialEnd:
-                    keptTrial && stripeSubscription.trial_end
-                      ? new Date(stripeSubscription.trial_end * 1000)
-                      : null,
+                  subscription,
                 })
               },
               onSubscriptionUpdate: async ({
@@ -1955,6 +1833,7 @@ export const auth = betterAuth({
                   case 'customer.subscription.updated': {
                     await handleManualEnterpriseSubscription(event)
                     await reconcileSubscriptionSyncFromStripe(event)
+                    await handleSponsorshipContinuationStarted(event)
                     await handleSubscriptionUsageUpdate(event)
                     await chargeConvertedTrial(event)
                     break

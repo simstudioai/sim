@@ -17,6 +17,7 @@ import {
 import { getPlanByName } from '@/lib/billing/plans'
 import {
   hasUsableSubscriptionStatus,
+  isSponsoredSubscription,
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import {
@@ -134,7 +135,7 @@ async function ensureOrganizationOnTeamPlan(
     return { success: false, failureCode: 'upgrade-required' }
   }
 
-  if (isEnterprise(orgSub.plan)) {
+  if (isEnterprise(orgSub.plan) || isSponsoredSubscription(orgSub)) {
     return { success: true, organizationId, fixedSeats: true }
   }
 

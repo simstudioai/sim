@@ -42,9 +42,13 @@ import { parseRequest } from '@/lib/api/server'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  ensureUserInOrganizationTx,
+} from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
+import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -280,11 +284,6 @@ export const POST = withRouteHandler(
        * Lock order mirrors invitation acceptance: workspace advisory locks
        * first, then the organization lock inside ensureUserInOrganizationTx.
        */
-      const organizationSubscription = isBillingEnabled
-        ? await getOrganizationSubscription(organizationId)
-        : null
-      const organizationHasFixedSeats = isEnterprise(organizationSubscription?.plan)
-
       const result = await db.transaction(async (tx) => {
         const ownedWorkspaceIds = (
           await tx
@@ -299,8 +298,18 @@ export const POST = withRouteHandler(
           })
         }
 
+        // Decided under the organization lock a sponsorship issue also takes, so an issue in
+        // flight (its row still incomplete) is seen here rather than after the add commits.
+        await acquireOrganizationMutationLock(tx, organizationId)
+        const organizationHasFixedSeats = isBillingEnabled
+          ? (await hasLiveSponsorship(tx, organizationId)) ||
+            isEnterprise(
+              (await getOrganizationSubscription(organizationId, { executor: tx }))?.plan
+            )
+          : false
+
         /**
-         * Only Enterprise has a seat cap to enforce. Team seats are elastic —
+         * Only Enterprise and a sponsorship have a seat cap to enforce. Team seats are elastic —
          * `reconcileOrganizationSeats` sets `subscription.seats` to exactly the
          * member count, so validating against it would compare N members to N
          * seats and reject every add. Invitation acceptance skips the check for
@@ -315,7 +324,12 @@ export const POST = withRouteHandler(
           skipSeatValidation: isBillingEnabled && !organizationHasFixedSeats,
         })
         if (!membership.success || !membership.memberId || membership.alreadyMember) {
-          return { membership, attachedWorkspaceIds: [], usageLimitUserIds: [] }
+          return {
+            membership,
+            attachedWorkspaceIds: [],
+            usageLimitUserIds: [],
+            organizationHasFixedSeats,
+          }
         }
 
         /**
@@ -337,7 +351,12 @@ export const POST = withRouteHandler(
         }
 
         if (ownedWorkspaceIds.length === 0) {
-          return { membership, attachedWorkspaceIds: [], usageLimitUserIds: [] }
+          return {
+            membership,
+            attachedWorkspaceIds: [],
+            usageLimitUserIds: [],
+            organizationHasFixedSeats,
+          }
         }
         const attach = await attachOwnedWorkspacesToOrganizationTx(tx, {
           ownerUserId: userId,
@@ -351,6 +370,7 @@ export const POST = withRouteHandler(
           membership,
           attachedWorkspaceIds: attach.attachedWorkspaceIds,
           usageLimitUserIds: attach.usageLimitUserIds,
+          organizationHasFixedSeats,
         }
       })
 
@@ -367,7 +387,7 @@ export const POST = withRouteHandler(
        * drift sweep is the backstop if it fails. Enterprise has a fixed
        * allotment and is skipped inside the reconcile.
        */
-      if (isBillingEnabled && !organizationHasFixedSeats) {
+      if (isBillingEnabled && !result.organizationHasFixedSeats) {
         try {
           await reconcileOrganizationSeats({
             organizationId,

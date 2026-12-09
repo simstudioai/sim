@@ -1,9 +1,9 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, organization, outboxEvent, subscription, user, workspace } from '@sim/db/schema'
+import { member, organization, outboxEvent, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ADMIN_MEMBER_OPERATION_EVENT_TYPE } from '@/lib/admin/member-operation-event'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
@@ -14,8 +14,8 @@ import {
   ensureUserInOrganizationTx,
   transferUserBetweenOrganizations,
 } from '@/lib/billing/organizations/membership'
+import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import {
   continueOutboxHandler,
   enqueueOutboxEvent,
@@ -525,22 +525,12 @@ async function applyMembership(
     memberId = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, request.organizationId)
       await acquireUserBillingIdentityLock(tx, request.userId)
-      const [organizationSubscription] = await tx
-        .select({ plan: subscription.plan })
-        .from(subscription)
-        .where(
-          and(
-            eq(subscription.referenceId, request.organizationId),
-            inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-          )
-        )
-        .orderBy(desc(subscription.periodStart))
-        .limit(1)
+      const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, request.organizationId)
       const membershipResult = await ensureUserInOrganizationTx(tx, {
         userId: request.userId,
         organizationId: request.organizationId,
         role: request.role,
-        skipSeatValidation: organizationSubscription?.plan.startsWith('team') ?? false,
+        skipSeatValidation: seatPolicy.skipSeatValidation ?? false,
       })
       if (!membershipResult.success || !membershipResult.memberId) {
         throw new Error(membershipResult.error ?? 'Failed to add organization member')

@@ -3,25 +3,29 @@ import { member, organization, subscription as subscriptionTable, user } from '@
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, type SQL, sql } from 'drizzle-orm'
 import { AVERAGE_MONTH_MS } from '@/lib/billing/constants'
-import { isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
+import { getOrganizationSubscription, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { rebaseUsageLimit } from '@/lib/billing/core/plan-switch'
 import { getOrganizationIdForSubscriptionReference } from '@/lib/billing/core/subscription'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { measureUnclosedOrgOverage } from '@/lib/billing/cycle-close'
 import { assertNoCompetingEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
+import { hasLiveSponsorship } from '@/lib/billing/sponsorships/live'
 import { SubscriptionReferenceNotFoundError } from '@/lib/billing/subscriptions/errors'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
+  isSponsoredSubscription,
+  isSponsoredTeam,
   resolveBillingInterval,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { toDecimal } from '@/lib/billing/utils/decimal'
+import { Decimal, toDecimal, toFixedString, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   attachOwnedWorkspacesToOrganization,
@@ -263,6 +267,9 @@ export async function ensureOrganizationForTeamSubscription(
           })
           throw new Error('Organization already has an active subscription')
         }
+        if (await hasLiveSponsorship(tx, membership.organizationId)) {
+          throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
+        }
 
         await tx
           .update(subscriptionTable)
@@ -335,6 +342,9 @@ export async function ensureOrganizationForTeamSubscription(
       .limit(1)
     if (existingOrgSub) {
       throw new Error('Organization already has an active subscription')
+    }
+    if (await hasLiveSponsorship(tx, orgId)) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
 
     await tx
@@ -449,6 +459,9 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     if (existingOrganizationSubscription) {
       throw new Error('Organization already has an active subscription')
     }
+    if (await hasLiveSponsorship(tx, organizationId)) {
+      throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
+    }
   } else {
     await acquireUserBillingIdentityLock(tx, userId)
     const [userData] = await tx
@@ -507,6 +520,209 @@ export async function ensureOrganizationForTeamSubscriptionTx(
   }
 }
 
+/** What a credit-funded sponsorship's elapsed, unclosed period owes, measured outside any lock. */
+interface SponsoredTeamOwed {
+  subscriptionId: string
+  periodStart: Date
+  owed: number
+}
+
+/**
+ * Measures what the elapsed period of the credit-funded sponsorship governing the organization
+ * owes, the same way its close will. Reads the ledger, so it runs before billing locks are taken;
+ * {@link applySponsoredTeamLimitTx} settles it under them only while that period is still unclosed.
+ */
+export async function measureSponsoredTeamOwed(
+  organizationId: string
+): Promise<SponsoredTeamOwed | null> {
+  const governing = await getOrganizationSubscription(organizationId, { onError: 'throw' })
+  if (!governing || !isSponsoredTeam(governing)) return null
+  const unclosed = await measureUnclosedOrgOverage(governing)
+  if (!unclosed) return null
+  return { subscriptionId: governing.id, periodStart: unclosed.periodStart, owed: unclosed.overage }
+}
+
+/**
+ * What {@link applySponsoredTeamLimitTx} did: set the limit, found no sponsored Team governing
+ * (or another subscription than the one asked about), or found a close pending that the
+ * measurement it was given does not cover, in which case it changed nothing.
+ */
+type SponsoredTeamLimitOutcome = 'applied' | 'not-governing' | 'unmeasured'
+
+type SubscriptionRow = typeof subscriptionTable.$inferSelect
+
+/**
+ * Settles a sponsored Team's elapsed period at its rollover and sets its limit to its allowance
+ * plus its prepaid credit, exactly.
+ *
+ * While the elapsed period waits to close, what it owes is taken from the credit now rather than at
+ * the close, so the balance never still holds money an earlier period used and the limit never
+ * counts it twice. The settlement is recorded on the subscription for the period it belongs to
+ * (`rolloverSettledPeriodStart`, `rolloverSettledAmount`), and each call takes only what the period
+ * owes beyond it: a repeat or an older measurement takes nothing, and a settlement left from an
+ * earlier period counts as none. What the credit cannot cover is absorbed, since a sponsored Team
+ * has no card to charge; credit added later funds only new usage.
+ *
+ * With a close pending and no measurement of that period, it changes nothing and reports
+ * `unmeasured`: writing allowance plus credit then would release credit the period owes.
+ *
+ * Runs inside a transaction that holds the organization mutation lock and the organization row,
+ * which cycle close also holds while it settles.
+ */
+export async function applySponsoredTeamLimitTx(
+  tx: DbTransaction,
+  organizationId: string,
+  measured: SponsoredTeamOwed | null,
+  onlySubscriptionId?: string
+): Promise<SponsoredTeamLimitOutcome> {
+  const governing = await getOrganizationSubscription(organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  if (!governing || !isSponsoredTeam(governing)) return 'not-governing'
+  if (onlySubscriptionId !== undefined && governing.id !== onlySubscriptionId) {
+    return 'not-governing'
+  }
+  const periodStart = governing.periodStart
+  const closePending =
+    governing.lastClosedPeriodStart !== null &&
+    periodStart !== null &&
+    governing.lastClosedPeriodStart.getTime() < periodStart.getTime()
+  if (closePending) {
+    if (
+      measured === null ||
+      measured.subscriptionId !== governing.id ||
+      measured.periodStart.getTime() !== periodStart.getTime()
+    ) {
+      return 'unmeasured'
+    }
+    await settleSponsoredRolloverTx(tx, organizationId, governing, measured.owed)
+  }
+  await writeSponsoredTeamLimitTx(tx, organizationId, governing, sql`${organization.creditBalance}`)
+  return 'applied'
+}
+
+async function writeSponsoredTeamLimitTx(
+  tx: DbTransaction,
+  organizationId: string,
+  governing: SubscriptionRow,
+  credit: SQL
+): Promise<void> {
+  const planBase = toDecimal(getOrgIncludedUsageDollars(governing)).toString()
+  await tx
+    .update(organization)
+    .set({ orgUsageLimit: sql`${planBase}::numeric + ${credit}`, updatedAt: new Date() })
+    .where(eq(organization.id, organizationId))
+}
+
+async function settleSponsoredRolloverTx(
+  tx: DbTransaction,
+  organizationId: string,
+  governing: SubscriptionRow,
+  owed: number
+): Promise<void> {
+  const periodStart = governing.periodStart
+  if (!periodStart) return
+  const settled =
+    governing.rolloverSettledPeriodStart?.getTime() === periodStart.getTime()
+      ? toDecimal(governing.rolloverSettledAmount)
+      : toDecimal(0)
+  const unsettled = toDecimal(owed).minus(settled)
+  if (unsettled.lte(0)) return
+  const [org] = await tx
+    .select({ creditBalance: organization.creditBalance })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+  const balance = toDecimal(org?.creditBalance)
+  const taken = Decimal.min(balance, unsettled)
+  await tx
+    .update(organization)
+    .set({ creditBalance: toFixedString(balance.minus(taken)) })
+    .where(eq(organization.id, organizationId))
+  await tx
+    .update(subscriptionTable)
+    .set({
+      rolloverSettledPeriodStart: periodStart,
+      rolloverSettledAmount: toFixedString(settled.plus(unsettled)),
+    })
+    .where(eq(subscriptionTable.id, governing.id))
+  logger.info('Settled sponsored Team rollover from prepaid credit', {
+    organizationId,
+    subscriptionId: governing.id,
+    owed,
+    taken: toNumber(taken),
+    absorbed: toNumber(unsettled.minus(taken)),
+  })
+}
+
+/** Measurements a limit sync takes before holding all credit until a later sync settles it. */
+const SPONSORED_TEAM_MEASURE_ATTEMPTS = 3
+
+/**
+ * Settles and sets the limit of the sponsored Team governing the organization, as
+ * {@link applySponsoredTeamLimitTx} describes, measuring again when the period rolled while it
+ * measured. If no measurement covers the pending close after a few attempts, it holds all credit
+ * (allowance only) rather than release any the period owes; the next sync settles it. Returns
+ * false, changing nothing, when no sponsored Team governs the organization or when one other than
+ * `onlySubscriptionId` does.
+ */
+export async function syncSponsoredTeamLimit(
+  organizationId: string,
+  onlySubscriptionId?: string
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= SPONSORED_TEAM_MEASURE_ATTEMPTS; attempt++) {
+    const measured = await measureSponsoredTeamOwed(organizationId)
+    const outcome = await db.transaction(async (tx) => {
+      await lockOrganizationForSponsoredLimitTx(tx, organizationId)
+      return applySponsoredTeamLimitTx(tx, organizationId, measured, onlySubscriptionId)
+    })
+    if (outcome !== 'unmeasured') return outcome === 'applied'
+  }
+  logger.warn('Holding sponsored Team credit until its pending close can be measured', {
+    organizationId,
+  })
+  return db.transaction(async (tx) => {
+    await lockOrganizationForSponsoredLimitTx(tx, organizationId)
+    return holdSponsoredTeamCreditTx(tx, organizationId, onlySubscriptionId)
+  })
+}
+
+/**
+ * Sets a sponsored Team's limit to its allowance alone, holding all of its credit: the
+ * conservative limit while a pending close cannot be measured. Returns false, changing nothing,
+ * when no sponsored Team governs the organization or when one other than `onlySubscriptionId`
+ * does. Runs under the same locks as {@link applySponsoredTeamLimitTx}.
+ */
+export async function holdSponsoredTeamCreditTx(
+  tx: DbTransaction,
+  organizationId: string,
+  onlySubscriptionId?: string
+): Promise<boolean> {
+  const governing = await getOrganizationSubscription(organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  if (!governing || !isSponsoredTeam(governing)) return false
+  if (onlySubscriptionId !== undefined && governing.id !== onlySubscriptionId) return false
+  await writeSponsoredTeamLimitTx(tx, organizationId, governing, sql`0`)
+  return true
+}
+
+async function lockOrganizationForSponsoredLimitTx(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<void> {
+  await acquireOrganizationMutationLock(tx, organizationId)
+  // Cycle close holds this row while it spends credit and moves the close marker, so the marker
+  // read under it sees a close that committed while this waited.
+  await tx
+    .select({ id: organization.id })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .for('update')
+}
+
 /**
  * Syncs the billing pool directly referenced by the subscription.
  * Organization membership does not select or reset a personal billing pool.
@@ -548,18 +764,34 @@ export async function syncSubscriptionUsageLimits(subscription: SubscriptionData
         const planBase = toDecimal(getOrgIncludedUsageDollars(priced)).toString()
         const liveMinimum = sql`${planBase}::numeric + ${organization.creditBalance}`
 
-        await db
-          .update(organization)
-          .set({
-            orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(organization.id, organizationId),
-              sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+        if (isSponsoredSubscription(subscription)) {
+          // A sponsored Team's cap is exactly its allowance plus prepaid credit, after its rollover
+          // is settled; headroom a previous paid plan left on the organization is
+          // dropped. The write sets the limit exactly, so it must come from the subscription that
+          // governs the organization now: a late webhook for an ended sponsorship must not
+          // overwrite its replacement's limit.
+          const applied = await syncSponsoredTeamLimit(organizationId, subscription.id)
+          if (!applied) {
+            logger.info('Skipped sponsored limit sync for a subscription that no longer governs', {
+              organizationId,
+              subscriptionId: subscription.id,
+            })
+            return
+          }
+        } else {
+          await db
+            .update(organization)
+            .set({
+              orgUsageLimit: sql`greatest(coalesce(${organization.orgUsageLimit}, 0), ${liveMinimum})`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(organization.id, organizationId),
+                sql`coalesce(${organization.orgUsageLimit}, 0) < ${liveMinimum}`
+              )
             )
-          )
+        }
 
         logger.info('Synchronized organization plan-plus-prepaid minimum', {
           organizationId,

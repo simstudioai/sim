@@ -36,6 +36,7 @@ import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/iden
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import { reassignOrganizationSharedResourcesTx } from '@/lib/billing/organizations/resource-handoff'
+import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { isPaid, sqlIsPro } from '@/lib/billing/plan-helpers'
 import { changeOrganizationWorkspaceBilledAccountsInTx } from '@/lib/billing/storage/payer-transfer'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
@@ -1164,16 +1165,10 @@ export async function transferUserBetweenOrganizations(
           )
         }
 
-        const [destinationSubscription] = await tx
-          .select({ plan: subscriptionTable.plan })
-          .from(subscriptionTable)
-          .where(
-            and(
-              eq(subscriptionTable.referenceId, params.destinationOrganizationId),
-              inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-            )
-          )
-          .limit(1)
+        const destinationSeatPolicy = await resolveOrganizationSeatPolicyTx(
+          tx,
+          params.destinationOrganizationId
+        )
 
         const deleted = await tx
           .delete(member)
@@ -1270,7 +1265,7 @@ export async function transferUserBetweenOrganizations(
           userId: params.userId,
           organizationId: params.destinationOrganizationId,
           role: params.role,
-          skipSeatValidation: destinationSubscription?.plan.startsWith('team') ?? false,
+          skipSeatValidation: destinationSeatPolicy.skipSeatValidation ?? false,
         })
         if (!added.success || !added.memberId || added.alreadyMember) {
           throw new Error(added.error ?? 'Failed to add member to destination organization')
