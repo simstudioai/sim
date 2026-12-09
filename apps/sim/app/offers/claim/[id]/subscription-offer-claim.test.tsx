@@ -118,7 +118,7 @@ reactQueryMockFns.mockUseQuery.mockImplementation(
           if (!cancelled) setState({ data, error: null, isPending: false })
         },
         (error) => {
-          if (!cancelled) setState({ data: undefined, error, isPending: false })
+          if (!cancelled) setState((current) => ({ data: current.data, error, isPending: false }))
         }
       )
       return () => {
@@ -163,6 +163,8 @@ let details: SubscriptionOfferDetails
 let detailsError: ApiClientError | null
 /** What the server reports for the claim's setup once it is claimed. */
 let claimedSetup: NonNullable<SubscriptionOfferDetails['setup']>
+/** Fails the next details read once the offer is claimed, as a dropped request would. */
+let failNextClaimedRead: boolean
 
 function offerDetails(overrides: Partial<SubscriptionOfferDetails> = {}): SubscriptionOfferDetails {
   return {
@@ -238,6 +240,7 @@ beforeEach(() => {
   details = offerDetails()
   detailsError = null
   claimedSetup = { status: 'pending', workspaceId: null }
+  failNextClaimedRead = false
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
   mockInvalidateQueries.mockImplementation(async () => {
@@ -246,6 +249,10 @@ beforeEach(() => {
   mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
       if (detailsError) return Promise.reject(detailsError)
+      if (details.status === 'claimed' && failNextClaimedRead) {
+        failNextClaimedRead = false
+        return Promise.reject(new Error('Network request failed'))
+      }
       return Promise.resolve(
         details.status === 'claimed' ? { ...details, setup: claimedSetup } : details
       )
@@ -333,6 +340,18 @@ describe('SubscriptionOfferClaim', () => {
         expect.arrayContaining(['subscription', 'organizations', 'workspace', 'workspace-host'])
       )
       expect(mockGetSession).toHaveBeenCalled()
+      expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
+    })
+
+    it('keeps checking when the first read after accepting fails', async () => {
+      failNextClaimedRead = true
+      await renderClaim()
+      await clickAction('Accept')
+      expect(container.textContent).toContain('being set up')
+
+      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
+      await pollOnce()
+
       expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
     })
 

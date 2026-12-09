@@ -183,6 +183,7 @@ export default function SubscriptionOfferClaim({
 
   const detailsQuery = useSubscriptionOfferDetails(offerId, token, session?.user?.id ?? null, {
     enabled: Boolean(session?.user && tokenResolved),
+    awaitingClaim: acceptOffer.isSuccess,
   })
   const callbackUrl = `/offers/claim/${offerId}${token ? `?token=${encodeURIComponent(token)}` : ''}`
   const details = detailsQuery.data

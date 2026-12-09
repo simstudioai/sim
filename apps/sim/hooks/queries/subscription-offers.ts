@@ -31,8 +31,9 @@ export function useSubscriptionOfferDetails(
   offerId: string | undefined,
   token: string | null,
   viewerId: string | null,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; awaitingClaim?: boolean }
 ) {
+  const awaitingClaim = options?.awaitingClaim ?? false
   return useQuery({
     queryKey: subscriptionOfferKeys.detail(offerId ?? '', token, viewerId),
     queryFn: ({ signal }) =>
@@ -45,7 +46,8 @@ export function useSubscriptionOfferDetails(
     staleTime: SUBSCRIPTION_OFFER_STALE_TIME,
     refetchInterval: (query) => {
       const setup = query.state.data?.setup
-      if (!setup || setup.status === 'ready') return false
+      if (!setup) return awaitingClaim ? CLAIMED_OFFER_SETUP_POLL_INTERVAL : false
+      if (setup.status === 'ready') return false
       return setup.status === 'failed'
         ? FAILED_OFFER_SETUP_POLL_INTERVAL
         : CLAIMED_OFFER_SETUP_POLL_INTERVAL
