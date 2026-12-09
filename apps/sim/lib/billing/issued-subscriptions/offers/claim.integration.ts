@@ -39,6 +39,7 @@ import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-ma
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { env } from '@/lib/core/config/env'
 
 const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
   const fixture: Record<string, string> = {
@@ -140,6 +141,9 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
     },
   }
 })
+
+// Sponsorship issuance is behind the `sponsored-subscriptions` flag, which these suites exercise.
+Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
 
 vi.mock('@/lib/billing/stripe-client', () => ({
   requireStripeClient: () => stripeFake,

@@ -149,6 +149,15 @@ const FEATURE_FLAGS = {
       'Off by default, so takeovers run unless this is turned on.',
     fallback: null,
   },
+  'sponsored-subscriptions': {
+    description:
+      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
+      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
+      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
+      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
+      'back to SPONSORED_SUBSCRIPTIONS.',
+    fallback: 'SPONSORED_SUBSCRIPTIONS',
+  },
 } satisfies Record<string, FeatureFlagDefinition>
 
 /**

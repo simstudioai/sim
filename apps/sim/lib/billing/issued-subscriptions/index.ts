@@ -35,6 +35,7 @@ export {
 } from './owner-organization'
 export { findLocalIssuedSubscription, findStripeIssuedSubscription } from './recovery'
 export {
+  assertSponsorshipIssueEnabled,
   carriesSponsorshipCoupon,
   ensureSponsorshipCoupon,
   isStripeResourceMissing,

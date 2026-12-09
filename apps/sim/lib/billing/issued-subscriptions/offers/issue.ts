@@ -40,6 +40,7 @@ import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults
 import { parseWorkflowExecutionTimeoutSeconds } from '@/lib/billing/execution-timeout-defaults'
 import {
   assertInvitationEligibility,
+  assertSponsorshipIssueEnabled,
   type IssuanceInvitationSpec,
   IssuedSubscriptionError,
   issuanceInvitationSchema,
@@ -385,6 +386,9 @@ export async function issueSubscriptionOffers(params: {
     if (existing) assertSameOffer(existing, terms)
     else toCreate.push({ index, terms })
   })
+  if (toCreate.some(({ terms }) => terms.kind === 'sponsored')) {
+    await assertSponsorshipIssueEnabled()
+  }
 
   const normalized = toCreate.map(({ index, terms }) => {
     try {

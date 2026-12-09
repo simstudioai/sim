@@ -1,5 +1,17 @@
 import type Stripe from 'stripe'
 import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions/owner-organization'
+import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
+
+/**
+ * Refuses a sponsorship issue, or a sponsored offer, while the `sponsored-subscriptions` flag is
+ * off. Remove in SIM-941.
+ */
+export async function assertSponsorshipIssueEnabled(): Promise<void> {
+  if (await isFeatureEnabled('sponsored-subscriptions')) return
+  throw new IssuedSubscriptionError(
+    'Sponsored subscriptions are not enabled on this deployment yet. Paid Enterprise offers are still available.'
+  )
+}
 
 /**
  * The one Stripe coupon every sponsorship applies: 100% off, forever. Sharing it keeps Stripe

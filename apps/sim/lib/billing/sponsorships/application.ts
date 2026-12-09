@@ -8,7 +8,10 @@ import {
   type EnterpriseProvisioningView,
   issueEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
-import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import {
+  assertSponsorshipIssueEnabled,
+  IssuedSubscriptionError,
+} from '@/lib/billing/issued-subscriptions'
 import {
   convertSponsorship,
   type EnterpriseConversionTerms,
@@ -74,6 +77,7 @@ async function issue(
   terms: IssueSponsorshipInput,
   requester: SponsorshipRequester
 ): Promise<IssueSponsorshipResult> {
+  await assertSponsorshipIssueEnabled()
   if (terms.plan === 'enterprise') {
     const { plan, endsAt, usageLimitDollars, ...enterprise } = terms
     const provisioning = await issueEnterpriseProvisioning({
