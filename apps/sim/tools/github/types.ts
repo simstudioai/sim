@@ -537,7 +537,12 @@ export const LABEL_OUTPUT_PROPERTIES = {
   node_id: { type: 'string', description: 'GraphQL node ID' },
   url: { type: 'string', description: 'API URL' },
   name: { type: 'string', description: 'Label name' },
-  description: { type: 'string', description: 'Label description', optional: true },
+  description: {
+    type: 'string',
+    description: 'Label description',
+    optional: true,
+    nullable: true,
+  },
   color: { type: 'string', description: 'Hex color code (without #)' },
   default: { type: 'boolean', description: 'Whether this is a default label' },
 } as const satisfies Record<string, OutputProperty>

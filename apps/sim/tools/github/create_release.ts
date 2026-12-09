@@ -199,9 +199,9 @@ export const createReleaseV2Tool: ToolConfig<CreateReleaseV2Params> = {
     ...createReleaseTool.request,
     body: (params) => ({
       ...createReleaseBody(params),
-      ...(params.generate_release_notes == null
-        ? {}
-        : { generate_release_notes: params.generate_release_notes }),
+      ...(String(params.generate_release_notes ?? '')
+        ? { generate_release_notes: params.generate_release_notes }
+        : {}),
       // A model may send the boolean `false`, which must not fall back to GitHub's default of true.
       ...(String(params.make_latest ?? '') ? { make_latest: String(params.make_latest) } : {}),
     }),
