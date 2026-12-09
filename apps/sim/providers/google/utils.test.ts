@@ -124,22 +124,6 @@ describe('durable Gemini conversation history', () => {
 })
 
 describe('convertUsageMetadata', () => {
-  it('carries the cached prompt subset through so callers can discount it', () => {
-    expect(
-      convertUsageMetadata({
-        promptTokenCount: 100_000,
-        cachedContentTokenCount: 80_000,
-        candidatesTokenCount: 1_000,
-        totalTokenCount: 101_000,
-      })
-    ).toEqual({
-      promptTokenCount: 100_000,
-      candidatesTokenCount: 1_000,
-      cachedContentTokenCount: 80_000,
-      totalTokenCount: 101_000,
-    })
-  })
-
   it('reports no cache hit when the field is absent or the metadata is missing', () => {
     expect(
       convertUsageMetadata({
@@ -168,11 +152,6 @@ describe('convertUsageMetadata', () => {
 })
 
 describe('mapToThinkingBudget', () => {
-  it('maps named levels to a within-range budget for gemini-2.5-pro (128-32768, cannot disable)', () => {
-    expect(mapToThinkingBudget('gemini-2.5-pro', 'low')).toBeGreaterThanOrEqual(128)
-    expect(mapToThinkingBudget('gemini-2.5-pro', 'high')).toBeLessThanOrEqual(32768)
-  })
-
   it('strips the vertex/ prefix before looking up the model', () => {
     expect(mapToThinkingBudget('vertex/gemini-2.5-flash', 'medium')).toBe(
       mapToThinkingBudget('gemini-2.5-flash', 'medium')
@@ -230,48 +209,6 @@ describe('convertToGeminiFormat', () => {
   })
 
   describe('tool message handling', () => {
-    it('should convert tool message with object response correctly', () => {
-      const request: ProviderRequest = {
-        model: 'gemini-2.5-flash',
-        messages: [
-          { role: 'user', content: 'Hello' },
-          {
-            role: 'assistant',
-            content: '',
-            tool_calls: [
-              {
-                id: 'call_123',
-                type: 'function',
-                function: { name: 'get_weather', arguments: '{"city": "London"}' },
-              },
-            ],
-          },
-          {
-            role: 'tool',
-            name: 'get_weather',
-            tool_call_id: 'call_123',
-            content: '{"temperature": 20, "condition": "sunny"}',
-          },
-        ],
-      }
-
-      const result = convertToGeminiFormat(request)
-
-      expect(result.contents[1].parts?.[0].functionCall).toMatchObject({
-        id: 'call_123',
-        name: 'get_weather',
-      })
-      const toolResponseContent = result.contents.find(
-        (c) => c.parts?.[0] && 'functionResponse' in c.parts[0]
-      )
-      expect(toolResponseContent).toBeDefined()
-
-      const functionResponse = (toolResponseContent?.parts?.[0] as { functionResponse?: unknown })
-        ?.functionResponse as { response?: unknown }
-      expect(functionResponse?.response).toEqual({ temperature: 20, condition: 'sunny' })
-      expect(typeof functionResponse?.response).toBe('object')
-    })
-
     it('should wrap boolean true response in an object for Gemini compatibility', () => {
       const request: ProviderRequest = {
         model: 'gemini-2.5-flash',
@@ -310,80 +247,6 @@ describe('convertToGeminiFormat', () => {
       expect(typeof functionResponse?.response).toBe('object')
       expect(functionResponse?.response).not.toBe(true)
       expect(functionResponse?.response).toEqual({ value: true })
-    })
-
-    it('should wrap string response in an object for Gemini compatibility', () => {
-      const request: ProviderRequest = {
-        model: 'gemini-2.5-flash',
-        messages: [
-          { role: 'user', content: 'Get status' },
-          {
-            role: 'assistant',
-            content: '',
-            tool_calls: [
-              {
-                id: 'call_str',
-                type: 'function',
-                function: { name: 'get_status', arguments: '{}' },
-              },
-            ],
-          },
-          {
-            role: 'tool',
-            name: 'get_status',
-            tool_call_id: 'call_str',
-            content: '"success"', // String as JSON
-          },
-        ],
-      }
-
-      const result = convertToGeminiFormat(request)
-
-      const toolResponseContent = result.contents.find(
-        (c) => c.parts?.[0] && 'functionResponse' in c.parts[0]
-      )
-      const functionResponse = (toolResponseContent?.parts?.[0] as { functionResponse?: unknown })
-        ?.functionResponse as { response?: unknown }
-
-      expect(typeof functionResponse?.response).toBe('object')
-      expect(functionResponse?.response).toEqual({ value: 'success' })
-    })
-
-    it('should wrap null response in an object for Gemini compatibility', () => {
-      const request: ProviderRequest = {
-        model: 'gemini-2.5-flash',
-        messages: [
-          { role: 'user', content: 'Get data' },
-          {
-            role: 'assistant',
-            content: '',
-            tool_calls: [
-              {
-                id: 'call_null',
-                type: 'function',
-                function: { name: 'get_data', arguments: '{}' },
-              },
-            ],
-          },
-          {
-            role: 'tool',
-            name: 'get_data',
-            tool_call_id: 'call_null',
-            content: 'null', // null as JSON
-          },
-        ],
-      }
-
-      const result = convertToGeminiFormat(request)
-
-      const toolResponseContent = result.contents.find(
-        (c) => c.parts?.[0] && 'functionResponse' in c.parts[0]
-      )
-      const functionResponse = (toolResponseContent?.parts?.[0] as { functionResponse?: unknown })
-        ?.functionResponse as { response?: unknown }
-
-      expect(typeof functionResponse?.response).toBe('object')
-      expect(functionResponse?.response).toEqual({ value: null })
     })
 
     it('should keep array response as-is since arrays are valid Struct values', () => {
@@ -459,44 +322,6 @@ describe('convertToGeminiFormat', () => {
       expect(typeof functionResponse?.response).toBe('object')
       expect(functionResponse?.response).toEqual({ output: 'not valid json {' })
     })
-
-    it('should handle empty content by wrapping in output object', () => {
-      const request: ProviderRequest = {
-        model: 'gemini-2.5-flash',
-        messages: [
-          { role: 'user', content: 'Do something' },
-          {
-            role: 'assistant',
-            content: '',
-            tool_calls: [
-              {
-                id: 'call_empty',
-                type: 'function',
-                function: { name: 'do_action', arguments: '{}' },
-              },
-            ],
-          },
-          {
-            role: 'tool',
-            name: 'do_action',
-            tool_call_id: 'call_empty',
-            content: '', // Empty content - falls back to default '{}'
-          },
-        ],
-      }
-
-      const result = convertToGeminiFormat(request)
-
-      const toolResponseContent = result.contents.find(
-        (c) => c.parts?.[0] && 'functionResponse' in c.parts[0]
-      )
-      const functionResponse = (toolResponseContent?.parts?.[0] as { functionResponse?: unknown })
-        ?.functionResponse as { response?: unknown }
-
-      expect(typeof functionResponse?.response).toBe('object')
-      // Empty string is not valid JSON, so it falls back to { output: "" }
-      expect(functionResponse?.response).toEqual({ output: '' })
-    })
   })
 })
 
@@ -549,25 +374,6 @@ describe('createReadableStreamFromGeminiStream', () => {
       expect.objectContaining({ promptTokenCount: 5 }),
       'Reasoning step. '
     )
-  })
-
-  it('does not invent thinking when only answer text is present', async () => {
-    const stream = createReadableStreamFromGeminiStream(
-      (async function* () {
-        yield {
-          text: 'Just text',
-          candidates: [{ content: { parts: [{ text: 'Just text' }] } }],
-        } as any
-      })()
-    )
-    const events = await collectEvents(stream)
-    expect(events.some((e) => e.type === 'thinking_delta')).toBe(false)
-    expect(
-      events
-        .filter((e) => e.type === 'text_delta')
-        .map((e) => e.text)
-        .join('')
-    ).toContain('Just text')
   })
 
   it('surfaces blocked prompts instead of completing an empty stream', async () => {

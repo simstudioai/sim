@@ -4,7 +4,6 @@ import {
   getKbEligibleModels,
   getKbEmbeddingDimensions,
   KB_EMBEDDING_STORAGE_DIMENSIONS,
-  resolveDimensions,
 } from '@/lib/embeddings/catalog'
 import { EMBEDDING_MODEL_PRICING } from '@/providers/models'
 
@@ -36,15 +35,5 @@ describe('embedding catalog', () => {
         `${modelId} emits none of ${KB_EMBEDDING_STORAGE_DIMENSIONS.join(', ')}`
       ).not.toHaveLength(0)
     }
-  })
-})
-
-describe('resolveDimensions', () => {
-  const gemini = EMBEDDING_MODELS['gemini-embedding-001']
-  const ada = EMBEDDING_MODELS['text-embedding-ada-002']
-
-  it('rejects an unsupported size and names what is allowed', () => {
-    expect(() => resolveDimensions(gemini, 999)).toThrow(/does not support 999/)
-    expect(() => resolveDimensions(ada, 256)).toThrow(/does not support 256/)
   })
 })

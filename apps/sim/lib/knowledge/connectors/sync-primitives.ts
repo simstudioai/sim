@@ -399,7 +399,7 @@ export function mergeHydratedSkippedDocument(
  * it as a successful drop can advance an incremental watermark past a document
  * that merely became inaccessible.
  */
-export function requireHydratedListedDocument(
+function requireHydratedListedDocument(
   document: ExternalDocument | null,
   externalId: string
 ): ExternalDocument {
@@ -414,7 +414,7 @@ export function requireHydratedListedDocument(
  * persisted. The stored document remains last-known-good, while `docsFailed`
  * prevents an incremental watermark from advancing past the consumed change.
  */
-export function recordUnverifiedExistingRefresh(
+function recordUnverifiedExistingRefresh(
   result: Pick<SyncResult, 'docsFailed'>,
   failedExternalIds: Set<string>,
   externalId: string

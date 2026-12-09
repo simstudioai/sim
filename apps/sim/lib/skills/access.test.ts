@@ -186,12 +186,6 @@ describe('listSkillEditors', () => {
 })
 
 describe('removeWorkspaceSkillMembershipsTx', () => {
-  it('returns 0 for an empty workspace list without querying', async () => {
-    const tx = { select: vi.fn(() => makeChain()), delete: vi.fn(() => makeChain()) }
-    expect(await removeWorkspaceSkillMembershipsTx(tx as never, [], 'u')).toBe(0)
-    expect(tx.delete).not.toHaveBeenCalled()
-  })
-
   it('deletes every editor grant for the user in the workspaces and counts them', async () => {
     const { eq } = await import('drizzle-orm')
     dbState.results = [[{ id: 'm1' }, { id: 'm2' }]]

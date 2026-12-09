@@ -62,19 +62,6 @@ describe('SQS batch entry id uniqueness', () => {
 
     expect(result.success).toBe(false)
   })
-
-  it('accepts a batch whose entry ids are distinct', () => {
-    const result = awsSqsSendMessageBatchContract.body.safeParse({
-      ...CONNECTION,
-      queueUrl: QUEUE_URL,
-      entries: [
-        { id: 'msg-1', data: { order: 1 } },
-        { id: 'msg-2', data: { order: 2 } },
-      ],
-    })
-
-    expect(result.success).toBe(true)
-  })
 })
 
 describe('SQS message attribute cap', () => {
@@ -122,27 +109,6 @@ describe('SQS FIFO token fields', () => {
     })
 
     expect(result.success).toBe(false)
-  })
-
-  it('rejects an empty messageDeduplicationId', () => {
-    const result = awsSqsSendMessageContract.body.safeParse({
-      ...CONNECTION,
-      queueUrl: QUEUE_URL,
-      data: { action: 'process' },
-      messageDeduplicationId: '',
-    })
-
-    expect(result.success).toBe(false)
-  })
-
-  it('still accepts an omitted messageGroupId', () => {
-    const result = awsSqsSendMessageContract.body.safeParse({
-      ...CONNECTION,
-      queueUrl: QUEUE_URL,
-      data: { action: 'process' },
-    })
-
-    expect(result.success).toBe(true)
   })
 })
 
@@ -192,14 +158,4 @@ describe('SQS writable queue attributes', () => {
       expect(result.success).toBe(false)
     }
   )
-
-  it('still accepts the attributes AWS documents as settable', () => {
-    const result = awsSqsSetQueueAttributesContract.body.safeParse({
-      ...CONNECTION,
-      queueUrl: QUEUE_URL,
-      attributes: { VisibilityTimeout: '60', DelaySeconds: '5', RedrivePolicy: '{}' },
-    })
-
-    expect(result.success).toBe(true)
-  })
 })

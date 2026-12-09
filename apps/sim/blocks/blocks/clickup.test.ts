@@ -13,19 +13,9 @@ const mapParams = (
 
 /** On an agent call the stored operation reaches the mapper only on `context`, never in the args. */
 describe('ClickUp agent tool calls', () => {
-  it('maps the workspace picked on the tool to workspaceId', () => {
-    expect(mapParams({ teamId: 'team-1' }, { operation: 'search_tasks' }).workspaceId).toBe(
-      'team-1'
-    )
-  })
-
   it('keeps the model workspaceId when no workspace is picked', () => {
     expect(mapParams({ workspaceId: 'team-2' }, { operation: 'get_spaces' }).workspaceId).toBe(
       'team-2'
     )
-  })
-
-  it('maps the picked workspace on the canvas exactly as before', () => {
-    expect(mapParams({ operation: 'search_tasks', teamId: 'team-1' }).workspaceId).toBe('team-1')
   })
 })

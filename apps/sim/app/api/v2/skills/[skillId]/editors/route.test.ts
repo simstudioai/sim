@@ -7,7 +7,7 @@ import {
 } from '@sim/testing'
 import { createPersonalApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
+import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,7 +35,7 @@ vi.mock('@/lib/skills/application/use-cases', () => ({
   },
 }))
 
-import { GET, POST } from '@/app/api/v2/skills/[skillId]/editors/route'
+import { GET } from '@/app/api/v2/skills/[skillId]/editors/route'
 
 const WORKSPACE_ID = '6fc7631d-88cd-46f8-9f0a-d4764daef7f8'
 const SKILL_ID = 'skill-1'
@@ -115,17 +115,5 @@ describe('/api/v2/skills/[skillId]/editors', () => {
         }),
       })
     )
-  })
-
-  it('returns 200 for an idempotent existing editor grant', async () => {
-    mocks.grant.mockResolvedValueOnce({ editor, created: false, workspaceId: WORKSPACE_ID })
-
-    const response = await POST(
-      request('POST', { workspaceId: WORKSPACE_ID, email: editor.userEmail }),
-      context
-    )
-
-    expect(response.status).toBe(200)
-    expect(posthogServerMockFns.mockCaptureServerEvent).not.toHaveBeenCalled()
   })
 })

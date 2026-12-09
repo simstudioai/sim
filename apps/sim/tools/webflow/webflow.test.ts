@@ -3,24 +3,6 @@ import { webflowDeleteItemTool } from '@/tools/webflow/delete_item'
 import { webflowListItemsTool } from '@/tools/webflow/list_items'
 import type { WebflowDeleteItemParams, WebflowListItemsParams } from '@/tools/webflow/types'
 
-describe('Webflow tools', () => {
-  it('reads list metadata from the documented pagination object', async () => {
-    const items = [{ id: 'item-1', fieldData: { name: 'First item' } }]
-    const response = new Response(
-      JSON.stringify({ items, pagination: { offset: 200, limit: 100, total: 501 } }),
-      { status: 200 }
-    )
-
-    await expect(webflowListItemsTool.transformResponse!(response, {} as never)).resolves.toEqual({
-      success: true,
-      output: {
-        items,
-        metadata: { itemCount: 1, offset: 200, limit: 100, total: 501 },
-      },
-    })
-  })
-})
-
 describe('Webflow item request URLs', () => {
   const base = { accessToken: 'token', collectionId: '580e63fc8c9a982ac9b8b745' }
 

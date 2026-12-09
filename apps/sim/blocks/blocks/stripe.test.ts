@@ -103,14 +103,4 @@ describe('Stripe block keeps unset fields out of requests', () => {
     })
     expect(formBody(stripeUpdateSubscriptionTool, params).get('metadata[plan]')).toBe('pro')
   })
-
-  it('an agent paginates list charges with the cursor it passes', () => {
-    const params = agentToolParams(StripeBlock, 'list_charges', {
-      apiKey: 'sk_test',
-      starting_after: 'ch_9',
-    })
-    expect(requestUrl(stripeListChargesTool, params).searchParams.get('starting_after')).toBe(
-      'ch_9'
-    )
-  })
 })

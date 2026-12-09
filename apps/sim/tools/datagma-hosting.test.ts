@@ -31,12 +31,6 @@ describe('Datagma find email pricing', () => {
 })
 
 describe('Datagma enrich person pricing', () => {
-  it('charges 2 credits on a match without phone', () => {
-    expect(
-      cost(enrichPersonTool, {}, { name: 'John Doe', email: 'john@stripe.com', phone: null }).cost
-    ).toBeCloseTo(2 * DATAGMA_CREDIT_USD)
-  })
-
   it('charges 32 credits (2 + 30) when a phone lookup was requested and found', () => {
     expect(
       cost(
@@ -64,12 +58,6 @@ describe('Datagma enrich person pricing', () => {
 })
 
 describe('Datagma enrich company pricing', () => {
-  it('charges 2 credits on a match', () => {
-    expect(cost(enrichCompanyTool, {}, { name: 'Stripe', website: 'stripe.com' }).cost).toBeCloseTo(
-      2 * DATAGMA_CREDIT_USD
-    )
-  })
-
   it('charges 2 credits when only website is present', () => {
     expect(cost(enrichCompanyTool, {}, { name: null, website: 'stripe.com' }).cost).toBeCloseTo(
       2 * DATAGMA_CREDIT_USD

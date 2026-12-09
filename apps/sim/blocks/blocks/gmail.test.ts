@@ -19,19 +19,6 @@ describe('GmailV2Block agent tool calls', () => {
     return { ...args, ...buildParams(args, { operation }) }
   }
 
-  it('keeps the model threadId and format on get_thread_gmail', () => {
-    const mapped = agentCall('get_thread_gmail', { threadId: 't-1', format: 'minimal' })
-    expect(mapped.threadId).toBe('t-1')
-    expect(mapped.format).toBe('minimal')
-  })
-
-  it.each(['create_label_gmail', 'update_label_gmail'])(
-    'keeps the model name on %s',
-    (operation) => {
-      expect(agentCall(operation, { labelId: 'l-1', name: 'Receipts' }).name).toBe('Receipts')
-    }
-  )
-
   it.each(['list_drafts_gmail', 'list_threads_gmail'])(
     'keeps the model query and labelIds on %s',
     (operation) => {

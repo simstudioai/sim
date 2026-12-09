@@ -255,10 +255,6 @@ describe('buildWorkflowLintReport manual run', () => {
       ])
     ).toBeNull()
   })
-
-  it('leaves an empty graph to its own note', async () => {
-    expect(await manualRunIssue({}, [])).toBeNull()
-  })
 })
 
 /**

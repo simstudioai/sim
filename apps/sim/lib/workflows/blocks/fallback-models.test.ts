@@ -26,7 +26,6 @@ import {
   isWholeEnvVarReference,
   MAX_FALLBACK_MODELS,
   normalizeFallbackModels,
-  normalizeTuningValues,
   resolveFallbackTuning,
 } from '@/lib/workflows/blocks/fallback-models'
 
@@ -257,19 +256,6 @@ describe('resolveFallbackTuning hidden overrides', () => {
     )
     expect(resolved.reasoningEffort).toBe('high')
     expect(resolved.adjustments).toEqual([])
-  })
-})
-
-describe('normalizeTuningValues', () => {
-  it('keeps trimmed lower-cased strings and drops blanks and non-strings', () => {
-    expect(
-      normalizeTuningValues({
-        reasoningEffort: ' Low ',
-        thinkingLevel: '',
-        verbosity: 3,
-        model: 'x',
-      })
-    ).toEqual({ reasoningEffort: 'low' })
   })
 })
 

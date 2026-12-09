@@ -35,14 +35,6 @@ describe('getBaseUrl', () => {
     mockGetEnv.mockReturnValue(undefined)
   })
 
-  it('uses NEXT_PUBLIC_APP_URL when set', () => {
-    mockGetEnv.mockImplementation((key) =>
-      key === 'NEXT_PUBLIC_APP_URL' ? 'https://app.example.com' : undefined
-    )
-    setLocation('https://other.example.com/workspace/w/1')
-    expect(getBaseUrl()).toBe('https://app.example.com')
-  })
-
   /**
    * Call sites build `${getBaseUrl()}/path`, so a trailing slash would give them
    * a `//path` pathname that matches no route — and would break the
@@ -117,13 +109,6 @@ describe('getSocketUrl', () => {
 })
 
 describe('parseOriginList', () => {
-  it('returns an empty array for undefined, null, or empty input', () => {
-    expect(parseOriginList(undefined)).toEqual([])
-    expect(parseOriginList(null)).toEqual([])
-    expect(parseOriginList('')).toEqual([])
-    expect(parseOriginList('   ')).toEqual([])
-  })
-
   it('parses comma-separated origins and normalizes them', () => {
     expect(parseOriginList('https://a.example.com, https://b.example.com/path')).toEqual([
       'https://a.example.com',

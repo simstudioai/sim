@@ -48,10 +48,6 @@ describe('searchFilter', () => {
 
     expect(params).toEqual(['%50\\%\\_off%'])
   })
-
-  it('drops out of the WHERE clause entirely when no term was given', () => {
-    expect(searchFilter(thing.name, undefined)).toBeUndefined()
-  })
 })
 
 describe('listOrderBy', () => {

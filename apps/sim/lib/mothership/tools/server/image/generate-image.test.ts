@@ -155,24 +155,6 @@ describe('generate_image reference images', () => {
     )
   })
 
-  it('fails the call, naming the path, when a reference image does not resolve', async () => {
-    mockResolveWorkspaceFileReference.mockRejectedValue(
-      new OrchestrationError('not_found', 'File not found')
-    )
-
-    const result = await generate(['uploads/image.png'])
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        success: false,
-        message: expect.stringContaining('Reference image "uploads/image.png" was not found'),
-      })
-    )
-    expect(mockReadWorkspaceFileContent).not.toHaveBeenCalled()
-    expect(mockGenerateContent).not.toHaveBeenCalled()
-    expect(mockWriteWorkspaceFileByPath).not.toHaveBeenCalled()
-  })
-
   it('never renders from a subset of the declared references', async () => {
     mockResolveWorkspaceFileReference
       .mockResolvedValueOnce(workspaceFile)

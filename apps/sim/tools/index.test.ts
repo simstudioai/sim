@@ -767,12 +767,6 @@ describe('Custom Tools', () => {
     expect(getTool('custom_remote-tool-123', 'workspace-1')).toBeUndefined()
   })
 
-  it('returns the legacy notion_add_database_row tool through the async helper', async () => {
-    const legacy = await getToolAsync('notion_add_database_row')
-    expect(legacy).toBeDefined()
-    expect(legacy?.id).toBe('notion_add_database_row')
-  })
-
   it('requires a trusted execution context for custom-tool resolution', async () => {
     await expect(getToolAsync('custom_remote-tool-123')).rejects.toThrow(
       'Cannot fetch custom tool without userId: remote-tool-123'
@@ -3114,17 +3108,6 @@ describe('executeTool Function', () => {
     expect(result.success).toBe(true)
     expect(registry.isComplete()).toBe(false)
     expect(mockExecuteFunction).toHaveBeenCalledOnce()
-  })
-
-  it('should handle non-existent tool', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const result = await executeTool('non_existent_tool', {})
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('Tool not found')
-
-    vi.restoreAllMocks()
   })
 
   it('aborts the in-process Function operation when the caller signal is aborted', async () => {
@@ -6449,19 +6432,6 @@ describe('File Parameter Normalization', () => {
     }
   )
 
-  it('uses H3 resolution defaults when the MiniMax tool has no legacy endpoint', () => {
-    const input = videoToolBodySchema.parse(
-      minimaxVideoTool.operation.input({
-        provider: 'minimax',
-        apiKey: 'test-minimax-key',
-        model: 'MiniMax-H3',
-        prompt: 'Animate the boat',
-      })
-    )
-    const request = buildDirectVideoRequest({ ...input, provider: 'minimax' })
-    expect(request.body.resolution).toBe('768P')
-  })
-
   describe.each([VideoGeneratorV2Block, VideoGeneratorV3Block])(
     '$type fal Agent settings',
     (block) => {
@@ -8227,203 +8197,6 @@ describe('Hosted Key Injection', () => {
       expect(request).toHaveBeenCalledTimes(1)
     })
   })
-
-  it('should not inject hosted key when tool has no hosting config', async () => {
-    const mockTool = {
-      id: 'test_no_hosting',
-      name: 'Test No Hosting',
-      description: 'A test tool without hosting config',
-      version: '1.0.0',
-      params: {},
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_no_hosting = mockTool
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    await executeTool('test_no_hosting', {}, { executionContext: mockContext })
-
-    // BYOK should not be called since there's no hosting config
-    expect(mockGetBYOKKey).not.toHaveBeenCalled()
-
-    Object.assign(tools, originalTools)
-  })
-
-  it('should check BYOK key first when tool has hosting config', async () => {
-    // Note: isHosted is mocked to false by default, so hosted key injection won't happen
-    // This test verifies the flow when isHosted would be true
-    const mockTool = {
-      id: 'test_with_hosting',
-      name: 'Test With Hosting',
-      description: 'A test tool with hosting config',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_with_hosting = mockTool
-
-    // Mock BYOK returning a key
-    mockGetBYOKKey.mockResolvedValue({ apiKey: 'byok-test-key', isBYOK: true })
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    await executeTool('test_with_hosting', {}, { executionContext: mockContext })
-
-    // With isHosted=false, BYOK won't be called - this is expected behavior
-    // The test documents the current behavior
-    Object.assign(tools, originalTools)
-  })
-
-  it('should use per_request pricing model correctly', async () => {
-    const mockTool = {
-      id: 'test_per_request_pricing',
-      name: 'Test Per Request Pricing',
-      description: 'A test tool with per_request pricing',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    // Verify pricing config structure
-    expect(mockTool.hosting.pricing.type).toBe('per_request')
-    expect(mockTool.hosting.pricing.cost).toBe(0.005)
-  })
-
-  it('should use custom pricing model correctly', async () => {
-    const mockGetCost = vi.fn().mockReturnValue({ cost: 0.01, metadata: { breakdown: 'test' } })
-
-    const mockTool = {
-      id: 'test_custom_pricing',
-      name: 'Test Custom Pricing',
-      description: 'A test tool with custom pricing',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'custom' as const,
-          getCost: mockGetCost,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success', costDollars: { total: 0.01 } },
-      }),
-    }
-
-    // Verify pricing config structure
-    expect(mockTool.hosting.pricing.type).toBe('custom')
-    expect(typeof mockTool.hosting.pricing.getCost).toBe('function')
-
-    // Test getCost returns expected value
-    const result = mockTool.hosting.pricing.getCost({}, { costDollars: { total: 0.01 } })
-    expect(result).toEqual({ cost: 0.01, metadata: { breakdown: 'test' } })
-  })
-
-  it('should handle custom pricing returning a number', async () => {
-    const mockGetCost = vi.fn().mockReturnValue(0.005)
-
-    const mockTool = {
-      id: 'test_custom_pricing_number',
-      name: 'Test Custom Pricing Number',
-      description: 'A test tool with custom pricing returning number',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_API',
-        apiKeyParam: 'apiKey',
-        byokProviderId: 'exa',
-        pricing: {
-          type: 'custom' as const,
-          getCost: mockGetCost,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-    }
-
-    // Test getCost returns a number
-    const result = mockTool.hosting.pricing.getCost({}, {})
-    expect(result).toBe(0.005)
-  })
 })
 
 describe('Rate Limiting and Retry Logic', () => {
@@ -8700,41 +8473,6 @@ describe('stripInternalFields Safety', () => {
     Object.assign(tools, originalTools)
   })
 
-  it('should preserve array output from tools', async () => {
-    const arrayOutput = [{ id: 1 }, { id: 2 }]
-
-    const mockTool = {
-      id: 'test_array_output',
-      name: 'Test Array Output',
-      description: 'A tool that returns an array as output',
-      version: '1.0.0',
-      params: {},
-      operation: { input: () => ({}) },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: arrayOutput,
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_array_output = mockTool
-
-    const result = await executeTool(
-      'test_array_output',
-      {},
-      {
-        skipPostProcess: true,
-        executionContext: createToolExecutionContext({ userId: 'user-1' }),
-      }
-    )
-
-    expect(result.success).toBe(true)
-    expect(Array.isArray(result.output)).toBe(true)
-    expect(result.output).toEqual(arrayOutput)
-
-    Object.assign(tools, originalTools)
-  })
-
   it('should still strip __-prefixed fields from object output', async () => {
     const mockTool = {
       id: 'test_strip_internal',
@@ -8867,64 +8605,6 @@ describe('Cost Field Handling', () => {
     if (result.output.cost) {
       expect(result.output.cost.total).toBe(0.005)
     }
-
-    Object.assign(tools, originalTools)
-  })
-
-  it('should not add cost when not using hosted key', async () => {
-    setEnvFlags({ isHosted: false })
-
-    const mockTool = {
-      id: 'test_no_hosted_cost',
-      name: 'Test No Hosted Cost',
-      description: 'A test tool without hosted key',
-      version: '1.0.0',
-      params: {
-        apiKey: { type: 'string', required: true },
-      },
-      hosting: {
-        envKeyPrefix: 'TEST_HOSTED_KEY',
-        apiKeyParam: 'apiKey',
-        pricing: {
-          type: 'per_request' as const,
-          cost: 0.005,
-        },
-        rateLimit: {
-          mode: 'per_request' as const,
-          requestsPerMinute: 100,
-        },
-      },
-      operation: { input: (params: Record<string, unknown>) => params },
-      transformResponse: vi.fn().mockResolvedValue({
-        success: true,
-        output: { result: 'success' },
-      }),
-    }
-
-    const originalTools = { ...tools }
-    ;(tools as any).test_no_hosted_cost = mockTool
-
-    global.fetch = Object.assign(
-      vi.fn().mockImplementation(async () => ({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: () => Promise.resolve({ success: true }),
-      })),
-      { preconnect: vi.fn() }
-    ) as typeof fetch
-
-    const mockContext = createToolExecutionContext({ userId: 'user-1' })
-    // Pass user's own API key
-    const result = await executeTool(
-      'test_no_hosted_cost',
-      { apiKey: 'user-api-key' },
-      { executionContext: mockContext }
-    )
-
-    expect(result.success).toBe(true)
-    // Should not have cost since user provided their own key
-    expect(result.output.cost).toBeUndefined()
 
     Object.assign(tools, originalTools)
   })

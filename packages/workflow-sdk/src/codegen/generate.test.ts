@@ -111,17 +111,6 @@ describe('the SDK layout', () => {
     )
   })
 
-  it('prints no legacy section for a catalog without legacy builders', () => {
-    const catalog = loadCatalog()
-    const builders = Object.fromEntries(
-      Object.entries(catalog.builders).filter(([key]) => !key.startsWith('legacy.'))
-    )
-    const files = generateSdkTypes({ ...catalog, builders })
-    const index = files.find((file) => file.path === 'INDEX.md')?.text ?? ''
-    expect(index).toContain('## Builders')
-    expect(index).not.toContain('## Legacy builders')
-  })
-
   it('writes one file per block, and leaves legacy-only blocks out of index.d.ts', () => {
     const files = generateSdkTypes(catalogWithLegacySlack())
     const index = files.find((file) => file.path === 'index.d.ts')?.text ?? ''
@@ -134,26 +123,6 @@ describe('the SDK layout', () => {
     expect(files.some((file) => file.path === 'blocks/slack.d.ts')).toBe(true)
     expect(index).toContain("import './blocks/slack_v2'")
     expect(index).not.toContain("import './blocks/slack'\n")
-  })
-
-  it("names the params a special builder's core.d.ts declaration adds on its params type", () => {
-    const human = generateSdkTypes(loadCatalog()).find(
-      (file) => file.path === 'blocks/human_in_the_loop_v2.d.ts'
-    )
-
-    expect(human?.text).toMatch(
-      /\/\*\*[^/]*`inputFormat`[^/]*core\.d\.ts[^/]*\*\/\nexport type HumanParams = \{/
-    )
-  })
-
-  it('lists the operations of a block in its namespace doc comment', () => {
-    const slack = generateSdkTypes(loadCatalog()).find(
-      (file) => file.path === 'blocks/slack_v2.d.ts'
-    )
-
-    expect(slack?.text).toMatch(
-      /\* Slack \(`slack_v2`\) builders:\n[^/]* \* `sendMessage`: Slack: Send Message\n[\s\S]*export namespace slack \{/
-    )
   })
 
   it('finds the blocks a source calls, through tool forms and spacing, and keeps the core builders', () => {

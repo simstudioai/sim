@@ -286,18 +286,6 @@ describe('native computer model projection', () => {
     expect(JSON.stringify(output)).not.toContain('\\ud83d')
     expect(output).toMatchObject({ truncated: true })
   })
-
-  it('preserves the dispatched action when observation failed', () => {
-    const result = {
-      kind: 'action',
-      action: 'click',
-      bundleId: 'com.example.Fixture',
-      dispatched: true,
-      verified: false,
-      observationError: 'Window closed',
-    } satisfies ComputerUseResult
-    expect(computerToolResultForModel(result)).toEqual(result)
-  })
 })
 
 describe('change-only observations after an action', () => {

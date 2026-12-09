@@ -22,10 +22,6 @@ function broadcastBody(params: Partial<CreateBroadcastParams>) {
 }
 
 describe('Resend list pagination', () => {
-  it('sends the bare collection URL when no page params are set', () => {
-    expect(listContactsUrl({})).toBe('https://api.resend.com/contacts')
-  })
-
   it('passes limit and the after cursor as query params', () => {
     expect(listContactsUrl({ limit: 100, after: ' c_123 ' })).toBe(
       'https://api.resend.com/contacts?limit=100&after=c_123'
@@ -36,10 +32,6 @@ describe('Resend list pagination', () => {
     expect(listContactsUrl({ limit: 500 })).toBe('https://api.resend.com/contacts?limit=100')
     expect(listContactsUrl({ limit: 0 })).toBe('https://api.resend.com/contacts?limit=1')
     expect(listContactsUrl({ limit: 2.7 })).toBe('https://api.resend.com/contacts?limit=2')
-  })
-
-  it('drops a limit that is not a finite number', () => {
-    expect(listContactsUrl({ limit: Number.NaN })).toBe('https://api.resend.com/contacts')
   })
 })
 

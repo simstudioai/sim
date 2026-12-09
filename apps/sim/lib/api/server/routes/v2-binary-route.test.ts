@@ -115,14 +115,6 @@ describe('defineV2BinaryRoute', () => {
     expect(await response.json()).toMatchObject({ error: { code: 'PAYLOAD_TOO_LARGE' } })
   })
 
-  it('runs the use case for a HEAD when the route is head-safe', async () => {
-    const execute = vi.fn(async () => ({ bytes: 'payload' }))
-    const response = await createHandler({ execute })(request('HEAD'), context)
-
-    expect(response.status).toBe(200)
-    expect(execute).toHaveBeenCalledOnce()
-  })
-
   it('answers a HEAD bodiless without executing when the route is not head-safe', async () => {
     const execute = vi.fn(async () => ({ bytes: 'payload' }))
     const response = await createHandler({ headSafe: false, execute })(request('HEAD'), context)

@@ -1,33 +1,9 @@
 import { getRequestContext } from '@sim/logger'
 import { NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { responseWithRequestId, withRequestId } from '@/lib/api/server/routes/request-id'
+import { responseWithRequestId } from '@/lib/api/server/routes/request-id'
 
 const mockGetRequestContext = vi.mocked(getRequestContext)
-
-describe('withRequestId', () => {
-  beforeEach(() => {
-    mockGetRequestContext.mockReturnValue(undefined)
-  })
-
-  it('stamps the ambient request id onto an error body', () => {
-    mockGetRequestContext.mockReturnValue({ requestId: 'req-123' })
-
-    expect(withRequestId({ error: 'Table not found' })).toEqual({
-      error: 'Table not found',
-      requestId: 'req-123',
-    })
-  })
-
-  it('does not overwrite a requestId the policy already set', () => {
-    mockGetRequestContext.mockReturnValue({ requestId: 'req-123' })
-
-    expect(withRequestId({ error: 'boom', requestId: 'explicit' })).toEqual({
-      error: 'boom',
-      requestId: 'explicit',
-    })
-  })
-})
 
 describe('responseWithRequestId', () => {
   beforeEach(() => {

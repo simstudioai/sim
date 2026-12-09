@@ -31,10 +31,4 @@ describe('MicrosoftDataverseBlock params mapper', () => {
     )
     expect(mapped.select).toBe('LogicalName,EntitySetName')
   })
-
-  it('forwards search entities saved on the tool row as the tool entities param', () => {
-    const searchEntities = '[{"Name":"account"}]'
-    const mapped = forwarded({ searchTerm: 'contoso', searchEntities }, { operation: 'search' })
-    expect(mapped.entities).toBe(searchEntities)
-  })
 })

@@ -44,11 +44,6 @@ export function isFeatureInertForGroup(
   return feature.scope === 'organization' && !groupIsDefault
 }
 
-export interface ActivePermissionGroupRestriction {
-  key: keyof PermissionGroupConfig
-  description: string
-}
-
 /**
  * Render order for the platform-feature category sections; unlisted ones follow.
  *
@@ -84,38 +79,3 @@ export const PLATFORM_FEATURES: readonly PermissionGroupPlatformFeature[] = FIEL
       ? [{ ...field.feature, configKey: key as BooleanPermissionGroupConfigKey }]
       : []
 )
-
-/**
- * Returns only restrictions that actively constrain the current user.
- *
- * Two passes, allowlists and denylists before booleans, because the resulting
- * prose is what the Copilot context and the group roster read: reordering it
- * would rewrite text that surfaces to users for no reason.
- */
-export function getActivePermissionGroupRestrictions(
-  config: PermissionGroupConfig | null
-): ActivePermissionGroupRestriction[] {
-  if (!config) return []
-
-  const restrictions: ActivePermissionGroupRestriction[] = []
-
-  for (const [key, field] of FIELD_ENTRIES) {
-    const value = config[key]
-    if (field.kind === 'allowlist' && Array.isArray(value)) {
-      restrictions.push({
-        key,
-        description: value.length > 0 ? field.phrasing.limited : field.phrasing.empty,
-      })
-    } else if (field.kind === 'denylist' && Array.isArray(value) && value.length > 0) {
-      restrictions.push({ key, description: field.phrasing })
-    }
-  }
-
-  for (const feature of PLATFORM_FEATURES) {
-    if (config[feature.configKey]) {
-      restrictions.push({ key: feature.configKey, description: feature.hint })
-    }
-  }
-
-  return restrictions
-}

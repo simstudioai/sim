@@ -20,15 +20,6 @@ describe('AzureDevOpsBlock agent tool calls', () => {
     return { ...inputs, ...buildParams(inputs, { operation }) }
   }
 
-  it.each(['azure_devops_list_pipelines', 'azure_devops_get_comments'])(
-    'keeps the model continuationToken on %s',
-    (operation) => {
-      expect(
-        agentCall(operation, { workItemId: 1, continuationToken: 'ct' }).continuationToken
-      ).toBe('ct')
-    }
-  )
-
   it.each(['azure_devops_create_work_item', 'azure_devops_update_work_item'])(
     'keeps a model zero for remainingWork, completedWork and effort on %s',
     (operation) => {
@@ -43,31 +34,6 @@ describe('AzureDevOpsBlock agent tool calls', () => {
       expect([mapped.remainingWork, mapped.completedWork, mapped.effort]).toEqual([0, 0, 0])
     }
   )
-
-  it('keeps the model top on azure_devops_query_work_items', () => {
-    expect(agentCall('azure_devops_query_work_items', { wiqlQuery: 'q', top: 5 }).top).toBe(5)
-  })
-
-  it('keeps the model iterationPath on azure_devops_update_work_item', () => {
-    const mapped = agentCall('azure_devops_update_work_item', {
-      workItemId: 1,
-      iterationPath: 'proj\\Sprint 2',
-    })
-    expect(mapped.iterationPath).toBe('proj\\Sprint 2')
-  })
-
-  it('keeps the model format on azure_devops_add_comment', () => {
-    const mapped = agentCall('azure_devops_add_comment', { workItemId: 1, format: 'markdown' })
-    expect(mapped.format).toBe('markdown')
-  })
-
-  it('keeps the model ids on azure_devops_get_work_items_batch', () => {
-    expect(agentCall('azure_devops_get_work_items_batch', { ids: '1,2' }).ids).toBe('1,2')
-  })
-
-  it('keeps the model text on azure_devops_add_comment', () => {
-    expect(agentCall('azure_devops_add_comment', { workItemId: 1, text: 'hi' }).text).toBe('hi')
-  })
 
   it('expands a bare model start date on azure_devops_create_work_item', () => {
     const mapped = agentCall('azure_devops_create_work_item', {

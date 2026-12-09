@@ -126,7 +126,7 @@ function compareSkills(a: SkillSummaryRow, b: SkillSummaryRow, sortBy: SkillSort
  * This returns the whole set. The public v2 list pages through
  * {@link listSkillSummariesPage} instead.
  */
-export async function listSkills(params: {
+async function listSkills(params: {
   workspaceId: string
   includeBuiltins?: boolean
   /** Case-insensitive substring match on the skill name. */

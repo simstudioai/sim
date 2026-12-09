@@ -446,7 +446,7 @@ const RUNTIME_SPECIAL_TAG_NAMES = [
  * cover all of them rather than hand-picking a subset that silently drifts —
  * the same treatment the sibling `*_TYPES` unions above already get.
  */
-export const SPECIAL_TAG_NAMES = [
+const SPECIAL_TAG_NAMES = [
   'thinking',
   'options',
   'usage_upgrade',
@@ -1241,7 +1241,7 @@ interface IndexOfCacheEntry {
   from: number
 }
 
-export type IndexOfCache = Map<string, IndexOfCacheEntry>
+type IndexOfCache = Map<string, IndexOfCacheEntry>
 
 /**
  * `content.indexOf(needle, from)` memoized per needle.
@@ -1269,7 +1269,7 @@ export type IndexOfCache = Map<string, IndexOfCacheEntry>
  * regress would, without this check, return a stale index and silently mis-parse
  * rather than fail loudly. With it, the worst case is a redundant scan.
  */
-export function memoizedIndexOf(
+function memoizedIndexOf(
   cache: IndexOfCache,
   content: string,
   needle: string,

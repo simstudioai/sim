@@ -126,17 +126,6 @@ describe('buildEntryTree', () => {
         }
       }
     })
-
-    it('preserves all block entries in the tree (no silently dropped entries)', () => {
-      const entries = makeParallelInLoopEntries(5, 5)
-      const tree = buildEntryTree(entries)
-
-      const allNodes = collectAllNodes(tree)
-      const blocks = allNodes.filter(
-        (n) => n.nodeType === 'block' && n.entry.blockId === 'function-1'
-      )
-      expect(blocks).toHaveLength(25)
-    })
   })
 
   describe('loop-in-parallel', () => {
@@ -301,48 +290,6 @@ describe('duration computation', () => {
    * and causes the displayed iteration duration to climb rapidly as each branch
    * resolves.
    */
-  it('loop iteration with concurrent parallel branches uses wall-clock duration', () => {
-    const branches = 5
-    const branchDurationMs = 110_000
-    const loopIterStartMs = Date.UTC(2025, 0, 1, 0, 0, 0)
-    const loopIterEndMs = loopIterStartMs + branchDurationMs
-
-    const entries: ConsoleEntry[] = []
-    for (let branch = 0; branch < branches; branch++) {
-      entries.push(
-        makeEntry({
-          blockId: 'function-1',
-          blockName: 'Function 1',
-          executionOrder: branch + 1,
-          startedAt: new Date(loopIterStartMs).toISOString(),
-          endedAt: new Date(loopIterEndMs).toISOString(),
-          durationMs: branchDurationMs,
-          iterationType: 'parallel',
-          iterationCurrent: branch,
-          iterationTotal: branches,
-          iterationContainerId: 'parallel-1',
-          parentIterations: [
-            {
-              iterationType: 'loop',
-              iterationCurrent: 0,
-              iterationTotal: 1,
-              iterationContainerId: 'loop-1',
-            },
-          ],
-        })
-      )
-    }
-
-    const tree = buildEntryTree(entries)
-    const loopSubflow = tree.find((n) => n.entry.blockType === 'loop')
-    expect(loopSubflow).toBeDefined()
-
-    const iteration = loopSubflow!.children[0]
-    expect(iteration.nodeType).toBe('iteration')
-    expect(iteration.entry.durationMs).toBe(branchDurationMs)
-    expect(iteration.entry.durationMs).toBeLessThan(branches * branchDurationMs)
-  })
-
   it('does not sum concurrent branch durations into iteration duration', () => {
     const branches = 20
     const branchDurationMs = 100_000

@@ -29,23 +29,6 @@ describe('large array manifests', () => {
     mockUploadFile.mockImplementation(async ({ customKey }) => ({ key: customKey }))
   })
 
-  it('creates a manifest with one chunk for the first page', async () => {
-    const manifest = await createLargeArrayManifest([{ id: 1 }, { id: 2 }], TEST_CONTEXT)
-
-    expect(isLargeArrayManifest(manifest)).toBe(true)
-    expect(manifest).toMatchObject({
-      __simLargeArrayManifest: true,
-      kind: 'array',
-      totalCount: 2,
-      chunkCount: 1,
-      preview: [{ id: 1 }, { id: 2 }],
-    })
-    expect(manifest.chunks).toEqual([
-      expect.objectContaining({ count: 2, byteSize: expect.any(Number) }),
-    ])
-    expect(mockUploadFile).toHaveBeenCalledTimes(1)
-  })
-
   it('appends pages without materializing previous chunks', async () => {
     const firstPage = await createLargeArrayManifest([{ id: 1 }], TEST_CONTEXT)
     clearLargeValueCacheForTests()

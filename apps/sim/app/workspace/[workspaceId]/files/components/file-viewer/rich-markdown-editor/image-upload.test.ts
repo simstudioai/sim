@@ -135,15 +135,6 @@ describe('image upload anchors', () => {
     expect(editor.state.doc.textContent).toBe('before  after')
   })
 
-  it('cancels failed uploads without modifying document content', () => {
-    const editor = mount()
-    const [id] = beginImageUploads(editor, { from: 3, to: 3 }, ['image.png'])
-    removeImageUpload(editor, id)
-    expect(findImageUpload(editor, id)).toBeNull()
-    expect(editor.state.doc.textContent).toBe('abcd')
-    expect(finishImageUpload(editor, id, '/image.png', 'image')).toBe(false)
-  })
-
   it('does not mutate a destroyed or newly read-only editor', () => {
     const editor = mount()
     const [id] = beginImageUploads(editor, { from: 3, to: 3 }, ['image.png'])

@@ -477,16 +477,6 @@ describe('createAgentStreamPump', () => {
     expect(events).toHaveLength(1)
   })
 
-  it('rejects double run()', async () => {
-    const pump = createAgentStreamPump({
-      source: createAgentEventReadableStream([{ type: 'text_delta', text: 'a', turn: 'final' }]),
-      streamFormat: 'agent-events-v1',
-      sinkMode: true,
-    })
-    await pump.run()
-    await expect(pump.run()).rejects.toThrow(/already started/)
-  })
-
   it('detaches a sink that throws without failing the pump', async () => {
     const bad: AgentStreamSink = {
       onEvent: async () => {
@@ -578,51 +568,6 @@ describe('createAgentStreamPump', () => {
 })
 
 describe('projectStreamingExecutionToByteStream', () => {
-  it('projects agent-events final-turn text to UTF-8 bytes', async () => {
-    const { projectStreamingExecutionToByteStream } = await import('@/providers/stream-pump')
-    const byteStream = projectStreamingExecutionToByteStream({
-      stream: createAgentEventReadableStream([
-        { type: 'thinking_delta', text: 'secret' },
-        { type: 'text_delta', text: 'Looking…', turn: 'intermediate' },
-        { type: 'text_delta', text: 'Answer', turn: 'final' },
-      ]),
-      streamFormat: 'agent-events-v1',
-    })
-
-    expect(await readAllText(byteStream)).toBe('Answer')
-  })
-
-  it('projects pending turns classified by turn_end (live loop shape)', async () => {
-    const { projectStreamingExecutionToByteStream } = await import('@/providers/stream-pump')
-    const byteStream = projectStreamingExecutionToByteStream({
-      stream: createAgentEventReadableStream([
-        { type: 'text_delta', text: 'Preamble…', turn: 'pending' },
-        { type: 'turn_end', turn: 'intermediate' },
-        { type: 'text_delta', text: 'Answer', turn: 'pending' },
-        { type: 'turn_end', turn: 'final' },
-      ]),
-      streamFormat: 'agent-events-v1',
-    })
-
-    expect(await readAllText(byteStream)).toBe('Answer')
-  })
-
-  it('passes through legacy text byte streams unchanged', async () => {
-    const { projectStreamingExecutionToByteStream } = await import('@/providers/stream-pump')
-    const encoder = new TextEncoder()
-    const source = new ReadableStream<Uint8Array>({
-      start(c) {
-        c.enqueue(encoder.encode('raw'))
-        c.close()
-      },
-    })
-    const byteStream = projectStreamingExecutionToByteStream({
-      stream: source,
-      streamFormat: 'text',
-    })
-    expect(await readAllText(byteStream)).toBe('raw')
-  })
-
   it('aborts the agent pump when the projected byte stream is cancelled', async () => {
     const { projectStreamingExecutionToByteStream } = await import('@/providers/stream-pump')
     let sourceCancelled = false

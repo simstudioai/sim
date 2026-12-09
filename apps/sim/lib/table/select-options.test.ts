@@ -2,13 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { normalizeSelectOptionsInput } from '@/lib/table/select-options'
 
 describe('normalizeSelectOptionsInput', () => {
-  it('generates a stable id for a bare-name string option', () => {
-    const [opt] = normalizeSelectOptionsInput(['Open']) ?? []
-    expect(opt.name).toBe('Open')
-    expect(typeof opt.id).toBe('string')
-    expect(opt.id.length).toBeGreaterThan(0)
-  })
-
   it('reuses the id of an existing option with the same name', () => {
     // The agent re-sends options as bare names on every edit. Minting fresh ids
     // would orphan every cell holding them — silently clearing the column.

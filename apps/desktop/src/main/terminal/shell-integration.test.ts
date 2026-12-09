@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   buildShellLaunch,
-  detectShell,
   localeEnv,
   ShellIntegrationParser,
   type ShellMarker,
@@ -114,18 +113,6 @@ describe('ShellIntegrationParser', () => {
     const { text } = parser.parse(runaway)
 
     expect(text).toBe(runaway)
-  })
-})
-
-describe('detectShell', () => {
-  it('recognises the shells we can instrument', () => {
-    expect(detectShell('/bin/zsh')).toBe('zsh')
-    expect(detectShell('/usr/local/bin/bash')).toBe('bash')
-  })
-
-  it('returns null for shells without hooks, leaving the terminal uninstrumented', () => {
-    expect(detectShell('/usr/bin/fish')).toBeNull()
-    expect(detectShell('/bin/sh')).toBeNull()
   })
 })
 

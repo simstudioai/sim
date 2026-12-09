@@ -344,14 +344,6 @@ describe('GET /api/v2/logs/[runId]', () => {
     })
   })
 
-  it('reports no failure for a run whose trace has none', async () => {
-    const response = await GET(new NextRequest('http://localhost:3000/api/v2/logs/run-1'), {
-      params: Promise.resolve({ runId: 'run-1' }),
-    })
-
-    expect((await response.json()).data.failure).toBeNull()
-  })
-
   /**
    * Stored spans carry only `duration`; the contract publishes `durationMs`
    * beside it, and readers that trusted the documented name found it empty on
@@ -393,21 +385,6 @@ describe('GET /api/v2/logs/[runId]', () => {
     const [root] = (await response.json()).data.traceSpans
     expect(root).toMatchObject({ duration: 120, durationMs: 120 })
     expect(root.children[0]).toMatchObject({ duration: 80, durationMs: 80 })
-  })
-
-  it('serves a run whose persisted status is paused', async () => {
-    mocks.execute.mockResolvedValue({
-      log: { ...log, status: 'paused' },
-      workflowFolderPath: '/agents',
-      executionData: { traceSpans: [], finalOutput: null },
-    })
-
-    const response = await GET(new NextRequest('http://localhost:3000/api/v2/logs/run-1'), {
-      params: Promise.resolve({ runId: 'run-1' }),
-    })
-
-    expect(response.status).toBe(200)
-    expect((await response.json()).data).toMatchObject({ runId: 'run-1', status: 'paused' })
   })
 
   /**

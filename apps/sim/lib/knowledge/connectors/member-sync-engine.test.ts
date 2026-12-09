@@ -17,10 +17,7 @@ import {
   buildMemberSyncFailureUpdate,
   buildMemberSyncTransientRetryUpdate,
   deriveMemberActive,
-  type MemberSyncResult,
   memberFailureBackoffMs,
-  memberNextAttemptAt,
-  memberRunMadeProgress,
   nextMemberSyncTime,
   resolveMemberSyncFailureUpdate,
   shouldListFully,
@@ -32,11 +29,7 @@ import {
   MEMBER_FULL_RECRAWL_MINUTES,
 } from '@/lib/knowledge/connectors/sync-limits'
 import { runChangeFeedPass } from '@/lib/knowledge/connectors/sync-primitives'
-import type { ExternalChangeList, ExternalDocument } from '@/connectors/types'
-
-function _doc(externalId: string, content = 'x'): ExternalDocument {
-  return { externalId, title: externalId, content, mimeType: 'text/plain', metadata: {} }
-}
+import type { ExternalChangeList } from '@/connectors/types'
 
 describe('member sync engine decisions', () => {
   describe('deriveMemberActive', () => {
@@ -162,14 +155,6 @@ describe('member sync engine decisions', () => {
     })
   })
 
-  describe('memberNextAttemptAt', () => {
-    const now = new Date('2026-09-01T12:00:00Z')
-
-    it('is exactly one interval on, with no jitter, so the connector run finds the member due', () => {
-      expect(memberNextAttemptAt(now, 60)).toEqual(new Date('2026-09-01T13:00:00Z'))
-    })
-  })
-
   describe('memberFailureBackoffMs', () => {
     it('doubles on the connector interval and caps at a day', () => {
       expect(memberFailureBackoffMs(1, 60)).toBe(60 * 60 * 1000)
@@ -201,8 +186,6 @@ describe('member sync engine decisions', () => {
 
   describe('buildMemberSyncTransientRetryUpdate', () => {
     const now = new Date('2026-09-01T12:00:00Z')
-    const _minutesAfter = (mins: number) => now.getTime() + mins * 60 * 1000
-
     it('keeps the error visible without advancing the breaker', () => {
       const update = buildMemberSyncTransientRetryUpdate(
         now,
@@ -217,19 +200,6 @@ describe('member sync engine decisions', () => {
         memberSyncLockToken: null,
         memberSyncLockLeaseAt: null,
       })
-    })
-  })
-
-  describe('memberRunMadeProgress', () => {
-    const idle = {
-      membersCompleted: 0,
-      docsAdded: 0,
-      docsUpdated: 0,
-      docsDeleted: 0,
-    } as MemberSyncResult
-
-    it('reports no progress for a run that wrote nothing', () => {
-      expect(memberRunMadeProgress(idle)).toBe(false)
     })
   })
 
@@ -252,13 +222,6 @@ describe('member sync engine decisions', () => {
       docsAdded: 0,
       docsUpdated: 0,
     })
-    const _deadlock = () =>
-      new DrizzleQueryError(
-        'update private SQL',
-        ['private'],
-        Object.assign(new Error('deadlock detected'), { code: '40P01' })
-      )
-
     it('does not disable a connector one failure from the breaker over a database timeout', async () => {
       queueTableRows(schemaMock.knowledgeConnectorMemberSyncLog, [run('failed'), run('completed')])
       const timeout = new DrizzleQueryError(

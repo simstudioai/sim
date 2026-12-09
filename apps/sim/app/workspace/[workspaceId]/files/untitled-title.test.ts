@@ -3,7 +3,6 @@ import {
   deriveMarkdownFileName,
   isUntitledName,
   renameToUniqueMarkdownName,
-  uniqueMarkdownName,
 } from './untitled-title'
 
 describe('isUntitledName', () => {
@@ -31,15 +30,6 @@ describe('deriveMarkdownFileName', () => {
     // 99 non-space chars + space at index 99 → truncate(100) leaves a trailing space to re-trim away.
     const result = deriveMarkdownFileName(`${'a'.repeat(99)} bcd`)
     expect(result).toBe(`${'a'.repeat(99)}.md`)
-  })
-})
-
-describe('uniqueMarkdownName', () => {
-  it('appends an incrementing suffix before the extension when taken', () => {
-    expect(uniqueMarkdownName('notes.md', new Set(['notes.md']))).toBe('notes (1).md')
-    expect(uniqueMarkdownName('notes.md', new Set(['notes.md', 'notes (1).md']))).toBe(
-      'notes (2).md'
-    )
   })
 })
 

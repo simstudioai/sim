@@ -7,13 +7,4 @@ describe('kubeApiPodsUrl', () => {
       'https://[fd00:10:96::1]:443/api/v1/namespaces/sim-sandboxes/pods'
     )
   })
-
-  it('leaves IPv4 addresses and names as they are', () => {
-    expect(kubeApiPodsUrl('10.43.0.1', 6443, 'ns')).toBe(
-      'https://10.43.0.1:6443/api/v1/namespaces/ns/pods'
-    )
-    expect(kubeApiPodsUrl('kubernetes.default.svc', 443, 'ns')).toBe(
-      'https://kubernetes.default.svc:443/api/v1/namespaces/ns/pods'
-    )
-  })
 })

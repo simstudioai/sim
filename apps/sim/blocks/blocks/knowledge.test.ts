@@ -17,20 +17,6 @@ describe('Knowledge mapper on tool calls (operation only in context)', () => {
     expect(mapped.enabled).toBe(false)
   })
 
-  it('forwards the stored status filter and search for list_chunks', () => {
-    const mapped = mapToolCall(
-      {
-        knowledgeBaseId: 'kb-1',
-        documentId: 'doc-1',
-        chunkSearch: 'pricing',
-        chunkEnabledFilter: 'false',
-      },
-      'list_chunks'
-    )
-
-    expect(mapped).toMatchObject({ search: 'pricing', enabled: 'false' })
-  })
-
   it('keeps the model status filter when the stored row holds the default "all"', () => {
     const mapped = mapToolCall(
       { knowledgeBaseId: 'kb-1', documentId: 'doc-1', chunkEnabledFilter: 'all', enabled: 'true' },

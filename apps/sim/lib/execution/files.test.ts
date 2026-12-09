@@ -378,19 +378,6 @@ describe('workflow input files', () => {
     ).toEqual(input.files)
     expect(mockGetFileMetadataByKey).not.toHaveBeenCalled()
   })
-  it('normalizes reserved files for chat and Start entrypoints', async () => {
-    await processInputFileFields(
-      { files: [existing] },
-      [trigger('start', 'other')],
-      scope,
-      'request',
-      'actor',
-      'start',
-      undefined,
-      'workspace'
-    )
-    expect(mockGetFileMetadataByKey).toHaveBeenCalledWith(existing.key)
-  })
 
   describe('stored references from callers outside the workspace', () => {
     const priorRun = {

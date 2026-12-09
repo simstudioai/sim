@@ -4392,7 +4392,7 @@ function unknownOperationType(input: unknown): string {
   return `operation_type must be one of: ${kinds.join(', ')}.${named}`
 }
 
-export const v2ApplyWorkflowOperationsBodySchema = z
+const v2ApplyWorkflowOperationsBodySchema = z
   .object({
     operations: z
       .array(v2WorkflowOperationSchema)

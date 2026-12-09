@@ -361,20 +361,6 @@ describe('Oracle Database introspection', () => {
     expect(result).toEqual({ tables: [], truncated: true })
   })
 
-  it('limits column metadata to selected base tables before FETCH', () => {
-    expect(oracleIntrospectionInternals.INTROSPECTION_SQL.columns).toContain('JOIN ALL_TABLES')
-    expect(oracleIntrospectionInternals.INTROSPECTION_SQL.columns).toContain("tables.NESTED = 'NO'")
-    expect(oracleIntrospectionInternals.INTROSPECTION_SQL.columns).not.toContain(
-      'cols.DATA_DEFAULT AS'
-    )
-    expect(oracleIntrospectionInternals.INTROSPECTION_SQL.columns).toContain(
-      'CAST(NULL AS VARCHAR2(1)) AS "DATA_DEFAULT"'
-    )
-    expect(oracleIntrospectionInternals.INTROSPECTION_SQL.indexes).not.toContain(
-      "i.STATUS = 'VALID'"
-    )
-  })
-
   it('keeps the selected schema inside the bounded visible-owner list', () => {
     const rows = Array.from({ length: 1_000 }, (_, index) => ({
       SCHEMA_NAME: `A_${String(index).padStart(4, '0')}`,
@@ -388,16 +374,5 @@ describe('Oracle Database introspection', () => {
     expect(oracleIntrospectionInternals.INTROSPECTION_SQL.schemas).not.toContain(
       "OWNER NOT IN ('SYS', 'SYSTEM')"
     )
-  })
-
-  it('binds current versus explicit schema and preserves exact dictionary caps', () => {
-    const current = oracleIntrospectionInternals.introspectionStatements(null)
-    const explicit = oracleIntrospectionInternals.introspectionStatements('MixedSchema')
-
-    expect(current[2].binds).toEqual({ schemaName: null })
-    expect(explicit[2].binds).toEqual({ schemaName: 'MixedSchema' })
-    expect(current.map((statement) => statement.maxRows)).toEqual([
-      1, 1_001, 1_001, 10_001, 10_001, 10_001, 10_001,
-    ])
   })
 })

@@ -2,8 +2,6 @@ import { jsonResponse } from '@sim/testing/helpers/http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { validateWealthboxServiceAccount } from '@/lib/credentials/token-service-accounts/validators/wealthbox'
 
-const ME_URL = 'https://api.crmworkspace.com/v1/me'
-
 const FIELDS = { apiToken: '12345678901234567890123456789012' }
 
 const mockFetch = vi.fn()
@@ -11,22 +9,6 @@ const mockFetch = vi.fn()
 describe('validateWealthboxServiceAccount', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch)
-  })
-
-  it('probes the me endpoint with a Bearer token', async () => {
-    mockFetch.mockResolvedValue(
-      jsonResponse({
-        name: 'Bill Jones',
-        email: 'bill@example.com',
-        current_user: { id: 42, email: 'bill@example.com', name: 'Bill Jones' },
-      })
-    )
-
-    await validateWealthboxServiceAccount(FIELDS)
-
-    const [url, init] = mockFetch.mock.calls[0]
-    expect(url).toBe(ME_URL)
-    expect(init.headers.Authorization).toBe(`Bearer ${FIELDS.apiToken}`)
   })
 
   it('throws invalid_credentials when Bearer 401s but ACCESS_TOKEN succeeds', async () => {

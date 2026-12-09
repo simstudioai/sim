@@ -15,7 +15,6 @@ import { inArray } from 'drizzle-orm'
 import {
   applyMemberDocumentLifecycle,
   pagesByProjectionRows,
-  rematerializeDocumentAcls,
   renewMemberObservationsInScopes,
   rewriteConnectorAcls,
   staleMemberWindowMs,
@@ -24,7 +23,7 @@ import {
 } from '@/lib/knowledge/connectors/member-observations'
 import { windowScan } from '@/lib/knowledge/connectors/reconciliation-window.test-helpers'
 import { MEMBER_OBSERVATION_STALE_AFTER_HOURS } from '@/lib/knowledge/connectors/sync-limits'
-import { type LeaseTransaction, SyncLockLostException } from '@/lib/knowledge/connectors/sync-lock'
+import { SyncLockLostException } from '@/lib/knowledge/connectors/sync-lock'
 import {
   ConnectorSyncDeletionGuardError,
   hardDeleteDocuments,
@@ -191,26 +190,6 @@ describe('pagesByProjectionRows', () => {
   })
 })
 
-describe('rematerializeDocumentAcls', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-  const page = vi.fn()
-  const transaction: LeaseTransaction = (write) => {
-    page()
-    return write(db)
-  }
-
-  it('opens no transaction for documents whose ACL already matches their observers', async () => {
-    queueTableRows(schemaMock.document, [])
-
-    await expect(rematerializeDocumentAcls('c-1', ['d-1', 'd-2'], transaction)).resolves.toBe(0)
-
-    expect(page).not.toHaveBeenCalled()
-    expect(dbChainMockFns.update).not.toHaveBeenCalled()
-  })
-})
-
 describe('writeProjectionPages', () => {
   beforeEach(() => {
     resetDbChainMock()
@@ -312,30 +291,6 @@ describe('applyMemberDocumentLifecycle', () => {
     resetDbChainMock()
     vi.mocked(hardDeleteDocuments).mockReset()
   })
-
-  const _lifecycleInput = (
-    overrides: Partial<Parameters<typeof applyMemberDocumentLifecycle>[0]> = {}
-  ): Parameters<typeof applyMemberDocumentLifecycle>[0] => ({
-    connectorId: 'c-1',
-    knowledgeBaseId: 'kb-1',
-    runId: 'run-1',
-    deadlineAt: Date.now() + 60_000,
-    allowRemoval: true,
-    unobservedDocumentIds: [],
-    lease: { beatIfDue: async () => {} },
-    withLease: (fn) => fn(db),
-    ...overrides,
-  })
-  const _pageRow = (id: string) => ({ id, externalId: `ext-${id}` })
-  /** The WHERE of every statement that targets documents by id, in call order. */
-  const _documentUpdateConditions = () =>
-    dbChainMockFns.where.mock.calls
-      .map(([condition]) => condition)
-      .filter((condition) => updatedIds(condition) !== undefined)
-  const updatedIds = (condition: unknown) =>
-    flattenMockConditions(condition).find(
-      (node) => node.type === 'inArray' && node.column === schemaMock.document.id
-    )?.values
 
   it('reports a reclaimed lease during a purge batch as the run being superseded', async () => {
     dbChainMockFns.returning.mockResolvedValueOnce([])

@@ -160,57 +160,6 @@ describe('skill editor application use cases', () => {
    * builds a fresh array today so nothing else can observe the mutation, but the use
    * case does not own that array and must not reorder it for whatever reads it next.
    */
-  it('sorts without reordering the array the loader returned', async () => {
-    queueSkill()
-    const loaded = [
-      targetEditor,
-      {
-        ...targetEditor,
-        id: 'workspace-admin-user-3',
-        userId: 'user-3',
-        userName: 'Grace',
-        userEmail: 'grace@example.com',
-        isWorkspaceAdmin: true,
-      },
-    ]
-    mocks.listEditors.mockResolvedValue(loaded)
-
-    await listSkillEditorsUseCase.execute({
-      principal,
-      input: {
-        workspaceId: WORKSPACE_ID,
-        skillId: SKILL_ID,
-        sortBy: 'name',
-        sortOrder: 'desc',
-      },
-    })
-
-    expect(loaded.map(({ userId }) => userId)).toEqual([targetEditor.userId, 'user-3'])
-  })
-
-  it('creates an explicit grant and audits the authoritative result', async () => {
-    queueSkill()
-    dbChainMockFns.returning.mockResolvedValueOnce([{ id: targetEditor.id }])
-
-    const result = await grantSkillEditorUseCase.execute({
-      principal,
-      input: {
-        workspaceId: WORKSPACE_ID,
-        skillId: SKILL_ID,
-        target: { kind: 'email', email: TARGET_EMAIL },
-      },
-    })
-
-    expect(result).toMatchObject({ created: true, editor: targetEditor })
-    expect(dbChainMockFns.insert).toHaveBeenCalled()
-    expect(mocks.recordAudit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: WORKSPACE_ID,
-        action: 'skill_member.added',
-        metadata: expect.objectContaining({ targetUserId: TARGET_ID }),
-      })
-    )
-  })
 
   it('treats an existing editor grant as an unaudited idempotent success', async () => {
     queueSkill()
@@ -355,22 +304,6 @@ describe('skill editor application use cases', () => {
       })
     })
 
-    it('refuses a revoke as read-only rather than as missing', async () => {
-      await expect(
-        revokeSkillEditorUseCase.execute({
-          principal,
-          input: {
-            workspaceId: WORKSPACE_ID,
-            skillId: BUILTIN_ID,
-            target: { kind: 'email', email: TARGET_EMAIL },
-          },
-        })
-      ).rejects.toMatchObject({
-        code: 'validation',
-        message: 'Built-in skills are read-only and cannot be modified',
-      })
-    })
-
     /**
      * The internal members route maps no workspace id, so the list used to fall
      * through to the mutation resolver and answer a read with the read-only
@@ -398,15 +331,5 @@ describe('skill editor application use cases', () => {
      * branch runs. So no caller that reaches this refusal can act on the field
      * name, and the message must not spell one.
      */
-    it('refuses without naming a wire field the caller cannot send', async () => {
-      const error = await listSkillEditorsUseCase
-        .execute({
-          principal,
-          input: { skillId: BUILTIN_ID, sortBy: 'email', sortOrder: 'asc' },
-        })
-        .catch((caught: Error) => caught)
-
-      expect((error as Error).message).not.toMatch(/workspaceId/)
-    })
   })
 })

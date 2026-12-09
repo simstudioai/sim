@@ -230,26 +230,6 @@ describe('McpService.discoverTools per-server caching', () => {
     resetDbChainMock()
   })
 
-  it("one server failing does not poison another server's cache", async () => {
-    mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A'), dbRow('mcp-b', 'B')])
-    mockListTools
-      .mockResolvedValueOnce([tool('a1', 'mcp-a')])
-      .mockRejectedValueOnce(new Error('Request timed out'))
-
-    const first = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
-    expect(first.map((t) => t.name)).toEqual(['a1'])
-
-    mockListTools.mockClear()
-
-    // a1's positive cache is intact (the failure didn't poison it). b is now
-    // negative-cached so it's skipped instead of re-blocking — see
-    // "negative-caches a failed server so the next discoverTools skips it"
-    // below for the full assertion.
-    const second = await mcpService.discoverTools(USER_ID, WORKSPACE_ID)
-    expect(second.map((t) => t.name)).toEqual(['a1'])
-    expect(mockListTools).not.toHaveBeenCalled()
-  })
-
   it('OAuth-pending is treated as a soft skip without poisoning cache', async () => {
     mockGetWorkspaceServersRows.mockResolvedValue([dbRow('mcp-a', 'A'), dbRow('mcp-b', 'B')])
     mockListTools

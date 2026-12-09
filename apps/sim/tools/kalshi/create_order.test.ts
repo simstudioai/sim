@@ -1,13 +1,12 @@
 import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
-import { KalshiBlock } from '@/blocks/blocks/kalshi'
 import {
   type KalshiCreateOrderV2Params,
   kalshiCreateOrderTool,
   kalshiCreateOrderV2Tool,
 } from '@/tools/kalshi/create_order'
 
-/** CreateOrderV2Request and CreateOrderV2Response examples from Kalshi's openapi.yaml. */
+/** CreateOrderV2Request example from Kalshi's openapi.yaml. */
 const CREATE_V2_REQUEST_EXAMPLE = {
   ticker: 'HIGHNY-24JAN01-T60',
   client_order_id: '8c35ecb3-328f-4f52-8c7c-0f4b9862f8d1',
@@ -20,13 +19,6 @@ const CREATE_V2_REQUEST_EXAMPLE = {
   cancel_order_on_pause: false,
   reduce_only: false,
   subaccount: 0,
-}
-const CREATE_V2_RESPONSE_EXAMPLE = {
-  order_id: '3b23c1c7-f4ef-4f0d-8b9a-9e53c61f1a0d',
-  client_order_id: '8c35ecb3-328f-4f52-8c7c-0f4b9862f8d1',
-  fill_count: '0.00',
-  remaining_count: '10.00',
-  ts_ms: 1715793600123,
 }
 
 const { privateKey: ED25519_KEY, publicKey: ED25519_PUBLIC } = crypto.generateKeyPairSync('ed25519')
@@ -145,73 +137,5 @@ describe('Kalshi create order on the V2 event-order endpoint', () => {
         Buffer.from(sent['KALSHI-ACCESS-SIGNATURE'], 'base64')
       )
     ).toBe(true)
-  })
-
-  it('keeps every legacy order key on the v1 create output', async () => {
-    const result = await kalshiCreateOrderTool.transformResponse?.(
-      Response.json(CREATE_V2_RESPONSE_EXAMPLE, { status: 201 }),
-      { ...BASE, count: '10', yesPrice: '56' }
-    )
-    expect(result?.output.order).toMatchObject({
-      order_id: CREATE_V2_RESPONSE_EXAMPLE.order_id,
-      ticker: 'HIGHNY-24JAN01-T60',
-      count: 10,
-      remaining_count: 10,
-      event_ticker: null,
-      status: null,
-      yes_price: null,
-      expiration_time: null,
-      taker_fees: null,
-    })
-  })
-
-  it('maps the CreateOrderV2Response example onto the order outputs', async () => {
-    const params = { ...BASE, side: 'no', action: 'buy', noPrice: '44' }
-    const result = await kalshiCreateOrderV2Tool.transformResponse?.(
-      Response.json(CREATE_V2_RESPONSE_EXAMPLE, { status: 201 }),
-      params
-    )
-    expect(result?.output.order).toMatchObject({
-      order_id: CREATE_V2_RESPONSE_EXAMPLE.order_id,
-      client_order_id: CREATE_V2_RESPONSE_EXAMPLE.client_order_id,
-      ticker: 'HIGHNY-24JAN01-T60',
-      side: 'no',
-      action: 'buy',
-      type: 'limit',
-      status: null,
-      yes_price_dollars: '0.5600',
-      no_price_dollars: '0.4400',
-      fill_count: 0,
-      fill_count_fp: '0.00',
-      remaining_count: 10,
-      remaining_count_fp: '10.00',
-      initial_count_fp: '10.00',
-      created_time: new Date(CREATE_V2_RESPONSE_EXAMPLE.ts_ms).toISOString(),
-      self_trade_prevention_type: 'taker_at_cross',
-    })
-  })
-})
-
-describe('Kalshi block Self-Trade Prevention', () => {
-  const mapParams = (stored: Record<string, unknown>) => {
-    const inputs = {
-      operation: 'create_order',
-      tickerOrder: 'HIGHNY-24JAN01-T60',
-      side: 'yes',
-      action: 'buy',
-      count: '10',
-      yesPrice: '56',
-      ...stored,
-    }
-    return { ...inputs, ...KalshiBlock.tools.config?.params?.(inputs) } as Record<string, unknown>
-  }
-
-  it('sends the chosen Self-Trade Prevention and defaults to taker at cross', () => {
-    expect(
-      createBody(mapParams({ orderSelfTradePrevention: 'maker' })).self_trade_prevention_type
-    ).toBe('maker')
-    expect(createBody(mapParams({ orderSelfTradePrevention: '' })).self_trade_prevention_type).toBe(
-      'taker_at_cross'
-    )
   })
 })

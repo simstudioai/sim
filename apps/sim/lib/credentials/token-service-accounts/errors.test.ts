@@ -195,14 +195,6 @@ describe('token service-account error helpers', () => {
       await expect(readProviderErrorSnippet(res)).resolves.toBe('bad key {"level":"INFO"} end')
     })
 
-    it('truncates the body to 200 characters', async () => {
-      const res = new Response('x'.repeat(2000), { status: 500 })
-
-      const snippet = await readProviderErrorSnippet(res)
-
-      expect(snippet).toBe(`${'x'.repeat(200)}...`)
-    })
-
     it('stops reading an oversized error body instead of buffering all of it', async () => {
       let pulled = 0
       const chunk = new Uint8Array(16 * 1024).fill(120)

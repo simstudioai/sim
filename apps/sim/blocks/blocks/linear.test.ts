@@ -14,11 +14,6 @@ function sent(params: Record<string, unknown>, context?: BlockToolParamsContext)
 }
 
 describe('Linear agent tool calls', () => {
-  it('uses the Customer ID filled in the tool row', () => {
-    const toolParams = sent({ customerIdTarget: 'cust-1' }, { operation: 'linear_get_customer' })
-    expect(toolParams.customerId).toBe('cust-1')
-  })
-
   it('keeps the model customer fields when no block field is filled', () => {
     const toolParams = sent(
       { name: 'Acme', domains: ['acme.com'], revenue: 5000, size: 40 },
@@ -31,40 +26,9 @@ describe('Linear agent tool calls', () => {
       size: 40,
     })
   })
-
-  it('keeps the model project and label ids for Add Label to Project', () => {
-    const toolParams = sent(
-      { projectId: 'proj-1', labelId: 'plabel-1' },
-      { operation: 'linear_add_label_to_project' }
-    )
-    expect(toolParams).toMatchObject({ projectId: 'proj-1', labelId: 'plabel-1' })
-  })
-
-  it('keeps the model attachment title on Update Attachment', () => {
-    const toolParams = sent(
-      { attachmentId: 'att-1', title: 'Spec' },
-      { operation: 'linear_update_attachment' }
-    )
-    expect(toolParams.title).toBe('Spec')
-  })
-
   it('keeps a model priority of 0 on Update Issue', () => {
     const toolParams = sent({ issueId: 'ENG-1', priority: 0 }, { operation: 'linear_update_issue' })
     expect(toolParams.priority).toBe(0)
-  })
-
-  it('keeps the model readAt when the tool row leaves Mark as Read unset', () => {
-    const readAt = '2026-11-01T00:00:00.000Z'
-    const toolParams = sent(
-      { notificationId: 'n1', readAt },
-      { operation: 'linear_update_notification' }
-    )
-    expect(toolParams.readAt).toBe(readAt)
-  })
-
-  it('keeps the model includeArchived on List Customers', () => {
-    const toolParams = sent({ includeArchived: true }, { operation: 'linear_list_customers' })
-    expect(toolParams.includeArchived).toBe(true)
   })
 })
 

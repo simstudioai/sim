@@ -2,8 +2,6 @@ import { jsonResponse } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { asanaConnector, decideTaskCap } from '@/connectors/asana/asana'
 
-const _baseTask = { gid: 't1', name: 'Task', completed: false }
-
 describe('decideTaskCap', () => {
   it.concurrent('reports truncation when the page is sliced to the cap', () => {
     expect(decideTaskCap(10, 4, 20, false)).toEqual({
@@ -37,17 +35,6 @@ describe('decideTaskCap', () => {
     })
   })
 })
-
-function _errorResponse(status: number): Response {
-  return {
-    ok: false,
-    status,
-    statusText: 'Error',
-    headers: new Headers(),
-    json: async () => ({}),
-    text: async () => 'boom',
-  } as unknown as Response
-}
 
 const mockFetch = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>()
 

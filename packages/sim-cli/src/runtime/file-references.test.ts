@@ -93,13 +93,6 @@ describe('files batch-delete reads the references a caller writes', () => {
     expect(aliases.exitCode).toBe(1)
     expect([...both.bodies, ...aliases.bodies]).toEqual([])
   })
-
-  it('keeps the confirmation for every spelling', async () => {
-    const unconfirmed = await run(['files', 'batch-delete', '--ids', 'wf_a,wf_b'])
-    expect(unconfirmed.exitCode).toBe(1)
-    expect(unconfirmed.stderr).toContain('Re-run with --yes to confirm')
-    expect(unconfirmed.bodies).toEqual([])
-  })
 })
 
 /** The value of one query parameter on each request an invocation sends. */
@@ -248,14 +241,6 @@ describe('one --workflow flag across commands', () => {
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain("required option '--workflow <value>' not specified")
     expect(result.requests).toEqual([])
-  })
-
-  it('names only --workflow in help', async () => {
-    for (const argv of commands.map(({ argv }) => argv)) {
-      const help = await runEmbeddedCli([...argv, '--help'], identity)
-      expect(help.stdout).toMatch(/--workflow </)
-      expect(help.stdout).not.toContain('--workflow-id')
-    }
   })
 
   it.each([

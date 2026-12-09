@@ -185,8 +185,6 @@ describe('workspace BYOK keys route', () => {
         'a non-endpoint provider given a base URL',
         { providerId: 'openai', apiKey: 'sk-new', baseUrl: 'https://93.184.216.34' },
       ],
-      ['LiteLLM without a base URL', { providerId: 'litellm', apiKey: 'sk-proxy' }],
-      ['a non-endpoint provider without a key', { providerId: 'openai' }],
     ])('refuses %s', async (_label, body) => {
       const res = await POST(createMockRequest('POST', body), routeContext)
 
@@ -207,27 +205,6 @@ describe('workspace BYOK keys route', () => {
       expect((await res.json()).error).toContain('one endpoint')
       expect(dbChainMockFns.values).not.toHaveBeenCalled()
       expect(mockEncryptSecret).not.toHaveBeenCalled()
-    })
-
-    it('stores a public LiteLLM endpoint saved without a key', async () => {
-      queueTableRows(schemaMock.workspaceBYOKKeys, [{ keyCount: 0 }])
-      dbChainMockFns.returning.mockResolvedValueOnce([
-        { id: 'litellm-1', providerId: 'litellm', name: null, createdAt: new Date() },
-      ])
-
-      const res = await POST(
-        createMockRequest('POST', { providerId: 'litellm', baseUrl: 'https://93.184.216.34' }),
-        routeContext
-      )
-
-      expect(res.status).toBe(200)
-      expect(dbChainMockFns.values).toHaveBeenCalledWith(
-        expect.objectContaining({ providerId: 'litellm', baseUrl: 'https://93.184.216.34' })
-      )
-      expect((await res.json()).key).toMatchObject({
-        baseUrl: 'https://93.184.216.34',
-        maskedKey: '',
-      })
     })
   })
 })

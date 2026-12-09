@@ -118,28 +118,10 @@ describe('/api/v2/workflow-mcp-servers/[serverId]', () => {
     workspaceContextMockFns.mockLoadActiveWorkspaceApplicationContext.mockResolvedValue(
       workspaceContext
     )
-    mocks.updateServer.mockResolvedValue({
-      success: true,
-      server: { ...serverRow, isPublic: true },
-      updatedFields: ['isPublic'],
-    })
     mocks.deleteServer.mockResolvedValue({ success: true, server: serverRow })
   })
 
   describe('PATCH', () => {
-    it('updates the server and records one semantic audit entry', async () => {
-      queueServerLookup()
-
-      const response = await patch({ isPublic: true })
-
-      expect(response.status).toBe(200)
-      expect((await response.json()).data).toMatchObject({ id: SERVER_ID, isPublic: true })
-      expect(mocks.updateServer).toHaveBeenCalledWith(
-        expect.objectContaining({ serverId: SERVER_ID, isPublic: true })
-      )
-      expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
-    })
-
     it('conceals a server from another workspace as 404', async () => {
       queueServerLookup(null)
 

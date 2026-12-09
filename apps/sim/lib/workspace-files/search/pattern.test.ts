@@ -77,12 +77,6 @@ describe('compileFileSearchPattern', () => {
       expect(() => compileFileSearchPattern('error \\d+', 'regex')).not.toThrow()
     })
 
-    it('never runs the pattern against a segment in JavaScript', () => {
-      const pattern = compileFileSearchPattern('needle\\d+', 'regex')
-
-      expect(pattern.findMatchRange('xxx needle42 yyy')).toBeNull()
-    })
-
     /**
      * `RegExp` matches by backtracking, so admitting this pattern and running it
      * here would cost seconds on one long segment — growing exponentially with

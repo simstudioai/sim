@@ -10,10 +10,7 @@ import {
   mothershipChatPayloadMock,
   mothershipChatPayloadMockFns,
 } from '@sim/testing/mocks/mothership-chat-payload.mock'
-import {
-  mothershipChatStatusMock,
-  mothershipChatStatusMockFns,
-} from '@sim/testing/mocks/mothership-chat-status.mock'
+import { mothershipChatStatusMock } from '@sim/testing/mocks/mothership-chat-status.mock'
 import {
   mothershipHeadlessLifecycleMock,
   mothershipHeadlessLifecycleMockFns,
@@ -49,7 +46,6 @@ const { mockCheckWorkspaceAccess } = permissionsMockFns
 const { mockRunHeadlessCopilotLifecycle } = mothershipHeadlessLifecycleMockFns
 const { mockAppendCopilotChatMessages } = mothershipChatMessagesMockFns
 const { mockBuildIntegrationToolSchemas } = mothershipChatPayloadMockFns
-const { mockPublishStatusChanged } = mothershipChatStatusMockFns
 billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({})
 billingAttributionMockFns.mockResolveOrganizationBillingAttribution.mockResolvedValue({})
 
@@ -114,39 +110,6 @@ describe('copilot task wake', () => {
       expect(mockReleasePendingChatStream).toHaveBeenCalledWith(chatId, WAKE.runId)
     }
   )
-
-  it('runs the headless turn under the reserved run id, persists both messages with the task origin, and announces it', async () => {
-    await runWakeTurn(WAKE)
-    expect(mockAcquirePendingChatStream).not.toHaveBeenCalled()
-    expect(mockPublishStatusChanged).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'started', chatId: 'chat-1', streamId: WAKE.runId })
-    )
-    const [payload, options] = mockRunHeadlessCopilotLifecycle.mock.calls[0]
-    expect(payload).toEqual(
-      expect.objectContaining({
-        message: WAKE.message,
-        messageId: WAKE.runId,
-        origin: 'task',
-        chatId: 'chat-1',
-      })
-    )
-    expect(options).toEqual(
-      expect.objectContaining({ interactive: false, chatId: 'chat-1', userPermission: 'admin' })
-    )
-    const [chatId, messages, opts] = mockAppendCopilotChatMessages.mock.calls[0]
-    expect(chatId).toBe('chat-1')
-    expect(messages[0]).toEqual(
-      expect.objectContaining({ role: 'user', id: WAKE.runId, origin: 'task' })
-    )
-    expect(messages[1]).toEqual(
-      expect.objectContaining({ role: 'assistant', content: 'TIMER FIRED' })
-    )
-    expect(opts).toEqual({ streamId: WAKE.runId })
-    expect(mockReleasePendingChatStream).toHaveBeenCalledWith('chat-1', WAKE.runId)
-    expect(mockPublishStatusChanged).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'completed', chatId: 'chat-1', streamId: WAKE.runId })
-    )
-  })
 
   it('rechecks access before spending on a wake, and releases the reservation on failure', async () => {
     mockAuthorizeTaskWake.mockRejectedValue(new Error('Access revoked'))

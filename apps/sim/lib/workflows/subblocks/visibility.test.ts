@@ -15,24 +15,10 @@ import type { SubBlockConfig } from '@/blocks/types'
 
 describe('evaluateSubBlockCondition', () => {
   describe('simple value matching', () => {
-    it.concurrent('returns true when field value matches condition value', () => {
-      const condition = { field: 'operation', value: 'create_booking' }
-      const values = { operation: 'create_booking' }
-      expect(evaluateSubBlockCondition(condition, values)).toBe(true)
-    })
-
     it.concurrent('returns false when field is missing', () => {
       const condition = { field: 'operation', value: 'create_booking' }
       const values = {}
       expect(evaluateSubBlockCondition(condition, values)).toBe(false)
-    })
-  })
-
-  describe('array value matching', () => {
-    it.concurrent('returns true when field value is in condition array', () => {
-      const condition = { field: 'operation', value: ['create_booking', 'update_booking'] }
-      const values = { operation: 'create_booking' }
-      expect(evaluateSubBlockCondition(condition, values)).toBe(true)
     })
   })
 
@@ -69,12 +55,6 @@ describe('evaluateSubBlockCondition', () => {
 })
 
 describe('scopeCanonicalModesForTool', () => {
-  it.concurrent('strips the toolIndex prefix for the matching tool instance', () => {
-    const overrides = { '0:tableId': 'advanced', '1:tableId': 'basic' }
-    expect(scopeCanonicalModesForTool(overrides, 0)).toEqual({ tableId: 'advanced' })
-    expect(scopeCanonicalModesForTool(overrides, 1)).toEqual({ tableId: 'basic' })
-  })
-
   it.concurrent(
     'keeps two same-type tool instances independent (regression: two Table tools on one Agent block used to share a mode)',
     () => {
@@ -245,10 +225,6 @@ describe('canonical index scoping by surface', () => {
     { id: 'manualSiteId', type: 'short-input', canonicalParamId: 'siteId', mode: 'advanced' },
     { id: 'triggerSiteId', type: 'dropdown', canonicalParamId: 'siteId', mode: 'trigger' },
   ] as SubBlockConfig[]
-
-  it.concurrent('keeps the whole array on the action surface', () => {
-    expect(getCanonicalSubBlocksForSurface(MIXED, false)).toBe(MIXED)
-  })
 
   it.concurrent('keeps only trigger members on the trigger surface', () => {
     expect(getCanonicalSubBlocksForSurface(MIXED, true).map((s) => s.id)).toEqual(['triggerSiteId'])

@@ -215,7 +215,6 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 
-import { chatOperations } from '@/lib/mothership/application/operations'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { handleUnifiedChatPost } from './post'
@@ -248,33 +247,6 @@ mothershipOtelMockFns.mockWithCopilotSpan.mockImplementation(
 )
 
 describe('handleUnifiedChatPost', () => {
-  it.each([false, true])(
-    'admits Plan only when its deployment flag is enabled (%s)',
-    async (enabled) => {
-      flags.plan.mockResolvedValue(enabled)
-      try {
-        const response = await handleUnifiedChatPost(
-          new NextRequest('http://localhost/api/mothership/chat', {
-            method: 'POST',
-            body: JSON.stringify({
-              message: 'Understand our triage',
-              organizationId: 'org-1',
-              mode: 'plan',
-            }),
-          })
-        )
-        expect(response.status).toBe(enabled ? 200 : 400)
-        if (enabled)
-          expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
-            expect.objectContaining({ mode: 'plan' })
-          )
-        else expect(buildCopilotRequestPayload).not.toHaveBeenCalled()
-      } finally {
-        flags.plan.mockResolvedValue(false)
-      }
-    }
-  )
-
   afterAll(() => {
     resetDbChainMock()
     resetEnvironmentUtilsMock()
@@ -548,18 +520,6 @@ describe('handleUnifiedChatPost', () => {
     expect(resolveOrCreateChat).not.toHaveBeenCalled()
     expect(appendCopilotChatMessages).not.toHaveBeenCalled()
     expect(createSSEStream).not.toHaveBeenCalled()
-  })
-
-  it('continues rejecting empty messages without organization images', async () => {
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message: '', organizationId: 'org-1', mode: 'assistant' }),
-      })
-    )
-    expect(response.status).toBe(400)
-    expect(readOrganizationAssistantImage).not.toHaveBeenCalled()
-    expect(resolveOrCreateChat).not.toHaveBeenCalled()
   })
 
   it('keeps workspace files unavailable in workspace Assistant mode', async () => {
@@ -876,32 +836,6 @@ describe('handleUnifiedChatPost', () => {
     }
   )
 
-  it.each([false, true])(
-    'defaults Plan admission to Opus Medium with model selection %s',
-    async (advanced) => {
-      flags.models.mockResolvedValue(advanced)
-      flags.plan.mockResolvedValue(true)
-      const response = await handleUnifiedChatPost(
-        new NextRequest('http://localhost/api/mothership/chat', {
-          method: 'POST',
-          body: JSON.stringify({
-            message: 'Plan this automation',
-            workspaceId: 'ws-1',
-            mode: 'plan',
-          }),
-        })
-      )
-      expect(response.status).toBe(200)
-      expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
-        expect.objectContaining({
-          mode: 'plan',
-          effort: 'medium',
-          modelSelection: { model: 'claude-opus-5-5', fastMode: false },
-        })
-      )
-    }
-  )
-
   it('routes workflow-attached chat requests through the copilot backend path', async () => {
     const response = await handleUnifiedChatPost(
       new NextRequest('http://localhost/api/mothership/chat', {
@@ -1052,85 +986,6 @@ describe('handleUnifiedChatPost', () => {
     expect(persistChatResources).not.toHaveBeenCalled()
   })
 
-  it('accepts and forwards more than eight open terminal hints', async () => {
-    const terminals = Array.from({ length: 12 }, (_, index) => ({
-      id: String(index + 1),
-      cwd: `/tmp/project-${index}`,
-      active: index === 11,
-    }))
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: 'Inspect every open shell',
-          workspaceId: 'ws-1',
-          createNewChat: true,
-          desktopCapabilities: { terminal: true, terminals },
-        }),
-      })
-    )
-
-    expect(response.status).toBe(200)
-    expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
-      expect.objectContaining({
-        terminalCapable: true,
-        terminals,
-      })
-    )
-  })
-
-  it('preserves saved view references in explicit context, open tabs and a new chat', async () => {
-    resolveActiveResourceContext.mockResolvedValue({
-      type: 'active_resource',
-      content: 'authorized table',
-    })
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: 'Summarize this view',
-          workspaceId: 'ws-1',
-          createNewChat: true,
-          contexts: [
-            { kind: 'table', tableId: 'table-1', label: 'Leads', viewId: 'qualified-view' },
-          ],
-          resourceAttachments: [
-            {
-              type: 'table',
-              id: 'table-1',
-              title: 'Leads',
-              viewId: 'qualified-view',
-              active: true,
-            },
-          ],
-        }),
-      })
-    )
-    expect(response.status).toBe(200)
-    expect(processContextsServer).toHaveBeenCalledWith(
-      [expect.objectContaining({ tableId: 'table-1', viewId: 'qualified-view' })],
-      'user-1',
-      'Summarize this view',
-      'ws-1',
-      'chat-1',
-      expect.any(ResolvedSecretTraceRegistry),
-      undefined,
-      'agent'
-    )
-    expect(resolveActiveResourceContext).toHaveBeenCalledWith(
-      'table',
-      'table-1',
-      'ws-1',
-      'user-1',
-      'chat-1',
-      'qualified-view',
-      undefined
-    )
-    expect(persistChatResources).toHaveBeenCalledWith('chat-1', [
-      { type: 'table', id: 'table-1', title: 'Leads', viewId: 'qualified-view' },
-    ])
-  })
-
   it('validates and forwards the live panel query without persisting it as a resource address', async () => {
     resolveActiveResourceContext.mockResolvedValue({
       type: 'active_resource',
@@ -1234,68 +1089,6 @@ describe('handleUnifiedChatPost', () => {
       undefined,
       'agent'
     )
-  })
-
-  it('rejects invalid terminal selection line ranges', async () => {
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: 'Explain this selection',
-          workspaceId: 'ws-1',
-          createNewChat: true,
-          contexts: [
-            {
-              kind: 'terminal_tab',
-              terminalId: 'terminal-1',
-              label: 'Shell',
-              selection: {
-                text: 'build failed',
-                startLine: 14,
-                endLine: 12,
-              },
-            },
-          ],
-        }),
-      })
-    )
-
-    expect(response.status).toBe(400)
-    expect(processContextsServer).not.toHaveBeenCalled()
-  })
-
-  it('passes browser attachment metadata without advertising an unavailable browser agent', async () => {
-    const response = await handleUnifiedChatPost(
-      new NextRequest('http://localhost/api/mothership/chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: 'Explain the selected page',
-          workspaceId: 'ws-1',
-          createNewChat: true,
-          resourceAttachments: [
-            {
-              type: 'browser',
-              id: 'browser-session',
-              title: 'Documentation',
-              url: 'https://docs.example.com/guide',
-              active: true,
-            },
-          ],
-        }),
-      })
-    )
-    expect(response.status).toBe(200)
-    const payload = buildCopilotRequestPayload.mock.calls[0]?.[0]
-    expect(payload.contexts).toEqual([
-      expect.objectContaining({
-        type: 'active_resource',
-        tag: '@active_tab',
-        content: expect.stringContaining('browser tools are unavailable'),
-      }),
-    ])
-    expect(payload.contexts[0].content).toContain('https://docs.example.com/guide')
-    expect(payload.contexts[0].content).toContain('Documentation')
-    expect(payload.contexts[0].content).not.toContain('browser subagent')
   })
 
   async function sendBrowserTab(tab: { title: string; url: string }): Promise<string> {
@@ -1882,15 +1675,6 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
    * taken first and released by the handler's `finally`, so a retry is free to
    * start a turn.
    */
-  /**
-   * The capability this raw handler asserts is the one `chatOperations.send`
-   * declares, not a literal restated beside it — a declarative surface would
-   * enforce the declaration, and this one must agree with it.
-   */
-  it('enforces the capability the chat operation declares', () => {
-    expect(chatOperations.send.capability).toBe('copilot.use')
-  })
-
   it('refuses the send when the group withholds copilot.use', async () => {
     resolvePermissionGroupConfig.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,

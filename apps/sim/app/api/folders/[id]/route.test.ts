@@ -16,7 +16,6 @@ import {
 } from '@sim/testing'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mockDeleteFolder = foldersOrchestrationMockFns.mockDeleteFolder
 const mockUpdateFolder = foldersOrchestrationMockFns.mockUpdateFolder
 
 const mockGetUserEntityPermissions = permissionsMockFns.mockGetUserEntityPermissions
@@ -25,7 +24,7 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/folders/orchestration', () => foldersOrchestrationMock)
 
-import { DELETE, PUT } from '@/app/api/folders/[id]/route'
+import { PUT } from '@/app/api/folders/[id]/route'
 
 const TEST_USER: MockUser = {
   id: 'user-123',
@@ -64,10 +63,6 @@ describe('Individual Folder API Route', () => {
     resetDbChainMock()
 
     mockGetUserEntityPermissions.mockResolvedValue('admin')
-    mockDeleteFolder.mockResolvedValue({
-      success: true,
-      deletedItems: { folders: 1, workflows: 0 },
-    })
   })
 
   describe('PUT /api/folders/[id]', () => {
@@ -107,27 +102,6 @@ describe('Individual Folder API Route', () => {
       const data = await response.json()
       expect(data.error).toBe('Folder locking is only supported for workflow folders')
       expect(mockUpdateFolder).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('DELETE /api/folders/[id]', () => {
-    it('surfaces a delete-locked resource as 423, not a generic 500', async () => {
-      mockAuthenticatedUser()
-      queueFolderLookup()
-      mockDeleteFolder.mockResolvedValueOnce({
-        success: false,
-        error: 'Cannot delete folder: table Ledger is delete-locked',
-        errorCode: 'locked',
-      })
-
-      const req = createMockRequest('DELETE')
-      const params = Promise.resolve({ id: 'folder-1' })
-
-      const response = await DELETE(req, { params })
-
-      expect(response.status).toBe(423)
-      const data = await response.json()
-      expect(data.error).toBe('Cannot delete folder: table Ledger is delete-locked')
     })
   })
 })

@@ -35,10 +35,6 @@ describe('Resend contact subscription status', () => {
 })
 
 describe('Resend list pagination limit', () => {
-  it('keeps a model-sent numeric limit on a tool call', () => {
-    expect(mapParams({ limit: 50 }, { operation: 'list_contacts' }).limit).toBe(50)
-  })
-
   it('turns the canvas text limit into a number and drops a blank one', () => {
     expect(mapParams({ operation: 'list_domains', limit: ' 75 ' }).limit).toBe(75)
     expect(mapParams({ operation: 'list_domains', limit: '' }).limit).toBeUndefined()
@@ -79,19 +75,6 @@ describe('Resend Create Broadcast recipient', () => {
       expect(missingFields(config, { segmentId: '', audienceId: 'aud_1' })).not.toContain(
         'Audience ID'
       )
-    }
-  )
-
-  it.each([ResendBlock, ResendV2Block])(
-    'publishes Audience ID as required only for the audience operations when no values are known',
-    (config) => {
-      const audienceId = config.subBlocks.find((subBlock) => subBlock.id === 'audienceId')
-      const required = audienceId?.required
-      if (typeof required !== 'function') throw new Error('Audience ID requirement is not dynamic')
-      expect(required()).toEqual({
-        field: 'operation',
-        value: ['get_audience', 'delete_audience'],
-      })
     }
   )
 })

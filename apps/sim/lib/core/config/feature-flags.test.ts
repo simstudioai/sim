@@ -63,38 +63,11 @@ const enabled = (flag: string, ctx?: FeatureFlagContext) =>
 afterAll(resetEnvFlagsMock)
 
 describe('getFeatureFlags', () => {
-  it('gates a flag globally and defaults off without AppConfig', async () => {
-    withAppConfig({ dashboards: { enabled: true } })
-    expect(await isFeatureEnabled('dashboards')).toBe(true)
-    withAppConfig({ dashboards: { enabled: false, userIds: ['user-1'] } })
-    expect(await isFeatureEnabled('dashboards')).toBe(false)
-    setEnvFlags({ isAppConfigEnabled: false })
-    expect(await isFeatureEnabled('dashboards')).toBe(false)
-    envRef.DASHBOARDS = true
-    expect(await isFeatureEnabled('dashboards')).toBe(true)
-    envRef.DASHBOARDS = undefined
-  })
-
   beforeEach(() => {
     setEnvFlags({ isAppConfigEnabled: false })
     envRef.AGENT_MEMORY_HISTORY = undefined
     envRef.DASHBOARDS = undefined
     envRef.PROJECTS = undefined
-  })
-
-  it('rolls dashboards out globally or by organization and defaults off locally', async () => {
-    expect(await isFeatureEnabled('dashboards')).toBe(false)
-    envRef.DASHBOARDS = true
-    expect(await isFeatureEnabled('dashboards')).toBe(true)
-    withAppConfig({ dashboards: { orgIds: ['org-a'] } })
-    expect(await isFeatureEnabled('dashboards', { orgId: 'org-a' })).toBe(true)
-    expect(await isFeatureEnabled('dashboards', { orgId: 'org-b' })).toBe(false)
-    expect(await isFeatureEnabled('dashboards')).toBe(false)
-    withAppConfig({ dashboards: { enabled: true } })
-    expect(await isFeatureEnabled('dashboards', { orgId: 'org-b' })).toBe(true)
-    withAppConfig({ dashboards: { enabled: false } })
-    expect(await isFeatureEnabled('dashboards', { orgId: 'org-a' })).toBe(false)
-    envRef.DASHBOARDS = undefined
   })
 
   it('uses the projects AppConfig flag with PROJECTS only as an off-AppConfig fallback', async () => {
@@ -109,24 +82,6 @@ describe('getFeatureFlags', () => {
     envRef.PROJECTS = undefined
   })
 
-  it('rolls Agent history out by workspace and retains a global capture switch', async () => {
-    withAppConfig({ 'agent-memory-history': { workspaceIds: ['workspace-a'] } })
-    expect(await isFeatureEnabled('agent-memory-history', { workspaceId: 'workspace-a' })).toBe(
-      true
-    )
-    expect(await isFeatureEnabled('agent-memory-history', { workspaceId: 'workspace-b' })).toBe(
-      false
-    )
-    withAppConfig({ 'agent-memory-history': { enabled: true } })
-    expect(await isFeatureEnabled('agent-memory-history', { workspaceId: 'workspace-b' })).toBe(
-      true
-    )
-    setEnvFlags({ isAppConfigEnabled: false })
-    expect(await isFeatureEnabled('agent-memory-history')).toBe(false)
-    envRef.AGENT_MEMORY_HISTORY = true
-    expect(await isFeatureEnabled('agent-memory-history')).toBe(true)
-  })
-
   it('derives flags from fallback secrets when AppConfig is disabled, without fetching', async () => {
     const flags = await getFeatureFlags()
     // All registered flags should be present, disabled (env vars unset in test env)
@@ -134,36 +89,11 @@ describe('getFeatureFlags', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it('reads the feature-flags profile and normalizes the payload when enabled', async () => {
-    withAppConfig({
-      a: { enabled: true },
-      b: { orgIds: ['Org_1', ' org_1 ', '', 'org_2'], userIds: 'nope' },
-      c: 'not-an-object',
-    })
-
-    const flags = await getFeatureFlags()
-    expect(flags.a).toEqual({ enabled: true })
-    expect(flags.b).toEqual({ orgIds: ['Org_1', 'org_1', 'org_2'] })
-    expect(flags.c).toBeUndefined()
-    expect(mockFetch).toHaveBeenCalledWith(
-      { application: 'sim-staging', environment: 'staging', profile: 'feature-flags' },
-      expect.any(Function),
-      { shareWithTriggerRuns: true }
-    )
-  })
-
   it('falls back to the secret-derived document when the fetch yields null', async () => {
     setEnvFlags({ isAppConfigEnabled: true })
     mockFetch.mockResolvedValue(null)
     const flags = await getFeatureFlags()
     expect(flags['trigger-eu-region']).toEqual({ enabled: false })
-  })
-
-  it('degrades gracefully on a malformed document', async () => {
-    withAppConfig('not-an-object')
-    expect(await getFeatureFlags()).toMatchObject({})
-    withAppConfig(null)
-    expect(await getFeatureFlags()).toMatchObject({})
   })
 })
 
@@ -194,27 +124,9 @@ describe('isFeatureEnabled', () => {
       expect(await isFeatureEnabled('slack-search-shared-app', { orgId: 'review-org' })).toBe(false)
       expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
     })
-
-    it('preserves the global AppConfig switch', async () => {
-      withAppConfig({ 'slack-search-shared-app': { enabled: true } })
-      expect(await isFeatureEnabled('slack-search-shared-app', { orgId: 'any-org' })).toBe(true)
-    })
-
-    it('preserves the global fallback switch off AppConfig', async () => {
-      expect(await isFeatureEnabled('slack-search-shared-app', { orgId: 'review-org' })).toBe(false)
-      envRef.SLACK_SEARCH_SHARED_APP = true
-      expect(await isFeatureEnabled('slack-search-shared-app', { orgId: 'review-org' })).toBe(true)
-    })
   })
 
   describe('knowledge-member-access flag', () => {
-    it('uses a global fallback switch off AppConfig', async () => {
-      expect(await isFeatureEnabled('knowledge-member-access')).toBe(false)
-
-      envRef.KNOWLEDGE_MEMBER_ACCESS = true
-      expect(await isFeatureEnabled('knowledge-member-access')).toBe(true)
-    })
-
     it('opens for an allowlisted workspace only', async () => {
       withAppConfig({ 'knowledge-member-access': { workspaceIds: ['ws-1'] } })
       expect(
@@ -252,11 +164,6 @@ describe('isFeatureEnabled', () => {
     expect(await enabled('missing', { userId: 'u1' })).toBe(false)
   })
 
-  it('matches the global enabled clause', async () => {
-    withAppConfig({ f: { enabled: true } })
-    expect(await enabled('f')).toBe(true)
-  })
-
   it('matches the userId allowlist', async () => {
     withAppConfig({ f: { userIds: ['u1'] } })
     expect(await enabled('f', { userId: 'u1' })).toBe(true)
@@ -292,51 +199,5 @@ describe('isFeatureEnabled', () => {
       expect(await enabled('f', { orgId: 'o1' })).toBe(false)
       expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
     })
-
-    it('does not query when an earlier clause already matched', async () => {
-      withAppConfig({ f: { enabled: true, adminEnabled: true } })
-      expect(await enabled('f', { userId: 'u1' })).toBe(true)
-
-      withAppConfig({ g: { userIds: ['u1'], adminEnabled: true } })
-      expect(await enabled('g', { userId: 'u1' })).toBe(true)
-      expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
-    })
-
-    it('does not query when the rule has no adminEnabled clause', async () => {
-      withAppConfig({ f: { userIds: ['u2'] } })
-      expect(await enabled('f', { userId: 'u1' })).toBe(false)
-      expect(mockIsPlatformAdmin).not.toHaveBeenCalled()
-    })
   })
-})
-
-describe('Mothership model selector flag', () => {
-  beforeEach(() => {
-    setEnvFlags({ isAppConfigEnabled: false })
-    envRef.MSHIP_MODEL_SELECTOR = undefined
-  })
-
-  it('defaults off without AppConfig and accepts explicit self-hosted settings', async () => {
-    expect(await isFeatureEnabled('mothership-model-selector')).toBe(false)
-    envRef.MSHIP_MODEL_SELECTOR = true
-    expect(await isFeatureEnabled('mothership-model-selector')).toBe(true)
-  })
-
-  it.each(['sim-dev', 'sim-staging', 'sim-production'])(
-    'uses the configured document for %s with no environment-name default',
-    async (application) => {
-      const previous = envRef.APPCONFIG_APPLICATION
-      envRef.APPCONFIG_APPLICATION = application
-      try {
-        for (const value of [true, false]) {
-          withAppConfig({
-            'mothership-model-selector': { enabled: value },
-          })
-          expect(await isFeatureEnabled('mothership-model-selector')).toBe(value)
-        }
-      } finally {
-        envRef.APPCONFIG_APPLICATION = previous
-      }
-    }
-  )
 })

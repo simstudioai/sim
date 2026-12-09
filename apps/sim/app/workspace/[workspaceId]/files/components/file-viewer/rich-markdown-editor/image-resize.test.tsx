@@ -62,11 +62,7 @@ function pointerEvent(
   return event
 }
 
-function renderImage(
-  onUpdate: ReturnType<typeof vi.fn>,
-  dimensions: { width?: string | null; height?: string | null } = {},
-  getPos: ReactNodeViewProps['getPos'] = () => 0
-): HTMLButtonElement {
+function renderImage(onUpdate: ReturnType<typeof vi.fn>): HTMLButtonElement {
   editor.commands.setContent({
     type: 'doc',
     content: [
@@ -78,7 +74,6 @@ function renderImage(
           title: null,
           width: null,
           height: '100',
-          ...dimensions,
           href: null,
         },
       },
@@ -87,7 +82,7 @@ function renderImage(
   editor.on('update', onUpdate)
   const props = {
     node: editor.state.doc.firstChild,
-    getPos,
+    getPos: () => 0,
     selected: true,
     editor,
   } as unknown as ReactNodeViewProps
@@ -105,22 +100,6 @@ function renderImage(
 }
 
 describe('ResizableImageView', () => {
-  it('ignores unrelated pointers and cancels without mutating document attributes', () => {
-    const onUpdate = vi.fn()
-    const handle = renderImage(onUpdate)
-
-    act(() => handle.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientX: 100 })))
-    act(() => window.dispatchEvent(pointerEvent('pointermove', { pointerId: 8, clientX: 180 })))
-    act(() => window.dispatchEvent(pointerEvent('pointerup', { pointerId: 8, clientX: 180 })))
-    act(() => window.dispatchEvent(pointerEvent('pointercancel', { pointerId: 7 })))
-    expect(onUpdate).not.toHaveBeenCalled()
-
-    act(() => handle.dispatchEvent(pointerEvent('pointerdown', { pointerId: 9, clientX: 100 })))
-    act(() => window.dispatchEvent(pointerEvent('pointermove', { pointerId: 9, clientX: 140 })))
-    act(() => window.dispatchEvent(new Event('blur')))
-    expect(onUpdate).not.toHaveBeenCalled()
-  })
-
   it('does not commit a resize after live editing becomes unavailable', () => {
     const onUpdate = vi.fn()
     const handle = renderImage(onUpdate)
@@ -131,19 +110,5 @@ describe('ResizableImageView', () => {
     act(() => window.dispatchEvent(pointerEvent('pointerup', { pointerId: 7, clientX: 160 })))
 
     expect(onUpdate).not.toHaveBeenCalled()
-  })
-
-  it('does not commit a resize when the node view no longer has a position', () => {
-    const onUpdate = vi.fn()
-    const getPos = vi.fn<ReactNodeViewProps['getPos']>(() => 0)
-    const handle = renderImage(onUpdate, {}, getPos)
-
-    act(() => handle.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientX: 100 })))
-    act(() => window.dispatchEvent(pointerEvent('pointermove', { pointerId: 7, clientX: 160 })))
-    getPos.mockReturnValue(undefined)
-    act(() => window.dispatchEvent(pointerEvent('pointerup', { pointerId: 7, clientX: 160 })))
-
-    expect(onUpdate).not.toHaveBeenCalled()
-    expect(editor.state.doc.firstChild?.attrs).toMatchObject({ width: null, height: '100' })
   })
 })

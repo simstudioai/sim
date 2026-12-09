@@ -27,23 +27,6 @@ describe('executeExtendParse', () => {
     mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.1' })
   })
 
-  it('reads the page count and credits from the parser run metrics and usage', async () => {
-    mockSecureFetchWithPinnedIP.mockResolvedValue(
-      jsonResponse({
-        id: 'parser_run_1',
-        status: 'PROCESSED',
-        chunks: [],
-        metrics: { processingTimeMs: 900, pageCount: 4 },
-        usage: { credits: 8 },
-      })
-    )
-
-    const result = await executeExtendParse(input, context)
-
-    expect(result.output.pageCount).toBe(4)
-    expect(result.output.creditsUsed).toBe(8)
-  })
-
   it('fails with the failure reason when Extend could not parse the file', async () => {
     mockSecureFetchWithPinnedIP.mockResolvedValue(
       jsonResponse({

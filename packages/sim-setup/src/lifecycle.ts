@@ -98,7 +98,7 @@ export function composeServiceState(stateOutput: string | null): ServiceState {
  * `sim-postgres` / `sim-redis` name lookup never sees them. Find the service by
  * the labels Compose stamps on every container instead.
  */
-export function composeServiceQuery(project: string, service: 'db' | 'redis'): string[] {
+function composeServiceQuery(project: string, service: 'db' | 'redis'): string[] {
   return [
     'ps',
     '-a',

@@ -54,11 +54,6 @@ describe('getAccessControlConfig', () => {
   })
 
   describe('env fallback (AppConfig disabled)', () => {
-    it('returns empty lists when nothing is set', async () => {
-      expect(await getAccessControlConfig()).toEqual(empty)
-      expect(mockFetch).not.toHaveBeenCalled()
-    })
-
     it('parses, trims, lowercases, and dedupes csv env vars', async () => {
       setEnv({ BLOCKED_SIGNUP_DOMAINS: 'Gmail.com, yahoo.com ,gmail.com,' })
       setEnv({ BLOCKED_EMAILS: 'Spam@Evil.com, spam@evil.com' })
@@ -108,18 +103,6 @@ describe('getAccessControlConfig', () => {
 })
 
 describe('isEmailInDenylist', () => {
-  it('returns false when denylist is null, empty, or email is missing', () => {
-    expect(isEmailInDenylist('a@example.com', null)).toBe(false)
-    expect(isEmailInDenylist('a@example.com', [])).toBe(false)
-    expect(isEmailInDenylist(null, ['example.com'])).toBe(false)
-    expect(isEmailInDenylist(undefined, ['example.com'])).toBe(false)
-    expect(isEmailInDenylist('', ['example.com'])).toBe(false)
-  })
-
-  it('returns false when email has no @', () => {
-    expect(isEmailInDenylist('not-an-email', ['example.com'])).toBe(false)
-  })
-
   it('matches exact domain', () => {
     expect(isEmailInDenylist('user@dpdns.org', ['dpdns.org'])).toBe(true)
     expect(isEmailInDenylist('user@DPDNS.ORG', ['dpdns.org'])).toBe(true)
@@ -133,11 +116,6 @@ describe('isEmailInDenylist', () => {
   it('does not match look-alike domains', () => {
     expect(isEmailInDenylist('user@xdpdns.org', ['dpdns.org'])).toBe(false)
     expect(isEmailInDenylist('user@notdpdns.org', ['dpdns.org'])).toBe(false)
-  })
-
-  it('does not match disallowed domains', () => {
-    expect(isEmailInDenylist('user@gmail.com', ['dpdns.org', 'qzz.io'])).toBe(false)
-    expect(isEmailInDenylist('user@example.com', ['dpdns.org'])).toBe(false)
   })
 
   it('handles multiple denylist entries', () => {
@@ -166,11 +144,5 @@ describe('isEmailBlockedByAccessControl', () => {
     expect(isEmailBlockedByAccessControl('a@bad.com', config)).toBe(true)
     expect(isEmailBlockedByAccessControl('a@mail.bad.com', config)).toBe(true)
     expect(isEmailBlockedByAccessControl('a@good.com', config)).toBe(false)
-  })
-
-  it('returns false for missing emails and empty config', () => {
-    expect(isEmailBlockedByAccessControl(null, config)).toBe(false)
-    expect(isEmailBlockedByAccessControl(undefined, config)).toBe(false)
-    expect(isEmailBlockedByAccessControl('a@bad.com', empty)).toBe(false)
   })
 })

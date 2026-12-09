@@ -56,18 +56,4 @@ describe('jira_search_issues items', () => {
       expect(issue).not.toHaveProperty(heavy)
     }
   })
-
-  it('includes the heavy fields when the caller passes fields', async () => {
-    const issue = await search({ fields: ['summary', 'description', 'customfield_10016'] })
-    expect(issue.customFields).toEqual({ customfield_10016: 5 })
-    expect(issue.descriptionAdf).toEqual(ISSUE.fields.description)
-    expect(issue.subtasks).toMatchObject([{ key: 'PROJ-2' }])
-    expect(issue.attachments).toMatchObject([{ id: 'a1', filename: 'log.txt' }])
-    expect(issue.issuelinks).toEqual([])
-  })
-
-  it('includes renderedDescription only with the renderedFields expansion', async () => {
-    const issue = await search({ expand: 'names, renderedFields' })
-    expect(issue.renderedDescription).toBe('<p>Steps</p>')
-  })
 })

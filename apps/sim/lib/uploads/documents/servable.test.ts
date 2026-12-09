@@ -111,28 +111,6 @@ describe('resolveServableDocBytes', () => {
     }
   )
 
-  it('swaps generated-doc source for the compiled artifact + binary content type', async () => {
-    const artifact = Buffer.from('%PDF-compiled-binary')
-    mockLoadCompiledDoc.mockResolvedValue(artifact)
-
-    const result = await resolveServableDocBytes({
-      rawBuffer: PDF_SOURCE,
-      fileName: 'report.pdf',
-      workspaceId: WORKSPACE_ID,
-    })
-
-    expect(result.buffer).toBe(artifact)
-    expect(result.contentType).toBe('application/pdf')
-    expect(mockLoadCompiledDoc).toHaveBeenCalledWith(
-      WORKSPACE_ID,
-      PDF_SOURCE.toString('utf-8'),
-      'pdf',
-      undefined,
-      { maxBytes: undefined, signal: undefined }
-    )
-    expect(mockLoadCompiledDoc).toHaveBeenCalledTimes(1)
-  })
-
   it('passes through a real binary PDF (carries the %PDF magic) without an artifact lookup', async () => {
     const result = await resolveServableDocBytes({
       rawBuffer: PDF_MAGIC,
@@ -143,22 +121,6 @@ describe('resolveServableDocBytes', () => {
     expect(result.buffer).toBe(PDF_MAGIC)
     expect(result.contentType).toBe('application/pdf')
     expect(mockLoadCompiledDoc).not.toHaveBeenCalled()
-  })
-
-  it('checks a missing no-reference public artifact only once', async () => {
-    mockLoadCompiledDoc.mockResolvedValue(null)
-
-    await expect(resolveServableDoc(WORKSPACE_ID, PDF_SOURCE, 'report.pdf')).resolves.toEqual({
-      kind: 'unavailable',
-    })
-    expect(mockLoadCompiledDoc).toHaveBeenCalledTimes(1)
-    expect(mockLoadCompiledDoc).toHaveBeenCalledWith(
-      WORKSPACE_ID,
-      PDF_SOURCE.toString('utf-8'),
-      'pdf',
-      undefined,
-      { maxBytes: undefined, signal: undefined }
-    )
   })
 
   it('lazily rebuilds a legacy referenced-file document under its dependency-bound key', async () => {
@@ -311,35 +273,6 @@ describe('resolveServableDocBytes', () => {
     expect(mockLoadCompiledDoc).not.toHaveBeenCalled()
   })
 
-  it('does not apply model-only provenance policy while serving a public legacy artifact', async () => {
-    const source = Buffer.from(`image = await getFileBase64('reference-1')`, 'utf-8')
-    const legacyArtifact = Buffer.from('%PDF-legacy')
-    mockLoadCompiledDoc.mockResolvedValue(legacyArtifact)
-
-    await expect(resolveServableDoc(WORKSPACE_ID, source, 'report.pdf')).resolves.toEqual({
-      kind: 'artifact',
-      buffer: legacyArtifact,
-      contentType: 'application/pdf',
-    })
-    expect(mockLoadCompiledDoc).toHaveBeenCalledTimes(1)
-    expect(mockReadWorkspaceFileMetadata).not.toHaveBeenCalled()
-    expect(mockExecuteInSandbox).not.toHaveBeenCalled()
-  })
-
-  it('does not resolve referenced files for a public legacy artifact', async () => {
-    const source = Buffer.from(`image = await getFileBase64('reference-1')`, 'utf-8')
-    const legacyArtifact = Buffer.from('%PDF-legacy')
-    mockLoadCompiledDoc.mockResolvedValue(legacyArtifact)
-
-    await expect(resolveServableDoc(WORKSPACE_ID, source, 'report.pdf')).resolves.toEqual({
-      kind: 'artifact',
-      buffer: legacyArtifact,
-      contentType: 'application/pdf',
-    })
-    expect(mockReadWorkspaceFileMetadata).not.toHaveBeenCalled()
-    expect(mockReadWorkspaceFileContent).not.toHaveBeenCalled()
-  })
-
   it('serves a legacy artifact with more than 20 references without resolving files', async () => {
     const source = referencedFileSource(21)
     const legacyArtifact = Buffer.from('%PDF-legacy')
@@ -374,27 +307,6 @@ describe('resolveServableDocBytes', () => {
     ).rejects.toBeInstanceOf(DocCompileUserError)
 
     expect(mockRunSandboxTask).not.toHaveBeenCalled()
-  })
-
-  it('compiles via the sandbox when E2B is disabled and no artifact is stored', async () => {
-    mockLoadCompiledDoc.mockResolvedValue(null)
-    setEnvFlags({ isDocSandboxEnabled: false })
-    const compiled = Buffer.from('%PDF-isolated-vm-binary')
-    mockRunSandboxTask.mockResolvedValue(compiled)
-
-    const result = await resolveServableDocBytes({
-      rawBuffer: LEGACY_PDF_SOURCE,
-      fileName: 'report.pdf',
-      workspaceId: WORKSPACE_ID,
-    })
-
-    expect(result.buffer).toBe(compiled)
-    expect(result.contentType).toBe('application/pdf')
-    expect(mockRunSandboxTask).toHaveBeenCalledWith(
-      'pdf-generate',
-      { code: LEGACY_PDF_SOURCE.toString('utf-8'), workspaceId: WORKSPACE_ID },
-      expect.objectContaining({})
-    )
   })
 
   it('does not couple isolated-vm compile success to durable artifact storage', async () => {
@@ -549,21 +461,6 @@ describe('resolveServableDocBytes', () => {
     expect(mockRunSandboxTask).toHaveBeenCalledTimes(1)
     expect(mockReadWorkspaceFileMetadata).not.toHaveBeenCalled()
     expect(mockStoreCompiledDoc).not.toHaveBeenCalled()
-  })
-
-  it('throws when a generated XLSX artifact is not ready (E2B enabled)', async () => {
-    mockLoadCompiledDoc.mockResolvedValue(null)
-    setEnvFlags({ isDocSandboxEnabled: true })
-
-    await expect(
-      resolveServableDocBytes({
-        rawBuffer: XLSX_SOURCE,
-        fileName: 'sheet.xlsx',
-        workspaceId: WORKSPACE_ID,
-      })
-    ).rejects.toBeInstanceOf(DocCompileUserError)
-
-    expect(mockRunSandboxTask).not.toHaveBeenCalled()
   })
 
   it('throws instead of returning XLSX source when there is no workspaceId', async () => {

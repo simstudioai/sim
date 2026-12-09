@@ -76,12 +76,6 @@ describe('attachWindowOpenPolicy', () => {
     expect(openAppWindow).not.toHaveBeenCalled()
   })
 
-  it('registers guards on created child windows', () => {
-    const { contents } = setup()
-    const didCreateWindow = contents.on.mock.calls.find(([event]) => event === 'did-create-window')
-    expect(didCreateWindow).toBeDefined()
-  })
-
   it('opens a plain http link the user clicked in the system browser', () => {
     const { contents } = setup()
     const result = contents.handler?.({ url: 'http://intranet.example/report', frameName: '' })

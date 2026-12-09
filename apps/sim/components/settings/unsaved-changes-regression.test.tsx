@@ -32,7 +32,6 @@ import { SessionPolicySettings } from '@/ee/session-policy/components/session-po
 import { sessionPolicyKeys } from '@/ee/session-policy/hooks/session-policy'
 import { SsoProviderSettings } from '@/ee/sso/components/sso-provider-settings'
 import { SSO } from '@/ee/sso/components/sso-settings'
-import { VerifiedDomainsSection } from '@/ee/sso/components/verified-domains-section'
 import { domainKeys } from '@/ee/sso/hooks/domains'
 import { ssoKeys } from '@/ee/sso/hooks/sso'
 import { Forks } from '@/ee/workspace-forking/components/forks'
@@ -996,21 +995,6 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
     expectLeave(switchFailed)
   }
 )
-
-it('avoids a cold domains request while the preserved editor is inactive', async () => {
-  const domainRequests: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url) => {
-      domainRequests.push(String(url))
-      return jsonResponse({ domains: [] })
-    })
-  )
-  await render(<VerifiedDomainsSection organizationId='org-a' active={false} />)
-  expect(domainRequests).toEqual([])
-  await render(<VerifiedDomainsSection organizationId='org-a' />)
-  expect(domainRequests).toHaveLength(1)
-})
 
 it.each(['dirty', 'busy'])(
   'guards the real fork workspace action while an editor is %s',

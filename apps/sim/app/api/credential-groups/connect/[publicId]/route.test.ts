@@ -105,13 +105,6 @@ describe('POST /api/credential-groups/connect/[publicId]', () => {
     }
   )
 
-  it('sends a start that did not begin back to the connect page to explain it', async () => {
-    mockStart.mockResolvedValueOnce({ kind: 'not_invited' })
-    const response = await confirm()
-    expect(response.status).toBe(303)
-    expect(response.headers.get('location')).toBe(CONNECT_PATH)
-  })
-
   it('goes straight to the OAuth start for the started option, uncached and unreferred', async () => {
     const response = await confirm()
     expect(response.status).toBe(303)

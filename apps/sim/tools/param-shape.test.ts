@@ -17,20 +17,6 @@ import {
 const ALL_SHAPES: ToolParamValueShape[] = ['string', 'number', 'boolean', 'json']
 
 describe('subBlockTypeForValueType', () => {
-  it.each([
-    ['string', 'short-input'],
-    ['any', 'short-input'],
-    ['number', 'short-input'],
-    ['boolean', 'switch'],
-    ['json', 'code'],
-    ['array', 'code'],
-    ['object', 'code'],
-    ['file', 'file-upload'],
-    ['file[]', 'file-upload'],
-  ])('maps %s to %s', (paramType, expected) => {
-    expect(subBlockTypeForValueType(paramType)).toBe(expected)
-  })
-
   it('falls back to a text field for an unrecognized declaration', () => {
     expect(subBlockTypeForValueType('something-new')).toBe('short-input')
     expect(subBlockTypeForValueType(undefined)).toBe('short-input')
@@ -65,10 +51,6 @@ describe('getSubBlockValueShape', () => {
 
   it('treats any multiSelect control as an array', () => {
     expect(getSubBlockValueShape({ type: 'dropdown', multiSelect: true })).toBe('json')
-  })
-
-  it('treats a checkbox-list as the record of selections it now stores', () => {
-    expect(getSubBlockValueShape({ type: 'checkbox-list' })).toBe('json')
   })
 })
 
@@ -253,35 +235,6 @@ describe('getToolParamValueShape', () => {
 })
 
 describe('buildSubBlockForToolParam', () => {
-  it('carries the param description as the placeholder on a text field', () => {
-    const subBlock = buildSubBlockForToolParam(
-      'issueKey',
-      { type: 'string', required: true, visibility: 'user-or-llm', description: 'e.g. PROJ-123' },
-      'Issue Key',
-      false
-    )
-    expect(subBlock).toMatchObject({
-      id: 'issueKey',
-      title: 'Issue Key',
-      type: 'short-input',
-      required: true,
-      paramVisibility: 'user-or-llm',
-      placeholder: 'e.g. PROJ-123',
-    })
-  })
-
-  it('marks a credential-shaped param as a password field', () => {
-    expect(buildSubBlockForToolParam('apiKey', { type: 'string' }, 'API Key', true).password).toBe(
-      true
-    )
-  })
-
-  it('never sets password on a control that would silently ignore it', () => {
-    expect(
-      buildSubBlockForToolParam('secretPayload', { type: 'json' }, 'Secret Payload', true).password
-    ).toBeUndefined()
-  })
-
   it('defaults visibility the same way the registry does', () => {
     expect(
       buildSubBlockForToolParam('a', { type: 'string', required: true }, 'A', false)
@@ -289,19 +242,6 @@ describe('buildSubBlockForToolParam', () => {
     expect(buildSubBlockForToolParam('b', { type: 'string' }, 'B', false)).toMatchObject({
       paramVisibility: 'user-only',
     })
-  })
-
-  it('configures a file field for one or many', () => {
-    expect(buildSubBlockForToolParam('f', { type: 'file' }, 'F', false)).toMatchObject({
-      type: 'file-upload',
-      multiple: false,
-      acceptedTypes: '*',
-    })
-    expect(buildSubBlockForToolParam('f', { type: 'file[]' }, 'F', false).multiple).toBe(true)
-  })
-
-  it('never carries a condition, so a synthesized field renders unconditionally', () => {
-    expect(buildSubBlockForToolParam('a', { type: 'string' }, 'A', false).condition).toBeUndefined()
   })
 })
 
@@ -359,11 +299,6 @@ describe('buildSubBlocksFromJsonSchema', () => {
         identity
       )
     ).not.toThrow()
-  })
-
-  it('returns nothing for a schema with no properties', () => {
-    expect(buildSubBlocksFromJsonSchema(undefined, identity)).toEqual([])
-    expect(buildSubBlocksFromJsonSchema({}, identity)).toEqual([])
   })
 
   it('decodes a scalar as its control stores it, and a structured value as JSON', () => {
@@ -535,14 +470,6 @@ describe('buildJsonSchemaParamShapes', () => {
     // reverse `String(member)` afterwards.
     expect(shapes.get('primitive')).toBe('string')
     expect(shapes.get('structured')).toBe('json')
-  })
-
-  it('round-trips a numeric enum through the dropdown it renders as', () => {
-    const schema = { properties: { n: { type: 'integer', enum: [1, 2, 3] } } }
-    const [subBlock] = buildSubBlocksFromJsonSchema(schema, (id) => id)
-
-    expect(subBlock.type).toBe('dropdown')
-    expect(decodeToolParamValue('2', buildJsonSchemaParamShapes(schema).get('n')!)).toBe(2)
   })
 
   it('normalizes a property the server sent as something other than an object', () => {

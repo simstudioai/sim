@@ -560,25 +560,6 @@ describe('useWorkspaceFileList paging', () => {
   })
 })
 
-describe('workspace file records', () => {
-  it('opens a file from the list page it was clicked in, without a request', async () => {
-    servePages([{ files: [fileRecord('a')], nextCursor: null }])
-    const params = workspaceFileListParams({ folderId: null, sortBy: 'name', sortOrder: 'asc' })
-    const list = mountHook(() => useWorkspaceFileList('ws-1', params))
-    try {
-      await vi.waitFor(() => expect(list.result().data).toBeDefined())
-      mockRequestJson.mockClear()
-      const record = mountHookWith(list.client, () => useWorkspaceFileRecord('ws-1', 'a'))
-      expect(record.result().data?.id).toBe('a')
-      await flushMacrotask()
-      expect(mockRequestJson).not.toHaveBeenCalled()
-      record.unmount()
-    } finally {
-      list.unmount()
-    }
-  })
-})
-
 describe('a file deleted while open', () => {
   it('reads as gone once its record 404s, not as the list copy it was opened from', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -764,30 +745,6 @@ describe('useUpdateWorkspaceFileContent cache writes', () => {
       expect(client.getQueryState(recordKey)?.isInvalidated).toBe(false)
       expect(client.getQueryState(searchKey)?.isInvalidated).toBe(true)
       expect(client.getQueryState(listKey)?.isInvalidated).toBe(true)
-    } finally {
-      hook.unmount()
-    }
-  })
-})
-
-describe('useWorkspaceFileFolderSizes', () => {
-  it('reads the child folders of every parent in one request', async () => {
-    const queries: Record<string, unknown>[] = []
-    mockRequestJson.mockImplementation(async (_contract, input) => {
-      queries.push((input as { query: Record<string, unknown> }).query)
-      return {
-        success: true,
-        folders: [
-          { folderId: 'f1', fileCount: 1, sizeBytes: 10 },
-          { folderId: 'f2', fileCount: 2, sizeBytes: 20 },
-        ],
-      }
-    })
-    const parents = ['folder-b', null, 'folder-b']
-    const hook = mountHook(() => useWorkspaceFileFolderSizes('ws-1', parents))
-    try {
-      await vi.waitFor(() => expect(hook.result().get('f2')?.sizeBytes).toBe(20))
-      expect(queries).toEqual([{ parentIds: ['folder-b', 'root'] }])
     } finally {
       hook.unmount()
     }

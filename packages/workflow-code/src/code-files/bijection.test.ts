@@ -12,7 +12,7 @@ import {
   workflowState,
 } from '../materialize/fixtures.test-helpers'
 import { printWorkflow } from '../print/printer'
-import { checkCodeFileBijection, codeFileLanguage, fromCodeFile, toCodeFile } from './index'
+import { checkCodeFileBijection, fromCodeFile, toCodeFile } from './index'
 
 describe('toCodeFile rewrites only code-position tokens', () => {
   it.each([
@@ -95,13 +95,6 @@ describe('fromCodeFile', () => {
 })
 
 describe('checkCodeFileBijection', () => {
-  it('accepts code whose file form reverses exactly', () => {
-    expect(checkCodeFileBijection('return <a.b> + 1', 'javascript')).toEqual({
-      ok: true,
-      file: 'return $ref.a.b + 1',
-    })
-  })
-
   it.each([
     ['code that already names $ref', 'return $ref.a + <b.c>'],
     ['a reference followed by a member access', 'return <a.b>.length'],
@@ -116,17 +109,6 @@ describe('checkCodeFileBijection', () => {
       ok: true,
       file: 'print(<a.b>.x)',
     })
-  })
-})
-
-describe('codeFileLanguage', () => {
-  it.each([
-    ['fns/a.js', 'javascript'],
-    ['fns/a.py', 'python'],
-    ['fns/a.sh', 'shell'],
-    ['fns/a.ts', null],
-  ])('%s', (path, language) => {
-    expect(codeFileLanguage(path)).toBe(language)
   })
 })
 

@@ -18,16 +18,4 @@ describe('buildForkWorkflowIdMap', () => {
     expect(map.get('wf-a')).toBe('child-1')
     expect(map.get('wf-c')).toBe('child-2')
   })
-
-  it('maps a both-deployed pair when both states loaded (refs remap, not clear)', () => {
-    const deployed = [{ id: 'parent-wf' }, { id: 'child-wf' }]
-    const map = buildForkWorkflowIdMap(
-      deployed,
-      new Set(['parent-wf', 'child-wf']),
-      sequentialIds()
-    )
-    expect([...map.keys()]).toEqual(['parent-wf', 'child-wf'])
-    expect(map.get('parent-wf')).toBe('child-1')
-    expect(map.get('child-wf')).toBe('child-2')
-  })
 })

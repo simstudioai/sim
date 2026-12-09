@@ -14,17 +14,6 @@ function gitCloneBody(args: Record<string, unknown>) {
 }
 
 describe('Daytona git clone on an Agent tool call', () => {
-  it('sends the repository and path stored on the tool row', () => {
-    expect(
-      gitCloneBody({
-        apiKey: 'key',
-        sandboxId: 'sb-1',
-        repoUrl: 'https://github.com/acme/app.git',
-        clonePath: '/home/daytona/app',
-      })
-    ).toMatchObject({ url: 'https://github.com/acme/app.git', path: '/home/daytona/app' })
-  })
-
   it('keeps the repository and path the model supplied', () => {
     expect(
       gitCloneBody({

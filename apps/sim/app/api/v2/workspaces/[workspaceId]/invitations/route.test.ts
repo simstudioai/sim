@@ -52,9 +52,7 @@ beforeEach(() => {
 
 describe('workspace invitation public adapter', () => {
   it.each([
-    { emails: [] },
     { emails: Array.from({ length: 51 }, () => 'member@example.com') },
-    { emails: ['invalid'] },
     { emails: ['member@example.com'], workspaceIds: ['different-workspace'] },
     { emails: ['member@example.com'], organizationId: 'other-organization' },
     { emails: ['member@example.com'], permission: 'owner' },

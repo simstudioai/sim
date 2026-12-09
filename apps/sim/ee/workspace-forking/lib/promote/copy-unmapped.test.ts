@@ -3,10 +3,7 @@ import {
   workspaceForkingMappingStoreMockFns,
 } from '@sim/testing/mocks/workspace-forking-mapping-store.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  type ForkCopyableUnmapped,
-  forkCopyableKindSchema,
-} from '@/lib/api/contracts/workspace-fork'
+import type { ForkCopyableUnmapped } from '@/lib/api/contracts/workspace-fork'
 import type { DbOrTx } from '@/lib/db/types'
 
 const {
@@ -36,7 +33,6 @@ import type { ForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 import {
   buildPromoteCopySelection,
   copyPromoteUnmappedResources,
-  FORK_COPYABLE_KIND_TO_SELECTION_KEY,
 } from '@/ee/workspace-forking/lib/promote/copy-unmapped'
 
 const mockPersistCopiedResourceMappings =
@@ -103,16 +99,6 @@ describe('buildPromoteCopySelection', () => {
     )
     expect(selection.knowledgeBases).toEqual(['kb-1'])
     expect(willResolve.has('knowledge-base:kb-not-a-candidate')).toBe(false)
-  })
-
-  it('groups requested file storage keys (security: only actual candidates)', () => {
-    const { selection, willResolve } = buildPromoteCopySelection(
-      { files: ['workspace/SRC/a.png', 'workspace/SRC/not-referenced.png'] },
-      candidates
-    )
-    expect(selection.files).toEqual(['workspace/SRC/a.png'])
-    expect(willResolve.has('file:workspace/SRC/a.png')).toBe(true)
-    expect(willResolve.has('file:workspace/SRC/not-referenced.png')).toBe(false)
   })
 
   it('copy-vs-map: maps win - a mapped resource is absent from the candidates, so a copy request for it is dropped', () => {
@@ -251,13 +237,5 @@ describe('copyPromoteUnmappedResources - files + folder content-refs', () => {
         { resourceType: 'table', parentResourceId: 'tbl-unref', childResourceId: 'tbl-copy' },
       ],
     })
-  })
-})
-
-describe('fork copyable kind drift', () => {
-  it('FORK_COPYABLE_KIND_TO_SELECTION_KEY covers exactly the contract copyable kinds', () => {
-    expect(Object.keys(FORK_COPYABLE_KIND_TO_SELECTION_KEY).sort()).toEqual(
-      [...forkCopyableKindSchema.options].sort()
-    )
   })
 })

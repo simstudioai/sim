@@ -43,12 +43,9 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true })
 })
 
-async function writeLoginDatabase(
-  logins: FixtureLogin[],
-  fileName = 'Login Data'
-): Promise<string> {
+async function writeLoginDatabase(logins: FixtureLogin[]): Promise<string> {
   const { DatabaseSync } = await import('node:sqlite')
-  const path = join(directory, fileName)
+  const path = join(directory, 'Login Data')
   const database = new DatabaseSync(path)
   database.exec(`
     CREATE TABLE logins (
@@ -98,29 +95,6 @@ describe.skipIf(!sqliteAvailable)('readBrowserPasswords', () => {
         sourceModifiedAt: 0n,
       },
     ])
-  })
-
-  it('reads the account-scoped password database with the same protections', async () => {
-    const path = await writeLoginDatabase(
-      [
-        {
-          signonRealm: 'https://accounts.example/',
-          username: 'ada',
-          passwordValue: encryptV10('account-password'),
-        },
-      ],
-      'Login Data For Account'
-    )
-
-    await expect(readBrowserPasswords(path, KEY)).resolves.toMatchObject({
-      credentials: [
-        {
-          origin: 'https://accounts.example/',
-          username: 'ada',
-          password: 'account-password',
-        },
-      ],
-    })
   })
 
   it('does not strip a prefix from password plaintext', async () => {

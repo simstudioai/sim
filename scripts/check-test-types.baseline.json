@@ -72,10 +72,10 @@
     "TS2554": 1
   },
   "apps/sim/app/api/cli/auth/approve/route.test.ts": {
-    "TS2554": 10
+    "TS2554": 9
   },
   "apps/sim/app/api/cli/auth/poll/route.test.ts": {
-    "TS2554": 7
+    "TS2554": 6
   },
   "apps/sim/app/api/copilot/api-keys/route.test.ts": {
     "TS2554": 1
@@ -87,16 +87,13 @@
     "TS2554": 1
   },
   "apps/sim/app/api/copilot/tool-permission/route.test.ts": {
-    "TS2554": 3
-  },
-  "apps/sim/app/api/credential-groups/slack-managed-users/callback/route.test.ts": {
-    "TS2554": 1
-  },
-  "apps/sim/app/api/cron/cleanup-file-versions/route.test.ts": {
     "TS2554": 2
   },
+  "apps/sim/app/api/cron/cleanup-file-versions/route.test.ts": {
+    "TS2554": 1
+  },
   "apps/sim/app/api/cron/cleanup-stale-executions/route.test.ts": {
-    "TS2554": 3
+    "TS2554": 1
   },
   "apps/sim/app/api/cron/cleanup-table-row-ttl/route.test.ts": {
     "TS2554": 4
@@ -132,7 +129,7 @@
     "TS2554": 4
   },
   "apps/sim/app/api/folders/reorder/route.test.ts": {
-    "TS2554": 3
+    "TS2554": 2
   },
   "apps/sim/app/api/folders/route.test.ts": {
     "TS2352": 1,
@@ -167,9 +164,6 @@
   },
   "apps/sim/app/api/knowledge/slack/oauth/callback/route.test.ts": {
     "TS2554": 8
-  },
-  "apps/sim/app/api/link-preview/route.test.ts": {
-    "TS2554": 1
   },
   "apps/sim/app/api/logs/export/route.test.ts": {
     "TS2554": 9
@@ -213,8 +207,7 @@
     "TS2550": 2
   },
   "apps/sim/app/api/organizations/route.test.ts": {
-    "TS2554": 3,
-    "TS2769": 1
+    "TS2554": 2
   },
   "apps/sim/app/api/pinned-items/route.test.ts": {
     "TS2352": 1,
@@ -227,14 +220,14 @@
     "TS2554": 2
   },
   "apps/sim/app/api/providers/vllm/models/route.test.ts": {
-    "TS2554": 2
+    "TS2554": 1
   },
   "apps/sim/app/api/resume/poll/route.test.ts": {
     "TS2367": 1,
     "TS2554": 10
   },
   "apps/sim/app/api/schedules/execute/route.test.ts": {
-    "TS2739": 30
+    "TS2739": 28
   },
   "apps/sim/app/api/schedules/route.test.ts": {
     "TS2554": 1
@@ -278,7 +271,7 @@
   "apps/sim/app/api/table/import-csv/route.test.ts": {
     "TS2322": 1,
     "TS2345": 1,
-    "TS2554": 8
+    "TS2554": 6
   },
   "apps/sim/app/api/table/utils.test.ts": {
     "TS2353": 1
@@ -301,7 +294,7 @@
     "TS2554": 5
   },
   "apps/sim/app/api/users/me/usage-logs/route.test.ts": {
-    "TS2554": 3
+    "TS2554": 2
   },
   "apps/sim/app/api/v1/audit-logs/[id]/route.test.ts": {
     "TS2345": 1
@@ -352,8 +345,8 @@
     "TS2540": 1
   },
   "apps/sim/app/api/v2/tables/presenters.test.ts": {
-    "TS2345": 5,
-    "TS2739": 7
+    "TS2345": 4,
+    "TS2739": 6
   },
   "apps/sim/app/api/v2/uploads/[uploadId]/route.test.ts": {
     "TS2322": 1
@@ -436,7 +429,7 @@
     "TS2345": 1
   },
   "apps/sim/app/o/[organizationId]/settings/components/integrations/search-source-setup.test.tsx": {
-    "TS2339": 31,
+    "TS2339": 26,
     "TS2345": 2
   },
   "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown.test.ts": {
@@ -654,9 +647,6 @@
   "apps/sim/blocks/visibility/visibility.test.ts": {
     "TS2352": 1
   },
-  "apps/sim/components/integrations/slack-app-manifest.test.tsx": {
-    "TS2339": 1
-  },
   "apps/sim/components/settings/navigation.test.ts": {
     "TS2741": 1
   },
@@ -743,7 +733,7 @@
     "TS2322": 1,
     "TS2339": 4,
     "TS2739": 3,
-    "TS2741": 5
+    "TS2741": 4
   },
   "apps/sim/executor/execution/snapshot-serializer.test.ts": {
     "TS2322": 1,
@@ -764,12 +754,6 @@
   },
   "apps/sim/executor/handlers/agent/memory.test.ts": {
     "TS2739": 1
-  },
-  "apps/sim/executor/handlers/condition/handler.test.ts": {
-    "TS2322": 2,
-    "TS2561": 1,
-    "TS2739": 4,
-    "TS2769": 3
   },
   "apps/sim/executor/handlers/evaluator/handler.test.ts": {
     "TS18048": 1,
@@ -828,17 +812,13 @@
     "TS2352": 3
   },
   "apps/sim/executor/variables/resolvers/loop.test.ts": {
-    "TS2345": 18
+    "TS2345": 16
   },
   "apps/sim/executor/variables/resolvers/parallel.test.ts": {
-    "TS2345": 19
+    "TS2345": 17
   },
   "apps/sim/hooks/queries/credential-groups.test.tsx": {
     "TS2741": 1
-  },
-  "apps/sim/hooks/queries/folders.test.ts": {
-    "TS2322": 1,
-    "TS2551": 1
   },
   "apps/sim/hooks/queries/kb/connectors-cache.test.tsx": {
     "TS2550": 1
@@ -854,9 +834,6 @@
   },
   "apps/sim/hooks/queries/organization.test.tsx": {
     "TS2339": 7
-  },
-  "apps/sim/hooks/queries/scoped-credentials-mutations.test.ts": {
-    "TS2345": 1
   },
   "apps/sim/hooks/queries/search-integrations.test.tsx": {
     "TS2550": 1
@@ -887,9 +864,6 @@
     "TS2493": 1,
     "TS2550": 1
   },
-  "apps/sim/hooks/use-execution-stream.test.tsx": {
-    "TS2322": 1
-  },
   "apps/sim/lib/admin/member-operation.test.ts": {
     "TS2739": 3
   },
@@ -908,12 +882,6 @@
   },
   "apps/sim/lib/api/cursor-binding.test.ts": {
     "TS2769": 1
-  },
-  "apps/sim/lib/api/list-convention.test.ts": {
-    "TS2741": 1
-  },
-  "apps/sim/lib/api/list-keyset-paging.test.ts": {
-    "TS2554": 4
   },
   "apps/sim/lib/api/server/routes/definition.test.ts": {
     "TS2741": 1
@@ -997,9 +965,6 @@
   },
   "apps/sim/lib/billing/workspace-permissions.test.ts": {
     "TS2741": 1
-  },
-  "apps/sim/lib/browser-agent/transport.test.ts": {
-    "TS2345": 1
   },
   "apps/sim/lib/catalog/application/reads.test.ts": {
     "TS2345": 1
@@ -1097,9 +1062,6 @@
     "TS2307": 2,
     "TS2664": 1
   },
-  "apps/sim/lib/core/utils/request-attribution.test.ts": {
-    "TS2769": 2
-  },
   "apps/sim/lib/credential-groups/application/authorization.test.ts": {
     "TS2322": 2
   },
@@ -1151,9 +1113,6 @@
   "apps/sim/lib/credentials/application/list-workspace-credentials.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/credentials/application/managed-oauth-delegation.test.ts": {
-    "TS2554": 1
-  },
   "apps/sim/lib/credentials/application/resolve-organization-personal-token.test.ts": {
     "TS2345": 1
   },
@@ -1162,7 +1121,7 @@
   },
   "apps/sim/lib/credentials/connect-draft.test.ts": {
     "TS18048": 2,
-    "TS2493": 2
+    "TS2493": 1
   },
   "apps/sim/lib/credentials/orchestration/index.test.ts": {
     "TS2352": 2,
@@ -1172,7 +1131,7 @@
     "TS2322": 1
   },
   "apps/sim/lib/custom-tools/application/use-cases.test.ts": {
-    "TS2322": 3
+    "TS2322": 2
   },
   "apps/sim/lib/data-drains/destinations/azure-blob.test.ts": {
     "TS2345": 2,
@@ -1180,7 +1139,7 @@
   },
   "apps/sim/lib/data-drains/destinations/bigquery.test.ts": {
     "TS2345": 1,
-    "TS2352": 3
+    "TS2352": 2
   },
   "apps/sim/lib/data-drains/destinations/datadog.test.ts": {
     "TS2352": 3,
@@ -1213,7 +1172,7 @@
   },
   "apps/sim/lib/embeddings/client.test.ts": {
     "TS2339": 1,
-    "TS2741": 18
+    "TS2741": 17
   },
   "apps/sim/lib/execution/cancel-workflow-execution.test.ts": {
     "TS2740": 1
@@ -1224,10 +1183,6 @@
   "apps/sim/lib/execution/files.test.ts": {
     "TS2322": 1,
     "TS2741": 1
-  },
-  "apps/sim/lib/execution/payloads/large-value-metadata.test.ts": {
-    "TS2339": 2,
-    "TS2493": 1
   },
   "apps/sim/lib/execution/payloads/prune-metadata-sql.test.ts": {
     "TS2345": 1,
@@ -1241,14 +1196,9 @@
   "apps/sim/lib/execution/remote-sandbox/conformance.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/execution/remote-sandbox/fellows-digest.test.ts": {
-    "TS2550": 1,
-    "TS2739": 1,
-    "TS7006": 1
-  },
   "apps/sim/lib/execution/remote-sandbox/resolve.test.ts": {
-    "TS2345": 3,
-    "TS2739": 8
+    "TS2345": 2,
+    "TS2739": 5
   },
   "apps/sim/lib/execution/remote-sandbox/session-sandbox.test.ts": {
     "TS2322": 1
@@ -1260,7 +1210,7 @@
     "TS2739": 4
   },
   "apps/sim/lib/file-parsers/ooxml-encryption.test.ts": {
-    "TS2739": 2
+    "TS2739": 1
   },
   "apps/sim/lib/file-parsers/ooxml-presentation.test.ts": {
     "TS2739": 1
@@ -1274,9 +1224,6 @@
   "apps/sim/lib/file-parsers/pdfjs-server.test.ts": {
     "TS2322": 1,
     "TS2352": 1
-  },
-  "apps/sim/lib/file-parsers/pptx-parser.test.ts": {
-    "TS2739": 1
   },
   "apps/sim/lib/file-parsers/sheet-display-text.test.ts": {
     "TS2694": 1
@@ -1390,11 +1337,11 @@
     "TS2739": 1
   },
   "apps/sim/lib/internal/mssql/query.test.ts": {
-    "TS18048": 5,
-    "TS2493": 3
+    "TS18048": 3,
+    "TS2493": 2
   },
   "apps/sim/lib/internal/oci/client.server.test.ts": {
-    "TS2345": 4
+    "TS2345": 3
   },
   "apps/sim/lib/internal/onedrive/operations.test.ts": {
     "TS2305": 1
@@ -1586,16 +1533,12 @@
   "apps/sim/lib/knowledge/connectors/member-provisioning.test.ts": {
     "TS2322": 1
   },
-  "apps/sim/lib/knowledge/connectors/member-sync-engine.test.ts": {
-    "TS2741": 1
-  },
   "apps/sim/lib/knowledge/connectors/sync-content-pass.test.ts": {
     "TS2345": 1
   },
   "apps/sim/lib/knowledge/connectors/sync-engine.test.ts": {
     "TS2322": 2,
     "TS2345": 14,
-    "TS2739": 1,
     "TS2741": 3
   },
   "apps/sim/lib/knowledge/connectors/sync-persistence.test.ts": {
@@ -1653,9 +1596,6 @@
   "apps/sim/lib/knowledge/orchestration/connectors.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/knowledge/orchestration/documents.test.ts": {
-    "TS2339": 1
-  },
   "apps/sim/lib/knowledge/projection/enqueue.test.ts": {
     "TS2345": 1
   },
@@ -1708,9 +1648,6 @@
   "apps/sim/lib/logs/execution/trace-spans/trace-spans.test.ts": {
     "TS2741": 8
   },
-  "apps/sim/lib/logs/fetch-log-detail.test.ts": {
-    "TS2741": 1
-  },
   "apps/sim/lib/logs/folder-scope.test.ts": {
     "TS2559": 2
   },
@@ -1750,9 +1687,6 @@
   "apps/sim/lib/mcp/service.test.ts": {
     "TS2345": 1,
     "TS2556": 1
-  },
-  "apps/sim/lib/mcp/tool-validation.test.ts": {
-    "TS2345": 1
   },
   "apps/sim/lib/memory/agent-turn-session.test.ts": {
     "TS2741": 4
@@ -1801,7 +1735,6 @@
     "TS2769": 1
   },
   "apps/sim/lib/mothership/agent-cli/services.test.ts": {
-    "TS2345": 2,
     "TS2353": 1
   },
   "apps/sim/lib/mothership/application/execute-table-use-case.test.ts": {
@@ -1856,9 +1789,6 @@
     "TS2339": 4,
     "TS2698": 1
   },
-  "apps/sim/lib/mothership/request/session/event.test.ts": {
-    "TS2339": 2
-  },
   "apps/sim/lib/mothership/request/session/recovery.test.ts": {
     "TS2532": 2
   },
@@ -1875,7 +1805,7 @@
     "TS2741": 8
   },
   "apps/sim/lib/mothership/request/tools/permission.test.ts": {
-    "TS2339": 3
+    "TS2339": 2
   },
   "apps/sim/lib/mothership/request/tools/workflow-client-fallback.test.ts": {
     "TS2345": 2
@@ -1889,12 +1819,9 @@
   "apps/sim/lib/mothership/resources/search.test.ts": {
     "TS2353": 1
   },
-  "apps/sim/lib/mothership/tasks/wake.test.ts": {
-    "TS18046": 2
-  },
   "apps/sim/lib/mothership/tool-executor/executor.test.ts": {
     "TS2345": 2,
-    "TS2741": 3
+    "TS2741": 1
   },
   "apps/sim/lib/mothership/tools/client/completion.test.ts": {
     "TS2339": 1
@@ -1961,7 +1888,7 @@
     "TS2352": 1
   },
   "apps/sim/lib/posthog/server.test.ts": {
-    "TS2769": 2
+    "TS2769": 1
   },
   "apps/sim/lib/pptx-renderer/renderer/echarts-runtime-render.test.ts": {
     "TS2341": 1
@@ -1971,7 +1898,7 @@
     "TS2493": 1
   },
   "apps/sim/lib/selectors/manifest.test.ts": {
-    "TS2339": 3
+    "TS2339": 2
   },
   "apps/sim/lib/selectors/server/integration-access.test.ts": {
     "TS2345": 2
@@ -1979,9 +1906,6 @@
   "apps/sim/lib/settings/application/workspace-section-access.test.ts": {
     "TS2345": 1,
     "TS2739": 3
-  },
-  "apps/sim/lib/sim-search/connectors.test.ts": {
-    "TS2322": 1
   },
   "apps/sim/lib/sim-search/live/application.test.ts": {
     "TS2345": 1,
@@ -2019,7 +1943,7 @@
   "apps/sim/lib/table/application/rows.test.ts": {
     "TS2322": 4,
     "TS2353": 2,
-    "TS2739": 5,
+    "TS2739": 4,
     "TS2741": 1
   },
   "apps/sim/lib/table/application/runs.test.ts": {
@@ -2245,23 +2169,16 @@
   },
   "apps/sim/lib/workflows/comparison/compare.test.ts": {
     "TS2739": 1,
-    "TS2741": 14
+    "TS2741": 12
   },
   "apps/sim/lib/workflows/comparison/format-description.test.ts": {
     "TS2322": 1
-  },
-  "apps/sim/lib/workflows/comparison/normalize.test.ts": {
-    "TS2322": 2,
-    "TS2741": 1
   },
   "apps/sim/lib/workflows/comparison/redact.test.ts": {
     "TS2353": 1
   },
   "apps/sim/lib/workflows/custom-blocks/child-execution.test.ts": {
     "TS2339": 5
-  },
-  "apps/sim/lib/workflows/dynamic-handle-topology.test.ts": {
-    "TS2352": 1
   },
   "apps/sim/lib/workflows/editing/validation.test.ts": {
     "TS2322": 1
@@ -2331,7 +2248,7 @@
     "TS2741": 1
   },
   "apps/sim/lib/workflows/subblocks/visibility.test.ts": {
-    "TS2345": 4
+    "TS2345": 2
   },
   "apps/sim/lib/workspace-events/rules.test.ts": {
     "TS2353": 1
@@ -2391,12 +2308,8 @@
     "TS2352": 1,
     "TS2493": 1
   },
-  "apps/sim/providers/__fixtures__/anthropic/fixtures.test.ts": {
-    "TS2339": 1,
-    "TS2345": 7
-  },
   "apps/sim/providers/anthropic/core.test.ts": {
-    "TS2353": 3,
+    "TS2353": 2,
     "TS2740": 5
   },
   "apps/sim/providers/anthropic/streaming-tool-loop.test.ts": {
@@ -2430,9 +2343,6 @@
   "apps/sim/providers/conversation-summary.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/providers/deepseek/index.test.ts": {
-    "TS2353": 1
-  },
   "apps/sim/providers/fireworks/index.test.ts": {
     "TS2741": 1
   },
@@ -2446,7 +2356,6 @@
   "apps/sim/providers/groq/index.test.ts": {
     "TS18046": 1,
     "TS2345": 1,
-    "TS2353": 1,
     "TS2739": 2
   },
   "apps/sim/providers/index.test.ts": {
@@ -2500,7 +2409,7 @@
     "TS2739": 1
   },
   "apps/sim/providers/streaming-execution.test.ts": {
-    "TS2322": 4
+    "TS2322": 3
   },
   "apps/sim/providers/together/index.test.ts": {
     "TS18046": 1,
@@ -2510,13 +2419,12 @@
     "TS2339": 1
   },
   "apps/sim/providers/utils.test.ts": {
-    "TS2345": 2,
     "TS2353": 2,
-    "TS2554": 20
+    "TS2554": 11
   },
   "apps/sim/providers/vllm/index.test.ts": {
     "TS18046": 1,
-    "TS2339": 8
+    "TS2339": 2
   },
   "apps/sim/providers/xai/billing.test.ts": {
     "TS2353": 3
@@ -2545,7 +2453,7 @@
     "TS2345": 25
   },
   "apps/sim/tools/ashby/ashby.test.ts": {
-    "TS2339": 3
+    "TS2339": 2
   },
   "apps/sim/tools/assistant-execution.test.ts": {
     "TS2554": 2
@@ -2555,22 +2463,18 @@
     "TS2554": 1
   },
   "apps/sim/tools/bitbucket/pipelines.test.ts": {
-    "TS2322": 1,
     "TS2352": 1
   },
   "apps/sim/tools/circleback/circleback.test.ts": {
     "TS2352": 4
   },
   "apps/sim/tools/cloudflare/cloudflare.test.ts": {
-    "TS2339": 44,
+    "TS2339": 39,
     "TS2352": 1,
     "TS7053": 5
   },
   "apps/sim/tools/databricks/databricks.test.ts": {
     "TS2532": 1
-  },
-  "apps/sim/tools/datadog/datadog.test.ts": {
-    "TS2349": 2
   },
   "apps/sim/tools/daytona/sandbox_path_safety.test.ts": {
     "TS2352": 1
@@ -2579,40 +2483,28 @@
     "TS2322": 16
   },
   "apps/sim/tools/enrow-hosting.test.ts": {
-    "TS2345": 8,
-    "TS2352": 3
+    "TS2345": 7
   },
   "apps/sim/tools/falai-hosting.test.ts": {
     "TS2739": 2
   },
   "apps/sim/tools/file-message-operation-security.test.ts": {
-    "TS2345": 2
+    "TS2345": 1
   },
   "apps/sim/tools/file-message-operations.test.ts": {
     "TS2322": 2
   },
-  "apps/sim/tools/file-message-provider-clients.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/tools/file/search.test.ts": {
-    "TS18048": 1,
-    "TS2722": 1
-  },
   "apps/sim/tools/github/branch_protection_and_workflow_runs.test.ts": {
     "TS2352": 1
-  },
-  "apps/sim/tools/github/create_pr_review.test.ts": {
-    "TS18048": 1,
-    "TS2339": 1
   },
   "apps/sim/tools/github/list_review_threads.test.ts": {
     "TS2322": 3
   },
   "apps/sim/tools/gitlab/access.test.ts": {
-    "TS2349": 5
+    "TS2349": 2
   },
   "apps/sim/tools/gitlab/groups.test.ts": {
-    "TS2349": 7
+    "TS2349": 4
   },
   "apps/sim/tools/gmail/read.test.ts": {
     "TS2741": 1
@@ -2620,10 +2512,7 @@
   "apps/sim/tools/harmonic/harmonic.test.ts": {
     "TS2345": 1,
     "TS2739": 5,
-    "TS2741": 8
-  },
-  "apps/sim/tools/hunter/hunter.test.ts": {
-    "TS2352": 2
+    "TS2741": 4
   },
   "apps/sim/tools/index.test.ts": {
     "TS2339": 2,
@@ -2633,20 +2522,17 @@
     "TS7031": 1
   },
   "apps/sim/tools/jotform/jotform.test.ts": {
-    "TS2352": 15
+    "TS2352": 4
   },
   "apps/sim/tools/knowledge/knowledge.test.ts": {
     "TS2322": 2,
-    "TS2339": 6
+    "TS2339": 4
   },
   "apps/sim/tools/linkedin/share_post.test.ts": {
-    "TS2345": 5
+    "TS2345": 3
   },
   "apps/sim/tools/llm/chat.test.ts": {
     "TS2739": 1
-  },
-  "apps/sim/tools/logfire/get_trace.test.ts": {
-    "TS2349": 1
   },
   "apps/sim/tools/managed_agent/list_events.test.ts": {
     "TS2352": 3
@@ -2659,10 +2545,6 @@
   },
   "apps/sim/tools/microsoft_ad/list_user_devices.test.ts": {
     "TS2352": 1
-  },
-  "apps/sim/tools/microsoft_dynamics_365/dynamics_crm.test.ts": {
-    "TS2339": 2,
-    "TS2532": 2
   },
   "apps/sim/tools/modal/call_function.test.ts": {
     "TS2345": 4
@@ -2684,7 +2566,7 @@
     "TS2532": 3
   },
   "apps/sim/tools/okta/tools.test.ts": {
-    "TS2345": 17,
+    "TS2345": 13,
     "TS2349": 7
   },
   "apps/sim/tools/opaque-model-input-selectors.test.ts": {
@@ -2694,7 +2576,7 @@
     "TS2345": 5
   },
   "apps/sim/tools/pitchbook/pitchbook.test.ts": {
-    "TS2532": 3
+    "TS2532": 2
   },
   "apps/sim/tools/quickbooks/api_accuracy.test.ts": {
     "TS2339": 4,
@@ -2713,20 +2595,20 @@
     "TS2741": 12
   },
   "apps/sim/tools/semrush/semrush.test.ts": {
-    "TS2345": 5
+    "TS2345": 3
   },
   "apps/sim/tools/serper/search.test.ts": {
     "TS2352": 1
   },
   "apps/sim/tools/servicenow/servicenow.test.ts": {
-    "TS2345": 13,
+    "TS2345": 9,
     "TS7053": 1
   },
   "apps/sim/tools/slack/agent_sessions.test.ts": {
     "TS2349": 1
   },
   "apps/sim/tools/slack/canvas.test.ts": {
-    "TS2739": 13
+    "TS2739": 6
   },
   "apps/sim/tools/slack/list_channels.test.ts": {
     "TS2353": 3
@@ -2744,27 +2626,21 @@
     "TS7006": 1
   },
   "apps/sim/tools/splunk/requests.test.ts": {
-    "TS2345": 3,
-    "TS2349": 5,
+    "TS2345": 2,
+    "TS2349": 3,
     "TS2352": 1
   },
   "apps/sim/tools/sqs/contract-guards.test.ts": {
-    "TS18048": 14
+    "TS18048": 10
   },
   "apps/sim/tools/square/idempotency.test.ts": {
-    "TS18046": 4
+    "TS18046": 1
   },
   "apps/sim/tools/table/response.test.ts": {
     "TS7053": 1
   },
-  "apps/sim/tools/tinyfish/tinyfish.test.ts": {
-    "TS2352": 2
-  },
   "apps/sim/tools/vercel/edge_config_path_safety.test.ts": {
     "TS2322": 4
-  },
-  "apps/sim/tools/whatsapp/whatsapp.test.ts": {
-    "TS2349": 1
   },
   "apps/sim/tools/zoho_desk/list_tickets.test.ts": {
     "TS2352": 2

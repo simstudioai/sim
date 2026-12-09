@@ -2017,10 +2017,6 @@ export function isInternalToolOperationRegistered(toolId: string): boolean {
   return handlerLoaders.has(toolId) || isMcpTool(toolId)
 }
 
-export function getRegisteredInternalToolOperationIds(): string[] {
-  return [...handlerLoaders.keys()]
-}
-
 export async function getInternalToolOperationHandler(
   toolId: string
 ): Promise<InternalToolOperationHandler<InternalToolOperationResult> | null> {

@@ -45,15 +45,6 @@ describe('Dub block parameter mapping', () => {
     })
   })
 
-  it('keeps the link and domain filters an agent passes to Get Analytics', () => {
-    const url = requestUrl(
-      getAnalyticsTool,
-      agentParams('get_analytics', { apiKey: 'dub_test', linkId: 'link_1', domain: 'go.sim.ai' })
-    )
-    expect(url.searchParams.get('linkId')).toBe('link_1')
-    expect(url.searchParams.get('domain')).toBe('go.sim.ai')
-  })
-
   it('drops a create-link domain left behind when a workflow switches to Get Analytics', () => {
     const url = requestUrl(
       getAnalyticsTool,

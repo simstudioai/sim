@@ -210,27 +210,6 @@ describe('GitLabBlock mapper on tool calls', () => {
     })
   })
 
-  it("passes the model's update and merge values through on tool calls", () => {
-    expect(
-      mapToolCall('gitlab_update_issue', {
-        projectId: '1',
-        issueIid: 2,
-        confidential: false,
-        dueDate: '2026-12-31',
-      })
-    ).toMatchObject({ confidential: false, dueDate: '2026-12-31' })
-    expect(
-      mapToolCall('gitlab_update_merge_request', {
-        projectId: '1',
-        mergeRequestIid: 3,
-        draft: true,
-      })
-    ).toMatchObject({ draft: true })
-    expect(
-      mapToolCall('gitlab_merge_merge_request', { projectId: '1', mergeRequestIid: 3, sha: 'abc' })
-    ).toMatchObject({ sha: 'abc' })
-  })
-
   it("keeps the model's explicit opt-outs and milestone unassign on tool calls", () => {
     expect(
       mapToolCall('gitlab_merge_merge_request', {

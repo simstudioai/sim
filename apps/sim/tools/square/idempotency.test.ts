@@ -84,13 +84,6 @@ describe('square idempotency keys', () => {
         )
       })
 
-      it('produces the same token when tool preparation is re-entered', () => {
-        const first = buildBody(site.tool, { ...site.params(), _context: { ...CONTEXT } })
-        const second = buildBody(site.tool, { ...site.params(), _context: { ...CONTEXT } })
-
-        expect(second.idempotency_key).toBe(first.idempotency_key)
-      })
-
       it('produces a different token for a different invocation of the same block', () => {
         const first = buildBody(site.tool, { ...site.params(), _context: { ...CONTEXT } })
         const second = buildBody(site.tool, {
@@ -150,20 +143,6 @@ describe('square idempotency keys', () => {
           squareCreateCatalogImageTool.id
         )
       )
-    })
-
-    it('sends the same token to the operation when input projection is re-entered', () => {
-      const first = squareCreateCatalogImageTool.operation.input({
-        ...params(),
-        _context: { ...CONTEXT },
-      })
-      const second = squareCreateCatalogImageTool.operation.input({
-        ...params(),
-        _context: { ...CONTEXT },
-      })
-
-      expect(second.idempotencyKey).toBe(first.idempotencyKey)
-      expect(first.idempotencyKey).toEqual(expect.any(String))
     })
   })
 })

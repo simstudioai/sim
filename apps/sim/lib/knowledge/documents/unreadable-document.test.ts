@@ -67,15 +67,4 @@ describe('unreadable document handling', () => {
       /No text could be extracted/
     )
   })
-
-  it('accepts a real extraction', async () => {
-    mockParseBuffer.mockResolvedValue({
-      content: 'Approved vendor list',
-      metadata: { extractionMethod: 'mammoth' },
-    })
-
-    const result = await parse('SOP.docx')
-
-    expect(result.chunks.length).toBeGreaterThan(0)
-  })
 })

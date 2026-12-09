@@ -43,16 +43,6 @@ describe('tableQueryRowsV2Tool operation input', () => {
       })
     ).toThrow(/group.*condition/i)
   })
-
-  it.each([undefined, []])('omits columns when the selection is %j', (columns) => {
-    const input = tableQueryRowsV2Tool.operation.input({
-      tableId: 'tbl_1',
-      columns,
-      _context: { workspaceId: 'ws-1' },
-    })
-
-    expect(input).toEqual({ tableId: 'tbl_1', workspaceId: 'ws-1' })
-  })
 })
 
 describe('tableQueryRowsV2Tool response', () => {

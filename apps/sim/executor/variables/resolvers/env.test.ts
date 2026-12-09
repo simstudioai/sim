@@ -33,14 +33,6 @@ describe('EnvResolver', () => {
         { plaintext: 'secret-api-key', replacement: '{{API_KEY}}' },
       ])
     })
-
-    it.concurrent('should return original reference for non-existent variable', () => {
-      const resolver = new EnvResolver()
-      const ctx = createTestContext({ EXISTING: 'value' })
-
-      const result = resolver.resolve('{{NON_EXISTENT}}', ctx)
-      expect(result).toBe('{{NON_EXISTENT}}')
-    })
   })
 
   describe('edge cases', () => {

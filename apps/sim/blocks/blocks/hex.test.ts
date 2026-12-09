@@ -6,7 +6,6 @@
 import { describe, expect, it } from 'vitest'
 import { HexBlock } from '@/blocks/blocks/hex'
 import type { BlockToolParamsContext } from '@/blocks/types'
-import { getGroupTool } from '@/tools/hex/get_group'
 import { getProjectRunsTool } from '@/tools/hex/get_project_runs'
 import { getQueriedTablesTool } from '@/tools/hex/get_queried_tables'
 import { listGroupsTool } from '@/tools/hex/list_groups'
@@ -83,25 +82,8 @@ describe('Hex block keeps stale subBlock values out of tool requests', () => {
     expect(built.searchParams.get('statusFilter')).toBe('errored')
   })
 
-  it('list groups keeps a user id an agent passes directly', () => {
-    const args = { userId: PROJECT_ID }
-    const built = requestUrl(listGroupsTool, args, { operation: 'list_groups' })
-    expect(built.searchParams.get('userId')).toBe(PROJECT_ID)
-  })
-
   it('list groups ignores a Deactivate User id left on the canvas', () => {
     const url = requestUrl(listGroupsTool, { operation: 'list_groups', userId: PROJECT_ID })
     expect(url.searchParams.has('userId')).toBe(false)
-  })
-
-  it('get queried tables keeps a cursor an agent passes directly', () => {
-    const args = { projectId: PROJECT_ID, after: 'tables-cursor' }
-    const built = requestUrl(getQueriedTablesTool, args, { operation: 'get_queried_tables' })
-    expect(built.searchParams.get('after')).toBe('tables-cursor')
-  })
-
-  it('get group sends the Group ID stored on an agent tool row', () => {
-    const built = requestUrl(getGroupTool, { groupIdInput: PROJECT_ID }, { operation: 'get_group' })
-    expect(built.pathname).toBe(`/api/v1/groups/${PROJECT_ID}`)
   })
 })

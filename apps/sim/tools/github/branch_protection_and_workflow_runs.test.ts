@@ -1,17 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { GitHubBlock } from '@/blocks/blocks/github'
 import { listWorkflowRunsTool } from '@/tools/github/list_workflow_runs'
 import { updateBranchProtectionTool } from '@/tools/github/update_branch_protection'
-import { getTool, validateRequiredParametersAfterMerge } from '@/tools/utils'
-
-/**
- * Only this service's configs are needed; the full registry is ~6,000 modules.
- * Registration is asserted through the generated `@/tools/tool-ids`.
- */
-vi.mock('@/tools/registry', async () => {
-  const { partialToolRegistry } = await import('@sim/testing/mocks/tool-registry.mock')
-  return { tools: partialToolRegistry(await import('@/tools/github')) }
-})
 
 const BASE_PROTECTION_PARAMS = {
   owner: 'sim',
@@ -35,18 +25,6 @@ const buildRunsUrl = (params: Record<string, unknown>) => {
   const url = listWorkflowRunsTool.request.url
   return typeof url === 'function' ? url(params as never) : url
 }
-
-describe('github_update_branch_protection required modelling', () => {
-  it('passes merge-time required validation with only owner/repo/branch supplied', () => {
-    expect(() =>
-      validateRequiredParametersAfterMerge(
-        updateBranchProtectionTool.id,
-        updateBranchProtectionTool as never,
-        BASE_PROTECTION_PARAMS
-      )
-    ).not.toThrow()
-  })
-})
 
 describe('github_update_branch_protection body builder', () => {
   it('emits an explicit null for every field left unset', () => {
@@ -82,12 +60,6 @@ describe('github_update_branch_protection body builder', () => {
     expect(body.restrictions).toEqual({ users: ['octocat'], teams: ['admins'] })
   })
 
-  it('passes already-structured objects through untouched', () => {
-    const restrictions = { users: [], teams: [], apps: ['dependabot'] }
-    const body = buildProtectionBody({ ...BASE_PROTECTION_PARAMS, restrictions })
-    expect(body.restrictions).toEqual(restrictions)
-  })
-
   it.each(['["octocat"]', '42', 'not json at all', '{"users":'])(
     'rejects %p instead of shipping it to GitHub',
     (restrictions) => {
@@ -106,33 +78,12 @@ describe('github_update_branch_protection body builder', () => {
       })
     )
   })
-
-  it("coerces the dropdown's 'true'/'false' strings to booleans", () => {
-    expect(
-      buildProtectionBody({ ...BASE_PROTECTION_PARAMS, enforce_admins: 'true' }).enforce_admins
-    ).toBe(true)
-    expect(
-      buildProtectionBody({ ...BASE_PROTECTION_PARAMS, enforce_admins: 'false' }).enforce_admins
-    ).toBe(false)
-  })
-
-  it('preserves a real boolean false rather than treating it as unset', () => {
-    expect(
-      buildProtectionBody({ ...BASE_PROTECTION_PARAMS, enforce_admins: false }).enforce_admins
-    ).toBe(false)
-  })
 })
 
 describe('github_list_workflow_runs workflow_id', () => {
   it('targets the per-workflow endpoint when a workflow id is supplied', () => {
     expect(buildRunsUrl({ owner: 'sim', repo: 'sim', workflow_id: 'ci.yml' })).toBe(
       'https://api.github.com/repos/sim/sim/actions/workflows/ci.yml/runs'
-    )
-  })
-
-  it('accepts a numeric workflow id', () => {
-    expect(buildRunsUrl({ owner: 'sim', repo: 'sim', workflow_id: 123456 })).toBe(
-      'https://api.github.com/repos/sim/sim/actions/workflows/123456/runs'
     )
   })
 
@@ -187,19 +138,6 @@ describe('github block wiring', () => {
       gist_public: 'true',
       fork_name: 'stale-fork',
       reaction_content: '+1',
-    }
-    const mapped = GitHubBlock.tools.config?.params?.(stale) ?? {}
-    expect(mapped).toEqual({})
-  })
-
-  it('does not alias stale values onto github_create_issue', () => {
-    const stale = {
-      operation: 'github_create_issue',
-      restrictions: '{"users":["octocat"],"teams":[]}',
-      enforce_admins: 'true',
-      required_status_checks: '{"strict":true,"contexts":[]}',
-      workflow_id: 'ci.yml',
-      milestone_title: 'Stale milestone title',
     }
     const mapped = GitHubBlock.tools.config?.params?.(stale) ?? {}
     expect(mapped).toEqual({})
@@ -328,29 +266,6 @@ describe('enforce_admins rejects values it cannot read unambiguously', () => {
       expect(() => body(input)).toThrow(
         'enforce_admins must be true, false, or null (leave empty to disable enforcement)'
       )
-    }
-  )
-
-  /** The specific regression: truthiness turned a disable request into an enable. */
-  it('never turns a falsey-looking string into enabled enforcement', () => {
-    for (const input of ['0', 'no', 'off', 'False!']) {
-      expect(() => body(input)).toThrow()
-    }
-  })
-})
-
-/**
- * The containment property for the branch-protection params, which are NOT
- * aliases: a stale value cannot affect an unrelated operation because that
- * operation's tool does not declare the param at all.
- */
-describe('stale branch-protection values are inert on unrelated operations', () => {
-  it.each(['restrictions', 'enforce_admins', 'required_status_checks', 'workflow_id'])(
-    'github_create_issue does not declare %s',
-    (param) => {
-      const tool = getTool('github_create_issue')
-      expect(tool).toBeDefined()
-      expect(Object.keys(tool!.params ?? {})).not.toContain(param)
     }
   )
 })

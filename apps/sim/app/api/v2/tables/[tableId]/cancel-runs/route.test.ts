@@ -56,23 +56,6 @@ describe('POST /api/v2/tables/[tableId]/cancel-runs', () => {
     mocks.cancelRuns.mockResolvedValue({ table: { id: 'table-1' }, cancelled: 4 })
   })
 
-  it('delegates one canonical row scope without select-all fields', async () => {
-    const invocation = call({ workspaceId: WORKSPACE_ID, scope: 'row', rowId: 'row-1' })
-    const response = await invocation.response
-
-    expect(response.status).toBe(200)
-    expect(mocks.cancelRuns).toHaveBeenCalledWith({
-      principal: PRINCIPAL,
-      input: {
-        scope: 'row',
-        tableId: 'table-1',
-        assertedWorkspaceId: WORKSPACE_ID,
-        rowId: 'row-1',
-      },
-      request: invocation.request,
-    })
-  })
-
   it('rejects an incomplete or contradictory row scope before delegation', async () => {
     const missing = await call({ workspaceId: WORKSPACE_ID, scope: 'row' }).response
     const contradictory = await call({

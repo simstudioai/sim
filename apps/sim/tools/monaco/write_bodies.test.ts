@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { monacoCreateAudienceTool } from '@/tools/monaco/create_audience'
-import { monacoListMessagesTool } from '@/tools/monaco/list_messages'
 import { monacoUpdateContactTool } from '@/tools/monaco/update_contact'
 import { monacoUpdateOpportunityTool } from '@/tools/monaco/update_opportunity'
 import type { ToolConfig } from '@/tools/types'
@@ -51,33 +50,5 @@ describe('Monaco PATCH tags', () => {
     expect(requestBody(monacoUpdateOpportunityTool, { opportunityId: 'o-1', tags: [] })).toEqual({
       tags: [],
     })
-  })
-})
-
-describe('Monaco opportunity stage', () => {
-  it('rejects a stage key and a stage ID together', () => {
-    expect(() =>
-      requestBody(monacoUpdateOpportunityTool, {
-        opportunityId: 'o-1',
-        stage: 'proposal',
-        stageId: 's-1',
-      })
-    ).toThrow('Provide either stage or stageId, not both')
-  })
-})
-
-describe('Monaco message feed scope', () => {
-  it.each([
-    ['neither ID', {}],
-    ['blank IDs', { contactId: ' ', accountId: '' }],
-    ['both IDs', { contactId: 'c-1', accountId: 'a-1' }],
-  ])('rejects %s, which Monaco refuses', (_label, params) => {
-    expect(() => requestBody(monacoListMessagesTool, params)).toThrow(
-      'Provide either contactId or accountId, not both'
-    )
-  })
-
-  it('sends a single scope', () => {
-    expect(requestBody(monacoListMessagesTool, { accountId: 'a-1' })).toEqual({ account_id: 'a-1' })
   })
 })

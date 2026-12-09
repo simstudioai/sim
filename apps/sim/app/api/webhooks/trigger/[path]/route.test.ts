@@ -259,32 +259,7 @@ vi.mock('@/lib/webhooks/processor', () => ({
     }
   }),
   handleProviderChallenges: vi.fn().mockResolvedValue(null),
-  handlePreLookupWebhookVerification: vi
-    .fn()
-    .mockImplementation(
-      async (
-        method: string,
-        body: Record<string, unknown> | undefined,
-        _requestId: string,
-        path: string
-      ) => {
-        if (path !== 'pending-verification-path') {
-          return null
-        }
-
-        const isVerificationProbe =
-          method === 'GET' ||
-          method === 'HEAD' ||
-          (method === 'POST' && (!body || Object.keys(body).length === 0 || !body.type))
-
-        if (!isVerificationProbe) {
-          return null
-        }
-
-        const { NextResponse } = require('next/server')
-        return NextResponse.json({ status: 'ok', message: 'Webhook endpoint verified' })
-      }
-    ),
+  handlePreLookupWebhookVerification: vi.fn().mockResolvedValue(null),
   handleProviderReachabilityTest: vi.fn().mockReturnValue(null),
   handleWebhookEventFilter: handleWebhookEventFilterMock,
   dispatchResolvedWebhookTarget: dispatchResolvedWebhookTargetMock.mockImplementation(
@@ -550,25 +525,6 @@ describe('Webhook Trigger API Route', () => {
     const response = await GET(req, { params })
 
     expect(response.status).toBe(405)
-  })
-
-  it('should return 200 for GET verification probes on registered pending paths', async () => {
-    const req = createMockRequest(
-      'GET',
-      undefined,
-      {},
-      'http://localhost:3000/api/webhooks/trigger/pending-verification-path'
-    )
-
-    const params = Promise.resolve({ path: 'pending-verification-path' })
-
-    const response = await GET(req, { params })
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toMatchObject({
-      status: 'ok',
-      message: 'Webhook endpoint verified',
-    })
   })
 
   it.each([

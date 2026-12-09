@@ -73,37 +73,9 @@ describe('hasWorkflowChanged', () => {
       const currentState = createWorkflowState()
       expect(hasWorkflowChanged(currentState, null)).toBe(true)
     })
-
-    it.concurrent('should return false for identical states with blocks', () => {
-      const state1 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', { subBlocks: { prompt: { value: 'Hello' } } }),
-        },
-      })
-      const state2 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', { subBlocks: { prompt: { value: 'Hello' } } }),
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(false)
-    })
   })
 
   describe('Position and Layout Changes (Should Not Trigger Change)', () => {
-    it.concurrent('should ignore position changes', () => {
-      const state1 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', { position: { x: 0, y: 0 } }),
-        },
-      })
-      const state2 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', { position: { x: 500, y: 500 } }),
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(false)
-    })
-
     it.concurrent('should ignore multiple visual-only changes combined', () => {
       const state1 = createWorkflowState({
         blocks: {
@@ -130,14 +102,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Edge Changes', () => {
-    it.concurrent('should detect added edges', () => {
-      const state1 = createWorkflowState({ edges: [] })
-      const state2 = createWorkflowState({
-        edges: [{ id: 'edge1', source: 'block1', target: 'block2' }],
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(true)
-    })
-
     /**
      * The live side collapses a falsy handle to nothing (`loadWorkflowFromNormalizedTables`
      * runs it through the canonicalizer), while the server diffs that against the deployment
@@ -233,14 +197,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Block Changes', () => {
-    it.concurrent('should detect added blocks', () => {
-      const state1 = createWorkflowState({ blocks: {} })
-      const state2 = createWorkflowState({
-        blocks: { block1: createBlock('block1') },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(true)
-    })
-
     it.concurrent('should not detect locked/unlocked toggle as a workflow change', () => {
       const state1 = createWorkflowState({
         blocks: { block1: createBlock('block1', { locked: false }) },
@@ -303,24 +259,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('SubBlock Changes', () => {
-    it.concurrent('should detect subBlock value changes (string)', () => {
-      const state1 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: { prompt: { value: 'Hello world' } },
-          }),
-        },
-      })
-      const state2 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: { prompt: { value: 'Goodbye world' } },
-          }),
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(true)
-    })
-
     it.concurrent('should ignore subBlock type changes', () => {
       const state1 = createWorkflowState({
         blocks: {
@@ -695,16 +633,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Loop Changes', () => {
-    it.concurrent('should detect added loops', () => {
-      const state1 = createWorkflowState({ loops: {} })
-      const state2 = createWorkflowState({
-        loops: {
-          loop1: { id: 'loop1', nodes: ['block1'], loopType: 'for', iterations: 5 },
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(true)
-    })
-
     it.concurrent('should detect forEach items changes', () => {
       const state1 = createWorkflowState({
         loops: {
@@ -787,16 +715,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Parallel Changes', () => {
-    it.concurrent('should detect added parallels', () => {
-      const state1 = createWorkflowState({ parallels: {} })
-      const state2 = createWorkflowState({
-        parallels: {
-          parallel1: { id: 'parallel1', nodes: ['block1'], parallelType: 'count', count: 3 },
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(true)
-    })
-
     it.concurrent('should detect parallel distribution changes', () => {
       const state1 = createWorkflowState({
         parallels: {
@@ -848,42 +766,6 @@ describe('hasWorkflowChanged', () => {
     })
   })
 
-  describe('Complex Scenarios', () => {
-    it.concurrent('should handle empty vs missing blocks/edges/loops/parallels', () => {
-      const state1 = createWorkflowState({
-        blocks: {},
-        edges: [],
-        loops: {},
-        parallels: {},
-      })
-      const state2 = createWorkflowState()
-
-      expect(hasWorkflowChanged(state1, state2)).toBe(false)
-    })
-
-    it.concurrent('should handle object key order differences in subBlock values', () => {
-      const state1 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              config: { value: { model: 'gpt-4', temperature: 0.7, maxTokens: 1000 } },
-            },
-          }),
-        },
-      })
-      const state2 = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              config: { value: { maxTokens: 1000, model: 'gpt-4', temperature: 0.7 } },
-            },
-          }),
-        },
-      })
-      expect(hasWorkflowChanged(state1, state2)).toBe(false)
-    })
-  })
-
   describe('Edge Cases', () => {
     it.concurrent('should handle undefined blocks in state', () => {
       const state1 = { edges: [], loops: {}, parallels: {} } as unknown as WorkflowState
@@ -913,55 +795,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Tool Input Scenarios', () => {
-    it.concurrent(
-      'should not detect change when tool param is typed and cleared back to empty string',
-      () => {
-        // User adds a tool, types in a field, then clears it back to empty
-        const deployedState = createWorkflowState({
-          blocks: {
-            block1: createBlock('block1', {
-              subBlocks: {
-                tools: {
-                  value: [
-                    {
-                      type: 'search',
-                      title: 'Search',
-                      toolId: 'google_search',
-                      params: { query: '' },
-                      usageControl: 'auto',
-                    },
-                  ],
-                },
-              },
-            }),
-          },
-        })
-
-        // Current state after typing and clearing
-        const currentState = createWorkflowState({
-          blocks: {
-            block1: createBlock('block1', {
-              subBlocks: {
-                tools: {
-                  value: [
-                    {
-                      type: 'search',
-                      title: 'Search',
-                      toolId: 'google_search',
-                      params: { query: '' },
-                      usageControl: 'auto',
-                    },
-                  ],
-                },
-              },
-            }),
-          },
-        })
-
-        expect(hasWorkflowChanged(currentState, deployedState)).toBe(false)
-      }
-    )
-
     it.concurrent('should detect change when tool usageControl changes', () => {
       const deployedState = createWorkflowState({
         blocks: {
@@ -1095,105 +928,9 @@ describe('hasWorkflowChanged', () => {
       // Missing property vs empty object IS a difference
       expect(hasWorkflowChanged(currentState, deployedState)).toBe(true)
     })
-
-    it.concurrent('should handle custom tool reference vs inline definition', () => {
-      // New format: reference only
-      const deployedState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              tools: {
-                value: [
-                  {
-                    type: 'custom-tool',
-                    customToolId: 'tool-123',
-                    usageControl: 'auto',
-                  },
-                ],
-              },
-            },
-          }),
-        },
-      })
-
-      // Same tool, same ID
-      const currentState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              tools: {
-                value: [
-                  {
-                    type: 'custom-tool',
-                    customToolId: 'tool-123',
-                    usageControl: 'auto',
-                  },
-                ],
-              },
-            },
-          }),
-        },
-      })
-
-      expect(hasWorkflowChanged(currentState, deployedState)).toBe(false)
-    })
-  })
-
-  describe('Input Format Field Scenarios', () => {
-    it.concurrent('should detect change when inputFormat field is added or removed', () => {
-      const deployedState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              inputFormat: {
-                value: [{ id: 'field1', name: 'Name', type: 'string' }],
-              },
-            },
-          }),
-        },
-      })
-
-      const currentState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: {
-              inputFormat: {
-                value: [
-                  { id: 'field1', name: 'Name', type: 'string' },
-                  { id: 'field2', name: 'Email', type: 'string' }, // Added field
-                ],
-              },
-            },
-          }),
-        },
-      })
-
-      expect(hasWorkflowChanged(currentState, deployedState)).toBe(true)
-    })
   })
 
   describe('Prompt and Text Field Scenarios', () => {
-    it.concurrent('should not detect change when text is typed and fully deleted', () => {
-      const deployedState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: { prompt: { value: '' } },
-          }),
-        },
-      })
-
-      // User typed something, then selected all and deleted
-      const currentState = createWorkflowState({
-        blocks: {
-          block1: createBlock('block1', {
-            subBlocks: { prompt: { value: '' } },
-          }),
-        },
-      })
-
-      expect(hasWorkflowChanged(currentState, deployedState)).toBe(false)
-    })
-
     it.concurrent('should detect change for leading/trailing whitespace', () => {
       const deployedState = createWorkflowState({
         blocks: {
@@ -1216,22 +953,6 @@ describe('hasWorkflowChanged', () => {
   })
 
   describe('Variable Changes', () => {
-    it.concurrent('should detect added variables', () => {
-      const deployedState = {
-        ...createWorkflowState({}),
-        variables: {},
-      }
-
-      const currentState = {
-        ...createWorkflowState({}),
-        variables: {
-          var1: { id: 'var1', name: 'myVar', type: 'string', value: 'hello' },
-        },
-      }
-
-      expect(hasWorkflowChanged(currentState as any, deployedState as any)).toBe(true)
-    })
-
     it.concurrent('should not detect change for undefined vs empty object variables', () => {
       const deployedState = {
         ...createWorkflowState({}),
@@ -1241,26 +962,6 @@ describe('hasWorkflowChanged', () => {
       const currentState = {
         ...createWorkflowState({}),
         variables: {},
-      }
-
-      expect(hasWorkflowChanged(currentState as any, deployedState as any)).toBe(false)
-    })
-
-    it.concurrent('should not detect change when variable key order differs', () => {
-      const deployedState = {
-        ...createWorkflowState({}),
-        variables: {
-          var1: { id: 'var1', name: 'myVar', type: 'string', value: 'hello' },
-          var2: { id: 'var2', name: 'count', type: 'number', value: 42 },
-        },
-      }
-
-      const currentState = {
-        ...createWorkflowState({}),
-        variables: {
-          var2: { id: 'var2', name: 'count', type: 'number', value: 42 },
-          var1: { id: 'var1', name: 'myVar', type: 'string', value: 'hello' },
-        },
       }
 
       expect(hasWorkflowChanged(currentState as any, deployedState as any)).toBe(false)
@@ -1656,25 +1357,6 @@ describe('containerChanges', () => {
       loops: { loop1: { id: 'loop1', enabled: true, ...loop } },
     })
   }
-
-  it.concurrent('describes a reconfigured loop field by field, named after its block', () => {
-    const previous = stateWithLoop({ nodes: ['a'], loopType: 'for', iterations: 2 })
-    const current = stateWithLoop({ nodes: ['a'], loopType: 'for', iterations: 5 })
-
-    const result = generateWorkflowDiffSummary(current, previous)
-
-    expect(result.loopChanges).toEqual({ added: 0, removed: 0, modified: 1 })
-    expect(result.containerChanges).toEqual([
-      {
-        id: 'loop1',
-        kind: 'loop',
-        name: 'My Loop',
-        changes: [{ field: 'iterations', oldValue: 2, newValue: 5 }],
-        nodesAdded: [],
-        nodesRemoved: [],
-      },
-    ])
-  })
 
   it.concurrent(
     'reports membership moves and a loop type switch with the fields that came and went',

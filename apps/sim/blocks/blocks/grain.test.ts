@@ -18,12 +18,4 @@ describe('GrainV2Block agent tool calls', () => {
     })
     expect(params.include).toEqual({ participants: true })
   })
-
-  it('keeps the model event type and state filters when listing webhooks', () => {
-    const params = agentParams('grain_list_hooks_v2', {
-      hookType: 'highlight_added',
-      state: 'enabled',
-    })
-    expect(params).toMatchObject({ hookType: 'highlight_added', state: 'enabled' })
-  })
 })

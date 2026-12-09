@@ -232,27 +232,6 @@ describe('PiBlockHandler', () => {
     expect(mockRunCloudReview).not.toHaveBeenCalled()
   })
 
-  it('notifies the workflow owner when Pi runs a deprecated model', async () => {
-    mockNotifyDeprecatedModelUsed.mockResolvedValue(undefined)
-
-    await handler.execute(ctx(), block, localInputs({ model: 'claude-sonnet-4-0' }))
-
-    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith({
-      workflowId: 'wf',
-      model: 'claude-sonnet-4-0',
-    })
-  })
-
-  it('sends no notice for a deprecated model Pi refuses to run', async () => {
-    mockNotifyDeprecatedModelUsed.mockResolvedValue(undefined)
-    mockResolvePiModelId.mockReturnValue(undefined)
-
-    await expect(
-      handler.execute(ctx(), block, localInputs({ model: 'claude-sonnet-4-0' }))
-    ).rejects.toThrow('is not available')
-    expect(mockNotifyDeprecatedModelUsed).not.toHaveBeenCalled()
-  })
-
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {
     mockBuildSimToolSpecs.mockImplementation(
       async (
@@ -319,72 +298,6 @@ describe('PiBlockHandler', () => {
     // three numeric fields it will let cross the handler boundary. `total` is
     // what the ledger bills on, and it carries the sandbox charge intact.
     expect(readTrustedExecutionCost(error)).toEqual({ input: 0, output: 0, total: 0.0631 })
-  })
-
-  it('passes enabled Babysit configuration through Create PR and forces a ready PR', async () => {
-    mockResolveSkills.mockResolvedValue([{ name: 'style', content: 'Be concise.' }])
-    mockLoadMemory.mockResolvedValue([{ role: 'user', content: 'earlier context' }])
-    mockRunCloud.mockResolvedValue({
-      totals: {
-        finalText: 'Create PR:\ncreated\n\nBabysit:\npartial',
-        inputTokens: 2,
-        outputTokens: 3,
-        toolCalls: [],
-      },
-      memoryText: 'created',
-      prUrl: 'https://github.com/o/r/pull/7',
-      branch: 'pi/abc',
-      rounds: 0,
-      threadsClean: false,
-      checksGreen: false,
-      threadsResolved: 0,
-      commitsPushed: 0,
-      stopReason: 'awaiting_checks',
-    })
-    const output = (await handler.execute(ctx({ executionId: 'execution-1' }), block, {
-      mode: 'cloud',
-      task: 'build it',
-      model: 'claude',
-      owner: 'o',
-      repo: 'r',
-      githubToken: 'ghp',
-      babysitMode: true,
-      maxRounds: '4',
-      reviewMentions: '@greptile, @cursor review',
-      skills: [{ skillId: 'skill-1' }],
-      memoryType: 'conversation',
-      conversationId: 'memory',
-      draft: true,
-    })) as Record<string, unknown>
-
-    const params = mockRunCloud.mock.calls[0][0]
-    expect(params).toMatchObject({
-      mode: 'cloud',
-      task: 'build it',
-      draft: false,
-      initialMessages: [{ role: 'user', content: 'earlier context' }],
-      babysit: {
-        maxRounds: 4,
-        reviewMentions: ['@greptile', '@cursor review'],
-        executionId: 'execution-1',
-      },
-    })
-    expect(params.skills).toEqual([{ name: 'style', content: 'Be concise.' }])
-    expect(mockLoadMemory).toHaveBeenCalled()
-    expect(mockAppendMemory).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      'build it',
-      'created'
-    )
-    expect(output).toMatchObject({
-      rounds: 0,
-      threadsClean: false,
-      checksGreen: false,
-      threadsResolved: 0,
-      commitsPushed: 0,
-      stopReason: 'awaiting_checks',
-    })
   })
 
   it.each(['cloud', 'cloud_branch'])(

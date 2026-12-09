@@ -7,7 +7,7 @@ export const DYNAMICS_365_OAUTH_CONFIG = {
   authoritativeParams: ['instanceUrl'],
 } as const satisfies OAuthConfig
 
-export const DATAVERSE_MAX_ERROR_BODY_BYTES = 64 * 1024
+const DATAVERSE_MAX_ERROR_BODY_BYTES = 64 * 1024
 
 const DATAVERSE_MAX_ERROR_MESSAGE_CHARACTERS = 2_000
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

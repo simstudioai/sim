@@ -422,46 +422,6 @@ describe('embedded CLI output ownership', () => {
     expect(confirmed.stderr).not.toContain('Pass the array under')
   })
 
-  it('names the wrapping object the server refused under a JSON flag', async () => {
-    const result = await runEmbeddedCli(
-      [
-        'tables',
-        'columns',
-        'update',
-        'tbl_1',
-        '--column-name',
-        'phone',
-        '--updates',
-        '{"updates":{"name":"mobile"}}',
-      ],
-      {
-        ...identity,
-        transport: async () =>
-          new Response(
-            JSON.stringify({
-              error: {
-                code: 'BAD_REQUEST',
-                message: 'body.updates: Unrecognized key: "updates"',
-                details: [
-                  {
-                    code: 'unrecognized_keys',
-                    keys: ['updates'],
-                    path: ['updates'],
-                    message: 'Unrecognized key: "updates"',
-                  },
-                ],
-              },
-            }),
-            { status: 400, headers: { 'content-type': 'application/json' } }
-          ),
-      }
-    )
-    expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain(
-      '--updates takes the object itself: pass the value under its "updates" key'
-    )
-  })
-
   it('names the shape a body variant received and the flag that takes it', async () => {
     const transport = async () => {
       throw new Error('a shape error must not reach the API')

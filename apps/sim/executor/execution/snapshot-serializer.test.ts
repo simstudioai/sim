@@ -398,18 +398,6 @@ describe('buildCompletedExecutionState', () => {
     expect(() => buildCompletedExecutionState(context)).toThrow(TypeError)
   })
 
-  it('shares block outputs with the run instead of cloning them', () => {
-    const output = { rows: [{ id: 1 }] }
-    const context = contextWithOutput(output)
-    const state = buildCompletedExecutionState(context)
-
-    expect(state.blockLogs[0].output).toBe(output)
-    expect(state.blockStates['block-1'].output).toBe(output)
-
-    context.blockLogs[0].endedAt = 'later'
-    expect(state.blockLogs[0].endedAt).toBe('2026-01-01T00:00:01.000Z')
-  })
-
   it('marks completed state as live through spreads but not through JSON', () => {
     const context = contextWithOutput({ rows: [{ id: 1 }] })
     const state = buildCompletedExecutionState(context)

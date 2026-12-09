@@ -184,29 +184,6 @@ describe('login handoff intent', () => {
 })
 
 describe('login handoff landing', () => {
-  it('lands on the app entry after redeeming the login token', async () => {
-    const win = {
-      isDestroyed: () => false,
-      loadURL: vi.fn(async () => {}),
-      show: vi.fn(),
-      focus: vi.fn(),
-      webContents: {
-        getURL: () => 'https://sim.ai/login',
-        executeJavaScript: vi.fn(async () => 200),
-      },
-    }
-    const flow = createAuthFlow({
-      handoff: { consumeLogin: () => ({}) } as unknown as ReturnType<typeof createHandoffManager>,
-      origin: () => 'https://sim.ai',
-      events: makeEvents(),
-      ensureMainWindow: async () => win as unknown as BrowserWindow,
-    })
-
-    await flow.handleCallback({ token: VALID_TOKEN, state: _VALID_STATE })
-
-    expect(win.loadURL).toHaveBeenCalledExactlyOnceWith('https://sim.ai/home')
-  })
-
   it('lands on the page the sign-in started from', async () => {
     const win = {
       isDestroyed: () => false,

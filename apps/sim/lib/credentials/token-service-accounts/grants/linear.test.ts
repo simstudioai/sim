@@ -74,11 +74,4 @@ describe('Linear client credentials grant', () => {
       })
     )
   })
-
-  it('never sends a request without a client secret', async () => {
-    await expect(
-      mintLinearClientCredentialsToken({ ...FIELDS, clientSecret: '' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
 })

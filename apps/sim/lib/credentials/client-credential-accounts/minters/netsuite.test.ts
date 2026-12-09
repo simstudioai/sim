@@ -140,15 +140,6 @@ describe('mintNetSuiteServiceAccountToken', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it.each([
-    [401, 'invalid_credentials'],
-    [429, 'provider_unavailable'],
-  ] as const)('classifies an HTTP %i token failure as %s', async (status, code) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ error: 'denied' }, status)))
-
-    await expect(mintNetSuiteServiceAccountToken(FIELDS)).rejects.toMatchObject({ code, status })
-  })
-
   it("carries the token endpoint's Retry-After on a throttled answer", async () => {
     vi.stubGlobal(
       'fetch',

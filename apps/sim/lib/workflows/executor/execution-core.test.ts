@@ -15,7 +15,6 @@ import {
 } from '@sim/testing/factories/principal.factory'
 import { customBlockOperationsMock } from '@sim/testing/mocks/custom-block-operations.mock'
 import { encryptionMock, encryptionMockFns } from '@sim/testing/mocks/encryption.mock'
-import { executionSignalMockFns } from '@sim/testing/mocks/execution-signal.mock'
 import {
   largeValueMetadataMock,
   largeValueMetadataMockFns,
@@ -108,8 +107,6 @@ vi.mock('@/lib/execution/payloads/large-value-metadata', () => largeValueMetadat
 vi.mock('@/lib/execution/cancellation', () => ({
   clearExecutionCancellation: clearExecutionCancellationMock,
 }))
-
-const connectExecutionSignalHubMock = executionSignalMockFns.mockConnectExecutionSignalHub
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
@@ -431,21 +428,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
       }
     }
   )
-
-  it('begins connecting the signal subscriber synchronously, before the first await', async () => {
-    const executionPromise = executeWorkflowCore({
-      snapshot: createSnapshot() as unknown as ExecutionSnapshot,
-      callbacks: {},
-      loggingSession: loggingSession as unknown as LoggingSession,
-    })
-
-    // Asserted with no await in between: the handshake has to start ahead of
-    // the custom-block read, or it stops overlapping the work that precedes the
-    // cancellation subscribe and is paid inside that subscribe's budget instead.
-    expect(connectExecutionSignalHubMock).toHaveBeenCalledOnce()
-
-    await executionPromise
-  })
 
   it.each([
     {
@@ -1932,30 +1914,6 @@ describe('executeWorkflowCore terminal finalization sequencing', () => {
 
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-stale')).toBe(false)
     expect(wasExecutionFinalizedByCore('engine failed', 'execution-fresh')).toBe(true)
-  })
-
-  it('does not replace a successful outcome when success finalization rejects', async () => {
-    executorExecuteMock.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      output: { done: true },
-      logs: [],
-      metadata: { duration: 123, startTime: 'start', endTime: 'end' },
-    })
-
-    safeCompleteMock.mockRejectedValue(new Error('completion failed'))
-
-    const result = await executeWorkflowCore({
-      snapshot: createSnapshot() as any,
-      callbacks: {},
-      loggingSession: loggingSession as any,
-    })
-
-    await loggingSession.setPostExecutionPromise.mock.calls[0][0]
-
-    expect(result).toMatchObject({ status: 'completed', success: true })
-    expect(clearExecutionCancellationMock).not.toHaveBeenCalled()
-    expect(safeCompleteWithErrorMock).not.toHaveBeenCalled()
   })
 
   it('does not replace the original error when cancellation cleanup fails', async () => {

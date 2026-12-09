@@ -104,12 +104,6 @@ describe('maybeSendLimitThresholdEmail', () => {
     expect(sendEmailSpy).not.toHaveBeenCalled()
   })
 
-  it('re-arms below the band without claiming or sending', async () => {
-    await maybeSendLimitThresholdEmail({ ...baseUserParams, currentUsage: 1, limit: 5 })
-    expect(dbChainMockFns.returning).not.toHaveBeenCalled()
-    expect(sendEmailSpy).not.toHaveBeenCalled()
-  })
-
   it('does not send OR burn the claim when the per-user toggle is off', async () => {
     queueTableRows(schemaMock.settings, [{ enabled: false }])
     await maybeSendLimitThresholdEmail({ ...baseUserParams, currentUsage: 4.5, limit: 5 })

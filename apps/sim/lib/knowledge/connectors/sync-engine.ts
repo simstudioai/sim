@@ -605,13 +605,13 @@ async function releaseSyncLockOnDeletedConnector(
  * rows. Its document writes still landed; only its connector-level bookkeeping
  * was discarded, in favour of whoever reclaimed the row.
  */
-export const SUPERSEDED_SYNC_ERROR = 'sync_superseded'
+const SUPERSEDED_SYNC_ERROR = 'sync_superseded'
 
 /**
  * Marks a superseded run with typed control flow so provider diagnostics can
  * never collide with a lifecycle reason.
  */
-export function markSyncSuperseded(result: SyncResult): SyncResult {
+function markSyncSuperseded(result: SyncResult): SyncResult {
   return { ...result, skipReason: SUPERSEDED_SYNC_ERROR }
 }
 

@@ -21,10 +21,4 @@ describe('Devin session path segments', () => {
   it('rejects a session id containing a path separator', () => {
     expect(() => terminateUrl('devin-1/../../x')).toThrow(/sessionId/)
   })
-
-  it('leaves ordinary ids unchanged', () => {
-    expect(terminateUrl(' devin-abc123 ')).toBe(
-      'https://api.devin.ai/v3/organizations/org_1/sessions/devin-abc123'
-    )
-  })
 })

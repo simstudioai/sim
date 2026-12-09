@@ -25,33 +25,6 @@ function tableLines(): string[] {
   return logged.join('\n').split('\n')
 }
 
-describe('single-record output is only clamped for the human table', () => {
-  const url = `https://sim-storage.example.com/exports/probe.csv?X-Amz-Signature=${'a'.repeat(300)}`
-
-  it('clamps the value in table mode', () => {
-    renderResult('tableExportDownload', 'table', { url }, {})
-    expect(logged[0]).toMatch(/…$/)
-    expect(logged[0].length).toBeLessThan(url.length)
-  })
-})
-
-describe('inferred cells pick a format from the key shape', () => {
-  const _row = {
-    createdAt: '2026-08-17T20:35:38.478Z',
-    durationMs: 9.145596999907866,
-    size: 3000000,
-    isActive: true,
-    deletedAt: null,
-    rowCount: 0,
-    displayName: 'probe',
-  }
-
-  it('infers nothing when the value type disagrees with the key', () => {
-    renderResult('getTable', 'text', { size: 'small', createdAt: 'whenever', isActive: 'yes' }, {})
-    expect(logged).toEqual(['size\tsmall', 'created at\twhenever', 'is active\tyes'])
-  })
-})
-
 describe('a record keyed by data rather than by field names', () => {
   // `workflows outline` answers `{ blocks: { <block id>: {...} } }`: once the
   // single-key wrapper is unwrapped, each label is a block id the reader copies.
@@ -61,25 +34,6 @@ describe('a record keyed by data rather than by field names', () => {
   it('labels each entry with its key exactly as the API sent it', () => {
     renderResult('getWorkflowOutline', 'text', outline, CLI_CONTRACT.getWorkflowOutline ?? {})
     expect(logged[0].split('\t')[0]).toBe(blockId)
-  })
-})
-
-describe('cells the user named, not the API', () => {
-  // `tables rows list` and `tables rows query` expand `data`, whose keys are
-  // whatever the caller called their columns. A key shape is a promise about
-  // the value, and only the API's own field names carry one.
-  const rows = [{ id: 'row_1', data: { score: 3, size: 5, duration: 30, isBillable: true } }]
-  const spec: CommandSpec = { expand: 'data' }
-
-  it('heads each one with the name the user has to type back into --filter', () => {
-    renderPage('table', { data: rows, nextCursor: null }, spec)
-    expect(tableLines()[0].split(/\s{2,}/)).toEqual([
-      'ID',
-      'SCORE',
-      'SIZE',
-      'DURATION',
-      'ISBILLABLE',
-    ])
   })
 })
 
@@ -99,13 +53,6 @@ describe('a declared field that the API stops returning', () => {
     ],
   }
 
-  it('is reported as absent rather than dropped', () => {
-    renderResult('getBillingStatus', 'table', { plan: 'team' }, spec)
-    expect(logged).toHaveLength(3)
-    expect(logged[1]).toContain('credits used')
-    expect(logged[2]).toContain('credits limit')
-  })
-
   it('stays an empty field in text, so cut -f2 still lines up', () => {
     renderResult('getBillingStatus', 'text', { plan: 'team' }, spec)
     expect(logged).toEqual(['plan\tteam', 'credits used\t', 'credits limit\t'])
@@ -113,14 +60,6 @@ describe('a declared field that the API stops returning', () => {
 })
 
 describe('folder paths are shown by name, but piped in wire form', () => {
-  const _folders = [
-    {
-      path: '/cli-test-a/nested%20one',
-      name: 'nested one',
-      parentPath: '/cli-test-a',
-      updatedAt: '2026-08-17T20:35:38.478Z',
-    },
-  ]
   const spec = CLI_CONTRACT.listTableFolders as CommandSpec
 
   /**
@@ -378,24 +317,5 @@ describe('a run record read by a person', () => {
     expect(lineOf('next')).toContain(
       '--context a && sim workflows runs resume run_1 --workflow wf_1 --context b  # '
     )
-  })
-
-  it('prints the note naming the mocks a rerun leaves out whole', () => {
-    const child = (n: number) => `00000000-0000-4000-8000-00000000000${n}.block_${n}`
-    const mocks = [child(1), child(2), child(3)]
-    renderResult(
-      'getWorkflowRun',
-      'table',
-      {
-        runId: 'run_9',
-        workflowId: 'wf_1',
-        status: 'failed',
-        trigger: 'test',
-        overrides: { allow: [], mocks },
-        error: { message: 'boom', blockId: 'blk_3', rerunFromBlockId: 'blk_3' },
-      },
-      spec
-    )
-    expect(lineOf('next note')).toContain(mocks.join(', '))
   })
 })

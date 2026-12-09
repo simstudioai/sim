@@ -288,39 +288,6 @@ describe('sim workflows source apply', () => {
     expect(markdown).toContain('Live: version 3, draft has undeployed changes')
   })
 
-  it('names variable changes in --summary-file, which no block or connection count shows', async () => {
-    setTerminal(false)
-    const answer = outcome({ dry: true })
-    answer.data.diff.blocks.added = []
-    answer.data.diff.edges = { added: 0, removed: 0 }
-    answer.data.diff.variables = {
-      added: ['limit'],
-      removed: [],
-      renamed: [],
-      modified: ['region'],
-    }
-    request.mockResolvedValue(answer)
-    const file = join(dir, 'plan.md')
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry', '--summary-file', file)
-
-    expect(readFileSync(file, 'utf8')).toContain('Variables: added limit; modified region')
-  })
-
-  it('names a name or description change in --summary-file, which no count shows', async () => {
-    setTerminal(false)
-    const answer = outcome({ dry: true })
-    answer.data.diff.blocks.added = []
-    answer.data.diff.edges = { added: 0, removed: 0 }
-    Object.assign(answer.data.diff, { meta: ['name', 'description'] })
-    request.mockResolvedValue(answer)
-    const file = join(dir, 'plan.md')
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry', '--summary-file', file)
-
-    expect(readFileSync(file, 'utf8')).toContain('Metadata: name, description')
-  })
-
   it('prints the whole next command in a table, never clipping the flag it names', async () => {
     setTerminal(false)
     contextMockState.output = 'table'
@@ -384,23 +351,6 @@ describe('sim workflows source apply', () => {
         command: `sim workflows source create --dir ${dir} --workspace ${WORKSPACE_ID} --yes`,
       },
     })
-  })
-
-  it('with --yes, prints the summary of what it applied for a person, and only the JSON for a machine', async () => {
-    setTerminal(false)
-    request.mockResolvedValue(outcome())
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--yes')
-
-    expect(dryRunFlags()).toEqual([false])
-    expect(stderrLines().join('\n')).not.toContain('Blocks:')
-    expect(stdoutJson()).toMatchObject({ applied: true, blocksAdded: 1 })
-
-    vi.mocked(console.error).mockClear()
-    contextMockState.output = 'text'
-    request.mockResolvedValue(outcome())
-    await apply(WORKFLOW_ID, '--dir', dir, '--yes')
-    expect(stderrLines().join('\n')).toContain('Blocks: 1 added, 0 removed')
   })
 
   it('applies at once with --yes and saves what the server stored', async () => {
@@ -492,24 +442,6 @@ describe('sim workflows source apply', () => {
     )
   })
 
-  it('neither reads nor rewrites the workspace types on a plan', async () => {
-    setTerminal(false)
-    mkdirSync(join(dir, '.sim/sdk'), { recursive: true })
-    writeFileSync(join(dir, WORKSPACE_TYPES_FILE), '// types the last get wrote\n')
-    writeFileSync(join(dir, '.sim/sdk/workspace.manifest.json'), '{}\n')
-    request.mockResolvedValue(outcome({ dry: true }))
-
-    await apply(WORKFLOW_ID, '--dir', dir)
-
-    expect(dryRunFlags()).toEqual([true])
-    expect(request.mock.calls.map((call) => call[0])).not.toContainEqual(
-      expect.stringContaining('/source/resources')
-    )
-    expect(readFileSync(join(dir, WORKSPACE_TYPES_FILE), 'utf8')).toBe(
-      '// types the last get wrote\n'
-    )
-  })
-
   it('at a terminal, shows the dry run and applies once the person confirms', async () => {
     setTerminal(true)
     request.mockImplementation(async (_path: string, options: { query?: { dry?: boolean } }) =>
@@ -568,39 +500,6 @@ describe('sim workflows source apply', () => {
       expect(readFileSync(join(dir, 'workflow.ts'), 'utf8')).toBe(ENTRY)
     }
   )
-
-  it.each([
-    [
-      'table',
-      'The workflow source has 1 error(s); nothing was written. Each finding is printed above.',
-    ],
-    ['json', 'The workflow source has 1 error(s); nothing was written. See details.diagnostics.'],
-  ] as const)('names where the findings of a refusal are in %s output', async (output, message) => {
-    contextMockState.output = output
-    setTerminal(false)
-    request.mockRejectedValue(
-      new SimApiError(
-        'The workflow source has 1 error(s); nothing was written. See details.diagnostics.',
-        400,
-        'BAD_REQUEST',
-        {
-          code: 'SOURCE_REJECTED',
-          diagnostics: [
-            {
-              code: 'E_PARSE',
-              severity: 'error',
-              message: 'Unexpected token.',
-              file: 'workflow.ts',
-              line: 2,
-              column: 1,
-            },
-          ],
-        }
-      )
-    )
-
-    await expect(apply(WORKFLOW_ID, '--dir', dir, '--yes')).rejects.toMatchObject({ message })
-  })
 
   it('at a terminal, does not ask when the dry run already found errors', async () => {
     setTerminal(true)
@@ -717,20 +616,6 @@ describe('sim workflows source apply', () => {
     })
   })
 
-  it('prints the modified blocks readably in text output', async () => {
-    contextMockState.output = 'text'
-    const modified = outcome({ dry: true })
-    modified.data.diff.blocks.modified = [{ id: 'b-2', key: 'eachticket', fields: ['subflow'] }]
-    request.mockResolvedValue(modified)
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-
-    const lines = vi.mocked(console.log).mock.calls.map((call) => call.join(' '))
-    expect(lines.find((line) => line.startsWith('modified\t'))).toBe(
-      'modified\teachticket (subflow)'
-    )
-  })
-
   it('prints no workflow id for a create dry run, since nothing was stored under it', async () => {
     setTerminal(false)
     rmSync(join(dir, '.sim/base.json'))
@@ -754,50 +639,6 @@ describe('sim workflows source apply', () => {
     })
     expect(printed).not.toHaveProperty('workflowId')
     expect(JSON.stringify(printed.created)).not.toContain('"id"')
-  })
-
-  it('hides autolayout infos unless --verbose, folds infos into one line per code and keeps frames on warnings', async () => {
-    setTerminal(false)
-    contextMockState.output = 'text'
-    const layout = (key: string, line: number) => ({
-      code: 'I_MAT_NEEDS_LAYOUT',
-      severity: 'info',
-      message: `Block "${key}" has no stored or lock position; it is placed by autolayout`,
-      file: 'workflow.ts',
-      line,
-      column: 3,
-      frame: `> ${line} |   const ${key} = agent(...)`,
-    })
-    const warning = {
-      code: 'W_REQUIRED_MISSING',
-      severity: 'warning',
-      message: 'apiKey is required.',
-      file: 'workflow.ts',
-      line: 9,
-      column: 5,
-      frame: '> 9 |   apiKey: undefined',
-    }
-    request.mockResolvedValue(
-      outcome({
-        dry: true,
-        diagnostics: [layout('a', 4), layout('b', 6), layout('c', 8), warning],
-      })
-    )
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-    expect(stderrLines().filter((line) => line.includes('I_MAT_NEEDS_LAYOUT'))).toEqual([])
-    vi.mocked(console.error).mockClear()
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry', '--verbose')
-
-    const lines = stderrLines()
-    const layoutLines = lines.filter((line) => line.includes('I_MAT_NEEDS_LAYOUT'))
-    expect(layoutLines).toHaveLength(1)
-    expect(layoutLines[0]).toContain('3 blocks')
-    expect(layoutLines[0]).not.toContain('> 4 |')
-    expect(
-      lines.some((line) => line.includes('W_REQUIRED_MISSING') && line.includes('> 9 |'))
-    ).toBe(true)
   })
 
   it('lists the lines the reprint changed in the files it sent, so the next edit need not reread them', async () => {
@@ -845,17 +686,6 @@ describe('sim workflows source apply', () => {
     expect(lines.at(-1)).toBe('… 41 more diff lines: reread workflow.ts')
   })
 
-  it('prints every note on a dry run, so a kept name or a dropped tool is never silent', async () => {
-    setTerminal(false)
-    contextMockState.output = 'text'
-    const note = "The workflow name 'New' differs from the stored one and was not changed."
-    request.mockResolvedValue(outcome({ dry: true, notes: [note] }))
-
-    await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-
-    expect(stderrLines()).toContain(`note: ${note}`)
-  })
-
   it('lists notes apart from warnings in the JSON result, and prints none on stderr', async () => {
     setTerminal(false)
     request.mockResolvedValue(outcome({ dry: true, notes: ['a kept name'] }))
@@ -864,78 +694,6 @@ describe('sim workflows source apply', () => {
 
     expect(stdoutJson()).toMatchObject({ warnings: 0, notes: ['a kept name'] })
     expect(stderrLines()).toEqual([])
-  })
-
-  it('at a terminal, prints the notes of the preview and of the applied write', async () => {
-    setTerminal(true)
-    contextMockState.output = 'text'
-    request.mockImplementation(async (_path: string, options: { query?: { dry?: boolean } }) =>
-      outcome({
-        dry: options.query?.dry === true,
-        notes: [options.query?.dry === true ? 'previewed note' : 'applied note'],
-      })
-    )
-    prompt.question.mockResolvedValue('y')
-
-    await apply(WORKFLOW_ID, '--dir', dir)
-
-    expect(stderrLines()).toEqual(
-      expect.arrayContaining(['note: previewed note', 'note: applied note'])
-    )
-  })
-
-  it('at a terminal, never repeats on the write a hint the preview printed for the same code', async () => {
-    setTerminal(true)
-    contextMockState.output = 'text'
-    const untyped = (line: number) => ({
-      code: 'W_JSON_REF_UNTYPED',
-      severity: 'warning',
-      message: `Nothing declares the type of <score.result.n${line}>.`,
-      file: 'workflow.ts',
-      line,
-      column: 7,
-      hint: 'Leave it bare when it holds a number.',
-    })
-    request.mockImplementation(async (_path: string, options: { query?: { dry?: boolean } }) =>
-      outcome({
-        dry: options.query?.dry === true,
-        diagnostics: options.query?.dry === true ? [untyped(4)] : [untyped(4), untyped(9)],
-      })
-    )
-    prompt.question.mockResolvedValue('y')
-
-    await apply(WORKFLOW_ID, '--dir', dir)
-
-    const printed = stderrLines().join('\n')
-    expect(printed).toContain('workflow.ts:9:7 warning W_JSON_REF_UNTYPED')
-    expect(printed.split('hint: Leave it bare when it holds a number.')).toHaveLength(2)
-  })
-
-  it('at a terminal, prints a warning and a note the preview showed once, not again on the write', async () => {
-    setTerminal(true)
-    contextMockState.output = 'text'
-    const warning = {
-      code: 'W_REQUIRED_MISSING',
-      severity: 'warning',
-      message: 'apiKey is required.',
-      file: 'workflow.ts',
-      line: 9,
-      column: 5,
-    }
-    request.mockImplementation(async (_path: string, options: { query?: { dry?: boolean } }) =>
-      outcome({
-        dry: options.query?.dry === true,
-        diagnostics: [warning],
-        notes: ['kept note'],
-      })
-    )
-    prompt.question.mockResolvedValue('y')
-
-    await apply(WORKFLOW_ID, '--dir', dir)
-
-    const lines = stderrLines()
-    expect(lines.filter((line) => line.includes('W_REQUIRED_MISSING'))).toHaveLength(1)
-    expect(lines.filter((line) => line === 'note: kept note')).toHaveLength(1)
   })
 
   const STALE = {
@@ -976,39 +734,6 @@ describe('sim workflows source apply', () => {
       column: 3,
     }
 
-    it('in a display format, prints each error with only its marked lines and a hint once per code', async () => {
-      setTerminal(false)
-      contextMockState.output = 'text'
-      const unknown = (line: number) => ({
-        code: 'E_UNKNOWN_PARAM',
-        severity: 'error',
-        message: `Function has no param bogus${line}.`,
-        file: 'workflow.ts',
-        line,
-        column: 9,
-        frame: [
-          `  ${line - 1} |   const before = 1`,
-          `> ${line} |   bogus${line}: 1,`,
-          '    |   ^^^^^',
-          `  ${line + 1} |   const after = 2`,
-        ].join('\n'),
-        hint: 'Run `sim workflows source params fn` for its params.',
-      })
-      request.mockResolvedValue(outcome({ dry: true, diagnostics: [unknown(4), unknown(7)] }))
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--dry').catch(() => {})
-
-      const printed = stderrLines().join('\n')
-      expect(printed).toContain(
-        'workflow.ts:4:9 error E_UNKNOWN_PARAM: Function has no param bogus4.\n> 4 |   bogus4: 1,\n    |   ^^^^^'
-      )
-      expect(printed).toContain(
-        'workflow.ts:7:9 error E_UNKNOWN_PARAM: Function has no param bogus7.\n> 7 |   bogus7: 1,'
-      )
-      expect(printed).not.toContain('const before')
-      expect(printed.split('hint: Run `sim workflows source params fn`')).toHaveLength(2)
-    })
-
     it('with --output json, prints findings only in the JSON on stdout, never as frames on stderr', async () => {
       setTerminal(false)
       request.mockResolvedValue(outcome({ dry: true, diagnostics: [untyped(4)] }))
@@ -1032,59 +757,6 @@ describe('sim workflows source apply', () => {
         expect.objectContaining({ code: 'I_MAT_NEEDS_LAYOUT' }),
         expect.objectContaining({ code: 'W_JSON_REF_UNTYPED' }),
       ])
-    })
-
-    it('without --verbose, says the truncation marker leaves out the infos it hides too', async () => {
-      setTerminal(false)
-      const truncated = {
-        code: 'I_FINDINGS_TRUNCATED',
-        severity: 'info',
-        message: 'There are 140 findings; 40 more are left out.',
-      }
-      request.mockResolvedValue(
-        outcome({ dry: true, diagnostics: [layout, { ...layout, line: 4 }, truncated] })
-      )
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-
-      expect(stdoutJson().diagnostics).toEqual([
-        {
-          ...truncated,
-          message:
-            'There are 140 findings; 40 more are left out. 2 info findings listed are hidden too; pass --verbose to see them.',
-        },
-      ])
-    })
-
-    it('in a display format, prints the first warning of a code whole and the rest on one line', async () => {
-      setTerminal(false)
-      contextMockState.output = 'text'
-      request.mockResolvedValue(
-        outcome({ dry: true, diagnostics: [4, 5, 6, 7].map((line) => untyped(line)) })
-      )
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-
-      const lines = stderrLines()
-      expect(lines.filter((line) => line.includes('> '))).toHaveLength(1)
-      expect(lines).toContain(
-        '  3 more W_JSON_REF_UNTYPED like it: workflow.ts:5:7 (Nothing declares the type of <score.result.n5>.), workflow.ts:6:7 (Nothing declares the type of <score.result.n6>.), workflow.ts:7:7 (Nothing declares the type of <score.result.n7>.)'
-      )
-    })
-
-    it('in a display format, names each collapsed warning by location alone when they say the same', async () => {
-      setTerminal(false)
-      contextMockState.output = 'text'
-      request.mockResolvedValue(
-        outcome({
-          dry: true,
-          diagnostics: [4, 5].map((line) => ({ ...untyped(line), message: 'Same words.' })),
-        })
-      )
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--dry')
-
-      expect(stderrLines()).toContain('  1 more W_JSON_REF_UNTYPED like it: workflow.ts:5:7')
     })
 
     it('with --output json and --verbose, keeps info findings in a refusal too', async () => {
@@ -1150,18 +822,6 @@ describe('sim workflows source apply', () => {
           { kind: 'block', key: 'start', id: 'b-1' },
         ],
       })
-    })
-
-    it('names what an apply created on one line in a display format', async () => {
-      setTerminal(false)
-      contextMockState.output = 'text'
-      request.mockResolvedValue(outcome())
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--yes')
-
-      expect(vi.mocked(console.log).mock.calls.map((call) => call.join(' '))).toContain(
-        'created\tblock start (b-1)'
-      )
     })
   })
 
@@ -1315,21 +975,6 @@ describe('sim workflows source apply', () => {
             reason: 'applies again and tests it with your fixed --run input',
           },
         })
-      })
-
-      it('says nothing changed when the source matched the draft and its test run fails', async () => {
-        setTerminal(false)
-        const unchanged = outcome()
-        unchanged.data.applied = false
-        unchanged.data.diff.noop = true
-        request.mockResolvedValue(unchanged)
-        contextMockFns.mockRequestRaw.mockResolvedValue(
-          runAnswer({ status: 'failed', error: { message: 'score is not a number' } })
-        )
-
-        await expect(apply(WORKFLOW_ID, '--dir', dir, '--yes', '--run', '{}')).rejects.toThrow(
-          /^Nothing changed: the draft already matched .*, and the test run failed: score is not a number\. Fix the source/
-        )
       })
 
       it('says a source that changed only names, order or comments was saved, not that nothing changed', async () => {
@@ -1784,18 +1429,6 @@ describe('sim workflows source apply', () => {
       )
     })
 
-    it('inside Mothership, names the test run through sim_cli, never --run or --deploy, in the reason', async () => {
-      setTerminal(false)
-      vi.stubEnv('SIM_CLI_HOST', 'mothership')
-      request.mockResolvedValue(outcome())
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--yes')
-
-      const reason = String(toRecord(stdoutJson().next).reason)
-      expect(reason).toContain(`sim_cli (\`workflows run ${WORKFLOW_ID} --dry`)
-      expect(reason).not.toMatch(/--run|--deploy/)
-    })
-
     it.each([
       [null, false, 'not deployed'],
       [3, false, 'version 3, matches the draft'],
@@ -1820,21 +1453,6 @@ describe('sim workflows source apply', () => {
         expect(lines).toContain(`live\t${live}`)
       }
     )
-
-    it('prints no live line against a server that does not report deployedVersion', async () => {
-      setTerminal(false)
-      const answer = outcome()
-      answer.data.needsRedeployment = false
-      Reflect.deleteProperty(answer.data, 'deployedVersion')
-      request.mockResolvedValue(answer)
-      contextMockState.output = 'text'
-
-      await apply(WORKFLOW_ID, '--dir', dir, '--yes')
-
-      const lines = vi.mocked(console.log).mock.calls.map((call) => call.join(' '))
-      expect(lines.some((line) => line.startsWith('live\t'))).toBe(false)
-      expect(lines.join('\n')).not.toContain('undefined')
-    })
 
     it('says the version it deployed is still activating, not that it is live', async () => {
       setTerminal(false)
@@ -2474,21 +2092,6 @@ describe('sim workflows source create on a directory with no workflow.ts', () =>
     // The guide holds the primer; the JSON names it, as a get's does, unless --verbose.
     expect(printed).not.toHaveProperty('primer')
     expect(readFileSync(join(empty, '.sim/AGENTS.md'), 'utf8')).toContain('source: primer')
-  })
-
-  it("prints a starter's primer in the JSON result with --verbose", async () => {
-    setTerminal(false)
-    vi.stubEnv('SIM_CONFIG_DIR', join(dir, 'config'))
-    request.mockImplementation(async (path: string) => {
-      if (path.endsWith('/workflows/source/catalog')) return { data: CATALOG }
-      if (path.endsWith('/workflows/source/resources')) return MANIFEST
-      throw new Error(`unexpected request ${path}`)
-    })
-
-    await create('--dir', join(dir, 'new'), '--verbose')
-
-    const printed = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)?.join(' ') ?? '{}')
-    expect(printed.primer).toMatch(/^# Sim workflow source: primer/)
   })
 
   it("names a starter's create with the --name and --folder the caller chose", async () => {

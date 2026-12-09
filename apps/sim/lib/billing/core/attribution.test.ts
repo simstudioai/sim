@@ -26,7 +26,6 @@ import {
   requireBillingRequestIdHeader,
   requireWorkspaceBillingAttributionHeader,
   resolveBillingAttribution,
-  resolveLegacyV0BillingAttribution,
   serializeBillingAttributionHeader,
   toBillingContext,
 } from '@/lib/billing/core/attribution'
@@ -169,28 +168,6 @@ describe('resolveBillingAttribution', () => {
         workspaceId: 'missing-workspace',
       })
     ).rejects.toThrow('Unable to resolve billing payer for workspace missing-workspace')
-  })
-
-  it('resolves markerless legacy-v0 from the current workspace payer', async () => {
-    dbChainMockFns.limit.mockResolvedValue([
-      {
-        billedAccountUserId: 'owner-b',
-        organizationId: 'org-b',
-      },
-    ])
-    mockGetOrganizationSubscription.mockResolvedValue(ORG_SUBSCRIPTION)
-
-    await expect(
-      resolveLegacyV0BillingAttribution({
-        actorUserId: 'actor-a',
-        workspaceId: 'workspace-b',
-      })
-    ).resolves.toMatchObject({
-      actorUserId: 'actor-a',
-      workspaceId: 'workspace-b',
-      billedAccountUserId: 'owner-b',
-      billingEntity: { type: 'organization', id: 'org-b' },
-    })
   })
 
   it('converts the serialized period back to the exact runtime billing context', async () => {

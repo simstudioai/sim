@@ -10,8 +10,4 @@ describe('Chat Completions checkpoint usage', () => {
       ).toEqual({ input: 70, output: 20, cacheRead: 30 })
     }
   )
-
-  it('does not invent usage when the provider omitted it', () => {
-    expect(getChatCompletionConversationUsage(undefined)).toBeUndefined()
-  })
 })

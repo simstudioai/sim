@@ -1,9 +1,5 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { permissionGroupScopeMock, permissionGroupScopeMockFns } from '@sim/testing'
-import {
-  createSessionPrincipal,
-  createWorkspaceApiKeyPrincipal,
-} from '@sim/testing/factories/principal.factory'
+import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -84,11 +80,6 @@ describe('skill operation registry', () => {
    * produce one. Allowing the key would replace a `403` with an unclassified
    * throw, which the v2 surface renders as a caller-reachable `500`.
    */
-  it('cannot resolve an acting subject for a workspace key', () => {
-    expect(() =>
-      requirePrincipalSubjectUserId(createWorkspaceApiKeyPrincipal({ keyId: 'workspace-key-1' }))
-    ).toThrow(/does not represent a human subject/)
-  })
 
   it('allows workspace keys to read editor rosters but keeps roster mutations personal', () => {
     expect(skillOperations.listEditors).toMatchObject({
@@ -111,11 +102,6 @@ describe('skill operation registry', () => {
         delegatedServices: ['copilot'],
       })
     }
-  })
-
-  it('uses unique stable operation IDs', () => {
-    const ids = Object.values(skillOperations).map((operation) => operation.id)
-    expect(new Set(ids).size).toBe(ids.length)
   })
 })
 

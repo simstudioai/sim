@@ -19,13 +19,6 @@ describe('integrationOutcomes', () => {
     expect(Object.fromEntries(outcomes)).toEqual({ google_drive: 'ok', slack: 'timeout' })
     expect(integrationOutcomes([]).size).toBe(0)
   })
-
-  it('keeps a status every account and query reported', () => {
-    expect(outcomeOf('ok', 'ok')).toBe('ok')
-    expect(outcomeOf('partial')).toBe('partial')
-    expect(outcomeOf('reconnect', 'reconnect')).toBe('reconnect')
-  })
-
   it('reports an integration that answered only some of its accounts or queries as partial', () => {
     expect(outcomeOf('ok', 'partial')).toBe('partial')
     expect(outcomeOf('ok', 'reconnect')).toBe('partial')

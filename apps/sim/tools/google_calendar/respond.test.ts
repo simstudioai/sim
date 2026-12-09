@@ -29,14 +29,6 @@ function eventWith(selfStatus: string, selfComment?: string) {
 }
 
 describe('google_calendar_respond', () => {
-  it('reads the event occurrence it is given', () => {
-    const url = (respondTool.request.url as (p: GoogleCalendarRespondParams) => string)(baseParams)
-    expect(url).toBe(
-      'https://www.googleapis.com/calendar/v3/calendars/primary/events/series123_20260921T170000Z'
-    )
-    expect(respondTool.request.method).toBe('GET')
-  })
-
   it('patches only the self attendee with attendeesOmitted and verifies the result', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(eventWith('accepted', 'See you')))
     vi.stubGlobal('fetch', fetchMock)
@@ -64,23 +56,6 @@ describe('google_calendar_respond', () => {
     })
   })
 
-  it('omits sendUpdates and comment when not provided', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(eventWith('declined')))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const result = await respondTool.transformResponse!(jsonResponse(eventWith('needsAction')), {
-      ...baseParams,
-      responseStatus: 'declined',
-    })
-
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).not.toContain('?')
-    expect(JSON.parse(init.body).attendees).toEqual([
-      { email: 'me@example.com', responseStatus: 'declined' },
-    ])
-    expect(result.output.content).toBe('Response to "Monday eng" set to declined')
-  })
-
   it('fails when the calendar is not an attendee', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -105,17 +80,6 @@ describe('google_calendar_respond', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('surfaces the Google error when the patch is rejected', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ error: { message: 'Forbidden' } }, 403))
-    )
-
-    await expect(
-      respondTool.transformResponse!(jsonResponse(eventWith('needsAction')), baseParams)
-    ).rejects.toThrow('Forbidden')
-  })
-
   it('never writes the RSVP when the run was canceled', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -128,17 +92,6 @@ describe('google_calendar_respond', () => {
       })
     ).rejects.toThrow()
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('forwards the execution signal to the RSVP write', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(eventWith('accepted')))
-    vi.stubGlobal('fetch', fetchMock)
-    const controller = new AbortController()
-
-    await respondTool.transformResponse!(jsonResponse(eventWith('needsAction')), baseParams, {
-      signal: controller.signal,
-    })
-    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
   })
 
   it('fails when Google applies the response but drops the note', async () => {

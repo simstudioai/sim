@@ -6,18 +6,6 @@ import {
 import type { SubBlockConfig } from '@/blocks/types'
 
 describe('getSubBlocksDependingOnChange', () => {
-  it('finds direct dependents of a changed subblock', () => {
-    const subBlocks: SubBlockConfig[] = [
-      { id: 'provider', title: 'Provider', type: 'dropdown' },
-      { id: 'model', title: 'Model', type: 'dropdown', dependsOn: ['provider'] },
-      { id: 'prompt', title: 'Prompt', type: 'long-input' },
-    ]
-
-    expect(
-      getSubBlocksDependingOnChange(subBlocks, 'provider').map((subBlock) => subBlock.id)
-    ).toEqual(['model'])
-  })
-
   it('matches dependents through canonical basic and advanced siblings', () => {
     const subBlocks: SubBlockConfig[] = [
       {

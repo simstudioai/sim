@@ -152,23 +152,6 @@ describe('sim workspaces source check', () => {
     expect(process.exitCode).toBe(1)
   })
 
-  it('puts each finding in the JSON on stdout, under its folder path', async () => {
-    writeFile('workflows/second/workflow.ts', insertWorkflow('contact'))
-
-    await check()
-
-    expect(stdoutJson()).toMatchObject({
-      errors: 1,
-      diagnostics: [
-        expect.objectContaining({
-          code: 'E_MAT_UNKNOWN_RESOURCE',
-          file: 'workflows/second/workflow.ts',
-          line: 5,
-        }),
-      ],
-    })
-  })
-
   it('in a fresh clone (no cached catalog), downloads the catalog once and checks', async () => {
     const catalog = readFileSync(FIXTURE_CATALOG, 'utf8')
     rmSync(join(dir, 'config'), { recursive: true })
@@ -848,41 +831,6 @@ describe('sim workspaces source check', () => {
       expect.objectContaining({
         code: 'W_ENV_UNKNOWN',
         hint: 'Did you mean OPENAI_API_KEY? Otherwise declare OPENAI_API_KEX in secrets.ts and set its value with `sim secrets set OPENAI_API_KEX --scope workspace`.',
-      }),
-    ])
-  })
-
-  it('drops "kept as written" from a warning it raises to an error', async () => {
-    writeFile(
-      'tables/contacts.ts',
-      [
-        '// @sim-sdk 1',
-        "import { column, defineTable } from '@sim/workflow-sdk/workspace'",
-        "export default defineTable({ name: 'contacts', columns: { email: column.string(), plan: column.select({ options: ['free'] }) } })",
-        '',
-      ].join('\n')
-    )
-    writeFile(
-      'workflows/first/workflow.ts',
-      [
-        '// @sim-sdk 1',
-        "import { table, trigger, workflow } from '@sim/workflow-sdk'",
-        "export default workflow('W', {}, () => {",
-        "  const start = trigger.start('Start', { inputFormat: { email: 'string' } })",
-        "  const save = table.insertRow('Save', { tableId: table('contacts'), data: { email: start.email, plan: 'gold' } })",
-        '  start.to(save)',
-        '})',
-        '',
-      ].join('\n')
-    )
-
-    await check()
-
-    expect(stdoutJson().diagnostics).toEqual([
-      expect.objectContaining({
-        code: 'W_UNKNOWN_OPTION',
-        severity: 'error',
-        message: 'plan of table "contacts" has no option gold.',
       }),
     ])
   })

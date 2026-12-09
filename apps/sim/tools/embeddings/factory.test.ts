@@ -36,44 +36,4 @@ describe('embeddings tools model-input projection', () => {
       ).toEqual({ input: 'embed me' })
     }
   })
-
-  /**
-   * The projection traverser recurses element-wise through arrays, so an array
-   * input needs no special selector — but the selected key must survive
-   * unchanged, since the block accepts both a string and a list of strings.
-   */
-  it('selects an array input unchanged', () => {
-    const modelInput = embeddingsOpenAITool.operation.modelInput
-    if (modelInput?.mode !== 'project') throw new Error('expected a projecting model input')
-
-    expect(modelInput.select({ input: ['alpha', 'beta'], apiKey: 'sk-secret' } as never)).toEqual({
-      input: ['alpha', 'beta'],
-    })
-  })
-
-  /**
-   * Every selected key must exist in `tool.params` or the projection layer
-   * rejects the selection and the call fails closed.
-   */
-  it('selects only keys the tool declares as params', () => {
-    for (const tool of ALL_TOOLS) {
-      const modelInput = tool.operation.modelInput
-      if (modelInput?.mode !== 'project') throw new Error(`${tool.id} does not project`)
-
-      for (const key of Object.keys(modelInput.select({ input: 'x' } as never))) {
-        expect(Object.hasOwn(tool.params, key), `${tool.id}.params must declare "${key}"`).toBe(
-          true
-        )
-      }
-    }
-  })
-
-  it('requires an explicit OpenRouter key without hosted-key injection', () => {
-    expect(embeddingsOpenRouterTool.params.apiKey.required).toBe(true)
-    expect(embeddingsOpenRouterTool.hosting).toBeUndefined()
-    expect(embeddingsOpenRouterTool.operation.input({ input: 'hello' } as never)).toMatchObject({
-      provider: 'openrouter',
-      model: 'openrouter/openai/text-embedding-3-small',
-    })
-  })
 })

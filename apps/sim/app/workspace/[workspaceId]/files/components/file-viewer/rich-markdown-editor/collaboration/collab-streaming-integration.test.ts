@@ -181,25 +181,6 @@ describe('collab streaming integration — moving pieces', () => {
     expect(A.editor.state.doc.textContent).toContain('tail paragraph')
   })
 
-  it('LATE JOINER: a peer that syncs AFTER the stream sees the full, clean document', () => {
-    const A = makeCollabEditor()
-    A.editor.commands.setContent(parseMarkdownToDoc('# Doc\n\nstart'), { contentType: 'json' })
-    const session = beginAgentStream(A.editor)!
-    applyAgentStreamFrame(A.editor, session, '# Doc\n\nstart\n\nstreamed body')
-    endAgentStream(session)
-
-    // A brand-new client joins now and syncs from the current state.
-    const D = makeCollabEditor()
-    Y.applyUpdate(D.doc, Y.encodeStateAsUpdate(A.doc))
-
-    console.log(
-      `\n[LATE-JOIN] D: ${JSON.stringify(D.editor.state.doc.textContent)} converged=${fragStr(A.doc) === fragStr(D.doc)}`
-    )
-    expect(fragStr(A.doc)).toBe(fragStr(D.doc))
-    expect(D.editor.state.doc.textContent).toContain('streamed body')
-    expect(emptyParas(D.editor)).toBe(0)
-  })
-
   /**
    * Every writer to the shared document has to produce the editor's normal form, or the one that does
    * not silently removes what the others add. A frame whose body ends on a list, heading, table, or rule

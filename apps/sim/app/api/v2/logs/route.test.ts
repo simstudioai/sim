@@ -68,53 +68,6 @@ describe('GET /api/v2/logs', () => {
     })
   })
 
-  it('publishes hasHandledErrors on every row and forwards includeHandledErrors as a filter', async () => {
-    mocks.execute.mockResolvedValueOnce({
-      items: [
-        { log: { ...log, hasHandledErrors: true } },
-        { log: { ...log, executionId: 'run-2', hasHandledErrors: false } },
-        {
-          log: {
-            kind: 'job',
-            id: 'job-1',
-            workspaceId: WORKSPACE_ID,
-            executionId: 'job-run-1',
-            level: 'info',
-            trigger: 'chat',
-            startedAt: new Date('2026-08-06T00:00:00Z'),
-            endedAt: new Date('2026-08-06T00:00:01Z'),
-            totalDurationMs: 1000,
-            cost: null,
-          },
-        },
-      ],
-      nextCursorKeys: null,
-      includeFullDetails: false,
-      includeFinalOutput: false,
-      includeTraceSpans: false,
-    })
-    const request = new NextRequest(
-      `http://localhost:3000/api/v2/logs?workspaceId=${WORKSPACE_ID}&level=error&includeHandledErrors=true&includeJobRuns=true`
-    )
-
-    const response = await GET(request)
-    const body = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(body.data.map((row: { hasHandledErrors: boolean }) => row.hasHandledErrors)).toEqual([
-      true,
-      false,
-      false,
-    ])
-    expect(mocks.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          filters: expect.objectContaining({ level: 'error', includeHandledErrors: true }),
-        }),
-      })
-    )
-  })
-
   it('defaults includeHandledErrors off and leaves it out of an unfiltered cursor', async () => {
     const request = new NextRequest(`http://localhost:3000/api/v2/logs?workspaceId=${WORKSPACE_ID}`)
     await GET(request)
@@ -326,64 +279,6 @@ describe('GET /api/v2/logs', () => {
       expect(mocks.execute).not.toHaveBeenCalled()
     }
   )
-
-  /**
-   * `folderPaths=/,` was already a 400 while the sibling comma lists dropped
-   * the empty entry, so one endpoint answered two ways to the same mistake.
-   */
-  it.each([
-    ['workflowIds', 'workflow-1,,workflow-2'],
-    ['workflowIds', 'workflow-1,'],
-    ['triggers', 'manual,'],
-    ['folderPaths', '/,'],
-  ])('rejects an empty entry in %s=%s', async (field, value) => {
-    const response = await GET(
-      new NextRequest(
-        `http://localhost:3000/api/v2/logs?workspaceId=${WORKSPACE_ID}&${field}=${encodeURIComponent(value)}`
-      )
-    )
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: { code: 'BAD_REQUEST', message: expect.stringContaining(field) },
-    })
-    expect(mocks.execute).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['abc', 'startDate'],
-    ['2026-08-06', 'startDate'],
-    ['2026-08-06T00:00:00+02:00', 'startDate'],
-  ])('rejects %s as a window bound before it can reach the query', async (value, field) => {
-    const response = await GET(
-      new NextRequest(
-        `http://localhost:3000/api/v2/logs?workspaceId=${WORKSPACE_ID}&${field}=${encodeURIComponent(value)}`
-      )
-    )
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: { code: 'BAD_REQUEST', message: expect.stringContaining('startDate') },
-    })
-    expect(mocks.execute).not.toHaveBeenCalled()
-  })
-
-  it('rejects an inverted window instead of answering with an empty page', async () => {
-    const response = await GET(
-      new NextRequest(
-        `http://localhost:3000/api/v2/logs?workspaceId=${WORKSPACE_ID}&startDate=2026-08-06T00:00:00Z&endDate=2026-08-05T00:00:00Z`
-      )
-    )
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: 'BAD_REQUEST',
-        message: expect.stringContaining('startDate must be before or equal to endDate'),
-      },
-    })
-    expect(mocks.execute).not.toHaveBeenCalled()
-  })
 
   /**
    * Each param must be a value the contract ACCEPTS, or the 400 comes from

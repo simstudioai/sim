@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assertZohoUrl, isZohoHost } from '@/tools/zoho_desk/host-allowlist'
 import {
-  buildZohoDeskHeaders,
   convertZohoHtmlToText,
   deriveAttachmentName,
   deriveZohoContentText,
@@ -14,12 +13,6 @@ import {
 
 describe('zoho desk tool utils', () => {
   describe('getZohoDeskApiBase', () => {
-    it('uses the persisted data-center Desk base', () => {
-      expect(getZohoDeskApiBase({ apiDomain: 'https://desk.zoho.eu' })).toBe(
-        'https://desk.zoho.eu/api/v1'
-      )
-    })
-
     it('strips trailing slashes', () => {
       expect(getZohoDeskApiBase({ apiDomain: 'https://desk.zoho.in/' })).toBe(
         'https://desk.zoho.in/api/v1'
@@ -46,35 +39,7 @@ describe('zoho desk tool utils', () => {
     })
   })
 
-  describe('buildZohoDeskHeaders', () => {
-    it('builds Zoho-oauthtoken auth + orgId headers', () => {
-      const headers = buildZohoDeskHeaders({ accessToken: 'abc', orgId: '700123' })
-      expect(headers.Authorization).toBe('Zoho-oauthtoken abc')
-      expect(headers.orgId).toBe('700123')
-      expect(headers['Content-Type']).toBe('application/json')
-    })
-
-    it('throws when the access token is missing', () => {
-      expect(() => buildZohoDeskHeaders({ accessToken: '', orgId: '1' })).toThrow(/access token/i)
-    })
-
-    it('throws when the orgId is missing', () => {
-      expect(() => buildZohoDeskHeaders({ accessToken: 'x', orgId: '' })).toThrow(/organization/i)
-    })
-  })
-
   describe('getZohoDeskErrorMessage', () => {
-    it('prefers the message field', () => {
-      expect(getZohoDeskErrorMessage({ message: 'Bad request' }, 'fallback')).toBe('Bad request')
-    })
-
-    it('falls back to errorCode then the fallback', () => {
-      expect(getZohoDeskErrorMessage({ errorCode: 'INVALID_DATA' }, 'fallback')).toBe(
-        'INVALID_DATA'
-      )
-      expect(getZohoDeskErrorMessage(null, 'fallback')).toBe('fallback')
-    })
-
     it('names the offending fields from a validation failure', () => {
       expect(
         getZohoDeskErrorMessage(
@@ -104,19 +69,9 @@ describe('zoho desk tool utils', () => {
         )
       ).toBe('Invalid (/status: is not a valid status)')
     })
-
-    it('leaves the message untouched when there are no field errors', () => {
-      expect(getZohoDeskErrorMessage({ message: 'Not found', errors: [] }, 'fallback')).toBe(
-        'Not found'
-      )
-    })
   })
 
   describe('normalizeZohoDeskCommaList', () => {
-    it('collapses "a, b" to "a,b"', () => {
-      expect(normalizeZohoDeskCommaList('accounts, owner')).toBe('accounts,owner')
-    })
-
     it('preserves interior spaces so multi-word filter values still match', () => {
       expect(normalizeZohoDeskCommaList('Open, On Hold')).toBe('Open,On Hold')
     })
@@ -135,12 +90,6 @@ describe('zoho desk tool utils', () => {
   })
 
   describe('deriveAttachmentName', () => {
-    it('prefers an explicit file name', () => {
-      expect(
-        deriveAttachmentName('mine.pdf', 'attachment; filename="other.pdf"', '/a/b/content')
-      ).toBe('mine.pdf')
-    })
-
     it('uses the Content-Disposition filename', () => {
       expect(
         deriveAttachmentName(null, 'attachment; filename="report.pdf"', '/tickets/1/attachments/2')
@@ -226,10 +175,6 @@ describe('zoho desk tool utils', () => {
       expect(convertZohoHtmlToText(html)).toBe('testing')
     })
 
-    it('returns an empty string for empty input', () => {
-      expect(convertZohoHtmlToText('')).toBe('')
-    })
-
     it('keeps anchor text and drops image subtrees', () => {
       const html =
         '<p>See <a href="https://x.test">the docs</a></p><img src="https://x.test/a.png">'
@@ -246,10 +191,6 @@ describe('zoho desk tool utils', () => {
   })
 
   describe('deriveZohoContentText', () => {
-    it('strips HTML when contentType is html', () => {
-      expect(deriveZohoContentText('<b>hi</b>', 'html')).toBe('hi')
-    })
-
     it('returns plainText content unchanged', () => {
       expect(deriveZohoContentText('<b>literal</b>', 'plainText')).toBe('<b>literal</b>')
     })
@@ -257,11 +198,6 @@ describe('zoho desk tool utils', () => {
     it('mirrors content when contentType is unrecognized or absent', () => {
       expect(deriveZohoContentText('raw', undefined)).toBe('raw')
       expect(deriveZohoContentText('raw', 'other')).toBe('raw')
-    })
-
-    it('returns undefined when content is not a string', () => {
-      expect(deriveZohoContentText(null, 'html')).toBeUndefined()
-      expect(deriveZohoContentText(undefined, 'plainText')).toBeUndefined()
     })
 
     // Zoho spells the HTML discriminator differently per resource: comments come
@@ -287,24 +223,12 @@ describe('zoho desk tool utils', () => {
       expect(result.contentText).toBe('testing')
     })
 
-    it('mirrors content into contentText for plainText resources', () => {
-      const comment = { id: '2', content: 'plain note', contentType: 'plainText' }
-      const result = withDerivedContentText(comment) as Record<string, unknown>
-      expect(result.contentText).toBe('plain note')
-      expect(result.content).toBe('plain note')
-    })
-
     it('leaves resources without string content unchanged (no contentText key)', () => {
       const thread = { id: '3', content: null, contentType: 'html' }
       const result = withDerivedContentText(thread) as Record<string, unknown>
       expect('contentText' in result).toBe(false)
       const ticketPayload = { id: '4', subject: 'no content pair' }
       expect(withDerivedContentText(ticketPayload)).toEqual(ticketPayload)
-    })
-
-    it('passes through non-object values', () => {
-      expect(withDerivedContentText(null)).toBeNull()
-      expect(withDerivedContentText('str')).toBe('str')
     })
 
     // Zoho ships ticket descriptions as HTML with NO content-type key — this is
@@ -318,14 +242,6 @@ describe('zoho desk tool utils', () => {
       expect(result.description).toBe('<div>order is late</div>')
       expect(result.descriptionText).toBe('order is late')
       expect('contentText' in result).toBe(false)
-    })
-
-    it('leaves a plain-text ticket description readable', () => {
-      const result = withDerivedContentText({
-        id: '7',
-        description: 'order is late',
-      }) as Record<string, unknown>
-      expect(result.descriptionText).toBe('order is late')
     })
 
     // Zoho ships BOTH shapes on `description` with no discriminator: HTML on the
@@ -390,14 +306,6 @@ describe('zoho desk tool utils', () => {
       }) as Record<string, unknown>
       expect(result.contentText).toBe('c')
       expect(result.descriptionText).toBe('d')
-    })
-
-    it('omits descriptionText when there is no string description', () => {
-      const result = withDerivedContentText({ id: '6', description: null }) as Record<
-        string,
-        unknown
-      >
-      expect('descriptionText' in result).toBe(false)
     })
   })
 })

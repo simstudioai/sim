@@ -18,7 +18,7 @@ vi.mock('@/lib/sim-search/connectors', () => ({
 }))
 
 import { receiveSlackSearchCommand } from '@/lib/knowledge/application/slack-search/commands'
-import { slackSearchCommandEventId, slackSearchCommandSchema } from '@/lib/slack-search/commands'
+import { slackSearchCommandEventId } from '@/lib/slack-search/commands'
 
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://www.sim.ai')
 
@@ -66,11 +66,5 @@ describe('Slack commands', () => {
     m.authorize.mockResolvedValue(null)
     await receiveSlackSearchCommand.execute({ principal, input })
     expect(m.receive).not.toHaveBeenCalled()
-  })
-  it('does not accept unsupported commands or oversized invocations', () => {
-    expect(slackSearchCommandSchema.safeParse({ ...input, command: '/other' }).success).toBe(false)
-    expect(slackSearchCommandSchema.safeParse({ ...input, text: 'x'.repeat(40001) }).success).toBe(
-      false
-    )
   })
 })

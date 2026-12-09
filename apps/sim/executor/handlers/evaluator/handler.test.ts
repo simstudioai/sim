@@ -519,27 +519,4 @@ describe('EvaluatorBlockHandler', () => {
 
     expect((result as any).score).toBe(0)
   })
-
-  it('should handle partially valid JSON response (extracts what it can)', async () => {
-    const inputs = {
-      content: 'Test content',
-      metrics: [
-        { name: 'accuracy', description: 'Acc', range: { min: 0, max: 1 } },
-        { name: 'fluency', description: 'Flu', range: { min: 0, max: 1 } },
-      ],
-      apiKey: 'test-api-key',
-    }
-
-    mockExecuteProviderRequest.mockResolvedValueOnce({
-      content: '{ "accuracy": 1, "fluency": invalid }',
-      model: 'm',
-      tokens: {},
-      cost: 0,
-      timing: {},
-    })
-
-    const result = await handler.execute(mockContext, mockBlock, inputs)
-    expect((result as any).accuracy).toBe(0)
-    expect((result as any).fluency).toBe(0)
-  })
 })

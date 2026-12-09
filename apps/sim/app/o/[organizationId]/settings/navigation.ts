@@ -35,9 +35,7 @@ export const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountS
     (item) => item.id === 'general' || item.id === 'desktop' || item.group === 'platform'
   )
 
-export function resolveOrganizationSettingsSection(
-  path: string
-): OrganizationSettingsSection | null {
+function resolveOrganizationSettingsSection(path: string): OrganizationSettingsSection | null {
   return parseSettingsPathSection<OrganizationSettingsSection, null>({
     path,
     items: ORGANIZATION_SETTINGS_ITEMS,
@@ -81,7 +79,7 @@ export function resolveOrganizationSurfaceHeaderMeta(path: string): SettingsHead
   return item ? toSettingsHeaderMeta(item) : null
 }
 
-export function organizationSettingsNavigation(
+function organizationSettingsNavigation(
   isAdmin: boolean,
   features: OrganizationSettingsFeatures,
   availability: { connectedAccounts: boolean; search: boolean; knowledgeGraphs?: boolean }

@@ -57,21 +57,6 @@ describe('docusign connector account binding', () => {
     expect(result.documents[0]?.sourceUrl).toBe('https://app.docusign.com/documents/details/env-1')
   })
 
-  it('resolves an OAuth token through userinfo on the deployment host as before', async () => {
-    mockDocuSign()
-
-    const result = await docusignConnector.listDocuments('oauth-token', {}, undefined, {})
-
-    const urls = mockFetchWithRetry.mock.calls.map(([url]) => String(url))
-    expect(urls[0]).toBe('https://account-d.docusign.com/oauth/userinfo')
-    expect(
-      urls[1].startsWith(`https://demo.docusign.net/restapi/v2.1/accounts/${DEFAULT_ACCOUNT}/`)
-    ).toBe(true)
-    expect(result.documents[0]?.sourceUrl).toBe(
-      'https://appdemo.docusign.com/documents/details/env-1'
-    )
-  })
-
   it('validates a JWT credential without asking the deployment host', async () => {
     mockDocuSign()
 

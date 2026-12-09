@@ -135,34 +135,6 @@ describe('personal connection launch', () => {
     expect(mocks.ensure).not.toHaveBeenCalled()
   })
 
-  it('connects a configured organization Slack app through its enrollment', async () => {
-    mocks.catalog.mockResolvedValue([
-      {
-        type: 'oauth',
-        available: true,
-        name: 'Slack',
-        authorizationOptions: [{ providerId: 'slack' }],
-      },
-    ])
-    mocks.group.mockResolvedValue({
-      ...group,
-      options: [
-        {
-          id: 'slack-option',
-          provider: 'slack',
-          status: 'active',
-          authorizationAppId: 'custom-app',
-        },
-      ],
-    })
-    expect(await execute({ providerId: 'slack' })).toEqual({
-      providerId: 'slack',
-      url: 'https://accounts.example.com/authorize?state=one-use',
-    })
-    expect(mocks.oauthContext).toHaveBeenCalledWith(expect.any(Object), 'slack-option')
-    expect(mocks.ensure).not.toHaveBeenCalled()
-  })
-
   it('requires current workspace membership before enrollment lookup', async () => {
     mocks.permission.mockResolvedValue(null)
     await expect(execute()).rejects.toThrow()

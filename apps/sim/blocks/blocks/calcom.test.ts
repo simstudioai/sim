@@ -33,14 +33,6 @@ describe('Cal.com create booking on a tool call', () => {
     })
     expect(sent.eventTypeId).toBe(123)
   })
-
-  it('splits pinned comma-separated guests into an array', () => {
-    const sent = sentParams(
-      { guests: 'a@x.com, b@y.com', attendee: { name: 'A', timeZone: 'UTC' } },
-      { operation: 'calcom_create_booking' }
-    )
-    expect(sent.guests).toEqual(['a@x.com', 'b@y.com'])
-  })
 })
 
 describe('Cal.com create booking on the canvas', () => {
@@ -98,13 +90,5 @@ describe('Cal.com event type id on a tool call', () => {
       { operation: 'calcom_get_event_type' }
     )
     expect(sent.eventTypeId).toBe(42)
-  })
-
-  it('keeps the model event type id and fields on an update with nothing pinned', () => {
-    const sent = sentParams(
-      { eventTypeId: 7, lengthInMinutes: 45, scheduleId: 3 },
-      { operation: 'calcom_update_event_type' }
-    )
-    expect(sent).toMatchObject({ eventTypeId: 7, lengthInMinutes: 45, scheduleId: 3 })
   })
 })

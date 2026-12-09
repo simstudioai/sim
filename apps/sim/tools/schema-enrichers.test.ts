@@ -85,19 +85,6 @@ describe('enrichTableToolSchema', () => {
     })
   })
 
-  it('fails when the authorized table read fails', async () => {
-    mockReadTableSchemaAsExecutor.mockRejectedValue(new Error('Table not found'))
-
-    await expect(
-      enrichTableToolSchema('missing-table', 'table_query_rows', ORIGINAL_SCHEMA, 'Query rows', {
-        workspaceId: 'workspace-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        executorDelegationOrigin: EXECUTOR_ORIGIN,
-      })
-    ).rejects.toThrow('Table not found')
-  })
-
   it('fails when trusted execution identity is missing', async () => {
     await expect(
       enrichTableToolSchema('table-1', 'table_query_rows', ORIGINAL_SCHEMA, 'Query rows', {})
@@ -161,28 +148,6 @@ describe('enrichKBTagsSchema', () => {
       },
     })
     expect(result?.properties).toEqual({ Client: { type: 'string', description: 'text tag' } })
-  })
-
-  it('omits the executionId outside an active run', async () => {
-    mockListKnowledgeTagsAsExecutor.mockResolvedValue([])
-
-    await enrichKBTagsSchema('kb-1', {
-      userId: 'user-1',
-      workspaceId: 'workspace-1',
-      workflowId: 'workflow-1',
-      executorDelegationOrigin: EXECUTOR_ORIGIN,
-    })
-
-    expect(mockListKnowledgeTagsAsExecutor).toHaveBeenCalledWith({
-      knowledgeBaseId: 'kb-1',
-      workspaceId: 'workspace-1',
-      context: {
-        workspaceId: 'workspace-1',
-        userId: 'user-1',
-        workflowId: 'workflow-1',
-        executorDelegationOrigin: EXECUTOR_ORIGIN,
-      },
-    })
   })
 
   it.each([

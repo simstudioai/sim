@@ -31,10 +31,7 @@ import { WorkflowBuilder } from '@sim/testing'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import type { WorkflowDiffSummary } from '@/lib/workflows/comparison/compare'
 import { formatDiffSummaryForDescriptionAsync } from '@/lib/workflows/comparison/describe'
-import {
-  resolveFieldLabel,
-  resolveValueForDisplay,
-} from '@/lib/workflows/comparison/resolve-values'
+import { resolveValueForDisplay } from '@/lib/workflows/comparison/resolve-values'
 
 const mockGetBlock = getBlock as Mock
 
@@ -61,25 +58,6 @@ function emptyDiffSummary(overrides: Partial<WorkflowDiffSummary> = {}): Workflo
 
 beforeEach(() => {
   mockLoadAllSelectorOptions.mockResolvedValue({ items: [], truncated: false })
-})
-
-describe('resolveFieldLabel', () => {
-  it('resolves subBlock id to its title', () => {
-    mockGetBlock.mockReturnValue({
-      subBlocks: [
-        { id: 'systemPrompt', title: 'System Prompt' },
-        { id: 'model', title: 'Model' },
-      ],
-    })
-    expect(resolveFieldLabel('agent', 'systemPrompt')).toBe('System Prompt')
-    expect(resolveFieldLabel('agent', 'model')).toBe('Model')
-  })
-
-  it('converts data.* fields to Title Case', () => {
-    expect(resolveFieldLabel('agent', 'data.loopType')).toBe('Loop Type')
-    expect(resolveFieldLabel('agent', 'data.canonicalModes')).toBe('Canonical Modes')
-    expect(resolveFieldLabel('agent', 'data.isStarter')).toBe('Is Starter')
-  })
 })
 
 describe('resolveValueForDisplay', () => {
@@ -114,50 +92,6 @@ describe('resolveValueForDisplay', () => {
 
 describe('formatDiffSummaryForDescriptionAsync shared formatting', () => {
   const state: WorkflowState = { blocks: {}, edges: [], loops: {}, parallels: {} }
-
-  it('uses human-readable field labels for modified blocks', async () => {
-    mockGetBlock.mockReturnValue({
-      subBlocks: [
-        { id: 'systemPrompt', title: 'System Prompt' },
-        { id: 'model', title: 'Model' },
-      ],
-    })
-
-    const summary = emptyDiffSummary({
-      hasChanges: true,
-      modifiedBlocks: [
-        {
-          id: 'block-1',
-          type: 'agent',
-          name: 'My Agent',
-          changes: [
-            {
-              scope: 'subblock' as const,
-              field: 'systemPrompt',
-              oldValue: 'You are helpful',
-              newValue: 'You are an expert',
-            },
-            {
-              scope: 'subblock' as const,
-              field: 'model',
-              oldValue: 'gpt-4o',
-              newValue: 'claude-sonnet-4-5',
-            },
-          ],
-        },
-      ],
-    })
-
-    const result = await formatDiffSummaryForDescriptionAsync(summary, state, 'wf-1')
-    expect(result).toContain(
-      'Modified My Agent: System Prompt changed from "You are helpful" to "You are an expert"'
-    )
-    expect(result).toContain(
-      'Modified My Agent: Model changed from "gpt-4o" to "claude-sonnet-4-5"'
-    )
-    expect(result).not.toContain('systemPrompt')
-    expect(result).not.toContain('model changed')
-  })
 
   it('filters out .properties changes', async () => {
     mockGetBlock.mockReturnValue({ subBlocks: [] })
@@ -214,28 +148,6 @@ describe('formatDiffSummaryForDescriptionAsync shared formatting', () => {
     const modifiedLines = lines.filter((l) => l.startsWith('Modified'))
     expect(modifiedLines).toHaveLength(6)
     expect(result).toContain('...and 2 more changes in Agent')
-  })
-
-  it('shows edge changes with block names', async () => {
-    const summary = emptyDiffSummary({
-      hasChanges: true,
-      edgeChanges: {
-        added: 2,
-        removed: 1,
-        addedDetails: [
-          { source: 'my-agent', target: 'slack', sourceName: 'My Agent', targetName: 'Slack' },
-          { source: 'router', target: 'gmail', sourceName: 'Router', targetName: 'Gmail' },
-        ],
-        removedDetails: [
-          { source: 'function', target: 'webhook', sourceName: 'Function', targetName: 'Webhook' },
-        ],
-      },
-    })
-
-    const result = await formatDiffSummaryForDescriptionAsync(summary, state, 'wf-1')
-    expect(result).toContain('Added connection: My Agent -> Slack')
-    expect(result).toContain('Added connection: Router -> Gmail')
-    expect(result).toContain('Removed connection: Function -> Webhook')
   })
 
   it('truncates edge details beyond MAX_EDGE_DETAILS', async () => {

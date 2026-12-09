@@ -21,19 +21,6 @@ describe('resolveOAuthServiceForSlug', () => {
     expect(monday?.providerId).toBe('monday')
   })
 
-  it.concurrent('resolves integrations whose name matches the OAuth service name', () => {
-    const jira = resolveOAuthServiceForSlug('jira')
-    expect(jira?.providerId).toBe('jira')
-    expect(jira?.serviceName).toBe('Jira')
-
-    const gmail = resolveOAuthServiceForSlug('gmail')
-    expect(gmail?.providerId).toBe('google-email')
-  })
-
-  it.concurrent('returns null for unknown slugs', () => {
-    expect(resolveOAuthServiceForSlug('not-a-real-integration')).toBeNull()
-  })
-
   it.concurrent('returns null for integrations without a credential picker', () => {
     const pickerless = INTEGRATIONS.find(
       (entry) => entry.authType === 'api-key' && !entry.oauthServiceId

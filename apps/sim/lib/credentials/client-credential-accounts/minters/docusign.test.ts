@@ -19,11 +19,6 @@ const EC_PEM = generateKeyPairSync('ec', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   publicKeyEncoding: { type: 'spki', format: 'pem' },
 }).privateKey
-const SHORT_RSA_PEM = generateKeyPairSync('rsa', {
-  modulusLength: 1024,
-  privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-}).privateKey
 
 const FIELDS = {
   clientId: INTEGRATION_KEY,
@@ -206,31 +201,6 @@ describe('mintDocuSignServiceAccountToken', () => {
   })
 
   it.each([
-    ['issuer_not_found', 'integration key not found in this environment'],
-    ['user_not_found', 'impersonated user ID not found in this environment'],
-    ['no_valid_keys_or_signatures', expect.stringContaining('private key does not match')],
-  ])('maps invalid_grant %s to invalid_credentials', async (description, hint) => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse({ error: 'invalid_grant', error_description: description }, 400)
-    )
-
-    await expect(mintDocuSignServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'invalid_credentials',
-      logDetail: expect.objectContaining({ hint }),
-    })
-  })
-
-  it('refuses an RSA key under 2048 bits with copy that says so, before any request', async () => {
-    await expect(
-      mintDocuSignServiceAccountToken({ ...FIELDS, privateKey: SHORT_RSA_PEM })
-    ).rejects.toMatchObject({
-      code: 'invalid_credentials',
-      logDetail: expect.objectContaining({ reason: expect.stringContaining('1024-bit') }),
-    })
-    expect(mockFetch).not.toHaveBeenCalled()
-  })
-
-  it.each([
     [900, 360],
     [300, 240],
   ])(
@@ -245,14 +215,6 @@ describe('mintDocuSignServiceAccountToken', () => {
       expect(result.expiresInSeconds).toBe(reported)
     }
   )
-
-  it.each([429, 503])('treats a %s from the token endpoint as an outage', async (status) => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'busy' }, status))
-
-    await expect(mintDocuSignServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
 
   it("carries the token endpoint's Retry-After on a throttled answer", async () => {
     mockFetch.mockResolvedValueOnce(

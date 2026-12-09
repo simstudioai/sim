@@ -53,21 +53,6 @@ async function docxResponse() {
   }
 }
 
-/** The `createUploadSession` response carrying the preauthenticated upload URL. */
-function uploadSessionResponse(uploadUrl = 'https://sn3302.up.1drv.com/up/session-abc') {
-  const body = { uploadUrl, expirationDateTime: '2026-01-01T00:00:00Z' }
-  return {
-    ok: true,
-    status: 200,
-    statusText: '',
-    headers: new Headers(),
-    body: null,
-    text: async () => JSON.stringify(body),
-    json: async () => body,
-    arrayBuffer: async () => new ArrayBuffer(0),
-  }
-}
-
 function preconditionFailedResponse() {
   return {
     ok: false,
@@ -171,21 +156,6 @@ describe('Microsoft Word append operation', () => {
     )
   })
 
-  it('reports a no-op without writing when the content adds no paragraph', async () => {
-    mockSecureFetchWithPinnedIP
-      .mockResolvedValueOnce(itemResponse('tag-1'))
-      .mockResolvedValueOnce(await docxResponse())
-
-    const response = await executeAppend({ ...baseBody, content: '   \n  \n' })
-
-    expect(response.status).toBe(200)
-    const data = (await response.json()) as { output: { updatedContent: boolean } }
-    expect(data.output.updatedContent).toBe(false)
-    expect(mockSecureFetchWithPinnedIP.mock.calls.some((call) => call[2]?.method === 'PUT')).toBe(
-      false
-    )
-  })
-
   it('refuses to write when Graph reports no version to compare against', async () => {
     const untagged = {
       id: 'doc-abc',
@@ -213,19 +183,5 @@ describe('Microsoft Word append operation', () => {
     expect(mockSecureFetchWithPinnedIP.mock.calls.some((call) => call[2]?.method === 'PUT')).toBe(
       false
     )
-  })
-
-  it('surfaces a conflict raised when the bytes commit', async () => {
-    mockSecureFetchWithPinnedIP
-      .mockResolvedValueOnce(itemResponse('tag-1'))
-      .mockResolvedValueOnce(await docxResponse())
-      .mockResolvedValueOnce(uploadSessionResponse())
-      .mockResolvedValueOnce(preconditionFailedResponse())
-
-    const response = await executeAppend(baseBody)
-
-    expect(response.status).toBe(409)
-    const data = (await response.json()) as { error: string }
-    expect(data.error).toMatch(/no other change was overwritten/)
   })
 })

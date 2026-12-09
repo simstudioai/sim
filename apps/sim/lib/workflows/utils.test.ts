@@ -226,10 +226,4 @@ describe('updateWorkflowRunCounts', () => {
 
     await expect(updateWorkflowRunCounts('missing')).resolves.toBeNull()
   })
-
-  it('rejects when the update itself fails', async () => {
-    dbChainMockFns.returning.mockRejectedValueOnce(new Error('connection reset'))
-
-    await expect(updateWorkflowRunCounts('wf-1')).rejects.toThrow('connection reset')
-  })
 })

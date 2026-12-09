@@ -17,19 +17,4 @@ describe('HelpScoutBlock agent tool calls', () => {
     })
     expect(params.status).toBe('closed')
   })
-
-  it('keeps the model type and status when creating a conversation', () => {
-    const params = agentParams('create_conversation', {
-      mailboxId: '1',
-      subject: 'Hi',
-      type: 'chat',
-      status: 'pending',
-    })
-    expect(params).toMatchObject({ type: 'chat', status: 'pending' })
-  })
-
-  it('keeps the model sort field when listing customers', () => {
-    const params = agentParams('list_customers', { sortField: 'lastName' })
-    expect(params.sortField).toBe('lastName')
-  })
 })

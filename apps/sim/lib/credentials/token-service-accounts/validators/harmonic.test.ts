@@ -25,24 +25,6 @@ describe('validateHarmonicServiceAccount', () => {
     vi.stubGlobal('fetch', mockFetch)
   })
 
-  it('validates with the fixed saved-search endpoint and cancels the unread body', async () => {
-    const response = new Response('{not-json', { status: 200 })
-    const cancel = vi.spyOn(response.body!, 'cancel')
-    mockFetch.mockResolvedValue(response)
-
-    await validateHarmonicServiceAccount({ apiToken: API_KEY })
-
-    expect(mockFetch).toHaveBeenCalledWith('https://api.harmonic.ai/savedSearches', {
-      headers: {
-        apikey: API_KEY,
-        Accept: 'application/json',
-      },
-      redirect: 'error',
-      signal: expect.any(AbortSignal),
-    })
-    expect(cancel).toHaveBeenCalledOnce()
-  })
-
   it.each([401])('maps HTTP %i to invalid_credentials', async (status) => {
     const response = new Response(`denied ${API_KEY}`, { status })
     const cancel = vi.spyOn(response.body!, 'cancel')

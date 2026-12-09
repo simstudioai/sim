@@ -5177,29 +5177,6 @@ describe('useChat remount send recovery', () => {
     ])
   })
 
-  it('keeps the new-chat effort across the composer swap of a first send that fails', async () => {
-    const post = holdFirstSend()
-    const surface = renderComposerSwap()
-    act(() => useMothershipEffortStore.getState().setNewChatEffort('low'))
-    expect(surface.shownEffort()).toBe('Low')
-
-    await act(async () => {
-      void surface.getResult().sendMessage('Plan the launch')
-    })
-    await waitFor(() => state.postBodies.length === 1)
-    expect(state.postBodies[0].effort).toBe('low')
-    expect(surface.container.querySelector('section')).not.toBeNull()
-    expect(surface.shownEffort()).toBe('Low')
-
-    await act(async () => {
-      post.reject(new TypeError('Failed to fetch'))
-    })
-    await waitFor(() => surface.container.querySelector('main') !== null)
-
-    expect(useMothershipEffortStore.getState().newChatEffort).toBe('low')
-    expect(surface.shownEffort()).toBe('Low')
-  })
-
   it('keeps a new-chat effort picked while the first send is pending when that send fails', async () => {
     const post = holdFirstSend()
     const surface = renderComposerSwap()

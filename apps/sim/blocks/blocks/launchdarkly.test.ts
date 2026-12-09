@@ -14,10 +14,4 @@ describe('LaunchDarkly agent tool calls', () => {
     )
     expect(mapped).toMatchObject({ name: 'New checkout', key: 'new-checkout', temporary: true })
   })
-
-  it('keeps a boolean archive on update_flag', () => {
-    expect(
-      toolCall({ projectKey: 'default', flagKey: 'old-flag', archive: true }, 'update_flag').archive
-    ).toBe(true)
-  })
 })

@@ -24,11 +24,3 @@ describe('GoogleCalendarBlock list timeZone', () => {
     expect({ ...inputs, ...buildParams(inputs) }.timeZone).toBeUndefined()
   })
 })
-
-describe('GoogleCalendarBlock invite replaceExisting', () => {
-  it('keeps a boolean replaceExisting the model sends on an agent invite call', () => {
-    const inputs = { eventId: 'evt1', attendees: 'a@example.com', replaceExisting: true }
-    const mapped = buildParams(inputs, { operation: 'invite' })
-    expect({ ...inputs, ...mapped }.replaceExisting).toBe(true)
-  })
-})

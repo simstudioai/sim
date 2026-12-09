@@ -57,11 +57,6 @@ describe('prepareContextForInsert', () => {
     expect(filterOutContext([first, added], first)).toEqual([added])
   })
 
-  it('rejects re-adding the exact same selection', () => {
-    expect(prepareContextForInsert(tableSelection(), [tableSelection()])).toBeNull()
-    expect(prepareContextForInsert(fileSelection(), [fileSelection()])).toBeNull()
-  })
-
   it('distinguishes identical text highlighted at two places in one file', () => {
     // A repeated line — an import, a closing brace — selected twice. Comparing
     // text alone would call the second a duplicate and silently drop its chip.

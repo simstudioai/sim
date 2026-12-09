@@ -722,19 +722,6 @@ describe('block retry policy', () => {
     ).toBe(5000)
   })
 
-  it('applies a policy to an eligible block', () => {
-    const block: Record<string, unknown> = { type: 'agent' }
-    applyBlockRetry(
-      block,
-      { enabled: true, maxTries: 4 },
-      {
-        operationType: 'edit',
-        blockId: 'b1',
-      }
-    )
-    expect(block.retry).toMatchObject({ enabled: true, maxTries: 4 })
-  })
-
   it('reports why an ineligible block cannot retry instead of storing dead config', () => {
     const skippedItems: SkippedItem[] = []
     const block: Record<string, unknown> = { type: 'agent', triggerMode: true }

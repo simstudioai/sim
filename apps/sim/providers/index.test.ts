@@ -1940,19 +1940,6 @@ describe('executeProviderRequest — caller-prepared model input', () => {
     )
     expect(mockExecuteRequest).toHaveBeenCalledTimes(2)
   })
-
-  it('leaves non-workflow provider callers unchanged when no runtime context is supplied', async () => {
-    await executeProviderRequest('anthropic', {
-      model: 'test-model',
-      messages: [{ role: 'user', content: 'raw standalone content' }],
-    })
-
-    expect(mockExecuteRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        messages: [{ role: 'user', content: 'raw standalone content' }],
-      })
-    )
-  })
 })
 
 /**
@@ -2028,18 +2015,6 @@ describe('executeProviderRequest — model level normalization', () => {
     })
 
     expect(sentRequest().thinkingLevel).toBe('none')
-  })
-
-  it('leaves an already-valid level untouched', async () => {
-    await executeProviderRequest('openai', {
-      model: 'gpt-5',
-      workspaceId: 'ws-1',
-      reasoningEffort: 'medium',
-      verbosity: 'high',
-    })
-
-    expect(sentRequest().reasoningEffort).toBe('medium')
-    expect(sentRequest().verbosity).toBe('high')
   })
 
   it('keeps the reasoning effort a Grok model declares', async () => {

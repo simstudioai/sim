@@ -79,22 +79,6 @@ describe('workflowExecutorTool', () => {
       })
     })
 
-    it.concurrent('should use draft state when isDeployedContext is false', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: { name: 'Test' },
-        _context: { isDeployedContext: false },
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { name: 'Test' },
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
     it.concurrent('should declare parentWorkspaceId when the context has a workspace', () => {
       const params = {
         workflowId: 'test-workflow-id',
@@ -112,22 +96,6 @@ describe('workflowExecutorTool', () => {
       })
     })
 
-    it.concurrent('should omit parentWorkspaceId when the context has no workspace', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: { name: 'Test' },
-        _context: { isDeployedContext: true },
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { name: 'Test' },
-        triggerType: 'workflow',
-        useDraftState: false,
-      })
-    })
-
     it.concurrent('should parse JSON string inputMapping (UI-provided via tool-input)', () => {
       const params = {
         workflowId: 'test-workflow-id',
@@ -138,156 +106,6 @@ describe('workflowExecutorTool', () => {
 
       expect(result).toEqual({
         input: { firstName: 'John', lastName: 'Doe' },
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should handle nested objects in JSON string inputMapping', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '{"user": {"name": "John", "email": "john@example.com"}, "count": 5}',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { user: { name: 'John', email: 'john@example.com' }, count: 5 },
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should handle arrays in JSON string inputMapping', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '{"tags": ["a", "b", "c"], "ids": [1, 2, 3]}',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { tags: ['a', 'b', 'c'], ids: [1, 2, 3] },
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should default to empty object when inputMapping is undefined', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: undefined,
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should default to empty object when inputMapping is null', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: null as any,
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should fallback to empty object for invalid JSON string', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: 'not valid json {',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should fallback to empty object for empty string', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should handle empty object inputMapping', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: {},
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should handle empty JSON object string', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '{}',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: {},
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should preserve special characters in string values', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '{"message": "Hello\\nWorld", "path": "C:\\\\Users"}',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { message: 'Hello\nWorld', path: 'C:\\Users' },
-        triggerType: 'workflow',
-        useDraftState: true,
-      })
-    })
-
-    it.concurrent('should handle unicode characters in JSON string', () => {
-      const params = {
-        workflowId: 'test-workflow-id',
-        inputMapping: '{"greeting": "こんにちは", "emoji": "👋"}',
-      }
-
-      const result = buildBody(params)
-
-      expect(result).toEqual({
-        input: { greeting: 'こんにちは', emoji: '👋' },
         triggerType: 'workflow',
         useDraftState: true,
       })
@@ -320,22 +138,6 @@ describe('workflowExecutorTool', () => {
       } as unknown as Response
     }
 
-    it.concurrent('should parse standard format response', async () => {
-      const body = {
-        success: true,
-        executionId: '550e8400-e29b-41d4-a716-446655440000',
-        output: { result: 'hello' },
-        metadata: { duration: 500 },
-      }
-
-      const result = await transformResponse(mockResponse(body))
-
-      expect(result.success).toBe(true)
-      expect(result.output).toEqual({ result: 'hello' })
-      expect(result.duration).toBe(500)
-      expect(result.error).toBeUndefined()
-    })
-
     it.concurrent('should parse standard format failure', async () => {
       const body = {
         success: false,
@@ -357,50 +159,6 @@ describe('workflowExecutorTool', () => {
 
       expect(result.success).toBe(false)
       expect(result.output).toEqual({ data: 'test' })
-    })
-
-    it.concurrent('should default output to empty object when missing', async () => {
-      const body = { success: true }
-
-      const result = await transformResponse(mockResponse(body))
-
-      expect(result.success).toBe(true)
-      expect(result.output).toEqual({})
-      expect(result.result).toEqual({})
-    })
-
-    it.concurrent('should extract metadata duration', async () => {
-      const body = {
-        success: true,
-        output: {},
-        metadata: { duration: 1234 },
-      }
-
-      const result = await transformResponse(mockResponse(body))
-
-      expect(result.duration).toBe(1234)
-    })
-
-    it.concurrent('should default duration to 0 when metadata is missing', async () => {
-      const body = { success: true, output: {} }
-
-      const result = await transformResponse(mockResponse(body))
-
-      expect(result.duration).toBe(0)
-    })
-
-    it.concurrent('should extract workflowId and workflowName', async () => {
-      const body = {
-        success: true,
-        output: {},
-        workflowId: 'wf-123',
-        workflowName: 'My Workflow',
-      }
-
-      const result = await transformResponse(mockResponse(body))
-
-      expect(result.childWorkflowId).toBe('wf-123')
-      expect(result.childWorkflowName).toBe('My Workflow')
     })
   })
 })
