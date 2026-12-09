@@ -2,7 +2,11 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { UsageUpgradePayload } from '@/lib/api/contracts/subscription'
 import type { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
-import type { AttributedUsageLimitsResult } from '@/lib/billing/core/attribution'
+import type {
+  AccountBillingDecision,
+  AttributedUsageLimitsResult,
+  BillingAttributionSnapshot,
+} from '@/lib/billing/core/attribution'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
@@ -52,7 +56,7 @@ export interface UsageUpgradePayer {
  * usage resumes when it ends; for a sponsorship, whose limit only Sim raises by adding credit,
  * whom to ask; and for any other paid plan a limit increase naming who can raise it.
  */
-export function usageLimitCard(payer: UsageUpgradePayer | null): UsageUpgradePayload {
+function usageLimitCard(payer: UsageUpgradePayer | null): UsageUpgradePayload {
   const subscription = payer?.payerSubscription ?? null
   const plan = subscription?.plan
   if (!plan || !isPaid(plan)) {
@@ -125,16 +129,42 @@ export async function resolveUsageUpgradePayload(
  * The card for a paid payer over its limit, `increase_limit`, with copy saying who can raise it
  * when the user cannot.
  */
-export function paidPayerUsageUpgrade(
-  orgScoped: boolean,
-  enterprise: boolean
-): UsageUpgradePayload {
+function paidPayerUsageUpgrade(orgScoped: boolean, enterprise: boolean): UsageUpgradePayload {
   const message = !orgScoped
     ? "You've reached your usage limit for this billing period. Please increase your usage limit from billing settings to continue."
     : enterprise
       ? "You've reached your organization's usage limit for this billing period. Only an organization admin or Sim support can raise an enterprise limit — reach out to them to continue."
       : "You've reached your organization's usage limit for this billing period. Only an organization owner or admin can raise the limit — please ask them to update it from the team billing settings."
   return { reason: 'usage_limit', action: 'increase_limit', message }
+}
+
+/**
+ * The usage card for the payer admission recorded ({@link usageLimitCard}): an attributed run's
+ * payer subscription, or what a direct run's decision carries.
+ */
+export function admittedPayerCard(
+  billingAttribution: BillingAttributionSnapshot | undefined,
+  accountDecision: AccountBillingDecision | undefined
+): UsageUpgradePayload {
+  if (billingAttribution) return usageLimitCard(billingAttribution)
+  if (!accountDecision) return usageLimitCard(null)
+  if (accountDecision.payerPlan === undefined) {
+    // A decision minted by an older pod carries only whether its payer is on a paid plan
+    // outside its trial. Remove in SIM-941.
+    return accountDecision.payerBillsOverage
+      ? paidPayerUsageUpgrade(accountDecision.billingEntity.type === 'organization', false)
+      : usageLimitCard(null)
+  }
+  return usageLimitCard({
+    billingEntity: accountDecision.billingEntity,
+    payerSubscription: {
+      plan: accountDecision.payerPlan,
+      status: accountDecision.payerStatus ?? null,
+      sponsorship: accountDecision.payerSponsorship
+        ? { kind: accountDecision.payerSponsorship, continuedAt: null }
+        : null,
+    },
+  })
 }
 
 /** Every card body the usage tag carries: the worker-shared card or Sim's Chat plan card. */
