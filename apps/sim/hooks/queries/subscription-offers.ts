@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  acceptSubscriptionOfferContract,
   getSubscriptionOfferContract,
   listPendingSubscriptionOffersContract,
 } from '@/lib/api/contracts/subscription-offers'
 
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
+const PENDING_SUBSCRIPTION_OFFERS_STALE_TIME = 5 * 60 * 1000
 
 const subscriptionOfferKeys = {
   all: ['subscription-offers'] as const,
@@ -41,7 +43,25 @@ export function usePendingSubscriptionOffers(viewerId: string | null) {
     queryKey: subscriptionOfferKeys.pending(viewerId ?? ''),
     queryFn: ({ signal }) => requestJson(listPendingSubscriptionOffersContract, { signal }),
     enabled: Boolean(viewerId),
-    staleTime: 5 * 60 * 1000,
+    staleTime: PENDING_SUBSCRIPTION_OFFERS_STALE_TIME,
     retry: false,
+  })
+}
+
+/**
+ * Claims an offer. Success drops every cached offer read, so the banner stops advertising the
+ * claimed offer and the claim page reads it as claimed.
+ */
+export function useAcceptSubscriptionOffer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (variables: { offerId: string; token: string | null; workspaceIds: string[] }) =>
+      requestJson(acceptSubscriptionOfferContract, {
+        params: { id: variables.offerId },
+        body: { token: variables.token, workspaceIds: variables.workspaceIds },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: subscriptionOfferKeys.all })
+    },
   })
 }

@@ -2,9 +2,10 @@ import { db } from '@sim/db'
 import { copyOwnerClaimOffer, OwnerClaimPayloadError } from '@sim/db/legacy-owner-claim-offers'
 import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ENTERPRISE_OWNER_CLAIM_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
 import type { DbTransaction } from '@/lib/db/types'
 
 /**
@@ -29,6 +30,15 @@ export async function lockLegacyOwnerClaimState(
   tx: DbTransaction,
   offerId: string
 ): Promise<'revoked' | 'accepted' | null> {
+  const state = await lockLegacyOwnerClaimStateRow(tx, offerId)
+  return state === 'open' ? null : state
+}
+
+/** The locked claim's state; null when the offer was not copied from a claim. */
+async function lockLegacyOwnerClaimStateRow(
+  tx: DbTransaction,
+  offerId: string
+): Promise<'revoked' | 'accepted' | 'open' | null> {
   const [row] = await tx
     .select({ payload: outboxEvent.payload })
     .from(outboxEvent)
@@ -42,7 +52,37 @@ export async function lockLegacyOwnerClaimState(
   if (!parsed.success) throw new Error(`Enterprise owner claim ${offerId} has an invalid payload`)
   if (parsed.data.revokedAt) return 'revoked'
   if (parsed.data.acceptance) return 'accepted'
-  return null
+  return 'open'
+}
+
+/**
+ * Records a revoke on the owner claim an offer was copied from, in the revoking transaction, so
+ * the previous release refuses its link as its own revoke would have. Refuses when that release
+ * already accepted the claim: the acceptance committed first and wins. A no-op when the offer was
+ * not copied from a claim or the claim is already revoked.
+ */
+export async function revokeLegacyOwnerClaimState(
+  tx: DbTransaction,
+  offerId: string,
+  revokedAt: Date
+): Promise<void> {
+  const state = await lockLegacyOwnerClaimStateRow(tx, offerId)
+  if (state === null || state === 'revoked') return
+  if (state === 'accepted') {
+    throw new IssuedSubscriptionError(
+      'The owner already accepted this offer; continue or retry its activation instead'
+    )
+  }
+  await tx
+    .update(outboxEvent)
+    .set({
+      payload: sql`(coalesce(${outboxEvent.payload}::jsonb, '{}'::jsonb) || ${JSON.stringify({ revokedAt: revokedAt.toISOString() })}::jsonb)::json`,
+      status: 'completed',
+      lastError: null,
+      lockedAt: null,
+      processedAt: revokedAt,
+    })
+    .where(eq(outboxEvent.id, offerId))
 }
 
 /**

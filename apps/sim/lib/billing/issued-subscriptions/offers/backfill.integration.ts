@@ -13,7 +13,12 @@
  *   claimed again through the offer, a provisioning operation it starts never reaches the offer,
  *   or its queued email sends a token a resend replaced;
  * - the second pass turns a resent offer back into the expired claim it was copied from;
- * - retrying a claimed offer whose activation dead-lettered silently does nothing.
+ * - retrying a claimed offer whose activation dead-lettered silently does nothing;
+ * - a revoke leaves the claim acceptable on the old release, or overrides an accept it committed;
+ * - an accept that committed after a pass copied the claim as expired is never recorded;
+ * - the compatibility list hides an accepted claim still activating, or shows a dead-lettered
+ *   activation as still running;
+ * - overlapping compatibility creates for one owner email issue two offers.
  */
 import { db } from '@sim/db'
 import {
@@ -47,10 +52,13 @@ import { ENTERPRISE_PROVISION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox
 import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import {
   acceptSubscriptionOffer,
+  createLegacyOwnerClaim,
   getSubscriptionOfferDetails,
   legacyOwnerClaimOutboxHandlers,
+  listLegacyOwnerClaims,
   resendSubscriptionOffer,
   retryLegacyOwnerClaim,
+  revokeSubscriptionOffer,
 } from '@/lib/billing/issued-subscriptions/offers'
 import EnterpriseOwnerClaimRedirect from '@/app/enterprise/claim/[id]/page'
 
@@ -149,6 +157,8 @@ afterAll(async () => {
     await db.delete(organization).where(inArray(organization.id, organizationIds))
   }
   await db.delete(outboxEvent).where(gte(outboxEvent.createdAt, testStartedAt))
+  // Claims backdated before the run started fall outside the window above.
+  if (claimIds.length > 0) await db.delete(outboxEvent).where(inArray(outboxEvent.id, claimIds))
   if (userIds.length > 0) await db.delete(user).where(inArray(user.id, userIds))
   await sql.end()
 })
@@ -551,6 +561,29 @@ describe('the catch-up pass after the old release drains', () => {
     expect((await readOffer(claimId)).tokenHash).toBe(before.tokenHash)
   })
 
+  it('records an accept that committed after the pass copied the claim as expired', async () => {
+    const owner = await createUser()
+    const organizationId = await createOrganization(owner.id)
+    const claimId = await insertClaim(
+      claimPayload(owner.email, `late-accept-${generateId()}`, {
+        expiresAt: new Date(Date.now() - DAY_MS).toISOString(),
+      })
+    )
+    await backfillIssuedSubscriptionOffers(sql)
+    expect((await readOffer(claimId)).status).toBe('expired')
+
+    const accepted = acceptance(owner, organizationId)
+    await patchClaim(claimId, { acceptance: accepted })
+    await backfillIssuedSubscriptionOffers(sql)
+
+    expect(await readOffer(claimId)).toMatchObject({
+      status: 'claimed',
+      organizationId,
+      claimantUserId: owner.id,
+      issueOperationId: accepted.activationEventId,
+    })
+  })
+
   it('pages through claims that share one creation time', async () => {
     const createdAt = new Date(Date.now() - 3 * DAY_MS)
     const ids: string[] = []
@@ -570,6 +603,102 @@ describe('the catch-up pass after the old release drains', () => {
     await backfillIssuedSubscriptionOffers(sql, { batchSize: 2 })
 
     expect((await readOffers(ids)).size).toBe(5)
+  })
+})
+
+async function readClaimPayload(claimId: string) {
+  const [row] = await db
+    .select({ payload: outboxEvent.payload, status: outboxEvent.status })
+    .from(outboxEvent)
+    .where(eq(outboxEvent.id, claimId))
+  return row
+}
+
+describe('revoking a copied claim while the old release serves', () => {
+  it('records the revoke on the claim so the old release refuses its link', async () => {
+    const owner = await createUser()
+    const claimId = await insertClaim(claimPayload(owner.email, `revoke-${generateId()}`))
+    await backfillIssuedSubscriptionOffers(sql)
+
+    await revokeSubscriptionOffer(claimId, ACTOR)
+
+    expect((await readOffer(claimId)).status).toBe('revoked')
+    const claim = await readClaimPayload(claimId)
+    expect((claim?.payload as { revokedAt?: string }).revokedAt).toEqual(expect.any(String))
+    expect(claim?.status).toBe('completed')
+  })
+
+  it('refuses when the old release already accepted the claim', async () => {
+    const owner = await createUser()
+    const organizationId = await createOrganization(owner.id)
+    const claimId = await insertClaim(claimPayload(owner.email, `revoke-late-${generateId()}`))
+    await backfillIssuedSubscriptionOffers(sql)
+    await patchClaim(claimId, { acceptance: acceptance(owner, organizationId) })
+
+    await expect(revokeSubscriptionOffer(claimId, ACTOR)).rejects.toThrow(/already accepted/)
+    expect((await readOffer(claimId)).status).toBe('open')
+    const claim = await readClaimPayload(claimId)
+    expect((claim?.payload as { revokedAt?: string }).revokedAt).toBeUndefined()
+  })
+})
+
+describe('the owner-claim compatibility routes', () => {
+  it('list an accepted claim still activating, and show a dead-lettered activation as failed', async () => {
+    const owner = await createUser()
+    const organizationId = await createOrganization(owner.id)
+    const accepted = acceptance(owner, organizationId)
+    const claimId = await insertClaim(
+      claimPayload(owner.email, `listed-${generateId()}`, { acceptance: accepted })
+    )
+    await db.insert(outboxEvent).values({
+      id: accepted.activationEventId,
+      eventType: ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE,
+      payload: { claimId },
+      status: 'dead_letter',
+      attempts: 10,
+      lastError: 'activation failed',
+    })
+    await backfillIssuedSubscriptionOffers(sql)
+
+    const { data } = await listLegacyOwnerClaims({ limit: 500, offset: 0 })
+
+    expect(data.find((claim) => claim.id === claimId)).toMatchObject({
+      stage: 'activation',
+      status: 'failed',
+      error: 'activation failed',
+    })
+  })
+
+  it('issue one offer when overlapping creates name the same owner', async () => {
+    const input = (ownerEmail: string, seats: number) => ({
+      ownerEmail,
+      organizationName: 'Overlap Co',
+      invoiceAmountUsd: 1_000,
+      billingInterval: 'year' as const,
+      invitations: [],
+      seats,
+    })
+    const sameEmail = `overlap-same-${generateId()}@backfill.test`
+    const differentEmail = `overlap-different-${generateId()}@backfill.test`
+
+    const same = await Promise.all([
+      createLegacyOwnerClaim(input(sameEmail, 3), ACTOR),
+      createLegacyOwnerClaim(input(sameEmail, 3), ACTOR),
+    ])
+    const different = await Promise.allSettled([
+      createLegacyOwnerClaim(input(differentEmail, 5), ACTOR),
+      createLegacyOwnerClaim(input(differentEmail, 6), ACTOR),
+    ])
+    const offers = await db
+      .select({ id: issuedSubscriptionOffer.id, email: issuedSubscriptionOffer.recipientEmail })
+      .from(issuedSubscriptionOffer)
+      .where(inArray(issuedSubscriptionOffer.recipientEmail, [sameEmail, differentEmail]))
+    claimIds.push(...offers.map((offer) => offer.id))
+
+    expect(same[0].id).toBe(same[1].id)
+    expect(offers.filter((offer) => offer.email === sameEmail)).toHaveLength(1)
+    expect(offers.filter((offer) => offer.email === differentEmail)).toHaveLength(1)
+    expect(different.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected'])
   })
 })
 

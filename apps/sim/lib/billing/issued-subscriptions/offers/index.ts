@@ -1,15 +1,11 @@
 export {
-  type AcceptSubscriptionOfferFailure,
   acceptSubscriptionOffer,
   getSubscriptionOfferDetails,
   SubscriptionOfferEmailMismatchError,
 } from './claim'
 export {
-  findOpenSubscriptionOffersForEmail,
   issueSubscriptionOffers,
-  listSubscriptionOffers,
   resendSubscriptionOffer,
-  reviewSubscriptionOffer,
   revokeSubscriptionOffer,
   SubscriptionOfferNotFoundError,
   subscriptionOfferOutboxHandlers,

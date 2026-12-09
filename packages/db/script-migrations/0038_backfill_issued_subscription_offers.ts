@@ -9,6 +9,7 @@ import {
 } from '@sim/db/legacy-owner-claim-offers'
 import type { ScriptMigration } from '@sim/db/script-migrations/types'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { Sql, TransactionSql } from 'postgres'
 
 const logger = createLogger('IssuedSubscriptionOfferBackfill', { enabled: true, logLevel: 'INFO' })
@@ -132,7 +133,7 @@ export async function backfillIssuedSubscriptionOffers(
       elapsedMs: Date.now() - startedAt,
       committedCursor: cursor,
       ...result,
-      error: error instanceof Error ? error.message : String(error),
+      error: getErrorMessage(error),
     })
     throw error
   } finally {
@@ -202,7 +203,7 @@ export async function verifyIssuedSubscriptionOffers(
       phase: 'validation',
       elapsedMs: Date.now() - startedAt,
       checked,
-      error: error instanceof Error ? error.message : String(error),
+      error: getErrorMessage(error),
     })
     throw error
   } finally {

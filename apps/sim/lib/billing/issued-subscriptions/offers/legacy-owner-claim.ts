@@ -3,7 +3,7 @@ import { issuedSubscriptionOffer, outboxEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, gt } from 'drizzle-orm'
+import { and, count, desc, eq, exists, gt, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import {
@@ -25,6 +25,7 @@ import {
   reviewSubscriptionOffer,
   revokeSubscriptionOffer,
   type SubscriptionOfferActor,
+  SubscriptionOfferRecipientBusyError,
   type SubscriptionOfferRow,
   sendSubscriptionOfferEmail,
   toSubscriptionOfferView,
@@ -292,7 +293,15 @@ async function toLegacyView(row: SubscriptionOfferRow): Promise<LegacyOwnerClaim
   const provisioning = offer.issueOperationId
     ? await getEnterpriseProvisioningById(offer.issueOperationId)
     : null
-  if (!provisioning) return { ...base, stage: 'activation', status: 'activating' }
+  if (!provisioning) {
+    // A claim the previous release accepted points at its activation until that starts
+    // provisioning; one that stopped retrying needs an admin retry.
+    const activation = offer.issueOperationId ? await readActivation(offer.issueOperationId) : null
+    if (activation?.status === 'dead_letter') {
+      return { ...base, stage: 'activation', status: 'failed', error: activation.lastError }
+    }
+    return { ...base, stage: 'activation', status: 'activating' }
+  }
   const updatedAt = new Date(provisioning.updatedAt).toISOString()
   if (provisioning.status === 'applied') {
     return { ...base, updatedAt, stage: 'complete', status: 'applied' }
@@ -304,6 +313,20 @@ async function toLegacyView(row: SubscriptionOfferRow): Promise<LegacyOwnerClaim
     status: provisioning.status === 'dead_letter' ? 'failed' : 'provisioning',
     error: provisioning.error,
   }
+}
+
+async function readActivation(eventId: string) {
+  const [row] = await db
+    .select({ status: outboxEvent.status, lastError: outboxEvent.lastError })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.id, eventId),
+        eq(outboxEvent.eventType, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE)
+      )
+    )
+    .limit(1)
+  return row ?? null
 }
 
 async function readOffer(offerId: string): Promise<SubscriptionOfferRow> {
@@ -350,12 +373,39 @@ export async function createLegacyOwnerClaim(
   actor: SubscriptionOfferActor
 ): Promise<LegacyOwnerClaimView> {
   const terms = toPaidOfferTerms(input)
+  const existing = await findOpenLegacyOffer(input.ownerEmail, terms)
+  if (existing) return toLegacyView(existing)
+  try {
+    const [offer] = await issueSubscriptionOffers({
+      offers: [terms],
+      actor,
+      exclusiveRecipients: true,
+    })
+    if (!offer) throw new Error('Owner invitation was not persisted')
+    return toLegacyView(await readOffer(offer.id))
+  } catch (error) {
+    if (!(error instanceof SubscriptionOfferRecipientBusyError)) throw error
+    // An overlapping request issued first; the same terms reuse its offer.
+    const raced = await findOpenLegacyOffer(input.ownerEmail, terms)
+    if (raced) return toLegacyView(raced)
+    throw error
+  }
+}
+
+/**
+ * The recipient's open paid offer on these terms. Throws when the recipient has an open offer on
+ * other terms, which must be revoked first.
+ */
+async function findOpenLegacyOffer(
+  ownerEmail: string,
+  terms: ReturnType<typeof toPaidOfferTerms>
+): Promise<SubscriptionOfferRow | null> {
   const openOffers = await db
     .select()
     .from(issuedSubscriptionOffer)
     .where(
       and(
-        eq(issuedSubscriptionOffer.recipientEmail, normalizeEmail(input.ownerEmail)),
+        eq(issuedSubscriptionOffer.recipientEmail, normalizeEmail(ownerEmail)),
         eq(issuedSubscriptionOffer.status, 'open'),
         gt(issuedSubscriptionOffer.claimExpiresAt, new Date())
       )
@@ -363,16 +413,10 @@ export async function createLegacyOwnerClaim(
     .orderBy(desc(issuedSubscriptionOffer.createdAt))
     .limit(10)
   for (const row of openOffers) {
-    if (row.kind === 'paid' && sameLegacyTerms(row, terms)) return toLegacyView(row)
+    if (row.kind === 'paid' && sameLegacyTerms(row, terms)) return row
   }
-  if (openOffers.length > 0) {
-    throw new IssuedSubscriptionError(
-      'This email already has a pending offer. Reuse or revoke it before changing the terms.'
-    )
-  }
-  const [offer] = await issueSubscriptionOffers({ offers: [terms], actor })
-  if (!offer) throw new Error('Owner invitation was not persisted')
-  return toLegacyView(await readOffer(offer.id))
+  if (openOffers.length > 0) throw new SubscriptionOfferRecipientBusyError()
+  return null
 }
 
 export async function reviewLegacyOwnerClaim(input: LegacyOwnerClaimInput) {
@@ -391,15 +435,37 @@ export async function reviewLegacyOwnerClaim(input: LegacyOwnerClaimInput) {
   }
 }
 
-/** Open paid offers, newest first, as the owner-claim list showed them. */
+/**
+ * Paid offers the owner-claim list showed, newest first: open ones still inside their window, and
+ * claims the previous release accepted whose activation has not yet started provisioning, so an
+ * admin can find and retry one that stopped.
+ */
 export async function listLegacyOwnerClaims(params: {
   limit: number
   offset: number
 }): Promise<{ data: LegacyOwnerClaimView[]; total: number }> {
   const open = and(
     eq(issuedSubscriptionOffer.kind, 'paid'),
-    eq(issuedSubscriptionOffer.status, 'open'),
-    gt(issuedSubscriptionOffer.claimExpiresAt, new Date())
+    or(
+      and(
+        eq(issuedSubscriptionOffer.status, 'open'),
+        gt(issuedSubscriptionOffer.claimExpiresAt, new Date())
+      ),
+      and(
+        eq(issuedSubscriptionOffer.status, 'claimed'),
+        exists(
+          db
+            .select({ id: outboxEvent.id })
+            .from(outboxEvent)
+            .where(
+              and(
+                eq(outboxEvent.id, issuedSubscriptionOffer.issueOperationId),
+                eq(outboxEvent.eventType, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE)
+              )
+            )
+        )
+      )
+    )
   )
   const [countRows, rows] = await Promise.all([
     db.select({ value: count() }).from(issuedSubscriptionOffer).where(open),

@@ -1,18 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Checkbox } from '@sim/emcn'
+import { Checkbox, OverflowText } from '@sim/emcn'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
-import { requestJson } from '@/lib/api/client/request'
-import {
-  acceptSubscriptionOfferContract,
-  type SubscriptionOfferDetails,
-} from '@/lib/api/contracts/subscription-offers'
+import type { SubscriptionOfferDetails } from '@/lib/api/contracts/subscription-offers'
 import { client, useSession } from '@/lib/auth/client'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
-import { useSubscriptionOfferDetails } from '@/hooks/queries/subscription-offers'
+import {
+  useAcceptSubscriptionOffer,
+  useSubscriptionOfferDetails,
+} from '@/hooks/queries/subscription-offers'
 
 interface SubscriptionOfferClaimProps {
   registrationDisabled: boolean
@@ -34,6 +33,16 @@ const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   expired: 'This offer has expired.',
   'workspace-invitation-limit': 'Bring fewer workspaces to send this offer’s teammate invitations.',
 }
+
+/** Refusals that end the offer for this account; any other is fixable on the form. */
+const TERMINAL_ACCEPT_ERRORS = new Set([
+  'not-found',
+  'invalid-token',
+  'expired',
+  'revoked',
+  'already-claimed',
+  'email-mismatch',
+])
 
 function authLink(path: '/login' | '/signup', callbackUrl: string): string {
   return buildAuthCrossLink(path, { callbackUrl, isInviteFlow: true })
@@ -59,9 +68,10 @@ interface OfferSummaryProps {
   details: SubscriptionOfferDetails
   selected: Set<string>
   onToggle: (workspaceId: string, checked: boolean) => void
+  error: string | null
 }
 
-function OfferSummary({ details, selected, onToggle }: OfferSummaryProps) {
+function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps) {
   const workspaces = details.workspaces ?? []
   const organization = details.organizationName ? (
     <strong>{details.organizationName}</strong>
@@ -117,11 +127,8 @@ function OfferSummary({ details, selected, onToggle }: OfferSummaryProps) {
                 checked={selected.has(workspace.id)}
                 onCheckedChange={(checked) => onToggle(workspace.id, checked === true)}
               />
-              <label
-                htmlFor={`offer-workspace-${workspace.id}`}
-                className='min-w-0 flex-1 truncate'
-              >
-                {workspace.name}
+              <label htmlFor={`offer-workspace-${workspace.id}`} className='flex min-w-0 flex-1'>
+                <OverflowText label={workspace.name} className='flex-1' />
               </label>
               {workspace.archived && (
                 <span className='text-[var(--text-muted)] text-caption'>Archived</span>
@@ -133,6 +140,11 @@ function OfferSummary({ details, selected, onToggle }: OfferSummaryProps) {
       {details.acceptanceReview?.reason && (
         <span className='block text-pretty rounded-lg border border-[var(--border)] p-3 text-center text-sm'>
           {details.acceptanceReview.reason}
+        </span>
+      )}
+      {error && (
+        <span className='block text-pretty text-center text-[var(--text-error)] text-caption'>
+          {error}
         </span>
       )}
     </span>
@@ -151,9 +163,7 @@ export default function SubscriptionOfferClaim({
   const { data: session, isPending: sessionPending } = useSession()
   const [storedToken, setStoredToken] = useState<string | null | undefined>(undefined)
   const [selected, setSelected] = useState<Set<string> | null>(null)
-  const [accepting, setAccepting] = useState(false)
-  const [accepted, setAccepted] = useState(false)
-  const [actionError, setActionError] = useState<{ code: string; message: string }>()
+  const acceptOffer = useAcceptSubscriptionOffer()
   const token = tokenFromQuery ?? storedToken ?? null
   const tokenResolved = tokenFromQuery !== null || storedToken !== undefined
 
@@ -217,9 +227,19 @@ export default function SubscriptionOfferClaim({
   const queryErrorCode = detailsQuery.error
     ? (apiErrorField(detailsQuery.error, 'error') ?? 'server-error')
     : null
+  const acceptErrorCode = acceptOffer.error
+    ? (apiErrorField(acceptOffer.error, 'error') ?? 'server-error')
+    : null
+  const acceptErrorMessage = acceptErrorCode
+    ? (apiErrorField(acceptOffer.error, 'message') ??
+      ACCEPT_ERROR_MESSAGES[acceptErrorCode] ??
+      'The offer could not be claimed. Please try again.')
+    : null
   const error =
-    actionError ??
-    (!accepted && queryErrorCode
+    (acceptErrorCode && acceptErrorMessage && TERMINAL_ACCEPT_ERRORS.has(acceptErrorCode)
+      ? { code: acceptErrorCode, message: acceptErrorMessage }
+      : null) ??
+    (!acceptOffer.isSuccess && queryErrorCode
       ? {
           code: queryErrorCode,
           message:
@@ -271,7 +291,7 @@ export default function SubscriptionOfferClaim({
       </InviteLayout>
     )
   }
-  if (accepted || details.status === 'claimed') {
+  if (acceptOffer.isSuccess || details.status === 'claimed') {
     return (
       <InviteLayout>
         <InviteStatusCard
@@ -292,29 +312,16 @@ export default function SubscriptionOfferClaim({
     setSelected(next)
   }
 
-  const accept = async () => {
-    setAccepting(true)
-    setActionError(undefined)
-    try {
-      const response = await requestJson(acceptSubscriptionOfferContract, {
-        params: { id: offerId },
-        body: { token, workspaceIds: [...selectedIds] },
-      })
-      setAccepted(true)
-      sessionStorage.removeItem(storageKey)
-      router.push(response.redirectPath)
-    } catch (acceptError) {
-      const code = apiErrorField(acceptError, 'error') ?? 'server-error'
-      setActionError({
-        code,
-        message:
-          apiErrorField(acceptError, 'message') ??
-          ACCEPT_ERROR_MESSAGES[code] ??
-          'The offer could not be claimed. Please try again.',
-      })
-    } finally {
-      setAccepting(false)
-    }
+  const accept = () => {
+    acceptOffer.mutate(
+      { offerId, token, workspaceIds: [...selectedIds] },
+      {
+        onSuccess: (response) => {
+          sessionStorage.removeItem(storageKey)
+          router.push(response.redirectPath)
+        },
+      }
+    )
   }
 
   return (
@@ -322,14 +329,21 @@ export default function SubscriptionOfferClaim({
       <InviteStatusCard
         type='invitation'
         title={`${PLAN_NAMES[details.plan]} offer`}
-        description={<OfferSummary details={details} selected={selectedIds} onToggle={toggle} />}
+        description={
+          <OfferSummary
+            details={details}
+            selected={selectedIds}
+            onToggle={toggle}
+            error={acceptErrorMessage}
+          />
+        }
         icon='users'
         actions={[
           {
             label: 'Accept',
             onClick: accept,
-            disabled: accepting || details.acceptanceReview?.canAccept === false,
-            loading: accepting,
+            disabled: acceptOffer.isPending || details.acceptanceReview?.canAccept === false,
+            loading: acceptOffer.isPending,
           },
           { label: 'Not now', onClick: () => router.push('/') },
         ]}

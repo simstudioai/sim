@@ -1,41 +1,19 @@
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { adminResendSubscriptionOfferContract } from '@/lib/api/contracts/v1/admin/subscription-offers'
-import { parseRequest } from '@/lib/api/server'
-import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
-import {
-  resendSubscriptionOffer,
-  SubscriptionOfferNotFoundError,
-} from '@/lib/billing/issued-subscriptions/offers'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
-import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
-import {
-  adminBadRequestResponse,
-  adminInternalErrorResponse,
-  adminNotFoundResponse,
-  adminValidationErrorResponse,
-  singleResponse,
-} from '@/app/api/v1/admin/responses'
+import { adminApiRateLimit, adminDashboardAuth } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
+import { resendSubscriptionOfferUseCase } from '@/lib/billing/issued-subscriptions/offers/application'
+import { adminSubscriptionOfferErrorPolicy } from '@/app/api/v1/admin/dashboard/subscription-offers/error-policy'
+import { adminValidationErrorResponse } from '@/app/api/v1/admin/responses'
 
-const logger = createLogger('AdminSubscriptionOfferResendAPI')
-
-export const POST = withRouteHandler(
-  withAdminAuthParams<{ id: string }>(async (request, context) => {
-    const parsed = await parseRequest(adminResendSubscriptionOfferContract, request, context, {
-      validationErrorResponse: adminValidationErrorResponse,
-    })
-    if (!parsed.success) return parsed.response
-    try {
-      const actor = await getAdminAuditActor(request)
-      return singleResponse(await resendSubscriptionOffer(parsed.data.params.id, actor))
-    } catch (error) {
-      if (error instanceof SubscriptionOfferNotFoundError) {
-        return adminNotFoundResponse('Subscription offer')
-      }
-      if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
-      logger.error('Failed to resend subscription offer', { error })
-      return adminInternalErrorResponse(getErrorMessage(error, 'Failed to resend the offer'))
-    }
-  })
-)
+export const POST = defineInternalJsonRoute({
+  contract: adminResendSubscriptionOfferContract,
+  auth: adminDashboardAuth,
+  operation: resendSubscriptionOfferUseCase.operation,
+  useCase: resendSubscriptionOfferUseCase,
+  rateLimit: adminApiRateLimit,
+  errorPolicy: adminSubscriptionOfferErrorPolicy,
+  parseOptions: { validationErrorResponse: adminValidationErrorResponse },
+  staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
+  mapInput: ({ params }) => ({ offerId: params.id }),
+  present: (offer) => ({ data: offer }),
+})

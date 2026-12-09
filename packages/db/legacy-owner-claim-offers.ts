@@ -274,6 +274,12 @@ export async function writeOwnerClaimOffers(
               OR excluded.status IN ('claimed', 'revoked')
             )
           )
+          -- An accept that checked the window before it closed can commit after a pass copied
+          -- the claim as expired; the organization it created is real, so it always applies.
+          OR (
+            issued_subscription_offer.status = 'expired'
+            AND excluded.status = 'claimed'
+          )
           -- The previous release can still revoke a claim past its window.
           OR (
             issued_subscription_offer.status = 'expired'
