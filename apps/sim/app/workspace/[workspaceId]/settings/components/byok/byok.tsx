@@ -28,6 +28,7 @@ import {
   KimiIcon,
   LeadMagicIcon,
   LinkupIcon,
+  LitellmIcon,
   MillionVerifierIcon,
   MistralIcon,
   NeverBounceIcon,
@@ -185,6 +186,14 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     icon: VercelIcon,
     description: 'LLM calls',
     placeholder: 'Enter your Vercel AI Gateway API key',
+  },
+  {
+    id: 'litellm',
+    name: 'LiteLLM',
+    icon: LitellmIcon,
+    description: 'OpenAI-compatible endpoint',
+    placeholder: 'Enter your API key',
+    baseUrlPlaceholder: 'https://litellm.example.com',
   },
   {
     id: 'kie',
@@ -415,6 +424,7 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'nebius',
       'ollama-cloud',
       'vercel-ai-gateway',
+      'litellm',
       'kie',
       'thinkingmachines',
       'minimax',
@@ -523,7 +533,12 @@ export function BYOK() {
     const grouped = new Map<string, BYOKManagerKey[]>()
     for (const key of activeKeys ?? []) {
       const providerKeys = grouped.get(key.providerId) ?? []
-      providerKeys.push({ id: key.id, name: key.name, maskedKey: key.maskedKey })
+      providerKeys.push({
+        id: key.id,
+        name: key.name,
+        maskedKey: key.maskedKey,
+        baseUrl: key.baseUrl,
+      })
       grouped.set(key.providerId, providerKeys)
     }
     return grouped
@@ -605,12 +620,13 @@ export function BYOK() {
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}
           onSearchTermChange={setSearchTerm}
-          onSaveKey={async ({ providerId, apiKey, keyId, name }) => {
+          onSaveKey={async ({ providerId, apiKey, baseUrl, keyId, name }) => {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({
                 organizationId: organizationQueryId,
                 providerId: providerId as BYOKProviderId,
                 apiKey,
+                baseUrl,
                 keyId,
                 name,
               })
@@ -621,6 +637,7 @@ export function BYOK() {
               workspaceId,
               providerId: providerId as BYOKProviderId,
               apiKey,
+              baseUrl,
               keyId,
               name,
             })

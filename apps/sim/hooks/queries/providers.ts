@@ -80,7 +80,10 @@ async function requestProviderModels(
     case 'vllm':
       return requestJson(getVllmProviderModelsContract, { signal })
     case 'litellm':
-      return requestJson(getLitellmProviderModelsContract, { signal })
+      return requestJson(getLitellmProviderModelsContract, {
+        query: { workspaceId },
+        signal,
+      })
     case 'openrouter':
       return requestJson(getOpenRouterProviderModelsContract, { signal })
     case 'openrouter-embeddings':

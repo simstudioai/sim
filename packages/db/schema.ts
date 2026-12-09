@@ -1287,6 +1287,8 @@ export const workspaceBYOKKeys = pgTable(
       .references(() => workspace.id, { onDelete: 'cascade' }),
     providerId: text('provider_id').notNull(),
     encryptedApiKey: text('encrypted_api_key').notNull(),
+    /** OpenAI-compatible server root for endpoint providers (`litellm`); null for every other provider. */
+    baseUrl: text('base_url'),
     name: text('name'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -1309,6 +1311,8 @@ export const organizationBYOKKeys = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     providerId: text('provider_id').notNull(),
     encryptedApiKey: text('encrypted_api_key').notNull(),
+    /** OpenAI-compatible server root for endpoint providers (`litellm`); null for every other provider. */
+    baseUrl: text('base_url'),
     name: text('name'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),

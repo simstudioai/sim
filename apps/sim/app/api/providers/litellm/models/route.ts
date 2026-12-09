@@ -1,23 +1,26 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { providerModelsResponseSchema } from '@/lib/api/contracts/providers'
-import { env } from '@/lib/core/config/env'
+import { litellmProviderModelsQuerySchema } from '@/lib/api/contracts/providers'
+import { validationErrorResponse } from '@/lib/api/server'
+import { authenticateOptionalInternalSession } from '@/lib/api/server/routes'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { listConfiguredSelfHostedModels } from '@/providers/openai-compat/model-list'
-import { filterBlacklistedModels, isProviderBlacklisted } from '@/providers/utils'
+import { listLitellmModels } from '@/lib/provider-models/application/list-models'
+import { isProviderBlacklisted } from '@/providers/utils'
 
 /**
- * Lists the models the deployment's LiteLLM server serves, or none when the
- * provider is blacklisted, unconfigured, or unreachable.
+ * Lists the LiteLLM models the caller can use: the workspace's stored endpoint for a signed-in
+ * member, else the deployment's server. Lists none when the provider is blacklisted, unconfigured,
+ * or unreachable.
  */
-export const GET = withRouteHandler(async (_request: NextRequest) => {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   if (isProviderBlacklisted('litellm')) return NextResponse.json({ models: [] })
 
-  const models = await listConfiguredSelfHostedModels(
-    'litellm',
-    env.LITELLM_BASE_URL,
-    env.LITELLM_API_KEY
-  )
-  return NextResponse.json(
-    providerModelsResponseSchema.parse({ models: filterBlacklistedModels(models) })
-  )
+  const queryValidation = litellmProviderModelsQuerySchema.safeParse({
+    workspaceId: request.nextUrl.searchParams.get('workspaceId') ?? undefined,
+  })
+  if (!queryValidation.success) return validationErrorResponse(queryValidation.error)
+  const { workspaceId } = queryValidation.data
+
+  const principal = workspaceId ? await authenticateOptionalInternalSession() : null
+  const models = await listLitellmModels({ principal, workspaceId })
+  return NextResponse.json({ models })
 })

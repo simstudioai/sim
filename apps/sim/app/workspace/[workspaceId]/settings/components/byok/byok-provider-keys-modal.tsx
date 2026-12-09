@@ -65,7 +65,11 @@ export function BYOKProviderKeysModal({
                   className='text-[var(--text-body)] text-sm'
                 />
                 <OverflowText
-                  label={key.maskedKey}
+                  label={
+                    key.baseUrl
+                      ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
+                      : key.maskedKey
+                  }
                   className='font-mono text-[var(--text-muted)] text-caption'
                 />
               </div>

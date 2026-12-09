@@ -15,10 +15,18 @@ import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  createPinnedFetchWithDispatcher,
+  validateUrlWithDNS,
+} from '@/lib/core/security/input-validation.server'
 import { providerModelOperations } from '@/lib/provider-models/application/operations'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { toFireworksCatalogModelId } from '@/providers/fireworks/utils'
 import { getStaticProviderModels } from '@/providers/models'
+import {
+  listConfiguredSelfHostedModels,
+  listOpenAICompatibleModels,
+} from '@/providers/openai-compat/model-list'
 import { filterBlacklistedModels } from '@/providers/utils'
 
 const logger = createLogger('ProviderModelsList')
@@ -207,4 +215,89 @@ export async function listProviderModels(
     fetch
   )
   return withStaticCatalog(provider, discovered)
+}
+
+/** Caps a workspace server's `/models` body, which Sim does not control. */
+const STORED_ENDPOINT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+
+/**
+ * Lists the models a workspace's stored LiteLLM endpoint serves, validated and pinned like a
+ * request to it. Every failure lists nothing.
+ */
+async function listStoredEndpointModels(baseUrl: string, apiKey: string): Promise<string[]> {
+  const validation = await validateUrlWithDNS(baseUrl, 'LiteLLM endpoint', 'selfHostedService')
+  if (!validation.isValid) {
+    logger.warn('Refused the stored LiteLLM endpoint', { error: validation.error })
+    return []
+  }
+  const pinned = createPinnedFetchWithDispatcher(validation.resolvedIP, {
+    profile: 'selfHostedService',
+    maxResponseSize: STORED_ENDPOINT_MAX_RESPONSE_BYTES,
+  })
+  try {
+    const models = await listOpenAICompatibleModels({
+      baseUrl,
+      apiKey: apiKey || undefined,
+      prefix: 'litellm/',
+      init: { cache: 'no-store' },
+      fetchImpl: pinned.fetch,
+    })
+    return models ?? []
+  } catch (error) {
+    logger.warn('Failed to list models from the stored LiteLLM endpoint', {
+      error: getErrorMessage(error, 'Unknown error'),
+    })
+    return []
+  } finally {
+    void pinned.dispatcher.close().catch(() => {})
+  }
+}
+
+/**
+ * Lists LiteLLM models from a workspace member's stored endpoint. Answers null when the workspace
+ * (or its organization) has no LiteLLM entry, so the caller falls back to the deployment's server.
+ */
+const listWorkspaceLitellmModels = defineAuthorizedWorkspaceUseCase({
+  operation: providerModelOperations.list,
+  resolveContext: ({ input }: { input: { workspaceId: string } }) =>
+    resolveActiveWorkspaceApplicationContext(input.workspaceId),
+  authorizationOptions: {},
+  execute: async ({ context }): Promise<string[] | null> => {
+    const byok = await getBYOKKey(context.workspaceId, 'litellm')
+    if (!byok?.baseUrl) return null
+    return listStoredEndpointModels(byok.baseUrl, byok.apiKey)
+  },
+})
+
+/**
+ * The LiteLLM models offered to the caller: a signed-in member reads the workspace's stored
+ * endpoint when it has one; anyone else, or a workspace without one, reads the deployment's
+ * `LITELLM_BASE_URL` server. Never throws: any failure lists nothing.
+ */
+export async function listLitellmModels({
+  principal,
+  workspaceId,
+}: {
+  principal: SessionPrincipal | null
+  workspaceId?: string
+}): Promise<string[]> {
+  if (principal && workspaceId) {
+    try {
+      const models = await listWorkspaceLitellmModels.execute({ principal, input: { workspaceId } })
+      if (models) return filterBlacklistedModels(models)
+    } catch (error) {
+      if (!isOutsideWorkspace(error)) {
+        logger.error('Failed to list workspace LiteLLM models', {
+          error: getErrorMessage(error, 'Unknown error'),
+        })
+        return []
+      }
+    }
+  }
+  const models = await listConfiguredSelfHostedModels(
+    'litellm',
+    env.LITELLM_BASE_URL,
+    env.LITELLM_API_KEY
+  )
+  return filterBlacklistedModels(models)
 }

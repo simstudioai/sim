@@ -32,6 +32,11 @@ export interface BYOKManagerProvider {
   icon: React.ComponentType<{ className?: string }>
   description: string
   placeholder: string
+  /**
+   * Set for a provider whose entry is a server the workspace runs: the modal then asks for a
+   * required base URL (with this placeholder) and makes the API key optional.
+   */
+  baseUrlPlaceholder?: string
   /** Optional decorative status shown beside the provider row. */
   badge?: ReactNode
 }
@@ -40,7 +45,10 @@ export interface BYOKManagerProvider {
 export interface BYOKManagerKey {
   id: string
   name: string | null
+  /** Empty when an endpoint entry stores no key. */
   maskedKey: string
+  /** The server an endpoint provider's entry points at; null for every other provider. */
+  baseUrl: string | null
 }
 
 /**
@@ -112,7 +120,10 @@ interface BYOKMultiKeyModeProps {
    */
   onSaveKey: (params: {
     providerId: string
-    apiKey: string
+    /** Absent when an endpoint provider's entry is saved without a key. */
+    apiKey?: string
+    /** Set only for an endpoint provider. */
+    baseUrl?: string
     keyId?: string
     name: string
   }) => Promise<void>
@@ -171,6 +182,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const setSearchTerm = props.onSearchTermChange ?? setLocalSearchTerm
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [apiKeyInput, setApiKeyInput] = useState('')
+  const [baseUrlInput, setBaseUrlInput] = useState('')
   const [nameInput, setNameInput] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -208,6 +220,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     ? !!editing?.keyId
     : !!editing && hasStoredKey(editing.providerId)
   const canSaveEditingKey = isUpdatingExistingKey ? capabilities.update : capabilities.add
+  const editingEndpoint = editingMeta?.baseUrlPlaceholder !== undefined
+  const hasRequiredInput = editingEndpoint ? !!baseUrlInput.trim() : !!apiKeyInput.trim()
   const isDeletingLastKey =
     !!deleteConfirm &&
     (!props.multiKey ||
@@ -222,6 +236,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     setManagingProviderId(null)
     setEditing({ providerId, keyId: key?.id })
     setApiKeyInput('')
+    setBaseUrlInput(key?.baseUrl ?? '')
     setNameInput(key?.name ?? '')
     setShowApiKey(false)
     setError(null)
@@ -230,6 +245,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   const closeEditModal = () => {
     setEditing(null)
     setApiKeyInput('')
+    setBaseUrlInput('')
     setNameInput('')
     setShowApiKey(false)
     setError(null)
@@ -243,7 +259,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
   }
 
   const handleSave = async () => {
-    if (!editing || !apiKeyInput.trim() || isSaving || !canSaveEditingKey) {
+    if (!editing || !hasRequiredInput || isSaving || !canSaveEditingKey) {
       return
     }
 
@@ -252,7 +268,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
       if (props.multiKey) {
         await props.onSaveKey({
           providerId: editing.providerId,
-          apiKey: apiKeyInput.trim(),
+          apiKey: apiKeyInput.trim() || undefined,
+          baseUrl: editingEndpoint ? baseUrlInput.trim() : undefined,
           keyId: editing.keyId,
           name: nameInput.trim(),
         })
@@ -402,7 +419,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         <ChipModalHeader onClose={closeEditModal}>
           {editingMeta && (
             <>
-              {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name} API Key
+              {isUpdatingExistingKey ? 'Update' : 'Add'} {editingMeta.name}{' '}
+              {editingEndpoint ? 'Endpoint' : 'API Key'}
             </>
           )}
         </ChipModalHeader>
@@ -413,7 +431,23 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
                 ? `Requests are distributed evenly across all ${editingMeta?.name} keys in ${scopeLabel}. Your key is encrypted and stored securely.`
                 : `This key will be used for all ${editingMeta?.name} requests in ${scopeLabel}. Your key is encrypted and stored securely.`)}
           </p>
-          <ChipModalField type='custom' title='API Key' required>
+          {editingEndpoint && (
+            <ChipModalField
+              type='input'
+              title='Base URL'
+              value={baseUrlInput}
+              onChange={(value) => {
+                setBaseUrlInput(value)
+                if (error) setError(null)
+              }}
+              placeholder={editingMeta?.baseUrlPlaceholder}
+              inputType='url'
+              autoComplete='off'
+              maxLength={2048}
+              required
+            />
+          )}
+          <ChipModalField type='custom' title='API Key' required={!editingEndpoint}>
             <input
               type='text'
               name='fakeusernameremembered'
@@ -436,7 +470,11 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
                 setApiKeyInput(e.target.value)
                 if (error) setError(null)
               }}
-              placeholder={editingMeta?.placeholder}
+              placeholder={
+                editingEndpoint && isUpdatingExistingKey
+                  ? 'Leave blank to keep the current key'
+                  : editingMeta?.placeholder
+              }
               name='byok_api_key'
               autoComplete='off'
               autoCorrect='off'
@@ -478,7 +516,7 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           primaryAction={{
             label: isSaving ? 'Saving...' : 'Save',
             onClick: handleSave,
-            disabled: !apiKeyInput.trim() || isSaving || !canSaveEditingKey,
+            disabled: !hasRequiredInput || isSaving || !canSaveEditingKey,
           }}
         />
       </ChipModal>

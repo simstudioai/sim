@@ -15,6 +15,7 @@ import {
   upsertByokKeyContract,
   upsertOrganizationByokKeyContract,
 } from '@/lib/api/contracts'
+import { providerKeys } from '@/hooks/queries/providers'
 
 const logger = createLogger('BYOKKeysQueries')
 
@@ -127,6 +128,9 @@ export function useUpsertBYOKKey() {
         queryClient.invalidateQueries({
           queryKey: byokKeysKeys.inheritedStatus(variables.workspaceId),
         }),
+        queryClient.invalidateQueries({
+          queryKey: providerKeys.list(variables.providerId, variables.workspaceId),
+        }),
       ])
     },
   })
@@ -155,6 +159,9 @@ export function useDeleteBYOKKey() {
         }),
         queryClient.invalidateQueries({
           queryKey: byokKeysKeys.inheritedStatus(variables.workspaceId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: providerKeys.list(variables.providerId, variables.workspaceId),
         }),
       ])
     },

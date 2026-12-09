@@ -107,7 +107,7 @@ export function ProviderModelsLoader({
   useSyncProvider('ollama', shouldLoad)
   useSyncProvider('ollama-cloud', shouldLoad, workspaceId)
   useSyncProvider('vllm', shouldLoad)
-  useSyncProvider('litellm', shouldLoad)
+  useSyncProvider('litellm', shouldLoad, workspaceId)
   useSyncProvider('openrouter', shouldLoad)
   useSyncProvider('fireworks', shouldLoad, workspaceId)
   useSyncProvider('together', shouldLoad, workspaceId)

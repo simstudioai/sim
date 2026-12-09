@@ -14,13 +14,14 @@ import {
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { isEntitled } = vi.hoisted(() => ({ isEntitled: vi.fn() }))
 
@@ -74,6 +75,8 @@ function queueOrganizationAdmin(role: 'admin' | 'owner' | 'member' = 'admin') {
 }
 
 describe('organization BYOK application boundary', () => {
+  afterEach(() => resetEnvFlagsMock())
+
   beforeEach(() => {
     resetDbChainMock()
     mocks.isEntitled.mockReset().mockResolvedValue(false)
@@ -221,6 +224,56 @@ describe('organization BYOK application boundary', () => {
         )
       ).toBe(true)
     }
+  })
+
+  it('refuses a LiteLLM endpoint on a cloud metadata address before writing', async () => {
+    queueOrganizationAdmin()
+    mocks.isEntitled.mockResolvedValue(true)
+    setEnvFlags({ isHosted: true })
+
+    await expect(
+      saveOrganizationByokKey.execute({
+        principal: sessionPrincipal,
+        input: {
+          organizationId: ORGANIZATION_ID,
+          providerId: 'litellm',
+          baseUrl: 'http://169.254.169.254/latest',
+          apiKey: 'sk-proxy',
+        },
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: expect.stringContaining('LiteLLM endpoint'),
+    })
+
+    expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
+    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+  })
+
+  it('keeps the stored key when a LiteLLM endpoint update submits none', async () => {
+    queueOrganizationAdmin()
+    mocks.isEntitled.mockResolvedValue(true)
+    queueTableRows(schemaMock.organizationBYOKKeys, [
+      { id: 'litellm-1', name: null, encryptedApiKey: 'encrypted-kept-proxy-key' },
+    ])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'litellm-1' }])
+
+    await saveOrganizationByokKey.execute({
+      principal: sessionPrincipal,
+      input: {
+        organizationId: ORGANIZATION_ID,
+        providerId: 'litellm',
+        baseUrl: 'https://93.184.216.34',
+        keyId: 'litellm-1',
+      },
+    })
+
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        encryptedApiKey: 'encrypted-kept-proxy-key',
+        baseUrl: 'https://93.184.216.34',
+      })
+    )
   })
 
   it('enforces the ten-key provider cap before encrypting or inserting', async () => {

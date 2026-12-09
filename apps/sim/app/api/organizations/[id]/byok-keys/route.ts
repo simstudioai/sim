@@ -56,6 +56,7 @@ export const POST = defineInternalJsonRoute({
       providerId: key.providerId,
       name: key.name,
       maskedKey: key.maskedKey,
+      baseUrl: key.baseUrl,
       createdAt: key.createdAt?.toISOString(),
       updatedAt: key.updatedAt?.toISOString(),
     },

@@ -13,6 +13,8 @@ interface ListOpenAICompatibleModelsOptions {
   prefix: string
   /** Extra fetch options, such as Next's `next.revalidate`. */
   init?: RequestInit
+  /** A fetch pinned to a validated address, for a server Sim does not trust. */
+  fetchImpl?: typeof fetch
 }
 
 /**
@@ -27,6 +29,7 @@ export async function listOpenAICompatibleModels({
   apiKey,
   prefix,
   init,
+  fetchImpl,
 }: ListOpenAICompatibleModelsOptions): Promise<string[] | null> {
   const apiBaseUrl = getOpenAICompatibleApiBaseUrl(baseUrl)
   const headers: Record<string, string> = {
@@ -37,8 +40,14 @@ export async function listOpenAICompatibleModels({
     headers.Authorization = `Bearer ${apiKey}`
   }
 
-  // egress-direct: operator's own model server named by the deployment
-  const response = await fetch(`${apiBaseUrl}/models`, { ...init, headers })
+  const url = `${apiBaseUrl}/models`
+  let response: Response
+  if (fetchImpl) {
+    response = await fetchImpl(url, { ...init, headers })
+  } else {
+    // egress-direct: operator's own model server named by the deployment
+    response = await fetch(url, { ...init, headers })
+  }
   if (!response.ok) {
     await response.text().catch(() => {})
     logger.warn('OpenAI-compatible model list request failed', {

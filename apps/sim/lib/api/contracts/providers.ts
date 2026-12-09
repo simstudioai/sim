@@ -40,6 +40,10 @@ export const vercelAIGatewayProviderModelsQuerySchema = z.object({
   workspaceId: z.string().min(1).optional(),
 })
 
+export const litellmProviderModelsQuerySchema = z.object({
+  workspaceId: z.string().min(1).optional(),
+})
+
 export const openRouterUpstreamResponseSchema = z.object({
   data: z
     .array(
@@ -227,6 +231,7 @@ export const getOpenRouterEmbeddingModelsContract = defineRouteContract({
 export const getLitellmProviderModelsContract = defineRouteContract({
   method: 'GET',
   path: '/api/providers/litellm/models',
+  query: litellmProviderModelsQuerySchema,
   response: {
     mode: 'json',
     schema: providerModelsResponseSchema,

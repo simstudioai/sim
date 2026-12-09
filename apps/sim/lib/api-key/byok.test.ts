@@ -636,6 +636,55 @@ describe.each([
   })
 })
 
+describe('getApiKeyWithBYOK for LiteLLM', () => {
+  const MODEL = 'litellm/llama-3'
+  const endpointEntry = (id: string, baseUrl: string) => ({ ...storedKey(id), baseUrl })
+
+  beforeEach(() => {
+    resetDbChainMock()
+    setEnvFlags({ isHosted: true })
+    setEnv({ LITELLM_API_KEY: 'deployment-key' })
+    mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
+      decrypted: encrypted.replace('encrypted-', 'decrypted-'),
+    }))
+  })
+
+  afterEach(() => setEnv({ LITELLM_API_KEY: undefined }))
+
+  it("uses the workspace's stored endpoint and key ahead of the deployment env", async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([
+      endpointEntry('litellm-1', 'https://litellm.example.com'),
+    ])
+
+    await expect(getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())).resolves.toEqual({
+      apiKey: 'decrypted-litellm-1',
+      isBYOK: true,
+      scope: 'workspace',
+      baseUrl: 'https://litellm.example.com',
+    })
+  })
+
+  it('sends a placeholder, never the deployment key, to an endpoint saved without a key', async () => {
+    dbChainMockFns.orderBy.mockResolvedValueOnce([
+      endpointEntry('litellm-keyless', 'https://litellm.example.com'),
+    ])
+    mockDecryptSecret.mockResolvedValueOnce({ decrypted: '' })
+
+    const result = await getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())
+
+    expect(result).toMatchObject({ apiKey: 'empty', baseUrl: 'https://litellm.example.com' })
+  })
+
+  it('keeps the deployment env path when the workspace has no LiteLLM entry', async () => {
+    dbChainMockFns.orderBy.mockResolvedValue([])
+
+    await expect(getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())).resolves.toEqual({
+      apiKey: 'deployment-key',
+      isBYOK: false,
+    })
+  })
+})
+
 describe('BYOK lookup retry lifetime', () => {
   beforeEach(() => {
     vi.useFakeTimers()
