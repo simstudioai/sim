@@ -19,14 +19,13 @@ import { db, dbReplica } from '@sim/db'
 import { member, organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { count, eq } from 'drizzle-orm'
+import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import {
   adminV1GetOrganizationBillingContract,
   adminV1UpdateOrganizationBillingContract,
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
-import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -178,21 +177,9 @@ export const PATCH = withRouteHandler(
           newLimit = orgUsageLimit.toFixed(2)
         }
 
-        const updated = await db.transaction(async (tx) => {
-          // A sponsored Team's limit follows its allowance and credit; a direct write would let
-          // it spend past what the credit funds.
-          await acquireOrganizationMutationLock(tx, organizationId)
-          const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
-          if (policy.sponsorship === 'team') return false
-          await tx
-            .update(organization)
-            .set({
-              orgUsageLimit: newLimit,
-              updatedAt: new Date(),
-            })
-            .where(eq(organization.id, organizationId))
-          return true
-        })
+        const updated =
+          (await setOrganizationUsageLimitAsAdmin({ organizationId, orgUsageLimit: newLimit })) ===
+          'updated'
         if (!updated) {
           return adminBadRequestResponse(
             `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`

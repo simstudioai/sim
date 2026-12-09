@@ -538,7 +538,6 @@
     "apps/sim/app/api/v1/admin/audit-logs/[id]/route.ts": 2,
     "apps/sim/app/api/v1/admin/audit-logs/route.ts": 2,
     "apps/sim/app/api/v1/admin/credits/route.ts": 2,
-    "apps/sim/app/api/v1/admin/dashboard/actor.ts": 2,
     "apps/sim/app/api/v1/admin/folders/[id]/export/route.ts": 2,
     "apps/sim/app/api/v1/admin/organizations/[id]/billing/route.ts": 2,
     "apps/sim/app/api/v1/admin/organizations/[id]/data-retention/route.ts": 2,
