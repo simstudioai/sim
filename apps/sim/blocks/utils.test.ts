@@ -68,6 +68,8 @@ import type { BlockConfig } from '@/blocks/types'
 import {
   getAgentModelOptions,
   getApiKeyCondition,
+  getApiKeyRequiredCondition,
+  getModelCapabilityCondition,
   getModelFieldDefaults,
   getModelOptions,
   getModelOptionsWithAuto,
@@ -661,5 +663,85 @@ describe('withSavedCredential', () => {
     expect(() => withSavedCredential(legacy, picker, { params: () => ({}) })).toThrow(
       /no tool params builder/
     )
+  })
+})
+
+describe('getApiKeyRequiredCondition', () => {
+  const resolver = vi.mocked(getProviderFromModel)
+  const isRequired = (model: string): boolean => {
+    const condition = getApiKeyRequiredCondition()({ model })
+    return evaluateSubBlockCondition(condition, { model })
+  }
+
+  beforeEach(() => {
+    resolver.mockReset()
+    resolver.mockImplementation(((model: string) =>
+      model.includes('/')
+        ? model.split('/')[0]
+        : 'anthropic') as unknown as typeof getProviderFromModel)
+    mockGetHostedModels.mockReturnValue([])
+  })
+
+  afterEach(() => {
+    resolver.mockReset()
+    resolver.mockReturnValue('openai')
+  })
+
+  it('leaves the key optional on hosted Sim for every provider that runs on the workspace key', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(false)
+    expect(isRequired('together/meta-llama/Llama-3.3-70B-Instruct-Turbo')).toBe(false)
+    expect(isRequired('baseten/deepseek-ai/DeepSeek-V3.1')).toBe(false)
+    expect(
+      getApiKeyCondition()({ model: 'vercel-ai-gateway/google/gemini-3.6-flash' })
+    ).not.toHaveProperty('not', true)
+  })
+
+  it('still requires the key for a BYOK-only provider on self-hosted Sim', () => {
+    setEnvFlags({ isHosted: false })
+    expect(isRequired('vercel-ai-gateway/google/gemini-3.6-flash')).toBe(true)
+  })
+
+  it('decides self-hosted without reading values, so the SDK catalog can project it', () => {
+    setEnvFlags({ isHosted: false })
+    const values = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('read a value')
+        },
+      }
+    )
+    const condition = getApiKeyRequiredCondition()(values)
+    expect(evaluateSubBlockCondition(condition, { model: 'openrouter/any' })).toBe(true)
+  })
+
+  it('reads the provider from the namespace when the model is a reference under it', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('vercel-ai-gateway/<start.model>')).toBe(false)
+    expect(isRequired('<start.model>')).toBe(true)
+  })
+
+  it('still requires the key on hosted Sim for a provider that reads BYOK only for hosted models', () => {
+    setEnvFlags({ isHosted: true })
+    expect(isRequired('claude-sonnet-4-5')).toBe(true)
+  })
+})
+
+describe('getModelCapabilityCondition gateway models', () => {
+  const capable = ['gemini-3.6-flash']
+  const shows = (model: string, gatewayModels: boolean): boolean => {
+    const condition = getModelCapabilityCondition(capable, { gatewayModels })({ model })
+    return evaluateSubBlockCondition(condition, { model })
+  }
+
+  it("shows the field when the gateway model's upstream catalogue model has it", () => {
+    expect(shows('vercel-ai-gateway/google/gemini-3.6-flash', true)).toBe(true)
+    expect(shows('gemini-3.6-flash', true)).toBe(true)
+  })
+
+  it('hides the field for an upstream the catalogue lacks, or without the option', () => {
+    expect(shows('vercel-ai-gateway/meta/llama-4-scout', true)).toBe(false)
+    expect(shows('vercel-ai-gateway/google/gemini-3.6-flash', false)).toBe(false)
   })
 })

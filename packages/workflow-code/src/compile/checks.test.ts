@@ -1229,6 +1229,41 @@ describe('hints that name the fix', () => {
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])
   })
 
+  it('decides an opaque required per model from requiredForModel', () => {
+    const agentBlock = TEST_CATALOG.blocks.agent as CatalogBlock
+    const perModel: BlockCatalog = {
+      ...TEST_CATALOG,
+      blocks: {
+        ...TEST_CATALOG.blocks,
+        agent: {
+          ...agentBlock,
+          subBlocks: [
+            ...agentBlock.subBlocks,
+            {
+              id: 'apiKey',
+              type: 'short-input',
+              valueKind: 'string',
+              storage: 'native',
+              condition: { opaque: true },
+              visibleForModel: { 'gpt-5': true, 'claude-sonnet-4-5': true },
+              required: { opaque: true },
+              requiredForModel: { 'gpt-5': true, 'claude-sonnet-4-5': false },
+            },
+          ],
+        },
+      },
+    }
+    const missingKey = (model: string) =>
+      findings(
+        run(`const a = agent('A', { model: '${model}' })`, undefined, perModel),
+        'W_REQUIRED_MISSING'
+      )
+        .map((d) => d.param)
+        .filter((param) => param === 'apiKey')
+    expect(missingKey('gpt-5')).toEqual(['apiKey'])
+    expect(missingKey('claude-sonnet-4-5')).toEqual([])
+  })
+
   it("reports a required param written as '' as missing, as the runtime does", () => {
     const result = run([START, "const a = api('A', { url: '' })"].join('\n'))
     expect(findings(result, 'W_REQUIRED_MISSING').map((d) => d.param)).toEqual(['url'])

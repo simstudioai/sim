@@ -42,6 +42,7 @@ import {
   isAutoModel,
   isKnownModelLevelValue,
   PROVIDER_DEFINITIONS,
+  resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
   updateLiteLLMModels,
   updateOllamaModels,
@@ -1526,7 +1527,7 @@ export function describeModelLevel(value: string | undefined): string {
 }
 
 export function supportsReasoningEffort(model: string): boolean {
-  return MODELS_WITH_REASONING_EFFORT.includes(model.toLowerCase())
+  return MODELS_WITH_REASONING_EFFORT.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 export function supportsVerbosity(model: string): boolean {
@@ -1534,7 +1535,7 @@ export function supportsVerbosity(model: string): boolean {
 }
 
 export function supportsThinking(model: string): boolean {
-  return MODELS_WITH_THINKING.includes(model.toLowerCase())
+  return MODELS_WITH_THINKING.includes(resolveTuningModelId(model).toLowerCase())
 }
 
 /** Whether the model accepts caller-placed prompt-cache breakpoints. */

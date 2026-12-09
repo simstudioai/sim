@@ -16,8 +16,14 @@ import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import { withinDeadline } from '@/lib/core/utils/deadline'
+import {
+  BYOK_ONLY_PROVIDERS,
+  isBYOKOnlyProvider,
+  runsOnHostedWorkspaceKey,
+} from '@/providers/byok-only'
 import { getHostedModels } from '@/providers/models'
 import { PROVIDER_PLACEHOLDER_KEY } from '@/providers/utils'
 import type { BYOKProviderId } from '@/tools/types'
@@ -277,21 +283,19 @@ async function findBYOKKeyPool(
 }
 
 /**
- * Providers Sim never serves on a platform key, hosted or self-hosted: a request runs on the
- * workspace's BYOK key, else the caller's own key, else fails. Values are display names.
+ * No key reached a model that needs one: the author can fix it, so it is a {@link UserFailure},
+ * not a fault. It names the BYOK settings only where a workspace key would be used: on hosted Sim,
+ * for a provider that runs on one.
  */
-const BYOK_ONLY_PROVIDERS = {
-  nebius: 'Nebius',
-  thinkingmachines: 'Thinking Machines',
-  minimax: 'MiniMax',
-  alibaba: 'Alibaba Cloud',
-  'ollama-cloud': 'Ollama Cloud',
-  kie: 'Kie',
-  'vercel-ai-gateway': 'Vercel AI Gateway',
-} as const satisfies Partial<Record<BYOKProviderId, string>>
-
-function isBYOKOnlyProvider(provider: string): provider is keyof typeof BYOK_ONLY_PROVIDERS {
-  return Object.hasOwn(BYOK_ONLY_PROVIDERS, provider)
+export class MissingApiKeyError extends UserFailure {
+  constructor(provider: string, model: string, providerName: string = provider) {
+    const where =
+      isHosted && runsOnHostedWorkspaceKey(provider)
+        ? "Add one under Settings → BYOK, or enter one in the block's API Key field."
+        : "Enter one in the block's API Key field."
+    super(`API key is required for ${providerName} ${model}. ${where}`)
+    this.name = 'MissingApiKeyError'
+  }
 }
 
 /**
@@ -432,7 +436,7 @@ export async function getApiKeyWithBYOK(
       if (userProvidedKey) {
         return { apiKey: userProvidedKey, isBYOK: false }
       }
-      throw new Error(`API key is required for Fireworks ${model}`)
+      throw new MissingApiKeyError('fireworks', model, 'Fireworks')
     }
 
     if (userProvidedKey) {
@@ -441,7 +445,7 @@ export async function getApiKeyWithBYOK(
     if (env.FIREWORKS_API_KEY) {
       return { apiKey: env.FIREWORKS_API_KEY, isBYOK: false }
     }
-    throw new Error(`API key is required for Fireworks ${model}`)
+    throw new MissingApiKeyError('fireworks', model, 'Fireworks')
   }
 
   /**
@@ -468,7 +472,7 @@ export async function getApiKeyWithBYOK(
     if (!isHosted && env.TOGETHER_API_KEY) {
       return { apiKey: env.TOGETHER_API_KEY, isBYOK: false }
     }
-    throw new Error(`API key is required for Together AI ${model}`)
+    throw new MissingApiKeyError('together', model, 'Together AI')
   }
 
   if (provider === 'baseten') {
@@ -485,7 +489,7 @@ export async function getApiKeyWithBYOK(
     if (!isHosted && env.BASETEN_API_KEY) {
       return { apiKey: env.BASETEN_API_KEY, isBYOK: false }
     }
-    throw new Error(`API key is required for Baseten ${model}`)
+    throw new MissingApiKeyError('baseten', model, 'Baseten')
   }
 
   if (isBYOKOnlyProvider(provider)) {
@@ -495,7 +499,7 @@ export async function getApiKeyWithBYOK(
       return byokResult
     }
     if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: false }
-    throw new Error(`API key is required for ${BYOK_ONLY_PROVIDERS[provider]} ${model}`)
+    throw new MissingApiKeyError(provider, model, BYOK_ONLY_PROVIDERS[provider])
   }
 
   if (provider === 'bedrock') {
@@ -565,7 +569,7 @@ export async function getApiKeyWithBYOK(
       workspaceId,
       isHosted,
     })
-    throw new Error(`API key is required for ${provider} ${model}`)
+    throw new MissingApiKeyError(provider, model)
   }
 
   return { apiKey: userProvidedKey, isBYOK: false }

@@ -1988,7 +1988,11 @@
             "bedrock/cohere.command-r-plus-v1:0": false,
             "bedrock/cohere.command-r-v1:0": false
           },
-          "required": true,
+          "required": {
+            "field": "model",
+            "value": "__no_model_selected__",
+            "not": true
+          },
           "password": true
         },
         {
@@ -13190,7 +13194,11 @@
             "bedrock/cohere.command-r-plus-v1:0": false,
             "bedrock/cohere.command-r-v1:0": false
           },
-          "required": true,
+          "required": {
+            "field": "model",
+            "value": "__no_model_selected__",
+            "not": true
+          },
           "password": true
         },
         {

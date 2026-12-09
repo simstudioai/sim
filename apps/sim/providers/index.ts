@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { getApiKeyWithBYOK } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, MissingApiKeyError } from '@/lib/api-key/byok'
 import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
@@ -283,6 +283,8 @@ export async function executeProviderRequest(
       // A free payer refused Sim's hosted key is an expected outcome, not a fault.
       if (error instanceof HostedKeyRequiresPaidPlanError) {
         logger.info('Hosted key refused for a free payer', details)
+      } else if (error instanceof MissingApiKeyError) {
+        logger.info('No API key for the model', details)
       } else {
         logger.error('Failed to resolve API key:', details)
       }

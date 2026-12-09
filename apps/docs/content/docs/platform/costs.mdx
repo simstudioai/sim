@@ -90,6 +90,8 @@ Saved-key precedence is resolved separately for each provider:
 2. Otherwise, use its eligible organization key pool.
 3. Otherwise, use the next available configured source, including a Sim-hosted key where supported and your plan is paid.
 
+On Sim Cloud, for Vercel AI Gateway, Fireworks, Together AI, Baseten, Mistral, Nebius, MiniMax, Alibaba Cloud, Ollama Cloud, Thinking Machines, and Kie models, a saved key is enough: the Agent block's **API Key** field can stay empty, and a key entered there is used only when no saved key applies.
+
 A workspace OpenAI key does not override the organization's Anthropic key. The settings page marks inherited providers so you can inspect inheritance before adding an override. A nonempty workspace pool is exclusive; a corrupt workspace key is not a reason to borrow an organization key.
 
 ### Add or remove keys
