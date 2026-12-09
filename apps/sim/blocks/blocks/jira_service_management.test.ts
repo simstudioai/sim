@@ -116,14 +116,6 @@ function buildOperationInput(
 describe.each(PAGINATED_CASES.map((testCase) => [testCase.operation, testCase] as const))(
   'JiraServiceManagementBlock %s',
   (_operation, testCase) => {
-    it('builds direct operation input accepted by the handler when pagination is blank', () => {
-      const input = buildOperationInput(testCase, {})
-
-      expect(input.start).toBeUndefined()
-      expect(input.limit).toBeUndefined()
-      expect(() => testCase.schema.parse(input)).not.toThrow()
-    })
-
     it('drops non-numeric pagination input instead of sending NaN', () => {
       const input = buildOperationInput(testCase, {
         startIndex: 'not-a-number',

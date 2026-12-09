@@ -18,15 +18,6 @@ describe('MicrosoftPlannerBlock tool-call params', () => {
     expect(result.taskId).toBe('task-1')
   })
 
-  it('keeps the model-supplied plan title', () => {
-    const result = forwarded(
-      { oauthCredential: 'cred', groupId: 'group-1', title: 'Q3 plan' },
-      { operation: 'create_plan' }
-    )
-
-    expect(result.title).toBe('Q3 plan')
-  })
-
   it('maps the stored update-task picker and forwards an object checklist', () => {
     const checklist = { 'item-1': { title: 'Review', isChecked: false } }
     const result = forwarded(

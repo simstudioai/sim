@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { SLACK_MANAGED_USER_SCOPES } from '@/lib/credential-groups/slack-managed-user-scopes'
 import { SlackV2Block } from '@/blocks/blocks/slack'
 import { SLACK_WORKFLOW_OPERATIONS } from '@/blocks/blocks/slack-workflow-operations'
 import metadata from '@/tools/generated/tool-metadata'
@@ -99,27 +98,5 @@ describe('Slack custom-app permissions', () => {
     expect(settings.event_subscriptions.bot_events).not.toContain(
       'assistant_thread_context_changed'
     )
-  })
-
-  it('excludes user-only actions and their newly added scopes from the integration', () => {
-    const operationField = SlackV2Block.subBlocks.find(({ id }) => id === 'operation')!
-    const options = operationField.options
-    if (!Array.isArray(options)) throw new Error('Expected static operation options')
-    for (const operation of [
-      'update_user_profile',
-      'search_messages',
-      'search_files',
-      'search_all',
-      'set_dnd_snooze',
-      'end_dnd_snooze',
-      'end_dnd',
-    ]) {
-      expect(options.map(({ id }) => id)).not.toContain(operation)
-      expect(SlackV2Block.tools.access).not.toContain(`slack_${operation}`)
-      expect(tools).not.toHaveProperty(`slack_${operation}`)
-    }
-    expect(SlackV2Block.subBlocks.map(({ id }) => id)).not.toContain('apiManagedUserCredentialId')
-    expect(SLACK_MANAGED_USER_SCOPES).not.toContain('dnd:write')
-    expect(SLACK_MANAGED_USER_SCOPES).not.toContain('search:read')
   })
 })

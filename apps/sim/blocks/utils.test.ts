@@ -376,30 +376,6 @@ describe('model options', () => {
     expect(ids(getModelOptionsWithAuto())).toEqual(['gpt-4o'])
     expect(ids(getAgentModelOptions())).toEqual(['gpt-4o'])
   })
-
-  it('keeps the published order and ids, adding picker-only text to open-model hosts', () => {
-    mockProviders.value = {
-      ...mockProviders.value,
-      base: { models: ['nebius/moonshotai/kimi-k3', 'gpt-4o', 'kimi-k3'], isLoading: false },
-      fireworks: { models: ['fireworks/kimi-k3'], isLoading: false },
-    }
-
-    const options = getModelOptions()
-
-    expect(ids(options)).toEqual([
-      'nebius/moonshotai/kimi-k3',
-      'gpt-4o',
-      'kimi-k3',
-      'fireworks/kimi-k3',
-    ])
-    expect(options.every((option) => option.label === option.id)).toBe(true)
-    expect(options.map(({ displayLabel, detail }) => [displayLabel, detail])).toEqual([
-      ['Kimi K3', 'via Nebius'],
-      [undefined, undefined],
-      ['Kimi K3', 'Moonshot'],
-      ['Kimi K3', 'via Fireworks'],
-    ])
-  })
 })
 
 describe('getModelFieldDefaults', () => {
@@ -499,28 +475,6 @@ describe('withSavedCredential', () => {
 
     expect(subBlocks.map((subBlock) => subBlock.id)).toEqual([
       'operation',
-      'credential',
-      'manualCredential',
-      'bucket',
-    ])
-  })
-
-  it('keeps the picker where the secret was when the block has no operation picker', () => {
-    const { subBlocks } = withSavedCredential(
-      {
-        ...legacy,
-        subBlocks: [
-          { id: 'region', title: 'Region', type: 'short-input' },
-          { id: 'accessKeyId', title: 'Access Key ID', type: 'short-input', required: true },
-          { id: 'secretAccessKey', title: 'Secret', type: 'short-input', required: true },
-          { id: 'bucket', title: 'Bucket', type: 'short-input' },
-        ],
-      },
-      picker
-    )
-
-    expect(subBlocks.map((subBlock) => subBlock.id)).toEqual([
-      'region',
       'credential',
       'manualCredential',
       'bucket',

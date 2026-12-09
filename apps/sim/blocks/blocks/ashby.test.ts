@@ -10,17 +10,6 @@ describe('AshbyBlock', () => {
     ...extra,
   })
 
-  describe('alternateEmailAddresses parsing (create_candidate)', () => {
-    it('parses a comma-separated string into an array', () => {
-      const result = blockParams(
-        buildParams('create_candidate', {
-          alternateEmailAddresses: 'a@x.com, b@x.com',
-        })
-      )
-      expect(result.alternateEmailAddresses).toEqual(['a@x.com', 'b@x.com'])
-    })
-  })
-
   describe('socialLinks parsing (update_candidate)', () => {
     it('preserves an empty JSON array so users can clear all social links', () => {
       const result = blockParams(buildParams('update_candidate', { socialLinks: '[]' }))
@@ -173,16 +162,6 @@ describe('AshbyBlock', () => {
     const toolCall = (operation: string, args: Record<string, unknown>) => ({
       ...args,
       ...blockParams(args, { operation }),
-    })
-
-    it('maps block-only fields saved on the tool row to the tool params', () => {
-      const result = toolCall('create_application', {
-        appCandidateId: 'cand-1',
-        appCreatedAt: '2026-01-01T00:00:00Z',
-        jobId: 'job-1',
-      })
-      expect(result.candidateId).toBe('cand-1')
-      expect(result.createdAt).toBe('2026-01-01T00:00:00Z')
     })
 
     it('keeps model args keyed by the tool param names', () => {

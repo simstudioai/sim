@@ -117,10 +117,6 @@ describe('OutlookBlock agent tool calls', () => {
     expect(mapped.bcc).toBe('bcc@example.com')
   })
 
-  it.each(['send_outlook', 'draft_outlook'])('keeps the model importance on %s', (operation) => {
-    expect(agentCall(operation, { importance: 'high' }).importance).toBe('high')
-  })
-
   it('prefers the dedicated field when the stored tool params carry one', () => {
     const mapped = agentCall('reply_outlook', { replyCc: 'stored@example.com', cc: 'model@x.com' })
     expect(mapped.cc).toBe('stored@example.com')

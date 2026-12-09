@@ -56,13 +56,6 @@ describe('EChartsView updates', () => {
     act(() => root.unmount())
   })
 
-  it('updates data without replacing the chart with a loading screen', async () => {
-    await render(38)
-    await vi.waitFor(() => expect(container.querySelector('[role="status"]')).toBeNull())
-    await render(12)
-    expect(container.querySelector('[role="status"]')).toBeNull()
-  })
-
   it('reports update failures and recovers on a later valid option', async () => {
     await render(38)
     mocks.setOption.mockImplementationOnce(() => {

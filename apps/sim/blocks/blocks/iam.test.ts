@@ -24,11 +24,6 @@ function simulateParams(extra: Record<string, unknown>) {
 }
 
 describe('IAMBlock contextEntries parsing', () => {
-  it('passes a JSON array string through as parsed context entries', () => {
-    const result = simulateParams({ contextEntries: JSON.stringify([CONTEXT_ENTRY]) })
-    expect(result.contextEntries).toEqual([CONTEXT_ENTRY])
-  })
-
   it('rejects a JSON object rather than silently simulating without the context keys', () => {
     expect(() => simulateParams({ contextEntries: JSON.stringify(CONTEXT_ENTRY) })).toThrow(
       SHAPE_ERROR

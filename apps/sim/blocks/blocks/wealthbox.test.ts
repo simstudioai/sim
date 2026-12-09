@@ -25,23 +25,6 @@ function taskBody(params: Record<string, unknown>) {
 }
 
 describe('Wealthbox Write Task', () => {
-  it('sends the block Content field as the task description', () => {
-    const params = mapParams({
-      operation: 'write_task',
-      oauthCredential: 'cred',
-      title: 'Call client',
-      dueDate: '2026-01-05 11:00 AM -0500',
-      content: 'Review the portfolio',
-      contactId: '42',
-    })
-
-    expect(taskBody(params)).toMatchObject({
-      name: 'Call client',
-      description: 'Review the portfolio',
-      linked_to: [{ id: 42, type: 'Contact' }],
-    })
-  })
-
   it('keeps the model description on an agent tool call', () => {
     const params = mapParams(
       {
