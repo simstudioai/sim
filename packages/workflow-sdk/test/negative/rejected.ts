@@ -209,6 +209,11 @@ export default workflow('Rejected', {}, () => {
     // @ts-expect-error a required column cannot be null
     data: { email: null },
   })
+  table.insertRow('Text row', {
+    tableId: table('leads'),
+    // @ts-expect-error a reference to text is not a row
+    data: start.subject,
+  })
   table.updateRowById('Patch', { tableId: table('leads'), rowId: 'r1', data: { score: 2 } })
 
   // A credential field takes credential('key') or a run-time id, never literal text.

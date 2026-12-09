@@ -1,4 +1,9 @@
-import type { ArrowFunctionExpression, CallExpression, Node } from '@babel/types'
+import type {
+  ArrowFunctionExpression,
+  CallExpression,
+  Node,
+  VariableDeclaration,
+} from '@babel/types'
 import { utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import {
@@ -43,6 +48,7 @@ import { CommentCollector } from './comments'
 import {
   type CompileContext,
   isStoredCall,
+  lookup,
   rangeOf,
   recordSpan,
   type Scope,
@@ -55,12 +61,14 @@ import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } fr
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
 import {
+  calleePath,
   checkCodeFileRefs,
   checkDynamicOutputRefs,
   checkErrorOutputRefs,
   checkUnresolvedTags,
   compileJsonLiteral,
   objectEntries,
+  SDK_VALUE_FUNCTIONS,
 } from './values'
 
 /** One compile: the entry file, the code files it may read, and what the server knows. */
@@ -208,6 +216,41 @@ export interface StoredEdgeRef {
 }
 
 const WORKFLOW_OPTIONS = ['description', 'variables']
+
+/**
+ * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK block
+ * builder. Moving it into the workflow body would not help, since a value const is refused there
+ * too; a const's names go in `valueConsts` so each later use says to write the value there.
+ */
+function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
+  return declaration.declarations.every(({ init }) => {
+    if (init?.type !== 'CallExpression') return true
+    const path = calleePath(init.callee)
+    const binding = path ? lookup(scope, path.root) : null
+    if (!path || binding?.kind !== 'sdk') return true
+    return path.rest.length === 0 && SDK_VALUE_FUNCTIONS.has(binding.name)
+  })
+}
+
+/** The names a declaration pattern binds: `a`, `{ a, b: c, ...d }`, `[a, b = 1, ...c]`. */
+function boundNames(pattern: Node | null): string[] {
+  switch (pattern?.type) {
+    case 'Identifier':
+      return [pattern.name]
+    case 'ObjectPattern':
+      return pattern.properties.flatMap((property) =>
+        boundNames(property.type === 'RestElement' ? property : property.value)
+      )
+    case 'ArrayPattern':
+      return pattern.elements.flatMap(boundNames)
+    case 'AssignmentPattern':
+      return boundNames(pattern.left)
+    case 'RestElement':
+      return boundNames(pattern.argument)
+    default:
+      return []
+  }
+}
 
 /** Module scope: the SDK's named imports. */
 function collectImports(ctx: CompileContext, node: Node, scope: Scope): void {
@@ -719,6 +762,16 @@ function compileEntry(
     recordSpan(ctx, { kind: 'header' }, { start: 0, end: parsed.headerEnd })
 
   for (const statement of ast.program.body) collectImports(ctx, statement, moduleScope)
+  const valueDeclarations = new Set<Node>()
+  for (const statement of ast.program.body) {
+    if (statement.type !== 'VariableDeclaration' || !declaresValues(statement, moduleScope))
+      continue
+    valueDeclarations.add(statement)
+    if (statement.kind !== 'const') continue
+    for (const { id } of statement.declarations) {
+      for (const name of boundNames(id)) ctx.valueConsts.add(name)
+    }
+  }
   for (const directive of ast.program.directives)
     unsupported(
       ctx,
@@ -764,7 +817,9 @@ function compileEntry(
     const hint =
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportAllDeclaration'
         ? hintForNode(statement)
-        : HINTS.extraStatement
+        : valueDeclarations.has(statement)
+          ? HINTS.topLevelValue
+          : HINTS.extraStatement
     unsupported(ctx, statement, `${nodeLabel(statement)} is not allowed at the top level.`, hint)
   }
   if (exportCount === 0) {
