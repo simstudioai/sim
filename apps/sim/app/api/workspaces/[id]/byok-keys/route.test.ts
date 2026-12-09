@@ -155,6 +155,31 @@ describe('workspace BYOK keys route', () => {
       expect(mockEncryptSecret).not.toHaveBeenCalled()
     })
 
+    /** The secret each URL form carries, built at run time so no credential sits in source. */
+    const SECRET = `probe-${Date.now()}`
+    const withCredentials = new URL('https://93.184.216.34')
+    withCredentials.username = 'admin'
+    withCredentials.password = SECRET
+
+    it.each([
+      ['credentials', withCredentials.toString()],
+      ['a query token', `https://93.184.216.34/v1?token=${SECRET}`],
+      ['a fragment', `https://93.184.216.34/#${SECRET}`],
+    ])(
+      'refuses a LiteLLM endpoint whose URL holds %s, which would be listed to every member',
+      async (_label, baseUrl) => {
+        const res = await POST(
+          createMockRequest('POST', { providerId: 'litellm', baseUrl, apiKey: 'sk-proxy' }),
+          routeContext
+        )
+
+        expect(res.status).toBe(400)
+        expect(JSON.stringify(await res.json())).not.toContain(SECRET)
+        expect(dbChainMockFns.values).not.toHaveBeenCalled()
+        expect(mockEncryptSecret).not.toHaveBeenCalled()
+      }
+    )
+
     it.each([
       [
         'a non-endpoint provider given a base URL',

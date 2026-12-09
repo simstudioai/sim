@@ -58,7 +58,7 @@ When Sim's catalog has the same model on its own provider, the block offers that
 
 Select a model beginning with `litellm/` to run a model your own LiteLLM proxy serves. Any server that speaks the OpenAI API works the same way, such as vLLM or LM Studio. The list comes from the server's `/models` endpoint.
 
-On Sim Cloud, a workspace admin adds the server under **Workspace settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
+On Sim Cloud, a workspace admin adds the server under **Workspace settings → BYOK → LiteLLM** with its base URL and, if the server requires one, an API key. Enter the URL without credentials or query parameters; the key goes in the API key field, which is stored encrypted. The server must be reachable from the internet over HTTPS; private and internal addresses are refused. On self-hosted Sim, set `LITELLM_BASE_URL` and `LITELLM_API_KEY` for the whole deployment (see [Local models](/platform/self-hosting/local-models)), or add a server per workspace the same way as on Sim Cloud. A workspace server takes precedence over the deployment's. Usage is billed by your server, not Sim.
 
 #### Thinking Machines
 
