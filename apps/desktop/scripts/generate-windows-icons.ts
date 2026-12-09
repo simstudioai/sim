@@ -8,8 +8,7 @@
  *   bun run scripts/generate-windows-icons.ts
  *
  * The output is committed rather than generated per build so packaging needs
- * no image toolchain on the Windows runner. `sharp` resolves from the
- * workspace root, where `apps/sim` hoists it.
+ * no image toolchain on the Windows runner; `sharp` is a dev dependency.
  *
  * Each `.ico` holds 16–64px frames as 32-bit BMPs and the 256px frame as PNG —
  * the layout Explorer, the taskbar, resedit, and NSIS all read. The macOS
