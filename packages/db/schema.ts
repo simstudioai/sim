@@ -1926,7 +1926,7 @@ export const subscriptionSponsorship = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     /** `team` (Pro or Max for Teams) or `enterprise` (an Enterprise pilot). */
-    kind: text('kind').notNull(),
+    kind: text('kind').$type<'team' | 'enterprise'>().notNull(),
     /**
      * The seats the sponsorship covers: its fixed seat cap and, for a Team, its allowance. Set at
      * issue and when an admin changes a pilot's seats; the subscription row's seats follow it.
@@ -6179,8 +6179,8 @@ export const issuedSubscriptionOffer = pgTable(
     id: text('id').primaryKey(),
     /** Folded like `foldedEmail(user.email)`, the identity the signed-in claimant must match. */
     recipientEmail: text('recipient_email').notNull(),
-    kind: text('kind').notNull(),
-    plan: text('plan').notNull(),
+    kind: text('kind').$type<'sponsored' | 'paid'>().notNull(),
+    plan: text('plan').$type<'pro_for_teams' | 'max_for_teams' | 'enterprise'>().notNull(),
     seats: integer('seats').notNull(),
     /** Null takes the claimant's name at claim time. */
     organizationName: text('organization_name'),
@@ -6192,14 +6192,17 @@ export const issuedSubscriptionOffer = pgTable(
     workflowExecutionTimeoutSeconds: integer('workflow_execution_timeout_seconds'),
     /** Contract terms; set exactly when `kind = 'paid'`. */
     invoiceAmountCents: bigint('invoice_amount_cents', { mode: 'number' }),
-    billingInterval: text('billing_interval'),
+    billingInterval: text('billing_interval').$type<'month' | 'year'>(),
     pausePaymentCollection: boolean('pause_payment_collection'),
     /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
     invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
     /** SHA-256 of the claim link's token; replaced when the offer is resent. */
     tokenHash: text('token_hash').notNull(),
     claimExpiresAt: timestamp('claim_expires_at').notNull(),
-    status: text('status').notNull().default('open'),
+    status: text('status')
+      .$type<'open' | 'claimed' | 'revoked' | 'expired'>()
+      .notNull()
+      .default('open'),
     /** Caller-chosen key that makes a retried issue return the existing offer. */
     issuanceKey: text('issuance_key'),
     organizationId: text('organization_id').references(() => organization.id, {

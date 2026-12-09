@@ -256,14 +256,14 @@ export async function getSubscriptionOfferDetails(
     : null
   return {
     id: row.id,
-    kind: row.kind as SubscriptionOfferDetails['kind'],
-    plan: row.plan as SubscriptionOfferDetails['plan'],
+    kind: row.kind,
+    plan: row.plan,
     recipientEmail: row.recipientEmail,
     organizationName: row.organizationName,
     seats: row.seats,
     endsAt: row.endsAt?.toISOString() ?? null,
     invoiceAmountUsd: row.invoiceAmountCents === null ? null : row.invoiceAmountCents / 100,
-    billingInterval: row.billingInterval as SubscriptionOfferDetails['billingInterval'],
+    billingInterval: row.billingInterval,
     invitationCount: readOfferInvitations(row).length,
     status,
     claimExpiresAt: row.claimExpiresAt.toISOString(),
@@ -357,7 +357,7 @@ async function startOfferIssue(
     ...common,
     ...enterpriseLimits,
     invoiceAmountUsd: row.invoiceAmountCents / 100,
-    billingInterval: row.billingInterval as 'month' | 'year',
+    billingInterval: row.billingInterval,
     reportingPeriodAnchorDate,
     pausePaymentCollection: row.pausePaymentCollection ?? false,
   })

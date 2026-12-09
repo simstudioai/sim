@@ -117,7 +117,7 @@ export function effectiveOfferStatus(
   now: Date = new Date()
 ): SubscriptionOfferStatus {
   if (row.status === 'open' && row.claimExpiresAt.getTime() <= now.getTime()) return 'expired'
-  return row.status as SubscriptionOfferStatus
+  return row.status
 }
 
 function offerPlanName(plan: string): string {
@@ -132,8 +132,8 @@ export function toSubscriptionOfferView(
 ): AdminSubscriptionOffer {
   return {
     id: row.id,
-    kind: row.kind as AdminSubscriptionOffer['kind'],
-    plan: row.plan as AdminSubscriptionOffer['plan'],
+    kind: row.kind,
+    plan: row.plan,
     recipientEmail: row.recipientEmail,
     seats: row.seats,
     organizationName: row.organizationName,
@@ -142,7 +142,7 @@ export function toSubscriptionOfferView(
     concurrencyLimit: row.concurrencyLimit,
     workflowExecutionTimeoutSeconds: row.workflowExecutionTimeoutSeconds,
     invoiceAmountUsd: row.invoiceAmountCents === null ? null : row.invoiceAmountCents / 100,
-    billingInterval: row.billingInterval as AdminSubscriptionOffer['billingInterval'],
+    billingInterval: row.billingInterval,
     pausePaymentCollection: row.pausePaymentCollection,
     invitationCount: readOfferInvitations(row).length,
     status: effectiveOfferStatus(row, now),
@@ -818,7 +818,7 @@ export async function findOpenSubscriptionOffersForEmail(
     .limit(5)
   return rows.map(({ id, plan, organizationName }) => ({
     id,
-    plan: plan as AdminSubscriptionOffer['plan'],
+    plan,
     organizationName,
   }))
 }
