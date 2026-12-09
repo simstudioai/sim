@@ -11,3 +11,6 @@ export const SPONSORED_TEAM_ISSUE_EVENT_TYPE = 'stripe.issue-sponsored-team'
  * row: the end date and, when continuing, the paid phase after it.
  */
 export const SPONSORSHIP_SYNC_EVENT_TYPE = 'stripe.sync-sponsorship'
+
+/** Outbox event that cancels the Stripe subscription of a sponsorship an admin ended now. */
+export const SPONSORSHIP_END_EVENT_TYPE = 'stripe.end-sponsorship'

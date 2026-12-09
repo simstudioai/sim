@@ -428,8 +428,12 @@ import { updateOrganizationUsageLimit } from '@/lib/billing/core/organization'
 import { closeElapsedBillingPeriod } from '@/lib/billing/cycle-close'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars } from '@/lib/billing/plan-helpers'
-import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
+  SPONSORSHIP_END_EVENT_TYPE,
+  SPONSORSHIP_SYNC_EVENT_TYPE,
+} from '@/lib/billing/sponsorships/constants'
+import {
+  cancelEndedSponsorshipInStripe,
   convertSponsorship,
   endSponsorship,
   extendSponsorship,
@@ -574,6 +578,32 @@ async function runSync(subscriptionId: string) {
       checkpointPayload: async () => {},
     }
   )
+}
+
+/** The pending end event for a subscription, as an outbox worker would claim it. */
+async function pendingEnd(subscriptionId: string) {
+  const [event] = await db
+    .select({ id: outboxEvent.id, payload: outboxEvent.payload })
+    .from(outboxEvent)
+    .where(
+      sql`${outboxEvent.eventType} = ${SPONSORSHIP_END_EVENT_TYPE} and ${outboxEvent.status} = 'pending' and ${outboxEvent.payload} ->> 'subscriptionId' = ${subscriptionId}`
+    )
+    .limit(1)
+  return event ?? null
+}
+
+/** Runs the pending end event for a subscription as the outbox worker would. */
+async function runEnd(subscriptionId: string) {
+  const event = await pendingEnd(subscriptionId)
+  if (!event) throw new Error('no pending sponsorship end')
+  return cancelEndedSponsorshipInStripe(event.payload, {
+    eventId: event.id,
+    eventType: SPONSORSHIP_END_EVENT_TYPE,
+    attempts: 0,
+    maxAttempts: 10,
+    signal: new AbortController().signal,
+    checkpointPayload: async () => {},
+  })
 }
 
 function asOwner(userId: string) {
@@ -1557,20 +1587,19 @@ describe('the paid phase starting', () => {
     expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(appliedRevision)
   })
 
-  it('records the paid phase even after an end request whose Stripe cancel failed', async () => {
+  it('honors an end request whose Stripe cancel had not landed when the paid phase started', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
     await runSync(team.subscriptionId)
-    stripeFake.subscriptionSchedules.cancel.mockRejectedValueOnce(new Error('Stripe timed out'))
-    await expect(
-      endSponsorship({ organizationId: team.organizationId, actor: admin })
-    ).rejects.toThrow('Stripe timed out')
-    expect((await readLifecycle(team.subscriptionId)).endRequestedAt).not.toBeNull()
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
 
     await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
 
-    expect(await isSponsored(team.subscriptionId)).toBe(false)
-    expect((await readLifecycle(team.subscriptionId)).continuedAt).not.toBeNull()
+    // No continuation is recorded; the end's cancel is still queued and ends the subscription.
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
+    expect(await pendingEnd(team.subscriptionId)).not.toBeNull()
+    await runEnd(team.subscriptionId)
+    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
   })
 
   it('stops further lifecycle changes once the row continued', async () => {
@@ -1587,12 +1616,26 @@ describe('the paid phase starting', () => {
 describe('ending a sponsorship now', () => {
   it('cancels the Stripe subscription and is safe to repeat', async () => {
     const team = await activeSponsoredTeam()
-    await endSponsorship({ organizationId: team.organizationId, actor: admin })
-    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
+    const ended = await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    expect(ended.status).toBe('ending')
     expect((await readLifecycle(team.subscriptionId)).endRequestedAt).not.toBeNull()
+    await runEnd(team.subscriptionId)
+    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
 
     await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    await runEnd(team.subscriptionId)
     expect(stripeFake.subscriptions.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries the Stripe cancel until it lands', async () => {
+    const team = await activeSponsoredTeam()
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    stripeFake.subscriptions.cancel.mockRejectedValueOnce(new Error('Stripe timed out'))
+    await expect(runEnd(team.subscriptionId)).rejects.toThrow('Stripe timed out')
+    expect(stripeSubscription(team.stripeSubscriptionId).status).not.toBe('canceled')
+
+    await runEnd(team.subscriptionId)
+    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
   })
 
   it('cancels through the schedule when the organization was continuing', async () => {
@@ -1600,6 +1643,7 @@ describe('ending a sponsorship now', () => {
     await continueOnCard(team.ownerId, team.organizationId)
     await runSync(team.subscriptionId)
     await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    await runEnd(team.subscriptionId)
 
     expect(stripeSchedule(team.stripeSubscriptionId)?.status).toBe('canceled')
     expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')

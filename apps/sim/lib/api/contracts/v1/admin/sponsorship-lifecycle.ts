@@ -47,7 +47,13 @@ export const adminEndSponsorshipContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: adminV1SingleResponseSchema(
-      z.object({ organizationId: z.string(), subscriptionId: z.string() })
+      z.object({
+        organizationId: z.string(),
+        subscriptionId: z.string(),
+        /** The end is committed; the Stripe cancel runs from the outbox until it lands. */
+        status: z.literal('ending'),
+        operationId: z.string(),
+      })
     ),
   },
 })

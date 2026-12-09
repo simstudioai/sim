@@ -24,7 +24,10 @@ import {
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { getPlanByName } from '@/lib/billing/plans'
-import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
+import {
+  SPONSORSHIP_END_EVENT_TYPE,
+  SPONSORSHIP_SYNC_EVENT_TYPE,
+} from '@/lib/billing/sponsorships/constants'
 import {
   type LiveSponsorship,
   type SubscriptionSponsorship,
@@ -306,15 +309,21 @@ export async function extendSponsorship(input: {
 }
 
 /**
- * Ends a sponsorship now. Stripe cancels the subscription (and any continuation schedule) at
- * once, and its `subscription.deleted` webhook moves the workspaces to the owner as it does for
- * any ended organization plan. Safe to repeat: a retry after a failed Stripe call cancels again.
+ * Ends a sponsorship now: records the end request and, in the same transaction, the outbox event
+ * that cancels the Stripe subscription (and any continuation schedule), which retries until
+ * Stripe has it. Stripe's `subscription.deleted` webhook then moves the workspaces to the owner as
+ * it does for any ended organization plan. Safe to repeat: the cancel event is coalesced.
  */
 export async function endSponsorship(input: {
   organizationId: string
   actor: SponsorshipAdminActor
-}): Promise<{ organizationId: string; subscriptionId: string }> {
-  const row = await db.transaction(async (tx) => {
+}): Promise<{
+  organizationId: string
+  subscriptionId: string
+  status: 'ending'
+  operationId: string
+}> {
+  const { row, operationId } = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, input.organizationId)
     const locked = await selectLiveSponsorship(tx, input.organizationId, { forUpdate: true })
     if (!locked) {
@@ -330,30 +339,70 @@ export async function endSponsorship(input: {
         .set({ endRequestedAt: now, updatedAt: now })
         .where(eq(subscriptionSponsorship.subscriptionId, locked.subscription.id))
     }
-    return locked.subscription
+    const scheduled = await scheduleSponsorshipEnd(tx, locked.subscription.id)
+    return { row: locked.subscription, operationId: scheduled }
   })
-  const stripeSubscriptionId = row.stripeSubscriptionId
-  if (!stripeSubscriptionId) throw new Error('Sponsored subscription lost its Stripe id')
+  recordLifecycleAudit(
+    input.actor,
+    AuditAction.SPONSORSHIP_ENDED,
+    row,
+    `Admin ended the sponsorship of organization ${row.referenceId}`,
+    { stripeSubscriptionId: row.stripeSubscriptionId, operationId }
+  )
+  return {
+    organizationId: row.referenceId,
+    subscriptionId: row.id,
+    status: 'ending',
+    operationId,
+  }
+}
+
+/**
+ * Schedules the outbox event that cancels an ended sponsorship's Stripe subscription, coalesced
+ * with one still pending, so repeating an end or re-ensuring it enqueues one cancel.
+ */
+async function scheduleSponsorshipEnd(tx: DbTransaction, subscriptionId: string): Promise<string> {
+  return enqueueOrReschedulePendingOutboxEvent(
+    tx,
+    SPONSORSHIP_END_EVENT_TYPE,
+    { subscriptionId },
+    { coalesceOn: { payloadKey: 'subscriptionId', payloadValue: subscriptionId } }
+  )
+}
+
+const endPayloadSchema = z.object({ subscriptionId: z.string().min(1) })
+
+/**
+ * Cancels the Stripe subscription of a sponsorship an admin ended, under the sponsorship lease,
+ * the only writer of that cancel. Retries through the outbox until Stripe has it; defers while
+ * another write of the sponsorship's terms holds the lease. A subscription already ended is done.
+ */
+export const cancelEndedSponsorshipInStripe: OutboxHandler<unknown> = async (
+  rawPayload,
+  context
+) => {
+  const payload = endPayloadSchema.safeParse(rawPayload)
+  if (!payload.success) throw new Error('Invalid sponsorship end payload')
+  const { subscriptionId } = payload.data
+  const read = await readSyncState(subscriptionId)
+  const stripeSubscriptionId = read?.row.stripeSubscriptionId
+  if (!read?.sponsorship.endRequestedAt || !stripeSubscriptionId) {
+    logger.info('Sponsorship end has nothing to cancel', { subscriptionId })
+    return
+  }
   try {
     await withSponsorshipStripeLease(stripeSubscriptionId, () =>
       cancelSponsoredStripeSubscription(requireStripeClient(), stripeSubscriptionId)
     )
   } catch (error) {
     if (!(error instanceof SponsorshipStripeBusyError)) throw error
-    // The end is recorded; ending again once the other write finishes cancels in Stripe.
-    throw new SponsorshipLifecycleError(
-      'conflict',
-      'The sponsorship is being updated in Stripe; end it again in a moment'
-    )
+    return deferOutboxHandler(error.message, SYNC_BUSY_BACKOFF_MS)
   }
-  recordLifecycleAudit(
-    input.actor,
-    AuditAction.SPONSORSHIP_ENDED,
-    row,
-    `Admin ended the sponsorship of organization ${row.referenceId}`,
-    { stripeSubscriptionId }
-  )
-  return { organizationId: row.referenceId, subscriptionId: row.id }
+  logger.info('Cancelled an ended sponsorship in Stripe', {
+    subscriptionId,
+    stripeSubscriptionId,
+    eventId: context.eventId,
+  })
 }
 
 export interface EnterpriseConversionTerms {
@@ -645,6 +694,45 @@ async function readSyncState(subscriptionId: string) {
 
 export const sponsorshipLifecycleOutboxHandlers = {
   [SPONSORSHIP_SYNC_EVENT_TYPE]: syncSponsorshipInStripe,
+  [SPONSORSHIP_END_EVENT_TYPE]: cancelEndedSponsorshipInStripe,
+}
+
+/**
+ * An admin ended the sponsorship, so a paid phase Stripe started anyway is not a continuation: the
+ * end's cancel event is ensured (it may have dead-lettered or not run yet) and the sponsorship
+ * stays ended. A paid phase that already invoiced is logged for a manual refund review; nothing is
+ * refunded automatically.
+ */
+async function honorEndRequest(
+  row: { id: string; referenceId: string },
+  stripeSubscriptionId: string
+): Promise<void> {
+  const operationId = await db.transaction(async (tx) => {
+    await acquireOrganizationMutationLock(tx, row.referenceId)
+    return scheduleSponsorshipEnd(tx, row.id)
+  })
+  const live = await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId, {
+    expand: ['discounts', 'latest_invoice'],
+  })
+  const invoice = live.latest_invoice
+  const invoicedPaidPhase =
+    !carriesSponsorshipCoupon(live) &&
+    invoice !== null &&
+    typeof invoice === 'object' &&
+    invoice.total > 0
+  if (invoicedPaidPhase) {
+    logger.error('Paid phase invoiced after the sponsorship was ended; review for a refund', {
+      subscriptionId: row.id,
+      organizationId: row.referenceId,
+      stripeSubscriptionId,
+      invoiceId: invoice.id,
+    })
+  }
+  logger.info('Kept an ended sponsorship from continuing on paid', {
+    subscriptionId: row.id,
+    stripeSubscriptionId,
+    endOperationId: operationId,
+  })
 }
 
 /**
@@ -670,10 +758,12 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     .innerJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
     .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
-  // An admin's end request does not stop this: if its Stripe cancel never landed, the paid phase
-  // runs anyway, and Stripe's live state below decides.
   const sponsorship = row?.sponsorship
   if (!row || !sponsorship?.continuation || sponsorship.continuedAt) return
+  if (sponsorship.endRequestedAt) {
+    await honorEndRequest(row, stripeSubscriptionId)
+    return
+  }
 
   const stripe = requireStripeClient()
   const continued = await withSponsorshipStripeLease(stripeSubscriptionId, async (lease) => {

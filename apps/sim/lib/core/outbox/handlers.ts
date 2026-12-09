@@ -17,6 +17,7 @@ import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscr
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
 import {
   SPONSORED_TEAM_ISSUE_EVENT_TYPE,
+  SPONSORSHIP_END_EVENT_TYPE,
   SPONSORSHIP_SYNC_EVENT_TYPE,
 } from '@/lib/billing/sponsorships/constants'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
@@ -169,7 +170,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
-    events: [SPONSORSHIP_SYNC_EVENT_TYPE],
+    events: [SPONSORSHIP_SYNC_EVENT_TYPE, SPONSORSHIP_END_EVENT_TYPE],
     load: async () => {
       const { sponsorshipLifecycleOutboxHandlers } = await import(
         '@/lib/billing/sponsorships/lifecycle'
