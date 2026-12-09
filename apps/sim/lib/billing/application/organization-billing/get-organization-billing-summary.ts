@@ -23,6 +23,7 @@ import {
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
   isHardCappedSubscription,
+  isSponsoredSubscription,
   isSponsoredTeam,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
@@ -51,6 +52,8 @@ export interface OrganizationBillingSummaryResult {
   blockedByOrgOwner: boolean
   upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
+  /** Whether the organization's current or latest subscription is a sponsorship. */
+  sponsored: boolean
   /** The contract terms when the organization's Enterprise contract is self-serve, else null. */
   enterpriseSelfServe:
     | (EnterpriseSelfServeTerms & {
@@ -221,6 +224,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ...billingStatus,
       upgradeWorkspaceId,
       userRole,
+      sponsored: [entitledSubscription, latestSubscription].some(isSponsoredSubscription),
       enterpriseSelfServe,
     }
   },

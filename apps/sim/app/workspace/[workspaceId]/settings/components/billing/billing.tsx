@@ -170,7 +170,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   })
 
   const { data: sponsorshipData } = useOrganizationSponsorship(billingOrganizationId ?? '', {
-    enabled: isOrganizationScope,
+    enabled: isOrganizationScope && organizationBillingData?.data.sponsored === true,
   })
   const sponsorship = isOrganizationScope ? (sponsorshipData ?? null) : null
 

@@ -725,6 +725,8 @@ export const organizationBillingSummarySchema = z.object({
   blockedByOrgOwner: z.boolean(),
   upgradeWorkspaceId: workspaceIdSchema.nullable(),
   userRole: z.enum(['admin', 'owner']),
+  /** Whether the organization holds a sponsorship, so the page reads its terms. */
+  sponsored: z.boolean(),
   enterpriseSelfServe: z
     .object({
       contractSeats: z.number().int().min(0),
