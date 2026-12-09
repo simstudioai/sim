@@ -19,6 +19,7 @@ import { UNIFIED_START_OUTPUTS } from '@/lib/workflows/blocks/start-outputs'
 import { probeThunk, readsOnly } from '@/lib/workflows/code/catalog/probe'
 import { operationOptions } from '@/lib/workflows/code/catalog/sdk-names'
 import { deriveValueShape } from '@/lib/workflows/code/catalog/value-kind'
+import { isSubBlockHidden } from '@/lib/workflows/subblocks/visibility'
 import { TRIGGER_TYPES } from '@/lib/workflows/triggers/types'
 import { accessIdEffect, blockEffect } from '@/blocks/access-effect'
 import { isCoreAgentToolBlock } from '@/blocks/agent-tools'
@@ -331,7 +332,9 @@ function projectSubBlock(subBlock: SubBlockConfig, ctx: SubBlockContext): Catalo
       projected.condition = copyClause(subBlock.condition)
     }
   }
-  if (subBlock.required !== undefined) {
+  // A field this deployment hides (a hosted-key tool's API key on hosted Sim) never serializes,
+  // so the runtime never requires it (`shouldSerializeSubBlock`).
+  if (subBlock.required !== undefined && !isSubBlockHidden(subBlock)) {
     projected.required = projectRequired(subBlock.required)
   }
   if (subBlock.dependsOn) {

@@ -814,6 +814,17 @@ export function credentialProviderMatchesService(
   )
 }
 
+/** Whether any of these stored credentials' provider ids authenticates the service. */
+export function isServiceConnected(
+  connectedProviderIds: Iterable<string>,
+  service: ServiceProviderIdentity
+): boolean {
+  for (const providerId of connectedProviderIds) {
+    if (credentialProviderMatchesService(providerId, service)) return true
+  }
+  return false
+}
+
 /**
  * Every OAuth provider id whose credentials authenticate the service that
  * `providerId` names — the id itself plus any `additionalProviderIds`.

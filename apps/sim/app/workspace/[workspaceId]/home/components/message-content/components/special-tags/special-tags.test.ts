@@ -90,6 +90,18 @@ describe('parseCredentialTagBody', () => {
     ).toBe(false)
   })
 
+  it('shows a service-account setup card only for a provider it can render', () => {
+    expect(
+      credentialTagHasVisibleCard(
+        [{ type: 'service_account', provider: 'monaco-service-account' }],
+        true
+      )
+    ).toBe(true)
+    expect(
+      credentialTagHasVisibleCard([{ type: 'service_account', provider: 'spotify' }], true)
+    ).toBe(false)
+  })
+
   it.each(['secret_input', 'service_account', 'sim_key'] as const)(
     'hides %s setup in Assistant even for a workspace editor',
     (type) => {

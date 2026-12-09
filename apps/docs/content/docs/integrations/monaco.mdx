@@ -18,9 +18,10 @@ With the Monaco block, you can:
 - **Track work**: create and update tasks, including email tasks with a draft, and create or list tags for contacts, accounts, and opportunities
 - **Read activity**: list meetings and read their AI summaries, next actions, and transcripts, and read a contact's or account's email and LinkedIn messages and full conversation threads
 - **Run outreach**: build audiences from contact IDs or filters, enroll contacts or attach audiences to campaigns, and pause, resume, enqueue, stop, or exclude sequences
+- **React to changes**: start a workflow when a deal moves stage or is won, a meeting is booked or its transcript is ready, a contact replies to a sequence, or a record, task, or tag changes
 - **Discover your workspace**: list pipelines and users, and read the filterable and sortable field schemas for each record type
 
-Create an API key in Monaco under **Settings > API Keys** (it starts with `mks_` and is shown once), then add it as a Monaco credential from the block's **Monaco Account** field. Enrolling contacts, attaching audiences to campaigns, and resuming or enqueuing sequences send real email and LinkedIn messages.
+Create an API key in Monaco under **Settings > API Keys** (it starts with `mks_` and is shown once), then add it as a Monaco credential from the block's **Monaco Account** field. Actions and triggers share the saved credential, and Sim creates and removes the Monaco webhook for a trigger when you deploy and undeploy. Enrolling contacts, attaching audiences to campaigns, and resuming or enqueuing sequences send real email and LinkedIn messages.
 
 In Sim, the Monaco block lets your agents prepare account briefs before meetings, keep the pipeline clean, turn meeting outcomes into follow-up tasks, and launch outbound to a new segment.
 {/* MANUAL-CONTENT-END */}
@@ -41,7 +42,7 @@ List Monaco contacts with optional filters, sorting, and pagination.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -150,15 +151,15 @@ Create a Monaco contact from an email or LinkedIn URL. Monaco enriches the conta
 | `linkedinUrl` | string | No | LinkedIn profile URL \(a linkedin.com/in/... URL\). Either email or LinkedIn URL is required; with only a LinkedIn URL, also pass an account ID or domain. |
 | `firstName` | string | No | First name of the contact \(max 256 characters\) |
 | `lastName` | string | No | Last name of the contact \(max 256 characters\) |
-| `title` | string | No | Job title of the contact |
+| `title` | string | No | Job title of the contact \(max 1024 characters\) |
 | `phoneNumber` | string | No | Phone number of the contact |
-| `location` | string | No | Location of the contact \(max 256 characters\) |
+| `location` | string | No | Location of the contact \(max 512 characters\) |
 | `accountId` | string | No | ID of the account to associate the contact with. Takes priority over domain, then the domain parsed from email, when resolving the account. |
 | `domain` | string | No | Domain of the contact's company, used to resolve its account |
 | `doNotContact` | boolean | No | Whether the contact has opted out of outreach |
 | `notes` | string | No | Notes about the contact \(max 1,125,000 characters\) |
 | `tags` | array | No | Tag IDs for the contact, as an array or comma-separated list. When the request matches an existing contact, replaces its existing tags. |
-| `isInbound` | boolean | No | Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false. |
+| `isInbound` | boolean | No | Deprecated by Monaco. Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false. |
 | `customFields` | json | No | Custom field values as a JSON object keyed by `custom_field_&lt;id&gt;` \(e.g. \{"custom_field_1a2b...": "economic_buyer"\}\). Use Get Field Schemas to find the keys. |
 
 #### Output
@@ -211,14 +212,14 @@ Update fields on an existing Monaco contact by ID. Only the fields sent change.
 | `firstName` | string | No | First name of the contact \(max 256 characters\) |
 | `lastName` | string | No | Last name of the contact \(max 256 characters\) |
 | `email` | string | No | Email address of the contact \(max 255 characters\) |
-| `title` | string | No | Job title of the contact |
+| `title` | string | No | Job title of the contact \(max 1024 characters\) |
 | `phoneNumber` | string | No | Phone number of the contact |
 | `linkedinUrl` | string | No | LinkedIn profile URL \(a linkedin.com/in/... URL\) |
-| `location` | string | No | Location of the contact \(max 256 characters\) |
+| `location` | string | No | Location of the contact \(max 512 characters\) |
 | `notes` | string | No | Notes about the contact \(max 1,125,000 characters\) |
 | `doNotContact` | boolean | No | Whether the contact has opted out of outreach |
 | `tags` | array | No | Tag IDs for the contact, as an array or comma-separated list. Replaces the contact's existing tags; send \[\] to remove them all. |
-| `country` | string | No | Country of the contact, as a country name or code \(max 128 characters\) |
+| `country` | string | No | Country of the contact, as a country name or code \(max 256 characters\) |
 | `jobStartDate` | string | No | Start date of the contact's current job \(YYYY-MM-DD\) |
 | `clearFields` | array | No | Fields to clear on the contact, as an array or comma-separated list. Allowed: first_name, last_name, email, title, phone_number, linkedin_url, notes. |
 | `customFields` | json | No | Custom field values to set, as a JSON object keyed by `custom_field_&lt;id&gt;` \(e.g. \{"custom_field_&lt;id&gt;": "value"\}\). Custom fields are always updatable; use Get Field Schemas to find the keys. |
@@ -272,15 +273,15 @@ Create a Monaco contact or update the one matching its email (case-insensitive),
 | `linkedinUrl` | string | No | LinkedIn profile URL \(a linkedin.com/in/... URL\). Either email or LinkedIn URL is required; with only a LinkedIn URL, also pass an account ID or domain. |
 | `firstName` | string | No | First name of the contact \(max 256 characters\) |
 | `lastName` | string | No | Last name of the contact \(max 256 characters\) |
-| `title` | string | No | Job title of the contact |
+| `title` | string | No | Job title of the contact \(max 1024 characters\) |
 | `phoneNumber` | string | No | Phone number of the contact |
-| `location` | string | No | Location of the contact \(max 256 characters\) |
+| `location` | string | No | Location of the contact \(max 512 characters\) |
 | `accountId` | string | No | ID of the account to associate the contact with. Takes priority over domain, then the domain parsed from email, when resolving the account. |
 | `domain` | string | No | Domain of the contact's company, used to resolve its account |
 | `doNotContact` | boolean | No | Whether the contact has opted out of outreach |
 | `notes` | string | No | Notes about the contact \(max 1,125,000 characters\) |
 | `tags` | array | No | Tag IDs for the contact, as an array or comma-separated list. When the request matches an existing contact, replaces its existing tags. |
-| `isInbound` | boolean | No | Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false. |
+| `isInbound` | boolean | No | Deprecated by Monaco. Whether the contact is an inbound lead. When true and the request creates a new contact, Monaco records it as a captured inbound lead. Ignored when the request matches an existing contact. Defaults to false. |
 | `customFields` | json | No | Custom field values as a JSON object keyed by `custom_field_&lt;id&gt;` \(e.g. \{"custom_field_1a2b...": "economic_buyer"\}\). Use Get Field Schemas to find the keys. |
 | `id` | string | No | ID of an existing contact to update by ID instead of matching by email or LinkedIn URL; it is never created, and an unknown ID fails. Cannot be combined with account ID, domain, location, or inbound. |
 | `clearFields` | array | No | Fields to clear on the contact, as an array or comma-separated list. Only applies with a contact ID. Allowed: first_name, last_name, email, title, phone_number, linkedin_url, notes. |
@@ -352,7 +353,7 @@ List Monaco accounts with optional filters, sorting, and pagination.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -487,22 +488,22 @@ Create a Monaco account or update the one whose domain exactly matches the domai
 | --------- | ---- | -------- | ----------- |
 | `domainLookup` | string | No | Domain used to find the account, or to create it if none matches \(a company record for the domain must exist in Monaco\). Omit it to create an account from the name alone, where the workspace allows accounts without a company; every such call creates a new account. Not allowed with an account ID. |
 | `id` | string | No | ID of an existing account to update by ID instead of matching by domain lookup; it is never created, and an unknown ID fails. Requires a user-scoped API key. |
-| `name` | string | No | Display name for the account \(max 256 characters\) |
-| `status` | string | No | Account status \(max 64 characters\). Suggested values: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED; any string is accepted. |
+| `name` | string | No | Display name for the account \(max 1024 characters\) |
+| `status` | string | No | Account status. One of: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED. |
 | `notes` | string | No | Notes about the account \(max 1,125,000 characters\) |
 | `owner` | string | No | User ID to assign as account owner |
 | `parentAccount` | string | No | Account ID to set as this account's parent. The parent must be a top-level account in the same workspace. |
 | `companyId` | string | No | ID of the company to link to the account |
 | `replaceEditedFields` | boolean | No | Also replace fields a user has edited, including edited domains, when linking a company. Defaults to false. |
 | `linkedinUrl` | string | No | LinkedIn company page URL for matching or creating the account |
-| `description` | string | No | Company description \(max 8192 characters\) |
+| `description` | string | No | Company description \(max 32,768 characters\) |
 | `employeeCount` | number | No | Number of employees \(0 or more\) |
 | `foundedYear` | number | No | Year the company was founded |
 | `estimatedAnnualRevenueUsd` | number | No | Estimated annual revenue in USD \(0 or more\) |
 | `totalFundingUsd` | number | No | Total funding raised in USD \(0 or more\) |
 | `lastFundingRound` | string | No | Type of the most recent funding round. One of: pre_seed, seed, angel, series_a, series_b, series_c, series_d, series_e, series_f, series_g, series_h, series_i, series_j, series_unknown, private_equity, debt_financing, convertible_note, grant, non_equity_assistance, corporate_round, equity_crowdfunding, product_crowdfunding, initial_coin_offering, secondary_market, post_ipo_equity, post_ipo_debt, post_ipo_secondary, undisclosed. |
 | `lastFundingDate` | string | No | Date of the most recent funding round \(YYYY-MM-DD\) |
-| `industries` | array | No | Industries from Monaco's standard list \(each max 128 characters\), as an array or comma-separated list. Replaces the current list. |
+| `industries` | array | No | Industries from Monaco's standard list \(at most 32, each max 128 characters\), as an array or comma-separated list. Replaces the current list. |
 | `businessModel` | string | No | Business model. One of: B2B, B2C. |
 | `companyStatus` | string | No | Operating status of the company. One of: active, acquired, out_of_business, ipo, unknown. |
 | `location` | string | No | Headquarters as "city, state, country" |
@@ -577,22 +578,22 @@ Update fields on an existing Monaco account by ID. Only the fields sent change. 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `accountId` | string | Yes | ID of the account to update |
-| `name` | string | No | Display name for the account \(max 256 characters\) |
-| `status` | string | No | Account status \(max 64 characters\). Suggested values: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED; any string is accepted. |
+| `name` | string | No | Display name for the account \(max 1024 characters\) |
+| `status` | string | No | Account status. One of: NEW, PROSPECTING, OPPORTUNITY, CUSTOMER, DISQUALIFIED, NURTURE, INBOUND, CHURNED. |
 | `notes` | string | No | Notes about the account \(max 1,125,000 characters\) |
 | `owner` | string | No | User ID to assign as account owner |
 | `parentAccount` | string | No | Account ID to set as this account's parent. The parent must be a top-level account in the same workspace. |
 | `companyId` | string | No | ID of the company to link to the account |
 | `replaceEditedFields` | boolean | No | Also replace fields a user has edited, including edited domains, when linking a company. Defaults to false. |
 | `linkedinUrl` | string | No | LinkedIn company page URL |
-| `description` | string | No | Company description \(max 8192 characters\) |
+| `description` | string | No | Company description \(max 32,768 characters\) |
 | `employeeCount` | number | No | Number of employees \(0 or more\) |
 | `foundedYear` | number | No | Year the company was founded |
 | `estimatedAnnualRevenueUsd` | number | No | Estimated annual revenue in USD \(0 or more\) |
 | `totalFundingUsd` | number | No | Total funding raised in USD \(0 or more\) |
 | `lastFundingRound` | string | No | Type of the most recent funding round. One of: pre_seed, seed, angel, series_a, series_b, series_c, series_d, series_e, series_f, series_g, series_h, series_i, series_j, series_unknown, private_equity, debt_financing, convertible_note, grant, non_equity_assistance, corporate_round, equity_crowdfunding, product_crowdfunding, initial_coin_offering, secondary_market, post_ipo_equity, post_ipo_debt, post_ipo_secondary, undisclosed. |
 | `lastFundingDate` | string | No | Date of the most recent funding round \(YYYY-MM-DD\) |
-| `industries` | array | No | Industries from Monaco's standard list \(each max 128 characters\), as an array or comma-separated list. Replaces the current list. |
+| `industries` | array | No | Industries from Monaco's standard list \(at most 32, each max 128 characters\), as an array or comma-separated list. Replaces the current list. |
 | `businessModel` | string | No | Business model. One of: B2B, B2C. |
 | `companyStatus` | string | No | Operating status of the company. One of: active, acquired, out_of_business, ipo, unknown. |
 | `location` | string | No | Headquarters as "city, state, country" |
@@ -687,7 +688,7 @@ List Monaco opportunities with optional filters, sorting, pagination, and a pipe
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -1032,7 +1033,7 @@ List Monaco tasks with optional filters, sorting, and pagination. Email drafts a
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -1131,7 +1132,7 @@ Create a Monaco task, optionally linked to an account and/or opportunity. Withou
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `title` | string | Yes | Title of the task \(max 256 characters\) |
-| `description` | string | No | Detailed description of the task \(max 65,536 characters\) |
+| `description` | string | No | Detailed description of the task \(max 524,288 characters\) |
 | `accountId` | string | No | ID \(UUID\) of the account to associate the task with |
 | `opportunityId` | string | No | ID \(UUID\) of the opportunity to associate the task with |
 | `taskType` | string | No | Type of task. One of GENERAL_ACTION_ITEM, EMAIL. Defaults to GENERAL_ACTION_ITEM. |
@@ -1184,7 +1185,7 @@ Update a Monaco task. Only the fields you set are changed; setting status to DON
 | --------- | ---- | -------- | ----------- |
 | `taskId` | string | Yes | ID \(UUID\) of the task to update |
 | `title` | string | No | Title of the task \(max 256 characters\) |
-| `description` | string | No | Detailed description of the task \(max 65,536 characters\) |
+| `description` | string | No | Detailed description of the task \(max 524,288 characters\) |
 | `status` | string | No | Status of the task. One of TODO, DONE, CANCELLED. Moving to DONE or CANCELLED sets completed_at; moving out of those states clears it. |
 | `accountId` | string | No | ID \(UUID\) of the account to associate the task with. Only supported for manually created tasks. |
 | `assigneeId` | string | No | User ID \(UUID\) to assign the task to. Use List Users to find IDs. |
@@ -1234,7 +1235,7 @@ List Monaco meetings with optional filters, sorting, and pagination. Use Get Mee
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending. Defaults to "-start_time". created_at is not a sortable meeting field. |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -1339,8 +1340,8 @@ List the email and LinkedIn conversation history for a contact or account as one
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `contactId` | string | No | ID \(UUID\) of a contact to scope the feed to that contact's message history |
-| `accountId` | string | No | ID \(UUID\) of an account to scope the feed to that account's message history |
+| `contactId` | string | No | ID \(UUID\) of the contact whose message history to list. Provide either contactId or accountId, not both. |
+| `accountId` | string | No | ID \(UUID\) of the account whose message history to list. Provide either contactId or accountId, not both. |
 | `channels` | array | No | Channels to include, as an array or comma-separated list. Each is one of email, linkedin. Omit to include all channels. |
 | `cursor` | string | No | Opaque nextCursor from a previous response; omit for the first page |
 | `pageSize` | number | No | Results per page, from 1 to 100. Defaults to 25. |
@@ -1438,7 +1439,7 @@ Create a Monaco tag for contacts, accounts, or opportunities.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `object` | string | Yes | Object type the tag applies to. One of contacts, accounts, opportunities. |
-| `name` | string | Yes | Display name of the tag \(max 100 characters\). Letters, numbers, and spaces only; must be unique per object type within the organization. |
+| `name` | string | Yes | Display name of the tag \(max 100 characters\). Letters, numbers, spaces, and underscores only; must be unique per object type within the organization. |
 | `color` | string | No | Display color of the tag. One of green, blue, red, yellow, purple, berry, peach, gray. |
 
 #### Output
@@ -1548,7 +1549,7 @@ List Monaco outreach sequences with optional filters, sorting, and pagination.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -1635,6 +1636,11 @@ Get one Monaco sequence by ID, including its ordered list of tasks.
 |     ↳ `outcome` | string | Observed outcome of the task, such as positive_reply, negative_reply, email_bounced, accepted, meeting_scheduled, or do_not_contact |
 |     ↳ `hold_reason` | string | Why this open task can't be sent right now: not_connected, inmail_not_in_plan, rate_limited, or out_of_inmail_credits. Null when nothing is holding it, including normal waits like a step delay or a pending connection request |
 |     ↳ `hold_until` | string | When the engine will try the task again, if the hold clears on its own |
+|     ↳ `attachments` | array | Files the task sends with its message, in order |
+|       ↳ `id` | string | ID of the file |
+|       ↳ `filename` | string | Name the recipient sees; null when the file was deleted or is not readable |
+|       ↳ `size` | number | File size in bytes; null when the file was deleted or is not readable |
+|       ↳ `mime_type` | string | MIME type; null when the file was deleted or is not readable |
 
 </ReferenceDetails>
 
@@ -1689,6 +1695,11 @@ Apply a state transition (enqueue, pause, resume, stop, or exclude) to a Monaco 
 |     ↳ `outcome` | string | Observed outcome of the task, such as positive_reply, negative_reply, email_bounced, accepted, meeting_scheduled, or do_not_contact |
 |     ↳ `hold_reason` | string | Why this open task can't be sent right now: not_connected, inmail_not_in_plan, rate_limited, or out_of_inmail_credits. Null when nothing is holding it, including normal waits like a step delay or a pending connection request |
 |     ↳ `hold_until` | string | When the engine will try the task again, if the hold clears on its own |
+|     ↳ `attachments` | array | Files the task sends with its message, in order |
+|       ↳ `id` | string | ID of the file |
+|       ↳ `filename` | string | Name the recipient sees; null when the file was deleted or is not readable |
+|       ↳ `size` | number | File size in bytes; null when the file was deleted or is not readable |
+|       ↳ `mime_type` | string | MIME type; null when the file was deleted or is not readable |
 
 </ReferenceDetails>
 
@@ -1897,7 +1908,7 @@ List Monaco campaigns with optional filters, sorting, and pagination.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, is_empty, is_not_empty, is_before, and is_after. Use Get Field Schemas to find filterable fields. |
+| `filters` | json | No | Filters as an array of \{"field", "condition", "value"\} rules \(ANDed\), or an \{"operator": "and"\|"or", "filters": \[...\]\} expression for nested logic. Conditions include is, is_not, equals, contains, not_contains, greater_than, less_than, is_empty, and is_not_empty; compare dates with greater_than \(after\) and less_than \(before\). Use Get Field Schemas to find filterable fields and the conditions each allows. |
 | `sort` | string | No | Field to sort by; prefix with "-" for descending \(e.g. "-created_at"\). Defaults to "-created_at". |
 | `page` | number | No | Page number, starting at 1. Defaults to 1. |
 | `pageSize` | number | No | Results per page, from 1 to 500. Defaults to 50. |
@@ -2098,4 +2109,507 @@ Attach audiences to a Monaco campaign, keeping its existing ones, and return the
 
 </ReferenceDetails>
 
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+### Monaco Account Created
+
+Trigger workflow when an account is created in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Account Field Changed
+
+Trigger workflow when a chosen field changes on an account in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Contact Created
+
+Trigger workflow when a user or the API creates a contact in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Contact Field Changed
+
+Trigger workflow when a chosen field changes on a contact in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Deal Created
+
+Trigger workflow when a deal (opportunity) is created in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Deal Field Changed
+
+Trigger workflow when a chosen field changes on a deal (opportunity) in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Deal Stage Changed
+
+Trigger workflow when a deal (opportunity) moves to another stage in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerStage` | string | No | Only fire when a deal moves to this stage key from List Pipelines. Without a pipeline ID, it matches deals in the default pipeline. |
+| `triggerPipelineId` | string | No | Only fire for deals in this pipeline. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Deal Won
+
+Trigger workflow when a deal (opportunity) is won in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco LinkedIn Connection Made
+
+Trigger workflow when a LinkedIn connection is made in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Meeting Booked
+
+Trigger workflow when a meeting is booked with an external domain in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The booked meeting, with meeting_id, external_domain, account_icp_id \(null until an account holds the domain\), attendee_emails, and received_at. Fires once per external domain |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Meeting Transcript Ready
+
+Trigger workflow when a meeting transcript is ready in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Message Received
+
+Trigger workflow when an inbound email is received in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | object |  |
+|   ↳ `message` | object |  |
+|     ↳ `conversation_id` | string | Conversation ID; pass it to Get Conversation for the full thread |
+|     ↳ `channel` | string | Message channel |
+|     ↳ `direction` | string | Message direction |
+|     ↳ `subject` | string | Message subject |
+|     ↳ `preview` | string | Short preview, never the full body |
+|     ↳ `timestamp` | string | When the message was sent \(ISO 8601\) |
+|     ↳ `contact_id` | string | Contact ID |
+|     ↳ `account_id` | string | Account ID |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Message Sent
+
+Trigger workflow when an outbound email is sent in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | object |  |
+|   ↳ `message` | object |  |
+|     ↳ `conversation_id` | string | Conversation ID; pass it to Get Conversation for the full thread |
+|     ↳ `channel` | string | Message channel |
+|     ↳ `direction` | string | Message direction |
+|     ↳ `subject` | string | Message subject |
+|     ↳ `preview` | string | Short preview, never the full body |
+|     ↳ `timestamp` | string | When the message was sent \(ISO 8601\) |
+|     ↳ `contact_id` | string | Contact ID |
+|     ↳ `account_id` | string | Account ID |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Sequence Replied
+
+Trigger workflow when a contact replies to a sequence in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | object |  |
+|   ↳ `reply` | object |  |
+|     ↳ `sequence_id` | string | Sequence the contact replied to |
+|     ↳ `campaign_id` | string | Campaign ID |
+|     ↳ `contact_id` | string | Contact who replied; use List Messages to read the reply |
+|     ↳ `account_id` | string | Account ID |
+|     ↳ `user_id` | string | User who owns the sequence |
+|     ↳ `sentiment` | string | positive, neutral, or negative; null when Monaco did not classify the reply |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Tag Added
+
+Trigger workflow when a tag is added to a contact or account in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | object |  |
+|   ↳ `tag` | object |  |
+|     ↳ `id` | string | Tag ID |
+|     ↳ `name` | string | Tag name |
+|     ↳ `entity_type` | string | contact or account |
+|     ↳ `entity_id` | string | ID of the tagged contact or account |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Tag Removed
+
+Trigger workflow when a tag is removed from a contact or account in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | object |  |
+|   ↳ `tag` | object |  |
+|     ↳ `id` | string | Tag ID |
+|     ↳ `name` | string | Tag name |
+|     ↳ `entity_type` | string | contact or account |
+|     ↳ `entity_id` | string | ID of the tagged contact or account |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Task Created
+
+Trigger workflow when a task is created in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
+
+### Monaco Task Updated
+
+Trigger workflow when a task is updated in Monaco
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventId` | string | Event ID, the same across retries |
+| `eventType` | string | Monaco event key, e.g. deal.stage_changed |
+| `version` | number | Version of the changed record. It increases with every change, so a lower version is an older event |
+| `occurredAt` | string | When the event occurred \(ISO 8601\) |
+| `data` | json | The record the event is about; update events also carry a changes diff |
+| `payload` | json | Complete Monaco webhook payload |
+
+</ReferenceDetails>
 

@@ -4591,7 +4591,6 @@
   "apps/sim/lib/oauth/oauth.ts#RefreshTokenSuccess",
   "apps/sim/lib/oauth/oauth.ts#getSlackApprovalGatedScopes",
   "apps/sim/lib/oauth/salesforce.ts#SALESFORCE_PRIMARY_PROVIDER_ID",
-  "apps/sim/lib/oauth/types.ts#OAuthAuthType",
   "apps/sim/lib/oauth/types.ts#OAuthClientConfigurationField",
   "apps/sim/lib/organization-secrets/validation.ts#MAX_MOUNTED_SECRET_NAMES",
   "apps/sim/lib/organization-secrets/validation.ts#MAX_SECRET_VALUE_BYTES",

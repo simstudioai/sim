@@ -43,7 +43,7 @@ export const monacoUpdateTaskTool: ToolConfig<MonacoUpdateTaskParams, MonacoTask
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Detailed description of the task (max 65,536 characters)',
+      description: 'Detailed description of the task (max 524,288 characters)',
     },
     status: {
       type: 'string',

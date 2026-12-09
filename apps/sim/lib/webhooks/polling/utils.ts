@@ -97,9 +97,9 @@ export function isUncountedPollFailure(error: unknown): boolean {
  * after earlier items completed, leaving its cursor for the next poll. Only for a stop that clears
  * within minutes: the completed items' duplicate checks then still hold when the next poll fetches
  * them again. A refusal that holds until a person acts can outlast those checks, so after a
- * completed item the poller keeps only what it can prove complete: IMAP saves its UIDs up to
- * the refused email, and Gmail and Outlook, whose cursors cannot stop mid-batch, count it as an
- * item failure.
+ * completed item the poller keeps only what it can prove complete: IMAP saves its UIDs, and Gmail
+ * its history cursor, up to the refused email. Outlook and a Gmail search, whose cursors cannot
+ * stop mid-batch, count it as an item failure.
  */
 export function holdsCursorPastCompletedItems(error: unknown): boolean {
   return (
