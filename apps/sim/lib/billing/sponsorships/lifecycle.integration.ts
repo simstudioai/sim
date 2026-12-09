@@ -2131,16 +2131,17 @@ describe('the paid phase starting', () => {
     await runSync(team.subscriptionId)
     // An extension commits, but its sync never runs before Stripe starts the paid phase on the
     // original end date.
+    const extendedTo = inDays(60)
     await extendSponsorship({
       organizationId: team.organizationId,
-      endsAt: inDays(60),
+      endsAt: extendedTo,
       actor: admin,
     })
     await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
     // The paid phase is recorded where Stripe started it; the end date stays as the admin set it.
     const lifecycle = await readLifecycle(team.subscriptionId)
-    expect(toSeconds(lifecycle.continuedAt ?? new Date(0))).toBe(toSeconds(team.endsAt))
-    expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(inDays(60)))
+    expect(lifecycle.continuedAt && toSeconds(lifecycle.continuedAt)).toBe(toSeconds(team.endsAt))
+    expect(toSeconds(lifecycle.endsAt)).toBe(toSeconds(extendedTo))
 
     const paidPeriodStart = new Date(toSeconds(team.endsAt) * 1000)
     const nextPeriodStart = new Date(paidPeriodStart.getTime() + 30 * DAY_MS)
