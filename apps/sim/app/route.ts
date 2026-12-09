@@ -9,6 +9,7 @@ import {
   getWebsiteHomepage,
   negotiateContentCoding,
 } from '@/lib/website/homepage'
+import { throttledWarning } from '@/lib/website/warnings'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,19 +36,6 @@ const FALLBACK_POLICY =
 const FALLBACK_HTML =
   '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
 
-/** Each kind of website trouble is logged at most this often; visitors meanwhile get the same answer. */
-const FAILURE_LOG_INTERVAL_MS = 60_000
-
-function throttledWarning(message: string): (details: Record<string, string>) => void {
-  let lastLoggedAt = Number.NEGATIVE_INFINITY
-  return (details) => {
-    const now = Date.now()
-    if (now - lastLoggedAt < FAILURE_LOG_INTERVAL_MS) return
-    lastLoggedAt = now
-    logger.warn(message, details)
-  }
-}
-
 /**
  * Next.js never compresses a route handler's response and drops a `Content-Encoding` it sets, so
  * the homepage is sent in a coding cached with its copy, and the patched `sendResponse` keeps the
@@ -64,9 +52,9 @@ function encodedBody(
   }
 }
 
-const warnUnavailable = throttledWarning('Website homepage unavailable')
-const warnStale = throttledWarning('Serving a stale website homepage')
-const warnMarkdownUnavailable = throttledWarning('Website Markdown homepage unavailable')
+const warnUnavailable = throttledWarning(logger, 'Website homepage unavailable')
+const warnStale = throttledWarning(logger, 'Serving a stale website homepage')
+const warnMarkdownUnavailable = throttledWarning(logger, 'Website Markdown homepage unavailable')
 
 /**
  * The anonymous homepage on Sim Cloud: the public website's static root, fetched privately from

@@ -12,7 +12,7 @@ Applies to `apps/sim/**` on top of the root [AGENTS.md](/AGENTS.md), which holds
 - Anything that returns stored file, run-file, knowledge or table content to Chat: `sim-content-delivery.md`
 - Workflows and workspaces as code (workflow and workspace source, the workflow SDK, the Code tab): `sim-workflow-code.md`
 - Tests: `sim-testing.md` and the `test-audit` skill
-- Product language for docs, metadata and emails: `constitution.md`. The public website is `simstudioai/site`; the platform keeps `/` (it serves the website's homepage to anonymous Sim Cloud visitors, `app/route.ts`)
+- Product language for docs, metadata and emails: `constitution.md`. The public website is `simstudioai/site`; the platform keeps `/` (it serves the website's homepage to anonymous Sim Cloud visitors, `app/route.ts`), and on Sim Cloud a path no page matched gets the website's 404 page or redirect (`app/website-fallback/route.ts`)
 
 For a common task, start from its skill (`.agents/skills/<name>/SKILL.md`):
 

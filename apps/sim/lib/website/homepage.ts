@@ -186,7 +186,7 @@ type HomepageFetchResult =
  * Parses the configured origin. Only a bare `http(s)://host[:port]` is accepted, so the request
  * can never carry credentials, a path or a query from configuration.
  */
-function parseOrigin(configured: string): URL | null {
+export function parseOrigin(configured: string): URL | null {
   let origin: URL
   try {
     origin = new URL(configured)
@@ -199,7 +199,8 @@ function parseOrigin(configured: string): URL | null {
   return origin
 }
 
-function isTimeout(error: unknown): boolean {
+/** Whether a fetch failed on its deadline (`AbortSignal.timeout`) rather than on the network. */
+export function isTimeout(error: unknown): boolean {
   return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
 }
 
