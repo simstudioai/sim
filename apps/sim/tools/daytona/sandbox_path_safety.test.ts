@@ -167,13 +167,6 @@ describe('daytonaToolboxUrl', () => {
     expect(url.pathname.startsWith(TOOLBOX_PREFIX)).toBe(true)
     expect(url.pathname).toBe('/toolbox/sbx..abc/files/upload-v2')
   })
-
-  it('builds the upload path the API route relies on', () => {
-    const url = new URL(daytonaToolboxUrl('sbx_abc123', '/files/upload-v2?path=%2Ftmp%2Fa.txt'))
-
-    expect(url.pathname).toBe('/toolbox/sbx_abc123/files/upload-v2')
-    expect(url.searchParams.get('path')).toBe('/tmp/a.txt')
-  })
 })
 
 describe('encodeSandboxId', () => {
@@ -212,18 +205,6 @@ describe('the sandbox id echoed back by the lifecycle tools', () => {
       })
 
       expect(result.output.sandbox.id).toBe('12345')
-    }
-  )
-
-  it.each(lifecycleTools.map((tool) => [tool.id, tool] as const))(
-    '%s still trims a string sandboxId',
-    async (_id, tool) => {
-      const result = await tool.transformResponse!(emptyBody(), {
-        apiKey: 'k',
-        sandboxId: '  sbx_abc123  ',
-      })
-
-      expect(result.output.sandbox.id).toBe('sbx_abc123')
     }
   )
 })

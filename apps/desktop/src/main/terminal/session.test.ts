@@ -75,6 +75,83 @@ describe('stripTerminalQueries', () => {
 })
 
 describe('TerminalSession command lifecycle', () => {
+  it('returns the output of a command whose start, output and end arrive in one read', async () => {
+    const originalShell = process.env.SHELL
+    process.env.SHELL = '/bin/zsh'
+    const session = TerminalSession.create({
+      terminalId: 'terminal-1',
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      callbacks: { onData: () => {}, onState: () => {}, onCommand: () => {}, onExit: () => {} },
+    })
+
+    try {
+      const resultPromise = session.runCommand('printf done', 'tool-call-fast', 5_000)
+      // A fast command's echo, start marker, output, end marker and next prompt can share one read.
+      ptyStub.dataHandler?.(
+        'printf done\r\n\u001b]633;C;test-nonce\u0007done\u001b]633;P;Cwd=/tmp;test-nonce\u0007\u001b]633;D;0;test-nonce\u0007\u001b]633;A;test-nonce\u0007% '
+      )
+      expect(await resultPromise).toMatchObject({
+        status: 'completed',
+        exitCode: 0,
+        output: 'done',
+      })
+    } finally {
+      session.dispose()
+      if (originalShell === undefined) process.env.SHELL = undefined
+      else process.env.SHELL = originalShell
+    }
+  })
+
+  it('reports a full-screen program that exits within one read as completed, with its exit code', async () => {
+    const originalShell = process.env.SHELL
+    process.env.SHELL = '/bin/zsh'
+    const session = TerminalSession.create({
+      terminalId: 'terminal-1',
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      callbacks: { onData: () => {}, onState: () => {}, onCommand: () => {}, onExit: () => {} },
+    })
+
+    try {
+      const resultPromise = session.runCommand("vim -c 'cq'", 'tool-call-vim', 5_000)
+      ptyStub.dataHandler?.(
+        '\u001b]633;C;test-nonce\u0007\u001b[?1049h\u001b[?1049l\u001b]633;D;1;test-nonce\u0007\u001b]633;A;test-nonce\u0007'
+      )
+      expect(await resultPromise).toMatchObject({ status: 'completed', exitCode: 1 })
+    } finally {
+      session.dispose()
+      if (originalShell === undefined) process.env.SHELL = undefined
+      else process.env.SHELL = originalShell
+    }
+  })
+
+  it('shows a full-screen program as open when it starts in the same read the previous command ended', () => {
+    const originalShell = process.env.SHELL
+    process.env.SHELL = '/bin/zsh'
+    const session = TerminalSession.create({
+      terminalId: 'terminal-1',
+      cwd: '/tmp',
+      cols: 80,
+      rows: 24,
+      callbacks: { onData: () => {}, onState: () => {}, onCommand: () => {}, onExit: () => {} },
+    })
+
+    try {
+      // Typed-ahead `ls` then `vim`: the end of one and the start of the next can share a read.
+      ptyStub.dataHandler?.(
+        '\u001b]633;C;test-nonce\u0007a b\r\n\u001b]633;D;0;test-nonce\u0007\u001b]633;A;test-nonce\u0007% \u001b]633;C;test-nonce\u0007\u001b[?1049h'
+      )
+      expect(session.tabState(true).interactive).toBe(true)
+    } finally {
+      session.dispose()
+      if (originalShell === undefined) process.env.SHELL = undefined
+      else process.env.SHELL = originalShell
+    }
+  })
+
   it('keeps normal long-command activity until the foreground process exits', async () => {
     vi.useFakeTimers()
     const originalShell = process.env.SHELL

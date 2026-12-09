@@ -19,7 +19,6 @@ import {
 
 const CHROME = BROWSER_SOURCES.find(({ id }) => id === 'chrome') as BrowserSource
 const ARC = BROWSER_SOURCES.find(({ id }) => id === 'arc') as BrowserSource
-const _DIA = BROWSER_SOURCES.find(({ id }) => id === 'dia') as BrowserSource
 
 const PROFILES: BrowserProfile[] = [
   {
@@ -57,7 +56,13 @@ function cookie(name = 'session'): ImportableCookie {
 }
 
 function read(overrides: Partial<ReadCookiesResult> = {}): ReadCookiesResult {
-  return { cookies: [cookie()], skipped: emptySkipCounts(), rowsSeen: 1, ...overrides }
+  return {
+    cookies: [cookie()],
+    skipped: emptySkipCounts(),
+    rowsSeen: 1,
+    newestChange: 0n,
+    ...overrides,
+  }
 }
 
 function readPasswords(overrides: Partial<ReadPasswordsResult> = {}): ReadPasswordsResult {
@@ -116,6 +121,17 @@ describe('toDisplayProfiles', () => {
     expect(labels).toEqual(['Chrome · Default', 'Chrome · Profile 1'])
     expect(new Set(labels).size).toBe(2)
   })
+
+  it('keeps two profiles of one browser with the same name distinguishable', () => {
+    const display = toDisplayProfiles([
+      profile(CHROME, 'Default', 'Ada'),
+      profile(CHROME, 'Profile 3', 'Ada'),
+      profile(ARC, 'Default', 'Ada'),
+    ])
+
+    expect(new Set(display.map(({ label }) => label)).size).toBe(3)
+    expect(new Set(display.slice(0, 2).map(({ profileLabel }) => profileLabel)).size).toBe(2)
+  })
 })
 
 describe('listImportableProfiles', () => {
@@ -127,6 +143,7 @@ describe('listImportableProfiles', () => {
         browserId: 'chrome',
         browserLabel: 'Chrome',
         profileLabel: 'Person 1',
+        opensChosenProfile: true,
       },
       {
         id: 'arc:Profile 2',
@@ -134,6 +151,7 @@ describe('listImportableProfiles', () => {
         browserId: 'arc',
         browserLabel: 'Arc',
         profileLabel: 'Work',
+        opensChosenProfile: false,
       },
     ])
   })
@@ -206,6 +224,14 @@ describe('importChromeCookies', () => {
       error: 'profile-unreadable',
     })
   })
+  it('reports cookies the built-in browser refused as nothing usable, not as an empty profile', async () => {
+    const deps = createDeps({ writeCookies: async () => ({ imported: 0, failed: 1 }) })
+    await expect(importChromeCookies(undefined, deps)).resolves.toEqual({
+      cookiesImported: 0,
+      cookiesSkipped: 1,
+      error: 'nothing-imported',
+    })
+  })
 })
 
 describe('importChromePasswords', () => {
@@ -232,29 +258,6 @@ describe('importChromePasswords', () => {
 
     await expect(pending).resolves.toMatchObject({ error: 'unknown' })
     expect(importCredentials).not.toHaveBeenCalled()
-  })
-
-  it('stores decrypted passwords in the vault and reports counts', async () => {
-    const importCredentials = vi.fn(async () => ({ added: 2, updated: 1, skipped: 0 }))
-    const deps = createDeps({
-      readPasswords: async () =>
-        readPasswords({
-          credentials: [
-            { origin: 'https://example.com', username: 'ada', password: 'a' },
-            { origin: 'https://other.test', username: 'grace', password: 'b' },
-          ],
-          skipped: 3,
-          rowsSeen: 5,
-        }),
-      vault: { isAvailable: () => true, importCredentials },
-    })
-
-    await expect(importChromePasswords('arc:Profile 2', 'replace', deps)).resolves.toEqual({
-      passwordsAdded: 2,
-      passwordsUpdated: 1,
-      passwordsSkipped: 3,
-    })
-    expect(importCredentials).toHaveBeenCalledWith(expect.any(Array), 'replace')
   })
 
   it('resolves cross-store identity collisions before applying the vault policy', async () => {
@@ -328,6 +331,36 @@ describe('importChromePasswords', () => {
     })
     expect(importCredentials).toHaveBeenCalledWith(
       [expect.objectContaining({ password: 'new-local' })],
+      'replace'
+    )
+  })
+
+  it('hands the vault when each password last changed, so an older copy cannot win', async () => {
+    const importCredentials = vi.fn(async (candidates) => ({
+      added: candidates.length,
+      updated: 0,
+      skipped: 0,
+    }))
+    const deps = createDeps({
+      readPasswords: async () =>
+        readPasswords({
+          credentials: [
+            {
+              origin: 'https://example.com',
+              username: 'ada',
+              password: 'a',
+              // Chromium counts microseconds from 1601: this is 2026-06-01T00:00:00Z.
+              sourceModifiedAt: 13_424_745_600_000_000n,
+            },
+          ],
+        }),
+      vault: { isAvailable: () => true, importCredentials },
+    })
+
+    await importChromePasswords('arc:Profile 2', 'replace', deps)
+
+    expect(importCredentials).toHaveBeenCalledWith(
+      [expect.objectContaining({ password: 'a', modifiedAt: '2026-06-01T00:00:00.000Z' })],
       'replace'
     )
   })
@@ -408,26 +441,7 @@ describe('importChromePasswords', () => {
 })
 
 describe('importChromeData', () => {
-  const _COOKIES_IMPORTED = { cookiesImported: 1, cookiesSkipped: 0 }
   const PASSWORDS_IMPORTED = { passwordsAdded: 1, passwordsUpdated: 0, passwordsSkipped: 0 }
-
-  /** Runs a combined import while holding on to the key the halves were handed. */
-  async function _importObservingKey(overrides: Partial<ImportServiceDeps> = {}) {
-    const base = createDeps(overrides)
-    let observed: Buffer | undefined
-    const result = await importChromeData(undefined, 'keep-existing', {
-      ...base,
-      readCookies: (path, key) => {
-        observed = key
-        return base.readCookies(path, key)
-      },
-      readPasswords: (path, key) => {
-        observed = key
-        return base.readPasswords(path, key)
-      },
-    })
-    return { result, observed }
-  }
 
   it('prompts for the Keychain once, not once per half', async () => {
     // Regression: running the two exported halves in sequence read the Safe
@@ -459,43 +473,9 @@ describe('importChromeData', () => {
       passwords: PASSWORDS_IMPORTED,
     })
   })
-
-  const _KEY_PATHS: [string, Partial<ImportServiceDeps>][] = [
-    ['both halves land', {}],
-    [
-      'the cookie half throws',
-      {
-        readCookies: async () => {
-          throw new ImportFailure('unsupported-schema', 'unknown cookies table')
-        },
-      },
-    ],
-    [
-      'the password half throws',
-      {
-        readPasswords: async () => {
-          throw new Error('/Users/someone/Library/.../Login Data exploded')
-        },
-      },
-    ],
-    [
-      'secure storage is unavailable',
-      { vault: { isAvailable: () => false, importCredentials: vi.fn() } },
-    ],
-    [
-      'remembering the sites throws',
-      {
-        rememberSites: async () => {
-          throw new Error('directory is unwritable')
-        },
-      },
-    ],
-  ]
 })
 
 describe('remembering the sites an import brought over', () => {
-  const _ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
-
   it('does not reject the combined import when remembering the sites fails', async () => {
     // The combined entry point awaits this last, outside its own guard, so a
     // throw here would reach the IPC caller as a rejected promise.
@@ -528,25 +508,5 @@ describe('remembering the sites an import brought over', () => {
     await importChromePasswords(undefined, 'keep-existing', deps)
 
     expect(readSites).toHaveBeenCalledWith('/chrome/Default/History', new Set(['example.com']))
-  })
-})
-
-describe('importChromeCookies with a site scope', () => {
-  it('reads only the scoped site from the chosen profile', async () => {
-    const readCookies = vi.fn<ImportServiceDeps['readCookies']>(async () => read())
-    const scope = { domain: 'amazon.com', exact: false }
-
-    await expect(
-      importChromeCookies('arc:Profile 2', createDeps({ readCookies }), scope)
-    ).resolves.toEqual({ cookiesImported: 1, cookiesSkipped: 0 })
-    expect(readCookies).toHaveBeenCalledWith('/arc/Profile 2/Cookies', expect.any(Buffer), scope)
-  })
-
-  it('reports nothing found, not a failure, when the profile has no sign-in for the site', async () => {
-    const deps = createDeps({ readCookies: async () => read({ cookies: [], rowsSeen: 0 }) })
-
-    await expect(
-      importChromeCookies('chrome:Default', deps, { domain: 'example.com', exact: false })
-    ).resolves.toEqual({ cookiesImported: 0, cookiesSkipped: 0 })
   })
 })

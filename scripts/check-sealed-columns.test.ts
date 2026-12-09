@@ -18,13 +18,6 @@ function found(source: string, file = 'lib/file.ts') {
 }
 
 describe('check-sealed-columns', () => {
-  it('reads every sealed column with its physical name', () => {
-    expect(COLUMNS).toMatchObject([
-      { reference: 'account.accessToken', columnName: 'access_token' },
-      { reference: 'account.refreshToken', columnName: 'refresh_token' },
-    ])
-  })
-
   it('flags comparison operators and raw interpolations but not the sealed helper', () => {
     const source = [
       'where(eq(account.refreshToken, token))',

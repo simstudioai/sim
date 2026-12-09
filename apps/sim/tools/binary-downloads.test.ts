@@ -64,6 +64,11 @@ const DOWNLOAD_CASES: DownloadCase[] = [
         size,
         name: 'download.pdf',
         lastModified: 'Fri, 11 Sep 2026 12:00:00 GMT',
+        etag: null,
+        versionId: null,
+        storageClass: null,
+        serverSideEncryption: null,
+        userMetadata: {},
       })
       expect(output.url).toMatch(
         /^https:\/\/test-bucket\.s3\.us-east-1\.amazonaws\.com\/folder\/download\.pdf\?/
@@ -198,12 +203,6 @@ describe.each(DOWNLOAD_CASES)('$tool.id binary download', (provider) => {
 
   it('returns raw bytes and file metadata above the former 10 MiB cap', async () => {
     const buffer = Buffer.alloc(11 * 1024 * 1024, 65)
-    const result = await provider.transform(binaryResponse(buffer, provider.mimeType))
-    expectBinaryFile(result, buffer, provider)
-  })
-
-  it('returns small downloads without inline content', async () => {
-    const buffer = Buffer.from('small file contents')
     const result = await provider.transform(binaryResponse(buffer, provider.mimeType))
     expectBinaryFile(result, buffer, provider)
   })

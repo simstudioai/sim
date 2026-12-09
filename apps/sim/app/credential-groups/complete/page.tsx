@@ -1,60 +1,72 @@
 import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
-import { isValidUuid } from '@sim/utils/id'
 import type { Metadata } from 'next'
-import {
-  CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
-  isCredentialGroupOAuthFailure,
-} from '@/lib/credential-groups/oauth-completion'
-import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/complete/completion-handoff'
+import { resolveCredentialGroupCompletionView } from '@/app/credential-groups/complete/completion-view'
+import { CredentialGroupLinkActions } from '@/app/credential-groups/link-states'
 
-export const metadata: Metadata = {
-  title: 'Accounts connected',
-  robots: { index: false, follow: false },
+interface CredentialGroupCompletePageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
+
+export async function generateMetadata({
+  searchParams,
+}: CredentialGroupCompletePageProps): Promise<Metadata> {
+  const { oauth } = await searchParams
+  return {
+    title: oauth === undefined ? 'Accounts connected' : 'Account not connected',
+    robots: { index: false, follow: false },
+  }
+}
+
+export const dynamic = 'force-dynamic'
 
 export default async function CredentialGroupCompletePage({
   searchParams,
-}: {
-  searchParams: Promise<{
-    oauth?: string | string[]
-    completionId?: string | string[]
-    organizationId?: string | string[]
-  }>
-}) {
-  const { oauth, completionId, organizationId } = await searchParams
-  const failure =
-    oauth === undefined ? undefined : isCredentialGroupOAuthFailure(oauth) ? oauth : 'failed'
-  const returnHref =
-    typeof organizationId === 'string' && organizationId.length > 0 && organizationId.length <= 128
-      ? organizationRoutes(encodeURIComponent(organizationId)).integrations
-      : undefined
-  const error = failure ? CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES[failure] : undefined
+}: CredentialGroupCompletePageProps) {
+  const query = await searchParams
+  const { failure, error, completionId, integrationsHref, slackHref } =
+    resolveCredentialGroupCompletionView(query)
+  // Rendered only as links the person clicks: no automatic hop to an external scheme. After a
+  // failure, Integrations is where the connection started, so it is the way to try again; with
+  // nowhere to retry, Open Sim is offered unless Slack is where the person came from.
+  const appLink = integrationsHref ? (
+    <ChipLink href={integrationsHref} variant={error ? 'primary' : undefined}>
+      {error ? 'Try again' : 'Return to Integrations'}
+    </ChipLink>
+  ) : error && !slackHref ? (
+    <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+  ) : null
   return (
     <AuthShell>
-      {typeof completionId === 'string' && isValidUuid(completionId) && (
+      {completionId && (
         <CredentialGroupCompletionHandoff
           completionId={completionId}
           failure={failure}
-          returnHref={returnHref}
+          returnHref={integrationsHref}
         />
       )}
       <AuthHeader
         title={error ? 'Account not connected' : 'Accounts connected'}
         description={
           error ??
-          (returnHref
-            ? 'Returning to Integrations.'
-            : 'Your accounts are ready to use — you can close this tab.')
+          (slackHref
+            ? 'Return to Slack to continue.'
+            : integrationsHref
+              ? 'Returning to Integrations.'
+              : 'Your accounts are ready to use. You can close this tab.')
         }
       />
-      {(error || returnHref) && (
-        <div className='au:mt-6 au:flex au:justify-center'>
-          <ChipLink href={returnHref ?? APP_ENTRY_PATH}>
-            {returnHref ? 'Return to Integrations' : 'Open Sim'}
-          </ChipLink>
-        </div>
+      {(appLink || slackHref) && (
+        <CredentialGroupLinkActions
+          slackHref={slackHref}
+          slackPrimary={!integrationsHref || !error}
+          connected={!error}
+          className='au:mt-6'
+        >
+          {appLink}
+        </CredentialGroupLinkActions>
       )}
     </AuthShell>
   )

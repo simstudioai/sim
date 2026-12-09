@@ -36,6 +36,7 @@ export type AttachmentProvider =
   | 'together'
   | 'baseten'
   | 'nebius'
+  | 'vercel-ai-gateway'
   | 'ollama'
   | 'vllm'
   | 'litellm'
@@ -48,6 +49,8 @@ export type AttachmentProvider =
   | 'zai'
   | 'kimi'
   | 'thinkingmachines'
+  | 'minimax'
+  | 'alibaba'
 
 export interface PreparedProviderAttachment {
   file: UserFile
@@ -177,6 +180,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   together: 'images through image_url message parts on vision models',
   baseten: 'images through image_url message parts on vision models',
   nebius: 'images through image_url message parts on vision models',
+  'vercel-ai-gateway': 'images through image_url message parts on vision models',
   ollama: 'images through image_url message parts on vision models',
   vllm: 'images through image_url message parts on multimodal models',
   litellm: 'images through image_url message parts on multimodal models',
@@ -189,6 +193,8 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   zai: 'no file attachments in the current API adapter',
   kimi: 'images through image_url message parts on multimodal models',
   thinkingmachines: 'no file attachments in the current API adapter',
+  minimax: 'images through image_url message parts',
+  alibaba: 'images through image_url message parts on multimodal models',
 }
 
 export function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
@@ -203,6 +209,7 @@ export function getAttachmentProvider(providerId: ProviderId | string): Attachme
   if (providerId === 'together') return 'together'
   if (providerId === 'baseten') return 'baseten'
   if (providerId === 'nebius') return 'nebius'
+  if (providerId === 'vercel-ai-gateway') return 'vercel-ai-gateway'
   if (providerId === 'ollama' || providerId === 'ollama-cloud') return 'ollama'
   if (providerId === 'vllm') return 'vllm'
   if (providerId === 'litellm') return 'litellm'
@@ -215,6 +222,8 @@ export function getAttachmentProvider(providerId: ProviderId | string): Attachme
   if (providerId === 'zai') return 'zai'
   if (providerId === 'kimi') return 'kimi'
   if (providerId === 'thinkingmachines') return 'thinkingmachines'
+  if (providerId === 'minimax') return 'minimax'
+  if (providerId === 'alibaba') return 'alibaba'
   return null
 }
 
@@ -419,11 +428,14 @@ function isMimeTypeSupportedByProvider(
     case 'together':
     case 'baseten':
     case 'nebius':
+    case 'vercel-ai-gateway':
     case 'ollama':
     case 'vllm':
     case 'litellm':
     case 'xai':
     case 'kimi':
+    case 'minimax':
+    case 'alibaba':
       return isImageMimeType(mimeType)
     case 'deepseek':
     case 'cerebras':

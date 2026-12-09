@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { generateRandomString } from '@sim/utils/random'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesCreateShapeTool')
@@ -183,6 +184,7 @@ export const createShapeTool: ToolConfig<CreateShapeParams, CreateShapeResponse>
   description:
     'Create a shape (rectangle, ellipse, text box, arrow, etc.) on a slide in a Google Slides presentation',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -247,7 +249,7 @@ export const createShapeTool: ToolConfig<CreateShapeParams, CreateShapeResponse>
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

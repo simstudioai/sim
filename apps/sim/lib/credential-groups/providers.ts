@@ -307,6 +307,23 @@ export function findCredentialGroupProviderFromProviderId(
   )
 }
 
+/**
+ * A group's active options that collect accounts for an OAuth provider ID, with the provider
+ * narrowed. A provider ID belongs to one Credential Group provider, so the options all share it.
+ */
+export function activeOptionsForProviderId<T extends { provider: string; status: string }>(
+  options: readonly T[],
+  providerId: string
+): Array<T & { provider: CredentialGroupProvider }> {
+  return options.flatMap((option) =>
+    option.status === 'active' &&
+    isCredentialGroupProvider(option.provider) &&
+    getCredentialGroupProviderId(option.provider) === providerId
+      ? [{ ...option, provider: option.provider }]
+      : []
+  )
+}
+
 export function getCredentialGroupProviderFromProviderId(
   providerId: string
 ): CredentialGroupProvider {

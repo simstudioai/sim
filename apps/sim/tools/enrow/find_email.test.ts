@@ -5,13 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
 import { enrowFindEmailTool } from '@/tools/enrow/find_email'
-import type {
-  EnrowFindEmailParams,
-  EnrowFindEmailResponse,
-  EnrowVerifyEmailParams,
-  EnrowVerifyEmailResponse,
-} from '@/tools/enrow/types'
-import { enrowVerifyEmailTool } from '@/tools/enrow/verify_email'
+import type { EnrowFindEmailParams, EnrowFindEmailResponse } from '@/tools/enrow/types'
 import type { ToolResponse } from '@/tools/types'
 
 const JOB_ID = 'job-123'
@@ -124,28 +118,5 @@ describe('enrow_find_email', () => {
     ).rejects.toThrow('Enrow find-email did not complete within the polling window')
 
     expect(fetchMock).toHaveBeenCalledTimes(MAX_POLLS)
-  })
-})
-
-describe('enrow_verify_email', () => {
-  it('reads the FLAT documented verify body — there is no `info` level here', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ email: 'john.doe@stripe.com', qualification: 'valid' }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const submitted: EnrowVerifyEmailResponse = {
-      success: true,
-      output: { id: JOB_ID, email: null, qualification: null },
-    }
-    const params: EnrowVerifyEmailParams = { apiKey: 'test-key', email: 'john.doe@stripe.com' }
-
-    const result = await enrowVerifyEmailTool.postProcess!(submitted, params, executeTool)
-
-    expect(result.output).toEqual({
-      id: JOB_ID,
-      email: 'john.doe@stripe.com',
-      qualification: 'valid',
-    })
   })
 })

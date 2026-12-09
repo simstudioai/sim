@@ -8,6 +8,7 @@ export const runTaskTool: InternalToolConfig<BrowserUseRunTaskParams, BrowserUse
   name: 'Browser Use',
   description: 'Runs a browser automation task using BrowserUse',
   version: '1.0.0',
+  effect: 'write',
   oauth: BROWSER_USE_CREDENTIAL_OAUTH,
 
   params: {
@@ -63,7 +64,7 @@ export const runTaskTool: InternalToolConfig<BrowserUseRunTaskParams, BrowserUse
       type: 'string',
       required: false,
       visibility: 'user-only',
-      description: 'Optional text appended to the agent system prompt (max 2000 chars)',
+      description: 'Optional text appended to the agent system prompt (max 10000 chars)',
     },
     structuredOutput: {
       type: 'string',
@@ -75,7 +76,7 @@ export const runTaskTool: InternalToolConfig<BrowserUseRunTaskParams, BrowserUse
       type: 'boolean',
       required: false,
       visibility: 'user-only',
-      description: 'Highlight interactive elements on the page (default true)',
+      description: 'Highlight interactive elements on the page (default false)',
     },
     metadata: {
       type: 'json',

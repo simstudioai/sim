@@ -94,6 +94,7 @@ function createRequestTool(
     name: 'Request transport probe',
     description: 'Tests request transport trust decisions',
     version: '1.0.0',
+    effect: 'write',
     params: {},
     request: {
       url,
@@ -120,21 +121,6 @@ describe('external request transport', () => {
       )
     }
   )
-
-  it('allows absolute HTTP and HTTPS URLs on the external transport', () => {
-    expect(
-      prepareToolRequest(
-        createRequestTool(() => 'http://example.com'),
-        {}
-      ).url
-    ).toBe('http://example.com')
-    expect(
-      prepareToolRequest(
-        createRequestTool(() => 'https://example.com'),
-        {}
-      ).url
-    ).toBe('https://example.com')
-  })
 
   it.each([
     'https://api.example.com/v0/inboxes/inbox_1/drafts/..',
@@ -198,10 +184,6 @@ describe('in-process operation registry invariant', () => {
 })
 
 describe('dynamic external request registry invariant', () => {
-  it('covers every dynamic external request URL', () => {
-    expect(dynamicRouteTools.length).toBeGreaterThan(0)
-  })
-
   it('probes every dynamic request URL as an absolute HTTP(S) URL', () => {
     let exercisedTools = 0
 

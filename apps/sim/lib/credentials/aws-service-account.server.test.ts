@@ -24,6 +24,7 @@ vi.mock('@aws-sdk/client-sts', async (importActual) => ({
 
 import { AssumeRoleWithWebIdentityCommand, GetCallerIdentityCommand } from '@aws-sdk/client-sts'
 import { credential } from '@sim/db/schema'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   getAwsCredentialConfig,
   resolveAwsSessionCredentials,
@@ -93,20 +94,6 @@ describe('saving a keyless AWS role', () => {
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
   })
 
-  it('reads a provider message that ends in a period as one sentence', async () => {
-    hoisted.send.mockRejectedValue(
-      Object.assign(new Error('Not authorized to perform sts:AssumeRoleWithWebIdentity.'), {
-        name: 'AccessDenied',
-      })
-    )
-
-    await expect(
-      verifyAndEncryptAwsCredential(keylessReconnect.serialized, keylessReconnect.owner)
-    ).rejects.toThrow(
-      'Sim could not assume this role: Not authorized to perform sts:AssumeRoleWithWebIdentity. Check that'
-    )
-  })
-
   it('reconnects to a keyless refusal with its code when signing stops mid-save', async () => {
     roleTrusting(true)
     hoisted.mint.mockRejectedValueOnce(new WorkloadIdentityNotConfiguredError())
@@ -133,6 +120,84 @@ describe('saving a keyless AWS role', () => {
       verifyAndEncryptAwsCredential(keylessReconnect.serialized, keylessReconnect.owner)
     ).rejects.toThrow()
     expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+  })
+
+  it('surfaces an unavailable egress route during the any-subject check instead of asking to retry', async () => {
+    roleTrusting(true)
+    const pinned = hoisted.send.getMockImplementation()
+    hoisted.send.mockImplementation(async (command: unknown) => {
+      const probesUnboundSubject =
+        command instanceof AssumeRoleWithWebIdentityCommand &&
+        command.input.WebIdentityToken !== `token-for:${SUBJECT}`
+      if (probesUnboundSubject) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+      return pinned?.(command)
+    })
+
+    await expect(
+      verifyAndEncryptAwsCredential(keylessReconnect.serialized, keylessReconnect.owner)
+    ).rejects.toBeInstanceOf(OutboundRoutingError)
+    expect(encryptionMockFns.mockEncryptSecret).not.toHaveBeenCalled()
+  })
+})
+
+describe('choosing the audience of a keyless AWS role', () => {
+  const CUSTOM_AUDIENCE = 'sim-123456789012'
+
+  beforeEach(() => {
+    hoisted.send.mockReset()
+    hoisted.mint.mockClear()
+    encryptionMockFns.mockEncryptSecret.mockReset()
+    encryptionMockFns.mockEncryptSecret.mockResolvedValue({ encrypted: 'ciphertext', iv: 'iv' })
+    roleTrusting(true)
+  })
+
+  function reconnectWith(audience?: string) {
+    return JSON.stringify({
+      authType: 'oidc_role',
+      roleArn: ROLE_ARN,
+      ...(audience ? { audience } : {}),
+    })
+  }
+
+  function storedConfig() {
+    return JSON.parse(encryptionMockFns.mockEncryptSecret.mock.calls[0][0]).config
+  }
+
+  it('verifies and probes the trust pin with a custom audience, and stores it', async () => {
+    await verifyAndEncryptAwsCredential(reconnectWith(CUSTOM_AUDIENCE), keylessReconnect.owner)
+
+    expect(hoisted.mint.mock.calls.length).toBeGreaterThanOrEqual(2)
+    for (const [input] of hoisted.mint.mock.calls) {
+      expect(input).toMatchObject({ audience: CUSTOM_AUDIENCE })
+    }
+    expect(hoisted.mint).toHaveBeenCalledWith(expect.objectContaining({ subject: SUBJECT }))
+    expect(hoisted.mint).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: expect.not.stringMatching(SUBJECT) })
+    )
+    expect(storedConfig()).toMatchObject({ audience: CUSTOM_AUDIENCE })
+  })
+
+  it.each([undefined, 'sts.amazonaws.com'])(
+    'mints the default audience and stores no audience key when given %s',
+    async (audience) => {
+      await verifyAndEncryptAwsCredential(reconnectWith(audience), keylessReconnect.owner)
+
+      expect(hoisted.mint).toHaveBeenCalled()
+      for (const [input] of hoisted.mint.mock.calls) {
+        expect(input).toMatchObject({ audience: 'sts.amazonaws.com' })
+      }
+      expect(storedConfig()).not.toHaveProperty('audience')
+    }
+  )
+
+  it('refuses another cloud’s default audience before signing anything', async () => {
+    await expect(
+      verifyAndEncryptAwsCredential(
+        reconnectWith('api://AzureADTokenExchange'),
+        keylessReconnect.owner
+      )
+    ).rejects.toThrow(/another cloud/)
+    expect(hoisted.mint).not.toHaveBeenCalled()
   })
 })
 
@@ -194,4 +259,20 @@ describe("resolving a run's AWS session", () => {
       expect(hoisted.send.mock.calls[0][0].input.DurationSeconds).toBe(durationSeconds)
     }
   )
+
+  it.each([
+    { stored: {}, audience: 'sts.amazonaws.com' },
+    { stored: { audience: 'sim-123456789012' }, audience: 'sim-123456789012' },
+  ])('mints a run token for the stored audience $audience', async ({ stored, audience }) => {
+    hoisted.mint.mockClear()
+    hoisted.send.mockResolvedValue({ Credentials: { ...session, Expiration: expiration } })
+
+    await resolveAwsSessionCredentials(
+      { authType: 'oidc_role', roleArn: ROLE_ARN, subject: SUBJECT, ...stored },
+      owner,
+      options
+    )
+
+    expect(hoisted.mint).toHaveBeenCalledWith(expect.objectContaining({ audience }))
+  })
 })

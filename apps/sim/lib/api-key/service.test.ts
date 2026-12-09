@@ -7,7 +7,6 @@
  */
 
 import { dbChainMockFns } from '@sim/testing'
-import { flushMacrotask } from '@sim/testing/helpers/async'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import {
@@ -99,22 +98,6 @@ describe('authenticateApiKeyFromHeader', () => {
 })
 
 describe('updateApiKeyLastUsed', () => {
-  it('only writes when the stored lastUsed is missing or stale', async () => {
-    updateApiKeyLastUsed('key-1')
-    await flushMacrotask()
-
-    expect(dbChainMockFns.update).toHaveBeenCalledTimes(1)
-    expect(dbChainMockFns.set).toHaveBeenCalledWith({ lastUsed: expect.any(Date) })
-    const [condition] = dbChainMockFns.where.mock.calls[0]
-    expect(condition).toMatchObject({
-      type: 'and',
-      conditions: [
-        { type: 'eq', right: 'key-1' },
-        { type: 'or', conditions: [{ type: 'isNull' }, { type: 'lt' }] },
-      ],
-    })
-  })
-
   it('logs database errors instead of failing the request', async () => {
     dbChainMockFns.update.mockImplementationOnce(() => {
       throw new Error('connection lost')

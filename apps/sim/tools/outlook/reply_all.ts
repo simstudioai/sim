@@ -1,11 +1,14 @@
 import type { OutlookReplyParams, OutlookReplyResponse } from '@/tools/outlook/types'
+import { buildOutlookRecipientMessage } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const outlookReplyAllTool: ToolConfig<OutlookReplyParams, OutlookReplyResponse> = {
   id: 'outlook_reply_all',
   name: 'Outlook Reply All',
   description: 'Reply to all recipients of an Outlook message with a comment',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -31,11 +34,17 @@ export const outlookReplyAllTool: ToolConfig<OutlookReplyParams, OutlookReplyRes
       visibility: 'user-or-llm',
       description: 'The reply text to include above the original message',
     },
+    bcc: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'BCC recipients to add to the reply (comma-separated)',
+    },
   },
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/messages/${params.messageId.trim()}/replyAll`,
+      `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/replyAll`,
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {
@@ -46,9 +55,12 @@ export const outlookReplyAllTool: ToolConfig<OutlookReplyParams, OutlookReplyRes
         'Content-Type': 'application/json',
       }
     },
-    body: (params) => ({
-      comment: params.comment ?? '',
-    }),
+    body: (params) => {
+      const message = buildOutlookRecipientMessage({ bcc: params.bcc })
+      return message
+        ? { comment: params.comment ?? '', message }
+        : { comment: params.comment ?? '' }
+    },
   },
 
   transformResponse: async (response: Response) => {

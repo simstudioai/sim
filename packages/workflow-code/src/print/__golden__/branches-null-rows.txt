@@ -1,0 +1,12 @@
+// @sim-sdk 1
+import { condition, response, router, trigger, workflow } from '@sim/workflow-sdk'
+
+export default workflow('Fixture', {}, () => {
+  const start = trigger.start('Start', { inputFormat: {} })
+  const gate = condition('Gate', {})
+  start.to(gate)
+  const pick = router('Pick', { context: 'ctx', model: 'm', routes: {} })
+  gate.if.to(pick)
+  const yes = response('Yes', {})
+  pick.route0.to(yes)
+})

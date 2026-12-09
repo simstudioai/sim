@@ -1,6 +1,7 @@
+import { dryRunId } from '@/tools/dry-run'
 import type { NotionCreatePageParams, NotionResponse } from '@/tools/notion/types'
 import { PAGE_OUTPUT_PROPERTIES } from '@/tools/notion/types'
-import { extractTitle } from '@/tools/notion/utils'
+import { extractTitle, toNotionRichText } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const notionCreatePageTool: ToolConfig<NotionCreatePageParams, NotionResponse> = {
@@ -8,6 +9,7 @@ export const notionCreatePageTool: ToolConfig<NotionCreatePageParams, NotionResp
   name: 'Notion Page Creator',
   description: 'Create a new page in Notion',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -87,14 +89,7 @@ export const notionCreatePageTool: ToolConfig<NotionCreatePageParams, NotionResp
             object: 'block',
             type: 'paragraph',
             paragraph: {
-              rich_text: [
-                {
-                  type: 'text',
-                  text: {
-                    content: params.content,
-                  },
-                },
-              ],
+              rich_text: toNotionRichText(params.content),
             },
           },
         ]
@@ -102,6 +97,15 @@ export const notionCreatePageTool: ToolConfig<NotionCreatePageParams, NotionResp
 
       return body
     },
+  },
+
+  /** A dry run's placeholder names the page the call creates; its id is a placeholder. */
+  dryRunOutput: (params) => {
+    const title = params.title || 'Untitled'
+    return {
+      content: `Successfully created page "${title}"`,
+      metadata: { title, pageId: dryRunId('page') },
+    }
   },
 
   transformResponse: async (response: Response) => {
@@ -162,9 +166,13 @@ export const notionCreatePageV2Tool: ToolConfig<
   name: 'Notion Page Creator',
   description: 'Create a new page in Notion',
   version: '2.0.0',
+  effect: 'write',
   oauth: notionCreatePageTool.oauth,
   params: notionCreatePageTool.params,
   request: notionCreatePageTool.request,
+
+  /** A dry run's placeholder names the page the call creates; its id is a placeholder. */
+  dryRunOutput: (params) => ({ id: dryRunId('page'), title: params.title || 'Untitled' }),
 
   transformResponse: async (response: Response) => {
     const data = await response.json()

@@ -1,3 +1,4 @@
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersConversationHistoryMock,
   providersConversationHistoryMockFns,
@@ -13,7 +14,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mockSend = vi.fn()
 const capturedRequestHistories = vi.hoisted(() => [] as unknown[])
 
+const mockGetAwsCredentials = vi.hoisted(() => vi.fn(() => 'deployment-credential-chain'))
+
 vi.mock('@/providers/conversation-history', () => providersConversationHistoryMock)
+
+vi.mock('@/lib/core/config/aws', () => ({ getAwsCredentials: mockGetAwsCredentials }))
 
 vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
   BedrockRuntimeClient: vi.fn().mockImplementation(
@@ -87,6 +92,7 @@ describe('bedrockProvider credential handling', () => {
   beforeEach(() => {
     capturedRequestHistories.length = 0
     clearProviderClientCacheForTests()
+    mockGetAwsCredentials.mockClear()
     mockSend.mockResolvedValue({
       output: { message: { content: [{ text: 'response' }] } },
       usage: { inputTokens: 10, outputTokens: 5 },
@@ -156,6 +162,110 @@ describe('bedrockProvider credential handling', () => {
     })
   })
 
+  it('calls Bedrock in AWS_BEDROCK_REGION when the block names no region', async () => {
+    setEnv({ AWS_REGION: 'eu-west-1', AWS_BEDROCK_REGION: 'us-gov-west-1' })
+    try {
+      await bedrockProvider.executeRequest(baseRequest)
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({ region: 'us-gov-west-1' })
+      )
+
+      await bedrockProvider.executeRequest({ ...baseRequest, bedrockRegion: 'us-gov-east-1' })
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({ region: 'us-gov-east-1' })
+      )
+    } finally {
+      resetEnvMock()
+    }
+  })
+
+  it("signs only with a saved credential's session, never the deployment's own credentials", async () => {
+    await bedrockProvider.executeRequest({
+      ...baseRequest,
+      bedrockSession: {
+        credentialId: 'cred-1',
+        accessKeyId: 'ASIASESSIONKEY000001',
+        secretAccessKey: 'session-secret',
+        sessionToken: 'session-token',
+      },
+    })
+
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith({
+      region: 'us-east-1',
+      credentials: {
+        accessKeyId: 'ASIASESSIONKEY000001',
+        secretAccessKey: 'session-secret',
+        sessionToken: 'session-token',
+      },
+    })
+    expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+  })
+
+  it('prefers a saved credential over inline keys left on the request', async () => {
+    await bedrockProvider.executeRequest({
+      ...baseRequest,
+      bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      bedrockSession: {
+        credentialId: 'cred-1',
+        accessKeyId: 'AKIASAVEDKEY00000001',
+        secretAccessKey: 'saved-secret',
+      },
+    })
+
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith({
+      region: 'us-east-1',
+      credentials: { accessKeyId: 'AKIASAVEDKEY00000001', secretAccessKey: 'saved-secret' },
+    })
+    expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+  })
+
+  it("keeps other clients warm while a role credential's STS sessions come and go", async () => {
+    const inlineKeys = {
+      bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      bedrockSecretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    }
+    await bedrockProvider.executeRequest({ ...baseRequest, ...inlineKeys })
+    vi.mocked(BedrockRuntimeClient).mockClear()
+
+    for (let call = 0; call < 1_000; call++) {
+      await bedrockProvider.executeRequest({
+        ...baseRequest,
+        bedrockSession: {
+          credentialId: 'cred-role',
+          accessKeyId: `ASIASESSIONKEY${call}`,
+          secretAccessKey: `session-secret-${call}`,
+          sessionToken: `session-token-${call}`,
+        },
+      })
+    }
+    vi.mocked(BedrockRuntimeClient).mockClear()
+
+    await bedrockProvider.executeRequest({ ...baseRequest, ...inlineKeys })
+    expect(BedrockRuntimeClient).not.toHaveBeenCalled()
+  })
+
+  it('builds a new client when a long-lived saved key pair is corrected', async () => {
+    const session = {
+      credentialId: 'cred-1',
+      accessKeyId: 'AKIASAVEDKEY00000001',
+      secretAccessKey: 'mistyped-secret',
+    }
+    vi.mocked(BedrockRuntimeClient).mockClear()
+
+    await bedrockProvider.executeRequest({ ...baseRequest, bedrockSession: session })
+    await bedrockProvider.executeRequest({
+      ...baseRequest,
+      bedrockSession: { ...session, secretAccessKey: 'corrected-secret' },
+    })
+
+    expect(BedrockRuntimeClient).toHaveBeenCalledTimes(2)
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        credentials: { accessKeyId: 'AKIASAVEDKEY00000001', secretAccessKey: 'corrected-secret' },
+      })
+    )
+  })
+
   it('omits temperature for catalog models that do not support it', async () => {
     vi.mocked(getModelCapabilities).mockReturnValueOnce({ maxOutputTokens: 128000 })
     await bedrockProvider.executeRequest({
@@ -217,12 +327,6 @@ describe('bedrockProvider credential handling', () => {
     expect(ConverseCommand).toHaveBeenCalledWith(
       expect.objectContaining({ inferenceConfig: { temperature: 0.2 } })
     )
-  })
-
-  it('leaves temperature to the service default for a custom model when omitted', async () => {
-    vi.mocked(isKnownModelId).mockReturnValueOnce(false)
-    await bedrockProvider.executeRequest({ ...baseRequest, model: 'bedrock/MyCustomProfile' })
-    expect(ConverseCommand).toHaveBeenCalledWith(expect.objectContaining({ inferenceConfig: {} }))
   })
 
   it('uses the live loop for streaming tool requests without a caller flag', async () => {

@@ -1,5 +1,5 @@
 import type { LinearListFavoritesParams, LinearListFavoritesResponse } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListFavoritesTool: ToolConfig<
@@ -10,6 +10,7 @@ export const linearListFavoritesTool: ToolConfig<
   name: 'Linear List Favorites',
   description: 'List all bookmarked items for the current user in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -21,7 +22,7 @@ export const linearListFavoritesTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of favorites to return (default: 50)',
+      description: 'Number of favorites to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -71,8 +72,7 @@ export const linearListFavoritesTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

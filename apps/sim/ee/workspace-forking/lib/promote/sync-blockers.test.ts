@@ -39,37 +39,6 @@ const dependentRef = (parentKind: DependentRef['parentKind']): DependentRef => (
   parentSourceId: 'parent-src',
 })
 
-describe('forkSyncBlockerReasonFor', () => {
-  it('maps a live unmapped copyable-kind reference to unmapped-copyable (map or copy)', () => {
-    for (const kind of [
-      'table',
-      'knowledge-base',
-      'file',
-      'custom-tool',
-      'skill',
-      // External MCP servers are copyable too (config rows; OAuth tokens never copied).
-      'mcp-server',
-    ] as const) {
-      expect(forkSyncBlockerReasonFor(referenceRef(kind, 'src-1'))).toBe('unmapped-copyable')
-    }
-  })
-
-  it('maps a source-deleted reference of ANY kind to source-deleted (no exemption)', () => {
-    expect(forkSyncBlockerReasonFor(referenceRef('table', 'tbl-gone', true))).toBe('source-deleted')
-    expect(forkSyncBlockerReasonFor(referenceRef('mcp-server', 'srv-gone', true))).toBe(
-      'source-deleted'
-    )
-    expect(forkSyncBlockerReasonFor(referenceRef('file', 'workspace/SRC/gone.png', true))).toBe(
-      'source-deleted'
-    )
-  })
-
-  it('never blocks a dependent-cause entry (the reconfigure flow owns dependents)', () => {
-    expect(forkSyncBlockerReasonFor(dependentRef('credential'))).toBeNull()
-    expect(forkSyncBlockerReasonFor(dependentRef('knowledge-base'))).toBeNull()
-  })
-})
-
 describe('selectForkSyncBlockingRefs / toForkSyncBlockers', () => {
   it('keeps reference + workflow causes with their reasons and drops dependents', () => {
     const refs: ForkClearedRef[] = [

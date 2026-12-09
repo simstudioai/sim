@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, readLinearField } from '@/tools/linear/utils'
 
 describe('linearAuthorizationHeader', () => {
   it('returns a personal API key bare without the Bearer scheme', () => {
@@ -9,5 +9,14 @@ describe('linearAuthorizationHeader', () => {
   it('returns OAuth access tokens with the Bearer scheme', () => {
     expect(linearAuthorizationHeader('lin_oauth_xyz789')).toBe('Bearer lin_oauth_xyz789')
     expect(linearAuthorizationHeader('some-opaque-token')).toBe('Bearer some-opaque-token')
+  })
+})
+
+describe('readLinearField', () => {
+  it('fails a mutation Linear answers with success: false', async () => {
+    const response = Response.json({ data: { documentDelete: { success: false } } })
+    await expect(readLinearField(response, 'documentDelete', 'Not deleted')).rejects.toThrow(
+      'Not deleted'
+    )
   })
 })

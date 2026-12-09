@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   isTruthyAck,
   normalizeFiles,
-  normalizeMemoryAccess,
   normalizeSessionParameters,
   normalizeStringList,
 } from '@/tools/managed_agent/normalizers'
@@ -15,15 +14,6 @@ describe('isTruthyAck', () => {
     for (const v of [false, 'false', '0', '', undefined, null, 1, {}]) {
       expect(isTruthyAck(v)).toBe(false)
     }
-  })
-})
-
-describe('normalizeMemoryAccess', () => {
-  it('passes through valid modes and drops others', () => {
-    expect(normalizeMemoryAccess('read_write')).toBe('read_write')
-    expect(normalizeMemoryAccess('read_only')).toBe('read_only')
-    expect(normalizeMemoryAccess('nonsense')).toBeUndefined()
-    expect(normalizeMemoryAccess(undefined)).toBeUndefined()
   })
 })
 
@@ -68,10 +58,6 @@ describe('normalizeFiles', () => {
     expect(normalizeFiles('[{"fileId":"file_2"}]')).toEqual([{ fileId: 'file_2' }])
     // A JSON array of plain strings still works.
     expect(normalizeFiles('["file_3"]')).toEqual([{ fileId: 'file_3' }])
-  })
-  it('returns [] for empty input', () => {
-    expect(normalizeFiles(undefined)).toEqual([])
-    expect(normalizeFiles('')).toEqual([])
   })
 })
 

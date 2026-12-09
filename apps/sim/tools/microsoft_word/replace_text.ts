@@ -3,6 +3,7 @@ import type {
   MicrosoftWordReplaceTextResponse,
   MicrosoftWordToolParams,
 } from '@/tools/microsoft_word/types'
+import { DOCUMENT_METADATA_DETAIL_PROPERTIES } from '@/tools/microsoft_word/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const replaceTextTool: InternalToolConfig<
@@ -14,6 +15,7 @@ export const replaceTextTool: InternalToolConfig<
   description:
     'Find and replace text throughout a Microsoft Word (.docx) document, including its headers and footers. Use this to fill placeholders in a template document. Fails rather than overwriting if someone else changed the document while the edit was in flight.',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -97,6 +99,7 @@ export const replaceTextTool: InternalToolConfig<
           description: 'ISO 8601 last modification time',
           optional: true,
         },
+        ...DOCUMENT_METADATA_DETAIL_PROPERTIES,
       },
     },
   },

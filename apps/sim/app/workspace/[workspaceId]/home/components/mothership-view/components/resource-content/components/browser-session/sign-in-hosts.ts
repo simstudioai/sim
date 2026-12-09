@@ -16,7 +16,9 @@ const SIGN_IN_HOSTS: readonly SignInHost[] = [
   { host: 'accounts.google.com' },
   { host: 'signin.aws.amazon.com' },
   { host: 'signin.aws.amazon.com', subdomains: true },
-  { host: 'awsapps.com', subdomains: true },
+  // Identity Center's `/start` is the signed-in portal; `/login` hands off to `<region>.signin.aws`.
+  { host: 'awsapps.com', subdomains: true, paths: ['/login'] },
+  { host: 'signin.aws', subdomains: true },
   { host: 'login.microsoftonline.com' },
   { host: 'login.live.com' },
   { host: 'okta.com', subdomains: true },

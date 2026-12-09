@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { BrowserWindow, BrowserWindowConstructorOptions, WebContents } from 'electron'
+import { openAppLinkWithConsent } from '@/main/app-links'
 import {
   classifyBlankChildNavigation,
   classifyWindowOpen,
@@ -45,7 +46,7 @@ export interface WindowPolicyDeps {
   appOrigin: () => string
   openAppWindow: (url: string) => void
   allowHttpLocalhost: boolean
-  isCommittedRelaunchPending: () => boolean
+  isExitCommitted: () => boolean
 }
 
 /**
@@ -53,11 +54,13 @@ export interface WindowPolicyDeps {
  * open as full, independently navigable Sim windows; MCP OAuth popups and
  * blank-then-assign children are allowed in the same partition so
  * window.opener/postMessage keep working; everything else goes to the system
- * browser.
+ * browser. Plain http (loopback included) and links to other apps are honoured
+ * only from Sim's own windows, never from a popup's third-party page.
  */
 export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicyDeps): void {
   contents.setWindowOpenHandler((details) => {
-    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
+    const isPopup = isPopupContents(contents)
+    const action = classifyWindowOpen(details.url, details.frameName, deps.appOrigin(), isPopup)
     switch (action) {
       case 'popup-mcp':
       case 'popup-blank':
@@ -70,7 +73,12 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
         return { action: 'deny' }
       }
       case 'external':
-        void openExternalSafe(details.url, deps.allowHttpLocalhost)
+        void openExternalSafe(details.url, deps.allowHttpLocalhost && !isPopup, {
+          allowHttp: !isPopup,
+        })
+        return { action: 'deny' }
+      case 'app-link':
+        void openAppLinkWithConsent(details.url, contents)
         return { action: 'deny' }
       default:
         logger.warn('Denied window.open', { url: scrubUrl(details.url) })
@@ -82,11 +90,11 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
     registerPopupContents(child.webContents)
     attachWindowOpenPolicy(child.webContents, deps)
     child.webContents.on('will-prevent-unload', (event) => {
-      handleWillPreventUnload(child, event, deps.isCommittedRelaunchPending())
+      handleWillPreventUnload(child, event, deps.isExitCommitted())
     })
     const kind = classifyWindowOpen(details.url, details.frameName, deps.appOrigin())
     if (kind === 'popup-blank') {
-      attachBlankChildGuards(child, deps)
+      attachBlankChildGuards(child, deps, details.frameName, isPopupContents(contents))
     }
   })
 }
@@ -94,22 +102,37 @@ export function attachWindowOpenPolicy(contents: WebContents, deps: WindowPolicy
 /**
  * Routes the first real navigation of an about:blank child. Electron creates
  * that transient document with inherited preferences, so it is treated only
- * as a handoff: the first real URL opens elsewhere and the child closes.
+ * as a handoff: the first real URL opens elsewhere and the child closes. The
+ * one exception is the MCP OAuth popup, whose first URL is the provider's
+ * authorization page: it stays in this isolated child, as a direct
+ * `popup-mcp` open would, and the popup navigation policy takes over.
  */
-function attachBlankChildGuards(child: BrowserWindow, deps: WindowPolicyDeps): void {
-  child.webContents.on('will-navigate', (event, url) => {
-    const action = classifyBlankChildNavigation(url, deps.appOrigin())
+function attachBlankChildGuards(
+  child: BrowserWindow,
+  deps: WindowPolicyDeps,
+  frameName: string,
+  openedFromPopup: boolean
+): void {
+  const onWillNavigate = (event: Electron.Event, url: string) => {
+    const action = classifyBlankChildNavigation(url, deps.appOrigin(), frameName)
     if (action === 'ignore') {
+      return
+    }
+    if (action === 'popup') {
+      child.webContents.off('will-navigate', onWillNavigate)
       return
     }
     event.preventDefault()
     if (action === 'internal') {
       deps.openAppWindow(url)
     } else if (action === 'external') {
-      void openExternalSafe(url, deps.allowHttpLocalhost)
+      void openExternalSafe(url, deps.allowHttpLocalhost && !openedFromPopup, {
+        allowHttp: !openedFromPopup,
+      })
     }
     if (!child.isDestroyed()) {
       child.close()
     }
-  })
+  }
+  child.webContents.on('will-navigate', onWillNavigate)
 }

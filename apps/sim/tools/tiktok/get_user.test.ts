@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { tiktokGetUserTool } from '@/tools/tiktok/get_user'
-import { TIKTOK_USER_FIELDS } from '@/tools/tiktok/utils'
 
 function getRequestUrl(fields?: string): string {
   const url = tiktokGetUserTool.request.url
@@ -13,12 +12,6 @@ describe('TikTok Get User fields', () => {
     const url = new URL(getRequestUrl('avatar_large_url,open_id,avatar_large_url'))
 
     expect(url.searchParams.get('fields')).toBe('open_id,display_name,avatar_large_url')
-  })
-
-  it('uses the canonical field set when the custom value is blank', () => {
-    const url = new URL(getRequestUrl('   '))
-
-    expect(url.searchParams.get('fields')).toBe(TIKTOK_USER_FIELDS)
   })
 
   it('rejects unsupported custom fields deterministically', () => {

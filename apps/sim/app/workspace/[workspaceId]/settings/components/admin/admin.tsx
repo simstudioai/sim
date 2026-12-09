@@ -39,6 +39,7 @@ import {
   useAdminUsersByEmails,
   useBanUser,
   useImpersonateUser,
+  useResetUserTwoFactor,
   useSendPasswordReset,
   useSetUserRole,
   useUnbanUser,
@@ -68,6 +69,7 @@ const USER_TABLE_HEADER = (
 type PendingUserAction =
   | { type: 'ban'; userId: string }
   | { type: 'role'; userId: string; nextRole: 'admin' | 'user' }
+  | { type: 'reset-two-factor'; userId: string }
 
 const MOTHERSHIP_ENV_OPTIONS: { value: MothershipEnvironment; label: string }[] = [
   { value: 'default', label: 'Default' },
@@ -89,6 +91,7 @@ export function Admin() {
   const unbanUser = useUnbanUser()
   const impersonateUser = useImpersonateUser()
   const sendPasswordReset = useSendPasswordReset()
+  const resetTwoFactor = useResetUserTwoFactor()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
   const { data: recentUsers } = useAdminUsersByEmails(recentEmails)
 
@@ -226,8 +229,29 @@ export function Admin() {
     )
   }
 
+  const handleConfirmResetTwoFactor = () => {
+    if (pendingAction?.type !== 'reset-two-factor') return
+    const email = pendingUser?.email ?? 'this user'
+    resetTwoFactor.mutate(
+      { userId: pendingAction.userId, email },
+      {
+        onSuccess: () => {
+          closePendingAction()
+          toast.success(`Two-factor reset for ${email}. They were signed out.`)
+        },
+      }
+    )
+  }
+
   const pendingUserIds = new Set<string>()
-  for (const mutation of [setUserRole, banUser, unbanUser, impersonateUser, sendPasswordReset]) {
+  for (const mutation of [
+    setUserRole,
+    banUser,
+    unbanUser,
+    impersonateUser,
+    sendPasswordReset,
+    resetTwoFactor,
+  ]) {
     if (mutation.isPending && mutation.variables?.userId)
       pendingUserIds.add(mutation.variables.userId)
   }
@@ -273,6 +297,14 @@ export function Admin() {
                           ),
                       }
                     )
+                  },
+                  disabled: pendingUserIds.has(u.id),
+                },
+                {
+                  label: 'Reset two-factor',
+                  onSelect: () => {
+                    resetTwoFactor.reset()
+                    setPendingAction({ type: 'reset-two-factor', userId: u.id })
                   },
                   disabled: pendingUserIds.has(u.id),
                 },
@@ -566,6 +598,37 @@ export function Admin() {
         }}
       >
         <ChipModalError>{setUserRole.error?.message}</ChipModalError>
+      </ChipConfirmModal>
+
+      <ChipConfirmModal
+        open={pendingAction?.type === 'reset-two-factor'}
+        onOpenChange={(open) => {
+          if (!open) closePendingAction()
+        }}
+        srTitle='Reset two-factor'
+        title='Reset two-factor'
+        text={[
+          'Resetting ',
+          { text: pendingUser?.email ?? 'this user', bold: true },
+          ' ',
+          {
+            text: 'removes their two-factor authentication and signs them out everywhere.',
+            error: true,
+          },
+          ' If their organization requires it, they set it up again on their next sign-in.',
+        ]}
+        confirm={{
+          label: 'Reset',
+          onClick: handleConfirmResetTwoFactor,
+          pending: resetTwoFactor.isPending,
+          pendingLabel: 'Resetting...',
+        }}
+      >
+        <ChipModalError>
+          {resetTwoFactor.error
+            ? getErrorMessage(resetTwoFactor.error, 'Could not reset two-factor')
+            : null}
+        </ChipModalError>
       </ChipConfirmModal>
 
       <AddUserModal

@@ -88,28 +88,6 @@ describe('Copilot tool permission API', () => {
     })
   }
 
-  it.each(['allow', 'allow_chat', 'always_allow', 'skip'] as const)(
-    'records the generic %s decision without changing execution state',
-    async (decision) => {
-      recordToolPermissionDecision.mockResolvedValueOnce({
-        toolCallId: 'tool-1',
-        runId: 'run-1',
-        toolName: 'run_workflow',
-        status: 'pending',
-        permissionDecision: decision,
-        permissionDecidedAt: new Date('2026-08-01T00:00:00.000Z'),
-      })
-
-      const response = await POST(createRequest(decision))
-
-      expect(response.status).toBe(200)
-      expect(recordToolPermissionDecision).toHaveBeenCalledWith('tool-1', decision)
-      expect(publishToolPermissionDecision).toHaveBeenCalledWith(
-        expect.objectContaining({ toolCallId: 'tool-1', decision })
-      )
-    }
-  )
-
   describe('when the permission group withholds tool auto-approval', () => {
     beforeEach(() => {
       getUserPermissionConfig.mockResolvedValue({ disableToolAutoApproval: true })

@@ -12,6 +12,7 @@ export const shopifyGetCollectionTool: ToolConfig<
   description:
     'Get a specific collection by ID, including its products. Use this to retrieve products within a collection.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -58,6 +59,9 @@ export const shopifyGetCollectionTool: ToolConfig<
     method: 'POST',
     headers: getShopifyHeaders,
     body: (params) => {
+      if (!params.collectionId?.trim()) {
+        throw new Error('Collection ID is required')
+      }
       const productsFirst = getShopifyPageSize(params.productsFirst)
 
       return {

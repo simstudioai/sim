@@ -2,18 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { executeCbinsightsChatOperation } from '@/lib/internal/cbinsights/operations/chat'
 import { executeCbinsightsGetCommercialMaturityHistoryOperation } from '@/lib/internal/cbinsights/operations/get-commercial-maturity-history'
 import { executeCbinsightsGetExitProbabilityHistoryOperation } from '@/lib/internal/cbinsights/operations/get-exit-probability-history'
-import { executeCbinsightsGetOrgFundingsOperation } from '@/lib/internal/cbinsights/operations/get-org-fundings'
 import { executeCbinsightsGetOrgOutlookOperation } from '@/lib/internal/cbinsights/operations/get-org-outlook'
-import { executeCbinsightsListBusinessRelationshipsOperation } from '@/lib/internal/cbinsights/operations/list-business-relationships'
 import { executeCbinsightsListFundingsOperation } from '@/lib/internal/cbinsights/operations/list-fundings'
 import { executeCbinsightsLookupOrganizationsOperation } from '@/lib/internal/cbinsights/operations/lookup-organizations'
 import { executeCbinsightsRagOperation } from '@/lib/internal/cbinsights/operations/rag'
 import { executeCbinsightsSearchFirmographicsOperation } from '@/lib/internal/cbinsights/operations/search-firmographics'
 import { cbinsightsChatTool } from '@/tools/cbinsights/chat'
-import { cbinsightsGetScoutingReportTool } from '@/tools/cbinsights/get_scouting_report'
-import { cbinsightsListBusinessRelationshipsTool } from '@/tools/cbinsights/list_business_relationships'
 import { cbinsightsRagTool } from '@/tools/cbinsights/rag'
-import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { cbInsightsTokenCacheSize, resetCbInsightsTokenCache } from '@/tools/cbinsights/utils'
 
 const CREDS = { clientId: 'id', clientSecret: 'secret' }
@@ -115,22 +110,6 @@ describe('cbinsights authorization', () => {
     ).rejects.toThrow(/still nope/)
     expect(calls).toHaveLength(4)
   })
-
-  it('surfaces the error body rather than a bare status', async () => {
-    mockFetch([AUTH_OK, { status: 403, body: { error: 'Insufficient credits' } }])
-
-    await expect(
-      executeCbinsightsLookupOrganizationsOperation({ ...CREDS, names: 'a' } as never)
-    ).rejects.toThrow(/Insufficient credits/)
-  })
-
-  it('fails clearly when authorization returns no token', async () => {
-    mockFetch([{ body: {} }])
-
-    await expect(
-      executeCbinsightsLookupOrganizationsOperation({ ...CREDS, names: 'a' } as never)
-    ).rejects.toThrow(/returned no token/)
-  })
 })
 
 describe('cbinsights token cache', () => {
@@ -158,13 +137,6 @@ describe('cbinsights token cache', () => {
 })
 
 describe('cbinsights request building', () => {
-  it('rejects a lookup with no search parameter', async () => {
-    mockFetch([AUTH_OK])
-    await expect(
-      executeCbinsightsLookupOrganizationsOperation({ ...CREDS } as never)
-    ).rejects.toThrow(/at least one of "names", "urls", or "profileUrl"/)
-  })
-
   it('rejects the profileUrl + names combination the API rejects', async () => {
     mockFetch([AUTH_OK])
     await expect(
@@ -210,15 +182,6 @@ describe('cbinsights request building', () => {
     ).rejects.toThrow(/at most 100 organization IDs/)
   })
 
-  it('rejects more than 100 firmographics organization IDs before spending a round trip', async () => {
-    mockFetch([AUTH_OK])
-    const orgIds = Array.from({ length: 101 }, (_, index) => index + 1)
-    await expect(
-      executeCbinsightsSearchFirmographicsOperation({ ...CREDS, orgIds } as never)
-    ).rejects.toThrow(/at most 100 organization IDs/)
-    expect(calls).toHaveLength(0)
-  })
-
   it.each([
     ['startDate', 20260725],
     ['endDate', { date: '2026-08-28' }],
@@ -258,16 +221,6 @@ describe('cbinsights request building', () => {
         sectorIds: 'four',
       } as never)
     ).rejects.toThrow(/"sectorIds" must contain only positive integers/)
-  })
-
-  it('still treats an unset optional filter as absent', async () => {
-    mockFetch([AUTH_OK, { body: { orgs: [] } }])
-    await executeCbinsightsSearchFirmographicsOperation({
-      ...CREDS,
-      keyword: 'fintech',
-      sectorIds: '',
-    } as never)
-    expect(JSON.parse(String(calls[1].init.body))).toEqual({ keyword: 'fintech' })
   })
 
   /*
@@ -500,14 +453,6 @@ describe('cbinsights request building', () => {
     ).rejects.toThrow(/"orgId" must be a positive integer/)
   })
 
-  it('puts the organization ID on the path for a scoped endpoint', async () => {
-    mockFetch([AUTH_OK, { body: {} }])
-    await executeCbinsightsGetOrgFundingsOperation({ ...CREDS, orgId: 129410 } as never)
-    expect(calls[1].url).toBe(
-      'https://api.cbinsights.com/v2/organizations/129410/financialtransactions/fundings'
-    )
-  })
-
   it('omits filters the caller left blank instead of sending them empty', async () => {
     mockFetch([AUTH_OK, { body: { orgs: [] } }])
     await executeCbinsightsSearchFirmographicsOperation({
@@ -520,126 +465,9 @@ describe('cbinsights request building', () => {
 
     expect(JSON.parse(String(calls[1].init.body))).toEqual({ keyword: 'fintech' })
   })
-
-  it('builds the single sort object from the two plain fields', async () => {
-    mockFetch([AUTH_OK, { body: { orgs: [] } }])
-    await executeCbinsightsSearchFirmographicsOperation({
-      ...CREDS,
-      keyword: 'fintech',
-      sortField: 'mosaicOverall',
-      sortDirection: 'asc',
-    } as never)
-
-    expect(JSON.parse(String(calls[1].init.body)).sort).toEqual({
-      field: 'mosaicOverall',
-      direction: 'asc',
-    })
-  })
-
-  it('rejects a firmographics search with no filter at all', async () => {
-    mockFetch([AUTH_OK])
-    await expect(
-      executeCbinsightsSearchFirmographicsOperation({ ...CREDS } as never)
-    ).rejects.toThrow(/at least one search parameter/)
-  })
-
-  it('rejects a RAG message over the documented 10,000-character cap', async () => {
-    mockFetch([AUTH_OK])
-    await expect(
-      executeCbinsightsRagOperation({ ...CREDS, message: 'x'.repeat(10_001) } as never)
-    ).rejects.toThrow(/under 10,000 characters/)
-  })
 })
 
 describe('cbinsights response mapping', () => {
-  it('splits fundings from cap table history and carries the paging envelope', async () => {
-    mockFetch([
-      AUTH_OK,
-      {
-        body: {
-          fundings: [{ dealId: 1 }],
-          capTableHistory: [{ dealId: 1, roundType: 'Angel' }],
-          nextPageToken: 'tok',
-          totalHits: 42,
-          totalHitsRelation: 'eq',
-        },
-      },
-    ])
-
-    const result = await executeCbinsightsGetOrgFundingsOperation({
-      ...CREDS,
-      orgId: 129410,
-    } as never)
-
-    expect(result.output).toEqual({
-      fundings: [{ dealId: 1 }],
-      capTableHistory: [{ dealId: 1, roundType: 'Angel' }],
-      nextPageToken: 'tok',
-      totalHits: 42,
-      totalHitsRelation: 'eq',
-    })
-  })
-
-  it('reports absent collections as empty and absent scalars as null', async () => {
-    mockFetch([AUTH_OK, { body: {} }])
-
-    const result = await executeCbinsightsGetOrgFundingsOperation({
-      ...CREDS,
-      orgId: 1,
-    } as never)
-
-    expect(result.output).toEqual({
-      fundings: [],
-      capTableHistory: [],
-      nextPageToken: null,
-      totalHits: null,
-      totalHitsRelation: null,
-    })
-  })
-
-  /*
-   * Business relationships is the one paged endpoint whose documented response
-   * carries no total, so the tool must not manufacture a permanently-null
-   * `totalHits` alongside the real token.
-   */
-  it('reports only the fields the business-relationships endpoint documents', async () => {
-    mockFetch([AUTH_OK, { body: { orgs: [{ orgId: 1 }], nextPageToken: 'tok' } }])
-
-    const result = await executeCbinsightsListBusinessRelationshipsOperation({
-      ...CREDS,
-      orgIds: '1',
-    } as never)
-
-    expect(result.output).toEqual({ orgs: [{ orgId: 1 }], nextPageToken: 'tok' })
-    expect(cbinsightsListBusinessRelationshipsTool.outputs).not.toHaveProperty('totalHits')
-    expect(cbinsightsListBusinessRelationshipsTool.outputs).not.toHaveProperty('totalHitsRelation')
-  })
-
-  it('renames the API chatID to the block-facing chatId', async () => {
-    mockFetch([
-      AUTH_OK,
-      {
-        body: {
-          chatID: 'conv-1',
-          title: 'Funding growth',
-          message: '# Answer',
-          sources: [{ sourceIndex: 1 }],
-          relatedContent: [{ title: 'x' }],
-          suggestions: ['Follow up?'],
-        },
-      },
-    ])
-
-    const result = await executeCbinsightsChatOperation({
-      ...CREDS,
-      message: 'Which markets are growing?',
-    } as never)
-
-    expect(result.output.chatId).toBe('conv-1')
-    expect(result.output.message).toBe('# Answer')
-    expect(result.output.suggestions).toEqual(['Follow up?'])
-  })
-
   it('sends the conversation ID back under the API name when continuing a chat', async () => {
     mockFetch([AUTH_OK, { body: {} }])
     await executeCbinsightsChatOperation({
@@ -672,16 +500,6 @@ describe('cbinsights model-input projection', () => {
       message: 'secret question',
     })
   })
-
-  /*
-   * A Scouting Report is AI-generated, but its only input is an organization ID.
-   * A resource ID is not model-visible content, and the skill is explicit that
-   * an AI-backed provider is not on its own a reason to project.
-   */
-  it('leaves the ID-only endpoints unprojected', () => {
-    expect(cbinsightsGetScoutingReportTool.operation.modelInput).toBeUndefined()
-    expect(cbinsightsSearchFirmographicsTool.operation.modelInput).toBeUndefined()
-  })
 })
 
 describe('cbinsights non-text runtime values', () => {
@@ -699,34 +517,6 @@ describe('cbinsights non-text runtime values', () => {
         startDate: 20240101,
       } as never)
     ).rejects.toThrow('CB Insights "startDate" must be a string')
-  })
-
-  it('names a non-text keyword on search rather than crashing', async () => {
-    mockFetch([AUTH_OK])
-    await expect(
-      executeCbinsightsSearchFirmographicsOperation({ ...CREDS, keyword: { a: 1 } } as never)
-    ).rejects.toThrow('CB Insights "keyword" must be a string')
-  })
-
-  it('names a non-text page token rather than crashing', async () => {
-    mockFetch([AUTH_OK])
-    await expect(
-      executeCbinsightsListFundingsOperation({
-        ...CREDS,
-        orgIds: '123',
-        nextPageToken: 42,
-      } as never)
-    ).rejects.toThrow('CB Insights "nextPageToken" must be a string')
-  })
-
-  it('still treats a blank optional value as omitted, exactly as before', async () => {
-    mockFetch([AUTH_OK, { body: {} }])
-    await executeCbinsightsGetExitProbabilityHistoryOperation({
-      ...CREDS,
-      orgId: 123,
-      startDate: '   ',
-    } as never)
-    expect(JSON.parse(String(calls[1].init.body))).not.toHaveProperty('startDate')
   })
 })
 

@@ -6,6 +6,7 @@ import type {
   PlannerTask,
 } from '@/tools/microsoft_planner/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('MicrosoftPlannerUpdateTask')
 
@@ -17,6 +18,7 @@ export const updateTaskTool: ToolConfig<
   name: 'Update Microsoft Planner Task',
   description: 'Update a task in Microsoft Planner',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -102,7 +104,7 @@ export const updateTaskTool: ToolConfig<
       if (!taskId) {
         throw new Error('Task ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/tasks/${taskId}`
+      return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}`
     },
     method: 'PATCH',
     headers: (params) => {

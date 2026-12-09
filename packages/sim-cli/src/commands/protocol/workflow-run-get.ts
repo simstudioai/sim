@@ -1,15 +1,17 @@
 import { isRecordLike } from '@sim/utils/object'
+import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import type { Command } from 'commander'
 import { CLI_CONTRACT } from '../../contract/commands'
 import { V2_OPERATIONS } from '../../generated/v2-api'
 import { SimApiError } from '../../http/client'
+import { heldAction } from '../../runtime/build'
 import {
   type Connection,
   callsOperations,
   type OperationClient,
 } from '../../runtime/called-operations'
 import { retypeApiError } from '../../runtime/naming'
-import { buildRequest, readListValues } from '../../runtime/request'
+import { buildRequest, flagSpecFor, readListFlag } from '../../runtime/request'
 import { renderResult } from '../../runtime/result'
 import type { OperationSpec } from '../../runtime/types'
 
@@ -19,24 +21,9 @@ import type { OperationSpec } from '../../runtime/types'
  * The same test the run resource applies (`isValidUuid`) before deciding a
  * selector head is a name it cannot resolve.
  */
-const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const BLOCK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const SELECT_OUTPUT_FLAG = 'select-output'
-
-/**
- * A block name as the executor compares one: lowercased, whitespace and dots
- * removed.
- *
- * `normalizeWorkflowBlockName` in `@sim/workflow-types`, restated. It is the
- * rule `workflows run --select-output` resolves names with server-side and the
- * one every block-name conflict check applies, so `Summarize Result` and
- * `summarizeresult` name the same block on both commands. Restated rather than
- * imported because this package ships standalone and carries no workspace
- * dependency.
- */
-function normalizeBlockName(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, '').replace(/\./g, '')
-}
 
 interface WorkflowBlock {
   id: string
@@ -105,9 +92,9 @@ function resolveSelection(
     const { head, path } = splitSelector(selector)
     let blockId = head
     if (!BLOCK_ID.test(head)) {
-      const wanted = normalizeBlockName(head)
+      const wanted = normalizeWorkflowBlockName(head)
       const matches = blocks.filter(
-        (block) => block.id === head || normalizeBlockName(block.name) === wanted
+        (block) => block.id === head || normalizeWorkflowBlockName(block.name) === wanted
       )
       if (matches.length === 0) {
         unresolved.push(selector)
@@ -229,13 +216,12 @@ async function readRunByName(
  */
 export function attachWorkflowRunGet(runs: Command): void {
   const get = runs.commands.find((command) => command.name() === 'get')
-  const held = (get as (Command & { _actionHandler?: unknown }) | undefined)?._actionHandler
-  if (!get || typeof held !== 'function') {
+  const previous = heldAction(get)
+  if (!get || !previous) {
     throw new Error(
       'workflows runs get must be registered before block names can be attached to it'
     )
   }
-  const previous = held as (args: unknown[]) => unknown
   const connectGet = callsOperations(get, ['getWorkflowRun', 'getWorkflowState'])
 
   get.action(async (runId: string, _options: unknown, command: Command): Promise<void> => {
@@ -246,7 +232,11 @@ export function attachWorkflowRunGet(runs: Command): void {
     }
     // Expanded here, once: a `@-` source cannot be read twice, and the
     // generated path would read it again if it still saw the `@`.
-    const typed = await readListValues(raw, SELECT_OUTPUT_FLAG)
+    const typed = await readListFlag(
+      raw,
+      flagSpecFor('getWorkflowRun', 'selectedOutputs'),
+      SELECT_OUTPUT_FLAG
+    )
     command.setOptionValue('selectOutput', typed)
     if (typed.every(isIdHeaded)) {
       await previous(command.processedArgs)

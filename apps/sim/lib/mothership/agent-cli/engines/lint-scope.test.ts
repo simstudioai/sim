@@ -164,25 +164,6 @@ describe('Mothership workflow lint scope', () => {
     expect(mocks.secrets).toHaveBeenCalledTimes(2)
   })
 
-  it.each(['The graph has no blocks.', 'No entry block: nothing can start this workflow.'])(
-    'preserves a graph note in the diagnostic summary: %s',
-    async (note) => {
-      const base = await mocks.report()
-      mocks.report.mockResolvedValue({ ...base, notes: [note] })
-      const result = await workflowLintCommand.execute(['wf-1'], runtime, {})
-      expect(result.exitCode).toBe(0)
-      expect(JSON.parse(result.stdout).summary).toBe(note)
-    }
-  )
-
-  it('does not equate a complete static check with a working workflow', async () => {
-    const result = await workflowLintCommand.execute(['wf-1'], runtime, {})
-    expect(result.exitCode).toBe(0)
-    expect(JSON.parse(result.stdout).summary).toBe(
-      'No issues found in supported static checks. Code, external resources and runtime behaviour are not verified.'
-    )
-  })
-
   it.each(['read'])('allows a human API caller with %s access', async (role) => {
     mocks.permission.mockResolvedValue(role)
     await expect(

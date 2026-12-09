@@ -9,6 +9,7 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
   description:
     'Generate a video from a text prompt, and optionally a start frame image, with a model in the Fal.ai video catalog',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     provider: {
@@ -80,7 +81,6 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
     apiKeyParam: 'apiKey',
     byokProviderId: 'falai',
     exactCostSettlement: 'falai',
-    requiresPaidPlan: true,
     pricing: {
       type: 'custom',
       getCost: (_params, output) => {

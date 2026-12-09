@@ -45,7 +45,7 @@ const attempt = {
   provider: 'github-repositories',
   invitationToken: 'invitation-token',
   optionId: 'option-1',
-  returnTo: 'search',
+  origin: 'search',
 } as const
 
 function completeCallback() {
@@ -104,7 +104,7 @@ describe('GitHub managed OAuth failure presentation', () => {
       } else {
         expect(location.pathname).toBe('/credential-groups/enroll/invitation-token')
         expect(location.searchParams.get('optionId')).toBe(attempt.optionId)
-        expect(location.searchParams.get('returnTo')).toBe('search')
+        expect(location.searchParams.get('origin')).toBe('search')
       }
       expect(logError).toHaveBeenCalledExactlyOnceWith('Managed OAuth authorization failed', {
         provider: 'github-repositories',
@@ -175,7 +175,7 @@ describe('GitHub installation setup OAuth return target', () => {
     async (stage) => {
       mocks.consumeAttempt.mockResolvedValue({
         ...attempt,
-        returnTo: 'github-installation',
+        origin: 'github-installation',
         organizationId: 'organization',
         completionId,
       })
@@ -200,7 +200,7 @@ describe('GitHub installation setup OAuth return target', () => {
   it('resumes only the server-owned setup after the guarded OAuth completion', async () => {
     mocks.consumeAttempt.mockResolvedValue({
       ...attempt,
-      returnTo: 'github-installation',
+      origin: 'github-installation',
       organizationId: 'organization',
       completionId,
       completionRedirect: true,
@@ -218,7 +218,7 @@ describe('GitHub installation setup OAuth return target', () => {
   it('returns classified OAuth failure to setup status without accepting a client redirect URL', async () => {
     mocks.consumeAttempt.mockResolvedValue({
       ...attempt,
-      returnTo: 'github-installation',
+      origin: 'github-installation',
       organizationId: 'organization',
       completionId,
       completionRedirect: true,
@@ -239,32 +239,40 @@ describe('GitHub installation setup OAuth return target', () => {
   })
 })
 
-describe('Integrations OAuth completion', () => {
-  it.each([undefined, 'denied'])(
-    'returns the originating organization on completion: %s',
-    async (error) => {
+describe('Slack return destination', () => {
+  const forgedReturn = 'https://evil.example'
+
+  function callbackWithForgedReturn() {
+    return handleCredentialGroupOAuthCallback({
+      request: createMockRequest({
+        url: `https://sim.test/api/auth/oauth2/callback/github-repositories?state=cg_state&code=code-1&return=${encodeURIComponent(forgedReturn)}`,
+      }),
+      provider: 'github-repositories',
+      query: { state: 'cg_state', code: 'code-1' },
+      limited: null,
+    })
+  }
+
+  beforeEach(() => {
+    mocks.authenticate.mockResolvedValue({ kind: 'credential_group_enrollment' })
+    mocks.completeOAuth.mockResolvedValue({ connectedOptionId: attempt.optionId })
+  })
+
+  it.each([
+    { stored: undefined, expected: null },
+    { stored: 'slack', expected: 'slack' },
+  ])(
+    'returns to $expected from the stored attempt, ignoring the callback query',
+    async ({ stored, expected }) => {
       mocks.consumeAttempt.mockResolvedValueOnce({
         ...attempt,
-        returnTo: 'integrations',
-        organizationId: 'organization-1',
-        completionRedirect: true,
-        completionId,
+        origin: 'connect',
+        ...(stored ? { returnTo: stored } : {}),
       })
-      mocks.authenticate.mockResolvedValueOnce({ kind: 'credential_group_enrollment' })
-      mocks.completeOAuth.mockResolvedValueOnce({ connectedOptionId: 'option-1' })
-      const response = await handleCredentialGroupOAuthCallback({
-        request: createMockRequest({
-          url: 'https://sim.test/api/auth/oauth2/callback/github-repositories',
-        }),
-        provider: 'github-repositories',
-        query: { state: 'cg_state', code: 'code-1', ...(error ? { error } : {}) },
-        limited: null,
-      })
-      const destination = new URL(response.headers.get('location')!, 'https://sim.test')
-      expect(destination.pathname).toBe('/credential-groups/complete')
-      expect(destination.searchParams.get('completionId')).toBe(completionId)
-      expect(destination.searchParams.get('organizationId')).toBe('organization-1')
-      expect(destination.searchParams.get('oauth')).toBe(error ?? null)
+      const response = await callbackWithForgedReturn()
+      const destination = new URL(response.headers.get('location') ?? '', 'https://sim.test')
+      expect(destination.pathname).toBe('/credential-groups/enroll/invitation-token')
+      expect(destination.searchParams.get('return')).toBe(expected)
     }
   )
 })

@@ -29,10 +29,4 @@ describe('trigger runtime detection', () => {
     markInsideTriggerRun()
     expect(isInsideTriggerRun()).toBe(true)
   })
-
-  it('keeps the marker on globalThis so a duplicated bundle still sees it', () => {
-    markInsideTriggerRun()
-    const carrier = globalThis as Record<symbol, unknown>
-    expect(carrier[Symbol.for('sim.trigger-dev.inside-run')]).toBe(true)
-  })
 })

@@ -1,12 +1,14 @@
 import type { GoogleVaultMatterActionParams } from '@/tools/google_vault/types'
 import { enhanceGoogleVaultError } from '@/tools/google_vault/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const reopenMattersTool: ToolConfig<GoogleVaultMatterActionParams> = {
   id: 'google_vault_reopen_matters',
   name: 'Vault Reopen Matter',
   description: 'Reopen a closed matter',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -29,7 +31,8 @@ export const reopenMattersTool: ToolConfig<GoogleVaultMatterActionParams> = {
   },
 
   request: {
-    url: (params) => `https://vault.googleapis.com/v1/matters/${params.matterId.trim()}:reopen`,
+    url: (params) =>
+      `https://vault.googleapis.com/v1/matters/${safeUrlPathSegment(params.matterId, 'matterId')}:reopen`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

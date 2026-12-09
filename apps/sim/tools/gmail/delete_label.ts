@@ -1,5 +1,6 @@
 import { GMAIL_API_BASE } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 interface GmailDeleteLabelParams {
   accessToken: string
@@ -20,6 +21,7 @@ export const gmailDeleteLabelV2Tool: ToolConfig<GmailDeleteLabelParams, GmailDel
     name: 'Gmail Delete Label',
     description: 'Delete a label from Gmail',
     version: '2.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -42,7 +44,8 @@ export const gmailDeleteLabelV2Tool: ToolConfig<GmailDeleteLabelParams, GmailDel
     },
 
     request: {
-      url: (params: GmailDeleteLabelParams) => `${GMAIL_API_BASE}/labels/${params.labelId}`,
+      url: (params: GmailDeleteLabelParams) =>
+        `${GMAIL_API_BASE}/labels/${safeUrlPathSegment(params.labelId, 'labelId')}`,
       method: 'DELETE',
       headers: (params: GmailDeleteLabelParams) => ({
         Authorization: `Bearer ${params.accessToken}`,

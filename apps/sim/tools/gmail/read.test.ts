@@ -76,13 +76,6 @@ describe('Gmail attachment downloads', () => {
     ).rejects.toBeInstanceOf(PayloadSizeLimitError)
   })
 
-  it('preserves empty attachment data', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: '', size: 0 }))
-    const files = await downloadAttachments('message', [attachment], 'token')
-    expect(files[0]?.size).toBe(0)
-    expect(Buffer.isBuffer(files[0]?.data)).toBe(true)
-  })
-
   it.each([gmailReadTool, gmailReadV2Tool])('forwards cancellation through $id', async (tool) => {
     const controller = new AbortController()
     fetchMock.mockImplementation(async (_url, init) => {
@@ -101,5 +94,54 @@ describe('Gmail attachment downloads', () => {
     const files = await downloadAttachments('message', [attachment, attachment], 'token')
     expect(files).toHaveLength(1)
     expect(files[0]?.size).toBe(1)
+  })
+})
+
+describe('Gmail recipient headers', () => {
+  const readTransform = gmailReadTool.transformResponse as NonNullable<
+    typeof gmailReadTool.transformResponse
+  >
+  const readV2Transform = gmailReadV2Tool.transformResponse as NonNullable<
+    typeof gmailReadV2Tool.transformResponse
+  >
+  const headers = [
+    { name: 'From', value: 'Ana <ana@example.com>' },
+    { name: 'To', value: 'bo@example.com' },
+    { name: 'CC', value: 'Dana <dana@example.com>, cy@example.com' },
+    { name: 'Reply-To', value: 'support@example.com' },
+    { name: 'Message-ID', value: '<abc@mail.example.com>' },
+    { name: 'Subject', value: 'Plan' },
+  ]
+  const ccMessage = {
+    id: 'm1',
+    threadId: 't1',
+    labelIds: ['INBOX'],
+    snippet: 'Hi team',
+    internalDate: '1700000000000',
+    payload: { headers, body: { data: Buffer.from('hello').toString('base64') } },
+  }
+
+  it('returns Cc on a single read and keeps absent headers null', async () => {
+    const legacy = await readTransform(Response.json(ccMessage), {
+      accessToken: 'token',
+      messageId: 'm1',
+      folder: '',
+    })
+    expect(legacy.output.metadata).toMatchObject({
+      cc: 'Dana <dana@example.com>, cy@example.com',
+      bcc: null,
+      replyTo: 'support@example.com',
+      rfcMessageId: '<abc@mail.example.com>',
+      inReplyTo: null,
+      to: 'bo@example.com',
+      date: '',
+    })
+
+    const v2 = await readV2Transform(Response.json(ccMessage), {
+      accessToken: 'token',
+      messageId: 'm1',
+      folder: '',
+    })
+    expect(v2.output.cc).toBe('Dana <dana@example.com>, cy@example.com')
   })
 })

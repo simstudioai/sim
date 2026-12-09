@@ -3,6 +3,7 @@ import type {
   MicrosoftWordToolParams,
   MicrosoftWordUpdateResponse,
 } from '@/tools/microsoft_word/types'
+import { DOCUMENT_METADATA_DETAIL_PROPERTIES } from '@/tools/microsoft_word/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 type UpdateToolConfig = InternalToolConfig<MicrosoftWordToolParams, MicrosoftWordUpdateResponse>
@@ -13,6 +14,7 @@ export const updateTool: UpdateToolConfig = {
   description:
     'Replace the entire contents of an existing Microsoft Word (.docx) document with new text. The previous content and its formatting are discarded — use Append to add to a document instead.',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -82,6 +84,7 @@ export const updateTool: UpdateToolConfig = {
           description: 'ISO 8601 last modification time',
           optional: true,
         },
+        ...DOCUMENT_METADATA_DETAIL_PROPERTIES,
       },
     },
   },

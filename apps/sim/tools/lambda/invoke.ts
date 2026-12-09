@@ -9,6 +9,7 @@ export const invokeTool: InternalToolConfig<LambdaInvokeParams, LambdaInvokeResp
   description:
     'Invoke a Lambda function synchronously for its response payload, asynchronously to queue execution, or as a dry run to check permissions.',
   version: '1.0.0',
+  effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,
 
   params: {
@@ -69,6 +70,13 @@ export const invokeTool: InternalToolConfig<LambdaInvokeParams, LambdaInvokeResp
       visibility: 'user-or-llm',
       description: 'Version number or alias name to act on. Omit to target the function itself',
     },
+    tenantId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Tenant identifier for a function with tenant isolation enabled (required by those functions, rejected by others)',
+    },
   },
 
   operation: {
@@ -82,6 +90,7 @@ export const invokeTool: InternalToolConfig<LambdaInvokeParams, LambdaInvokeResp
       ...(isSupplied(params.logType) && { logType: params.logType }),
       ...(isSupplied(params.clientContext) && { clientContext: params.clientContext }),
       ...(isSupplied(params.qualifier) && { qualifier: params.qualifier }),
+      ...(isSupplied(params.tenantId) && { tenantId: params.tenantId }),
     }),
   },
 

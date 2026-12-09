@@ -1,7 +1,7 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import { SQUARE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ListLocationsParams, LocationListResponse } from '@/tools/square/types'
-import { LOCATION_OUTPUT, SQUARE_BASE_URL, squareHeaders } from '@/tools/square/types'
+import { LOCATION_OUTPUT, SQUARE_ENVIRONMENTS, squareHeaders } from '@/tools/square/types'
 import type { ToolConfig } from '@/tools/types'
 
 export const squareListLocationsTool: ToolConfig<ListLocationsParams, LocationListResponse> = {
@@ -9,10 +9,12 @@ export const squareListLocationsTool: ToolConfig<ListLocationsParams, LocationLi
   name: 'Square List Locations',
   description: 'List all locations associated with the Square account',
   version: '1.0.0',
+  effect: 'read',
   oauth: SQUARE_CREDENTIAL_OAUTH,
   errorExtractor: ErrorExtractorId.SQUARE_ERRORS,
 
   params: {
+    environment: SQUARE_ENVIRONMENTS.param,
     apiKey: {
       type: 'string',
       required: true,
@@ -22,7 +24,7 @@ export const squareListLocationsTool: ToolConfig<ListLocationsParams, LocationLi
   },
 
   request: {
-    url: () => `${SQUARE_BASE_URL}/v2/locations`,
+    url: (params) => `${SQUARE_ENVIRONMENTS.apiBase(params.environment)}/v2/locations`,
     method: 'GET',
     headers: (params) => squareHeaders(params.apiKey),
   },

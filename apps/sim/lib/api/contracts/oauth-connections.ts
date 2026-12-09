@@ -7,8 +7,6 @@ import type {
 } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const MANAGED_OAUTH_DELEGATION_HEADER = 'x-sim-managed-oauth-delegation'
-
 export const oauthAccountSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -61,7 +59,7 @@ const oauthCredentialDraftIdSchema = z
   .min(1, 'draftId is required')
   .max(255, 'draftId must be at most 255 characters')
 
-export const trelloAuthorizeQuerySchema = z.object({
+const trelloAuthorizeQuerySchema = z.object({
   returnUrl: z
     .string()
     .min(1, 'Return URL cannot be empty')
@@ -77,81 +75,8 @@ const trelloCallbackQuerySchema = z
   })
   .passthrough()
 
-/** Google domain-wide-delegation subject. Also applied by in-process credential callers. */
+/** Google domain-wide-delegation subject, validated for in-process credential callers. */
 export const impersonateEmailSchema = z.string().email()
-
-export const oauthTokenRequestBodySchema = z
-  .object({
-    credentialId: z.string().min(1).optional(),
-    credentialAccountUserId: z.string().min(1).optional(),
-    providerId: z.string().min(1).optional(),
-    toolId: z.string().min(1).optional(),
-    workflowId: z.string().min(1).nullish(),
-    scopes: z.array(z.string()).optional(),
-    impersonateEmail: impersonateEmailSchema.optional(),
-  })
-  .refine(
-    (data) => data.credentialId || (data.credentialAccountUserId && data.providerId),
-    'Either credentialId or (credentialAccountUserId + providerId) is required'
-  )
-
-export const oauthTokenGetQuerySchema = z.object({
-  credentialId: z
-    .string({
-      error: 'Credential ID is required',
-    })
-    .min(1, 'Credential ID is required'),
-})
-
-export const oauthTokenPostQuerySchema = z.object({
-  userId: z.string().min(1).optional(),
-})
-
-export const oauthTokenPostHeadersSchema = z.object({
-  [MANAGED_OAUTH_DELEGATION_HEADER]: z.string().min(1).optional(),
-})
-
-const oauthTokenResponseSchema = z.object({
-  accessToken: z.string(),
-  credentialType: z.enum(['oauth', 'managed_oauth', 'service_account']).optional(),
-  idToken: z.string().optional(),
-  instanceUrl: z.string().optional(),
-  /** Zoho Desk — the data-center-scoped Desk REST base for this credential. */
-  apiDomain: z.string().optional(),
-  cloudId: z.string().optional(),
-  domain: z.string().optional(),
-  providerWorkspaceId: z.string().optional(),
-  /** Datadog — the application key sent beside the API key (`accessToken`). */
-  applicationKey: z.string().optional(),
-  realmId: z.string().optional(),
-  quickBooksEnvironment: z.enum(['sandbox', 'production']).optional(),
-  authStyle: z.enum(['x-api-token', 'snowflake-workload-identity', 'basic']).optional(),
-})
-
-/** Token material a resolved credential yields, on the wire and in-process alike. */
-export type OAuthTokenResponse = z.output<typeof oauthTokenResponseSchema>
-
-export const oauthTokenGetContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/auth/oauth/token',
-  query: oauthTokenGetQuerySchema,
-  response: {
-    mode: 'json',
-    schema: oauthTokenResponseSchema,
-  },
-})
-
-export const oauthTokenPostContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/auth/oauth/token',
-  query: oauthTokenPostQuerySchema,
-  headers: oauthTokenPostHeadersSchema,
-  body: oauthTokenRequestBodySchema,
-  response: {
-    mode: 'json',
-    schema: oauthTokenResponseSchema,
-  },
-})
 
 export const shopifyAuthorizeQuerySchema = z.object({
   shop: z.string().optional(),
@@ -231,7 +156,7 @@ const MAX_OAUTH_RETURN_URL_LENGTH = 2048
 const MAX_OAUTH_STATE_LENGTH = 256
 const MAX_OAUTH_ERROR_LENGTH = 2048
 
-export const instagramAuthorizeQuerySchema = z.object({
+const instagramAuthorizeQuerySchema = z.object({
   returnUrl: z
     .string()
     .min(1, 'Return URL cannot be empty')
@@ -248,7 +173,7 @@ export const authorizeInstagramContract = defineRouteContract({
   response: { mode: 'redirect' },
 })
 
-export const instagramCallbackQuerySchema = z.object({
+const instagramCallbackQuerySchema = z.object({
   code: z
     .string()
     .min(1, 'Authorization code cannot be empty')

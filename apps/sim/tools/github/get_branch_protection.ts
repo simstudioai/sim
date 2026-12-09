@@ -1,3 +1,4 @@
+import { githubRefPath, githubRepoPath } from '@/tools/github/request-path'
 import type { BranchProtectionResponse, GetBranchProtectionParams } from '@/tools/github/types'
 import { BRANCH_PROTECTION_OUTPUT_PROPERTIES } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -12,6 +13,7 @@ export const getBranchProtectionTool: ToolConfig<
   description:
     'Get the branch protection rules for a specific branch, including status checks, review requirements, and restrictions.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -43,7 +45,7 @@ export const getBranchProtectionTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/branches/${params.branch}/protection`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/branches/${githubRefPath(params.branch, 'branch')}/protection`,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github+json',
@@ -190,6 +192,7 @@ export const getBranchProtectionV2Tool: ToolConfig<GetBranchProtectionParams, an
   name: getBranchProtectionTool.name,
   description: getBranchProtectionTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getBranchProtectionTool.params,
   request: getBranchProtectionTool.request,

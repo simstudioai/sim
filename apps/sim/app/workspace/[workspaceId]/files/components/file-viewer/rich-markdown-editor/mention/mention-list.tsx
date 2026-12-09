@@ -21,7 +21,7 @@ export function mentionItemMatches(item: MentionItem, query: string): boolean {
  * search is settling — the other families alone can fill it, so an empty match is not yet
  * "no results" until the files answering the query have landed.
  */
-export function mentionEmptyLabel(menu: MentionMenuData): string {
+function mentionEmptyLabel(menu: MentionMenuData): string {
   return menu.items.length === 0 || menu.filesPending ? 'Loading…' : 'No results'
 }
 

@@ -39,6 +39,10 @@ import type { SubscriptionPlan } from '@/lib/core/rate-limiter/types'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
 import { claimBlockedRunLog } from '@/lib/execution/blocked-run-log'
 import { LoggingSession, type SessionStartParams } from '@/lib/logs/execution/logging-session'
+import {
+  isPersonWorkflowRun,
+  recordMemberActivity,
+} from '@/lib/organizations/member-activity/record'
 import type { CoreTriggerType } from '@/stores/logs/filters/types'
 
 const logger = createLogger('ExecutionPreprocessing')
@@ -56,6 +60,10 @@ const RESERVATION_DENIAL_MESSAGE = {
     'This billing account has no guaranteed base-charge headroom. Wait for in-progress executions to finish or raise the usage limit.',
   member_headroom:
     'Your organization member usage limit has no guaranteed base-charge headroom. Wait for in-progress executions to finish or ask an administrator to raise your limit.',
+  payer_limit_reached:
+    "Usage limit reached: the remaining limit can't cover another execution. Please upgrade your plan or raise your usage limit to continue.",
+  member_limit_reached:
+    "Your organization member usage limit is reached: the remaining limit can't cover another execution. Ask an administrator to raise your limit.",
 } as const satisfies Record<ReservationDenialReason, string>
 
 export interface PreprocessExecutionOptions {
@@ -1108,6 +1116,13 @@ export async function preprocessExecution(
     executionType,
     effectiveTimeoutMs: executionTimeout[executionType],
   })
+  if (isPersonWorkflowRun(useAuthenticatedUserAsActor, triggerType) && userId && workspaceId) {
+    recordMemberActivity({
+      userId,
+      surface: 'workflows',
+      scope: { kind: 'workspace', workspaceId },
+    })
+  }
 
   return {
     success: true,

@@ -4,12 +4,14 @@ import type {
 } from '@/tools/microsoft_ad/types'
 import { GROUP_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getGroupTool: ToolConfig<MicrosoftAdGetGroupParams, MicrosoftAdGetGroupResponse> = {
   id: 'microsoft_ad_get_group',
   name: 'Get Azure AD Group',
   description: 'Get a group by ID from Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -33,7 +35,7 @@ export const getGroupTool: ToolConfig<MicrosoftAdGetGroupParams, MicrosoftAdGetG
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${encodeURIComponent(groupId)}?$select=id,displayName,description,mail,mailEnabled,mailNickname,securityEnabled,groupTypes,visibility,createdDateTime`
+      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}?$select=id,displayName,description,mail,mailEnabled,mailNickname,securityEnabled,groupTypes,visibility,createdDateTime`
     },
     method: 'GET',
     headers: (params) => ({

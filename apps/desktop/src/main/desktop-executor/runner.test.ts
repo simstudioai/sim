@@ -240,6 +240,18 @@ describe('background imports', () => {
     })
   })
 
+  it('reports how many entries a background import left out', async () => {
+    const reports = await reportsFolder()
+    await writeFile(join(reports, '.DS_Store'), 'metadata')
+    const sim = recordingSim()
+    const completion = await runner({ imports: { importEntry: sim.importEntry } }).run(
+      importCall(reports),
+      new AbortController().signal
+    )
+
+    expect(completion.data).toMatchObject({ success: true, skipped: 1 })
+  })
+
   it('reports what landed when an import stops part way, and not to retry it', async () => {
     const sim = recordingSim((request) =>
       request.relativePath === 'q3/summary.txt' ? new Error('Sim refused the entry') : null

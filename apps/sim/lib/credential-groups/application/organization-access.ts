@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import { ORGANIZATION_ACCOUNT_POLICY_DOCUMENT_MAX_BYTES } from '@sim/db/credential-group-resource-policies'
 import { workspace } from '@sim/db/schema'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { escapeLikePattern } from '@sim/utils/string'
+import { and, asc, eq, ilike, inArray, isNull, notInArray } from 'drizzle-orm'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -9,11 +10,12 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import {
   buildOrganizationAccountAccessPolicy,
   listOrganizationAccountWorkspaceGrants,
+  listOrganizationAccountWorkspaceIds,
   organizationAccountAccessPolicyCodec,
 } from '@/lib/credential-groups/application/workspace-access-policy'
 import { getOrganizationCredentialTypeCatalog } from '@/lib/credential-groups/credential-types'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
-import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
+import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT } from '@/lib/credential-groups/limits'
 import {
   type OrganizationAccountWorkspaceGrant,
   organizationAccountWorkspaceGrantsSchema,
@@ -55,37 +57,87 @@ async function requireGroup(organizationId: string) {
   return group
 }
 
+/** The organization's connected-accounts group and its Access policy; not found when either is missing. */
+export async function requireOrganizationAccountAccess(organizationId: string) {
+  const group = await requireGroup(organizationId)
+  const policy = await requireResourcePolicy({
+    organizationId,
+    resourceType: 'credential_group',
+    resourceId: group.credentialGroupId,
+    codec: organizationAccountAccessPolicyCodec,
+  })
+  return { group, policy }
+}
+
+const activeOrganizationWorkspace = (organizationId: string) =>
+  and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt))
+
+/**
+ * The granted workspaces still active in the organization, by name. A grant whose workspace was
+ * archived or moved away since is left out; the next save drops it from the policy.
+ */
+export async function listActiveGrantedWorkspaces(
+  organizationId: string,
+  grantedIds: string[]
+): Promise<{ id: string; name: string }[]> {
+  if (!grantedIds.length) return []
+  return db
+    .select({ id: workspace.id, name: workspace.name })
+    .from(workspace)
+    .where(and(activeOrganizationWorkspace(organizationId), inArray(workspace.id, grantedIds)))
+    .orderBy(asc(workspace.name), asc(workspace.id))
+}
+
+/**
+ * The Access grants of active workspaces, with their names. Reads only granted workspaces, so it
+ * is bounded by the grant cap however many workspaces the organization has.
+ */
 export const getOrganizationAccountWorkspaceAccess = defineOrganizationAccountsUseCase({
   operation: organizationAccountAccessOperations.read,
   async execute({ context }) {
-    const group = await requireGroup(context.organizationId)
-    const [policy, workspaces] = await Promise.all([
-      requireResourcePolicy({
-        organizationId: context.organizationId,
-        resourceType: 'credential_group',
-        resourceId: group.credentialGroupId,
-        codec: organizationAccountAccessPolicyCodec,
-      }),
-      db
-        .select({ id: workspace.id, name: workspace.name })
-        .from(workspace)
-        .where(
-          and(eq(workspace.organizationId, context.organizationId), isNull(workspace.archivedAt))
-        )
-        .orderBy(asc(workspace.name), asc(workspace.id))
-        .limit(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT + 1),
-    ])
-    if (workspaces.length > ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)
-      throw new OrchestrationError(
-        'validation',
-        `Workspace access supports at most ${ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT} workspaces`
-      )
+    const { policy } = await requireOrganizationAccountAccess(context.organizationId)
+    const workspaces = await listActiveGrantedWorkspaces(
+      context.organizationId,
+      listOrganizationAccountWorkspaceIds(policy.document)
+    )
+    const activeIds = new Set(workspaces.map((entry) => entry.id))
     return {
       revision: policy.revision,
-      grants: listOrganizationAccountWorkspaceGrants(policy.document),
+      grants: listOrganizationAccountWorkspaceGrants(policy.document).filter((grant) =>
+        activeIds.has(grant.workspaceId)
+      ),
       workspaces,
       credentialTypes: getOrganizationCredentialTypeCatalog(),
     }
+  },
+})
+
+/** Finds active workspaces of the organization that do not have access yet, by name. */
+export const searchOrganizationAccountWorkspaces = defineOrganizationAccountsUseCase({
+  operation: organizationAccountAccessOperations.read,
+  async execute({
+    input,
+    context,
+  }: {
+    input: { organizationId: string; search: string }
+    context: OrganizationMembershipContext
+  }) {
+    const { policy } = await requireOrganizationAccountAccess(context.organizationId)
+    const grantedIds = listOrganizationAccountWorkspaceIds(policy.document)
+    const search = input.search.trim()
+    const workspaces = await db
+      .select({ id: workspace.id, name: workspace.name })
+      .from(workspace)
+      .where(
+        and(
+          activeOrganizationWorkspace(context.organizationId),
+          grantedIds.length ? notInArray(workspace.id, grantedIds) : undefined,
+          search ? ilike(workspace.name, `%${escapeLikePattern(search)}%`) : undefined
+        )
+      )
+      .orderBy(asc(workspace.name), asc(workspace.id))
+      .limit(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT)
+    return { workspaces }
   },
 })
 
@@ -111,12 +163,11 @@ export const updateOrganizationAccountWorkspaceAccess = defineOrganizationAccoun
         .from(workspace)
         .where(
           and(
-            eq(workspace.organizationId, context.organizationId),
+            activeOrganizationWorkspace(context.organizationId),
             inArray(
               workspace.id,
               parsed.data.map((grant) => grant.workspaceId)
-            ),
-            isNull(workspace.archivedAt)
+            )
           )
         )
       if (rows.length !== parsed.data.length)

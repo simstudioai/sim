@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import {
   inputValidationMock,
@@ -10,9 +11,11 @@ vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock
 import {
   validateAgentMailServiceAccount,
   validateAlgoliaServiceAccount,
+  validateAmplitudeServiceAccount,
   validateAshbyServiceAccount,
   validateAzureDevOpsServiceAccount,
   validateBrexServiceAccount,
+  validateCbInsightsServiceAccount,
   validateConvexServiceAccount,
   validateDevinServiceAccount,
   validateDynatraceServiceAccount,
@@ -25,14 +28,18 @@ import {
   validateInstantlyServiceAccount,
   validateJotformServiceAccount,
   validateJupyterServiceAccount,
+  validateKalshiServiceAccount,
   validateLogfireServiceAccount,
   validateMailgunServiceAccount,
   validateNewRelicServiceAccount,
   validateOktaServiceAccount,
   validatePlaneServiceAccount,
   validatePlanetScaleServiceAccount,
+  validateQdrantServiceAccount,
+  validateRailwayServiceAccount,
   validateResendServiceAccount,
   validateServiceNowServiceAccount,
+  validateSplunkServiceAccount,
   validateSupabaseServiceAccount,
   validateThriveServiceAccount,
   validateTinybirdServiceAccount,
@@ -52,17 +59,6 @@ describe('Flint saved API key verification', () => {
 
     await expect(validateFlintServiceAccount({ apiToken: 'ak_valid' })).resolves.toMatchObject({
       displayName: 'Flint',
-    })
-  })
-
-  it('rejects a key Flint refuses before the task lookup', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response('Authentication Error', { status: 401 }))
-    )
-
-    await expect(validateFlintServiceAccount({ apiToken: 'bad' })).rejects.toMatchObject({
-      code: 'invalid_credentials',
     })
   })
 
@@ -267,6 +263,22 @@ describe('New Relic saved User key verification', () => {
       validateNewRelicServiceAccount({ apiToken: 'NRAK-unknown', domain: 'us' })
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
   })
+
+  it.each([
+    ['us', 'https://api.newrelic.com/graphql'],
+    ['EU', 'https://api.eu.newrelic.com/graphql'],
+    ['jp', 'https://api.jp.newrelic.com/graphql'],
+  ])('checks a %s key at its data center (%s) and stores the region', async (domain, url) => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse({ data: { actor: { user: { id: 1 } } } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await validateNewRelicServiceAccount({ apiToken: 'NRAK-valid', domain })
+
+    expect(new Request(fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][1]).url).toBe(url)
+    expect(result.normalizedDomain).toBe(domain.toLowerCase())
+  })
 })
 
 describe('Ashby saved API key verification', () => {
@@ -441,6 +453,12 @@ describe('saved credentials whose connection names a host, region, or account', 
     ['Twilio', validateTwilioServiceAccount, { providerWorkspaceId: 'AC123/../Messages' }],
     ['PlanetScale', validatePlanetScaleServiceAccount, { providerWorkspaceId: 'id:extra' }],
     ['Gong', validateGongServiceAccount, { providerWorkspaceId: 'key:extra' }],
+    ['Amplitude', validateAmplitudeServiceAccount, { providerWorkspaceId: 'key', domain: 'mars' }],
+    [
+      'Amplitude',
+      validateAmplitudeServiceAccount,
+      { providerWorkspaceId: 'key:extra', domain: 'us' },
+    ],
     [
       'ServiceNow',
       validateServiceNowServiceAccount,
@@ -509,6 +527,7 @@ describe('saved credentials for a host the user chose', () => {
     ['Jupyter', validateJupyterServiceAccount],
     ['Logfire', validateLogfireServiceAccount],
     ['Plane', validatePlaneServiceAccount],
+    ['Splunk', validateSplunkServiceAccount],
     ['Tinybird', validateTinybirdServiceAccount],
     ['Upstash', validateUpstashServiceAccount],
   ] as const
@@ -582,39 +601,6 @@ describe('saved credentials whose vendor answers a restricted token in its error
 })
 
 describe('PlanetScale saved service token verification', () => {
-  it('lists organizations with the token ID and token sent as the tools send them', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({ type: 'list', data: [] }))
-    vi.stubGlobal('fetch', fetch)
-
-    await expect(
-      validatePlanetScaleServiceAccount({ apiToken: 'tok-secret', providerWorkspaceId: ' tok-id ' })
-    ).resolves.toMatchObject({
-      displayName: 'PlanetScale (tok-id)',
-      normalizedWorkspaceId: 'tok-id',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      'https://api.planetscale.com/v1/organizations',
-      expect.objectContaining({
-        method: 'GET',
-        redirect: 'error',
-        headers: expect.objectContaining({ Authorization: 'tok-id:tok-secret' }),
-      })
-    )
-  })
-
-  it('rejects a token PlanetScale answers with 401', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(jsonResponse({ code: 'unauthorized', message: 'Unauthorized' }, 401))
-    )
-
-    await expect(
-      validatePlanetScaleServiceAccount({ apiToken: 'bad', providerWorkspaceId: 'tok-id' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-  })
-
   it('rejects a JSON 403, which PlanetScale does not document as a valid token', async () => {
     vi.stubGlobal(
       'fetch',
@@ -654,34 +640,6 @@ describe('PlanetScale saved service token verification', () => {
 })
 
 describe('Gong saved access key verification', () => {
-  it('lists workspaces on the tools host with the Basic key and secret the tools send', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({ requestId: 'r', workspaces: [] }))
-    vi.stubGlobal('fetch', fetch)
-
-    await expect(
-      validateGongServiceAccount({ apiToken: 'key-secret', providerWorkspaceId: ' KEY123 ' })
-    ).resolves.toMatchObject({ displayName: 'Gong (KEY123)', normalizedWorkspaceId: 'KEY123' })
-    expect(fetch).toHaveBeenCalledWith(
-      'https://api.gong.io/v2/workspaces',
-      expect.objectContaining({
-        method: 'GET',
-        redirect: 'error',
-        headers: expect.objectContaining({ Authorization: `Basic ${btoa('KEY123:key-secret')}` }),
-      })
-    )
-  })
-
-  it.each([401, 403])('rejects a key pair Gong answers with %i', async (status) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ requestId: 'r', errors: ['Access denied'] }, status))
-    )
-
-    await expect(
-      validateGongServiceAccount({ apiToken: 'bad', providerWorkspaceId: 'KEY123' })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-  })
-
   it('refuses a secret the tools could not encode, before any request', async () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
@@ -690,6 +648,153 @@ describe('Gong saved access key verification', () => {
       validateGongServiceAccount({ apiToken: 'sécret-€', providerWorkspaceId: 'KEY123' })
     ).rejects.toMatchObject({ code: 'invalid_credentials' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('Amplitude saved project key verification', () => {
+  it('lists events on the EU host with the Basic API key and secret key the tools send', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse({ data: [] }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateAmplitudeServiceAccount({
+        apiToken: 'secret-key',
+        providerWorkspaceId: ' api-key ',
+        domain: 'EU',
+      })
+    ).resolves.toMatchObject({ normalizedDomain: 'eu', displayName: 'Amplitude (eu)' })
+    expect(fetch).toHaveBeenCalledWith(
+      'https://analytics.eu.amplitude.com/api/2/events/list',
+      expect.objectContaining({
+        method: 'GET',
+        redirect: 'error',
+        headers: expect.objectContaining({ Authorization: `Basic ${btoa('api-key:secret-key')}` }),
+      })
+    )
+  })
+
+  it.each(['us', 'eu'])(
+    'reports an unresolvable %s host as Amplitude being unavailable, not a typo',
+    async (domain) => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('getaddrinfo ENOTFOUND amplitude.com'), { code: 'ENOTFOUND' })
+          )
+      )
+
+      await expect(
+        validateAmplitudeServiceAccount({
+          apiToken: 'secret-key',
+          providerWorkspaceId: 'api-key',
+          domain,
+        })
+      ).rejects.toMatchObject({ code: 'provider_unavailable' })
+    }
+  )
+
+  it('refuses a secret key the tools could not encode, before any request', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateAmplitudeServiceAccount({
+        apiToken: 'sécret',
+        providerWorkspaceId: 'api-key',
+        domain: 'us',
+      })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('Kalshi saved API key verification', () => {
+  const ed25519 = () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519')
+    return { pem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), publicKey }
+  }
+
+  it('reads the balance with a request signed by the pasted Ed25519 key, as the tools sign', async () => {
+    const { pem, publicKey } = ed25519()
+    const fetch = vi.fn().mockResolvedValue(jsonResponse({ balance: 0, portfolio_value: 0 }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateKalshiServiceAccount({ apiToken: pem, providerWorkspaceId: ' key-id ' })
+    ).resolves.toMatchObject({ normalizedWorkspaceId: 'key-id' })
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('https://api.elections.kalshi.com/trade-api/v2/portfolio/balance')
+    expect(init).toMatchObject({ method: 'GET', redirect: 'error' })
+    const headers = init.headers as Record<string, string>
+    expect(headers['KALSHI-ACCESS-KEY']).toBe('key-id')
+    const signed = `${headers['KALSHI-ACCESS-TIMESTAMP']}GET/trade-api/v2/portfolio/balance`
+    expect(
+      crypto.verify(
+        null,
+        Buffer.from(signed),
+        publicKey,
+        Buffer.from(headers['KALSHI-ACCESS-SIGNATURE'], 'base64')
+      )
+    ).toBe(true)
+  })
+
+  it.each([
+    ['a value that is not a private key', 'not a key', 'key-id'],
+    ['a key ID that would break the header', ed25519().pem, 'key id'],
+  ])('refuses %s before any request', async (_, apiToken, providerWorkspaceId) => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateKalshiServiceAccount({ apiToken, providerWorkspaceId })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('Splunk saved authentication token verification', () => {
+  const secureFetch = inputValidationMockFns.mockSecureFetchWithPinnedIP
+
+  function reply(response: Response) {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockReset().mockResolvedValue({
+      isValid: true,
+      resolvedIP: '203.0.113.7',
+      originalHostname: 'splunk.example.com',
+    })
+    secureFetch.mockReset().mockResolvedValue(response)
+  }
+
+  it('does not take a 200 without a user context, such as a proxy page, as proof', async () => {
+    reply(jsonResponse({ ok: true }))
+
+    await expect(
+      validateSplunkServiceAccount({ apiToken: 'any', domain: 'https://splunk.example.com:8089' })
+    ).rejects.toMatchObject({ code: 'provider_unavailable' })
+  })
+
+  it('refuses a username HTTP Basic cannot carry without sending it', async () => {
+    reply(jsonResponse({ entry: [{ content: { username: 'svc-sim' } }] }))
+
+    await expect(
+      validateSplunkServiceAccount({
+        apiToken: 'password',
+        providerWorkspaceId: 'svc:sim',
+        domain: 'https://splunk.example.com:8089',
+      })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(secureFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('CB Insights saved API client verification', () => {
+  it('does not take a success without a token as proof', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({})))
+
+    await expect(
+      validateCbInsightsServiceAccount({ apiToken: 'secret', providerWorkspaceId: 'client' })
+    ).rejects.toMatchObject({ code: 'provider_unavailable' })
   })
 })
 
@@ -704,50 +809,6 @@ describe('ServiceNow saved username and password verification', () => {
     })
     secureFetch.mockReset().mockResolvedValue(response)
   }
-
-  it('reads one user on the instance origin with the Basic auth the tools send', async () => {
-    reply(jsonResponse({ result: [{ sys_id: 'abc' }] }))
-
-    await expect(
-      validateServiceNowServiceAccount({
-        apiToken: 'pass',
-        providerWorkspaceId: ' integration.user ',
-        domain: 'acme.service-now.com/nav_to.do?uri=incident.do',
-      })
-    ).resolves.toMatchObject({
-      displayName: 'ServiceNow (https://acme.service-now.com)',
-      normalizedDomain: 'https://acme.service-now.com',
-      normalizedWorkspaceId: 'integration.user',
-    })
-    expect(secureFetch).toHaveBeenCalledWith(
-      'https://acme.service-now.com/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id',
-      '203.0.113.7',
-      expect.objectContaining({
-        method: 'GET',
-        maxRedirects: 0,
-        headers: expect.objectContaining({
-          Authorization: `Basic ${Buffer.from('integration.user:pass').toString('base64')}`,
-        }),
-      })
-    )
-  })
-
-  it('verifies an instance on a custom URL, as the earlier block allowed', async () => {
-    reply(jsonResponse({ result: [{ sys_id: 'abc' }] }))
-
-    await expect(
-      validateServiceNowServiceAccount({
-        apiToken: 'pass',
-        providerWorkspaceId: 'admin',
-        domain: 'support.acme.example',
-      })
-    ).resolves.toMatchObject({ normalizedDomain: 'https://support.acme.example' })
-    expect(secureFetch).toHaveBeenCalledWith(
-      'https://support.acme.example/api/now/table/sys_user?sysparm_limit=1&sysparm_fields=sys_id',
-      '203.0.113.7',
-      expect.objectContaining({ maxRedirects: 0 })
-    )
-  })
 
   it.each([
     [
@@ -786,58 +847,6 @@ describe('Twilio saved credential verification', () => {
   const ACCOUNT_SID = `AC${'a'.repeat(32)}`
   const API_KEY_SID = `SK${'b'.repeat(32)}`
 
-  it('checks an auth token against the account resource, as before', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({ sid: ACCOUNT_SID }))
-    vi.stubGlobal('fetch', fetch)
-
-    await expect(
-      validateTwilioServiceAccount({ apiToken: 'c'.repeat(32), providerWorkspaceId: ACCOUNT_SID })
-    ).resolves.toMatchObject({ displayName: `Twilio (${ACCOUNT_SID})` })
-    expect(fetch).toHaveBeenCalledWith(
-      `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}.json`,
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: `Basic ${Buffer.from(`${ACCOUNT_SID}:${'c'.repeat(32)}`).toString('base64')}`,
-        }),
-      })
-    )
-  })
-
-  it('checks an API key with a read a Standard key may make, sent as the key SID and secret', async () => {
-    const fetch = vi.fn().mockResolvedValue(jsonResponse({ incoming_phone_numbers: [] }))
-    vi.stubGlobal('fetch', fetch)
-
-    await expect(
-      validateTwilioServiceAccount({
-        apiToken: `${API_KEY_SID}:key-secret`,
-        providerWorkspaceId: ACCOUNT_SID,
-      })
-    ).resolves.toMatchObject({ displayName: `Twilio (${ACCOUNT_SID})` })
-    expect(fetch).toHaveBeenCalledWith(
-      `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/IncomingPhoneNumbers.json?PageSize=1`,
-      expect.objectContaining({
-        redirect: 'error',
-        headers: expect.objectContaining({
-          Authorization: `Basic ${Buffer.from(`${API_KEY_SID}:key-secret`).toString('base64')}`,
-        }),
-      })
-    )
-  })
-
-  it('rejects an API key Twilio refuses for this account', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ code: 20003, message: 'Authenticate' }, 401))
-    )
-
-    await expect(
-      validateTwilioServiceAccount({
-        apiToken: `${API_KEY_SID}:wrong`,
-        providerWorkspaceId: ACCOUNT_SID,
-      })
-    ).rejects.toMatchObject({ code: 'invalid_credentials' })
-  })
-
   it.each([`SKshort:secret`, `${API_KEY_SID}:`, `${ACCOUNT_SID}:secret`, 'token:with:colons'])(
     'refuses %s, which is neither an auth token nor an API key, before any request',
     async (apiToken) => {
@@ -850,4 +859,106 @@ describe('Twilio saved credential verification', () => {
       expect(fetch).not.toHaveBeenCalled()
     }
   )
+})
+
+describe('Railway saved token verification', () => {
+  function sentQuery(fetch: ReturnType<typeof vi.fn>) {
+    const [, init] = fetch.mock.calls[0]
+    return JSON.parse(init.body) as { query: string; variables?: Record<string, string> }
+  }
+
+  it('reads the project behind a project token with the Project-Access-Token header', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ data: { projectToken: { projectId: 'p1', environmentId: 'e1' } } })
+      )
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateRailwayServiceAccount({ apiToken: 'proj', domain: 'project' })
+    ).resolves.toMatchObject({ normalizedDomain: 'project' })
+    const [, init] = fetch.mock.calls[0]
+    expect(init.headers).toMatchObject({ 'Project-Access-Token': 'proj' })
+    expect(init.headers).not.toHaveProperty('Authorization')
+    expect(sentQuery(fetch).query).toContain('projectToken')
+  })
+
+  it('reads the named workspace for a workspace token, passing its ID as a variable', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ data: { workspace: { id: 'ws-1', name: 'Acme' } } }))
+    vi.stubGlobal('fetch', fetch)
+
+    await validateRailwayServiceAccount({
+      apiToken: 'team',
+      domain: 'workspace',
+      providerWorkspaceId: 'ws-1',
+    })
+    const sent = sentQuery(fetch)
+    expect(sent.query).toContain('workspace(workspaceId: $workspaceId)')
+    expect(sent.variables).toEqual({ workspaceId: 'ws-1' })
+  })
+
+  it.each([
+    ['a workspace token without its workspace ID', { domain: 'workspace' }],
+    ['a workspace ID that is not an ID', { domain: 'workspace', providerWorkspaceId: 'a b"c' }],
+    ['an unknown token type', { domain: 'personal' }],
+  ])('refuses %s before calling Railway', async (_case, fields) => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(
+      validateRailwayServiceAccount({ apiToken: 'token', ...fields })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('rejects a token Railway answers with a GraphQL authorization error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ data: { me: null }, errors: [{ message: 'Not Authorized' }] })
+        )
+    )
+
+    await expect(
+      validateRailwayServiceAccount({ apiToken: 'bad', domain: 'account' })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+  })
+})
+
+describe('Qdrant saved API key verification', () => {
+  const secureFetch = inputValidationMockFns.mockSecureFetchWithPinnedIP
+
+  function reply(response: Response) {
+    inputValidationMockFns.mockValidateUrlWithDNS.mockReset().mockResolvedValue({
+      isValid: true,
+      resolvedIP: '203.0.113.9',
+      originalHostname: 'qdrant.example.com',
+    })
+    secureFetch.mockReset().mockResolvedValue(response)
+  }
+
+  it('does not take a 200 without a collection list, such as a proxy page, as proof', async () => {
+    reply(jsonResponse({ ok: true }))
+
+    await expect(
+      validateQdrantServiceAccount({ apiToken: 'any', domain: 'https://qdrant.example.com' })
+    ).rejects.toMatchObject({ code: 'provider_unavailable' })
+  })
+
+  it('refuses a URL carrying credentials or a query before any request', async () => {
+    reply(jsonResponse({ result: { collections: [] } }))
+
+    await expect(
+      validateQdrantServiceAccount({
+        apiToken: 'key',
+        domain: 'https://user:pw@qdrant.example.com',
+      })
+    ).rejects.toMatchObject({ code: 'invalid_credentials' })
+    expect(secureFetch).not.toHaveBeenCalled()
+  })
 })

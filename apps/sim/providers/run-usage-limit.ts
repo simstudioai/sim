@@ -1,6 +1,5 @@
-import { readMidRunUsageVerdict } from '@/lib/billing/core/mid-run-usage'
+import { readMidRunUsageVerdict, runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
 import { NEAR_LIMIT_USAGE_GATE_TTL_MS } from '@/lib/billing/core/usage-gate-cache'
-import { isPaid } from '@/lib/billing/plan-helpers'
 import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
@@ -61,14 +60,16 @@ export function recordModelStepCost(
 }
 
 /**
- * Stops a free-plan workflow run before its next model call once the payer's recorded usage plus
- * the run's own unrecorded model spend reaches its limit. A run's cost reaches the ledger only
- * with its log, so admission alone would let one run keep calling models long past the limit,
- * and a free plan's spend past its limit is never billed. A paid payer's overshoot is billed as
- * overage, so its runs are left to admission and never read here.
+ * Stops a capped workflow run ({@link runCapEnforcement}: free plan, trial or sponsorship) before
+ * its next model call once the payer's
+ * recorded usage plus the run's own unrecorded model spend reaches its limit. A run's cost reaches
+ * the ledger only with its log, so admission alone would let one run keep calling models long past
+ * the limit, and a capped payer's spend past its limit is never billed. Any other paid payer's
+ * overshoot is billed as overage or covered by its contract, so its runs are left to admission
+ * and never read here.
  *
- * Reads nothing until the run has spent, then the payer's ledger. A gate that cannot
- * answer stops the run as if the limit were spent. A blocked account lets the run continue and
+ * Reads nothing until the run has spent, then the payer's ledger. A gate that cannot answer stops
+ * the run as if the limit were spent. A blocked account lets the run continue and
  * is not read again for {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}: the next admission refuses it with
  * blocked-account copy rather than the upgrade card. The stop is not retried,
  * it carries the cost of the request's settled steps and tool calls so the stopped block is
@@ -85,7 +86,7 @@ export async function assertRunWithinUsageLimit(
     !attribution ||
     !unrecorded ||
     unrecorded.total <= 0 ||
-    isPaid(attribution.payerSubscription?.plan) ||
+    runCapEnforcement(attribution) === 'none' ||
     executionContext.abortSignal?.aborted ||
     Date.now() < (unrecorded.readDeferredUntil ?? 0)
   ) {
@@ -93,7 +94,7 @@ export async function assertRunWithinUsageLimit(
   }
 
   const verdict = await readMidRunUsageVerdict(attribution, unrecorded.total, {
-    uncachedForFreePayer: true,
+    uncachedForCappedPayer: true,
   })
   // A run cancelled during the read keeps its cancellation; the provider call then aborts.
   if (verdict.status === 'within' || executionContext.abortSignal?.aborted) return

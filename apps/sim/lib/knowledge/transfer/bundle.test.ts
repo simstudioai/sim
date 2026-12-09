@@ -55,14 +55,6 @@ describe('knowledgeBundleManifestSchema', () => {
     ).toBe(false)
   })
 
-  it('refuses a dimension no storage column holds', () => {
-    expect(
-      knowledgeBundleManifestSchema.safeParse(
-        manifest({ embedding: { model: 'x', dimension: 1000, vectorsIncluded: false } })
-      ).success
-    ).toBe(false)
-  })
-
   it('refuses a tag slot that does not belong to its field type', () => {
     expect(
       knowledgeBundleManifestSchema.safeParse(

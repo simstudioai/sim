@@ -70,6 +70,7 @@ import {
   readActiveElementState,
   readCheckableElementState,
   readChildFrameElementState,
+  readDomQuiet,
   readFormFieldState,
   readPageActionState,
   readPageText,
@@ -88,6 +89,7 @@ import {
 } from '@/main/browser-agent/page-prompts'
 import { isPanelVisible, panelWindow } from '@/main/browser-agent/panel'
 import {
+  observeRequest,
   withFailedPostActionObservation,
   withPostActionObservation,
 } from '@/main/browser-agent/post-action-observation'
@@ -143,6 +145,24 @@ function isBrowserWaitElementState(value: string): value is BrowserWaitElementSt
 }
 
 type PageExecutionTarget = WebContents | WebFrameMain
+
+/**
+ * Refs remembered per page or frame. Above the page's own 5000-ref store by
+ * one snapshot's 300 refs, and refreshed by the same snapshots, so the driver
+ * never forgets a ref the page can still hand back.
+ */
+const ISSUED_REFS_PER_TARGET = 5300
+
+/** Whether two targets are the same page or frame; Electron may hand out separate wrappers for one frame. */
+function samePageTarget(
+  left: PageExecutionTarget | undefined,
+  right: PageExecutionTarget
+): boolean {
+  if (left === right) return true
+  return (
+    left !== undefined && 'routingId' in left && 'routingId' in right && sameWebFrame(left, right)
+  )
+}
 
 type BrowserActionOutcome = { status: 'pending' } | { status: 'acknowledged'; result: unknown }
 
@@ -326,6 +346,10 @@ interface DriverScopeState {
   snapshotTargets: Map<number, PageExecutionTarget>
   /** Monotonic ref floor shared by every frame in this browser scope. */
   nextElementRefId: number
+  /** Every ref this scope issued and its frame: a later snapshot may reuse it there, and an action may still name it. */
+  issuedRefTargets: Map<number, PageExecutionTarget>
+  /** The same refs per page or frame, oldest first, so each page's history stays bounded. */
+  issuedRefsByTarget: Map<PageExecutionTarget, Set<number>>
   /** Invalidates captures that finish after a tab/navigation/timeout race. */
   snapshotCaptureEpoch: number
   /** Cancels a timed-out multi-step action before any later native dispatch. */
@@ -367,6 +391,8 @@ function createDriverScopeState(): DriverScopeState {
     snapshotTabId: null,
     snapshotTargets: new Map(),
     nextElementRefId: 0,
+    issuedRefTargets: new Map(),
+    issuedRefsByTarget: new Map(),
     snapshotCaptureEpoch: 0,
     toolExecutionEpoch: 0,
   }
@@ -906,7 +932,10 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
-    { label: 'Import Passwords', click: () => sendCommand('import') },
+    // The importer is macOS-only; elsewhere this would open a dead end.
+    ...(process.platform === 'darwin'
+      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
+      : []),
     { type: 'separator' },
     { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
   ]
@@ -1136,8 +1165,9 @@ export function browserToolWatchdogMs(
     return BROWSER_NAVIGATION_NATIVE_WATCHDOG_MS
   }
   if (tool === 'browser_wait_for') {
+    // A wait ends with a snapshot, which gets the same budget a standalone snapshot does.
     const requested = normalizeBrowserWaitForTimeoutMs(params.timeoutMs)
-    return requested + WAIT_FOR_TOOL_WATCHDOG_GRACE_MS
+    return requested + WAIT_FOR_TOOL_WATCHDOG_GRACE_MS + DEFAULT_TOOL_WATCHDOG_MS
   }
   return DEFAULT_TOOL_WATCHDOG_MS
 }
@@ -1606,11 +1636,16 @@ function unwrapPageResult(result: unknown): unknown {
   return result
 }
 
-function waitForLoadComplete(contents: WebContents, timeoutMs: number): Promise<void> {
+function waitForLoadComplete(
+  contents: WebContents,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<void> {
   return new Promise((resolve, reject) => {
     let settled = false
     let sawStart = contents.isLoading()
     const cleanup = () => {
+      signal?.removeEventListener('abort', finish)
       contents.removeListener('did-start-loading', start)
       contents.removeListener('did-stop-loading', finish)
       contents.removeListener('did-fail-load', fail)
@@ -1661,7 +1696,58 @@ function waitForLoadComplete(contents: WebContents, timeoutMs: number): Promise<
     contents.on('did-stop-loading', finish)
     contents.on('did-fail-load', fail)
     contents.on('destroyed', destroyed)
+    signal?.addEventListener('abort', finish)
   })
+}
+
+/** Tools that read or act in the page itself, which a tab with no page yet cannot serve. */
+const BROWSER_TOOL_USES_PAGE = {
+  browser_navigate: false,
+  browser_open_url: false,
+  browser_go_back: false,
+  browser_go_forward: false,
+  browser_reload: false,
+  browser_open_tab: false,
+  browser_switch_tab: false,
+  browser_close_tab: false,
+  browser_list_tabs: false,
+  browser_list_sessions: false,
+  browser_list_downloads: false,
+  browser_save_download: false,
+  browser_wait_for: true,
+  browser_snapshot: true,
+  browser_find: true,
+  browser_read_text: true,
+  browser_screenshot: true,
+  browser_extract: true,
+  browser_click: true,
+  browser_click_at: true,
+  browser_type: true,
+  browser_fill_form: true,
+  browser_batch: true,
+  browser_insert_text: true,
+  browser_press_key: true,
+  browser_scroll: true,
+  browser_select_option: true,
+  browser_set_checked: true,
+  browser_upload_file: true,
+  browser_hover: true,
+  browser_drag: true,
+  browser_zoom: false,
+  browser_request_takeover: false,
+} as const satisfies Readonly<Record<BrowserToolName, boolean>>
+
+/**
+ * A tab a link or popup just opened reports no URL until its first page commits, so a page tool
+ * reaching it first would refuse it as blank. Returns the wait for that first load, run before the
+ * action records any page state, or null when the agent's tab already has a page.
+ */
+function firstPageLoad(signal: AbortSignal, maxWaitMs: number): Promise<void> | null {
+  const contents = session.automationTab()?.view.webContents
+  if (!contents || contents.isDestroyed() || !contents.isLoading()) return null
+  const url = contents.getURL()
+  if (url !== '' && url !== 'about:blank') return null
+  return waitForLoadComplete(contents, maxWaitMs, signal)
 }
 
 async function navigationResult(
@@ -1766,9 +1852,44 @@ function requireSnapshotForElementAction(): void {
   )
 }
 
+function rememberIssuedRef(
+  state: DriverScopeState,
+  ref: number,
+  target: PageExecutionTarget
+): void {
+  const previous = state.issuedRefTargets.get(ref)
+  if (previous && previous !== target) state.issuedRefsByTarget.get(previous)?.delete(ref)
+  state.issuedRefTargets.set(ref, target)
+  const refs = state.issuedRefsByTarget.get(target) ?? new Set<number>()
+  state.issuedRefsByTarget.set(target, refs)
+  refs.delete(ref)
+  refs.add(ref)
+  const oldest = refs.values().next()
+  if (refs.size > ISSUED_REFS_PER_TARGET && !oldest.done) {
+    refs.delete(oldest.value)
+    state.issuedRefTargets.delete(oldest.value)
+  }
+}
+
+/**
+ * The frame that owns a ref: the latest snapshot's, or for a ref an earlier
+ * snapshot issued, its frame while that frame still belongs to the tab the
+ * latest snapshot covered. The page then confirms the element itself.
+ */
+function elementTarget(elementId: number): PageExecutionTarget | undefined {
+  const state = driverScopeState()
+  const latest = state.snapshotTargets.get(elementId)
+  if (latest) return latest
+  const issued = state.issuedRefTargets.get(elementId)
+  const contents = session.automationTab()?.view.webContents
+  if (!issued || !contents || contents.isDestroyed()) return undefined
+  if (!('routingId' in issued)) return issued === contents ? contents : undefined
+  return liveFrameInTab(contents, issued)
+}
+
 function pageTargetForElement(elementId: number): PageExecutionTarget {
   requireSnapshotForElementAction()
-  const target = driverScopeState().snapshotTargets.get(elementId)
+  const target = elementTarget(elementId)
   if (!target || ('isDestroyed' in target && target.isDestroyed())) {
     throw new ToolError(
       'That element id is not present in the current snapshot. Call browser_snapshot and use a visible ref from that result.'
@@ -1865,7 +1986,7 @@ function assertElementActionCurrent(
   assertActiveContents(contents)
   const state = driverScopeState()
   const active = session.automationTab()
-  if (state.snapshotTabId !== active?.id || state.snapshotTargets.get(elementId) !== target) {
+  if (state.snapshotTabId !== active?.id || !samePageTarget(elementTarget(elementId), target)) {
     throw new ToolError(
       'The page changed before input could be dispatched. Take a fresh browser_snapshot and try again.'
     )
@@ -1875,6 +1996,13 @@ function assertElementActionCurrent(
 function focusedPageTarget(contents: WebContents): PageExecutionTarget {
   const focused = contents.focusedFrame
   return focused && focused !== contents.mainFrame && !focused.isDestroyed() ? focused : contents
+}
+
+/** The tab's current wrapper for a frame, if the frame is still live in that tab. */
+function liveFrameInTab(contents: WebContents, frame: WebFrameMain): WebFrameMain | undefined {
+  return contents.mainFrame.framesInSubtree.find(
+    (candidate) => !candidate.isDestroyed() && sameWebFrame(candidate, frame)
+  )
 }
 
 function sameWebFrame(left: WebFrameMain, right: WebFrameMain): boolean {
@@ -1899,11 +2027,7 @@ function assertFocusedTargetUnchanged(
   expectedFrameNavigationEpoch?: number
 ): void {
   const focused = focusedPageTarget(contents)
-  const unchanged =
-    target === contents
-      ? focused === contents
-      : focused !== contents && sameWebFrame(focused as WebFrameMain, target as WebFrameMain)
-  if (!unchanged) {
+  if (!samePageTarget(focused, target)) {
     throw new ToolError(
       'Focus moved to a different page or frame before the keystroke. No retry was attempted; inspect the page first.'
     )
@@ -1915,7 +2039,7 @@ function assertFocusedTargetUnchanged(
       frame.detached ||
       (expectedFrameNavigationEpoch !== undefined &&
         frameNavigationEpoch(contents, frame) !== expectedFrameNavigationEpoch) ||
-      !contents.mainFrame.framesInSubtree.some((candidate) => sameWebFrame(candidate, frame))
+      !liveFrameInTab(contents, frame)
     ) {
       throw new ToolError(
         'The focused frame navigated or was replaced before the keystroke. Inspect the page before continuing.'
@@ -1998,6 +2122,9 @@ async function prepareTypingSurface(
 const TRANSIENT_PROBE_ERRORS = new Set(['stale', 'not-visible', 'not-editable'])
 const SETTLE_GRACE_MS = 1_000
 const SETTLE_PROBE_INTERVAL_MS = 250
+/** Structural quiet that counts as settled, and the most an observation waits for it. */
+const DOM_QUIET_MS = 150
+const DOM_SETTLE_MAX_MS = 2_000
 
 /**
  * First-touch page probe with a short settle grace. A live view re-rendering
@@ -2029,6 +2156,33 @@ async function execInPageWithSettleGrace<Args extends unknown[], Result>(
       return result
     }
     await sleep(SETTLE_PROBE_INTERVAL_MS)
+  }
+}
+
+/**
+ * Lets a page finish rendering what an action started (a route change, a fetched list) before it
+ * is observed, so the observation is not a half-rendered page. A page already quiet costs one probe.
+ */
+async function waitForDomQuiet(
+  target: PageExecutionTarget,
+  signal: AbortSignal,
+  executionDeadline?: number
+) {
+  const until = Math.min(
+    Date.now() + DOM_SETTLE_MAX_MS,
+    executionDeadline ?? Number.POSITIVE_INFINITY
+  )
+  while (!signal.aborted && Date.now() + 25 < until) {
+    const probe = await execInPage(target, readDomQuiet, [], false, executionDeadline).catch(
+      () => null
+    )
+    // A failed probe while the tab loads is a document swapping mid-navigation, so keep waiting;
+    // one that fails on a loaded tab (a page that cannot be scripted) has nothing to settle.
+    if (probe === null && !('isLoading' in target && target.isLoading())) return
+    const state = toRecord(probe)
+    const quietMs = typeof state.quietMs === 'number' ? state.quietMs : 0
+    if (quietMs >= DOM_QUIET_MS && state.loading === false) return
+    await interruptibleSleep(Math.min(100, Math.max(25, DOM_QUIET_MS - quietMs)), signal)
   }
 }
 
@@ -2338,7 +2492,8 @@ async function readWholePageText(
 
 function validateSnapshotRefs(
   snapshot: Record<string, unknown>,
-  startingElementId: number
+  startingElementId: number,
+  issuedHere: (ref: number) => boolean
 ): { refs: number[]; nextElementId: number; lineIndexes: Map<number, number> } | null {
   if (typeof snapshot.outline !== 'string' || snapshot.outline.length > 500_000) return null
   if (!Array.isArray(snapshot.refIds) || snapshot.refIds.length > 300) return null
@@ -2362,7 +2517,7 @@ function validateSnapshotRefs(
     if (
       typeof value !== 'number' ||
       !Number.isSafeInteger(value) ||
-      value < startingElementId ||
+      (value < startingElementId && !issuedHere(value)) ||
       value >= nextElementId ||
       unique.has(value)
     ) {
@@ -2432,26 +2587,36 @@ async function captureSnapshot(
   }
 
   const mainStartingElementId = state.nextElementRefId
-  const mainSnapshot = unwrapPageResult(
-    await execInPage(
-      contents,
-      collectSnapshot,
-      [mainStartingElementId, elementId ?? null, markNew],
-      false,
-      notAfter
+  // A page reuses ids it issued in a capture this scope never committed (an
+  // aborted or timed-out snapshot); when validation cannot vouch for one, the
+  // page forgets its issued refs and the capture runs once more.
+  const captureMain = async (forgetIssuedRefs: boolean) => {
+    const snapshot = unwrapPageResult(
+      await execInPage(
+        contents,
+        collectSnapshot,
+        [mainStartingElementId, elementId ?? null, markNew, state.generation, forgetIssuedRefs],
+        false,
+        notAfter
+      )
     )
-  )
-  if (!stillCurrent()) {
-    throw new ToolError('The tab changed while its snapshot was being captured. Try again.')
+    if (!stillCurrent()) {
+      throw new ToolError('The tab changed while its snapshot was being captured. Try again.')
+    }
+    if (
+      !isRecordLike(snapshot) ||
+      typeof snapshot.outline !== 'string' ||
+      !Array.isArray(snapshot.refIds)
+    ) {
+      throw new ToolError('The page returned an incomplete snapshot. Try browser_snapshot again.')
+    }
+    const refs = validateSnapshotRefs(snapshot, mainStartingElementId, (ref) =>
+      samePageTarget(state.issuedRefTargets.get(ref), contents)
+    )
+    return { snapshot, refs }
   }
-  if (
-    !isRecordLike(mainSnapshot) ||
-    typeof mainSnapshot.outline !== 'string' ||
-    !Array.isArray(mainSnapshot.refIds)
-  ) {
-    throw new ToolError('The page returned an incomplete snapshot. Try browser_snapshot again.')
-  }
-  const mainRefs = validateSnapshotRefs(mainSnapshot, mainStartingElementId)
+  let { snapshot: mainSnapshot, refs: mainRefs } = await captureMain(false)
+  if (!mainRefs) ({ snapshot: mainSnapshot, refs: mainRefs } = await captureMain(true))
   if (!mainRefs) {
     throw new ToolError('The page returned invalid element ids. Try browser_snapshot again.')
   }
@@ -2490,13 +2655,15 @@ async function captureSnapshot(
       }
       const frameUrl = frame.url
       const frameStartingElementId = nextElementId
-      const frameSnapshot = await execInPage(
-        frame,
-        collectSnapshot,
-        [frameStartingElementId, null, markNew],
-        false,
-        notAfter
-      )
+      const captureFrame = (forgetIssuedRefs: boolean) =>
+        execInPage(
+          frame,
+          collectSnapshot,
+          [frameStartingElementId, null, markNew, state.generation, forgetIssuedRefs],
+          false,
+          notAfter
+        )
+      let frameSnapshot = await captureFrame(false)
       if (!stillCurrent()) {
         throw new ToolError('The tab changed while its frames were being captured. Try again.')
       }
@@ -2512,8 +2679,25 @@ async function captureSnapshot(
         unreadableCrossOriginFrames++
         continue
       }
-      const frameRefs = validateSnapshotRefs(frameSnapshot, frameStartingElementId)
+      const validateFrame = (snapshot: Record<string, unknown>) =>
+        validateSnapshotRefs(snapshot, frameStartingElementId, (ref) =>
+          samePageTarget(state.issuedRefTargets.get(ref), frame)
+        )
+      let frameRefs = validateFrame(frameSnapshot)
       if (!frameRefs) {
+        frameSnapshot = await captureFrame(true)
+        if (!stillCurrent()) {
+          throw new ToolError('The tab changed while its frames were being captured. Try again.')
+        }
+        if (frame.isDestroyed() || frame.detached || frame.url !== frameUrl) {
+          unreadableCrossOriginFrames++
+          continue
+        }
+        if (isRecordLike(frameSnapshot) && Array.isArray(frameSnapshot.refIds)) {
+          frameRefs = validateFrame(frameSnapshot)
+        }
+      }
+      if (!frameRefs || !isRecordLike(frameSnapshot) || typeof frameSnapshot.outline !== 'string') {
         unreadableCrossOriginFrames++
         continue
       }
@@ -2565,6 +2749,12 @@ async function captureSnapshot(
         (targetLineIndexes.get(elementId) ?? Number.POSITIVE_INFINITY) < visibleOutlineLines.length
     )
   )
+  for (const [target, refs] of state.issuedRefsByTarget) {
+    if (!('isDestroyed' in target && target.isDestroyed())) continue
+    for (const ref of refs) state.issuedRefTargets.delete(ref)
+    state.issuedRefsByTarget.delete(target)
+  }
+  for (const [ref, target] of targets) rememberIssuedRef(state, ref, target)
   state.snapshotTabId = capturedTabId
   return {
     ...omit(mainSnapshot, ['refIds', 'refLineIndexes', 'nextElementId']),
@@ -2872,8 +3062,8 @@ async function executeToolInner(
       }
       const waitedTab = session.requireAutomationTab()
       const contents = waitedTab.view.webContents
-      const elementTarget = elementId === undefined ? undefined : pageTargetForElement(elementId)
-      if (elementTarget && elementTarget !== contents) {
+      const waitTarget = elementId === undefined ? undefined : pageTargetForElement(elementId)
+      if (waitTarget && waitTarget !== contents) {
         throw new ToolError(
           'Element-state waits are limited to the top page. Use a text or URL condition for framed content.'
         )
@@ -2883,7 +3073,7 @@ async function executeToolInner(
       const assertWaitTargetIsCurrent = (): void => {
         assertCurrentExecution()
         if (
-          elementTarget &&
+          waitTarget &&
           (navigationEpoch(contents) !== waitedNavigationEpoch || contents.getURL() !== waitedUrl)
         ) {
           throw new ToolError(
@@ -2926,12 +3116,12 @@ async function executeToolInner(
         }
         const urlMatched = !urlContains || contents.getURL().includes(urlContains)
         let elementMatched = elementId === undefined
-        if (elementId !== undefined && elementState && elementTarget) {
+        if (elementId !== undefined && elementState && waitTarget) {
           assertWaitTargetIsCurrent()
           const state = toRecord(
             unwrapPageResult(
               await execInPage(
-                elementTarget,
+                waitTarget,
                 readPageActionState,
                 [false, elementId, 'registered'],
                 false,
@@ -3557,6 +3747,9 @@ async function executeToolInner(
         activation,
         element: prepared.element,
         refRecovered: prepared.refRecovered === true,
+        ...(typeof prepared.clickedThrough === 'string'
+          ? { clickedThrough: prepared.clickedThrough }
+          : {}),
         effectObserved,
         possibleEffectObserved,
         effect,
@@ -4042,6 +4235,11 @@ async function executeToolInner(
           },
         }
         const notes: string[] = []
+        if (typeof initialSurface.coveredBy === 'string') {
+          notes.push(
+            `The field is covered by ${initialSurface.coveredBy}, so the text went in through keyboard focus.`
+          )
+        }
         if (submitNote) notes.push(submitNote)
         if (!combinedObservation.effectObserved) {
           notes.push(
@@ -5306,6 +5504,9 @@ export async function executeTool(
             tool !== 'browser_request_takeover' &&
             !BROWSER_TOOL_OBSERVES_ONLY[tool]
           const watchdogMs = browserToolWatchdogMs(tool, params)
+          // The waits for the user and for a first page spend the action's own budget: the client
+          // times the call as queue plus watchdog, so time spent before acting cannot be extra.
+          const executionDeadline = watchdogMs === null ? undefined : Date.now() + watchdogMs
           if (yieldsToUser && isUserWorkingInPage()) {
             await yieldToUser(
               toolCallId,
@@ -5315,16 +5516,36 @@ export async function executeTool(
                 : Math.min(USER_TAKEOVER_MAX_WAIT_MS, Math.floor(watchdogMs / 2))
             )
           }
+          const firstPage = BROWSER_TOOL_USES_PAGE[tool]
+            ? firstPageLoad(
+                executionController.signal,
+                watchdogMs === null
+                  ? NAVIGATION_TIMEOUT_MS
+                  : Math.min(NAVIGATION_TIMEOUT_MS, Math.floor(watchdogMs / 2))
+              )
+            : null
+          if (firstPage) {
+            // Raced with the cancellation so its rejection is observed; a cancel aborts the wait
+            // before it rejects, which is why the abort is checked again afterwards.
+            await Promise.race([firstPage, cancellation])
+            if (executionController.signal.aborted) {
+              throw new ToolError('This browser action was cancelled.')
+            }
+          }
           const response = dialogResponse(tool, params)
           state.dialogResponse = response
             ? { contents: session.requireAutomationTab().view.webContents, response }
             : null
           const executionEpoch = ++state.toolExecutionEpoch
-          const executionDeadline = watchdogMs === null ? undefined : Date.now() + watchdogMs
           // Checked right before each input the action sends: a user who starts working in the
           // page mid-action (between a batch's steps, during a click's target probes) wins it.
+          // The pre-action waits can spend the whole budget; the watchdog's timer only fires once
+          // the action yields, so an input dispatched before then must check the deadline itself.
           const assertCurrentExecution = () => {
-            if (state.toolExecutionEpoch !== executionEpoch) {
+            if (
+              state.toolExecutionEpoch !== executionEpoch ||
+              (executionDeadline !== undefined && Date.now() >= executionDeadline)
+            ) {
               throw new ToolError('This browser action expired before it could dispatch input.')
             }
             if (yieldsToUser && isUserWorkingInPage()) {
@@ -5347,42 +5568,60 @@ export async function executeTool(
                   actionOutcome = outcome
                 }
               )
-              if (params.observe !== undefined) actionOutcome = { status: 'acknowledged', result }
+              if (observeRequest(tool, params) !== undefined) {
+                actionOutcome = { status: 'acknowledged', result }
+              }
               return result
             },
-            (query) =>
-              executeToolInner(
+            async (query) => {
+              await waitForDomQuiet(
+                session.requireAutomationTab().view.webContents,
+                executionController.signal,
+                executionDeadline
+              )
+              assertCurrentExecution()
+              if (executionController.signal.aborted) {
+                throw new ToolError(
+                  'This browser action was cancelled before it could observe the page.'
+                )
+              }
+              return executeToolInner(
                 query === undefined ? 'browser_snapshot' : 'browser_find',
                 query === undefined ? {} : { query },
                 assertCurrentExecution,
                 executionDeadline,
                 invocationEpoch,
                 executionController.signal
-              ),
+              )
+            },
             assertCurrentExecution
           )
           const cancellableExecution = Promise.race([execution, cancellation])
           const guardedExecution =
-            watchdogMs === null
+            executionDeadline === undefined
               ? cancellableExecution
-              : raceAgainstWatchdog(cancellableExecution, watchdogMs, () => {
-                  executionController.abort()
-                  if (state.toolExecutionEpoch === executionEpoch) state.toolExecutionEpoch++
-                  if (
-                    tool === 'browser_snapshot' ||
-                    tool === 'browser_open_url' ||
-                    tool === 'browser_find' ||
-                    params.observe !== undefined
-                  ) {
-                    invalidateSnapshot(state)
+              : raceAgainstWatchdog(
+                  cancellableExecution,
+                  Math.max(0, executionDeadline - Date.now()),
+                  () => {
+                    executionController.abort()
+                    if (state.toolExecutionEpoch === executionEpoch) state.toolExecutionEpoch++
+                    if (
+                      tool === 'browser_snapshot' ||
+                      tool === 'browser_open_url' ||
+                      tool === 'browser_find' ||
+                      observeRequest(tool, params) !== undefined
+                    ) {
+                      invalidateSnapshot(state)
+                    }
                   }
-                })
+                )
           let observedResult: unknown
           try {
             observedResult = await guardedExecution
           } catch (error) {
             if (!actionOutcome) {
-              if (params.observe !== undefined) cancelPendingSnapshotCapture(state)
+              if (observeRequest(tool, params) !== undefined) cancelPendingSnapshotCapture(state)
               throw error
             }
             invalidateSnapshot(state)

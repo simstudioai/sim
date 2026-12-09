@@ -1,5 +1,5 @@
 import type { LinearGetProjectParams, LinearGetProjectResponse } from '@/tools/linear/types'
-import { PROJECT_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
+import { PROJECT_OVERVIEW_OUTPUT_PROPERTIES } from '@/tools/linear/types'
 import { linearAuthorizationHeader } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -8,6 +8,7 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
   name: 'Linear Get Project',
   description: 'Get a single project by ID from Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -42,8 +43,16 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
             id
             name
             description
+            content
             state
+            status {
+              id
+              name
+              type
+            }
             priority
+            health
+            progress
             startDate
             targetDate
             completedAt
@@ -53,6 +62,7 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
             lead {
               id
               name
+              email
             }
             teams {
               nodes {
@@ -88,8 +98,12 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
           id: project.id,
           name: project.name,
           description: project.description,
+          content: project.content,
           state: project.state,
+          status: project.status,
           priority: project.priority,
+          health: project.health,
+          progress: project.progress,
           startDate: project.startDate,
           targetDate: project.targetDate,
           completedAt: project.completedAt,
@@ -107,7 +121,7 @@ export const linearGetProjectTool: ToolConfig<LinearGetProjectParams, LinearGetP
     project: {
       type: 'object',
       description: 'The project with full details',
-      properties: PROJECT_FULL_OUTPUT_PROPERTIES,
+      properties: PROJECT_OVERVIEW_OUTPUT_PROPERTIES,
     },
   },
 }

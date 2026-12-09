@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesUpdateSlidesPositionTool')
@@ -31,6 +32,7 @@ export const updateSlidesPositionTool: ToolConfig<
   name: 'Reorder Slides in Google Slides',
   description: 'Move one or more slides to a new position in a Google Slides presentation',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -72,7 +74,7 @@ export const updateSlidesPositionTool: ToolConfig<
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

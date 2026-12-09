@@ -3,16 +3,18 @@ import type {
   GoogleSheetsV2GetSpreadsheetResponse,
 } from '@/tools/google_sheets/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getSpreadsheetV2Tool: ToolConfig<
   GoogleSheetsV2GetSpreadsheetParams,
   GoogleSheetsV2GetSpreadsheetResponse
 > = {
   id: 'google_sheets_get_spreadsheet_v2',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Get Spreadsheet Info V2',
   description: 'Get metadata about a Google Sheets spreadsheet including title and sheet list',
   version: '2.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -48,7 +50,7 @@ export const getSpreadsheetV2Tool: ToolConfig<
       }
 
       const includeGridData = params.includeGridData ? 'true' : 'false'
-      return `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?includeGridData=${includeGridData}`
+      return `https://sheets.googleapis.com/v4/spreadsheets/${safeUrlPathSegment(spreadsheetId, 'spreadsheetId')}?includeGridData=${includeGridData}`
     },
     method: 'GET',
     headers: (params) => {

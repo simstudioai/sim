@@ -1,4 +1,5 @@
 import type { CreateTemplateParams, SendGridTemplate, TemplateResult } from '@/tools/sendgrid/types'
+import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -7,9 +8,11 @@ export const sendGridCreateTemplateTool: ToolConfig<CreateTemplateParams, Templa
   name: 'SendGrid Create Template',
   description: 'Create a new email template in SendGrid',
   version: '1.0.0',
+  effect: 'write',
   oauth: SENDGRID_CREDENTIAL_OAUTH,
 
   params: {
+    region: SENDGRID_REGIONS.param,
     apiKey: {
       type: 'string',
       required: true,
@@ -31,7 +34,7 @@ export const sendGridCreateTemplateTool: ToolConfig<CreateTemplateParams, Templa
   },
 
   request: {
-    url: () => 'https://api.sendgrid.com/v3/templates',
+    url: (params) => `${SENDGRID_REGIONS.apiBase(params.region)}/templates`,
     method: 'POST',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,

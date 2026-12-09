@@ -12,11 +12,7 @@
  * inside a test body, so a hook is early enough to pin the zone for all of them.
  */
 
-import {
-  UTC_CONNECTION_PARAMETERS,
-  UTC_TIMESTAMP_TYPES,
-  withUtcTimestamps,
-} from '@sim/db/timestamps'
+import { UTC_TIMESTAMP_TYPES, withUtcTimestamps } from '@sim/db/timestamps'
 import { pgTable, timestamp } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
@@ -78,10 +74,6 @@ describe('naive timestamp UTC pinning', () => {
 
   it('runs outside UTC, so a local-time defect is observable', () => {
     expect(isProcessInUtc()).toBe(false)
-  })
-
-  it('pins the session TimeZone so every writer stores the same wall clock', () => {
-    expect(UTC_CONNECTION_PARAMETERS.TimeZone).toBe('UTC')
   })
 
   it('reads a naive timestamp as UTC rather than the process zone', () => {

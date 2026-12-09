@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import type { PipedriveGetDealParams, PipedriveGetDealResponse } from '@/tools/pipedrive/types'
 import { getPipedriveAuthHeaders } from '@/tools/pipedrive/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('PipedriveGetDeal')
 
@@ -10,6 +11,7 @@ export const pipedriveGetDealTool: ToolConfig<PipedriveGetDealParams, PipedriveG
   name: 'Get Deal Details from Pipedrive',
   description: 'Retrieve detailed information about a specific deal',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -39,7 +41,8 @@ export const pipedriveGetDealTool: ToolConfig<PipedriveGetDealParams, PipedriveG
   },
 
   request: {
-    url: (params) => `https://api.pipedrive.com/api/v2/deals/${params.deal_id}`,
+    url: (params) =>
+      `https://api.pipedrive.com/api/v2/deals/${safeUrlPathSegment(params.deal_id, 'deal_id')}`,
     method: 'GET',
     headers: (params) => getPipedriveAuthHeaders(params),
   },

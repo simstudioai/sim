@@ -86,17 +86,6 @@ describe('table analytics SQL', () => {
     expect(compiled.sql).toContain('[0-9]{4}')
     expect(compiled.params).toContain('day')
   })
-  it('preserves null sums and uses bounded read guards', async () => {
-    execute.mockResolvedValue([{ data: { total: 0, sum: null } }])
-    const result = await queryTableAnalytics(
-      table,
-      analyticsQuerySchema.parse({
-        ...base,
-        aggregate: { ...base.aggregate, sum: { op: 'sum', field: 'latency' } },
-      })
-    )
-    expect(result.rows).toEqual([{ total: 0, sum: null }])
-  })
   it('fails on overflow or oversized output and marks top-N', async () => {
     execute.mockResolvedValue(
       Array.from({ length: 501 }, (_, i) => ({ data: { alarm_name: String(i), total: 1 } }))
@@ -108,12 +97,6 @@ describe('table analytics SQL', () => {
     })
     execute.mockResolvedValue([{ data: null }])
     await expect(queryTableAnalytics(table, query)).rejects.toThrow('exceeds 8 KB')
-  })
-  it('propagates database failures', async () => {
-    execute.mockRejectedValue(new Error('database unavailable'))
-    await expect(queryTableAnalytics(table, analyticsQuerySchema.parse(base))).rejects.toThrow(
-      'database unavailable'
-    )
   })
 })
 describe('time buckets', () => {

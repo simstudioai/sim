@@ -1,3 +1,4 @@
+import { githubPathSegment } from '@/tools/github/request-path'
 import { GIST_FILES_OUTPUT, GIST_OUTPUT_PROPERTIES, GIST_OWNER_OUTPUT } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -36,6 +37,7 @@ export const listGistsTool: ToolConfig<ListGistsParams, ListGistsResponse> = {
   name: 'GitHub List Gists',
   description: 'List gists for a user or the authenticated user',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -76,7 +78,7 @@ export const listGistsTool: ToolConfig<ListGistsParams, ListGistsResponse> = {
   request: {
     url: (params) => {
       const baseUrl = params.username
-        ? `https://api.github.com/users/${params.username}/gists`
+        ? `https://api.github.com/users/${githubPathSegment(params.username, 'username')}/gists`
         : 'https://api.github.com/gists'
       const url = new URL(baseUrl)
       if (params.since) url.searchParams.append('since', params.since)
@@ -164,6 +166,7 @@ export const listGistsV2Tool: ToolConfig<ListGistsParams, any> = {
   name: listGistsTool.name,
   description: listGistsTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: listGistsTool.params,
   request: listGistsTool.request,

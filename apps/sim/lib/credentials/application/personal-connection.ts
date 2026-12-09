@@ -61,13 +61,11 @@ export const startPersonalCredentialConnection = defineAuthorizedWorkspaceUseCas
         `Ask an organization admin to enable ${service.name} in organization settings`
       )
     }
-    const { enrollment, invitationLink } = await createViewerCredentialGroupEnrollment({
+    const { enrollment, invitationToken } = await createViewerCredentialGroupEnrollment({
       organizationId: group.organizationId,
       credentialGroupId: group.credentialGroupId,
       userId,
     })
-    const token = new URL(invitationLink).pathname.split('/').at(-1)
-    if (!token) throw new Error('Account enrollment did not return an invitation token')
     const oauth = await getCredentialGroupOAuthContextForEnrollment(
       {
         organizationId: group.organizationId,
@@ -80,7 +78,7 @@ export const startPersonalCredentialConnection = defineAuthorizedWorkspaceUseCas
     if (!oauth)
       throw new OrchestrationError('forbidden', 'This account connection is no longer available')
     return {
-      url: await startCredentialGroupOAuth(oauth, token, { completionRedirect: true }),
+      url: await startCredentialGroupOAuth(oauth, invitationToken, { completionRedirect: true }),
       providerId: input.providerId,
     }
   },

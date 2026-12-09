@@ -1,9 +1,8 @@
 import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
-import { ProFeaturesBox } from '@/components/emails/billing/pro-features-box'
-import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { ProUpgradeOffer } from '@/components/emails/billing/pro-upgrade-offer'
+import { EmailButton, EmailLayout } from '@/components/emails/components'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface CreditsExhaustedEmailProps {
   userName?: string
@@ -16,29 +15,18 @@ export function CreditsExhaustedEmail({
   limit,
   upgradeLink,
 }: CreditsExhaustedEmailProps) {
-  const brand = getBrandConfig()
-
   return (
     <EmailLayout
-      preview={`You've used all ${dollarsToCredits(limit).toLocaleString()} of your free ${brand.name} credits`}
+      preview={`You've used all ${dollarsToCredits(limit).toLocaleString()} of your free Sim credits`}
+      recipientName={userName}
       showUnsubscribe={true}
     >
-      <Text style={baseStyles.greeting}>{userName ? `Hi ${userName},` : 'Hi,'}</Text>
-
       <Text style={baseStyles.paragraph}>
-        You&apos;ve used all <EmailStrong>{dollarsToCredits(limit).toLocaleString()}</EmailStrong>{' '}
-        of your free credits on {brand.name}. Your workflows are paused until you upgrade.
+        You&apos;ve used all {dollarsToCredits(limit).toLocaleString()} of your free credits on Sim.
+        Your workflows are paused until you upgrade.
       </Text>
-
-      <ProFeaturesBox />
-
+      <ProUpgradeOffer />
       <EmailButton href={upgradeLink}>Upgrade to Pro</EmailButton>
-
-      <div style={baseStyles.divider} />
-
-      <Text style={baseStyles.footnote}>
-        One-time notification when free credits are exhausted.
-      </Text>
     </EmailLayout>
   )
 }

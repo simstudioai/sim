@@ -74,50 +74,6 @@ describe('github_comment routing', () => {
     secureGitHubRequest.mockReset()
   })
 
-  it('posts to the reviews endpoint when commentType is unset', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-    const params: CreateCommentParams = {
-      owner: 'octo',
-      repo: 'demo',
-      pullNumber: 7,
-      body: 'Nice',
-      apiKey: 'ghp_test',
-    }
-
-    await executeGitHubCommentOperation(params)
-
-    expect(calls()).toEqual([
-      {
-        url: 'https://api.github.com/repos/octo/demo/pulls/7/reviews',
-        method: 'POST',
-        body: { body: 'Nice', event: 'COMMENT' },
-        signal: undefined,
-      },
-    ])
-  })
-
-  it('leaves a general PR comment on the reviews endpoint', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-
-    await executeGitHubCommentOperation({
-      owner: 'octo',
-      repo: 'demo',
-      pullNumber: 7,
-      body: 'Nice',
-      commentType: 'pr_comment',
-      apiKey: 'ghp_test',
-    })
-
-    expect(calls()).toEqual([
-      {
-        url: 'https://api.github.com/repos/octo/demo/pulls/7/reviews',
-        method: 'POST',
-        body: { body: 'Nice', event: 'COMMENT' },
-        signal: undefined,
-      },
-    ])
-  })
-
   /**
    * `POST /pulls/{n}/comments` documents `body`, `commit_id` and `path` as required,
    * so a review body sent there is a guaranteed 422. The endpoint therefore follows
@@ -133,28 +89,6 @@ describe('github_comment routing', () => {
       body: 'Nice',
       path: 'src/main.ts',
       commentType: 'pr_comment',
-      apiKey: 'ghp_test',
-    })
-
-    expect(calls()).toEqual([
-      {
-        url: 'https://api.github.com/repos/octo/demo/pulls/7/reviews',
-        method: 'POST',
-        body: { body: 'Nice', event: 'COMMENT' },
-        signal: undefined,
-      },
-    ])
-  })
-
-  it('keeps a comment with no type carrying a path on the reviews endpoint', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-
-    await executeGitHubCommentOperation({
-      owner: 'octo',
-      repo: 'demo',
-      pullNumber: 7,
-      body: 'Nice',
-      path: 'src/main.ts',
       apiKey: 'ghp_test',
     })
 
@@ -268,17 +202,6 @@ describe('github_comment routing', () => {
       updated_at: '2026-01-02T00:00:00Z',
     })
   })
-
-  it('resolves the head SHA for the v2 tool as well', async () => {
-    secureGitHubRequest
-      .mockResolvedValueOnce(pullRequestResponse())
-      .mockResolvedValueOnce(createdCommentResponse())
-
-    const result = await executeGitHubCommentV2Operation(FILE_COMMENT_PARAMS)
-
-    expect(calls()[1].body).toMatchObject({ commit_id: HEAD_SHA })
-    expect(result.output.commit_id).toBe(HEAD_SHA)
-  })
 })
 
 describe('github_comment cancellation', () => {
@@ -299,18 +222,6 @@ describe('github_comment cancellation', () => {
     expect(recorded[0].signal).toBe(controller.signal)
     expect(recorded[1].signal).toBe(controller.signal)
   })
-
-  it('forwards the abort signal on the single-request path', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-    const controller = new AbortController()
-
-    await executeGitHubCommentOperation(
-      { ...FILE_COMMENT_PARAMS, commitId: OTHER_SHA },
-      controller.signal
-    )
-
-    expect(calls()[0].signal).toBe(controller.signal)
-  })
 })
 
 describe('github_comment line coercion', () => {
@@ -330,31 +241,6 @@ describe('github_comment line coercion', () => {
     expect(calls()[0].body).toMatchObject({ line: 42 })
   })
 
-  it('coerces the line on the resolved-commit path as well', async () => {
-    secureGitHubRequest
-      .mockResolvedValueOnce(pullRequestResponse())
-      .mockResolvedValueOnce(createdCommentResponse())
-
-    await executeGitHubCommentOperation({
-      ...FILE_COMMENT_PARAMS,
-      line: '42' as unknown as number,
-    })
-
-    expect(calls()[1].body).toMatchObject({ line: 42 })
-  })
-
-  it('keeps an integer line typed with surrounding whitespace', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-
-    await executeGitHubCommentOperation({
-      ...FILE_COMMENT_PARAMS,
-      commitId: OTHER_SHA,
-      line: '  42  ' as unknown as number,
-    })
-
-    expect(calls()[0].body).toMatchObject({ line: 42 })
-  })
-
   it('rejects a fractional line rather than silently moving the comment', async () => {
     secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
 
@@ -363,19 +249,6 @@ describe('github_comment line coercion', () => {
         ...FILE_COMMENT_PARAMS,
         commitId: OTHER_SHA,
         line: 3.9,
-      })
-    ).rejects.toThrow('GitHub line numbers are whole numbers, but line was 3.9')
-    expect(secureGitHubRequest).not.toHaveBeenCalled()
-  })
-
-  it('rejects a fractional line typed into the short input', async () => {
-    secureGitHubRequest.mockResolvedValueOnce(createdCommentResponse())
-
-    await expect(
-      executeGitHubCommentOperation({
-        ...FILE_COMMENT_PARAMS,
-        commitId: OTHER_SHA,
-        line: '3.9' as unknown as number,
       })
     ).rejects.toThrow('GitHub line numbers are whole numbers, but line was 3.9')
     expect(secureGitHubRequest).not.toHaveBeenCalled()

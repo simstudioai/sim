@@ -1,3 +1,4 @@
+import { placeholderTeamsMessage } from '@/tools/microsoft_teams/dry-run'
 import type {
   MicrosoftTeamsToolParams,
   MicrosoftTeamsWriteResponse,
@@ -12,8 +13,8 @@ export const writeChatTool: InternalToolConfig<
   name: 'Write to Microsoft Teams Chat',
   description: 'Write or update content in a Microsoft Teams chat',
   version: '1.0',
+  effect: 'write',
   assistant: {
-    effect: 'write',
     version: 1,
     reviewFields: [
       { name: 'chatId', label: 'Chat', target: true },
@@ -52,7 +53,16 @@ export const writeChatTool: InternalToolConfig<
       visibility: 'user-only',
       description: 'Files to attach to the message',
     },
+    contentType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Body format: "text" (default) or "html". Mentions and attachments always send HTML',
+    },
   },
+
+  dryRunOutput: (params) => ({ ...placeholderTeamsMessage(params), chatId: params.chatId?.trim() }),
 
   outputs: {
     success: { type: 'boolean', description: 'Teams chat message send success status' },
@@ -61,6 +71,12 @@ export const writeChatTool: InternalToolConfig<
     createdTime: { type: 'string', description: 'Timestamp when message was created' },
     url: { type: 'string', description: 'Web URL to the message' },
     updatedContent: { type: 'boolean', description: 'Whether content was successfully updated' },
+    content: { type: 'string', description: 'Content of the sent message', optional: true },
+    attachmentCount: {
+      type: 'number',
+      description: 'Number of attachments sent with the message',
+      optional: true,
+    },
     files: { type: 'file[]', description: 'Files attached to the message' },
   },
 
@@ -70,6 +86,7 @@ export const writeChatTool: InternalToolConfig<
       chatId: params.chatId,
       content: params.content,
       files: params.files ?? null,
+      contentType: params.contentType === 'html' ? 'html' : undefined,
     }),
   },
   transformResponse: async (response) => {

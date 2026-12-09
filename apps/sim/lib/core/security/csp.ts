@@ -1,4 +1,3 @@
-import { CHANGELOG_MEDIA_ORIGIN } from '../../changelog/media'
 import { CONSENT_BACKEND_URL } from '../../consent/constants'
 import { env, envBoolean, getEnv } from '../config/env'
 import { isDev, isHosted, isReactGrabEnabled } from '../config/env-flags'
@@ -37,15 +36,6 @@ function isLocalhostUrl(url: string): boolean {
     return LOCALHOST_HOSTNAMES.has(new URL(url).hostname)
   } catch {
     return false
-  }
-}
-
-function getHostnameFromUrl(url: string | undefined): string[] {
-  if (!url) return []
-  try {
-    return [`https://${new URL(url).hostname}`]
-  } catch {
-    return []
   }
 }
 
@@ -100,12 +90,12 @@ interface CSPDirectives {
 const STATIC_SCRIPT_SRC = [
   "'self'",
   "'unsafe-inline'",
+  // Compiles WebAssembly and nothing else (no JS eval): the code editor's highlighter is Wasm.
+  "'wasm-unsafe-eval'",
   ...(isDev ? ["'unsafe-eval'"] : []),
   'https://*.google.com',
   'https://apis.google.com',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — embed.js is served from app.cal.com
-  'https://app.cal.com',
   ...(isReactGrabEnabled ? ['https://unpkg.com'] : []),
   ...(isHosted
     ? [
@@ -116,11 +106,6 @@ const STATIC_SCRIPT_SRC = [
         'https://www.googleadservices.com',
         'https://googleads.g.doubleclick.net',
         'https://analytics.ahrefs.com',
-        // X (Twitter) conversion pixel (landing pages) — the base code injects
-        // uwt.js as a <script> tag from static.ads-twitter.com
-        'https://static.ads-twitter.com',
-        // Freebuff Ads conversion tag — freebuff-tag.js
-        'https://freebuff.com',
       ]
     : []),
 ] as const
@@ -129,7 +114,6 @@ const STATIC_IMG_SRC = ["'self'", 'data:', 'blob:', 'https:'] as const
 
 const STATIC_CONNECT_SRC = [
   "'self'",
-  CHANGELOG_MEDIA_ORIGIN,
   'https://api.browser-use.com',
   'https://api.elevenlabs.io',
   'wss://api.elevenlabs.io',
@@ -145,9 +129,6 @@ const STATIC_CONNECT_SRC = [
   'https://github.com/*',
   'https://status.sim.ai',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — embed XHR/availability calls
-  'https://app.cal.com',
-  'https://cal.com',
   ...(isReactGrabEnabled ? ['https://www.react-grab.com'] : []),
   ...(isDev ? ['ws://localhost:4722'] : []),
   ...(isHosted
@@ -164,12 +145,6 @@ const STATIC_CONNECT_SRC = [
         'https://*.g.doubleclick.net',
         // Google Ads conversion tag — conversion beacons
         'https://www.googleadservices.com',
-        // X (Twitter) conversion pixel — uwt.js sends conversion beacons here
-        // via fetch/sendBeacon. The t.co image-pixel fallback is already
-        // covered by the `https:` wildcard in img-src.
-        'https://analytics.twitter.com',
-        // Freebuff Ads conversion tag — beacons to /api/advertisers/conversions/client
-        'https://freebuff.com',
       ]
     : []),
 ] as const
@@ -178,9 +153,6 @@ const STATIC_FRAME_SRC = [
   "'self'",
   'blob:',
   'https://challenges.cloudflare.com',
-  // Cal.com booking embed (landing /demo) — the booking iframe
-  'https://app.cal.com',
-  'https://cal.com',
   'https://drive.google.com',
   'https://docs.google.com',
   'https://*.google.com',
@@ -221,7 +193,7 @@ const buildTimeCSPDirectives: CSPDirectives = {
 
   'img-src': [...STATIC_IMG_SRC],
 
-  'media-src': ["'self'", 'blob:', CHANGELOG_MEDIA_ORIGIN],
+  'media-src': ["'self'", 'blob:'],
   'worker-src': ["'self'", 'blob:'],
   'font-src': ["'self'", 'https://fonts.gstatic.com'],
 
@@ -234,9 +206,6 @@ const buildTimeCSPDirectives: CSPDirectives = {
       : isDev
         ? [DEFAULT_SOCKET_URL, toWebSocketUrl(DEFAULT_SOCKET_URL)]
         : []),
-    ...getHostnameFromUrl(env.NEXT_PUBLIC_BRAND_LOGO_URL),
-    ...getHostnameFromUrl(env.NEXT_PUBLIC_PRIVACY_URL),
-    ...getHostnameFromUrl(env.NEXT_PUBLIC_TERMS_URL),
     ...getS3EndpointSources(env.S3_ENDPOINT, env.S3_FORCE_PATH_STYLE),
   ],
 
@@ -283,9 +252,6 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
   const socketWsUrl = socketUrl ? toWebSocketUrl(socketUrl) : ''
   const ollamaUrl = getEnv('OLLAMA_URL') || (isDev ? DEFAULT_OLLAMA_URL : '')
 
-  const brandLogoDomains = getHostnameFromUrl(getEnv('NEXT_PUBLIC_BRAND_LOGO_URL'))
-  const privacyDomains = getHostnameFromUrl(getEnv('NEXT_PUBLIC_PRIVACY_URL'))
-  const termsDomains = getHostnameFromUrl(getEnv('NEXT_PUBLIC_TERMS_URL'))
   const s3EndpointSources = getS3EndpointSources(
     getEnv('S3_ENDPOINT'),
     getEnv('S3_FORCE_PATH_STYLE')
@@ -306,9 +272,6 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
       ollamaUrl,
       socketUrl,
       socketWsUrl,
-      ...brandLogoDomains,
-      ...privacyDomains,
-      ...termsDomains,
       ...s3EndpointSources,
     ],
   }
@@ -321,13 +284,6 @@ export function generateRuntimeCSP(frameAncestors?: string[]): string {
  */
 export function getMainCSPPolicy(): string {
   return buildCSPString(buildTimeCSPDirectives)
-}
-
-/**
- * Permissive CSP for workflow execution endpoints
- */
-export function getWorkflowExecutionCSPPolicy(): string {
-  return "default-src * 'unsafe-inline' 'unsafe-eval'; connect-src *;"
 }
 
 /**

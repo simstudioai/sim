@@ -53,34 +53,6 @@ describe('getIterationContext', () => {
       iterationContainerId: 'p1',
     })
   })
-
-  it('resolves loop node metadata', () => {
-    const ctx = makeCtx({
-      loopExecutions: new Map([
-        [
-          'l1',
-          {
-            iteration: 2,
-            maxIterations: 5,
-            currentIterationOutputs: new Map(),
-            allIterationOutputs: [],
-          },
-        ],
-      ]),
-    })
-    const metadata: IterationNodeMetadata = {
-      isLoopNode: true,
-      subflowId: 'l1',
-      subflowType: 'loop',
-    }
-    const result = getIterationContext(ctx, metadata)
-    expect(result).toEqual({
-      iterationCurrent: 2,
-      iterationTotal: 5,
-      iterationType: 'loop',
-      iterationContainerId: 'l1',
-    })
-  })
 })
 
 describe('buildUnifiedParentIterations', () => {

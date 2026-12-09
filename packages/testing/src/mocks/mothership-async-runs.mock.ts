@@ -59,6 +59,7 @@ export const mothershipAsyncRunsMockFns = {
   ),
   mockIsActiveSandboxResourceOwner: vi.fn(),
   mockPrepareWorkbenchAccess: vi.fn(),
+  mockHasOtherLiveWorkbenchExecution: vi.fn(),
   mockCloseStreamToolAdmission: vi.fn(),
   mockAreStreamToolExecutionsSettled: vi.fn(),
   mockGetUnsettledClientWorkflowExecutions: vi.fn(
@@ -128,6 +129,7 @@ export const mothershipAsyncRunsMock = {
     mothershipAsyncRunsMockFns.mockGetUnsettledStreamSandboxProcesses,
   isActiveSandboxResourceOwner: mothershipAsyncRunsMockFns.mockIsActiveSandboxResourceOwner,
   prepareWorkbenchAccess: mothershipAsyncRunsMockFns.mockPrepareWorkbenchAccess,
+  hasOtherLiveWorkbenchExecution: mothershipAsyncRunsMockFns.mockHasOtherLiveWorkbenchExecution,
   closeStreamToolAdmission: mothershipAsyncRunsMockFns.mockCloseStreamToolAdmission,
   areStreamToolExecutionsSettled: mothershipAsyncRunsMockFns.mockAreStreamToolExecutionsSettled,
   getUnsettledClientWorkflowExecutions:

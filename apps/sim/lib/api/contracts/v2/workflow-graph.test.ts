@@ -187,6 +187,7 @@ describe('v2ApplyWorkflowOperationsDataSchema', () => {
         inputValidationErrors: [],
         mintedBlockIds: {},
         lint: EMPTY_LINT,
+        dry: false,
         dryRun: false,
       })
       expect(result.success, `skip type ${type} is not published`).toBe(true)
@@ -209,6 +210,7 @@ describe('v2ApplyWorkflowOperationsDataSchema', () => {
       inputValidationErrors: [],
       mintedBlockIds: {},
       lint: FULL_LINT,
+      dry: false,
       dryRun: false,
     })
 

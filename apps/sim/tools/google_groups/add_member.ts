@@ -1,11 +1,13 @@
 import type { GoogleGroupsAddMemberParams, GoogleGroupsResponse } from '@/tools/google_groups/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const addMemberTool: ToolConfig<GoogleGroupsAddMemberParams, GoogleGroupsResponse> = {
   id: 'google_groups_add_member',
   name: 'Google Groups Add Member',
   description: 'Add a new member to a Google Group',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -42,7 +44,9 @@ export const addMemberTool: ToolConfig<GoogleGroupsAddMemberParams, GoogleGroups
 
   request: {
     url: (params) => {
-      const encodedGroupKey = encodeURIComponent(params.groupKey)
+      const encodedGroupKey = safeUrlPathSegment(params.groupKey, 'groupKey', {
+        allowSeparators: true,
+      })
       return `https://admin.googleapis.com/admin/directory/v1/groups/${encodedGroupKey}/members`
     },
     method: 'POST',

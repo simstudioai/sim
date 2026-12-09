@@ -410,6 +410,21 @@ export const ISSUE_ITEM_PROPERTIES = {
     description: 'Issue description text (extracted from ADF)',
     optional: true,
   },
+  descriptionAdf: {
+    type: 'json',
+    description: 'Issue description as the raw Atlassian Document Format (ADF) document',
+    optional: true,
+  },
+  renderedDescription: {
+    type: 'string',
+    description: 'Issue description rendered as HTML (requires the renderedFields expansion)',
+    optional: true,
+  },
+  environment: {
+    type: 'string',
+    description: 'Environment text (extracted from ADF)',
+    optional: true,
+  },
   status: {
     type: 'object',
     description: 'Issue status',
@@ -569,6 +584,23 @@ export const ISSUE_ITEM_PROPERTIES = {
     },
     optional: true,
   },
+  watchers: {
+    type: 'array',
+    description: 'Users watching the issue',
+    items: { type: 'object', properties: USER_OUTPUT_PROPERTIES },
+    optional: true,
+  },
+  customFields: {
+    type: 'json',
+    description:
+      'Every customfield_* value Jira returned, keyed by field ID (e.g., sprint, story points, team). Use the names output or Get Fields to map IDs to names.',
+    optional: true,
+  },
+  names: {
+    type: 'json',
+    description: 'Map of field ID to display name for every returned field',
+    optional: true,
+  },
   issueKey: { type: 'string', description: 'Issue key (e.g., PROJ-123)' },
 } as const satisfies Record<string, OutputProperty>
 
@@ -584,6 +616,23 @@ export const SEARCH_ISSUE_ITEM_PROPERTIES = {
   description: {
     type: 'string',
     description: 'Issue description text (extracted from ADF)',
+    optional: true,
+  },
+  descriptionAdf: {
+    type: 'json',
+    description:
+      'Issue description as the raw Atlassian Document Format (ADF) document. Only included when the fields param is set',
+    optional: true,
+  },
+  renderedDescription: {
+    type: 'string',
+    description:
+      'Issue description rendered as HTML. Only included when expand includes renderedFields',
+    optional: true,
+  },
+  environment: {
+    type: 'string',
+    description: 'Environment text (extracted from ADF)',
     optional: true,
   },
   status: {
@@ -651,6 +700,77 @@ export const SEARCH_ISSUE_ITEM_PROPERTIES = {
   duedate: { type: 'string', description: 'Due date (YYYY-MM-DD)', optional: true },
   created: { type: 'string', description: 'ISO 8601 timestamp when the issue was created' },
   updated: { type: 'string', description: 'ISO 8601 timestamp when the issue was last updated' },
+  creator: {
+    type: 'object',
+    description: 'Issue creator',
+    properties: USER_OUTPUT_PROPERTIES,
+    optional: true,
+  },
+  fixVersions: {
+    type: 'array',
+    description: 'Fix versions',
+    items: { type: 'object', properties: VERSION_OUTPUT_PROPERTIES },
+    optional: true,
+  },
+  resolutiondate: {
+    type: 'string',
+    description: 'ISO 8601 timestamp when the issue was resolved',
+    optional: true,
+  },
+  timetracking: TIME_TRACKING_OUTPUT,
+  parent: {
+    type: 'object',
+    description: 'Parent issue (subtask parent or epic)',
+    properties: {
+      id: { type: 'string', description: 'Parent issue ID' },
+      key: { type: 'string', description: 'Parent issue key' },
+      summary: { type: 'string', description: 'Parent issue summary', optional: true },
+    },
+    optional: true,
+  },
+  issuelinks: {
+    type: 'array',
+    description: 'Linked issues. Only included when the fields param is set',
+    items: { type: 'object', properties: ISSUE_LINK_ITEM_PROPERTIES },
+    optional: true,
+  },
+  subtasks: {
+    type: 'array',
+    description: 'Subtask issues. Only included when the fields param is set',
+    items: { type: 'object', properties: SUBTASK_ITEM_PROPERTIES },
+    optional: true,
+  },
+  votes: {
+    type: 'object',
+    description: 'Vote information',
+    properties: {
+      votes: { type: 'number', description: 'Number of votes' },
+      hasVoted: { type: 'boolean', description: 'Whether the current user has voted' },
+    },
+    optional: true,
+  },
+  watches: {
+    type: 'object',
+    description: 'Watch information',
+    properties: {
+      watchCount: { type: 'number', description: 'Number of watchers' },
+      isWatching: { type: 'boolean', description: 'Whether the current user is watching' },
+    },
+    optional: true,
+  },
+  attachments: {
+    type: 'array',
+    description:
+      'Attachment metadata (no file contents). Only included when the fields param is set',
+    items: { type: 'object', properties: ATTACHMENT_ITEM_PROPERTIES },
+    optional: true,
+  },
+  customFields: {
+    type: 'json',
+    description:
+      'Every customfield_* value Jira returned, keyed by field ID (e.g., sprint, story points, team). Only included when the fields param is set; use the names output or Get Fields to map IDs to names.',
+    optional: true,
+  },
 } as const satisfies Record<string, OutputProperty>
 
 /**
@@ -669,6 +789,266 @@ export const SUCCESS_OUTPUT: OutputProperty = {
   description: 'Operation success status',
 }
 
+/** Paging fields returned by Jira list endpoints. */
+export const PAGE_OUTPUT_PROPERTIES = {
+  total: { type: 'number', description: 'Total number of matching items', optional: true },
+  startAt: { type: 'number', description: 'Pagination start index' },
+  maxResults: { type: 'number', description: 'Maximum results per page' },
+  isLast: {
+    type: 'boolean',
+    description: 'Whether this is the last page of results',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /issue/{issueIdOrKey}/changelog`. */
+export const CHANGELOG_ITEM_PROPERTIES = {
+  id: { type: 'string', description: 'Change ID' },
+  author: {
+    type: 'object',
+    description: 'User who made the change',
+    properties: USER_OUTPUT_PROPERTIES,
+    optional: true,
+  },
+  created: { type: 'string', description: 'ISO 8601 timestamp of the change' },
+  items: {
+    type: 'array',
+    description: 'Fields changed',
+    items: {
+      type: 'object',
+      properties: {
+        field: { type: 'string', description: 'Name of the changed field (e.g., status)' },
+        fieldId: { type: 'string', description: 'ID of the changed field', optional: true },
+        fieldType: { type: 'string', description: 'Type of the changed field', optional: true },
+        from: {
+          type: 'string',
+          description: 'Original value (an ID for fields such as status)',
+          optional: true,
+        },
+        fromText: { type: 'string', description: 'Original value as text', optional: true },
+        to: {
+          type: 'string',
+          description: 'New value (an ID for fields such as status)',
+          optional: true,
+        },
+        toText: { type: 'string', description: 'New value as text', optional: true },
+      },
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /issue/{issueIdOrKey}/remotelink`. */
+export const REMOTE_LINK_ITEM_PROPERTIES = {
+  id: { type: 'string', description: 'Remote link ID' },
+  globalId: { type: 'string', description: 'ID of the item on the remote system', optional: true },
+  relationship: {
+    type: 'string',
+    description: 'Relationship between the issue and the linked item',
+    optional: true,
+  },
+  url: { type: 'string', description: 'URL of the linked item' },
+  title: { type: 'string', description: 'Title of the linked item' },
+  summary: { type: 'string', description: 'Summary of the linked item', optional: true },
+  resolved: { type: 'boolean', description: 'Whether the linked item is resolved', optional: true },
+  applicationName: {
+    type: 'string',
+    description: 'Name of the remote application',
+    optional: true,
+  },
+  applicationType: {
+    type: 'string',
+    description: 'Type of the remote application',
+    optional: true,
+  },
+  self: { type: 'string', description: 'REST API URL of the remote link' },
+} as const satisfies Record<string, OutputProperty>
+
+/** A project version, with the `issuesstatus` expansion. */
+export const PROJECT_VERSION_PROPERTIES = {
+  id: { type: 'string', description: 'Version ID' },
+  name: { type: 'string', description: 'Version name' },
+  description: { type: 'string', description: 'Version description', optional: true },
+  projectId: {
+    type: 'number',
+    description: 'ID of the project the version belongs to',
+    optional: true,
+  },
+  archived: { type: 'boolean', description: 'Whether the version is archived' },
+  released: { type: 'boolean', description: 'Whether the version is released' },
+  overdue: { type: 'boolean', description: 'Whether the version is overdue', optional: true },
+  startDate: { type: 'string', description: 'Start date (YYYY-MM-DD)', optional: true },
+  releaseDate: { type: 'string', description: 'Release date (YYYY-MM-DD)', optional: true },
+  issueCounts: {
+    type: 'object',
+    description: 'Number of issues fixed in this version, by status category',
+    properties: {
+      toDo: { type: 'number', description: 'Issues to do' },
+      inProgress: { type: 'number', description: 'Issues in progress' },
+      done: { type: 'number', description: 'Issues done' },
+      unmapped: { type: 'number', description: 'Issues whose status has no mapped category' },
+    },
+    optional: true,
+  },
+  self: { type: 'string', description: 'REST API URL of the version' },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /project/{projectIdOrKey}/component`. */
+export const PROJECT_COMPONENT_PROPERTIES = {
+  id: { type: 'string', description: 'Component ID' },
+  name: { type: 'string', description: 'Component name' },
+  description: { type: 'string', description: 'Component description', optional: true },
+  issueCount: { type: 'number', description: 'Number of issues in the component', optional: true },
+  assigneeType: {
+    type: 'string',
+    description:
+      'Default assignee for new issues: PROJECT_DEFAULT, COMPONENT_LEAD, PROJECT_LEAD, or UNASSIGNED',
+    optional: true,
+  },
+  lead: {
+    type: 'object',
+    description: 'Component lead',
+    properties: USER_OUTPUT_PROPERTIES,
+    optional: true,
+  },
+  self: {
+    type: 'string',
+    description: 'REST API URL of the issue count for the component',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One issue link type. */
+export const LINK_TYPE_PROPERTIES = {
+  id: { type: 'string', description: 'Link type ID' },
+  name: { type: 'string', description: 'Link type name (e.g., Blocks)' },
+  inward: { type: 'string', description: 'Inward description (e.g., is blocked by)' },
+  outward: { type: 'string', description: 'Outward description (e.g., blocks)' },
+  self: { type: 'string', description: 'REST API URL of the link type' },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /project/{projectIdOrKey}/statuses`. */
+export const ISSUE_TYPE_STATUSES_PROPERTIES = {
+  id: { type: 'string', description: 'Issue type ID' },
+  name: { type: 'string', description: 'Issue type name' },
+  subtask: { type: 'boolean', description: 'Whether this is a subtask type' },
+  statuses: {
+    type: 'array',
+    description: 'Valid statuses for the issue type',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Status ID' },
+        name: { type: 'string', description: 'Status name' },
+        description: { type: 'string', description: 'Status description', optional: true },
+        categoryKey: {
+          type: 'string',
+          description: 'Status category key (e.g., new, indeterminate, done)',
+          optional: true,
+        },
+        categoryName: { type: 'string', description: 'Status category name', optional: true },
+      },
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One field of the create issue metadata. */
+export const CREATE_FIELD_PROPERTIES = {
+  fieldId: { type: 'string', description: 'Field ID (e.g., summary, customfield_10001)' },
+  key: { type: 'string', description: 'Field key' },
+  name: { type: 'string', description: 'Field name' },
+  required: { type: 'boolean', description: 'Whether the field is required' },
+  hasDefaultValue: {
+    type: 'boolean',
+    description: 'Whether the field has a default value',
+    optional: true,
+  },
+  defaultValue: { type: 'json', description: 'Default value of the field', optional: true },
+  operations: {
+    type: 'array',
+    description: 'Operations the field supports (e.g., set, add)',
+    items: { type: 'string' },
+  },
+  schemaType: {
+    type: 'string',
+    description: 'Field value type (e.g., string, array, user)',
+    optional: true,
+  },
+  itemType: {
+    type: 'string',
+    description: 'Type of each item when the value type is array',
+    optional: true,
+  },
+  customType: { type: 'string', description: 'Custom field type identifier', optional: true },
+  allowedValues: {
+    type: 'json',
+    description: 'Allowed values, when the field has a fixed list',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /filter/search`. */
+export const FILTER_ITEM_PROPERTIES = {
+  id: { type: 'string', description: 'Filter ID' },
+  name: { type: 'string', description: 'Filter name' },
+  description: { type: 'string', description: 'Filter description', optional: true },
+  jql: { type: 'string', description: 'JQL query of the filter', optional: true },
+  owner: {
+    type: 'object',
+    description: 'Filter owner',
+    properties: USER_OUTPUT_PROPERTIES,
+    optional: true,
+  },
+  favourite: {
+    type: 'boolean',
+    description: 'Whether the connected account marked the filter as a favorite',
+    optional: true,
+  },
+  viewUrl: { type: 'string', description: 'URL to view the filter in Jira', optional: true },
+  self: { type: 'string', description: 'REST API URL of the filter' },
+} as const satisfies Record<string, OutputProperty>
+
+/** A Jira Software sprint. */
+export const SPRINT_PROPERTIES = {
+  id: { type: 'number', description: 'Sprint ID' },
+  self: { type: 'string', description: 'REST API URL of the sprint', optional: true },
+  state: { type: 'string', description: 'Sprint state: future, active, or closed', optional: true },
+  name: { type: 'string', description: 'Sprint name', optional: true },
+  originBoardId: {
+    type: 'number',
+    description: 'ID of the board the sprint was created on',
+    optional: true,
+  },
+  goal: { type: 'string', description: 'Sprint goal', optional: true },
+  startDate: { type: 'string', description: 'Start timestamp', optional: true },
+  endDate: { type: 'string', description: 'End timestamp', optional: true },
+  completeDate: {
+    type: 'string',
+    description: 'Timestamp when the sprint was completed',
+    optional: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** One entry of `GET /rest/agile/1.0/board`. */
+export const BOARD_ITEM_PROPERTIES = {
+  id: { type: 'number', description: 'Board ID' },
+  name: { type: 'string', description: 'Board name', optional: true },
+  type: { type: 'string', description: 'Board type: scrum, kanban, or simple', optional: true },
+  isPrivate: { type: 'boolean', description: 'Whether the board is private', optional: true },
+  location: {
+    type: 'object',
+    description: 'Project or user the board belongs to',
+    optional: true,
+    properties: {
+      displayName: { type: 'string', description: 'Location display name', optional: true },
+      projectId: { type: 'number', description: 'Project ID', optional: true },
+      projectKey: { type: 'string', description: 'Project key', optional: true },
+      projectName: { type: 'string', description: 'Project name', optional: true },
+      userAccountId: { type: 'string', description: 'Account ID of the user', optional: true },
+    },
+  },
+  self: { type: 'string', description: 'REST API URL of the board', optional: true },
+} as const satisfies Record<string, OutputProperty>
+
 export interface JiraRetrieveParams {
   accessToken: string
   issueKey: string
@@ -686,12 +1066,26 @@ export interface JiraRetrieveResponse extends ToolResponse {
     self: string
     summary: string
     description: string | null
+    descriptionAdf: unknown
+    renderedDescription: string | null
+    environment: string | null
+    watchers: Array<{
+      accountId: string
+      displayName: string
+      active: boolean | null
+      emailAddress: string | null
+      avatarUrl: string | null
+      accountType: string | null
+      timeZone: string | null
+    }>
+    customFields: Record<string, unknown>
+    names: Record<string, string> | null
     status: {
       id: string
       name: string
-      description?: string
+      description?: string | null
       statusCategory?: {
-        id: number
+        id?: number
         key: string
         name: string
         colorName: string
@@ -700,20 +1094,20 @@ export interface JiraRetrieveResponse extends ToolResponse {
     issuetype: {
       id: string
       name: string
-      description?: string
+      description?: string | null
       subtask: boolean
-      iconUrl?: string
+      iconUrl?: string | null
     }
     project: {
       id: string
       key: string
       name: string
-      projectTypeKey?: string
+      projectTypeKey?: string | null
     }
     priority: {
       id: string
       name: string
-      iconUrl?: string
+      iconUrl?: string | null
     } | null
     statusName: string
     assignee: {
@@ -745,34 +1139,49 @@ export interface JiraRetrieveResponse extends ToolResponse {
       timeZone: string | null
     } | null
     labels: string[]
-    components: Array<{ id: string; name: string; description?: string }>
-    fixVersions: Array<{ id: string; name: string; released?: boolean; releaseDate?: string }>
-    resolution: { id: string; name: string; description?: string } | null
+    components: Array<{ id: string; name: string; description?: string | null }>
+    fixVersions: Array<{
+      id: string
+      name: string
+      released?: boolean | null
+      releaseDate?: string | null
+    }>
+    resolution: { id: string; name: string; description?: string | null } | null
     duedate: string | null
     created: string
     updated: string
     resolutiondate: string | null
     timetracking: {
-      originalEstimate?: string
-      remainingEstimate?: string
-      timeSpent?: string
-      originalEstimateSeconds?: number
-      remainingEstimateSeconds?: number
-      timeSpentSeconds?: number
+      originalEstimate?: string | null
+      remainingEstimate?: string | null
+      timeSpent?: string | null
+      originalEstimateSeconds?: number | null
+      remainingEstimateSeconds?: number | null
+      timeSpentSeconds?: number | null
     } | null
-    parent: { id: string; key: string; summary?: string } | null
+    parent: { id: string; key: string; summary?: string | null } | null
     issuelinks: Array<{
       id: string
       type: { id: string; name: string; inward: string; outward: string }
-      inwardIssue?: { id: string; key: string; statusName?: string; summary?: string }
-      outwardIssue?: { id: string; key: string; statusName?: string; summary?: string }
+      inwardIssue?: {
+        id: string
+        key: string
+        statusName?: string | null
+        summary?: string | null
+      } | null
+      outwardIssue?: {
+        id: string
+        key: string
+        statusName?: string | null
+        summary?: string | null
+      } | null
     }>
     subtasks: Array<{
       id: string
       key: string
       summary: string
       statusName: string
-      issueTypeName?: string
+      issueTypeName?: string | null
     }>
     votes: { votes: number; hasVoted: boolean } | null
     watches: { watchCount: number; isWatching: boolean } | null
@@ -899,6 +1308,8 @@ export interface JiraUpdateParams {
   environment?: string
   customFieldId?: string
   customFieldValue?: string
+  customFields?: Record<string, unknown> | string
+  parent?: string | { key: string } | { id: string }
   notifyUsers?: boolean
   cloudId?: string
 }
@@ -931,6 +1342,7 @@ export interface JiraWriteParams {
   environment?: string
   customFieldId?: string
   customFieldValue?: string
+  customFields?: Record<string, unknown> | string
 }
 
 export interface JiraWriteResponse extends ToolResponse {
@@ -987,6 +1399,7 @@ export interface JiraTransitionIssueParams {
   transitionId: string
   comment?: string
   resolution?: string
+  fields?: Record<string, unknown> | string
   cloudId?: string
 }
 
@@ -1008,6 +1421,7 @@ export interface JiraSearchIssuesParams {
   nextPageToken?: string
   maxResults?: number
   fields?: string[]
+  expand?: string
   cloudId?: string
 }
 
@@ -1061,10 +1475,25 @@ export interface JiraSearchIssuesResponse extends ToolResponse {
       duedate: string | null
       created: string
       updated: string
+      descriptionAdf?: unknown
+      renderedDescription?: string | null
+      environment?: string | null
+      creator?: JiraRetrieveResponse['output']['creator']
+      fixVersions?: JiraRetrieveResponse['output']['fixVersions']
+      resolutiondate?: string | null
+      timetracking?: JiraRetrieveResponse['output']['timetracking']
+      parent?: JiraRetrieveResponse['output']['parent']
+      issuelinks?: JiraRetrieveResponse['output']['issuelinks']
+      subtasks?: JiraRetrieveResponse['output']['subtasks']
+      votes?: JiraRetrieveResponse['output']['votes']
+      watches?: JiraRetrieveResponse['output']['watches']
+      attachments?: JiraRetrieveResponse['output']['attachments']
+      customFields?: Record<string, unknown>
     }>
     nextPageToken: string | null
     isLast: boolean
     total: number | null
+    names?: Record<string, string> | null
   }
 }
 
@@ -1619,6 +2048,7 @@ export interface JiraGetFieldsResponse extends ToolResponse {
 export interface JiraCreateSprintParams {
   accessToken: string
   domain: string
+  cloudId?: string
   originBoardId: number
   name: string
   goal?: string
@@ -1639,5 +2069,459 @@ export interface JiraCreateSprintResponse extends ToolResponse {
       startDate?: string
       endDate?: string
     }
+  }
+}
+
+export interface JiraConnectionParams {
+  accessToken: string
+  domain: string
+  cloudId?: string
+}
+
+interface JiraPagedParams extends JiraConnectionParams {
+  startAt?: number
+  maxResults?: number
+}
+
+/** A `PageBean` response: `startAt`/`maxResults` paging over `values`. */
+export interface JiraPage<T> {
+  startAt?: number
+  maxResults?: number
+  total?: number
+  isLast?: boolean
+  values?: T[]
+}
+
+export interface JiraPageOutput {
+  total: number | null
+  startAt: number
+  maxResults: number
+  isLast: boolean | null
+}
+
+type JiraUser = NonNullable<JiraRetrieveResponse['output']['assignee']>
+
+export interface JiraRawVersion {
+  id?: string
+  name?: string
+  description?: string | null
+  projectId?: number
+  archived?: boolean
+  released?: boolean
+  overdue?: boolean
+  startDate?: string
+  releaseDate?: string
+  issuesStatusForFixVersion?: {
+    toDo?: number
+    inProgress?: number
+    done?: number
+    unmapped?: number
+  } | null
+  self?: string
+}
+
+export interface JiraVersion {
+  id: string
+  name: string
+  description: string | null
+  projectId: number | null
+  archived: boolean
+  released: boolean
+  overdue: boolean | null
+  startDate: string | null
+  releaseDate: string | null
+  issueCounts: { toDo: number; inProgress: number; done: number; unmapped: number } | null
+  self: string
+}
+
+export interface JiraGetChangelogParams extends JiraPagedParams {
+  issueKey: string
+}
+
+export interface JiraGetChangelogResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueKey: string
+    changes: Array<{
+      id: string
+      author: JiraUser | null
+      created: string
+      items: Array<{
+        field: string
+        fieldId: string | null
+        fieldType: string | null
+        from: string | null
+        fromText: string | null
+        to: string | null
+        toText: string | null
+      }>
+    }>
+  } & JiraPageOutput
+}
+
+export interface JiraGetRemoteLinksParams extends JiraConnectionParams {
+  issueKey: string
+}
+
+export interface JiraGetRemoteLinksResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueKey: string
+    remoteLinks: Array<{
+      id: string
+      globalId: string | null
+      relationship: string | null
+      url: string
+      title: string
+      summary: string | null
+      resolved: boolean | null
+      applicationName: string | null
+      applicationType: string | null
+      self: string
+    }>
+    total: number
+  }
+}
+
+export interface JiraAddRemoteLinkParams extends JiraConnectionParams {
+  issueKey: string
+  url: string
+  title: string
+  summary?: string
+  relationship?: string
+  globalId?: string
+}
+
+export interface JiraAddRemoteLinkResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueKey: string
+    remoteLinkId: string
+    self: string
+    success: boolean
+  }
+}
+
+export interface JiraDeleteRemoteLinkParams extends JiraConnectionParams {
+  issueKey: string
+  remoteLinkId: string
+}
+
+export interface JiraDeleteRemoteLinkResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueKey: string
+    remoteLinkId: string
+    success: boolean
+  }
+}
+
+export interface JiraListVersionsParams extends JiraPagedParams {
+  projectId: string
+  query?: string
+  status?: string
+  orderBy?: string
+}
+
+export interface JiraListVersionsResponse extends ToolResponse {
+  output: {
+    ts: string
+    versions: JiraVersion[]
+  } & JiraPageOutput
+}
+
+export interface JiraGetVersionParams extends JiraConnectionParams {
+  versionId: string
+}
+
+export interface JiraGetVersionResponse extends ToolResponse {
+  output: {
+    ts: string
+    version: JiraVersion
+  }
+}
+
+export interface JiraListComponentsParams extends JiraPagedParams {
+  projectId: string
+  query?: string
+}
+
+export interface JiraListComponentsResponse extends ToolResponse {
+  output: {
+    ts: string
+    components: Array<{
+      id: string
+      name: string
+      description: string | null
+      issueCount: number | null
+      assigneeType: string | null
+      lead: JiraUser | null
+      self: string | null
+    }>
+  } & JiraPageOutput
+}
+
+export type JiraListLinkTypesParams = JiraConnectionParams
+
+export interface JiraListLinkTypesResponse extends ToolResponse {
+  output: {
+    ts: string
+    linkTypes: Array<{ id: string; name: string; inward: string; outward: string; self: string }>
+    total: number
+  }
+}
+
+export interface JiraGetProjectStatusesParams extends JiraConnectionParams {
+  projectId: string
+}
+
+export interface JiraGetProjectStatusesResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueTypes: Array<{
+      id: string
+      name: string
+      subtask: boolean
+      statuses: Array<{
+        id: string
+        name: string
+        description: string | null
+        categoryKey: string | null
+        categoryName: string | null
+      }>
+    }>
+  }
+}
+
+export interface JiraGetCreateFieldsParams extends JiraConnectionParams {
+  projectId: string
+  issueTypeId: string
+  startAt?: number
+  maxResults?: number
+}
+
+export interface JiraGetCreateFieldsResponse extends ToolResponse {
+  output: {
+    ts: string
+    fields: Array<{
+      fieldId: string
+      key: string
+      name: string
+      required: boolean
+      hasDefaultValue: boolean | null
+      defaultValue: unknown
+      operations: string[]
+      schemaType: string | null
+      itemType: string | null
+      customType: string | null
+      allowedValues: unknown[] | null
+    }>
+    total: number
+    startAt: number
+    maxResults: number
+  }
+}
+
+export interface JiraCountIssuesParams extends JiraConnectionParams {
+  jql: string
+}
+
+export interface JiraCountIssuesResponse extends ToolResponse {
+  output: {
+    ts: string
+    count: number
+  }
+}
+
+export interface JiraGetCommentParams extends JiraConnectionParams {
+  issueKey: string
+  commentId: string
+}
+
+export interface JiraGetCommentResponse extends ToolResponse {
+  output: {
+    ts: string
+    issueKey: string
+    comment: Omit<JiraGetCommentsResponse['output']['comments'][number], 'author'> & {
+      author: Pick<JiraUser, 'accountId' | 'displayName'>
+    }
+  }
+}
+
+export interface JiraListLabelsParams extends JiraPagedParams {
+  query?: string
+}
+
+export interface JiraListLabelsResponse extends ToolResponse {
+  output: {
+    ts: string
+    labels: string[]
+  } & JiraPageOutput
+}
+
+export interface JiraFindAssignableUsersParams extends JiraConnectionParams {
+  query: string
+  issueKey?: string
+  projectId?: string
+  startAt?: number
+  maxResults?: number
+}
+
+export interface JiraFindAssignableUsersResponse extends ToolResponse {
+  output: {
+    ts: string
+    users: JiraUser[]
+    total: number
+  }
+}
+
+export type JiraGetCurrentUserParams = JiraConnectionParams
+
+export interface JiraGetCurrentUserResponse extends ToolResponse {
+  output: {
+    ts: string
+    user: JiraUser | null
+  }
+}
+
+export interface JiraListFiltersParams extends JiraPagedParams {
+  query?: string
+  accountId?: string
+}
+
+export interface JiraListFiltersResponse extends ToolResponse {
+  output: {
+    ts: string
+    filters: Array<{
+      id: string
+      name: string
+      description: string | null
+      jql: string | null
+      owner: JiraUser | null
+      favourite: boolean | null
+      viewUrl: string | null
+      self: string
+    }>
+  } & JiraPageOutput
+}
+
+export interface JiraUpdateSprintParams extends JiraConnectionParams {
+  sprintId: number
+  name?: string
+  goal?: string
+  state?: string
+  startDate?: string
+  endDate?: string
+}
+
+export interface JiraRawSprint {
+  id?: number
+  self?: string
+  state?: string
+  name?: string
+  originBoardId?: number
+  goal?: string
+  startDate?: string
+  endDate?: string
+  completeDate?: string
+}
+
+export interface JiraSprint {
+  id: number
+  self: string | null
+  state: string | null
+  name: string | null
+  originBoardId: number | null
+  goal: string | null
+  startDate: string | null
+  endDate: string | null
+  completeDate: string | null
+}
+
+export interface JiraUpdateSprintResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprint: JiraSprint
+    success: boolean
+  }
+}
+
+export interface JiraListBoardsParams extends JiraPagedParams {
+  projectId?: string
+  type?: string
+  name?: string
+}
+
+export interface JiraListBoardsResponse extends ToolResponse {
+  output: {
+    ts: string
+    boards: Array<{
+      id: number
+      name: string | null
+      type: string | null
+      isPrivate: boolean | null
+      location: {
+        displayName: string | null
+        projectId: number | null
+        projectKey: string | null
+        projectName: string | null
+        userAccountId: string | null
+      } | null
+      self: string | null
+    }>
+  } & JiraPageOutput
+}
+
+export interface JiraListSprintsParams extends JiraPagedParams {
+  boardId: number
+  state?: string
+}
+
+export interface JiraListSprintsResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprints: JiraSprint[]
+  } & JiraPageOutput
+}
+
+export interface JiraGetSprintParams extends JiraConnectionParams {
+  sprintId: number
+}
+
+export interface JiraGetSprintResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprint: JiraSprint
+  }
+}
+
+export interface JiraMoveIssuesToSprintParams extends JiraConnectionParams {
+  sprintId: number
+  issueKeys: string[]
+  rankBeforeIssue?: string
+  rankAfterIssue?: string
+}
+
+export interface JiraMoveIssuesToSprintResponse extends ToolResponse {
+  output: {
+    ts: string
+    sprintId: number
+    issueKeys: string[]
+    success: boolean
+  }
+}
+
+export interface JiraBulkCreateIssuesParams extends JiraConnectionParams {
+  projectId: string
+  issues: Array<Record<string, unknown>> | string
+}
+
+export interface JiraBulkCreateIssuesResponse extends ToolResponse {
+  output: {
+    ts: string
+    issues: Array<{ id: string; key: string; self: string; url: string }>
+    errors: Array<{ index: number; status: number | null; message: string }>
+    createdCount: number
+    failedCount: number
   }
 }

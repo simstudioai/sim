@@ -1,3 +1,5 @@
+import { encodeContentPath } from '@/tools/github/content-path'
+import { githubRepoPath } from '@/tools/github/request-path'
 import type { GetTreeParams, TreeResponse } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -8,6 +10,7 @@ export const getTreeTool: ToolConfig<GetTreeParams, TreeResponse> = {
   description:
     'Get the contents of a directory in a GitHub repository. Returns a list of files and subdirectories. Use empty path or omit to get root directory contents.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -47,8 +50,8 @@ export const getTreeTool: ToolConfig<GetTreeParams, TreeResponse> = {
   request: {
     url: (params) => {
       const path = params.path || ''
-      const baseUrl = `https://api.github.com/repos/${params.owner}/${params.repo}/contents/${path}`
-      return params.ref ? `${baseUrl}?ref=${params.ref}` : baseUrl
+      const baseUrl = `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/contents/${encodeContentPath(path)}`
+      return params.ref ? `${baseUrl}?ref=${encodeURIComponent(params.ref)}` : baseUrl
     },
     method: 'GET',
     headers: (params) => ({
@@ -166,10 +169,11 @@ Total items: ${items.length}
 
 export const getTreeV2Tool: ToolConfig<GetTreeParams, any> = {
   id: 'github_get_tree_v2',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: getTreeTool.name,
   description: getTreeTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getTreeTool.params,
   request: getTreeTool.request,

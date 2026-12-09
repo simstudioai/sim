@@ -12,6 +12,19 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [Slack](https://www.slack.com/) to send and manage messages, work with canvases, and inspect channels and users. Custom bots also support Agent Sessions and streamed trigger responses.
 
+## Add Sim to your Slack workspace [#install]
+
+Sim connects to Slack through Slack’s official OAuth flow. The **Add to Slack** button lives inside your Sim account, after sign-in. Connect from there and the Sim bot is installed in your Slack workspace:
+
+1. **Create your free Sim account.** Sign up at [sim.ai](https://www.sim.ai/signup). No credit card required.
+2. **Add a Slack block.** Open a workflow, drag in a Slack block, and open its credential dropdown.
+3. **Connect Slack.** Click **Connect Slack**, choose your workspace, and approve the requested permissions. This installs the Sim bot in your Slack workspace.
+4. **Invite the bot and build.** Invite the Sim bot to the channels it should act in, pick a Slack action, wire it into your agent, and run.
+
+## Privacy [#privacy]
+
+Sim requests only the Slack permissions its actions and triggers need, and never shows private channel names or messages to people who are not members of those channels in Slack. See the [Privacy Policy](https://www.sim.ai/privacy).
+
 ## Credentials and workflow actions
 
 Select an operation in the **Slack** block. Custom bots support the expanded channel, file, bookmark, pin, user-group, profile, workspace, List, and Canvas actions. The custom-app manifest selects all available capabilities by default. Existing apps need the updated manifest and a reinstall to grant newly added scopes.
@@ -31,6 +44,9 @@ Custom-bot Slack triggers can stream workflow outputs directly back into the con
 - Loop and parallel invocations each create their own Slack response.
 - The response status label defaults to `Running` and can be customized in the trigger's advanced settings.
 - Optional thinking and tool-call updates appear as Slack tasks in a timeline or plan.
+- **Show progress from** (`streamTimelineSources`) shows an Agent's tool steps, and its thinking when enabled, without posting its text. Use it when an Agent's output is reviewed or reformatted by a later block: the steps and the first streamed answer share one Slack reply. Agents in child workflows can be selected. A block cannot be both an output to stream and a progress source.
+- **Tool step labels** (`streamToolLabels`) renames tool steps by tool name, for example `lc_cur` → `Reading AWS cost data`. Unlisted tools use a generated name. Steps never show tool arguments.
+- With PII block-output redaction on, Agent output is not streamed live, so no progress steps appear; selected outputs are still sent when their block completes.
 - Slack Agent Sessions remain in processing state for the run, return to active when it finishes, and the native Slack stop button cancels active workflow executions.
 
 Automatic trigger responses require a custom bot created by the Slack setup wizard. They are not available with the shared Sim Slack app. Where the deployment enables shared-app triggers, the Sim app can receive its subscribed event subset without automatic streaming.
@@ -41,7 +57,7 @@ Testing a block with sample input verifies its logic. To verify a Slack integrat
 
 ## Review generated content [#ai-generated-content]
 
-Review model-generated Slack messages where your communication process requires approval; model output can contain errors.
+A paid Slack plan is required to use Sim's AI agent in Slack's app container. Other Sim features continue to work on free Slack plans. Sim agents use AI models to generate messages and responses sent to Slack. AI-generated content can be inaccurate or incomplete, so review automated outputs before relying on them, especially for important communications.
 
 For help with the Slack integration, contact [help@sim.ai](mailto:help@sim.ai).
 {/* MANUAL-CONTENT-END */}
@@ -75,7 +91,7 @@ Sim requests these scopes when someone connects a Slack account. For a self-host
 | `reactions:write` | Add emoji reactions to messages |
 | `reactions:read` | View emoji reactions on messages |
 
-Requested only when `SLACK_EXTENDED_SCOPES` and `NEXT_PUBLIC_SLACK_EXTENDED_SCOPES` are enabled. Enable them only after Slack approves the app for these scopes:
+Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after Slack approves the app for these scopes:
 
 | Scope | Description |
 | ----- | ----------- |
@@ -616,7 +632,7 @@ Fetch every message in a Slack thread, automatically following pagination across
 | `inclusive` | boolean | No | Include messages with timestamps matching oldest or latest \(default: false\) |
 | `limit` | number | No | Messages to request per page \(default: 200, max: 999\) |
 | `cursor` | string | No | Pagination cursor from a previous response.nextCursor to resume from |
-| `maxPages` | number | No | Maximum number of pages to fetch before stopping \(default: 10\) |
+| `maxPages` | number | No | Maximum number of pages to fetch before stopping \(default: 10, max: 50\) |
 
 #### Output
 
@@ -812,7 +828,7 @@ Fetch message history from a Slack channel, automatically following pagination. 
 | `inclusive` | boolean | No | Include messages with timestamps matching oldest or latest \(default: false\) |
 | `limit` | number | No | Messages to request per page \(default: 200, max: 999\) |
 | `cursor` | string | No | Pagination cursor from a previous response.nextCursor to resume from |
-| `maxPages` | number | No | Maximum number of pages to fetch before stopping \(default: 10\) |
+| `maxPages` | number | No | Maximum number of pages to fetch before stopping \(default: 10, max: 50\) |
 
 #### Output
 
@@ -960,7 +976,7 @@ Set the title of a Slack assistant thread (shown in the AI app thread header).
 
 ### Slack Set Suggested Prompts
 
-Set the clickable suggested prompts shown in a Slack assistant thread (the prompt chips in an AI app).
+Set the clickable suggested prompts shown in a Slack assistant thread (the prompt chips in an AI app). For apps on the legacy assistant experience (assistant_view) only. Slack silently fails this call for agent apps (agent_view); use Set Agent Suggested Prompts instead.
 
 <ReferenceDetails>
 
@@ -1023,7 +1039,7 @@ Create or update the state of a Slack agent session associated with a thread.
 | `authMethod` | string | No | Slack authentication method |
 | `botToken` | string | No | Custom Slack bot token |
 | `channel` | string | Yes | Channel ID containing the agent session thread |
-| `threadTs` | string | Yes | Timestamp of the thread associated with the agent session |
+| `threadTs` | string | No | Timestamp of the thread root message the session is scoped to. Required for thread-based sessions in regular channels and DMs; omit for session channels. |
 | `status` | string | Yes | Agent session state: active, processing, suspended, or closed |
 | `title` | string | No | Title used when creating the agent session, up to 200 characters |
 | `initiatorUserId` | string | No | Slack user ID that initiated the session |
@@ -1055,7 +1071,7 @@ Rename the Slack agent session associated with a thread.
 | `authMethod` | string | No | Slack authentication method |
 | `botToken` | string | No | Custom Slack bot token |
 | `channel` | string | Yes | Channel ID containing the agent session thread |
-| `threadTs` | string | Yes | Timestamp of the thread associated with the agent session |
+| `threadTs` | string | No | Timestamp of the thread root message the session is scoped to. Required for thread-based sessions in regular channels and DMs; omit for session channels. |
 | `title` | string | Yes | New agent session title, from 1 to 200 characters |
 
 #### Output
@@ -2081,7 +2097,7 @@ Open a modal view in Slack using a trigger_id from an interaction payload. Used 
 | --------- | ---- | -------- | ----------- |
 | `authMethod` | string | No | Authentication method: oauth or bot_token |
 | `botToken` | string | No | Bot token for Custom Bot |
-| `triggerId` | string | Yes | Exchange a trigger to post to the user. Obtained from an interaction payload \(e.g., slash command, button click\) |
+| `triggerId` | string | No | Exchange a trigger to post to the user. Obtained from an interaction payload \(e.g., slash command, button click\). Provide this or interactivityPointer. |
 | `interactivityPointer` | string | No | Alternative to trigger_id for posting to user |
 | `view` | json | Yes | A view payload object defining the modal. Must include type \("modal"\), title, and blocks array |
 
@@ -2182,7 +2198,7 @@ Push a new view onto an existing modal stack in Slack. Limited to 2 additional v
 | --------- | ---- | -------- | ----------- |
 | `authMethod` | string | No | Authentication method: oauth or bot_token |
 | `botToken` | string | No | Bot token for Custom Bot |
-| `triggerId` | string | Yes | Exchange a trigger to post to the user. Obtained from an interaction payload \(e.g., button click within an existing modal\) |
+| `triggerId` | string | No | Exchange a trigger to post to the user. Obtained from an interaction payload \(e.g., button click within an existing modal\). Provide this or interactivityPointer. |
 | `interactivityPointer` | string | No | Alternative to trigger_id for posting to user |
 | `view` | json | Yes | A view payload object defining the modal to push. Must include type \("modal"\), title, and blocks array |
 
@@ -2584,8 +2600,8 @@ Change access for users or regular channels on a standalone canvas. For sharing,
 | --------- | ---- | -------- | ----------- |
 | `canvas_id` | string | Yes | Canvas ID |
 | `access_level` | string | Yes | Access Level Options: read, write, owner. |
-| `user_ids` | json | No | User IDs |
-| `channel_ids` | json | No | Channel IDs |
+| `user_ids` | json | No | Up to 20 Slack user IDs, as a JSON array or a comma-separated string. Omit channel_ids. |
+| `channel_ids` | json | No | Up to 20 Slack channel IDs, as a JSON array or a comma-separated string. Omit user_ids. |
 
 #### Output
 
@@ -2606,8 +2622,8 @@ Remove user or regular-channel access to a standalone canvas. Channel-granted ac
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `canvas_id` | string | Yes | Canvas ID |
-| `user_ids` | json | No | User IDs |
-| `channel_ids` | json | No | Channel IDs |
+| `user_ids` | json | No | One Slack user ID to remove, as \["U123"\] or U123. |
+| `channel_ids` | json | No | One Slack channel ID to remove, as \["C123"\] or C123. |
 
 #### Output
 
@@ -2701,7 +2717,7 @@ Remove a user from a Slack conversation, subject to workspace permissions.
 
 ### Slack Unarchive Conversation
 
-Restore an archived Slack channel.
+Restore an archived Slack channel. Slack does not currently let bot tokens unarchive conversations, so this fails with the Sim app or a custom bot until Slack lifts that limit.
 
 <ReferenceDetails>
 
@@ -2721,7 +2737,7 @@ Restore an archived Slack channel.
 
 ### Slack Close Conversation
 
-Close a direct message or group direct message for the authenticated identity.
+Close a direct message or group direct message for the authenticated identity. The Sim app can close 1:1 direct messages only; closing a group direct message needs a custom bot with the mpim:write scope.
 
 <ReferenceDetails>
 
@@ -2770,7 +2786,7 @@ Open a DM or group DM with 1–8 user IDs, or resume a conversation by ID. Suppl
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `users` | json | No | User IDs |
+| `users` | json | No | 1 to 8 Slack user IDs, as a JSON array or a comma-separated string. Omit channel. |
 | `channel` | string | No | Conversation ID |
 | `prevent_creation` | boolean | No | Only Resume Existing Conversation |
 | `return_im` | boolean | No | Include Conversation Details |
@@ -3443,8 +3459,8 @@ Create a Slack user group with a mention handle and default channels. Requires a
 | `name` | string | Yes | Name |
 | `handle` | string | No | Mention Handle |
 | `description` | string | No | Description |
-| `channels` | json | No | Default Channel IDs |
-| `additional_channels` | json | No | Additional Channel IDs |
+| `channels` | json | No | Default channel IDs for the group, as a JSON array \(\["C123"\]\) or a comma-separated string \(C123,C456\) |
+| `additional_channels` | json | No | Channel IDs where members can add group members, as a JSON array or a comma-separated string |
 | `enable_section` | boolean | No | Show as Sidebar Section |
 | `include_count` | boolean | No | Include Member Count |
 | `team_id` | string | No | Workspace ID |
@@ -3485,8 +3501,8 @@ Change a Slack user group’s name, handle, description, or default channels. Re
 | `name` | string | No | Name |
 | `handle` | string | No | Mention Handle |
 | `description` | string | No | Description |
-| `channels` | json | No | Default Channel IDs |
-| `additional_channels` | json | No | Additional Channel IDs |
+| `channels` | json | No | Default channel IDs for the group, as a JSON array \(\["C123"\]\) or a comma-separated string \(C123,C456\) |
+| `additional_channels` | json | No | Channel IDs where members can add group members, as a JSON array or a comma-separated string |
 | `enable_section` | boolean | No | Show as Sidebar Section |
 | `include_count` | boolean | No | Include Member Count |
 | `team_id` | string | No | Workspace ID |
@@ -3656,7 +3672,7 @@ Replace all members of a Slack user group with the supplied user IDs. An empty l
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `usergroup` | string | Yes | User Group ID |
-| `users` | json | Yes | User IDs |
+| `users` | json | Yes | The complete member list as Slack user IDs, in a JSON array or a comma-separated string |
 | `additional_channels` | json | No | Additional Channel IDs |
 | `is_shared` | boolean | No | Shared Section |
 | `include_count` | boolean | No | Include Member Count |
@@ -3722,7 +3738,7 @@ Read Do Not Disturb settings for the supplied user IDs.
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `users` | json | Yes | User IDs |
+| `users` | json | Yes | Slack user IDs to read, up to 50, as a JSON array \(\["U123","W456"\]\) or a comma-separated string \(U123,W456\) |
 | `team_id` | string | No | Workspace ID |
 
 #### Output
@@ -3867,6 +3883,8 @@ Trigger from Slack events, interactions, and slash commands
 | `threads` | string | No | Include thread replies, exclude them \(top-level only\), or fire only on thread replies. |
 | `streamResponse` | boolean | No | Create a Slack agent session and stream selected workflow outputs into the conversation that started this run. Custom bots only. |
 | `streamOutputs` | workflow-output-selector | No | Use `&lt;blockName&gt;.&lt;outputPath&gt;` for this workflow or `&lt;childWorkflowId&gt;.&lt;blockName&gt;.&lt;outputPath&gt;` for a child workflow. Selecting a child workflow applies to every invocation of it. Agent outputs stream live; other outputs are sent when the block completes. |
+| `streamTimelineSources` | workflow-output-selector | No | Agent blocks, including ones in child workflows, whose tool steps appear in the reply while they run. Their text is never posted. No steps appear when PII block-output redaction is on. |
+| `streamToolLabels` | table | No | Optional names for tool steps, keyed by tool name \(an MCP tool by its own name, like lc_cur\). Unlisted tools use a generated name. |
 | `streamTaskTitle` | string | No | Optional status Slack shows while each selected response is being produced. Leave empty to use Running. |
 | `streamTaskDisplayMode` | string | No | Choose how Slack displays thinking and tool progress. |
 | `streamIncludeThinking` | boolean | No | Show agent thinking as Slack task updates while the response is generated. |

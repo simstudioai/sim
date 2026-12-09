@@ -2,6 +2,11 @@ import { db } from '@sim/db'
 import { workflow, workflowBlocks, workflowEdges, workflowSubflows } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
+import {
+  loadWorkflowFromNormalizedTablesRaw,
+  type RawNormalizedWorkflow,
+} from '@sim/workflow-persistence/load'
+import { preserveProtectedWorkflowBlocks } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
@@ -12,6 +17,7 @@ import {
   prepareWorkflowStateForPersistence,
 } from '@/lib/workflows/persistence/prepare-state'
 import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowStateReplacement')
@@ -211,14 +217,47 @@ export interface ReplaceWorkflowNormalizedStateInput {
    * overwritten by a stale graph. Passing an already-read value is correct only
    * when the caller composed it without reading the stored graph. A caller that
    * cannot compose its graph under the lock re-reads the stored graph in the
-   * reader and refuses the write when it changed.
+   * reader and refuses the write when it changed: the reader is handed the
+   * stored graph this write reads under the lock (raw, before block migrations),
+   * so it never has to read it again.
    */
-  state: ReplaceWorkflowState | ((tx: DbOrTx) => Promise<ReplaceWorkflowState>)
+  state:
+    | ReplaceWorkflowState
+    | ((tx: DbOrTx, stored: RawNormalizedWorkflow) => Promise<ReplaceWorkflowState>)
   requestId?: string
 }
 
+/** The warning a committed graph write returns when its custom tools did not save. */
+export const CUSTOM_TOOLS_NOT_SAVED_WARNING =
+  'The workflow was saved, but its custom tools could not be saved to the workspace tool library. Save the workflow again to retry.'
+
+/**
+ * Saves a committed graph's inline custom tools to the workspace library. The graph write already
+ * stands, so a failure never throws: it is logged and returned as
+ * {@link CUSTOM_TOOLS_NOT_SAVED_WARNING} for the caller's warnings.
+ */
+export async function persistCustomToolsAfterCommit(
+  state: unknown,
+  workspaceId: string,
+  userId: string,
+  logContext: { requestId?: string; workflowId: string }
+): Promise<string[]> {
+  try {
+    const { saved, errors } = await extractAndPersistCustomTools(state, workspaceId, userId)
+    if (saved > 0) logger.info(`Persisted ${saved} custom tool(s) to database`, logContext)
+    if (errors.length === 0) return []
+    logger.warn('Some custom tools failed to persist', { ...logContext, errors })
+  } catch (error) {
+    logger.error('Failed to persist custom tools', { ...logContext, error })
+  }
+  return [CUSTOM_TOOLS_NOT_SAVED_WARNING]
+}
+
 export interface ReplaceWorkflowNormalizedStateResult {
-  /** Non-fatal notes about blocks and edges the preparation step rewrote or dropped. */
+  /**
+   * Non-fatal notes: blocks and edges the preparation step rewrote or dropped, and
+   * {@link CUSTOM_TOOLS_NOT_SAVED_WARNING} when the committed graph's custom tools did not save.
+   */
   warnings: string[]
   /** Exactly what was written, after preparation. */
   state: PreparedWorkflowState
@@ -287,11 +326,19 @@ export async function replaceWorkflowNormalizedState(
       throw new OrchestrationError('not_found', 'Workflow not found')
     }
 
-    const resolved = typeof state === 'function' ? await state(tx) : state
-    const prepared = prepareWorkflowStateForPersistence({
-      blocks: resolved.blocks,
-      edges: resolved.edges,
-    })
+    const stored = await loadWorkflowFromNormalizedTablesRaw(workflowId, tx)
+    if (!stored) {
+      throw new Error('Failed to read the stored workflow graph')
+    }
+    const resolved = typeof state === 'function' ? await state(tx, stored) : state
+    // Block locks are admin-only and this write is not, so the stored lock state wins. The merge
+    // keeps only stored edges a save keeps: one every save drops must not come back because the
+    // write moved its blocks into one scope.
+    const { blocks, edges } = preserveProtectedWorkflowBlocks(
+      { blocks: stored.blocks, edges: validateEdges(stored.edges, stored.blocks).valid },
+      resolved
+    )
+    const prepared = prepareWorkflowStateForPersistence({ blocks, edges })
     preparedState = prepared.state
     warnings = prepared.warnings
     workflowState = {
@@ -344,21 +391,12 @@ export async function replaceWorkflowNormalizedState(
   }
 
   if (workspaceId) {
-    try {
-      const { saved, errors } = await extractAndPersistCustomTools(
-        workflowState,
-        workspaceId,
-        attributedUserId
-      )
-      if (saved > 0) {
-        logger.info(`Persisted ${saved} custom tool(s) to database`, { requestId, workflowId })
-      }
-      if (errors.length > 0) {
-        logger.warn('Some custom tools failed to persist', { requestId, errors, workflowId })
-      }
-    } catch (error) {
-      logger.error('Failed to persist custom tools', { requestId, error, workflowId })
-    }
+    warnings.push(
+      ...(await persistCustomToolsAfterCommit(workflowState, workspaceId, attributedUserId, {
+        requestId,
+        workflowId,
+      }))
+    )
   } else {
     logger.warn('Workflow has no workspaceId, skipping custom tools persistence', {
       requestId,

@@ -29,6 +29,7 @@ import {
   appendFileSearchChunks,
   beginFileSearchBuild,
   bindFileSearchBuildArtifact,
+  endFileSearchBuildClaim,
   type FileSearchBuild,
   type FileSearchRevision,
   failFileSearchRevision,
@@ -174,6 +175,15 @@ export async function indexWorkspaceFileForSearch(
     })
     /** Trigger records the thrown message verbatim; Drizzle's carries the bound file text. */
     throw redactDatabaseQueryError(error, 'Workspace file search database query')
+  } finally {
+    // Best effort: a stamp left behind costs at most one miscounted build, never the run's result.
+    await endFileSearchBuildClaim(build).catch((error: unknown) =>
+      logger.warn('Could not clear the file search build claim', {
+        ...payload,
+        buildId: build.id,
+        error: describeError(error),
+      })
+    )
   }
 }
 

@@ -22,6 +22,9 @@ export {
   AuthEmailInput,
   AuthInput,
   AuthNotification,
+  AuthOTP,
+  AuthOTPGroup,
+  AuthOTPSlot,
   AuthReadonlyInput,
   AuthRoot,
   AuthSelect,
@@ -39,4 +42,3 @@ export {
   AuthTextLink,
 } from './primitives'
 export { AuthGithubIcon, AuthGoogleIcon, AuthMicrosoftIcon } from './provider-icons'
-export { AuthWordmark } from './wordmark'

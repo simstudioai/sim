@@ -9,8 +9,8 @@ export const jiraCreateSprintTool: InternalToolConfig<
   name: 'Jira Create Sprint',
   description: 'Create a future sprint on a Jira Software board',
   version: '1.0.0',
+  effect: 'write',
   assistant: {
-    effect: 'write',
     version: 1,
     reviewFields: [
       { name: 'domain', label: 'Jira site', target: true },
@@ -60,11 +60,19 @@ export const jiraCreateSprintTool: InternalToolConfig<
       visibility: 'user-or-llm',
       description: 'Planned end as an ISO 8601 timestamp with timezone',
     },
+    cloudId: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description:
+        'Jira Cloud ID for the instance. If not provided, it will be fetched using the domain.',
+    },
   },
   operation: {
     input: (params) => ({
       accessToken: params.accessToken,
       domain: params.domain,
+      cloudId: params.cloudId,
       originBoardId: params.originBoardId,
       name: params.name,
       goal: params.goal,

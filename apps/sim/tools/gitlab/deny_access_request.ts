@@ -5,6 +5,7 @@ import type {
 import { getGitLabApiBase, getGitLabResourcePath } from '@/tools/gitlab/utils'
 import { GITLAB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const gitlabDenyAccessRequestTool: ToolConfig<
   GitLabDenyAccessRequestParams,
@@ -15,6 +16,7 @@ export const gitlabDenyAccessRequestTool: ToolConfig<
   name: 'GitLab Deny Access Request',
   description: 'Deny (delete) a pending access request for a GitLab project or group',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITLAB_CREDENTIAL_OAUTH,
 
   params: {
@@ -53,7 +55,7 @@ export const gitlabDenyAccessRequestTool: ToolConfig<
   request: {
     url: (params) => {
       const resourcePath = getGitLabResourcePath(params.resourceType, params.resourceId)
-      return `${getGitLabApiBase(params.host)}/${resourcePath}/access_requests/${params.userId}`
+      return `${getGitLabApiBase(params.host)}/${resourcePath}/access_requests/${safeUrlPathSegment(params.userId, 'userId')}`
     },
     method: 'DELETE',
     headers: (params) => ({

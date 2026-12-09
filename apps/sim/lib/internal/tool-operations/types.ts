@@ -29,11 +29,17 @@ export interface InternalToolOperationContext {
   /**
    * The saved service-account credential the executor authorized for this call,
    * set only from its own credential resolution, never from tool input.
-   * Operations that resolve a credential server-side (AWS session keys) read it.
+   * Operations that resolve a credential server-side (AWS session keys, saved SQL
+   * connections) read it.
    */
   authorizedServiceAccountCredential?: AuthorizedServiceAccountCredential
   /** Trusted source block for saved MCP operation restrictions. */
   mcpBlockId?: string
+  /**
+   * Authorize and validate the call as a live one would, then answer without sending it: set by
+   * the executor for an MCP write the run's side-effect policy holds back, never from tool input.
+   */
+  checkOnly?: boolean
   /**
    * Authenticated direct caller, supplied by an authorized use case, never tool input. A
    * delegated principal carries that use case's audience; rebind it before another use case.

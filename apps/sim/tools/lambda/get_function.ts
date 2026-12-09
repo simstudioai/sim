@@ -11,6 +11,7 @@ export const getFunctionTool: InternalToolConfig<
   name: 'Lambda Get Function',
   description: "Get a function's configuration, code location, tags, and reserved concurrency",
   version: '1.0.0',
+  effect: 'read',
   oauth: AWS_CREDENTIAL_OAUTH,
 
   params: {
@@ -86,7 +87,8 @@ export const getFunctionTool: InternalToolConfig<
     },
     code: {
       type: 'json',
-      description: 'Presigned download URL for the deployment package, or the container image URI',
+      description:
+        'Deployment package location (repositoryType, location presigned download URL, imageUri, resolvedImageUri, sourceKmsKeyArn, and error when the code cannot be retrieved)',
       nullable: true,
     },
     tags: {

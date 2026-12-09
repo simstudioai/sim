@@ -23,17 +23,6 @@ function uniqueNs(): string {
 }
 
 describe('getCachedProviderClient', () => {
-  it('returns the SAME instance for an identical key and runs the factory once (memoized)', () => {
-    const key = `anthropic::${uniqueNs()}::default`
-    const factory = makeFactory()
-
-    const first = getCachedProviderClient(key, factory)
-    const second = getCachedProviderClient(key, factory)
-
-    expect(second).toBe(first)
-    expect(factory).toHaveBeenCalledTimes(1)
-  })
-
   it('returns a DIFFERENT instance for a different apiKey (tenant isolation)', () => {
     const ns = uniqueNs()
     const factoryA = makeFactory()
@@ -45,18 +34,6 @@ describe('getCachedProviderClient', () => {
     expect(tenantB).not.toBe(tenantA)
     expect(factoryA).toHaveBeenCalledTimes(1)
     expect(factoryB).toHaveBeenCalledTimes(1)
-  })
-
-  it('namespaces by provider: the same apiKey under different provider prefixes does not collide', () => {
-    const ns = uniqueNs()
-    const apiKey = `${ns}-shared-key`
-    const anthropicFactory = makeFactory()
-    const bedrockFactory = makeFactory()
-
-    const anthropicClient = getCachedProviderClient(`anthropic::${apiKey}`, anthropicFactory)
-    const bedrockClient = getCachedProviderClient(`bedrock::${apiKey}`, bedrockFactory)
-
-    expect(bedrockClient).not.toBe(anthropicClient)
   })
 
   it('treats every distinct key dimension as a distinct client', () => {

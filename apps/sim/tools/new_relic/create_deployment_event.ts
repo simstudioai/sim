@@ -206,6 +206,7 @@ export const newRelicCreateDeploymentEventTool: ToolConfig<
   name: 'New Relic Create Deployment Event',
   description: 'Record a deployment change event in New Relic change tracking.',
   version: '1.0.0',
+  effect: 'write',
   oauth: NEW_RELIC_CREDENTIAL_OAUTH,
 
   params: {
@@ -219,7 +220,7 @@ export const newRelicCreateDeploymentEventTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-only',
-      description: 'New Relic data center region: us or eu',
+      description: 'New Relic data center region: us, eu, or jp',
     },
     entityGuid: {
       type: 'string',

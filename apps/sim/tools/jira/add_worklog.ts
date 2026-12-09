@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraAddWorklogParams, JiraAddWorklogResponse } from '@/tools/jira/types'
 import { SUCCESS_OUTPUT, TIMESTAMP_OUTPUT, USER_OUTPUT_PROPERTIES } from '@/tools/jira/types'
 import {
@@ -7,6 +8,7 @@ import {
   transformUser,
 } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
  * Builds the worklog request body per Jira API v3.
@@ -47,6 +49,7 @@ export const jiraAddWorklogTool: ToolConfig<JiraAddWorklogParams, JiraAddWorklog
   name: 'Jira Add Worklog',
   description: 'Add a time tracking worklog entry to a Jira issue',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -109,7 +112,7 @@ export const jiraAddWorklogTool: ToolConfig<JiraAddWorklogParams, JiraAddWorklog
   request: {
     url: (params: JiraAddWorklogParams) => {
       if (params.cloudId) {
-        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${params.issueKey?.trim() ?? ''}/worklog`
+        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${safeUrlPathSegment(params.issueKey ?? '', 'issueKey')}/worklog`
       }
       return 'https://api.atlassian.com/oauth/token/accessible-resources'
     },
@@ -134,8 +137,8 @@ export const jiraAddWorklogTool: ToolConfig<JiraAddWorklogParams, JiraAddWorklog
     }
 
     const makeRequest = async (cloudId: string) => {
-      const worklogUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${params!.issueKey?.trim() ?? ''}/worklog`
-      const worklogResponse = await fetch(worklogUrl, {
+      const worklogUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${safeUrlPathSegment(params!.issueKey ?? '', 'issueKey')}/worklog`
+      const worklogResponse = await outboundFetch(worklogUrl, {
         method: 'POST',
         headers: {
           Accept: 'application/json',

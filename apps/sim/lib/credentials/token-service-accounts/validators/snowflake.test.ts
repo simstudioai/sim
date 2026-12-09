@@ -10,6 +10,7 @@ vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock
 import { EgressRefusedError } from '@/lib/core/network/transport.server'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import {
+  validateSnowflakeKeyPair,
   validateSnowflakeServiceAccount,
   validateSnowflakeWorkloadIdentity,
 } from '@/lib/credentials/token-service-accounts/validators/snowflake'
@@ -35,19 +36,6 @@ describe('validateSnowflakeServiceAccount', () => {
     // resetAllMocks, not clearAllMocks: the latter leaves queued
     // mockResolvedValueOnce values behind to leak into the next test.
     vi.resetAllMocks()
-  })
-
-  it('verifies through the SQL API with the PAT headers the tools use', async () => {
-    mockFetch.mockResolvedValueOnce(
-      jsonResponse({ data: [['SVC_USER', 'MYORG-MYACCOUNT', 'ANALYST']] })
-    )
-
-    await validateSnowflakeServiceAccount(fields)
-
-    const [url, init] = mockFetch.mock.calls[0]
-    expect(url).toBe('https://myorg-myaccount.snowflakecomputing.com/api/v2/statements')
-    expect(init.headers.Authorization).toBe('Bearer pat-secret')
-    expect(init.headers['X-Snowflake-Authorization-Token-Type']).toBe('PROGRAMMATIC_ACCESS_TOKEN')
   })
 
   it('rejects a host that is not a Snowflake account hostname before any request', async () => {
@@ -115,5 +103,28 @@ describe('validateSnowflakeWorkloadIdentity', () => {
       'provider_unavailable',
       502
     )
+  })
+})
+
+describe('validateSnowflakeKeyPair', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch)
+  })
+
+  afterEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('sends the signed JWT only through the egress guard', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockRejectedValueOnce(
+      new EgressRefusedError('private address')
+    )
+
+    await expectCode(
+      validateSnowflakeKeyPair({ domain: fields.domain, jwt: 'signed-jwt' }),
+      'host_not_allowed',
+      400
+    )
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 })

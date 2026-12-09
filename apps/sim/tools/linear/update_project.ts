@@ -11,6 +11,7 @@ export const linearUpdateProjectTool: ToolConfig<
   name: 'Linear Update Project',
   description: 'Update an existing project in Linear',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -40,7 +41,15 @@ export const linearUpdateProjectTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project state (planned, started, completed, canceled)',
+      description:
+        'Deprecated: Linear no longer accepts a project state on update. Use statusId instead; a state given without statusId fails with an error.',
+    },
+    statusId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Project status ID to move the project to (see List Project Statuses). Omit to keep the current status.',
     },
     leadId: {
       type: 'string',
@@ -64,7 +73,25 @@ export const linearUpdateProjectTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+      description: 'Project priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
+    },
+    content: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'New project overview in Markdown. Replaces the current overview',
+    },
+    memberIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of user IDs to set as project members (replaces the current list)',
+    },
+    projectLabelIds: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Array of project label IDs to set on the project (replaces the current list)',
     },
   },
 
@@ -89,8 +116,21 @@ export const linearUpdateProjectTool: ToolConfig<
       if (params.description != null && params.description !== '') {
         input.description = params.description
       }
-      if (params.state != null && params.state !== '') {
-        input.state = params.state
+      if (params.statusId != null && params.statusId !== '') {
+        input.statusId = params.statusId
+      } else if (params.state != null && params.state !== '') {
+        throw new Error(
+          'Linear no longer accepts a project state. Set a project status ID (statusId) instead; List Project Statuses returns the available IDs.'
+        )
+      }
+      if (params.content != null && params.content !== '') {
+        input.content = params.content
+      }
+      if (Array.isArray(params.memberIds)) {
+        input.memberIds = params.memberIds
+      }
+      if (Array.isArray(params.projectLabelIds)) {
+        input.labelIds = params.projectLabelIds
       }
       if (params.leadId != null && params.leadId !== '') {
         input.leadId = params.leadId
@@ -115,13 +155,21 @@ export const linearUpdateProjectTool: ToolConfig<
                 name
                 description
                 state
+                status {
+                  id
+                  name
+                  type
+                }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 url
                 lead {
                   id
                   name
+                  email
                 }
                 teams {
                   nodes {
@@ -170,7 +218,10 @@ export const linearUpdateProjectTool: ToolConfig<
           name: project.name,
           description: project.description,
           state: project.state,
+          status: project.status,
           priority: project.priority,
+          health: project.health,
+          progress: project.progress,
           startDate: project.startDate,
           targetDate: project.targetDate,
           url: project.url,

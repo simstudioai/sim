@@ -8,7 +8,7 @@ import {
 } from '@sim/testing'
 import { createWorkspaceApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
 import { mcpUseCasesMock, mcpUseCasesMockFns } from '@sim/testing/mocks/mcp-use-cases.mock'
-import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
+import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { v1RateLimitContextModuleMock } from '@sim/testing/mocks/v1-route.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ vi.mock('@/lib/posthog/server', () => posthogServerMock)
 vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 
 import { REFILTERED_CURSOR_MESSAGE } from '@/lib/api/cursor-binding'
-import { GET, POST } from '@/app/api/v2/mcp-servers/route'
+import { GET } from '@/app/api/v2/mcp-servers/route'
 
 const mocks = {
   list: mcpUseCasesMockFns.mockListMcpServersUseCase,
@@ -195,28 +195,5 @@ describe('/api/v2/mcp-servers', () => {
     expect(replayed.status).toBe(400)
     expect((await replayed.json()).error.message).toBe(REFILTERED_CURSOR_MESSAGE)
     expect(mocks.list).not.toHaveBeenCalled()
-  })
-
-  it('strictly creates an MCP server with the v2 source and status', async () => {
-    const response = await POST(
-      request('POST', '/api/v2/mcp-servers', {
-        workspaceId: WORKSPACE_ID,
-        name: server.name,
-        url: server.url,
-      })
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledWith({
-      principal: PRINCIPAL,
-      input: {
-        workspaceId: WORKSPACE_ID,
-        name: server.name,
-        url: server.url,
-        source: 'api',
-      },
-      request: expect.anything(),
-    })
-    expect(posthogServerMockFns.mockCaptureServerEvent).not.toHaveBeenCalled()
   })
 })

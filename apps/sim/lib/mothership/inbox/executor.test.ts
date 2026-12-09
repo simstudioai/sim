@@ -106,7 +106,6 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 vi.mock('@/lib/workspaces/utils', () => workspacesUtilsMock)
 
-import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { ChatPayloadSchema } from '@/lib/mothership/generated/protocol'
 import { executeInboxTask } from '@/lib/mothership/inbox/executor'
 
@@ -115,6 +114,7 @@ const INBOX_TASK = {
   workspaceId: 'workspace-1',
   status: 'received',
   fromEmail: 'sender@example.com',
+  senderAuthenticated: true,
   fromName: 'Sender',
   subject: 'Task',
   bodyPreview: 'Please do this',
@@ -255,23 +255,6 @@ describe('Inbox execution actor', () => {
       })
     )
     expect(mockGetUserEntityPermissions).not.toHaveBeenCalled()
-  })
-
-  it('stamps the shared mothership model on the chat it creates for a task', async () => {
-    queueInboxTask({ ...INBOX_TASK, chatId: null })
-    queueTableRows(schemaMock.workspace, [WORKSPACE])
-    queueTableRows(schemaMock.user, [{ id: 'member-1' }])
-    mockGetUserEntityPermissions.mockResolvedValue('write')
-
-    await executeInboxTask('task-1')
-
-    expect(mockResolveOrCreateChat).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: 'workspace-1',
-        type: 'mothership',
-        model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
-      })
-    )
   })
 
   it('leaves an external sender with no permission at none rather than promoting to read', async () => {

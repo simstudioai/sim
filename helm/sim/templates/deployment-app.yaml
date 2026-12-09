@@ -1,5 +1,7 @@
 {{- if .Values.app.enabled }}
 {{- include "sim.validateSecrets" . }}
+{{- include "sim.sandbox.validate" . }}
+{{- include "sim.validateStorage" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,8 +25,9 @@ spec:
           Rotated values inside the external store still can't be detected at
           render time — ESO's own reconciliation handles those. */}}
         checksum/secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-app.yaml") .) (include (print $.Template.BasePath "/external-secret-app.yaml") .) | sha256sum }}
-        {{- if .Values.branding.enabled }}
-        checksum/config: {{ include (print $.Template.BasePath "/configmap-branding.yaml") . | sha256sum }}
+        {{- if has "COPILOT_API_KEY" (splitList "," (include "sim.app.copilotWiredKeys" .)) }}
+        {{- /* The app reads COPILOT_API_KEY from the copilot Secret only at start: roll it when that Secret changes. */}}
+        checksum/copilot-secret: {{ printf "%s%s" (include (print $.Template.BasePath "/secrets-copilot.yaml") .) (include (print $.Template.BasePath "/external-secret-copilot.yaml") .) | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -40,7 +43,8 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "sim.serviceAccountName" . }}
-      automountServiceAccountToken: false
+      {{- /* The Kubernetes sandbox provider manages pods through the API, so only then does the app mount its projected token. */}}
+      automountServiceAccountToken: {{ if .Values.sandbox.kubernetes.enabled }}true{{ else }}false{{ end }}
       {{- include "sim.podSecurityContext" .Values.app | nindent 6 }}
       {{- include "sim.nodeSelector" .Values.app | nindent 6 }}
       {{- include "sim.tolerations" .Values | nindent 6 }}
@@ -64,7 +68,7 @@ spec:
             extraEnvVars), else the app Secret. Without a usable key the step stays pending.
           */}}
           env:
-            {{- $appOverrides := include "sim.appEnvOverrides" . | fromYamlArray }}
+            {{- $appOverrides := include "sim.envOverrides" (dict "root" . "component" "app") | fromYamlArray }}
             {{- range $key := list "ENCRYPTION_KEY" "ENCRYPT_ACCOUNT_TOKENS" }}
             {{- $override := dict }}
             {{- range $appOverrides }}
@@ -129,8 +133,28 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: "service.name=sim-app,service.version={{ .Chart.AppVersion }},deployment.environment={{ $nodeEnv }}"
             {{- end }}
+            {{- /* Point the app at the in-cluster Mothership (sim.app.copilotWiredKeys says which keys). */}}
+            {{- $wired := splitList "," (include "sim.app.copilotWiredKeys" .) }}
+            {{- if has "SIM_AGENT_API_URL" $wired }}
+            - name: SIM_AGENT_API_URL
+              value: "http://{{ include "sim.fullname" . }}-copilot:{{ .Values.copilot.server.service.port }}"
+            {{- end }}
+            {{- if has "MOTHERSHIP_SIM_TRANSPORT" $wired }}
+            - name: MOTHERSHIP_SIM_TRANSPORT
+              value: direct
+            {{- end }}
+            {{- if has "COPILOT_API_KEY" $wired }}
+            - name: COPILOT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "sim.copilot.envSecretName" . }}
+                  key: COPILOT_INBOUND_API_KEY
+            {{- end }}
+            {{- if .Values.sandbox.kubernetes.enabled }}
+            {{- include "sim.sandbox.appEnv" . | nindent 12 }}
+            {{- end }}
             {{- /* Operator overrides last, so they win over the defaults above and over envFrom. */}}
-            {{- include "sim.appEnvOverrides" . | trim | nindent 12 }}
+            {{- include "sim.envOverrides" (dict "root" . "component" "app") | trim | nindent 12 }}
           envFrom:
             # Bundled Redis URL. Listed FIRST so any operator-supplied REDIS_URL
             # in a later source overrides it — see templates/configmap-redis.yaml.
@@ -163,14 +187,8 @@ spec:
           {{- end }}
           {{- include "sim.resources" .Values.app | nindent 10 }}
           {{- include "sim.containerSecurityContext" .Values.app | nindent 10 }}
-          {{- $hasBranding := and .Values.branding.enabled (or .Values.branding.files .Values.branding.binaryFiles) }}
-          {{- if or $hasBranding .Values.extraVolumeMounts .Values.app.extraVolumeMounts }}
+          {{- if or .Values.extraVolumeMounts .Values.app.extraVolumeMounts }}
           volumeMounts:
-            {{- if $hasBranding }}
-            - name: branding
-              mountPath: {{ .Values.branding.mountPath | default "/app/public/branding" }}
-              readOnly: true
-            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -178,14 +196,8 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
-      {{- $hasBranding := and .Values.branding.enabled (or .Values.branding.files .Values.branding.binaryFiles) }}
-      {{- if or $hasBranding .Values.extraVolumes .Values.app.extraVolumes }}
+      {{- if or .Values.extraVolumes .Values.app.extraVolumes }}
       volumes:
-        {{- if $hasBranding }}
-        - name: branding
-          configMap:
-            name: {{ include "sim.fullname" . }}-branding
-        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

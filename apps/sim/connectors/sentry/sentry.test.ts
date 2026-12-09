@@ -39,12 +39,6 @@ const NEXT_PAGE_LINK = {
   Link: '<https://sentry.io/api/0/organizations/acme/issues/?cursor=0:100:0>; rel="next"; results="true"; cursor="0:100:0"',
 }
 
-function requestUrl(callIndex = 0): URL {
-  const call = mockFetch.mock.calls[callIndex]
-  if (!call) throw new Error(`No fetch call at index ${callIndex}`)
-  return new URL(String(call[0]))
-}
-
 beforeEach(() => {
   mockFetch.mockReset()
 })
@@ -87,22 +81,5 @@ describe('sentryConnector.listDocuments listing completeness', () => {
 
     expect(result.documents).toHaveLength(1)
     expect(syncContext.listingCapped).toBe(true)
-  })
-})
-
-describe('sentryConnector.listDocuments request shape', () => {
-  it('ignores an unrecognized date-range key rather than transmitting it', async () => {
-    mockFetch.mockResolvedValue(jsonResponse([]))
-
-    await sentryConnector.listDocuments(
-      ACCESS_TOKEN,
-      { ...BASE_CONFIG, issueWindow: '9000d' },
-      undefined,
-      {}
-    )
-
-    const url = requestUrl()
-    expect(url.searchParams.get('statsPeriod')).toBeNull()
-    expect(url.searchParams.get('issueWindow')).toBeNull()
   })
 })

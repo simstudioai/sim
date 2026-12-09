@@ -8,6 +8,9 @@ defaults: &defaults
   app.env.INTERNAL_API_SECRET: x
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
+  # Several app replicas need object storage (local uploads are per pod).
+  app.env.AWS_REGION: us-east-1
+  app.env.S3_BUCKET_NAME: sim-files
 tests:
   - it: PDB does not render when replicaCount=1 and HPA is off (tri-state null)
     template: poddisruptionbudget.yaml

@@ -8,6 +8,7 @@ export const slackPushViewTool: ToolConfig<SlackPushViewParams, SlackPushViewRes
   description:
     'Push a new view onto an existing modal stack in Slack. Limited to 2 additional views after the initial modal is opened.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -37,10 +38,10 @@ export const slackPushViewTool: ToolConfig<SlackPushViewParams, SlackPushViewRes
     },
     triggerId: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
       description:
-        'Exchange a trigger to post to the user. Obtained from an interaction payload (e.g., button click within an existing modal)',
+        'Exchange a trigger to post to the user. Obtained from an interaction payload (e.g., button click within an existing modal). Provide this or interactivityPointer.',
     },
     interactivityPointer: {
       type: 'string',
@@ -75,6 +76,10 @@ export const slackPushViewTool: ToolConfig<SlackPushViewParams, SlackPushViewRes
 
       if (params.interactivityPointer) {
         body.interactivity_pointer = params.interactivityPointer.trim()
+      }
+
+      if (!body.trigger_id && !body.interactivity_pointer) {
+        throw new Error('Provide a Trigger ID or an Interactivity Pointer')
       }
 
       return body

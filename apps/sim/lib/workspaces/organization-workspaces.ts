@@ -4,12 +4,14 @@ import { invitation, member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganizationTx,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { resolveSeatCap } from '@/lib/billing/validation/seat-management'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -36,6 +38,14 @@ export interface DetachOrganizationWorkspacesResult {
   billedAccountUserId: string | null
   /** Emit with `recordAuditBatch` once the surrounding transaction has committed. */
   auditEntries: Parameters<typeof recordAuditBatch>[0]
+}
+
+/** Joining the workspaces' collaborators would take the organization past its fixed seat cap. */
+export class OrganizationSeatLimitError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OrganizationSeatLimitError'
+  }
 }
 
 export class WorkspaceOrganizationMembershipConflictError extends Error {
@@ -120,6 +130,11 @@ interface AttachOwnedWorkspacesToOrganizationParams {
    * later can never resurface a personal workspace outside the organization.
    */
   includeArchived?: boolean
+  /**
+   * Attach nothing unless `ownerUserId` still owns the organization, checked under its mutation
+   * lock. For a caller that acts on an owner it read earlier, across an ownership transfer.
+   */
+  requireCurrentOwner?: boolean
 }
 
 export async function attachOwnedWorkspacesToOrganization({
@@ -127,6 +142,7 @@ export async function attachOwnedWorkspacesToOrganization({
   organizationId,
   externalMemberPolicy = 'reject',
   includeArchived = false,
+  requireCurrentOwner = false,
 }: AttachOwnedWorkspacesToOrganizationParams): Promise<AttachOwnedWorkspacesToOrganizationResult> {
   const ownedWorkspaces = await db
     .select({ id: workspace.id })
@@ -157,6 +173,7 @@ export async function attachOwnedWorkspacesToOrganization({
       externalMemberPolicy,
       ownerMatch: 'owner',
       includeArchived,
+      requireCurrentOwner,
     })
   })
 
@@ -193,6 +210,16 @@ export async function attachOwnedWorkspacesToOrganization({
   }
 }
 
+/** Whether the organization's entitled subscription caps seats at a fixed count, read under its lock. */
+async function hasFixedSeatCap(tx: DbTransaction, organizationId: string): Promise<boolean> {
+  await acquireOrganizationMutationLock(tx, organizationId)
+  const subscription = await getOrganizationSubscription(organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  return subscription ? (await resolveSeatCap(subscription, tx)).kind === 'fixed' : false
+}
+
 /**
  * Transaction-enlisted Pro→Team conversion path used by invitation
  * acceptance. The caller supplies the exact workspace IDs whose deterministic
@@ -213,6 +240,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy = 'keep-external',
     ownerMatch = 'billing-account',
     includeArchived = false,
+    requireCurrentOwner = false,
   }: {
     ownerUserId: string
     organizationId: string
@@ -220,6 +248,8 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy?: ExternalMemberPolicy
     ownerMatch?: 'owner' | 'billing-account'
     includeArchived?: boolean
+    /** Callers hold the organization mutation lock, so the owner read below is current. */
+    requireCurrentOwner?: boolean
   }
 ): Promise<AttachOwnedWorkspacesToOrganizationTxResult> {
   if (workspaceIds.length === 0) {
@@ -267,6 +297,18 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     .limit(1)
   if (!ownerMembership) {
     throw new Error(`Organization ${organizationId} has no owner membership`)
+  }
+  if (requireCurrentOwner && ownerMembership.userId !== ownerUserId) {
+    logger.warn('Skipping workspace attachment for a user who no longer owns the organization', {
+      ownerUserId,
+      organizationId,
+    })
+    return {
+      attachedWorkspaceIds: [],
+      addedMemberIds: [],
+      skippedMembers: [],
+      usageLimitUserIds: [],
+    }
   }
 
   const ownedWorkspaceIds = ownedWorkspaces.map((row) => row.id)
@@ -331,6 +373,9 @@ export async function attachOwnedWorkspacesToOrganizationTx(
   const skippedUserIds = new Set(skippedMembers.map((row) => row.userId))
   const joinableUserIds = workspaceMemberIds.filter((userId) => !skippedUserIds.has(userId))
 
+  // Collaborators join past an on-demand seat cap, which grows with them, but never past a
+  // fixed one (a sponsorship or an Enterprise contract), so each join is validated against it.
+  const seatCapIsFixed = joinableUserIds.length > 0 && (await hasFixedSeatCap(tx, organizationId))
   const addedMemberIds: string[] = []
   const usageLimitUserIds: string[] = []
   for (const userId of joinableUserIds) {
@@ -338,8 +383,11 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       userId,
       organizationId,
       role: userId === ownerMembership.userId ? 'owner' : 'member',
-      skipSeatValidation: true,
+      skipSeatValidation: !seatCapIsFixed,
     })
+    if (!result.success && result.failureCode === 'no-seats-available') {
+      throw new OrganizationSeatLimitError(result.error || 'No available organization seats')
+    }
     if (!result.success) {
       throw new Error(result.error || 'Failed to sync workspace member into organization')
     }

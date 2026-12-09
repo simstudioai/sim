@@ -5,6 +5,7 @@ import {
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface MailchimpGetCampaignContentParams {
   apiKey: string
@@ -26,6 +27,7 @@ export const mailchimpGetCampaignContentTool: ToolConfig<
   name: 'Get Campaign Content from Mailchimp',
   description: 'Retrieve the HTML and plain-text content for a Mailchimp campaign',
   version: '1.0.0',
+  effect: 'read',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
 
   params: {
@@ -44,7 +46,11 @@ export const mailchimpGetCampaignContentTool: ToolConfig<
   },
 
   request: {
-    url: (params) => buildMailchimpUrl(params.apiKey, `/campaigns/${params.campaignId}/content`),
+    url: (params) =>
+      buildMailchimpUrl(
+        params.apiKey,
+        `/campaigns/${safeUrlPathSegment(params.campaignId, 'campaignId')}/content`
+      ),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,

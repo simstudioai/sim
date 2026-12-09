@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, organization, subscription } from '@sim/db/schema'
+import { member, organization, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq, getTableColumns, inArray } from 'drizzle-orm'
 import {
@@ -38,7 +38,7 @@ export async function getHighestPriorityPersonalSubscription(
 ) {
   const { onError = 'return-null', executor = db } = options
   try {
-    const personalSubs = await executor
+    const rows = await executor
       .select()
       .from(subscription)
       .where(
@@ -47,6 +47,8 @@ export async function getHighestPriorityPersonalSubscription(
           inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
         )
       )
+    // Only an organization is ever sponsored.
+    const personalSubs = rows.map((row) => ({ ...row, sponsorship: null }))
 
     return pickHighestPrioritySubscription(personalSubs, [
       checkEnterprisePlan,
@@ -83,19 +85,25 @@ export async function getHighestPrioritySubscription(
   const { onError = 'return-null', executor = db } = options
   try {
     const entitled = inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-    const [personalSubs, orgSubs] = await Promise.all([
+    const [personalRows, orgSubs] = await Promise.all([
       executor
         .select()
         .from(subscription)
         .where(and(eq(subscription.referenceId, userId), entitled)),
       // The `organization` join keeps orphaned memberships from contributing a subscription.
       executor
-        .select(getTableColumns(subscription))
+        .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
         .innerJoin(subscription, eq(subscription.referenceId, organization.id))
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscription.id)
+        )
         .where(and(eq(member.userId, userId), entitled)),
     ])
+    // Only an organization is ever sponsored.
+    const personalSubs = personalRows.map((row) => ({ ...row, sponsorship: null }))
 
     if (personalSubs.length === 0 && orgSubs.length === 0) return null
 

@@ -1,0 +1,130 @@
+name: k3s-gvisor
+description: >-
+  Start a single-node k3s cluster whose containerd carries gVisor (runsc) as a runtime
+  handler, with k3s's built-in kube-router NetworkPolicy controller, plus Helm. Exports
+  KUBECONFIG (cluster-admin) and NODE_IP to later steps. For ephemeral GitHub-hosted VMs.
+
+# Pinned with their published checksums; bump each version and checksum together.
+inputs:
+  k3s-version:
+    description: k3s release.
+    required: false
+    default: v1.36.6+k3s1
+  k3s-sha256:
+    description: sha256 of that release's amd64 `k3s` binary (sha256sum-amd64.txt).
+    required: false
+    default: 66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15
+  gvisor-release:
+    description: gVisor release (storage.googleapis.com/gvisor/releases/release/<release>).
+    required: false
+    default: '20261123.2'
+  gvisor-sha512:
+    description: sha512 of that release's x86_64 gvisor.tar.bz2.
+    required: false
+    default: bd0c27a0ad9489d5df82bce740512311db01755e2bc5be66564bbdf8febddf8eec46881a1d02fc79f7b2d167b6a320dc7596259df4d20f2e8dcf36db2273e967
+
+outputs:
+  node-ip:
+    description: The node's address, which pods reach the runner at.
+    value: ${{ steps.k3s.outputs.node-ip }}
+
+runs:
+  using: composite
+  steps:
+    # Sandbox images are several GB and live twice (Docker, then containerd).
+    - name: Free disk space
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        df -h /
+
+    - name: Install gVisor
+      shell: bash
+      env:
+        GVISOR_RELEASE: ${{ inputs.gvisor-release }}
+        GVISOR_SHA512: ${{ inputs.gvisor-sha512 }}
+      run: |
+        set -euo pipefail
+        workdir="$(mktemp -d)"
+        curl -fsSL --retry 3 --retry-all-errors \
+          "https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/x86_64/gvisor.tar.bz2" \
+          -o "${workdir}/gvisor.tar.bz2"
+        echo "${GVISOR_SHA512}  ${workdir}/gvisor.tar.bz2" | sha512sum -c -
+        tar -xjf "${workdir}/gvisor.tar.bz2" -C "$workdir"
+        sudo install -m 0755 "${workdir}/runsc" "${workdir}/containerd-shim-runsc-v1" /usr/local/bin/
+        # runsc runs its sentry and helpers from gvisor-bin/ beside its own binary.
+        sudo install -d -m 0755 /usr/local/bin/gvisor-bin
+        sudo install -m 0755 "${workdir}"/gvisor-bin/* /usr/local/bin/gvisor-bin/
+        runsc --version
+
+    - name: Install and start k3s
+      id: k3s
+      shell: bash
+      env:
+        K3S_VERSION: ${{ inputs.k3s-version }}
+        K3S_SHA256: ${{ inputs.k3s-sha256 }}
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 --retry-all-errors \
+          "https://github.com/k3s-io/k3s/releases/download/${K3S_VERSION//+/%2B}/k3s" -o /tmp/k3s
+        echo "${K3S_SHA256}  /tmp/k3s" | sha256sum -c -
+        sudo install -m 0755 /tmp/k3s /usr/local/bin/k3s
+        # k3s's embedded kubectl, so the client matches the server exactly.
+        sudo ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl
+
+        # runsc must use the same cgroup driver as the kubelet. k3s picks it at
+        # start and exposes it to the template as .SystemdCgroup, so one runsc
+        # config exists per value and the template selects the matching one.
+        sudo mkdir -p /etc/containerd /var/lib/rancher/k3s/agent/etc/containerd
+        printf '[runsc_config]\n  systemd-cgroup = "true"\n' | sudo tee /etc/containerd/runsc-systemd-true.toml > /dev/null
+        printf '[runsc_config]\n  systemd-cgroup = "false"\n' | sudo tee /etc/containerd/runsc-systemd-false.toml > /dev/null
+        sudo tee /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl > /dev/null <<'EOF'
+        {{ template "base" . }}
+
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]
+          runtime_type = "io.containerd.runsc.v1"
+        [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc.options]
+          TypeUrl = "io.containerd.runsc.v1.options"
+          ConfigPath = "/etc/containerd/runsc-systemd-{{ .SystemdCgroup }}.toml"
+        EOF
+
+        node_ip="$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
+        echo "NODE_IP=${node_ip}" >> "$GITHUB_ENV"
+        echo "node-ip=${node_ip}" >> "$GITHUB_OUTPUT"
+
+        # NetworkPolicy enforcement is k3s's default (its embedded kube-router
+        # controller); only --disable-network-policy turns it off, and it is
+        # deliberately absent.
+        sudo systemd-run --unit=k3s --description='k3s server' \
+          -p Type=notify -p Delegate=yes -p KillMode=process -p TimeoutStartSec=300 \
+          -p LimitNOFILE=1048576 -p LimitNPROC=infinity -p LimitCORE=infinity -p TasksMax=infinity \
+          /usr/local/bin/k3s server \
+            --node-ip "$node_ip" \
+            --disable=traefik,metrics-server,servicelb \
+            --write-kubeconfig-mode=0600
+
+        mkdir -p "$HOME/.kube"
+        sudo install -m 0600 -o "$(id -u)" -g "$(id -g)" /etc/rancher/k3s/k3s.yaml "$HOME/.kube/admin.yaml"
+        echo "KUBECONFIG=$HOME/.kube/admin.yaml" >> "$GITHUB_ENV"
+
+    - name: Wait for the cluster
+      shell: bash
+      run: |
+        set -euo pipefail
+        # The node and CoreDNS objects appear a few seconds after the API does.
+        for _ in $(seq 1 60); do
+          if kubectl get node -o name | grep -q . && kubectl -n kube-system get deployment coredns > /dev/null 2>&1; then
+            break
+          fi
+          sleep 3
+        done
+        kubectl wait --for=condition=Ready node --all --timeout=180s
+        kubectl -n kube-system rollout status deployment/coredns --timeout=180s
+        kubectl version
+        sudo grep -A3 "runtimes.runsc" /var/lib/rancher/k3s/agent/etc/containerd/config.toml
+
+    - name: Set up Helm
+      uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: v3.16.4

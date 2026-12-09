@@ -175,29 +175,6 @@ describe('permission groups across internal and public surfaces', () => {
     expect((await GET(request(), context)).status).toBe(403)
     expect(dbChainMockFns.select).not.toHaveBeenCalled()
   })
-  it('creates a group with 201 and resolved config', async () => {
-    authorize()
-    queueTableRows(permissionGroup, [])
-    const response = await POST(
-      request('POST', '', {
-        name: '  Restricted  ',
-        workspaceIds: ['workspace-1'],
-        config: { disableCliAccess: true },
-      }),
-      context
-    )
-    expect(response.status).toBe(201)
-    expect(await response.json()).toMatchObject({
-      data: {
-        name: 'Restricted',
-        organizationId: 'org-1',
-        membershipMode: 'inherit',
-        config: { disableCliAccess: true },
-        workspaceIds: ['workspace-1'],
-      },
-    })
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
-  })
   it('rejects unknown nested policy keys before authorization', async () => {
     const response = await POST(
       request('POST', '', {

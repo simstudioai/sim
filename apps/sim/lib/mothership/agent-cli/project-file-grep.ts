@@ -76,7 +76,8 @@ export function grepProjectFiles(
           }
           if (selectedFiles.length >= MAX_GREP_FILES) {
             reportIncomplete(
-              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`
+              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`,
+              { bounded: true }
             )
             break inventory
           }
@@ -85,7 +86,7 @@ export function grepProjectFiles(
         if (!page.nextKeys) break
         after = page.nextKeys
         if (pageNumber === MAX_GREP_LIST_PAGES - 1)
-          reportIncomplete(grepListingStoppedMessage('files'))
+          reportIncomplete(grepListingStoppedMessage('files'), { bounded: true })
       }
       const searched = await mapGrepFileReads(
         selectedFiles,

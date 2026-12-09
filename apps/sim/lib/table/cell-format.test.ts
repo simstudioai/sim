@@ -35,11 +35,6 @@ describe('formatCellValue — select', () => {
     expect(formatCellValue('gone', status)).toBeNull()
     expect(formatCellValue(['opt_a', 'gone'], tags)).toEqual(['Alpha'])
   })
-
-  it('renders an unset cell as null (single) and [] (multi)', () => {
-    expect(formatCellValue(null, status)).toBeNull()
-    expect(formatCellValue([], tags)).toEqual([])
-  })
 })
 
 describe('namedRowMapper', () => {

@@ -220,7 +220,7 @@ export function batchByTokenLimit(
 /**
  * Clean up cached encodings (call when shutting down)
  */
-export function clearEncodingCache(): void {
+function clearEncodingCache(): void {
   encodingCache.clear()
   logger.info('Cleared tiktoken encoding cache')
 }

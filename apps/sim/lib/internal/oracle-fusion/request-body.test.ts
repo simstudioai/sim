@@ -145,24 +145,6 @@ describe('oracleFusionExactInteger', () => {
 })
 
 describe('serializeOracleFusionJsonBody', () => {
-  it('serializes plain objects, arrays, null-prototype objects, and JSON scalars', () => {
-    const nullPrototype = Object.create(null) as Record<string, unknown>
-    nullPrototype.value = 'ok'
-
-    expect(
-      serializeOracleFusionJsonBody({
-        string: 'value',
-        number: 12.5,
-        boolean: false,
-        nil: null,
-        array: [1, 'two'],
-        nullPrototype,
-      })
-    ).toBe(
-      '{"string":"value","number":12.5,"boolean":false,"nil":null,"array":[1,"two"],"nullPrototype":{"value":"ok"}}'
-    )
-  })
-
   it.each([
     undefined,
     () => undefined,

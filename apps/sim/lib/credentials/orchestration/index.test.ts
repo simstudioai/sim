@@ -84,6 +84,7 @@ vi.mock('@/lib/credentials/token-service-accounts/errors', () => ({
 }))
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
 
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   createServiceAccountCredential,
   deleteCredentialRecord,
@@ -177,6 +178,23 @@ describe('performUpdateCredential — service-account secret rotation', () => {
     expect(updatePayload().encryptedServiceAccountKey).toBe('new-cipher')
     expect(result.updatedFields).toContain('displayName')
     expect(result.previousDisplayName).toBe(OLD_EMAIL)
+  })
+
+  it('surfaces an unavailable egress route instead of an internal failure', async () => {
+    mockCredential()
+    mockStoredBlob({ type: 'service_account', client_email: OLD_EMAIL })
+    mockVerifyAndBuildServiceAccountSecret.mockRejectedValueOnce(
+      new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    )
+
+    await expect(
+      performUpdateCredential({
+        credentialId: 'cred-1',
+        userId: 'user-1',
+        serviceAccountJson: NEW_GOOGLE_KEY,
+      })
+    ).rejects.toBeInstanceOf(OutboundRoutingError)
+    expect(dbChainMockFns.set).not.toHaveBeenCalled()
   })
 
   it('requires the complete OCI tuple and treats an omitted passphrase as clearing it', async () => {
@@ -398,6 +416,41 @@ describe('performUpdateCredential — service-account secret rotation', () => {
       expect.objectContaining({ dataCenter: 'eu' })
     )
   })
+
+  it.each([
+    { domain: undefined, expected: 'eu' },
+    { domain: '  ', expected: 'eu' },
+    { domain: 'federal', expected: 'federal' },
+  ])(
+    'sends region $expected when a token credential stored on eu is reconnected with $domain',
+    async ({ domain, expected }) => {
+      mockCredential({ providerId: 'launchdarkly-service-account', displayName: 'Flags (eu)' })
+      mockStoredBlob({
+        type: 'token_service_account',
+        providerId: 'launchdarkly-service-account',
+        apiToken: 'old-token',
+        domain: 'eu',
+      })
+      mockVerifyAndBuildServiceAccountSecret.mockResolvedValue({
+        providerId: 'launchdarkly-service-account',
+        encryptedServiceAccountKey: 'new-cipher',
+        displayName: `LaunchDarkly (${expected})`,
+        auditMetadata: {},
+      })
+
+      await performUpdateCredential({
+        credentialId: 'cred-1',
+        userId: 'user-1',
+        apiToken: 'new-token',
+        ...(domain === undefined ? {} : { domain }),
+      })
+
+      expect(mockVerifyAndBuildServiceAccountSecret).toHaveBeenCalledWith(
+        'launchdarkly-service-account',
+        expect.objectContaining({ apiToken: 'new-token', domain: expected })
+      )
+    }
+  )
 
   it('fails the reconnect when the stored secret cannot be decrypted', async () => {
     mockCredential()
@@ -660,6 +713,23 @@ describe('createServiceAccountCredential', () => {
       expect(dbChainMockFns.insert).not.toHaveBeenCalled()
     }
   )
+
+  it('surfaces an unavailable egress route instead of an internal failure', async () => {
+    mockVerifyAndBuildServiceAccountSecret.mockRejectedValueOnce(
+      new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    )
+
+    await expect(
+      createServiceAccountCredential({
+        workspaceId: 'workspace-1',
+        userId: 'user-1',
+        providerId: 'google-service-account',
+        displayName: 'Google signer',
+        serviceAccountJson: NEW_GOOGLE_KEY,
+      })
+    ).rejects.toBeInstanceOf(OutboundRoutingError)
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+  })
 
   it('rejects an existing service-account source instead of discarding the submitted secret', async () => {
     mockVerifyAndBuildServiceAccountSecret.mockResolvedValue({

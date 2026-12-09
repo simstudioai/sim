@@ -1,4 +1,5 @@
 import { sleep } from '@sim/utils/helpers'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { dropcontactHosting } from '@/tools/dropcontact/hosting'
 import type {
   DropcontactEmailEntry,
@@ -72,6 +73,7 @@ export const dropcontactEnrichContactTool: ToolConfig<
   description:
     'Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an async enrichment request, then makes up to 24 polls, waiting five seconds before each attempt. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL.',
   version: '1.0.0',
+  effect: 'write',
 
   hosting: dropcontactHosting<DropcontactEnrichContactParams>((_params, output) => {
     // 1 credit per contact when a verified email is found.
@@ -254,7 +256,7 @@ export const dropcontactEnrichContactTool: ToolConfig<
 
       // Poll endpoint: GET https://api.dropcontact.com/v1/enrich/all/{request_id}
       // Source: https://developer.dropcontact.com (retrieved 2026-05)
-      const pollResponse = await fetch(
+      const pollResponse = await outboundFetch(
         `https://api.dropcontact.com/v1/enrich/all/${encodeURIComponent(requestId)}`,
         {
           headers: {

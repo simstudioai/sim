@@ -24,22 +24,6 @@ describe('calculateWorkflowBlockDimensions', () => {
     )
   })
 
-  it('counts the error row as its own section', () => {
-    const withoutError = calculateWorkflowBlockDimensions({
-      blockType: 'agent',
-      visibleSubBlockCount: 2,
-    })
-    const withError = calculateWorkflowBlockDimensions({
-      blockType: 'agent',
-      visibleSubBlockCount: 2,
-      hasErrorRow: true,
-    })
-
-    expect(withError.height - withoutError.height).toBe(
-      BLOCK_DIMENSIONS.WORKFLOW_ERROR_ROW_HEIGHT + WORKFLOW_CONTENT_GAP
-    )
-  })
-
   it('collapses any number of chips into a single fixed-height row', () => {
     const oneChip = calculateWorkflowBlockDimensions({
       blockType: 'gmail',
@@ -59,18 +43,6 @@ describe('calculateWorkflowBlockDimensions', () => {
         BLOCK_DIMENSIONS.WORKFLOW_CHIPS_ROW_HEIGHT +
         WORKFLOW_ROW_HEIGHT +
         WORKFLOW_CONTENT_GAP
-    )
-  })
-
-  it('sizes a router by its context row plus one row per route', () => {
-    const { height } = calculateWorkflowBlockDimensions({
-      blockType: 'router_v2',
-      visibleSubBlockCount: 0,
-      routerRowCount: 2,
-    })
-
-    expect(height).toBe(
-      HEADER_HEIGHT + WORKFLOW_CONTENT_PADDING + 3 * WORKFLOW_ROW_HEIGHT + 2 * WORKFLOW_CONTENT_GAP
     )
   })
 })

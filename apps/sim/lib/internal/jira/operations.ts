@@ -1,11 +1,12 @@
 import type { Logger } from '@sim/logger'
 import { createLogger } from '@sim/logger'
-import { toRecord } from '@sim/utils/object'
+import { toArray, toRecord } from '@sim/utils/object'
 import { validateAlphanumericId, validateJiraIssueKey } from '@/lib/core/security/input-validation'
 import { createJiraClient, type JiraClient } from '@/lib/internal/jira/client'
 import { JiraOperationError } from '@/lib/internal/jira/errors'
 import type {
   JiraAddAttachmentInput,
+  JiraBulkCreateIssuesInput,
   JiraCreateSprintInput,
   JiraUpdateInput,
   JiraWriteInput,
@@ -100,6 +101,33 @@ function putOptionalIssueFields(
   }
 }
 
+function toParentReference(parent: NonNullable<JiraWriteInput['parent']>): unknown {
+  if (typeof parent !== 'string') return parent
+  return /^\d+$/.test(parent) ? { id: parent } : { key: parent }
+}
+
+function toProjectReference(projectId: string): JsonObject {
+  const validation = validateAlphanumericId(projectId, 'projectId', 100)
+  if (!validation.isValid) throw new JiraOperationError(400, { error: validation.error })
+  return /^\d+$/.test(projectId) ? { id: projectId } : { key: projectId }
+}
+
+/**
+ * Merges `customFields` under the explicit fields. `reserved` names fields an explicit
+ * param sets outside this body (the create flow assigns after creation), which
+ * `customFields` must not override either.
+ */
+function putAdditionalFields(
+  fields: JsonObject,
+  customFields: JsonObject | undefined,
+  reserved: string[] = []
+): void {
+  if (!customFields) return
+  for (const [fieldId, value] of Object.entries(customFields)) {
+    if (!(fieldId in fields) && !reserved.includes(fieldId)) fields[fieldId] = value
+  }
+}
+
 async function assignCreatedIssue(
   client: JiraClient,
   issueKey: string,
@@ -138,26 +166,15 @@ export async function executeJiraWrite(input: JiraWriteInput, context: JiraOpera
     signal: context.signal,
     validateCloudId: true,
   })
-  const projectIdValidation = validateAlphanumericId(input.projectId, 'projectId', 100)
-  if (!projectIdValidation.isValid) {
-    throw new JiraOperationError(400, { error: projectIdValidation.error })
-  }
-
   const fields: JsonObject = {
-    project: /^\d+$/.test(input.projectId) ? { id: input.projectId } : { key: input.projectId },
+    project: toProjectReference(input.projectId),
     issuetype: { name: input.issueType || 'Task' },
     summary: input.summary,
   }
   putOptionalIssueFields(fields, input, false)
-  if (input.parent) {
-    fields.parent =
-      typeof input.parent === 'string'
-        ? /^\d+$/.test(input.parent)
-          ? { id: input.parent }
-          : { key: input.parent }
-        : input.parent
-  }
+  if (input.parent) fields.parent = toParentReference(input.parent)
   if (input.reporter) fields.reporter = { accountId: input.reporter }
+  putAdditionalFields(fields, input.customFields, input.assignee ? ['assignee'] : [])
 
   const response = await client.request(
     client.issuePath(),
@@ -198,6 +215,90 @@ export async function executeJiraWrite(input: JiraWriteInput, context: JiraOpera
   }
 }
 
+/** The issues Jira refused in a bulk create, each with its index in the request. */
+function bulkCreateErrors(data: JsonObject) {
+  return toArray(data.errors).map((value) => {
+    const error = toRecord(value)
+    const details = toRecord(error.elementErrors)
+    const messages = [
+      ...toArray(details.errorMessages).map(String),
+      ...Object.entries(toRecord(details.errors)).map(([field, message]) => `${field}: ${message}`),
+    ]
+    return {
+      index: typeof error.failedElementNumber === 'number' ? error.failedElementNumber : -1,
+      status: typeof error.status === 'number' ? error.status : null,
+      message: messages.join(', ') || 'Jira did not create this issue',
+    }
+  })
+}
+
+/** Creates up to 50 issues in one call. Jira creates the valid ones and reports the rest. */
+export async function executeJiraBulkCreateIssues(
+  input: JiraBulkCreateIssuesInput,
+  context: JiraOperationContext
+) {
+  const client = await createJiraClient(input, { signal: context.signal, validateCloudId: true })
+  const project = toProjectReference(input.projectId)
+  const issueUpdates = input.issues.map((issue) => {
+    const fields: JsonObject = {
+      project,
+      issuetype: { name: issue.issueType || 'Task' },
+      summary: issue.summary,
+    }
+    putOptionalIssueFields(fields, issue, false)
+    if (issue.assignee) fields.assignee = { id: issue.assignee }
+    if (issue.reporter) fields.reporter = { id: issue.reporter }
+    if (issue.parent) fields.parent = toParentReference(issue.parent)
+    putAdditionalFields(fields, issue.customFields)
+    return { fields }
+  })
+
+  const response = await client.request(
+    client.issuePath('/bulk'),
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ issueUpdates }),
+    },
+    context.signal
+  )
+  if (!response.ok) {
+    const refused = bulkCreateErrors(optionalObject(response.text)).filter(
+      ({ index }) => index >= 0
+    )
+    if (refused.length === 0) throw providerError(response, false)
+    throw new JiraOperationError(response.status, {
+      success: false,
+      error: `No issues were created. ${refused
+        .map(({ index, message }) => `Issue ${index + 1}: ${message}`)
+        .join('; ')}`,
+    })
+  }
+
+  const data = parseObject(response.text)
+  const issues = toArray(data.issues).map((value) => {
+    const issue = toRecord(value)
+    const key = typeof issue.key === 'string' ? issue.key : ''
+    return {
+      id: typeof issue.id === 'string' ? issue.id : '',
+      key,
+      self: typeof issue.self === 'string' ? issue.self : '',
+      url: `https://${input.domain}/browse/${key}`,
+    }
+  })
+  const errors = bulkCreateErrors(data)
+  return {
+    success: true,
+    output: {
+      ts: new Date().toISOString(),
+      issues,
+      errors,
+      createdCount: issues.length,
+      failedCount: errors.length,
+    },
+  }
+}
+
 export async function executeJiraUpdate(input: JiraUpdateInput, context: JiraOperationContext) {
   context.signal?.throwIfAborted()
   const client = await createJiraClient(input, {
@@ -212,6 +313,8 @@ export async function executeJiraUpdate(input: JiraUpdateInput, context: JiraOpe
   const fields: JsonObject = {}
   if (input.summary) fields.summary = input.summary
   putOptionalIssueFields(fields, input, true)
+  if (input.parent) fields.parent = toParentReference(input.parent)
+  putAdditionalFields(fields, input.customFields)
   const notifyParam =
     input.notifyUsers === false
       ? '?notifyUsers=false'

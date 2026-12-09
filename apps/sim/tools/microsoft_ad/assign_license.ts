@@ -5,6 +5,7 @@ import type {
 import { ASSIGNED_LICENSE_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
 import { parseIdList } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const assignLicenseTool: ToolConfig<
   MicrosoftAdAssignLicenseParams,
@@ -15,6 +16,7 @@ export const assignLicenseTool: ToolConfig<
   description:
     'Add or remove subscription licenses (SKUs) on a user in Microsoft Entra ID. Removing a license immediately revokes the access it granted to the associated services.',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -59,7 +61,7 @@ export const assignLicenseTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/assignLicense`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/assignLicense`
     },
     method: 'POST',
     headers: (params) => ({

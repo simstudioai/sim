@@ -409,7 +409,9 @@ export const TOOL_ACTIVITIES: Readonly<Record<string, ActivityPhrase | Operation
       list_tags: 'read source tags',
     },
   },
+  list_my_activity: { verb: 'listed', object: 'your activity' },
   search_library_docs: 'read documentation',
+  search_people: { verb: 'looked up', object: 'people' },
   search_sources: {
     label: 'checked search sources',
     parameter: 'action',

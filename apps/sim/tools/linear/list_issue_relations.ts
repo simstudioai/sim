@@ -2,7 +2,7 @@ import type {
   LinearListIssueRelationsParams,
   LinearListIssueRelationsResponse,
 } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListIssueRelationsTool: ToolConfig<
@@ -13,6 +13,7 @@ export const linearListIssueRelationsTool: ToolConfig<
   name: 'Linear List Issue Relations',
   description: 'List all relations (dependencies) for an issue in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -30,7 +31,7 @@ export const linearListIssueRelationsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of relations to return (default: 50)',
+      description: 'Number of relations to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -79,8 +80,7 @@ export const linearListIssueRelationsTool: ToolConfig<
       `,
       variables: {
         issueId: params.issueId,
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

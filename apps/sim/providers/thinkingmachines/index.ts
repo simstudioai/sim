@@ -1,19 +1,16 @@
 import { createLogger } from '@sim/logger'
 import OpenAI from 'openai'
-import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { StreamingExecution } from '@/executor/types'
 import {
   getProviderDefaultModel,
   getProviderModels,
   supportsForcedToolUse,
 } from '@/providers/models'
-import {
-  type ChatCompletionPayload,
-  executeChatCompletionRequest,
-} from '@/providers/openai-compat/chat-completions'
+import { executeChatCompletionRequest } from '@/providers/openai-compat/chat-completions'
+import { applyPromptSchema } from '@/providers/openai-compat/prompt-schema'
 import { openAICompatTransport } from '@/providers/transport'
 import type { ProviderConfig, ProviderRequest, ProviderResponse } from '@/providers/types'
-import { generateSchemaInstructions } from '@/providers/utils'
 
 const logger = createLogger('ThinkingMachinesProvider')
 
@@ -37,21 +34,6 @@ function resolveTinkerModel(model: string): string {
   return remainder.startsWith('tinker://') ? remainder : model
 }
 
-/** Tinker documents no response_format support, so schemas travel as prompt instructions. */
-async function applyResponseFormat(
-  _payload: ChatCompletionPayload,
-  messages: ChatCompletionMessageParam[],
-  responseFormat: NonNullable<ProviderRequest['responseFormat']>
-): Promise<ChatCompletionMessageParam[]> {
-  return [
-    ...messages,
-    {
-      role: 'user',
-      content: generateSchemaInstructions(responseFormat.schema, responseFormat.name),
-    },
-  ]
-}
-
 export const thinkingMachinesProvider: ProviderConfig = {
   id: 'thinkingmachines',
   name: 'Thinking Machines',
@@ -65,6 +47,7 @@ export const thinkingMachinesProvider: ProviderConfig = {
     if (!request.apiKey) throw new Error('API key is required for Thinking Machines')
     const client = new OpenAI({
       ...openAICompatTransport(),
+      fetch: outboundFetch,
       apiKey: request.apiKey,
       baseURL: TINKER_BASE_URL,
     })
@@ -82,7 +65,7 @@ export const thinkingMachinesProvider: ProviderConfig = {
         requestedModel: resolveTinkerModel(request.model),
         reportedModel: request.model,
         logger,
-        applyResponseFormat,
+        applyResponseFormat: applyPromptSchema,
         reasoningFields: ['reasoning_content'],
         recordPendingUsage: true,
       }

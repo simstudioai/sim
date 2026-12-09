@@ -1,0 +1,35 @@
+{
+  "name": "@sim/sandbox-agent",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "bun": ">=1.4.4"
+  },
+  "scripts": {
+    "dev": "bun src/main.ts",
+    "build": "bun run build:linux-x64 && bun run build:linux-arm64",
+    "build:linux-x64": "NODE_ENV=production bun build --compile --minify --target=bun-linux-x64 src/main.ts --outfile dist/linux-x64/sim-sandbox-agent",
+    "build:linux-arm64": "NODE_ENV=production bun build --compile --minify --target=bun-linux-arm64 src/main.ts --outfile dist/linux-arm64/sim-sandbox-agent",
+    "type-check": "tsc --noEmit",
+    "lint": "biome check --write --unsafe .",
+    "lint:check": "biome check .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sim/logger": "workspace:*",
+    "@sim/sandbox-agent-protocol": "workspace:*",
+    "@sim/utils": "workspace:*",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@sim/tsconfig": "workspace:*",
+    "@types/bun": "1.4.4",
+    "@types/node": "24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

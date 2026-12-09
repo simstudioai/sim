@@ -10,8 +10,7 @@ import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks
 import { featureFlagsMock, featureFlagsMockFns } from '@sim/testing/mocks/feature-flags.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { redisUrl, inheritedEnv, worker } = await vi.hoisted(async () => {
-  const { readTestRedisUrl } = await import('@sim/db/testing/test-infrastructure')
+const { inheritedEnv, worker } = await vi.hoisted(async () => {
   const { createServer } = await import('node:http')
   type Leg = { text: string; mode: 'end' | 'hang' | 'fail' }
   const worker = {
@@ -84,16 +83,13 @@ const { redisUrl, inheritedEnv, worker } = await vi.hoisted(async () => {
   }
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as { port: number }
-  const url = readTestRedisUrl()
   const inheritedEnv = {
-    REDIS_URL: process.env.REDIS_URL,
     SIM_AGENT_API_URL: process.env.SIM_AGENT_API_URL,
     COPILOT_API_KEY: process.env.COPILOT_API_KEY,
   }
-  if (url) process.env.REDIS_URL = url
   process.env.COPILOT_API_KEY = 'job-lane-fixture-key'
   process.env.SIM_AGENT_API_URL = `http://127.0.0.1:${port}`
-  return { redisUrl: url, inheritedEnv, worker: Object.assign(worker, { server, finish }) }
+  return { inheritedEnv, worker: Object.assign(worker, { server, finish }) }
 })
 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
@@ -165,6 +161,7 @@ import { jobOccurrenceId, MIN_JOB_CADENCE_MS } from '@/lib/mothership/jobs/occur
 import { JOB_DISPATCH_GRACE_MS, reconcileJobRuns } from '@/lib/mothership/jobs/reconcile'
 import { takeOverAbandonedRuns } from '@/lib/mothership/request/application/abandoned-runs'
 import { startUnattendedTurn } from '@/lib/mothership/request/lifecycle/unattended'
+import { readEvents } from '@/lib/mothership/request/session/buffer'
 import {
   chatStreamLockKey,
   StreamControllerSupersededError,
@@ -190,12 +187,6 @@ const workspaceId = generateId()
 const payer = () => resolveBillingAttribution({ actorUserId: userId, workspaceId })
 const chatIds: string[] = []
 const scheduleIds: string[] = []
-
-function redis() {
-  const client = getRedisClient()
-  if (!client) throw new Error('The integration suite requires TEST_REDIS_URL')
-  return client
-}
 
 async function waitFor(condition: () => Promise<boolean>, what: string, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
@@ -251,6 +242,7 @@ async function schedule(scheduleId: string) {
       nextRunAt: workflowSchedule.nextRunAt,
       runCount: workflowSchedule.runCount,
       failedCount: workflowSchedule.failedCount,
+      disabledReason: workflowSchedule.disabledReason,
     })
     .from(workflowSchedule)
     .where(eq(workflowSchedule.id, scheduleId))
@@ -317,7 +309,7 @@ afterAll(async () => {
   }
 })
 
-describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
+describe('the scheduled job lane', () => {
   beforeAll(async () => {
     const now = new Date()
     await db.insert(user).values({
@@ -370,7 +362,7 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
     await db.delete(permissions).where(eq(permissions.userId, userId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(eq(user.id, userId))
-    chatPubSub?.dispose()
+    chatPubSub.dispose()
     await closeRedisConnection()
   })
 
@@ -506,11 +498,22 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
     ])
     await runJobLane(new Date())
     await waitFor(async () => worker.open.has(occurrenceId), 'the first leg')
+    /** The worker has written the text, but the process must persist it before it dies. */
+    await waitFor(
+      async () =>
+        (await readEvents(occurrenceId, '0')).some(
+          (event) => event.type === 'text' && event.payload.text === 'Started triage. '
+        ),
+      'the first leg text to persist before the process dies'
+    )
 
     controllers.get(occurrenceId)?.abort(new StreamControllerSupersededError())
     worker.open.get(occurrenceId)?.response.socket?.destroy()
     worker.open.delete(occurrenceId)
-    await waitFor(async () => !(await redis().get(chatStreamLockKey(chatId))), 'the lock to lapse')
+    await waitFor(
+      async () => !(await getRedisClient().get(chatStreamLockKey(chatId))),
+      'the lock to lapse'
+    )
     /** Before the takeover the turn is unfinished, so the occurrence stays running. */
     expect(await finalizeJobRun(occurrenceId)).toBe(false)
     await db
@@ -518,7 +521,7 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
       .set({ updatedAt: sql`now() - interval '2 minutes'` })
       .where(eq(copilotRuns.streamId, occurrenceId))
     await waitFor(async () => {
-      await redis().del(ABANDONED_RUN_CURSOR_KEY)
+      await getRedisClient().del(ABANDONED_RUN_CURSOR_KEY)
       await takeOverAbandonedRuns()
       return legsFor(occurrenceId).length === 2
     }, 'the takeover')
@@ -728,11 +731,16 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
 
   it('skips an occurrence while another turn holds the job chat', async () => {
     const { chatId, scheduleId, occurrenceId } = await seedJob()
-    await redis().set(chatStreamLockKey(chatId), `${generateId()}\n${generateId()}`, 'EX', 60)
+    await getRedisClient().set(
+      chatStreamLockKey(chatId),
+      `${generateId()}\n${generateId()}`,
+      'EX',
+      60
+    )
     try {
       await runJobLane(new Date())
     } finally {
-      await redis().del(chatStreamLockKey(chatId))
+      await getRedisClient().del(chatStreamLockKey(chatId))
     }
     expect(await runsOf(scheduleId)).toEqual([
       expect.objectContaining({ status: 'complete', outcome: 'skipped_busy' }),
@@ -748,7 +756,34 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
     expect(await runsOf(scheduleId)).toEqual([
       expect.objectContaining({ status: 'complete', outcome: 'blocked' }),
     ])
-    expect(await schedule(scheduleId)).toMatchObject({ status: 'disabled' })
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'authorization_error',
+    })
+    expect(legsFor(occurrenceId)).toHaveLength(0)
+  })
+
+  it('turns off a job whose chat is gone as no longer valid, not as unauthorized', async () => {
+    vi.mocked(notifyScheduleAutoDisabled).mockClear()
+    const { scheduleId, occurrenceId } = await seedJob()
+    await claimDueJobOccurrences(new Date(), 10)
+    await db
+      .update(workflowSchedule)
+      .set({ sourceChatId: null })
+      .where(eq(workflowSchedule.id, scheduleId))
+
+    expect(await dispatchJobOccurrence(occurrenceId)).toBe('blocked')
+    expect(await runsOf(scheduleId)).toEqual([
+      expect.objectContaining({ outcome: 'blocked', summary: 'The job has no owner or chat.' }),
+    ])
+    expect(await schedule(scheduleId)).toMatchObject({
+      status: 'disabled',
+      disabledReason: 'invalid_schedule',
+    })
+    expect(notifyScheduleAutoDisabled).toHaveBeenCalledExactlyOnceWith({
+      scheduleId,
+      reason: 'invalid_schedule',
+    })
     expect(legsFor(occurrenceId)).toHaveLength(0)
   })
 
@@ -817,7 +852,10 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
     controllers.get(occurrenceId)?.abort(new StreamControllerSupersededError())
     worker.open.get(occurrenceId)?.response.socket?.destroy()
     worker.open.delete(occurrenceId)
-    await waitFor(async () => !(await redis().get(chatStreamLockKey(chatId))), 'the lock to lapse')
+    await waitFor(
+      async () => !(await getRedisClient().get(chatStreamLockKey(chatId))),
+      'the lock to lapse'
+    )
     await db.delete(copilotRuns).where(eq(copilotRuns.streamId, occurrenceId))
 
     await reconcileJobRuns(new Date(Date.now() + 6 * 60 * 60_000 + 60_000))
@@ -868,6 +906,7 @@ describe.runIf(Boolean(redisUrl))('the scheduled job lane', () => {
       expect(await schedule(scheduleId)).toMatchObject({
         failedCount: failure,
         status: failure < 3 ? 'active' : 'disabled',
+        disabledReason: failure < 3 ? null : 'consecutive_failures',
       })
     }
     const outcomes = (await runsOf(scheduleId)).map((run) => run.outcome).sort()

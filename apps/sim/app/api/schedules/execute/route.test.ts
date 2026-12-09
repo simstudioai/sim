@@ -31,7 +31,6 @@ const {
   mockApplyScheduleSuccessUpdate,
   mockApplyScheduleCancellationUpdate,
   mockApplyScheduleFailureUpdate,
-  mockNotifyScheduleAutoDisabled,
   mockRegisterManualExecutionAborter,
   mockUnregisterManualExecutionAborter,
   mockAsyncJobs,
@@ -42,8 +41,7 @@ const {
   mockReleaseScheduleLock: vi.fn().mockResolvedValue(undefined),
   mockApplyScheduleSuccessUpdate: vi.fn().mockResolvedValue(true),
   mockApplyScheduleCancellationUpdate: vi.fn().mockResolvedValue(true),
-  mockApplyScheduleFailureUpdate: vi.fn().mockResolvedValue({ updated: true, disabled: false }),
-  mockNotifyScheduleAutoDisabled: vi.fn().mockResolvedValue(undefined),
+  mockApplyScheduleFailureUpdate: vi.fn().mockResolvedValue({ updated: true, disabled: null }),
   mockRegisterManualExecutionAborter: vi.fn(),
   mockUnregisterManualExecutionAborter: vi.fn(),
   mockAsyncJobs: {
@@ -98,7 +96,7 @@ vi.mock('@/background/schedule-execution', () => ({
 }))
 
 vi.mock('@/lib/workflows/schedules/disable-notifications', () => ({
-  notifyScheduleAutoDisabled: mockNotifyScheduleAutoDisabled,
+  notifyScheduleAutoDisabled: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/lib/execution/manual-cancellation', () => ({
@@ -298,7 +296,7 @@ describe('Scheduled Workflow Execution API Route', () => {
     mockApplyScheduleCancellationUpdate.mockReset()
     mockApplyScheduleCancellationUpdate.mockResolvedValue(true)
     mockApplyScheduleFailureUpdate.mockReset()
-    mockApplyScheduleFailureUpdate.mockResolvedValue({ updated: true, disabled: false })
+    mockApplyScheduleFailureUpdate.mockResolvedValue({ updated: true, disabled: null })
     mockAssertBillingAttributionSnapshot.mockReset()
     mockAssertBillingAttributionSnapshot.mockImplementation((value: unknown) => {
       if (!value || typeof value !== 'object') {
@@ -967,26 +965,6 @@ describe('Scheduled Workflow Execution API Route', () => {
       expect.objectContaining({
         infraRetryCount: 1,
       })
-    )
-  })
-
-  it('emails the schedule owners when a non-retryable setup failure disables the schedule', async () => {
-    const claimedAt = new Date('2025-01-01T00:00:00.000Z')
-    const schedule = {
-      ...SINGLE_SCHEDULE[0],
-      lastQueuedAt: claimedAt,
-    }
-    mockResolveSystemBillingAttribution.mockRejectedValueOnce(new Error('bad setup invariant'))
-    mockApplyScheduleFailureUpdate.mockResolvedValueOnce({ updated: true, disabled: true })
-    dbChainMockFns.limit
-      .mockResolvedValueOnce(SINGLE_CLAIMED_SCHEDULE_ROWS)
-      .mockResolvedValueOnce([])
-    dbChainMockFns.returning.mockReturnValueOnce([schedule]).mockReturnValueOnce([])
-
-    await runScheduleTick('test-request-id')
-
-    expect(mockNotifyScheduleAutoDisabled).toHaveBeenCalledWith(
-      expect.objectContaining({ scheduleId: schedule.id, reason: 'consecutive_failures' })
     )
   })
 

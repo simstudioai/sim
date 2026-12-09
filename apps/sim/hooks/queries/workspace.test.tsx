@@ -10,7 +10,7 @@ import {
 import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
@@ -18,9 +18,12 @@ import { ApiClientError } from '@/lib/api/client/errors'
 import {
   createPinnedItemContract,
   deletePinnedItemContract,
+  listWorkspacesContract,
   recordWorkspaceVisitContract,
 } from '@/lib/api/contracts'
+import { useLeaveWorkspace } from '@/hooks/queries/invitations'
 import {
+  useOrderedWorkspacesQuery,
   useRecordWorkspaceVisit,
   useToggleWorkspacePin,
   useWorkspacePermissionsQuery,
@@ -192,6 +195,68 @@ describe('useToggleWorkspacePin', () => {
     await flush()
 
     expect(readPins(queryClient)).toEqual(['ws-b'])
+  })
+})
+
+describe('leaving a workspace', () => {
+  const serverList = (ids: string[]) => ({
+    workspaces: ids.map((id) => ({ id, name: id })),
+    lastActiveWorkspaceId: null,
+    pinnedWorkspaceIds: [],
+    creationPolicy: null,
+  })
+
+  function useSwitcher() {
+    return { listed: useOrderedWorkspacesQuery().data, leave: useLeaveWorkspace() }
+  }
+
+  beforeEach(() => {
+    mockRequestJson.mockReset()
+  })
+
+  it('keeps the workspace out of the switcher when a list refetch lands before the leave commits', async () => {
+    let serverIds = ['ws-a', 'ws-b']
+    let commitLeave: (value: { success: true }) => void = () => {}
+    mockRequestJson.mockImplementation((contract) => {
+      if (contract === listWorkspacesContract) return Promise.resolve(serverList(serverIds))
+      return new Promise((resolve) => {
+        commitLeave = resolve
+      })
+    })
+    const { getResult, queryClient } = renderHookWithClient(useSwitcher)
+    const listedIds = () => getResult().listed?.map((ws) => ws.id)
+    await flush()
+    expect(listedIds()).toEqual(['ws-a', 'ws-b'])
+
+    act(() => getResult().leave.mutate({ userId: 'me', workspaceId: 'ws-a' }))
+    await flush()
+    expect(listedIds()).toEqual(['ws-b'])
+
+    /** Navigating away records a visit, whose settle refetches the list from the server. */
+    await act(() => queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() }))
+    await flush()
+    expect(listedIds()).toEqual(['ws-b'])
+
+    serverIds = ['ws-b']
+    commitLeave({ success: true })
+    await flush()
+    expect(listedIds()).toEqual(['ws-b'])
+    expect(getResult().leave.isSuccess).toBe(true)
+  })
+
+  it('brings the workspace back when the leave is refused', async () => {
+    mockRequestJson.mockImplementation((contract) =>
+      contract === listWorkspacesContract
+        ? Promise.resolve(serverList(['ws-a', 'ws-b']))
+        : Promise.reject(apiError(400))
+    )
+    const { getResult } = renderHookWithClient(useSwitcher)
+    await flush()
+
+    act(() => getResult().leave.mutate({ userId: 'me', workspaceId: 'ws-a' }))
+    await flush()
+    expect(getResult().leave.isError).toBe(true)
+    expect(getResult().listed?.map((ws) => ws.id)).toEqual(['ws-a', 'ws-b'])
   })
 })
 

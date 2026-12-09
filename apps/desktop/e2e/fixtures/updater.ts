@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { app, BrowserWindow, autoUpdater as nativeUpdater, net } from 'electron'
-import { MacUpdater } from 'electron-updater'
+import { CancellationToken, MacUpdater } from 'electron-updater'
 import { countWindowsWithUnsavedChanges, describeInFlightWork } from '@/main/in-flight-work'
 import { initUpdater } from '@/main/updater'
 
@@ -95,8 +95,8 @@ void app.whenReady().then(async () => {
     getWindow: () => null,
     events: { filePath: '', record: (name, data) => events.push({ name, data }) },
     appOrigin: () => origin,
-    loadAutoUpdater: () => updater,
-    canSelfUpdate: async () => true,
+    loadElectronUpdater: () => ({ autoUpdater: updater, CancellationToken }),
+    canSelfUpdate: async () => 'capable',
     probeOriginFeed: async () => false,
     installStatePath: join(directory, 'update-install.json'),
     describeInFlightWork: async () =>

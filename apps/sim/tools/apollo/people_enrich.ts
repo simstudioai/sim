@@ -1,4 +1,5 @@
 import type { ApolloPeopleEnrichParams, ApolloPeopleEnrichResponse } from '@/tools/apollo/types'
+import { APOLLO_CREDENTIAL_TYPE_PARAM, getApolloAuthHeaders } from '@/tools/apollo/utils'
 import { APOLLO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -10,9 +11,11 @@ export const apolloPeopleEnrichTool: ToolConfig<
   name: 'Apollo People Enrichment',
   description: 'Enrich data for a single person using Apollo',
   version: '1.0.0',
+  effect: 'write',
   oauth: APOLLO_CREDENTIAL_OAUTH,
 
   params: {
+    ...APOLLO_CREDENTIAL_TYPE_PARAM,
     apiKey: {
       type: 'string',
       required: true,
@@ -121,7 +124,7 @@ export const apolloPeopleEnrichTool: ToolConfig<
     method: 'POST',
     headers: (params: ApolloPeopleEnrichParams) => ({
       'Cache-Control': 'no-cache',
-      'X-Api-Key': params.apiKey,
+      ...getApolloAuthHeaders(params),
     }),
   },
 

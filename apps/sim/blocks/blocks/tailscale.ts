@@ -1,7 +1,7 @@
 import { TailscaleIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
 
 const SWITCH_DEFAULTS = {
   authorize_device: { authorized: true },
@@ -264,7 +264,7 @@ export const TailscaleBlock: BlockConfig = {
       required: true,
       title: 'Authorized',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.authorize_device.authorized),
+      value: () => SWITCH_DEFAULTS.authorize_device.authorized,
       condition: { field: 'operation', value: 'authorize_device' },
     },
     {
@@ -272,7 +272,7 @@ export const TailscaleBlock: BlockConfig = {
       required: true,
       title: 'Key Expiry Disabled',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.update_device_key.keyExpiryDisabled),
+      value: () => SWITCH_DEFAULTS.update_device_key.keyExpiryDisabled,
       condition: { field: 'operation', value: 'update_device_key' },
     },
     {
@@ -322,7 +322,7 @@ export const TailscaleBlock: BlockConfig = {
       required: true,
       title: 'MagicDNS',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.set_dns_preferences.magicDNS),
+      value: () => SWITCH_DEFAULTS.set_dns_preferences.magicDNS,
       condition: { field: 'operation', value: 'set_dns_preferences' },
     },
     {
@@ -351,7 +351,7 @@ export const TailscaleBlock: BlockConfig = {
       id: 'reusable',
       title: 'Reusable',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.create_auth_key.reusable),
+      value: () => SWITCH_DEFAULTS.create_auth_key.reusable,
       condition: { field: 'operation', value: 'create_auth_key' },
       mode: 'advanced',
     },
@@ -359,7 +359,7 @@ export const TailscaleBlock: BlockConfig = {
       id: 'ephemeral',
       title: 'Ephemeral',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.create_auth_key.ephemeral),
+      value: () => SWITCH_DEFAULTS.create_auth_key.ephemeral,
       condition: { field: 'operation', value: 'create_auth_key' },
       mode: 'advanced',
     },
@@ -367,7 +367,7 @@ export const TailscaleBlock: BlockConfig = {
       id: 'preauthorized',
       title: 'Preauthorized',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.create_auth_key.preauthorized),
+      value: () => SWITCH_DEFAULTS.create_auth_key.preauthorized,
       condition: { field: 'operation', value: 'create_auth_key' },
       mode: 'advanced',
     },
@@ -436,7 +436,7 @@ export const TailscaleBlock: BlockConfig = {
       id: 'details',
       title: 'Policy Diagnostics',
       type: 'switch',
-      value: () => String(SWITCH_DEFAULTS.get_acl.details),
+      value: () => SWITCH_DEFAULTS.get_acl.details,
       condition: { field: 'operation', value: 'get_acl' },
       mode: 'advanced',
     },
@@ -531,7 +531,7 @@ export const TailscaleBlock: BlockConfig = {
         value: 'list_auth_keys',
       },
       mode: 'advanced',
-      value: () => String(SWITCH_DEFAULTS.list_auth_keys.all),
+      value: () => SWITCH_DEFAULTS.list_auth_keys.all,
     },
     {
       id: 'userType',
@@ -750,18 +750,22 @@ export const TailscaleBlock: BlockConfig = {
     ],
     config: {
       tool: (params) => `tailscale_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
+        const operation = mapperOperation(params, context)
         const mapped: Record<string, unknown> = {
           ...params,
-          dns: params.dnsServers,
-          description: params.authKeyDescription,
+          dns: params.dnsServers ?? toolCallArg(context, params.dns),
+          description: params.authKeyDescription ?? toolCallArg(context, params.description),
           expirySeconds: undefined,
           name: params.name ?? '',
-          role: params.operation === 'list_users' ? params.roleFilter || undefined : params.role,
+          role:
+            operation === 'list_users'
+              ? params.roleFilter || toolCallArg(context, params.role) || undefined
+              : params.role,
         }
         const defaults =
           Object.entries(SWITCH_DEFAULTS).find(
-            ([operation]) => operation === params.operation
+            ([switchOperation]) => switchOperation === operation
           )?.[1] ?? {}
         for (const [field, defaultValue] of Object.entries(defaults)) {
           const value = params[field]
@@ -776,7 +780,7 @@ export const TailscaleBlock: BlockConfig = {
           }
         }
         if (
-          params.operation === 'create_auth_key' &&
+          operation === 'create_auth_key' &&
           params.expirySeconds != null &&
           !(typeof params.expirySeconds === 'string' && params.expirySeconds.trim() === '')
         ) {

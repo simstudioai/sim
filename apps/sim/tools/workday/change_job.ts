@@ -7,6 +7,7 @@ export const changeJobTool: InternalToolConfig<WorkdayChangeJobParams, WorkdayCh
   description:
     'Perform a job change for a worker including transfers, promotions, demotions, and lateral moves.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     tenantUrl: {
@@ -37,7 +38,7 @@ export const changeJobTool: InternalToolConfig<WorkdayChangeJobParams, WorkdayCh
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Worker ID for the job change',
+      description: 'Employee ID of the worker for the job change',
     },
     effectiveDate: {
       type: 'string',

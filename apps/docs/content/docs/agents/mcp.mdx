@@ -26,6 +26,16 @@ The registration uses `streamable-http` and defaults to a 30,000 ms connection t
 
 **Edit JSON** accepts a remote configuration with a named `mcpServers` entry containing `url` and optional `headers`, or a configuration containing `url` directly. If several entries are present, it reads the first. It does not import a desktop client's executable command configuration.
 
+### OAuth client registration
+
+Before anyone can sign in to an OAuth-protected server, Sim needs a client ID at that server. Sim uses the first option that applies:
+
+1. The **Client ID** and **Client Secret** entered in **Advanced settings**.
+2. Sim's client ID metadata document, when the server supports these documents. It is a public page describing Sim, served at `<your Sim URL>/api/mcp/oauth/client-metadata`. Its URL is the client ID, so the server needs no registration step. Sim skips it for Canva, which accepts these documents only from clients it has approved.
+3. Automatic registration, when the server offers it.
+
+If none applies, **Authorize** reports that the server cannot register Sim automatically; enter a client ID in **Advanced settings**. Sim Cloud uses its metadata document by default. A self-hosted deployment uses it once an operator sets `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true`.
+
 ### Secrets in URLs and headers
 
 URLs and headers support `{{VAR_NAME}}` substitution from available saved secrets. Type `{{` in either field to open the secret picker:
@@ -137,6 +147,8 @@ These permissions govern external server registrations. [Workflow MCP deployment
 Set `ALLOWED_MCP_DOMAINS` to a comma-separated list of exact approved hostnames to restrict server domains. When unset, there is no domain allowlist restriction.
 
 Domain approval and network reachability are separate checks. Private-address servers also need `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary).
+
+Set `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true` to use [Sim's client ID metadata document](#oauth-client-registration). OAuth servers fetch that document from your Sim URL, so turn it on only when that URL is reachable from the internet over HTTPS. While it is off, Sim registers through automatic registration or the client ID you enter.
 
 The domain allowlist applies to the configured server URL. For OAuth, an endpoint on that server's origin retains its reachability. An endpoint named by metadata on a different origin is treated as fetched content and must be publicly routable under the egress policy.
 

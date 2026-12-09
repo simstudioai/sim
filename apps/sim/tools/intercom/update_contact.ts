@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { buildIntercomUrl, handleIntercomError } from '@/tools/intercom/types'
 import { INTERCOM_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('IntercomUpdateContact')
 
@@ -123,7 +124,8 @@ const intercomUpdateContactBase = {
   },
 
   request: {
-    url: (params) => buildIntercomUrl(`/contacts/${params.contactId}`),
+    url: (params) =>
+      buildIntercomUrl(`/contacts/${safeUrlPathSegment(params.contactId, 'contactId')}`),
     method: 'PUT',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -168,6 +170,7 @@ export const intercomUpdateContactTool: ToolConfig<
   name: 'Update Contact in Intercom',
   description: 'Update an existing contact in Intercom',
   version: '1.0.0',
+  effect: 'write',
   oauth: INTERCOM_CREDENTIAL_OAUTH,
 
   ...intercomUpdateContactBase,
@@ -259,6 +262,7 @@ export const intercomUpdateContactV2Tool: ToolConfig<
   name: 'Update Contact in Intercom',
   description: 'Update an existing contact in Intercom. Returns API-aligned fields only.',
   version: '2.0.0',
+  effect: 'write',
   oauth: INTERCOM_CREDENTIAL_OAUTH,
 
   transformResponse: async (response: Response) => {

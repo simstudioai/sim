@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import { APIError } from 'better-auth/api'
 import { and, eq, isNotNull } from 'drizzle-orm'
-import { getAwsMarketplaceProductCode } from '@/lib/billing/aws-marketplace/config'
+import { getAwsMarketplaceProducts } from '@/lib/billing/aws-marketplace/config'
 import { holdsMarketplaceLicense } from '@/lib/billing/aws-marketplace/repository'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import {
   getOrganizationCoverageForMember,
@@ -14,7 +16,9 @@ import {
   assertNoUnresolvedEnterpriseIssuance,
   EnterpriseIssuanceInProgressError,
 } from '@/lib/billing/enterprise-outbox'
-import { isOrgPlan } from '@/lib/billing/plan-helpers'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
+import type { BillingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 
 const logger = createLogger('BillingAuthorization')
@@ -64,14 +68,80 @@ async function assertNoBoundIncompleteSubscription(referenceId: string): Promise
  * license lookup fails.
  */
 async function assertNotBilledThroughMarketplace(referenceId: string): Promise<void> {
-  if (!getAwsMarketplaceProductCode()) return
-  if (!(await holdsMarketplaceLicense(referenceId))) return
+  const products = getAwsMarketplaceProducts()
+  if (products.size === 0) return
+  if (!(await holdsMarketplaceLicense(products, referenceId))) return
 
   logger.warn('Blocking checkout - reference is billed through AWS Marketplace', { referenceId })
   throw new APIError('CONFLICT', {
     message: 'This subscription is billed through AWS Marketplace. Contact support to change it.',
   })
 }
+
+/** A checkout's plan name as the Stripe plugin matches it: trimmed and case-insensitive. */
+function normalizeCheckoutPlan(plan: unknown): string | undefined {
+  return typeof plan === 'string' ? plan.trim().toLowerCase() : undefined
+}
+
+/** The most seats one self-serve checkout may request. */
+const MAX_CHECKOUT_SEATS = 1000
+
+/**
+ * Refuse what a self-serve checkout may not carry. Enterprise is issued by the Sim team with its
+ * own Stripe price and terms, so it is never a checkout plan. Subscription metadata is Sim's own:
+ * the Stripe plugin copies a request's `metadata` onto the Stripe subscription, where billing
+ * reads plan terms, and Sim's client never sends any. Seats must be a whole number in range.
+ */
+export function assertSelfServeCheckoutRequest(body: {
+  plan?: unknown
+  metadata?: unknown
+  seats?: unknown
+}): void {
+  if (isEnterprise(normalizeCheckoutPlan(body.plan))) {
+    logger.warn('Blocking checkout - Enterprise is not a self-serve plan')
+    throw new APIError('BAD_REQUEST', {
+      message: 'Enterprise plans are set up by our team. Contact sales to get started.',
+    })
+  }
+  if (body.metadata !== undefined) {
+    logger.warn('Blocking checkout - request carries subscription metadata')
+    throw new APIError('BAD_REQUEST', { message: 'Checkout does not accept metadata.' })
+  }
+  if (
+    body.seats !== undefined &&
+    !(
+      typeof body.seats === 'number' &&
+      Number.isInteger(body.seats) &&
+      body.seats >= 1 &&
+      body.seats <= MAX_CHECKOUT_SEATS
+    )
+  ) {
+    throw new APIError('BAD_REQUEST', {
+      message: `Seats must be a whole number from 1 to ${MAX_CHECKOUT_SEATS}.`,
+    })
+  }
+}
+
+/**
+ * Refuse any plan change while the account's own Pro plan is in its free trial. A trial's allowance
+ * is a fixed cap counted per billing period, and a price change restarts Stripe's period, so a
+ * change during the trial would start the cap over. A Team upgrade would also keep the trial,
+ * running the team free without the trial's cap.
+ */
+async function assertNoPersonalTrial(userId: string): Promise<void> {
+  const trialing = await db
+    .select({ plan: subscription.plan })
+    .from(subscription)
+    .where(and(eq(subscription.referenceId, userId), eq(subscription.status, 'trialing')))
+  if (!trialing.some((row) => isPro(row.plan))) return
+
+  logger.warn('Blocking plan change - personal plan is in its free trial', { userId })
+  throw new APIError('CONFLICT', { message: TRIAL_PLAN_CHANGE_MESSAGE })
+}
+
+/** Why a plan change is refused during a free trial, and how to get past it. */
+export const TRIAL_PLAN_CHANGE_MESSAGE =
+  'Your plan can change once your Pro free trial ends. End the trial from Settings > Billing (restore it first if you canceled it), or wait for it to end, then change your plan.'
 
 /**
  * Classify a `/subscription/upgrade` request as a personal checkout using
@@ -100,8 +170,9 @@ export function isPersonalCheckoutRequest(
  * Guard for personal (user-referenced) checkouts on `/subscription/upgrade`.
  *
  * Blocks an account AWS Marketplace bills, a bound, incomplete Stripe
- * subscription, and a member already covered by an entitled organization
- * subscription. Throws {@link APIError} with a user-facing message; the
+ * subscription, a member already covered by an entitled organization
+ * subscription, and any plan change during a Pro free trial
+ * ({@link assertNoPersonalTrial}). Throws {@link APIError} with a user-facing message; the
  * checkout UI surfaces it as-is.
  *
  * Called from the Better Auth `hooks.before` middleware, NOT from
@@ -115,6 +186,7 @@ export function isPersonalCheckoutRequest(
 export async function assertPersonalCheckoutAllowed(userId: string): Promise<void> {
   await assertNotBilledThroughMarketplace(userId)
   await assertNoBoundIncompleteSubscription(userId)
+  await assertNoPersonalTrial(userId)
 
   const coverage = await getOrganizationCoverageForMember(userId)
 
@@ -136,6 +208,32 @@ export async function assertPersonalCheckoutAllowed(userId: string): Promise<voi
     )
     throw new APIError('SERVICE_UNAVAILABLE', {
       message: 'We could not verify your billing status. Please try again in a moment.',
+    })
+  }
+}
+
+/** The policy change each Better Auth subscription action makes. */
+const SELF_SERVE_CHANGES: Partial<Record<string, keyof BillingPolicy['changes']>> = {
+  'cancel-subscription': 'cancelAtPeriodEnd',
+  'restore-subscription': 'restore',
+  'upgrade-subscription': 'checkout',
+}
+
+/**
+ * The changes the organization's billing policy allows, read under the organization mutation lock
+ * so a sponsorship whose issue is in flight is seen.
+ */
+async function readOrganizationChanges(organizationId: string): Promise<BillingPolicy['changes']> {
+  try {
+    return await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      return (await getOrganizationBillingPolicy(tx, organizationId)).policy.changes
+    })
+  } catch (error) {
+    // The organization lock timed out behind another change: a retry, not a server error.
+    if (getPostgresErrorCode(error) !== '55P03') throw error
+    throw new APIError('SERVICE_UNAVAILABLE', {
+      message: "The organization's billing is being changed. Please try again in a moment.",
     })
   }
 }
@@ -169,11 +267,16 @@ export async function authorizeSubscriptionReference(
     return true
   }
 
+  // Membership first, so the organization's billing state is never revealed to an outsider.
+  if (!(await isOrganizationOwnerOrAdmin(userId, referenceId))) {
+    return false
+  }
+
   if (action === 'upgrade-subscription') {
     await assertNotBilledThroughMarketplace(referenceId)
   }
 
-  if (action === 'upgrade-subscription' && !isOrgPlan(plan)) {
+  if (action === 'upgrade-subscription' && !isOrgPlan(normalizeCheckoutPlan(plan))) {
     logger.warn('Blocking checkout - organizations can only subscribe to Team or Enterprise', {
       userId,
       referenceId,
@@ -186,6 +289,23 @@ export async function authorizeSubscriptionReference(
 
   if (action === 'upgrade-subscription') {
     await assertNoBoundIncompleteSubscription(referenceId)
+  }
+
+  // A sponsorship ends on the date an admin set: canceling it would rewrite that end date as a
+  // period-end cancel, restoring it would clear it, and a checkout during its issue would start a
+  // second subscription. Better Auth writes its checkout row outside this lock, so this is
+  // admission, not the fence: the issue itself refuses an org that already holds a live
+  // subscription row, and Better Auth never binds a Checkout to the sponsored row it holds.
+  const change = SELF_SERVE_CHANGES[action ?? '']
+  if (change && !(await readOrganizationChanges(referenceId))[change]) {
+    logger.warn('Blocking self-service change to a sponsored subscription', {
+      userId,
+      referenceId,
+      action,
+    })
+    throw new APIError('FORBIDDEN', {
+      message: 'This organization is on a sponsored plan. Contact support to change or extend it.',
+    })
   }
 
   if (action === 'upgrade-subscription' && (await hasPaidSubscription(referenceId))) {
@@ -218,5 +338,5 @@ export async function authorizeSubscriptionReference(
     }
   }
 
-  return isOrganizationOwnerOrAdmin(userId, referenceId)
+  return true
 }

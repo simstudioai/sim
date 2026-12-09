@@ -19,6 +19,11 @@ import {
   executionLimitsMockFns,
 } from '@sim/testing/mocks/execution-limits.mock'
 import { hybridAuthMockFns } from '@sim/testing/mocks/hybrid-auth.mock'
+import {
+  MockPublicApiNotAllowedError,
+  permissionCheckMock,
+  permissionCheckMockFns,
+} from '@sim/testing/mocks/permission-check.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +47,8 @@ const {
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
+
+vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
 
 const {
   mockAssertBillingAttributionSnapshot,
@@ -134,6 +141,7 @@ vi.mock('@/lib/workflows/executor/execute-service', () => ({
 }))
 
 import { PERSONAL_KEY_DENIED } from '@/lib/api-key/policy-messages'
+import { readResponseError } from '@/lib/core/utils/response-error'
 import { DELETE, GET, POST } from '@/app/api/mcp/serve/[serverId]/route'
 
 executionLimitsMockFns.mockGetMaxExecutionTimeout.mockReturnValue(60_000)
@@ -647,6 +655,31 @@ describe('MCP Serve Route', () => {
     expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
   })
 
+  it('refuses a public server tool call when public execution is governed off', async () => {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        id: 'server-1',
+        name: 'Public Server',
+        workspaceId: 'ws-1',
+        isPublic: true,
+        createdBy: 'owner-1',
+        workspaceBilledAccountUserId: 'payer-1',
+      },
+    ])
+    permissionCheckMockFns.mockValidatePublicApiAllowed.mockRejectedValueOnce(
+      new MockPublicApiNotAllowedError()
+    )
+
+    const response = await POST(toolCallRequest({}), createRouteContext({ serverId: 'server-1' }))
+
+    expect(response.status).toBe(403)
+    expect(permissionCheckMockFns.mockValidatePublicApiAllowed).toHaveBeenCalledWith(
+      'payer-1',
+      'ws-1'
+    )
+    expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
+  })
+
   it('replaces caller-supplied attribution for public workflow tools', async () => {
     dbChainMockFns.limit
       .mockResolvedValueOnce([
@@ -788,6 +821,84 @@ describe('MCP Serve Route', () => {
     expect(body.error.message).toContain('MCP request body exceeds maximum size')
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['an unparseable body', '{ this is not json', ErrorCode.ParseError, 'invalid_json'],
+    [
+      'a JSON-RPC 1.0 envelope',
+      JSON.stringify({ jsonrpc: '1.0', id: 1, method: 'ping' }),
+      ErrorCode.InvalidRequest,
+      'invalid_version',
+    ],
+    [
+      'a JSON-RPC batch',
+      JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping' }]),
+      ErrorCode.InvalidRequest,
+      'batch',
+    ],
+    [
+      'a message without a method',
+      JSON.stringify({ jsonrpc: '2.0', id: 1 }),
+      ErrorCode.InvalidRequest,
+      'missing_method',
+    ],
+    [
+      'a request with a null id',
+      JSON.stringify({ jsonrpc: '2.0', id: null, method: 'ping' }),
+      ErrorCode.InvalidRequest,
+      'invalid_id',
+    ],
+  ])('names why it refuses %s on the route log line', async (_label, body, code, reason) => {
+    dbChainMockFns.limit.mockResolvedValueOnce([
+      {
+        id: 'server-1',
+        name: 'Public Server',
+        workspaceId: 'ws-1',
+        isPublic: true,
+        createdBy: 'owner-1',
+      },
+    ])
+
+    const req = new NextRequest('http://localhost:3000/api/mcp/serve/server-1', {
+      method: 'POST',
+      body,
+    })
+
+    const response = await POST(req, createRouteContext({ serverId: 'server-1' }))
+
+    expect(response.status).toBe(400)
+    expect((await response.clone().json()).error.code).toBe(code)
+    expect(readResponseError(response)).toEqual({ errorCode: String(code), errorReason: reason })
+  })
+
+  it.each([
+    ['result', { jsonrpc: '2.0', id: 'srv-1', result: {} }],
+    ['error', { jsonrpc: '2.0', id: 'srv-1', error: { code: -32601, message: 'Unsupported' } }],
+  ])(
+    'accepts a client-posted JSON-RPC %s response with 202 and no body',
+    async (_kind, message) => {
+      dbChainMockFns.limit.mockResolvedValueOnce([
+        {
+          id: 'server-1',
+          name: 'Public Server',
+          workspaceId: 'ws-1',
+          isPublic: true,
+          createdBy: 'owner-1',
+        },
+      ])
+
+      const req = new NextRequest('http://localhost:3000/api/mcp/serve/server-1', {
+        method: 'POST',
+        body: JSON.stringify(message),
+      })
+
+      const response = await POST(req, createRouteContext({ serverId: 'server-1' }))
+
+      expect(response.status).toBe(202)
+      expect(await response.text()).toBe('')
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
 
   it('rejects streamed MCP request bodies that exceed the cap without content-length', async () => {
     const cancelSpy = vi.fn()

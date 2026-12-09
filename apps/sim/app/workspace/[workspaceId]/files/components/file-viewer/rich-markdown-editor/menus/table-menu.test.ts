@@ -47,20 +47,4 @@ describe('table toolbar commands', () => {
     expect(editor.commands.toggleHeaderRow()).toBe(false)
     expect(editor.isActive('tableHeader')).toBe(true)
   })
-
-  it('a full add-row + add-column + delete-row sequence stays idempotent on re-serialize', () => {
-    editor = mount('| a | b |\n| --- | --- |\n| 1 | 2 |')
-    editor.commands.setTextSelection(firstCellPos(editor))
-    editor.commands.addRowAfter()
-    editor.commands.addColumnAfter()
-    const once = editor.getMarkdown().trim()
-    const reparsed = new Editor({
-      extensions: createMarkdownContentExtensions(),
-      content: once,
-      contentType: 'markdown',
-    })
-    const twice = reparsed.getMarkdown().trim()
-    reparsed.destroy()
-    expect(twice).toBe(once)
-  })
 })

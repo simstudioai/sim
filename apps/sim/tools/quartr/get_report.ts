@@ -8,6 +8,7 @@ import {
 import { buildQuartrUrl, mapQuartrDocument, parseQuartrResponse } from '@/tools/quartr/utils'
 import { QUARTR_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const quartrGetReportTool: ToolConfig<QuartrGetReportParams, QuartrGetDocumentFileResponse> =
   {
@@ -16,6 +17,7 @@ export const quartrGetReportTool: ToolConfig<QuartrGetReportParams, QuartrGetDoc
     description:
       'Retrieve a filing or report (10-K, 10-Q, earnings release, etc.) from Quartr by its document ID and download the PDF file.',
     version: '1.0.0',
+    effect: 'read',
     oauth: QUARTR_CREDENTIAL_OAUTH,
 
     params: {
@@ -35,7 +37,7 @@ export const quartrGetReportTool: ToolConfig<QuartrGetReportParams, QuartrGetDoc
 
     request: {
       url: (params) =>
-        buildQuartrUrl(`/documents/reports/${encodeURIComponent(String(params.reportId).trim())}`, {
+        buildQuartrUrl(`/documents/reports/${safeUrlPathSegment(params.reportId, 'reportId')}`, {
           expand: 'event',
         }),
       method: 'GET',

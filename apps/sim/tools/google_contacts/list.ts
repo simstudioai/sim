@@ -15,6 +15,7 @@ export const listTool: ToolConfig<GoogleContactsListParams, GoogleContactsListRe
   name: 'Google Contacts List',
   description: 'List contacts from Google Contacts',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -95,7 +96,8 @@ export const listTool: ToolConfig<GoogleContactsListParams, GoogleContactsListRe
     content: { type: 'string', description: 'Summary of found contacts count' },
     metadata: {
       type: 'json',
-      description: 'List of contacts with pagination tokens',
+      description:
+        'totalItems, nextPageToken, and contacts: [{resourceName, etag, displayName, givenName, familyName, middleName, emails, phones, organizations, addresses, biographies, urls, photos, birthdays, events, nicknames, relations, userDefined, contactGroupResourceNames}]',
     },
   },
 }

@@ -17,7 +17,7 @@ Configure file storage before uploading durable files or adding app replicas. Si
 | **[Google Cloud Storage](https://cloud.google.com/storage)** | Production on GCP |
 
 <Callout type="warn">
-  Local disk writes to `/app/apps/sim/uploads` inside the container. Neither `docker-compose.prod.yml` nor the Helm chart mounts a volume there, so every uploaded file is lost the moment the container is recreated — and files are **not** shared across replicas. Mount your own volume at that path if you must stay on local disk; for any multi-replica or production deployment, use S3, Azure Blob, or Google Cloud Storage.
+  Local disk writes to `/app/apps/sim/uploads` inside the container. `docker-compose.prod.yml` mounts the `sim_uploads` volume there, so files survive container recreation, but they stay on that one host and are **not** shared across replicas. The Helm chart mounts no volume there, so recreating a pod loses them. For any multi-replica or production deployment, use S3, Azure Blob, or Google Cloud Storage.
 </Callout>
 
 ## How the backend is selected

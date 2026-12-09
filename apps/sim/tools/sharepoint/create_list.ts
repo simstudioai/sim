@@ -5,7 +5,7 @@ import type {
   SharepointList,
   SharepointToolParams,
 } from '@/tools/sharepoint/types'
-import { optionalTrim } from '@/tools/sharepoint/utils'
+import { graphPathSegment, optionalTrim } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SharePointCreateList')
@@ -15,6 +15,7 @@ export const createListTool: ToolConfig<SharepointToolParams, SharepointCreateLi
   name: 'Create SharePoint List',
   description: 'Create a new list in a SharePoint site',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -71,7 +72,7 @@ export const createListTool: ToolConfig<SharepointToolParams, SharepointCreateLi
   request: {
     url: (params) => {
       const siteId = optionalTrim(params.siteId) || optionalTrim(params.siteSelector) || 'root'
-      return `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/lists`
+      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists`
     },
     method: 'POST',
     headers: (params) => ({

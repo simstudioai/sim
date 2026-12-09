@@ -7,12 +7,14 @@ import {
 } from '@/tools/trello/shared'
 import type { TrelloListListsParams, TrelloListListsResponse } from '@/tools/trello/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const trelloListListsTool: ToolConfig<TrelloListListsParams, TrelloListListsResponse> = {
   id: 'trello_list_lists',
   name: 'Trello Get Lists',
   description: 'List all lists on a Trello board',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -55,7 +57,9 @@ export const trelloListListsTool: ToolConfig<TrelloListListsParams, TrelloListLi
         throw new Error('Trello access token is missing')
       }
 
-      const url = new URL(`${TRELLO_API_BASE_URL}/boards/${params.boardId.trim()}/lists`)
+      const url = new URL(
+        `${TRELLO_API_BASE_URL}/boards/${safeUrlPathSegment(params.boardId, 'boardId')}/lists`
+      )
       url.searchParams.set('key', apiKey)
       url.searchParams.set('token', params.accessToken)
 

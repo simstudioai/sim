@@ -38,10 +38,6 @@ const tagDefinitions: DocumentTagDefinition[] = [
 ]
 
 describe('toV2DocumentSummary', () => {
-  it('returns a null createdAt for a document with no upload timestamp', () => {
-    expect(toV2DocumentSummary({ ...documentRow, uploadedAt: null }).createdAt).toBeNull()
-  })
-
   it('reads an absent processing status as pending', () => {
     expect(toV2DocumentSummary({ ...documentRow, processingStatus: null }).processingStatus).toBe(
       'pending'

@@ -13,6 +13,7 @@ export const terminateWorkerTool: InternalToolConfig<
   description:
     'Initiate a worker termination in Workday. Triggers the Terminate Employee business process.',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     tenantUrl: {
@@ -43,7 +44,7 @@ export const terminateWorkerTool: InternalToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Worker ID to terminate',
+      description: 'Employee ID of the worker to terminate',
     },
     terminationDate: {
       type: 'string',

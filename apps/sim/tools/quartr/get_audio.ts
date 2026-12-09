@@ -8,6 +8,7 @@ import {
 import { buildQuartrUrl, mapQuartrAudio, parseQuartrResponse } from '@/tools/quartr/utils'
 import { QUARTR_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const quartrGetAudioTool: ToolConfig<QuartrGetAudioParams, QuartrGetAudioResponse> = {
   id: 'quartr_get_audio',
@@ -15,6 +16,7 @@ export const quartrGetAudioTool: ToolConfig<QuartrGetAudioParams, QuartrGetAudio
   description:
     'Retrieve an archived event audio recording from Quartr by its audio ID. Returns download (MPEG) and streaming (M3U8) URLs.',
   version: '1.0.0',
+  effect: 'read',
   oauth: QUARTR_CREDENTIAL_OAUTH,
 
   params: {
@@ -34,7 +36,7 @@ export const quartrGetAudioTool: ToolConfig<QuartrGetAudioParams, QuartrGetAudio
 
   request: {
     url: (params) =>
-      buildQuartrUrl(`/audio/${encodeURIComponent(String(params.audioId).trim())}`, {
+      buildQuartrUrl(`/audio/${safeUrlPathSegment(params.audioId, 'audioId')}`, {
         expand: 'event',
       }),
     method: 'GET',

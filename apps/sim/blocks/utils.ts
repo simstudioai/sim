@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -8,7 +9,14 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
-import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
+import type {
+  BlockConfig,
+  BlockToolParamsContext,
+  OutputFieldDefinition,
+  SubBlockConfig,
+} from '@/blocks/types'
+import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -20,9 +28,12 @@ import {
   isCustomModelId,
   isEvaluationModel,
   orderModelIdsByReleaseDate,
+  resolveTuningModelId,
   SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
+import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
@@ -30,6 +41,7 @@ import {
   SAVED_CREDENTIAL_OAUTH,
   type SavedCredentialService,
 } from '@/tools/shared/saved-credentials'
+import { IGNORED_COLUMNS_OUTPUT } from '@/tools/table/types'
 
 export const AZURE_MODELS = [
   ...getProviderModels('azure-openai'),
@@ -62,6 +74,7 @@ interface SavedCredentialPicker {
   type: 'oauth-input'
   serviceId: SavedCredentialService
   title: string
+  credentialKind?: 'service-account' | 'any'
 }
 
 interface SavedCredentialOptions {
@@ -160,7 +173,7 @@ export function withSavedCredential(
     0,
     {
       ...picker,
-      credentialKind: 'service-account',
+      credentialKind: picker.credentialKind ?? 'service-account',
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       // 'AWS Credential' → 'Select AWS credential': sentence case, brand casing kept.
@@ -230,18 +243,86 @@ function dependOnCredential(
 }
 
 /**
- * Returns model options for combobox subblocks, combining all provider sources.
+ * Model options for a combobox whose block sends the chosen model straight to its provider:
+ * every provider source, without the sim-auto pseudo-model, which only a block that runs
+ * the model router can resolve.
  */
 export function getModelOptions() {
-  return buildModelOptions(false)
+  return buildModelOptions({ includeEvaluation: false, includeAuto: false })
 }
 
-/** Agent supports both conversational and native evaluation models. */
+/**
+ * {@link getModelOptions} plus Auto (hosted only), for a block whose handler resolves
+ * sim-auto through the model router before any provider lookup (router, evaluator).
+ */
+export function getModelOptionsWithAuto() {
+  return buildModelOptions({ includeEvaluation: false, includeAuto: true })
+}
+
+/** Agent supports Auto and both conversational and native evaluation models. */
 export function getAgentModelOptions() {
-  return buildModelOptions(true)
+  return buildModelOptions({ includeEvaluation: true, includeAuto: true })
 }
 
-function buildModelOptions(includeEvaluation: boolean) {
+/**
+ * The model-option sources whose values editing validation checks against Sim's model
+ * catalog, and whether each offers Auto (so accepts sim-auto on hosted Sim).
+ *
+ * {@link getAgentModelOptions} is deliberately absent: the agent's model field also takes
+ * free-typed ids (Bedrock inference profiles, fine-tunes) and retired ids, so validation
+ * passes its values through unchanged.
+ */
+export const MODEL_OPTION_SOURCES: ReadonlyMap<unknown, { auto: boolean }> = new Map([
+  [getModelOptions, { auto: false }],
+  [getModelOptionsWithAuto, { auto: true }],
+])
+
+/**
+ * A model picker option. `label` stays the exact model id, which is what the block catalog
+ * publishes; an open model that several providers serve adds a readable `displayLabel`, a
+ * `detail` naming the host, and `searchTerms` for the lab and host, which only pickers read.
+ * The option order is the published order too, so pickers cluster an open model's hosts
+ * themselves (`clusterOpenModelHosts`).
+ */
+interface ModelOption {
+  label: string
+  id: string
+  icon?: ComponentType<{ className?: string }>
+  displayLabel?: string
+  detail?: string
+  searchTerms?: readonly string[]
+}
+
+/** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
+export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (subBlock.options === getAgentModelOptions || subBlock.options === getModelOptionsWithAuto)
+  )
+}
+
+/**
+ * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
+ * where the field offers it, then the field's declared default. A caller takes the first one
+ * the workspace's permission group allows, so a group that denies Auto still gets a model.
+ * Self-hosted deployments have no Auto, so they keep the declared default.
+ */
+export function getModelFieldDefaults(
+  subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
+): string[] {
+  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  return getDeploymentShape().hosted && offersAutoModel(subBlock)
+    ? [SIM_AUTO_MODEL_ID, ...declared]
+    : declared
+}
+
+function buildModelOptions({
+  includeEvaluation,
+  includeAuto,
+}: {
+  includeEvaluation: boolean
+  includeAuto: boolean
+}) {
   const providersState = useProvidersStore.getState()
   const baseModels = orderModelIdsByReleaseDate(providersState.providers.base.models)
   const ollamaModels = providersState.providers.ollama.models
@@ -252,6 +333,7 @@ function buildModelOptions(includeEvaluation: boolean) {
   const fireworksModels = providersState.providers.fireworks.models
   const togetherModels = providersState.providers.together.models
   const basetenModels = providersState.providers.baseten.models
+  const vercelAIGatewayModels = providersState.providers['vercel-ai-gateway'].models
   const allModels = Array.from(
     new Set([
       ...baseModels,
@@ -263,10 +345,11 @@ function buildModelOptions(includeEvaluation: boolean) {
       ...fireworksModels,
       ...togetherModels,
       ...basetenModels,
+      ...vercelAIGatewayModels,
     ])
   )
 
-  const options = allModels
+  const options: ModelOption[] = allModels
     .filter(
       (model) =>
         getModelSunsetStatus(model) !== 'deprecated' &&
@@ -274,14 +357,23 @@ function buildModelOptions(includeEvaluation: boolean) {
     )
     .map((model) => {
       const icon = getProviderIcon(model)
-      return { label: model, id: model, ...(icon && { icon }) }
+      const openModel = getOpenModelPresentation(model)
+      return {
+        label: model,
+        id: model,
+        ...(icon && { icon }),
+        ...(openModel && {
+          displayLabel: openModel.name,
+          detail: openModel.host,
+          searchTerms: openModel.searchTerms,
+        }),
+      }
     })
 
-  // Hosted-only automatic model. Deliberately LAST in the list (limited
-  // visibility for the initial release): available to anyone who scrolls or
-  // searches for it, but never the first thing the dropdown offers.
-  if (getDeploymentShape().hosted) {
-    options.push({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
+  // Hosted-only automatic model, and the default for new blocks there, so it
+  // leads the list.
+  if (includeAuto && getDeploymentShape().hosted) {
+    options.unshift({ label: 'Auto', id: SIM_AUTO_MODEL_ID, icon: SimAutoIcon })
   }
 
   return options
@@ -314,19 +406,28 @@ function getProviderFromStore(model: string): string | null {
 }
 
 /**
- * Whether an Ollama instance is available. `isOllamaConfigured` reads the
+ * Whether this browser knows of an Ollama instance. `isOllamaConfigured` reads the
  * server-only `OLLAMA_URL` env var, which is always undefined in the browser —
  * there the providers store (populated from the server's model list, which is
  * non-empty only when Ollama is configured) is the signal.
  */
-function isOllamaAvailable(): boolean {
+function hasOllamaInstance(): boolean {
   if (isOllamaConfigured) return true
   return useProvidersStore.getState().providers.ollama.models.length > 0
 }
 
+/** The `model` value a condition matches when no model is chosen. */
+const NO_MODEL_SELECTED = '__no_model_selected__'
+
+/**
+ * A `required` result meaning "required once a model is chosen", decided without reading the
+ * block's values, so the workflow SDK and public catalogs can project it as data.
+ */
+const REQUIRED_WHERE_SHOWN = { field: 'model', value: NO_MODEL_SELECTED, not: true } as const
+
 function buildModelVisibilityCondition(model: string, shouldShow: boolean) {
   if (!model) {
-    return { field: 'model', value: '__no_model_selected__' }
+    return { field: 'model', value: NO_MODEL_SELECTED }
   }
 
   return shouldShow ? { field: 'model', value: model } : { field: 'model', value: model, not: true }
@@ -379,7 +480,7 @@ export function shouldRequireApiKeyForModel(model: string): boolean {
     return false
   if (storeProvider) return true
 
-  if (isOllamaAvailable()) {
+  if (hasOllamaInstance()) {
     if (normalizedModel.includes('/')) return true
     if (normalizedModel in getBaseModelProviders()) return true
     return false
@@ -388,37 +489,35 @@ export function shouldRequireApiKeyForModel(model: string): boolean {
   return true
 }
 
-/** Model whose provider is recorded when a block's own `model` cannot be resolved. */
-const SERIALIZATION_FALLBACK_MODEL = 'gpt-4o'
-
-/** Last-resort provider for when even {@link SERIALIZATION_FALLBACK_MODEL} cannot be resolved. */
+/** Provider recorded when the model's own lookup throws (a blacklisted provider or model). */
 const SERIALIZATION_FALLBACK_PROVIDER: ProviderId = 'openai'
 
 /**
- * Provider id a model-driven block records for `model` during serialization.
+ * Best-effort provider id for a model a block has not executed yet, for serialization and
+ * the editor's tool-usage control. Editor decisions about the provider the user configured
+ * use {@link findConfiguredModelProvider} instead.
  *
  * Serialization runs before variable resolution, and every model block's handler
  * re-derives the provider from the *resolved* model without ever reading this
- * value — so it only has to be shape-correct, and it must never throw. Two cases
- * reach here that {@link getBaseModelProviders} cannot answer: `model` may still
- * hold a `<variable.x>` reference, and gateway providers (OpenRouter, vLLM,
- * LiteLLM, Ollama, …) are deliberately absent from that map even when the model
- * id is perfectly valid. A reference resolves to {@link SERIALIZATION_FALLBACK_MODEL}'s
- * provider; anything else is left to `getProviderFromModel`, which defaults an
- * unrecognised id to `ollama` rather than failing serialization with an error the
- * user cannot act on.
+ * value — so it only has to be shape-correct, and it must never throw. Three cases
+ * reach here that {@link getBaseModelProviders} cannot answer: `model` may be unset or
+ * still hold a `<variable.x>` reference, it may be sim-auto, which has no provider until
+ * the model router resolves it, and gateway providers (OpenRouter, vLLM, LiteLLM, Ollama, …)
+ * are deliberately absent from that map even when the model id is perfectly valid. The
+ * first two answer as {@link DEFAULT_BLOCK_MODEL}; anything else is left to
+ * `getProviderFromModel`, which defaults an unrecognised id to `ollama` rather than
+ * failing with an error the user cannot act on.
  *
  * The remaining throw is a blacklisted provider or model, which is env-driven and
- * can name the fallback itself — so recovery returns
+ * can name the default itself — so recovery returns
  * {@link SERIALIZATION_FALLBACK_PROVIDER} outright rather than resolving a second
  * time through the function that just threw.
  */
-export function getSerializedModelProviderId(
-  model: unknown,
-  fallbackModel: string = SERIALIZATION_FALLBACK_MODEL
-): ProviderId {
+export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
-    typeof model === 'string' && model && !containsReference(model) ? model : fallbackModel
+    typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
+      ? model
+      : DEFAULT_BLOCK_MODEL
 
   try {
     return getProviderFromModel(candidate)
@@ -428,17 +527,43 @@ export function getSerializedModelProviderId(
 }
 
 /**
+ * The provider a model value names as written, or `null` when it names none yet: sim-auto,
+ * which the model router resolves at execution and may route to any pool provider, or a
+ * blacklisted model. Unlike {@link resolveModelProviderId} it never substitutes the default
+ * model, so a reference keeps its explicit namespace (`openrouter/<variable.x>`). The editor
+ * uses it for decisions that follow the configured provider: clearing the API key when the
+ * provider changes, and how large an attachment the model is known to accept.
+ */
+export function findConfiguredModelProvider(model: string): ProviderId | null {
+  try {
+    return getProviderFromModel(model)
+  } catch {
+    return null
+  }
+}
+
+/**
  * Visibility condition for a model-tuning field that only some models accept, such as
  * reasoning effort or verbosity. Gates on the capability list, but keeps the field visible
  * when `model` itself holds a variable or block reference — the concrete model id is only
  * known at execution time then, so matching a reference against a static list would hide
- * the field for every workflow that binds its model dynamically.
+ * the field for every workflow that binds its model dynamically. With `gatewayModels`, a
+ * gateway model (Vercel AI Gateway) shows the field when its upstream catalogue model has it.
  */
-export function getModelCapabilityCondition(capableModels: string[]) {
+export function getModelCapabilityCondition(
+  capableModels: string[],
+  options: { gatewayModels?: boolean } = {}
+) {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
     if (containsReference(model)) {
       return buildModelVisibilityCondition(model, true)
+    }
+    if (options.gatewayModels) {
+      const tuningModel = resolveTuningModelId(model).toLowerCase()
+      if (tuningModel !== model.toLowerCase() && capableModels.includes(tuningModel)) {
+        return buildModelVisibilityCondition(model, true)
+      }
     }
     return { field: 'model', value: capableModels }
   }
@@ -453,6 +578,27 @@ export function getApiKeyCondition() {
     const model = typeof values?.model === 'string' ? values.model : ''
     const shouldShow = shouldRequireApiKeyForModel(model)
     return buildModelVisibilityCondition(model, shouldShow)
+  }
+}
+
+/**
+ * Whether the API Key field must be filled where it shows. It always must on self-hosted Sim,
+ * decided without reading `values` so the workflow SDK catalog still marks the key required.
+ * On hosted Sim a provider that runs on the workspace's BYOK key ({@link runsOnHostedWorkspaceKey})
+ * needs nothing typed here; the field stays visible, and a key typed into it is used when the
+ * workspace has no BYOK key. A run with no key anywhere fails with the provider's own error.
+ */
+export function getApiKeyRequiredCondition() {
+  return (values?: Record<string, unknown>) => {
+    if (!getDeploymentShape().hosted) return REQUIRED_WHERE_SHOWN
+    const model = typeof values?.model === 'string' ? values.model : ''
+    // A reference after the namespace still names its provider; a bare reference names none.
+    const literalProvider = model && !containsReference(model.split('/')[0])
+    const provider = literalProvider ? findConfiguredModelProvider(model) : null
+    if (provider && runsOnHostedWorkspaceKey(provider)) {
+      return { field: 'model', value: model, not: true }
+    }
+    return REQUIRED_WHERE_SHOWN
   }
 }
 
@@ -512,12 +658,144 @@ function getModelProviderCondition(...providerIds: ProviderId[]) {
 }
 
 /**
+ * Whether a block's Bedrock call signs with a saved AWS credential. The one rule
+ * behind both the fields a block shows and serializes and the credential its
+ * call uses: only an explicit `bedrockAuthMode: 'credential'` selects one, so a
+ * block saved before the mode existed (no `bedrockAuthMode`) keeps its access keys.
+ */
+function usesSavedBedrockCredential(values: { bedrockAuthMode?: unknown } | undefined): boolean {
+  return values?.bedrockAuthMode === 'credential'
+}
+
+/**
+ * Bedrock fields shown for one AWS authentication mode, decided by
+ * {@link usesSavedBedrockCredential}. Like {@link getModelProviderCondition}, the
+ * answer is folded into a single `model` clause.
+ */
+function getBedrockAuthModeCondition(mode: 'access_keys' | 'credential') {
+  return (values?: Record<string, unknown>) => {
+    const model = typeof values?.model === 'string' ? values.model : ''
+    return buildModelVisibilityCondition(
+      model,
+      findProviderFromModel(model.trim()) === 'bedrock' &&
+        usesSavedBedrockCredential(values) === (mode === 'credential')
+    )
+  }
+}
+
+/**
+ * The saved AWS credential ID a block's Bedrock call signs with, or undefined
+ * when the block uses access keys (see {@link usesSavedBedrockCredential}). A
+ * block set to a saved credential whose ID resolves blank (an empty reference)
+ * is refused, so its call never falls back to inline keys or the deployment's
+ * own AWS credentials.
+ */
+export function getSelectedBedrockCredential(values: {
+  bedrockAuthMode?: unknown
+  bedrockCredential?: unknown
+}): string | undefined {
+  if (!usesSavedBedrockCredential(values)) return undefined
+  const credentialId =
+    typeof values.bedrockCredential === 'string' ? values.bedrockCredential.trim() : ''
+  if (credentialId) return credentialId
+  throw new Error(
+    'Select an AWS credential for Bedrock, or switch AWS Authentication to access keys'
+  )
+}
+
+/**
+ * The Bedrock fields of {@link getProviderCredentialSubBlocks}. With
+ * `savedCredential`, an AWS Authentication choice swaps the access keys for a
+ * saved AWS credential; without it the block keeps its access keys alone.
+ */
+function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig[] {
+  const accessKeyCondition = savedCredential
+    ? getBedrockAuthModeCondition('access_keys')
+    : getModelProviderCondition('bedrock')
+  const savedCredentialSubBlocks: SubBlockConfig[] = [
+    {
+      id: 'bedrockAuthMode',
+      title: 'AWS Authentication',
+      type: 'dropdown',
+      options: [
+        { label: 'Access keys', id: 'access_keys' },
+        { label: 'Saved AWS credential', id: 'credential' },
+      ],
+      value: () => 'access_keys',
+      connectionDroppable: false,
+      condition: getModelProviderCondition('bedrock'),
+    },
+    {
+      id: 'bedrockCredential',
+      title: 'AWS Credential',
+      type: 'oauth-input',
+      serviceId: 'aws',
+      canonicalParamId: 'bedrockCredential',
+      credentialKind: 'service-account',
+      mode: 'basic',
+      placeholder: 'Select AWS credential',
+      required: true,
+      condition: getBedrockAuthModeCondition('credential'),
+    },
+    {
+      id: 'bedrockManualCredential',
+      title: 'AWS Credential',
+      type: 'short-input',
+      canonicalParamId: 'bedrockCredential',
+      mode: 'advanced',
+      placeholder: 'Enter credential ID',
+      required: true,
+      condition: getBedrockAuthModeCondition('credential'),
+    },
+  ]
+  return [
+    ...(savedCredential ? savedCredentialSubBlocks : []),
+    {
+      id: 'bedrockAccessKeyId',
+      title: 'AWS Access Key ID',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Access Key ID',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: accessKeyCondition,
+    },
+    {
+      id: 'bedrockSecretKey',
+      title: 'AWS Secret Access Key',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Secret Access Key',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: accessKeyCondition,
+    },
+    {
+      id: 'bedrockRegion',
+      title: 'AWS Region',
+      type: 'short-input',
+      placeholder: 'us-east-1',
+      connectionDroppable: false,
+      condition: getModelProviderCondition('bedrock'),
+    },
+  ]
+}
+
+/**
  * Returns the standard provider credential subblocks used by LLM-based blocks.
  * This includes: Vertex AI OAuth, API Key, Azure (OpenAI + Anthropic), Vertex AI config, and Bedrock config.
  *
+ * Pass `bedrockSavedCredential` only from a block that forwards
+ * {@link getSelectedBedrockCredential} to its Bedrock call and spreads
+ * {@link BEDROCK_SAVED_CREDENTIAL_INPUTS}; any other block keeps Bedrock access keys only.
+ *
  * Usage: Spread into your block's subBlocks array after block-specific fields
  */
-export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
+export function getProviderCredentialSubBlocks(
+  options: { bedrockSavedCredential?: boolean } = {}
+): SubBlockConfig[] {
   return [
     {
       id: 'vertexCredential',
@@ -549,7 +827,7 @@ export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
       placeholder: 'Enter your API key',
       password: true,
       connectionDroppable: false,
-      required: true,
+      required: getApiKeyRequiredCondition(),
       condition: getApiKeyCondition(),
     },
     {
@@ -590,36 +868,7 @@ export function getProviderCredentialSubBlocks(): SubBlockConfig[] {
       required: true,
       condition: getModelProviderCondition('vertex'),
     },
-    {
-      id: 'bedrockAccessKeyId',
-      title: 'AWS Access Key ID',
-      type: 'short-input',
-      password: true,
-      placeholder: 'Enter your AWS Access Key ID',
-      connectionDroppable: false,
-      required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
-      condition: getModelProviderCondition('bedrock'),
-    },
-    {
-      id: 'bedrockSecretKey',
-      title: 'AWS Secret Access Key',
-      type: 'short-input',
-      password: true,
-      placeholder: 'Enter your AWS Secret Access Key',
-      connectionDroppable: false,
-      required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
-      condition: getModelProviderCondition('bedrock'),
-    },
-    {
-      id: 'bedrockRegion',
-      title: 'AWS Region',
-      type: 'short-input',
-      placeholder: 'us-east-1',
-      connectionDroppable: false,
-      condition: getModelProviderCondition('bedrock'),
-    },
+    ...getBedrockCredentialSubBlocks(options.bedrockSavedCredential ?? false),
   ]
 }
 
@@ -641,6 +890,23 @@ export const PROVIDER_CREDENTIAL_INPUTS = {
   bedrockAccessKeyId: { type: 'string', description: 'AWS Access Key ID for Bedrock' },
   bedrockSecretKey: { type: 'string', description: 'AWS Secret Access Key for Bedrock' },
   bedrockRegion: { type: 'string', description: 'AWS region for Bedrock' },
+} as const
+
+/**
+ * Input definitions for a saved AWS credential on Bedrock. Spread only by a
+ * block that also passes `bedrockSavedCredential` to
+ * {@link getProviderCredentialSubBlocks} and forwards the credential to its call.
+ */
+export const BEDROCK_SAVED_CREDENTIAL_INPUTS = {
+  bedrockAuthMode: {
+    type: 'string',
+    description: "How Bedrock authenticates: 'access_keys' (default) or 'credential'",
+  },
+  bedrockCredential: {
+    type: 'string',
+    description:
+      "Saved AWS credential ID for Bedrock, used instead of access keys when bedrockAuthMode is 'credential'",
+  },
 } as const
 
 /**
@@ -757,6 +1023,55 @@ export const TABLE_OUTPUT_COLUMNS_SUBBLOCK: SubBlockConfig = {
   condition: { field: 'operation', value: 'query_rows' },
 }
 
+/**
+ * The `ignoredColumns` output of the Table blocks: present on every operation that writes row
+ * data, which drops a key naming no column instead of failing.
+ */
+export const TABLE_IGNORED_COLUMNS_OUTPUT = {
+  type: 'array',
+  description: IGNORED_COLUMNS_OUTPUT.description,
+  condition: {
+    field: 'operation',
+    value: ['insert_row', 'batch_insert_rows', 'upsert_row', 'update_row', 'update_rows_by_filter'],
+  },
+} satisfies OutputFieldDefinition
+
+/**
+ * One row as the Table blocks output it (`presentNamedTableRow` and `presentNamedTableQueryRow`
+ * in `lib/internal/table/presentation.ts`): its cells sit under `data`, keyed by column name.
+ */
+const TABLE_ROW_PROPERTIES = {
+  id: { type: 'string', description: 'Row ID' },
+  data: { type: 'json', description: 'The row’s cells, keyed by column name' },
+  position: { type: 'number', description: 'Row position in the table' },
+  orderKey: { type: 'string', description: 'Sort key (query and insert results only)' },
+  executions: {
+    type: 'json',
+    description: 'Workflow run state per column group (query and insert results only)',
+  },
+  createdAt: { type: 'string', description: 'ISO timestamp when the row was created' },
+  updatedAt: { type: 'string', description: 'ISO timestamp when the row was last updated' },
+} satisfies Record<string, OutputFieldDefinition>
+
+/** The `row` output of the Table blocks: a cell reads as `row.data.<column>`. */
+export const TABLE_ROW_OUTPUT = {
+  type: 'json',
+  description: 'The row: its cells are row.data.<column name>',
+  condition: {
+    field: 'operation',
+    value: ['get_row', 'insert_row', 'upsert_row', 'update_row'],
+  },
+  properties: TABLE_ROW_PROPERTIES,
+} satisfies OutputFieldDefinition
+
+/** The `rows` output of the Table blocks: a cell reads as `rows[i].data.<column>`. */
+export const TABLE_ROWS_OUTPUT = {
+  type: 'array',
+  description: 'The rows: a cell is rows[i].data.<column name>',
+  condition: { field: 'operation', value: ['query_rows', 'batch_insert_rows'] },
+  items: { type: 'json', properties: TABLE_ROW_PROPERTIES },
+} satisfies OutputFieldDefinition
+
 /** Block input entry for {@link TABLE_OUTPUT_COLUMNS_SUBBLOCK}. */
 export const TABLE_OUTPUT_COLUMNS_INPUT = {
   type: 'array',
@@ -808,6 +1123,79 @@ export function parseOptionalNumberInput(
   }
 
   return parsed
+}
+
+/**
+ * Whether a block's `tools.config.params` mapper is running for a tool call (agent, Pi, Human v2),
+ * whose model-supplied args arrive under the tool's own param names. The canvas calls the mapper
+ * with no context, where those raw keys can hold a value stored for another operation.
+ */
+export function isToolCall(context: BlockToolParamsContext | undefined): boolean {
+  return Boolean(context?.operation)
+}
+
+/** `value` on a tool call, `undefined` on the canvas (see {@link isToolCall}). */
+export function toolCallArg<T>(
+  context: BlockToolParamsContext | undefined,
+  value: T
+): T | undefined {
+  return isToolCall(context) ? value : undefined
+}
+
+/**
+ * A block-only field's value, or, when that field is blank (`undefined`, `null` or `''`), the
+ * model's arg under the tool's own param name on a tool call (see {@link toolCallArg}).
+ */
+export function blockFieldOrToolArg(
+  context: BlockToolParamsContext | undefined,
+  blockValue: unknown,
+  toolValue: unknown
+): unknown {
+  return blockValue === undefined || blockValue === null || blockValue === ''
+    ? toolCallArg(context, toolValue)
+    : blockValue
+}
+
+/**
+ * What the model is told when a block rejects a tool call's params. Deliberately static: a
+ * mapper's own message can quote the value it rejected (`Invalid Limit "…"`, a JSON parse
+ * snippet), and by then a model-written `{{SECRET}}` placeholder has been resolved to plaintext.
+ */
+const TOOL_CALL_PARAMS_REJECTED_MESSAGE =
+  'The tool was not run: its arguments could not be mapped to the tool inputs. Check the argument values (filters, sort, row data, limit) and try again.'
+
+/**
+ * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} so
+ * the call fails instead of running on the raw merged params. Use it where those raw params are
+ * unsafe: a pinned value under a block-only key (a filter builder) drops out of them, leaving the
+ * model's own argument for the same tool param in its place. The original error stays on `cause`
+ * for server logs; the canvas rethrows it unchanged.
+ */
+export function failToolCallOnError<T>(
+  context: BlockToolParamsContext | undefined,
+  map: () => T
+): T {
+  try {
+    return map()
+  } catch (error) {
+    if (!isToolCall(context) || error instanceof ToolCallParamsError) throw error
+    throw new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE, { cause: error })
+  }
+}
+
+/**
+ * The operation a block's `tools.config.params` mapper runs for. A tool call passes it only in
+ * `context`: a stored tool row keeps its operation outside its params, and a tool that declares its
+ * own `operation` param (Slack `edit_canvas`) gets the model's value there. The canvas passes no
+ * context, so the block's serialized `operation` input is used. Returns `''` when neither supplies
+ * one, so a default needs `||`, not `??`.
+ */
+export function mapperOperation(
+  params: { operation?: unknown },
+  context: BlockToolParamsContext | undefined
+): string {
+  if (context?.operation) return context.operation
+  return typeof params.operation === 'string' ? params.operation : ''
 }
 
 /**

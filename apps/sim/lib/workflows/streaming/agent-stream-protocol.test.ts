@@ -5,7 +5,6 @@ import {
   CHAT_OUTPUT_PROTOCOL_V1,
   clientAcceptsAgentStreamProtocol,
   clientAcceptsChatOutputProtocol,
-  hasAgentStreamPolicy,
   isChatChunkFrame,
   isChatChunkResetFrame,
   isChatOutputFrame,
@@ -148,18 +147,5 @@ describe('shouldEmitAgentStreamEvents', () => {
         requestHeaders: headers(),
       })
     ).toBe(false)
-  })
-})
-
-describe('hasAgentStreamPolicy', () => {
-  /**
-   * Surfaces where the caller sets the policy use this to reject an
-   * un-negotiated request instead of silently dropping the flags.
-   */
-  it('reports the policy independently of negotiation', () => {
-    expect(hasAgentStreamPolicy({ includeThinking: true, includeToolCalls: false })).toBe(true)
-    expect(hasAgentStreamPolicy({ includeThinking: false, includeToolCalls: true })).toBe(true)
-    expect(hasAgentStreamPolicy({ includeThinking: false, includeToolCalls: false })).toBe(false)
-    expect(hasAgentStreamPolicy({ includeThinking: undefined, includeToolCalls: null })).toBe(false)
   })
 })

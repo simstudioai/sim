@@ -3,12 +3,14 @@ import type {
   GoogleGroupsResponse,
 } from '@/tools/google_groups/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const removeMemberTool: ToolConfig<GoogleGroupsRemoveMemberParams, GoogleGroupsResponse> = {
   id: 'google_groups_remove_member',
   name: 'Google Groups Remove Member',
   description: 'Remove a member from a Google Group',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -40,8 +42,12 @@ export const removeMemberTool: ToolConfig<GoogleGroupsRemoveMemberParams, Google
 
   request: {
     url: (params) => {
-      const encodedGroupKey = encodeURIComponent(params.groupKey)
-      const encodedMemberKey = encodeURIComponent(params.memberKey)
+      const encodedGroupKey = safeUrlPathSegment(params.groupKey, 'groupKey', {
+        allowSeparators: true,
+      })
+      const encodedMemberKey = safeUrlPathSegment(params.memberKey, 'memberKey', {
+        allowSeparators: true,
+      })
       return `https://admin.googleapis.com/admin/directory/v1/groups/${encodedGroupKey}/members/${encodedMemberKey}`
     },
     method: 'DELETE',

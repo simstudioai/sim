@@ -7,6 +7,7 @@ import {
   parseThriveResponse,
 } from '@/tools/thrive/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const updateUserSkillsTool: ToolConfig<ThriveUpdateUserSkillsParams, ThriveMessageResponse> =
   {
@@ -14,6 +15,7 @@ export const updateUserSkillsTool: ToolConfig<ThriveUpdateUserSkillsParams, Thri
     name: 'Thrive Update User Skills',
     description: 'Update skills and levels for a learner in Thrive.',
     version: '1.0.0',
+    effect: 'write',
     oauth: THRIVE_CREDENTIAL_OAUTH,
 
     params: {
@@ -52,7 +54,7 @@ export const updateUserSkillsTool: ToolConfig<ThriveUpdateUserSkillsParams, Thri
 
     request: {
       url: (params) =>
-        `${getThriveBaseUrl(params.host, 'v1')}/users/${encodeURIComponent(params.userId)}/skills`,
+        `${getThriveBaseUrl(params.host, 'v1')}/users/${safeUrlPathSegment(params.userId, 'userId')}/skills`,
       method: 'PATCH',
       headers: (params) => getThriveHeaders(params.tenantId, params.apiKey),
       body: (params) => ({

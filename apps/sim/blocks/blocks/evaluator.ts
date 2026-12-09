@@ -1,13 +1,16 @@
 import { createLogger } from '@sim/logger'
 import { ChartBarIcon } from '@/components/icons'
 import { getModelFallbackSubBlock, MODEL_FALLBACK_INPUTS } from '@/blocks/model-fallbacks'
+import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
 import type { BlockConfig, ParamType } from '@/blocks/types'
 import {
-  getModelOptions,
+  BEDROCK_SAVED_CREDENTIAL_INPUTS,
+  getModelOptionsWithAuto,
   getProviderCredentialSubBlocks,
-  getSerializedModelProviderId,
   PROVIDER_CREDENTIAL_INPUTS,
+  resolveModelProviderId,
 } from '@/blocks/utils'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 
 const logger = createLogger('EvaluatorBlock')
 
@@ -167,10 +170,10 @@ export const EvaluatorBlock: BlockConfig = {
       type: 'combobox',
       placeholder: 'Type or select a model...',
       required: true,
-      defaultValue: 'claude-sonnet-5-5',
-      options: getModelOptions,
+      defaultValue: DEFAULT_BLOCK_MODEL,
+      options: getModelOptionsWithAuto,
     },
-    ...getProviderCredentialSubBlocks(),
+    ...getProviderCredentialSubBlocks({ bedrockSavedCredential: true }),
     getModelFallbackSubBlock(),
     {
       id: 'temperature',
@@ -226,16 +229,9 @@ export const EvaluatorBlock: BlockConfig = {
     },
   ],
   tools: {
-    access: [
-      'openai_chat',
-      'anthropic_chat',
-      'google_chat',
-      'xai_chat',
-      'deepseek_chat',
-      'deepseek_reasoner',
-    ],
+    access: [...MODEL_PROVIDER_ACCESS_IDS],
     config: {
-      tool: (params: Record<string, any>) => getSerializedModelProviderId(params.model),
+      tool: (params: Record<string, any>) => resolveModelProviderId(params.model),
     },
   },
   inputs: {
@@ -277,6 +273,7 @@ export const EvaluatorBlock: BlockConfig = {
     },
     model: { type: 'string' as ParamType, description: 'AI model to use' },
     ...PROVIDER_CREDENTIAL_INPUTS,
+    ...BEDROCK_SAVED_CREDENTIAL_INPUTS,
     ...MODEL_FALLBACK_INPUTS,
     temperature: {
       type: 'number' as ParamType,

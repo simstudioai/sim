@@ -7,6 +7,7 @@ export const patchNoteTool: ToolConfig<ObsidianPatchNoteParams, ObsidianPatchNot
   description:
     'Insert or replace content at a specific heading, block reference, or frontmatter field in a note',
   version: '1.0.0',
+  effect: 'write',
 
   params: {
     apiKey: {
@@ -76,6 +77,7 @@ export const patchNoteTool: ToolConfig<ObsidianPatchNoteParams, ObsidianPatchNot
       const headers: Record<string, string> = {
         Authorization: `Bearer ${params.apiKey}`,
         'Content-Type': 'text/markdown',
+        'Markdown-Patch-Version': '1',
         Operation: params.operation,
         'Target-Type': params.targetType,
         Target: encodeURIComponent(params.target),

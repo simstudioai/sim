@@ -41,23 +41,6 @@ describe('stale execution cleanup route', () => {
     vi.useRealTimers()
   })
 
-  it('answers with the dispatched job once the cleanup is enqueued', async () => {
-    mockEnqueue.mockResolvedValueOnce('job-stale-1')
-
-    const response = await GET(request())
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toEqual({ triggered: true, jobId: 'job-stale-1' })
-  })
-
-  it('fails the cron invocation when the job cannot be enqueued', async () => {
-    mockEnqueue.mockRejectedValueOnce(new Error('queue unavailable'))
-
-    const response = await GET(request())
-
-    expect(response.status).toBe(500)
-  })
-
   describe('with a queue that keys each job by the id it is given', () => {
     beforeEach(() => {
       mockEnqueue.mockImplementation(

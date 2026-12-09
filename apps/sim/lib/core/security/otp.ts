@@ -1,12 +1,8 @@
 import { randomInt } from 'crypto'
-import { db } from '@sim/db'
-import { verification } from '@sim/db/schema'
 import { safeCompare } from '@sim/security/compare'
-import { generateId } from '@sim/utils/id'
-import { and, eq, gt, lt, sql } from 'drizzle-orm'
+import { clientNetwork } from '@sim/security/ip'
 import { getRedisClient } from '@/lib/core/config/redis'
 import type { TokenBucketConfig } from '@/lib/core/rate-limiter'
-import { getStorageMethod } from '@/lib/core/storage'
 
 export type DeploymentKind = 'chat' | 'file'
 
@@ -17,10 +13,30 @@ export const OTP_EXPIRY_SECONDS = 15 * 60
 export const OTP_EXPIRY_MS = OTP_EXPIRY_SECONDS * 1000
 export const MAX_OTP_ATTEMPTS = 5
 
+/**
+ * Share of {@link MAX_OTP_ATTEMPTS} one client may spend on a code. Anyone who
+ * knows an allow-listed email can guess against its code, so this must stay
+ * below the total or a single client could destroy every code sent to someone
+ * else.
+ */
+const MAX_OTP_ATTEMPTS_PER_CLIENT = 3
+
 export const OTP_IP_RATE_LIMIT: TokenBucketConfig = {
   maxTokens: 10,
   refillRate: 10,
   refillIntervalMs: 15 * 60_000,
+}
+
+/**
+ * Caps verify requests per client address, with room for every attempt on
+ * every code {@link OTP_IP_RATE_LIMIT} lets it request. Verification has no email
+ * or deployment bucket on purpose: a stranger could drain it to lock out the
+ * people it protects.
+ */
+export const OTP_VERIFY_IP_RATE_LIMIT: TokenBucketConfig = {
+  maxTokens: OTP_IP_RATE_LIMIT.maxTokens * MAX_OTP_ATTEMPTS_PER_CLIENT,
+  refillRate: OTP_IP_RATE_LIMIT.refillRate * MAX_OTP_ATTEMPTS_PER_CLIENT,
+  refillIntervalMs: OTP_IP_RATE_LIMIT.refillIntervalMs,
 }
 
 export const OTP_EMAIL_RATE_LIMIT: TokenBucketConfig = {
@@ -37,26 +53,13 @@ export const OTP_RESOURCE_RATE_LIMIT: TokenBucketConfig = {
 }
 
 /**
- * Key formats are kept per-kind to preserve any in-flight OTPs already issued
- * against existing chat deployments. The chat Redis key uses the legacy `otp:`
- * prefix; the chat DB identifier uses `chat-otp:`.
+ * Redis key per deployment kind. The chat key keeps the legacy `otp:` prefix so
+ * codes already issued against existing chat deployments stay valid.
  */
 const OTP_KEYS = {
-  chat: {
-    redisKey: (email: string, deploymentId: string) => `otp:${email}:${deploymentId}`,
-    dbIdentifier: (email: string, deploymentId: string) => `chat-otp:${deploymentId}:${email}`,
-  },
-  file: {
-    redisKey: (email: string, deploymentId: string) => `otp:file:${email}:${deploymentId}`,
-    dbIdentifier: (email: string, deploymentId: string) => `file-otp:${deploymentId}:${email}`,
-  },
-} as const satisfies Record<
-  DeploymentKind,
-  {
-    redisKey: (email: string, deploymentId: string) => string
-    dbIdentifier: (email: string, deploymentId: string) => string
-  }
->
+  chat: (email: string, deploymentId: string) => `otp:${email}:${deploymentId}`,
+  file: (email: string, deploymentId: string) => `otp:file:${email}:${deploymentId}`,
+} as const satisfies Record<DeploymentKind, (email: string, deploymentId: string) => string>
 
 /** Returns a cryptographically random 6-digit OTP code. */
 export function generateOTP(): string {
@@ -65,7 +68,7 @@ export function generateOTP(): string {
 
 /**
  * OTP values are stored as `"code:attempts"` (e.g. `"654321:0"`).
- * This keeps the attempt counter in the same key/row as the OTP itself.
+ * This keeps the attempt counter in the same key as the OTP itself.
  */
 function encodeOTPValue(otp: string, attempts: number): string {
   return `${otp}:${attempts}`
@@ -78,42 +81,20 @@ function decodeOTPValue(value: string): { otp: string; attempts: number } {
   return { otp: value.slice(0, lastColon), attempts: Number.isNaN(attempts) ? 0 : attempts }
 }
 
-/**
- * Stores an OTP for a deployment+email pair, choosing Redis or the
- * `verification` table based on the configured storage method.
- */
+/** Stores an OTP for a deployment+email pair in Redis, replacing any previous code. */
 export async function storeOTP(
   kind: DeploymentKind,
   deploymentId: string,
   email: string,
   otp: string
 ): Promise<void> {
-  const keys = OTP_KEYS[kind]
-  const value = encodeOTPValue(otp, 0)
-  const storageMethod = getStorageMethod()
-
-  if (storageMethod === 'redis') {
-    const redis = getRedisClient()
-    if (!redis) throw new Error('Redis configured but client unavailable')
-    await redis.set(keys.redisKey(email, deploymentId), value, 'EX', OTP_EXPIRY_SECONDS)
-    return
-  }
-
-  const now = new Date()
-  const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS)
-  const identifier = keys.dbIdentifier(email, deploymentId)
-
-  await db.transaction(async (tx) => {
-    await tx.delete(verification).where(eq(verification.identifier, identifier))
-    await tx.insert(verification).values({
-      id: generateId(),
-      identifier,
-      value,
-      expiresAt,
-      createdAt: now,
-      updatedAt: now,
-    })
-  })
+  const redis = getRedisClient()
+  await redis.set(
+    OTP_KEYS[kind](email, deploymentId),
+    encodeOTPValue(otp, 0),
+    'EX',
+    OTP_EXPIRY_SECONDS
+  )
 }
 
 /**
@@ -122,6 +103,9 @@ export async function storeOTP(
  * attempts are spent. Rewrites keep the remaining lifetime to the
  * millisecond; a code without one is treated as expired so it can never
  * become permanent.
+ *
+ * KEYS[2] counts one client's attempts in the same `code:attempts` format. A
+ * count held for another code is stale, so a new code restarts it.
  */
 const RESERVE_ATTEMPT_SCRIPT = `
 local val = redis.call('GET', KEYS[1])
@@ -135,6 +119,10 @@ if ttl <= 0 then
 end
 attempts = tonumber(attempts)
 if attempts >= tonumber(ARGV[1]) then return nil end
+local clientOtp, clientAttempts = (redis.call('GET', KEYS[2]) or ''):match('^(.*):(%d+)$')
+clientAttempts = clientOtp == otp and tonumber(clientAttempts) or 0
+if clientAttempts >= tonumber(ARGV[2]) then return nil end
+redis.call('SET', KEYS[2], otp .. ':' .. (clientAttempts + 1), 'PX', ttl)
 local newVal = otp .. ':' .. (attempts + 1)
 redis.call('SET', KEYS[1], newVal, 'PX', ttl)
 return newVal
@@ -151,69 +139,58 @@ return redis.call('DEL', KEYS[1])
 `
 
 /**
- * The code and attempt count of a stored `code:attempts` value. Pattern
- * matching rather than split + cast: other `verification` rows sharing the
- * table must never fail a cast.
- */
-const STORED_CODE = sql`substring(${verification.value} from '^(.*):[0-9]+$')`
-const STORED_ATTEMPTS = sql`substring(${verification.value} from ':([0-9]+)$')::int`
-
-/**
  * Atomically spends one of the code's {@link MAX_OTP_ATTEMPTS} attempts and
  * returns the stored code with its reserved attempt count, or `null` when no
- * live code is left or all its attempts are spent.
+ * live code is left or its attempts, or this client's share of them, are spent.
  */
 async function reserveOTPAttempt(
   kind: DeploymentKind,
   deploymentId: string,
-  email: string
+  email: string,
+  clientIp: string | null
 ): Promise<{ otp: string; attempts: number } | null> {
-  const keys = OTP_KEYS[kind]
-  const storageMethod = getStorageMethod()
-
-  if (storageMethod === 'redis') {
-    const redis = getRedisClient()
-    if (!redis) throw new Error('Redis configured but client unavailable')
-    const key = keys.redisKey(email, deploymentId)
-    const result = await redis.eval(RESERVE_ATTEMPT_SCRIPT, 1, key, MAX_OTP_ATTEMPTS)
-    return typeof result === 'string' ? decodeOTPValue(result) : null
-  }
-
-  const [reserved] = await db
-    .update(verification)
-    .set({
-      value: sql`${STORED_CODE} || ':' || (${STORED_ATTEMPTS} + 1)`,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(verification.identifier, keys.dbIdentifier(email, deploymentId)),
-        gt(verification.expiresAt, new Date()),
-        lt(STORED_ATTEMPTS, MAX_OTP_ATTEMPTS)
-      )
-    )
-    .returning({ value: verification.value })
-
-  return reserved ? decodeOTPValue(reserved.value) : null
+  const redis = getRedisClient()
+  const key = OTP_KEYS[kind](email, deploymentId)
+  const client = clientIp ? clientNetwork(clientIp) : 'unresolved'
+  const result = await redis.eval(
+    RESERVE_ATTEMPT_SCRIPT,
+    2,
+    key,
+    `${key}:client:${client}`,
+    MAX_OTP_ATTEMPTS,
+    MAX_OTP_ATTEMPTS_PER_CLIENT
+  )
+  return typeof result === 'string' ? decodeOTPValue(result) : null
 }
 
 export type OTPVerification = 'valid' | 'invalid' | 'locked' | 'missing'
+
+/**
+ * The one answer an email-auth gate gives for every failed verification.
+ * Allow-list misses and missing, wrong, or exhausted codes all share it, and
+ * callers run {@link verifyOTP} for every email, so neither the response nor
+ * its latency reveals whether an email is on the deployment's allow-list.
+ */
+export const OTP_VERIFICATION_FAILED = 'Invalid or expired verification code'
 
 /**
  * Checks a submitted code and consumes it on a match. An attempt is reserved
  * before the comparison, so at most {@link MAX_OTP_ATTEMPTS} guesses are ever
  * compared against one code however many requests run concurrently, and only
  * one correct submission succeeds. `'locked'` means this guess spent the last
- * attempt and the code is gone; `'missing'` covers a code that is gone or was
- * consumed by a concurrent request.
+ * attempt and the code is gone; `'missing'` covers a code that is gone, was
+ * consumed by a concurrent request, or is out of attempts for this client.
+ * Unresolved clients (`null`) share one client's worth of attempts, so hiding
+ * an address never buys more.
  */
 export async function verifyOTP(
   kind: DeploymentKind,
   deploymentId: string,
   email: string,
-  code: string
+  code: string,
+  clientIp: string | null
 ): Promise<OTPVerification> {
-  const reserved = await reserveOTPAttempt(kind, deploymentId, email)
+  const reserved = await reserveOTPAttempt(kind, deploymentId, email, clientIp)
   if (!reserved) return 'missing'
   if (safeCompare(reserved.otp, code)) {
     return (await consumeOTP(kind, deploymentId, email, reserved.otp)) ? 'valid' : 'missing'
@@ -234,21 +211,7 @@ async function consumeOTP(
   email: string,
   otp: string
 ): Promise<boolean> {
-  const keys = OTP_KEYS[kind]
-  const storageMethod = getStorageMethod()
-
-  if (storageMethod === 'redis') {
-    const redis = getRedisClient()
-    if (!redis) throw new Error('Redis configured but client unavailable')
-    const key = keys.redisKey(email, deploymentId)
-    return (await redis.eval(CONSUME_SCRIPT, 1, key, otp)) === 1
-  }
-
-  const consumed = await db
-    .delete(verification)
-    .where(
-      and(eq(verification.identifier, keys.dbIdentifier(email, deploymentId)), eq(STORED_CODE, otp))
-    )
-    .returning({ id: verification.id })
-  return consumed.length > 0
+  const redis = getRedisClient()
+  const key = OTP_KEYS[kind](email, deploymentId)
+  return (await redis.eval(CONSUME_SCRIPT, 1, key, otp)) === 1
 }

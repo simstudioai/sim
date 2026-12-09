@@ -7,7 +7,7 @@ import type {
 } from '@e2b/code-interpreter'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { generateId, generateShortId } from '@sim/utils/id'
+import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import {
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -16,6 +16,7 @@ import {
   isValidSandboxReleaseGeneration,
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
+import { LRUCache } from 'lru-cache'
 import { env } from '@/lib/core/config/env'
 import { isTimeoutAbortReason } from '@/lib/core/execution-limits'
 import { recordSandboxProviderLimit } from '@/lib/core/execution-limits/metrics'
@@ -34,17 +35,20 @@ import {
   sandboxCliToolRecipes,
   sandboxCliVerificationCommand,
 } from '@/lib/execution/remote-sandbox/cli-tools.server'
-import { processCodeFailure } from '@/lib/execution/remote-sandbox/code-failure'
+import { type CodeRunOptions, runCodeAsProcess } from '@/lib/execution/remote-sandbox/code-process'
+import {
+  providerLimitCommandResult,
+  settleClaimedSandboxProcess,
+  throwIfLaunchIndeterminate,
+  timedOutCommandResult,
+} from '@/lib/execution/remote-sandbox/command-process'
 import {
   FUNCTION_SANDBOX_CPU_COUNT,
   FUNCTION_SANDBOX_MATERIALIZER_REVISION,
   FUNCTION_SANDBOX_MEMORY_MB,
 } from '@/lib/execution/remote-sandbox/function-resources'
-import {
-  recordSandboxProcess,
-  reportUnsettledSandboxProcess,
-  settleSandboxProcess,
-} from '@/lib/execution/remote-sandbox/observer'
+import { preserveLoginShellPath } from '@/lib/execution/remote-sandbox/login-shell'
+import { recordSandboxProcess } from '@/lib/execution/remote-sandbox/observer'
 import {
   assertSandboxProcessOutputWithinLimit,
   isSandboxOutputLimitError,
@@ -87,7 +91,6 @@ import type {
   SandboxImageMaterialization,
   SandboxKind,
   SandboxProvider,
-  SessionCliVerification,
 } from '@/lib/execution/remote-sandbox/types'
 
 const logger = createLogger('E2BSandboxProvider')
@@ -161,22 +164,6 @@ function isE2BExecutionTimeout(error: unknown): boolean {
         : ''
 
   return name === 'TimeoutError' && E2B_TIMEOUT_MESSAGE_PATTERN.test(message)
-}
-
-function prepareE2BCommand(
-  command: string,
-  envs: Record<string, string> | undefined
-): { command: string; envs?: Record<string, string> } {
-  if (!envs || !Object.hasOwn(envs, 'PATH')) return { command, ...(envs ? { envs } : {}) }
-
-  let pathAlias = E2B_COMMAND_PATH_ALIAS_PREFIX
-  while (Object.hasOwn(envs, pathAlias)) pathAlias += '_'
-
-  const { PATH, ...rest } = envs
-  return {
-    command: `export PATH="$${pathAlias}"; unset ${pathAlias}\n${command}`,
-    envs: { ...rest, [pathAlias]: PATH },
-  }
 }
 
 /** Only a command whose own timeout would outlive the cap can have been ended by it. */
@@ -319,6 +306,24 @@ const E2B_SESSION_METADATA_KEY = 'simSessionKey'
 const E2B_SESSION_OWNERSHIP_KEY = 'simSessionOwnership'
 const E2B_SESSION_OWNERSHIP_VERSION = 'tracked-v1'
 
+/** The workbench a session lookup last chose on this replica, and that workbench's runtime cap. */
+interface SessionSandboxHint {
+  sandboxId: string
+  providerLimitAtMs: number
+}
+
+/**
+ * Lets a reused workbench reconnect directly instead of listing the session's sandboxes first. A
+ * hint only: other replicas create and reap workbenches, so a reconnect through it that fails for
+ * any reason drops it and runs the full lookup. Only a lookup records one, never a create, so a
+ * hint is always the oldest workbench a listing returned, the one every replica's lookup chooses.
+ * Expires with the workbench: the idle lease plus the paused retention.
+ */
+const sessionSandboxHints = new LRUCache<string, SessionSandboxHint>({
+  max: 10_000,
+  ttl: 20 * 60_000,
+})
+
 async function listAllSandboxes(paginator: SandboxPaginator): Promise<SandboxInfo[]> {
   const sandboxes = await paginator.nextItems()
   while (paginator.hasNext) sandboxes.push(...(await paginator.nextItems()))
@@ -386,6 +391,29 @@ export async function stopE2BSessionProcess(
   if (sandbox) await stopSessionCommand(sandbox, process.id, signal)
 }
 
+/** Kills the exact recorded workbench, never another session's sandbox; absence is success. */
+async function terminateE2BSessionSandbox(
+  target: Pick<SessionProcessIdentity, 'sandboxId' | 'sessionKey'>,
+  signal: AbortSignal
+): Promise<void> {
+  const apiKey = env.E2B_API_KEY
+  if (!apiKey) throw new Error('E2B_API_KEY is required for sandbox command recovery')
+  const { Sandbox, NotFoundError } = await import('@e2b/code-interpreter')
+  const requestOptions = { apiKey, requestTimeoutMs: 5_000, signal }
+  const info = await Sandbox.getInfo(target.sandboxId, requestOptions).catch((error: unknown) => {
+    if (error instanceof NotFoundError) return null
+    throw error
+  })
+  if (!info) return
+  if (info.metadata[E2B_SESSION_METADATA_KEY] !== target.sessionKey) {
+    throw new Error('Sandbox recovery scope does not match its recorded workbench')
+  }
+  signal.throwIfAborted()
+  await Sandbox.kill(target.sandboxId, requestOptions)
+  if (sessionSandboxHints.get(target.sessionKey)?.sandboxId === target.sandboxId)
+    sessionSandboxHints.delete(target.sessionKey)
+}
+
 /** Joins what the stream callbacks observed with the streams the SDK returned, without repeating either. */
 function mergeObservedOutput(observed: string, returned: string): string {
   if (!observed) return returned
@@ -450,80 +478,26 @@ class E2BSandboxHandle implements SandboxHandle {
     if (this.sessionKey !== undefined) this.recordSessionDeadline(requestedAtMs + timeoutMs)
   }
 
-  async runCode(
-    code: string,
-    options: {
-      timeoutMs: number
-      envs?: Record<string, string>
-      javascriptPreload?: string
-      maxOutputBytes?: number
-      signal?: AbortSignal
-      verifyCli?: SessionCliVerification
-    }
-  ): Promise<SandboxCodeResult> {
-    const runId = generateShortId(12)
-    const isPython = this.language === CodeLanguage.Python
-    const codePath = `.sim-function-${runId}.${isPython ? 'py' : 'mjs'}`
-    const preloadPath = `.sim-function-${runId}.cjs`
-
-    try {
-      await this.sandbox.files.write(codePath, code)
-      if (!isPython) {
-        const preload = ['global.require = require', options.javascriptPreload]
-          .filter(Boolean)
-          .join('\n')
-        await this.sandbox.files.write(preloadPath, `${preload}\n`)
-      }
-
-      const command = isPython
-        ? 'python3 "$SIM_CODE_PATH"'
-        : 'set -e; if [ -n "$SIM_NODE_MODULES_PATH" ] && [ ! -e node_modules ]; then ln -s "$SIM_NODE_MODULES_PATH" node_modules; fi; node --require "$SIM_PRELOAD_PATH" "$SIM_CODE_PATH"'
-      const result = await this.runCommandInternal(
-        command,
-        {
-          timeoutMs: options.timeoutMs,
-          maxOutputBytes: options.maxOutputBytes,
-          signal: options.signal,
-          atMostOnce: true,
-          verifyCli: options.verifyCli,
-          envs: {
-            ...options.envs,
-            SIM_CODE_PATH: codePath,
-            ...(!isPython
-              ? {
-                  SIM_NODE_MODULES_PATH: options.envs?.NODE_PATH ?? '',
-                  SIM_PRELOAD_PATH: `./${preloadPath}`,
-                }
-              : {}),
-          },
+  async runCode(code: string, options: CodeRunOptions): Promise<SandboxCodeResult> {
+    return runCodeAsProcess(
+      {
+        writeFile: async (path, content) => {
+          await this.sandbox.files.write(path, content)
         },
-        'code'
-      )
-
-      if (result.timedOut) {
-        return { text: '', stdout: result.stdout, stderr: result.stderr, timedOut: true }
+        removeFile: async (path) => {
+          await this.sandbox.files.remove(path)
+        },
+        run: (command, runOptions) => this.runCommandInternal(command, runOptions, 'code'),
+      },
+      this.language,
+      code,
+      options,
+      {
+        name: 'E2BProviderLimitError',
+        value: E2B_PROVIDER_LIMIT_ERROR,
+        traceback: E2B_PROVIDER_LIMIT_ERROR,
       }
-      if (result.exitCode !== 0) {
-        if (result.providerFailure === 'provider_limit') {
-          return {
-            text: '',
-            stdout: result.stdout,
-            stderr: result.stderr,
-            error: {
-              name: 'E2BProviderLimitError',
-              value: E2B_PROVIDER_LIMIT_ERROR,
-              traceback: E2B_PROVIDER_LIMIT_ERROR,
-            },
-            providerFailure: result.providerFailure,
-          }
-        }
-        return processCodeFailure(result)
-      }
-      return { text: '', stdout: result.stdout, stderr: result.stderr }
-    } finally {
-      await this.sandbox.files.remove(codePath).catch(() => {})
-      if (!isPython) await this.sandbox.files.remove(preloadPath).catch(() => {})
-    }
+    )
   }
 
   async runCommand(command: string, options: RunCommandOptions): Promise<SandboxCommandResult> {
@@ -620,7 +594,7 @@ class E2BSandboxHandle implements SandboxHandle {
         processRecorded = true
         options.signal?.throwIfAborted()
       }
-      const prepared = prepareE2BCommand(command, options.envs)
+      const prepared = preserveLoginShellPath(command, options.envs, E2B_COMMAND_PATH_ALIAS_PREFIX)
       const processOptions = {
         ...(prepared.envs ? { envs: prepared.envs } : {}),
         timeoutMs: e2bTimeoutMs(options.timeoutMs),
@@ -671,9 +645,7 @@ class E2BSandboxHandle implements SandboxHandle {
         ) {
           throw error
         }
-        if (options.atMostOnce) {
-          throw new SandboxLaunchIndeterminateError('E2B', { cause: error })
-        }
+        throwIfLaunchIndeterminate('E2B', error, options.atMostOnce)
         throw error
       }
 
@@ -743,12 +715,7 @@ class E2BSandboxHandle implements SandboxHandle {
         reachedE2BProviderLimit(error, this.providerLimitAtMs, commandDeadlineAtMs, options.signal)
       ) {
         recordSandboxProviderLimit({ provider: 'e2b', operation })
-        return {
-          stdout: '',
-          stderr: E2B_PROVIDER_LIMIT_ERROR,
-          exitCode: 1,
-          providerFailure: 'provider_limit',
-        }
+        return providerLimitCommandResult(E2B_PROVIDER_LIMIT_ERROR)
       }
       // A short workbench run hands the command its whole budget, so the caller's deadline can
       // stop it before E2B's own timeout replies; a Stop stays a cancellation.
@@ -781,14 +748,13 @@ class E2BSandboxHandle implements SandboxHandle {
         // The SDK's timeout error carries no streams; the callbacks observed the run's output.
         const stdout = mergeObservedOutput(observedStdout, failure.stdout ?? '')
         const stderr = mergeObservedOutput(observedStderr, failure.stderr ?? '')
-        return {
-          stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
-          stderr:
-            (retainStderr ? stderr : tailStreamedSandboxOutput(stderr)) ||
-            `Command timed out after ${options.timeoutMs}ms`,
-          exitCode: 124,
-          timedOut: true,
-        }
+        return timedOutCommandResult(
+          {
+            stdout: retainStdout ? stdout : tailStreamedSandboxOutput(stdout),
+            stderr: retainStderr ? stderr : tailStreamedSandboxOutput(stderr),
+          },
+          options.timeoutMs
+        )
       }
       const failureStdout = tailIfStreamed(failure.stdout, retainStdout)
       const failureStderr = tailIfStreamed(failure.stderr, retainStderr)
@@ -801,11 +767,7 @@ class E2BSandboxHandle implements SandboxHandle {
       options.signal?.removeEventListener('abort', onAbort)
       /** The named SDK process can exit before its namespace; only the kernel receipt settles it. */
       if (processId && processRecorded) {
-        const receipt = await stopCommand().catch((error: unknown) => {
-          reportUnsettledSandboxProcess(processId)
-          throw error
-        })
-        await settleSandboxProcess(processId)
+        const receipt = await settleClaimedSandboxProcess(processId, stopCommand)
         if (receipt) onReceipt(receipt)
       }
     }
@@ -1196,6 +1158,37 @@ export const e2bProvider: SandboxProvider = {
     const apiKey = env.E2B_API_KEY
     if (!apiKey) throw new Error('E2B_API_KEY is required when E2B is enabled')
     const { Sandbox } = await import('@e2b/code-interpreter')
+    const language = options.language ?? CodeLanguage.Python
+    const leaseMs = options.lifetimeMs === undefined ? 0 : e2bTimeoutMs(options.lifetimeMs)
+    const hint = sessionSandboxHints.get(key)
+    const hintedAtMs = Date.now()
+    const hintedTimeoutMs = Math.max(5 * 60_000, leaseMs)
+    // A lease that would reach the runtime cap needs the full lookup, which can reset the cap.
+    if (hint && hintedAtMs + hintedTimeoutMs < hint.providerLimitAtMs) {
+      try {
+        // Connect only ever extends a running sandbox's deadline (E2B's connect API: "TTL is only
+        // extended"), so the active deadline survives without reading it first.
+        const sandbox = await Sandbox.connect(hint.sandboxId, {
+          apiKey,
+          timeoutMs: hintedTimeoutMs,
+        })
+        sessionSandboxHints.set(key, hint)
+        return new E2BSandboxHandle(
+          sandbox,
+          language,
+          // A resume restarts the cap later, so the recorded one stays a lower bound.
+          hint.providerLimitAtMs,
+          key,
+          options.lifetimeMs === undefined ? undefined : hintedAtMs + hintedTimeoutMs
+        )
+      } catch (error) {
+        sessionSandboxHints.delete(key)
+        logger.info('Session workbench hint is stale; looking the workbench up', {
+          sandboxId: hint.sandboxId,
+          error: getErrorMessage(error),
+        })
+      }
+    }
     const candidates = await listAllSandboxes(
       Sandbox.list({
         apiKey,
@@ -1210,7 +1203,6 @@ export const e2bProvider: SandboxProvider = {
         'This workbench predates durable execution ownership and requires recovery before reuse'
       )
     }
-    const leaseMs = options.lifetimeMs === undefined ? 0 : e2bTimeoutMs(options.lifetimeMs)
     let resuming = candidate.state === 'paused'
     // E2B silently clamps any timeout to its continuous-runtime cap. A pause plus resume restarts
     // that count with memory, files, and processes intact, where a new workbench would lose them.
@@ -1238,9 +1230,10 @@ export const e2bProvider: SandboxProvider = {
     const providerLimitAtMs =
       (resuming ? requestedAtMs : candidate.startedAt.getTime()) + E2B_MAX_SANDBOX_LIFETIME_MS
     const sandbox = await Sandbox.connect(candidate.sandboxId, { apiKey, timeoutMs })
+    sessionSandboxHints.set(key, { sandboxId: candidate.sandboxId, providerLimitAtMs })
     return new E2BSandboxHandle(
       sandbox,
-      options.language ?? CodeLanguage.Python,
+      language,
       providerLimitAtMs,
       key,
       options.lifetimeMs === undefined ? undefined : requestedAtMs + timeoutMs
@@ -1284,6 +1277,10 @@ export const e2bProvider: SandboxProvider = {
     ) {
       return false
     }
+    if (sessionSandboxHints.get(sandbox.sessionKey)?.sandboxId === sandbox.sandboxId)
+      sessionSandboxHints.delete(sandbox.sessionKey)
     return Sandbox.kill(sandbox.sandboxId, requestOptions)
   },
+  stopSessionProcess: stopE2BSessionProcess,
+  terminateSessionSandbox: terminateE2BSessionSandbox,
 }

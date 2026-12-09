@@ -3,6 +3,7 @@ import type {
   MicrosoftTeamsToolParams,
 } from '@/tools/microsoft_teams/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listChannelsTool: ToolConfig<
   MicrosoftTeamsToolParams,
@@ -12,7 +13,8 @@ export const listChannelsTool: ToolConfig<
   name: 'List Microsoft Teams Channels',
   description: 'List all channels in a Microsoft Teams team',
   version: '1.0',
-  assistant: { effect: 'read', version: 1 },
+  effect: 'read',
+  assistant: { version: 1 },
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -50,7 +52,7 @@ export const listChannelsTool: ToolConfig<
       if (!teamId) {
         throw new Error('Team ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels`
+      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels`
     },
     method: 'GET',
     headers: (params) => {

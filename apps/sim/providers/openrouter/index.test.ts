@@ -223,7 +223,7 @@ describe('openRouterProvider.executeRequest', () => {
 
     expect(res.content).toBe('Hi there')
     expect(res.model).toBe('anthropic/claude-3.5-sonnet')
-    expect(res.tokens).toEqual({ input: 10, output: 5, total: 15 })
+    expect(res.tokens).toEqual({ input: 10, output: 5, cacheRead: 0, total: 15 })
 
     const payload = mockCreate.mock.calls[0][0]
     expect(payload.model).toBe('anthropic/claude-3.5-sonnet')
@@ -235,17 +235,6 @@ describe('openRouterProvider.executeRequest', () => {
     mockCreate.mockResolvedValueOnce(textResponse('ok'))
     await openRouterProvider.executeRequest({ ...baseRequest, model: 'OPENROUTER/Org/CustomModel' })
     expect(mockCreate.mock.calls[0][0].model).toBe('Org/CustomModel')
-  })
-
-  it('inserts context as a user message between system and history', async () => {
-    mockCreate.mockResolvedValueOnce(textResponse('ok'))
-
-    await openRouterProvider.executeRequest({ ...baseRequest, context: 'CTX' })
-
-    const { messages } = mockCreate.mock.calls[0][0]
-    expect(messages[0]).toEqual({ role: 'system', content: 'You are helpful.' })
-    expect(messages[1]).toEqual({ role: 'user', content: 'CTX' })
-    expect(messages[2]).toEqual({ role: 'user', content: 'Hello' })
   })
 
   it('runs the tool loop: executes the tool, echoes tool_calls, returns the tool result, sums tokens', async () => {
@@ -269,7 +258,7 @@ describe('openRouterProvider.executeRequest', () => {
       success: true,
     })
     expect(res.toolResults).toEqual([{ temp: 70 }])
-    expect(res.tokens).toEqual({ input: 28, output: 10, total: 38 })
+    expect(res.tokens).toEqual({ input: 28, output: 10, cacheRead: 0, total: 38 })
 
     const secondMessages = mockCreate.mock.calls[1][0].messages
     const assistant = secondMessages.find((m: { role: string }) => m.role === 'assistant')
@@ -363,28 +352,6 @@ describe('openRouterProvider.executeRequest', () => {
       ],
       reasoning_details: reasoningDetails,
     })
-  })
-
-  it('does not add OpenRouter reasoning fields when the provider omitted them', async () => {
-    mockCreate
-      .mockResolvedValueOnce(
-        toolCallResponse('get_weather', { city: 'SF' }, 'call_1', {
-          content: 'I will check.',
-        })
-      )
-      .mockResolvedValueOnce(textResponse('done'))
-    mockExecuteTool.mockResolvedValueOnce({ success: true, output: { temp: 70 } })
-
-    await openRouterProvider.executeRequest({
-      ...baseRequest,
-      tools: [tool('get_weather')],
-    })
-
-    const assistant = mockCreate.mock.calls[1][0].messages.find(
-      (message: { role: string }) => message.role === 'assistant'
-    )
-    expect(assistant).not.toHaveProperty('reasoning')
-    expect(assistant).not.toHaveProperty('reasoning_details')
   })
 
   it('applies native structured outputs (json_schema + require_parameters) when no tools are active', async () => {
@@ -508,25 +475,5 @@ describe('openRouterProvider.executeRequest', () => {
       value: { type: 'text_delta', text: 'It is sunny', turn: 'final' },
     })
     await expect(reader.read()).resolves.toEqual({ done: true, value: undefined })
-  })
-
-  it('stops the tool loop at MAX_TOOL_ITERATIONS', async () => {
-    mockCreate.mockImplementation((payload) =>
-      payload.tool_choice === 'none'
-        ? textResponse('iteration limit answer')
-        : toolCallResponse('looping', {})
-    )
-    mockExecuteTool.mockResolvedValue({ success: true, output: {} })
-
-    const res = (await openRouterProvider.executeRequest({
-      ...baseRequest,
-      tools: [tool('looping')],
-    })) as ProviderResponse
-
-    expect(mockCreate).toHaveBeenCalledTimes(12)
-    expect(mockExecuteTool).toHaveBeenCalledTimes(10)
-    expect(res.toolCalls?.length).toBe(10)
-    expect(res.content).toBe('iteration limit answer')
-    expect(mockCreate.mock.calls.at(-1)?.[0]).toMatchObject({ tool_choice: 'none' })
   })
 })

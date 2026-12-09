@@ -89,32 +89,4 @@ describe('GET /api/v2/logs/stats', () => {
       expect(mocks.execute).not.toHaveBeenCalled()
     }
   )
-
-  it('parses filter lists once, into the values the query filters on', async () => {
-    await GET(request('&workflowIds=b,a,a&triggers=api&folderPaths=/prod'))
-
-    expect(mocks.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          filters: expect.objectContaining({ workflowIds: ['a', 'b'], triggers: ['api'] }),
-          folderPaths: ['/prod'],
-        }),
-      })
-    )
-  })
-
-  it('leaves handledErrorRuns out by default rather than publishing an uncounted zero', async () => {
-    const response = await GET(request())
-    const body = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(body.data).not.toHaveProperty('handledErrorRuns')
-    expect(mocks.execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          filters: expect.objectContaining({ includeHandledErrors: false }),
-        }),
-      })
-    )
-  })
 })

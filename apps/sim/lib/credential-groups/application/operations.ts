@@ -113,6 +113,28 @@ export const credentialGroupOperations = {
     principalKinds: ['delegated'],
     delegatedServices: ['executor'],
   }),
+  // permission-group-exempt: read by the executor for one person's collapsed connection status; the Access allowlist is the gate
+  getConnectionStatus: defineWorkspaceOperation({
+    id: 'credential_groups.connections.status',
+    minimumRole: 'read',
+    workspaceApiKey: 'deny',
+    capability: 'none',
+    principalKinds: ['delegated'],
+    delegatedServices: ['executor'],
+  }),
+  /**
+   * The role here is a floor, not the authority: an actorless deployed run skips role
+   * checks, so the organization's connection request policy decides inside the use case.
+   */
+  // permission-group-exempt: authority is the organization admin's connection request policy, and no group key names it
+  requestConnection: defineWorkspaceOperation({
+    id: 'credential_groups.connections.request',
+    minimumRole: 'read',
+    workspaceApiKey: 'deny',
+    capability: 'none',
+    principalKinds: ['delegated'],
+    delegatedServices: ['executor'],
+  }),
   // permission-group-exempt: read by the executor to resolve an enrolled person's MCP connection; use is enforced by the Credential Group policy
   listMcpConnections: defineWorkspaceOperation({
     id: 'credential_groups.mcp_connections.list',

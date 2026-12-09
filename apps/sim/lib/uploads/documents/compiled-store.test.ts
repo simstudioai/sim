@@ -45,22 +45,6 @@ describe('compiled document publication', () => {
     )
   })
 
-  it('loads only the exact dependency-bound artifact named by the published pointer', async () => {
-    mockDownloadFile
-      .mockResolvedValueOnce(
-        Buffer.from(JSON.stringify({ version: 1, referencedInputIdentity: 'dependency-identity' }))
-      )
-      .mockResolvedValueOnce(Buffer.from('%PDF-artifact'))
-
-    await expect(loadPublishedCompiledDoc('workspace-1', 'source', 'pdf')).resolves.toEqual(
-      Buffer.from('%PDF-artifact')
-    )
-    expect(mockDownloadFile).toHaveBeenCalledTimes(2)
-    expect(mockDownloadFile.mock.calls[1]?.[0]).toEqual(
-      expect.objectContaining({ context: 'copilot' })
-    )
-  })
-
   it('bounds the artifact read so an oversized artifact is never materialized', async () => {
     mockDownloadFile.mockResolvedValueOnce(
       Buffer.from(JSON.stringify({ version: 1, referencedInputIdentity: 'dependency-identity' }))

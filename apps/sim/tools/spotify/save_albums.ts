@@ -1,3 +1,4 @@
+import { spotifyLibraryUrl } from '@/tools/spotify/utils'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 interface SpotifySaveAlbumsParams {
@@ -15,6 +16,7 @@ export const spotifySaveAlbumsTool: ToolConfig<SpotifySaveAlbumsParams, SpotifyS
     name: 'Spotify Save Albums',
     description: "Save albums to the user's library.",
     version: '1.0.0',
+    effect: 'write',
 
     oauth: {
       required: true,
@@ -32,17 +34,10 @@ export const spotifySaveAlbumsTool: ToolConfig<SpotifySaveAlbumsParams, SpotifyS
     },
 
     request: {
-      url: () => 'https://api.spotify.com/v1/me/albums',
+      url: (params) => spotifyLibraryUrl(params.albumIds, 'album', { maxIds: 20 }),
       method: 'PUT',
       headers: (params) => ({
         Authorization: `Bearer ${params.accessToken}`,
-        'Content-Type': 'application/json',
-      }),
-      body: (params) => ({
-        ids: params.albumIds
-          .split(',')
-          .map((id) => id.trim())
-          .slice(0, 20),
       }),
     },
 

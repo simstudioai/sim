@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
 import type {
   ServiceNowListAttachmentsParams,
   ServiceNowListAttachmentsResponse,
@@ -17,6 +18,7 @@ export const listAttachmentsTool: ToolConfig<
   name: 'List ServiceNow Attachments',
   description: 'List the attachments on a ServiceNow record',
   version: '1.0.0',
+  effect: 'read',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
 
   params: {
@@ -38,6 +40,7 @@ export const listAttachmentsTool: ToolConfig<
       visibility: 'user-only',
       description: 'ServiceNow password',
     },
+    ...SERVICENOW_CREDENTIAL_PARAMS,
     tableName: {
       type: 'string',
       required: true,

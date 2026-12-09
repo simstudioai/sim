@@ -68,7 +68,7 @@ const adminDashboardWorkspaceMoveProgressSchema = z.object({
     z.object({ eventId: z.string(), workspaceId: z.string(), error: z.string().nullable() })
   ),
 })
-const adminDashboardInvitationSpecSchema = z.object({
+export const adminDashboardInvitationSpecSchema = z.object({
   email: z.string().trim().email(),
   role: z.enum(['admin', 'member']).default('member'),
   permission: z.enum(['admin', 'write', 'read']).default('write'),
@@ -122,6 +122,8 @@ export const adminDashboardProvisioningSchema = z.object({
     .positive()
     .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS),
   pausePaymentCollection: z.boolean(),
+  /** Set when the contract was issued as a sponsorship (a pilot) ending at this ISO time. */
+  sponsorshipEndsAt: z.string().nullable(),
   stripeSubscriptionId: z.string().nullable(),
   error: z.string().nullable(),
   createdAt: z.string(),
@@ -170,6 +172,8 @@ export const adminDashboardOrganizationDetailSchema =
         requestedReportingPeriodInterval: adminDashboardBillingIntervalSchema.nullable(),
         requestedReportingPeriodAnchorDate: adminDashboardDateOnlySchema.nullable(),
         requestedSeats: z.number().int().positive().nullable(),
+        requestedSelfServe: z.boolean().nullable(),
+        requestedSeatPriceUsd: z.number().positive().nullable(),
         requestedConcurrencyLimit: z
           .number()
           .int()
@@ -185,6 +189,28 @@ export const adminDashboardOrganizationDetailSchema =
         providerAccepted: z.boolean(),
         retryable: z.boolean(),
         error: z.string().nullable(),
+      })
+      .nullable(),
+    /** Self-serve billing for an Enterprise contract; null for every other plan. */
+    selfServe: z
+      .object({
+        enabled: z.boolean(),
+        /** Rate for each seat past the contract, per seat per month. */
+        seatPriceUsd: z.number().positive().nullable(),
+        /** The usage limit the customer chose, above the contract's included usage. */
+        customerUsageLimitDollars: dollarAmountSchema.nullable(),
+        seatTrueUps: z.array(
+          z.object({
+            windowStart: z.string(),
+            windowEnd: z.string(),
+            /** Most members past the contract seen while the window was open. */
+            peakExtraSeats: z.number().int().min(0),
+            /** The seat rate the window opened with, per seat per month. */
+            seatPriceUsd: z.number().positive(),
+            amountUsd: z.number().min(0).nullable(),
+            billedAt: z.string().nullable(),
+          })
+        ),
       })
       .nullable(),
     historicalActorUsage: z.object({
@@ -269,72 +295,64 @@ export const adminDashboardIssueEnterpriseBodySchema = z
   })
   .strict()
 
-export const adminDashboardEnterpriseOwnerClaimBodySchema = z
-  .object({
-    ownerEmail: z.string().trim().email(),
-    organizationName: z.string().trim().min(1).max(120),
-    invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
-    billingInterval: adminDashboardBillingIntervalSchema.default('year'),
-    invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
-    usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
-    seats: z.number().int().positive().max(100_000),
-    concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
-    workflowExecutionTimeoutSeconds: z
-      .number()
-      .int()
-      .positive()
-      .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
-      .optional(),
-    pausePaymentCollection: z.boolean().optional(),
-  })
-  .strict()
+const adminDashboardSponsorshipBaseShape = {
+  ownerUserId: z.string().min(1),
+  organizationName: z.string().trim().min(1).max(120).optional(),
+  /** ISO time the sponsorship ends; the subscription cancels then. */
+  endsAt: z.string().datetime({ offset: true }),
+  /** Owner's personal workspaces to move into the organization, as on an Enterprise issue. */
+  workspaceIds: z.array(z.string().min(1)).max(1_000).default([]),
+  invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
+}
 
-const adminDashboardEnterpriseOwnerClaimSchema = z.object({
-  id: z.string(),
-  ownerEmail: z.string().email(),
-  organizationName: z.string(),
-  organizationId: z.string().nullable(),
-  provisioningOperationId: z.string().nullable(),
-  stage: z.enum([
-    'owner_email',
-    'owner_acceptance',
-    'activation',
-    'stripe_provisioning',
-    'complete',
-  ]),
-  status: z.enum([
-    'sending',
-    'awaiting_owner',
-    'activating',
-    'provisioning',
-    'applied',
-    'failed',
-    'expired',
-    'revoked',
-  ]),
-  error: z.string().nullable(),
-  expiresAt: z.string(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
+/**
+ * Issues a sponsorship: a fully discounted, hard-capped subscription that ends on `endsAt`. Pro for
+ * Teams and Max for Teams use the catalog plans; Enterprise is an Enterprise issue with
+ * sponsorship terms, for pilots. Every plan moves only the owner's workspaces the admin selects
+ * (listed by the Enterprise preflight) and invites people to them once they move.
+ */
+const adminDashboardIssueSponsorshipBodySchema = z.discriminatedUnion('plan', [
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.enum(['pro_for_teams', 'max_for_teams']),
+      seats: z.number().int().positive().max(500),
+    })
+    .strict(),
+  z
+    .object({
+      ...adminDashboardSponsorshipBaseShape,
+      plan: z.literal('enterprise'),
+      seats: z.number().int().positive().max(100_000),
+      invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
+      billingInterval: adminDashboardBillingIntervalSchema.default('year'),
+      reportingPeriodAnchorDate: adminDashboardDateOnlySchema.optional(),
+      usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
+      concurrencyLimit: z.number().int().positive().max(MAX_BILLING_CONCURRENCY_LIMIT).optional(),
+      workflowExecutionTimeoutSeconds: z
+        .number()
+        .int()
+        .positive()
+        .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
+        .optional(),
+    })
+    .strict(),
+])
 
-const adminDashboardEnterpriseOwnerClaimReviewSchema = z.object({
-  ownerEmail: z.string().email(),
-  organizationName: z.string(),
-  activationTiming: z.literal('after_owner_acceptance'),
-  invoiceAmountUsd: adminDashboardInvoiceAmountSchema,
-  billingInterval: adminDashboardBillingIntervalSchema,
-  usageLimitCredits: z.number().int().nonnegative(),
-  invitations: z.object({ requested: z.number().int().min(0).max(MAX_INVITE_EMAILS) }),
-  workspaces: z.object({ resolvedAtAcceptance: z.literal(true) }),
-  seats: z.object({
-    ownerSeats: z.literal(1),
-    newInvitationSeats: z.number().int().min(0).max(MAX_INVITE_EMAILS),
-    requiredSeats: z.number().int().positive(),
-    capacity: z.number().int().positive().max(100_000),
-    sufficient: z.boolean(),
+const adminDashboardSponsorshipResultSchema = z.discriminatedUnion('plan', [
+  z.object({
+    plan: z.enum(['pro_for_teams', 'max_for_teams']),
+    operationId: z.string(),
+    organizationId: z.string(),
+    subscriptionId: z.string(),
+    seats: z.number().int().positive(),
+    endsAt: z.string(),
   }),
-})
+  z.object({
+    plan: z.literal('enterprise'),
+    provisioning: adminDashboardProvisioningSchema,
+  }),
+])
 
 export const adminDashboardSeatsBodySchema = z.object({
   seats: z.number().int().positive().max(100_000),
@@ -391,6 +409,18 @@ export const adminDashboardLimitsBodySchema = z
       value.workflowExecutionTimeoutSeconds !== undefined,
     { error: 'At least one limit must be provided' }
   )
+
+const adminDashboardSelfServeBodySchema = z
+  .object({
+    enabled: z.boolean(),
+    /** Rate for each seat past the contract, per seat per month; required to enable. */
+    seatPriceUsd: adminDashboardInvoiceAmountSchema.optional(),
+    /** Included usage per billing period, restated when the reporting interval differs. */
+    usageLimitDollars: creditAlignedDollarAmountSchema.optional(),
+  })
+  .refine((value) => !value.enabled || value.seatPriceUsd !== undefined, {
+    error: 'A seat price is required to enable self-serve',
+  })
 
 export const adminDashboardBalanceGrantBodySchema = z.object({
   operationId: z.string().uuid(),
@@ -749,6 +779,16 @@ export const adminDashboardIssueEnterpriseContract = defineRouteContract({
   },
 })
 
+export const adminDashboardIssueSponsorshipContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/sponsored-organizations',
+  body: adminDashboardIssueSponsorshipBodySchema,
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminDashboardSponsorshipResultSchema),
+  },
+})
+
 const adminDashboardAwsMarketplaceLicenseSchema = z.object({
   id: z.string(),
   licenseArn: z.string(),
@@ -786,56 +826,6 @@ export const adminDashboardLinkAwsMarketplaceLicenseContract = defineRouteContra
   response: {
     mode: 'json',
     schema: adminV1SingleResponseSchema(z.object({ id: z.string(), organizationId: z.string() })),
-  },
-})
-
-export const adminDashboardCreateEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims',
-  body: adminDashboardEnterpriseOwnerClaimBodySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardListEnterpriseOwnerClaimsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims',
-  query: adminV1PaginationQuerySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1ListResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardReviewEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/review',
-  body: adminDashboardEnterpriseOwnerClaimBodySchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimReviewSchema),
-  },
-})
-
-export const adminDashboardRetryEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/[id]/retry',
-  params: adminV1IdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
-  },
-})
-
-export const adminDashboardRevokeEnterpriseOwnerClaimContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/v1/admin/dashboard/enterprise-owner-claims/[id]/revoke',
-  params: adminV1IdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: adminV1SingleResponseSchema(adminDashboardEnterpriseOwnerClaimSchema),
   },
 })
 
@@ -915,6 +905,29 @@ export const adminDashboardUpdateLimitsContract = defineRouteContract({
   path: '/api/v1/admin/dashboard/organizations/[id]/limits',
   params: adminV1IdParamsSchema,
   body: adminDashboardLimitsBodySchema,
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminDashboardMutationResultSchema),
+  },
+})
+
+/** Turns an Enterprise contract's self-serve billing on (with its seat rate) or off. */
+export const adminDashboardUpdateSelfServeContract = defineRouteContract({
+  method: 'PATCH',
+  path: '/api/v1/admin/dashboard/organizations/[id]/self-serve',
+  params: adminV1IdParamsSchema,
+  body: adminDashboardSelfServeBodySchema,
+  response: {
+    mode: 'json',
+    schema: adminV1SingleResponseSchema(adminDashboardMutationResultSchema),
+  },
+})
+
+/** Returns a self-serve Enterprise contract from automatic payment to emailed invoices. */
+export const adminDashboardRevertToInvoicingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v1/admin/dashboard/organizations/[id]/invoice-payment',
+  params: adminV1IdParamsSchema,
   response: {
     mode: 'json',
     schema: adminV1SingleResponseSchema(adminDashboardMutationResultSchema),

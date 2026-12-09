@@ -5,6 +5,7 @@ import type {
 import { LICENSE_DETAIL_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
 import { mapServicePlans } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listUserLicensesTool: ToolConfig<
   MicrosoftAdListUserLicensesParams,
@@ -14,6 +15,7 @@ export const listUserLicensesTool: ToolConfig<
   name: 'List Microsoft Entra ID User Licenses',
   description: 'List the subscription licenses assigned to a user in Microsoft Entra ID',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -37,7 +39,7 @@ export const listUserLicensesTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/licenseDetails`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/licenseDetails`
     },
     method: 'GET',
     headers: (params) => ({

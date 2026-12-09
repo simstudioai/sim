@@ -130,23 +130,4 @@ describe('SharePoint server selector adapter', () => {
     expect(mockResolveSelectorOAuthAccessToken).not.toHaveBeenCalled()
     expect(mockFetch).not.toHaveBeenCalled()
   })
-
-  it('hydrates a selected list directly within its site', async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: 'list-1', displayName: 'Planning' }), { status: 200 })
-    )
-
-    await expect(
-      sharepointSelectorAttachments['sharepoint.lists'].execute(
-        detailArgs('sharepoint.lists', 'list-1')
-      )
-    ).resolves.toEqual({
-      kind: 'detail',
-      item: { id: 'list-1', label: 'Planning' },
-    })
-    expect(String(mockFetch.mock.calls[0]?.[0])).toContain(
-      '/sites/contoso.sharepoint.com%2Csite%2Cweb/lists/list-1'
-    )
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
 })

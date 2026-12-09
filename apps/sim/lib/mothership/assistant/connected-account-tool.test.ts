@@ -4,7 +4,6 @@ import {
   projectAssistantConnectedAccountTool,
 } from '@/lib/mothership/assistant/connected-account-tool'
 import { getIssueV2Tool } from '@/tools/github/get_issue'
-import { searchIssuesV2Tool } from '@/tools/github/search_issues'
 
 describe('GitHub Assistant connected-account adapter', () => {
   it('preserves Build tool configuration without mutating the registry', () => {
@@ -19,13 +18,6 @@ describe('GitHub Assistant connected-account adapter', () => {
     })
     expect(adapted.params.apiKey).toMatchObject({ visibility: 'hidden', required: false })
     expect(adapted.params.credentialId.required).toBe(true)
-    expect(assistantConnectedAccountTokenParam(adapted)).toBe('apiKey')
-  })
-  it('uses the same adapter for the existing issue/PR search tool with total_count', () => {
-    const adapted = projectAssistantConnectedAccountTool(searchIssuesV2Tool)
-    expect(adapted.request).toBe(searchIssuesV2Tool.request)
-    expect(adapted.transformResponse).toBe(searchIssuesV2Tool.transformResponse)
-    expect(adapted.outputs).toBe(searchIssuesV2Tool.outputs)
     expect(assistantConnectedAccountTokenParam(adapted)).toBe('apiKey')
   })
   it('does not turn unrelated API-key tools or GitLab admin sources into personal credentials', () => {

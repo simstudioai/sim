@@ -2,7 +2,7 @@ import type {
   LinearListNotificationsParams,
   LinearListNotificationsResponse,
 } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListNotificationsTool: ToolConfig<
@@ -13,6 +13,7 @@ export const linearListNotificationsTool: ToolConfig<
   name: 'Linear List Notifications',
   description: 'List notifications for the current user in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -24,7 +25,7 @@ export const linearListNotificationsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of notifications to return (default: 50)',
+      description: 'Number of notifications to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -70,8 +71,7 @@ export const linearListNotificationsTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

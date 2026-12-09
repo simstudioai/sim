@@ -15,6 +15,7 @@ import {
   withRequestSignal,
 } from '@/lib/sim-search/live/http'
 import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/sim-search/live/hubspot-mcp'
+import { type DocumentLink, locateDocumentLink } from '@/lib/sim-search/live/links'
 import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
 import { createManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
@@ -25,21 +26,53 @@ import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/sim-search/live/pol
 import { LIVE_SEARCH_PROVIDER_CATALOG } from '@/lib/sim-search/live/provider-catalog'
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import {
+  activityNativeProvider,
   previewNativeText,
   readNativeProvider,
   requiresEveryTerm,
   searchNativeProvider,
 } from '@/lib/sim-search/live/providers'
 import { searchWithinPolicy } from '@/lib/sim-search/live/scoped-search'
+import { connectedUserId } from '@/lib/sim-search/live/self-identity'
 import { createLiveServiceSession } from '@/lib/sim-search/live/service-session'
 import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
-import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/sim-search/live/types'
+import type {
+  LiveAccount,
+  NativeActivityInput,
+  NativeActivityPage,
+  NativeDocument,
+  NativePage,
+  NativeSearchInput,
+} from '@/lib/sim-search/live/types'
 import { readZoomMcp, searchZoomMcp } from '@/lib/sim-search/live/zoom-mcp'
 
 type Reference = Pick<
   NativeDocument,
   'id' | 'container' | 'kind' | 'revision' | 'threadId' | 'accessMetadata' | 'connectionBinding'
 >
+
+/**
+ * Whether a failed link lookup is an answer about the project itself (not found, forbidden, or on
+ * another branch) rather than an outage, rate limit, spent request budget, or invalid credential
+ * that says nothing about it.
+ */
+function isProjectAnswer(error: unknown): boolean {
+  if (!(error instanceof NativeSearchError)) return false
+  if (error.status === 'reconnect') return error.httpStatus === 403
+  return (
+    error.status === 'unavailable' &&
+    error.diagnosticCode !== 'request_budget_exceeded' &&
+    error.diagnosticCode !== 'outbound_admission' &&
+    (error.httpStatus === undefined || error.httpStatus < 500)
+  )
+}
+
+/** Connections a member signs in to as themselves. */
+const MEMBER_ACCOUNT_TYPES = new Set<LiveAccount['type']>([
+  'oauth',
+  'managed_oauth',
+  'personal_token',
+])
 
 /** One member account's provider clients and the source boundary that bounds its results. */
 export interface LiveAccountSession {
@@ -50,9 +83,20 @@ export interface LiveAccountSession {
   /** Releases the operation-owned provider transport after all reads and checks settle. */
   close(): Promise<void>
   search(input: NativeSearchInput): Promise<NativePage>
+  /**
+   * The connected person's own activity under the effective policy. Its entries are candidates:
+   * each is verified against the source boundary like a search result before it is returned.
+   */
+  activity(input: Omit<NativeActivityInput, 'policy'>): Promise<NativeActivityPage>
   /** True only when the document is inside the source boundary and the member may read it. */
   verify(document: Reference): Promise<boolean>
   read(reference: Reference, filters?: WorkspaceSearchFilters): Promise<NativeDocument>
+  /**
+   * The reference a pasted link names within this account, bound like a search result's, or
+   * undefined when the link names another provider, site, host or workspace. Not a permission
+   * check: a located reference is verified like any other before it is read.
+   */
+  locate(link: DocumentLink): Promise<Reference | undefined>
   /**
    * Full text of a search result whose provider returned only an excerpt or metadata; `signal`
    * cancels the read when its preview is no longer wanted.
@@ -212,6 +256,12 @@ export async function openLiveAccountSession(
     throw error
   })
 
+  const verify: LiveAccountSession['verify'] = async (document) => {
+    if (connectionBinding && document.connectionBinding !== connectionBinding) return false
+    if (!(await boundary.verify(document))) return false
+    return !admin || admin.verify(document, document.accessMetadata)
+  }
+
   return {
     async close() {
       await mcp?.close()
@@ -230,16 +280,34 @@ export async function openLiveAccountSession(
       }
       /** Providers see the session's cancellation, whatever its reason, on every request. */
       const request = search.signal ? search : { ...search, signal }
-      const page = await (client && requiresEveryTerm(provider)
+      const found = await (client && requiresEveryTerm(provider)
         ? searchWithAnyTermFallback(searchOnce, request, signal)
         : searchOnce(request))
+      // Only the member's own connection, not a service account or an administrator's, is them.
+      const selfUserId =
+        search.contributors && client && !admin && MEMBER_ACCOUNT_TYPES.has(account.type)
+          ? await connectedUserId(provider, client, request.signal ?? signal)
+          : undefined
+      const page = selfUserId ? { ...found, selfUserId } : found
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
     },
-    async verify(document) {
-      if (connectionBinding && document.connectionBinding !== connectionBinding) return false
-      if (!(await boundary.verify(document))) return false
-      return !admin || admin.verify(document, document.accessMetadata)
+    async activity(request) {
+      if (!client)
+        throw new NativeSearchError('unavailable', 'This source does not report activity.')
+      const scoped = { ...request, policy: boundary.policy, signal: request.signal ?? signal }
+      const page = admin
+        ? await admin.activity(scoped)
+        : await activityNativeProvider(provider, client, scoped)
+      if (!connectionBinding) return page
+      return {
+        ...page,
+        streams: page.streams.map((stream) => ({
+          ...stream,
+          events: stream.events.map((event) => ({ ...event, document: bind(event.document) })),
+        })),
+      }
     },
+    verify,
     async read(reference, filters) {
       if (admin) return admin.read(reference)
       if (client)
@@ -253,6 +321,25 @@ export async function openLiveAccountSession(
           })
         )
       return readMcp(reference)
+    },
+    async locate(link) {
+      if (link.provider !== provider) return undefined
+      if (admin) {
+        /**
+         * The administrator's token sees projects the reader may not, so a link reads as
+         * unreachable unless the reader may open it: no project's existence or branch leaks.
+         */
+        const located = await locateDocumentLink(link, { client, origin }).catch(
+          (error: unknown) => {
+            signal.throwIfAborted()
+            if (!isProjectAnswer(error)) throw error
+            return undefined
+          }
+        )
+        return located && (await verify(located)) ? located : undefined
+      }
+      const located = await locateDocumentLink(link, { client, origin })
+      return located && (connectionBinding ? { ...located, connectionBinding } : located)
     },
     async previewText(document, previewSignal) {
       if (admin || !client) return undefined

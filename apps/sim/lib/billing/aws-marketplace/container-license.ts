@@ -1,30 +1,27 @@
-import {
-  type GrantedLicense,
-  LicenseManagerClient,
-  ListReceivedLicensesCommand,
-} from '@aws-sdk/client-license-manager'
+import { CheckoutLicenseCommand, LicenseManagerClient } from '@aws-sdk/client-license-manager'
+import { ENTERPRISE_MASTER_ENV_VAR } from '@sim/deployment-config/enterprise-features'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
+import { randomInt } from '@sim/utils/random'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 
 /**
  * Enterprise entitlement for Sim installed from the AWS Marketplace container listing.
  *
- * The listing sells an annual contract whose one dimension is `enterprise_license`. AWS Marketplace
- * grants the buyer a license in AWS License Manager, and the running product reads it. While the
- * license is active, the Enterprise suite is on (`ENTERPRISE_ENABLED`). Without one, Sim runs as the
- * open-source core, so a lapsed renewal or an unreachable License Manager never locks a buyer out
- * of their deployment.
- *
- * The check reads the license rather than checking a unit out of it. A contract usually covers the
- * whole deployment with one unit, so checking it out from every replica would make them compete
- * for it, and a unit left checked out (a failed check-in holds it for an hour) would read exactly
- * like an expired license.
+ * The listing sells an annual contract. The buyer's AWS License Manager license carries the
+ * contract's counted dimensions plus an uncounted `AWS::Marketplace::Usage` entitlement held while
+ * the agreement is active. Sim checks the uncounted one with a provisional `CheckoutLicense`, so
+ * every replica can check at once (a counted unit would go to one replica only), using only the
+ * permission in AWS's managed `AWSLicenseManagerConsumptionPolicy`. While the license is active, the
+ * Enterprise suite is on (`ENTERPRISE_ENABLED`). Without one, Sim runs as the open-source core, so a lapsed renewal or
+ * an unreachable License Manager never locks a buyer out of their deployment.
  *
  * Opt-in: nothing here runs unless {@link PRODUCT_SKU_ENV} is set, which only the Marketplace
  * Helm profile does. Enterprise flags are read once at startup by both the server and the
- * browser, so instead of flipping them live, a re-check that sees the answer change asks the
- * process to shut down and the orchestrator starts it again in the right mode.
+ * browser, so instead of flipping them live, a re-check that sees the answer change (a downgrade
+ * once confirmed) asks the process to shut down and the orchestrator starts it again in the right
+ * mode.
  */
 
 const logger = createLogger('AwsMarketplaceContainerLicense')
@@ -33,21 +30,47 @@ const logger = createLogger('AwsMarketplaceContainerLicense')
 const PRODUCT_SKU_ENV = 'AWS_MARKETPLACE_LICENSE_PRODUCT_SKU'
 
 /**
- * Optional override for where the license is read. License Manager replicates a granted license to
- * other Regions, so the default is the pod's own Region, the same chain AWS's EKS walkthrough uses.
+ * Optional override for where the license is checked. License Manager replicates a granted license
+ * to other Regions, so the default is the pod's own Region, the same chain AWS's EKS walkthrough uses.
  */
 const LICENSE_REGION_ENV = 'AWS_MARKETPLACE_LICENSE_REGION'
 
 /** The issuer every AWS Marketplace license is signed by (a fixed value, not a placeholder). */
 const MARKETPLACE_KEY_FINGERPRINT = 'aws:294406891311:AWS/Marketplace:issuer-fingerprint'
 
-/** The listing's contract dimension API name. */
-const ENTERPRISE_ENTITLEMENT = 'enterprise_license'
+/** The uncounted entitlement every AWS Marketplace license holds while its agreement is active. */
+const MARKETPLACE_USAGE_ENTITLEMENT = 'AWS::Marketplace::Usage'
 
 /** AWS recommends re-checking every 15 minutes to pick up renewals, upgrades, and cancellations. */
 const RECHECK_INTERVAL_MS = 15 * 60 * 1000
 
-const ENTERPRISE_FLAGS = ['ENTERPRISE_ENABLED', 'NEXT_PUBLIC_ENTERPRISE_ENABLED'] as const
+/** Replicas start together; a random part of this added to each re-check keeps them apart. */
+const RECHECK_JITTER_MS = 2 * 60 * 1000
+
+/**
+ * Replicas see a change together; each waits a random part of this before restarting, so a renewal
+ * or lapse never takes every replica down at once.
+ */
+const RESTART_SPREAD_MS = 10 * 60 * 1000
+
+/**
+ * Consecutive "not entitled" re-checks a running Enterprise deployment needs before it switches
+ * Enterprise off, so one spurious answer never restarts a paying customer's replicas. A real lapse
+ * takes effect one re-check later.
+ */
+const DOWNGRADE_CONFIRMATIONS = 2
+
+/** License Manager's answers when the account holds no active license with the entitlement. */
+const NO_ENTITLEMENT_ERRORS = new Set([
+  'NoEntitlementsAllowedException',
+  'ResourceNotFoundException',
+])
+
+/**
+ * The check was refused: the ServiceAccount's IAM role lacks the permission, or License Manager's
+ * service-linked role is missing from the account. A setup problem, never a verdict.
+ */
+const PERMISSION_ERRORS = new Set(['AccessDeniedException', 'AuthorizationException'])
 
 /** `unknown` is a failed check (network, permissions, throttling), never a verdict on the license. */
 type LicenseState = 'entitled' | 'not-entitled' | 'unknown'
@@ -64,17 +87,24 @@ function createClient(): LicenseManagerClient {
   })
 }
 
-/**
- * An AWS Marketplace license this product's buyer holds is current when License Manager reports it
- * `AVAILABLE`, its issuer is AWS Marketplace, and it carries the Enterprise entitlement. License
- * Manager moves an ended, cancelled, or suspended license out of `AVAILABLE` itself.
- */
-function isActiveEnterpriseLicense(license: GrantedLicense): boolean {
-  return (
-    license.Status === 'AVAILABLE' &&
-    license.Issuer?.KeyFingerprint === MARKETPLACE_KEY_FINGERPRINT &&
-    (license.Entitlements ?? []).some((entitlement) => entitlement.Name === ENTERPRISE_ENTITLEMENT)
-  )
+function classifyFailure(error: unknown): LicenseState {
+  const name = error instanceof Error ? error.name : undefined
+  if (name && NO_ENTITLEMENT_ERRORS.has(name)) {
+    logger.info('AWS License Manager reports no active Enterprise entitlement', { error: name })
+    return 'not-entitled'
+  }
+  if (name && PERMISSION_ERRORS.has(name)) {
+    logger.error('AWS License Manager refused the license check', {
+      errorName: name,
+      error: getErrorMessage(error, 'Unknown error'),
+    })
+    return 'unknown'
+  }
+  logger.warn('Could not check the AWS Marketplace Enterprise license', {
+    errorName: name,
+    error: getErrorMessage(error, 'Unknown error'),
+  })
+  return 'unknown'
 }
 
 async function checkLicense(
@@ -82,31 +112,35 @@ async function checkLicense(
   productSku: string
 ): Promise<LicenseState> {
   try {
-    let nextToken: string | undefined
-    do {
-      const page = await client.send(
-        new ListReceivedLicensesCommand({
-          Filters: [
-            { Name: 'ProductSKU', Values: [productSku] },
-            { Name: 'Fingerprint', Values: [MARKETPLACE_KEY_FINGERPRINT] },
-          ],
-          NextToken: nextToken,
-        })
-      )
-      if ((page.Licenses ?? []).some(isActiveEnterpriseLicense)) return 'entitled'
-      nextToken = page.NextToken
-    } while (nextToken)
-    return 'not-entitled'
+    const checkout = await client.send(
+      new CheckoutLicenseCommand({
+        ProductSKU: productSku,
+        CheckoutType: 'PROVISIONAL',
+        KeyFingerprint: MARKETPLACE_KEY_FINGERPRINT,
+        Entitlements: [{ Name: MARKETPLACE_USAGE_ENTITLEMENT, Unit: 'None' }],
+        ClientToken: generateId(),
+      })
+    )
+    const allowed = (checkout.EntitlementsAllowed ?? []).some(
+      (entitlement) => entitlement.Name === MARKETPLACE_USAGE_ENTITLEMENT
+    )
+    return allowed ? 'entitled' : 'not-entitled'
   } catch (error) {
-    logger.warn('Could not check the AWS Marketplace Enterprise license', {
-      message: getErrorMessage(error, 'Unknown error'),
-    })
-    return 'unknown'
+    return classifyFailure(error)
   }
 }
 
 function setEnterpriseFlags(enabled: boolean): void {
-  for (const flag of ENTERPRISE_FLAGS) process.env[flag] = enabled ? 'true' : 'false'
+  process.env[ENTERPRISE_MASTER_ENV_VAR] = enabled ? 'true' : 'false'
+}
+
+function restartToApply(state: LicenseState): void {
+  const delayMs = randomInt(0, RESTART_SPREAD_MS)
+  logger.info('AWS Marketplace Enterprise license changed; restarting to apply it', {
+    state,
+    delayMs,
+  })
+  setTimeout(() => process.kill(process.pid, 'SIGTERM'), delayMs)
 }
 
 /**
@@ -129,13 +163,19 @@ export async function applyAwsMarketplaceContainerLicense(): Promise<void> {
     { state: bootState }
   )
 
-  const recheck = setInterval(async () => {
+  const scheduleRecheck = () => {
+    setTimeout(recheck, RECHECK_INTERVAL_MS + randomInt(0, RECHECK_JITTER_MS)).unref()
+  }
+  let consecutiveNotEntitled = 0
+  const recheck = async () => {
     const state = await checkLicense(client, productSku)
-    const entitledNow = state === 'entitled'
-    if (state === 'unknown' || entitledNow === enterpriseAtBoot) return
-    logger.info('AWS Marketplace Enterprise license changed; restarting to apply it', { state })
-    clearInterval(recheck)
-    process.kill(process.pid, 'SIGTERM')
-  }, RECHECK_INTERVAL_MS)
-  recheck.unref()
+    // A failed check keeps the current mode.
+    consecutiveNotEntitled = state === 'not-entitled' ? consecutiveNotEntitled + 1 : 0
+    const changed =
+      (state === 'entitled' && !enterpriseAtBoot) ||
+      (enterpriseAtBoot && consecutiveNotEntitled >= DOWNGRADE_CONFIRMATIONS)
+    if (changed) return restartToApply(state)
+    scheduleRecheck()
+  }
+  scheduleRecheck()
 }

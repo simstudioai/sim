@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogGetSessionRecordingParams {
@@ -46,6 +46,7 @@ export const getSessionRecordingTool: ToolConfig<
   name: 'PostHog Get Session Recording',
   description: 'Get details of a specific session recording in PostHog by ID.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -87,7 +88,7 @@ export const getSessionRecordingTool: ToolConfig<
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region, params.host)
-      return `${baseUrl}/api/projects/${params.projectId}/session_recordings/${params.recordingId}/`
+      return `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/session_recordings/${postHogPathSegment(params.recordingId, 'recordingId')}/`
     },
     method: 'GET',
     headers: (params) => ({

@@ -1,0 +1,39 @@
+{
+  "title": "xAI",
+  "pages": [
+    "grok-4-7",
+    "grok-4-6",
+    "grok-4-5",
+    "grok-4-3",
+    "grok-4-latest",
+    "grok-4-0709",
+    "grok-4-1-fast-reasoning",
+    "grok-4-1-fast-non-reasoning",
+    "grok-4-fast-reasoning",
+    "grok-4-fast-non-reasoning",
+    "grok-code-fast-1",
+    "grok-4-20-0309-reasoning",
+    "grok-4-20-0309-non-reasoning",
+    "grok-4-20-multi-agent-0309",
+    "grok-3-latest",
+    "grok-3-fast-latest"
+  ],
+  "labels": {
+    "grok-4-7": "Grok 4.7",
+    "grok-4-6": "Grok 4.6",
+    "grok-4-5": "Grok 4.5",
+    "grok-4-3": "Grok 4.3",
+    "grok-4-latest": "Grok 4 Latest",
+    "grok-4-0709": "Grok 4 0709",
+    "grok-4-1-fast-reasoning": "Grok 4.1 Fast Reasoning",
+    "grok-4-1-fast-non-reasoning": "Grok 4.1 Fast Non Reasoning",
+    "grok-4-fast-reasoning": "Grok 4 Fast Reasoning",
+    "grok-4-fast-non-reasoning": "Grok 4 Fast Non Reasoning",
+    "grok-code-fast-1": "Grok Code Fast 1",
+    "grok-4-20-0309-reasoning": "Grok 4.20 0309 Reasoning",
+    "grok-4-20-0309-non-reasoning": "Grok 4.20 0309 Non Reasoning",
+    "grok-4-20-multi-agent-0309": "Grok 4.20 Multi Agent 0309",
+    "grok-3-latest": "Grok 3 Latest",
+    "grok-3-fast-latest": "Grok 3 Fast Latest"
+  }
+}

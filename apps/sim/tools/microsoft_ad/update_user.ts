@@ -3,6 +3,7 @@ import type {
   MicrosoftAdUpdateUserResponse,
 } from '@/tools/microsoft_ad/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const updateUserTool: ToolConfig<
   MicrosoftAdUpdateUserParams,
@@ -12,6 +13,7 @@ export const updateUserTool: ToolConfig<
   name: 'Update Azure AD User',
   description: 'Update user properties in Azure AD (Microsoft Entra ID)',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -83,7 +85,7 @@ export const updateUserTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
     },
     method: 'PATCH',
     headers: (params) => ({

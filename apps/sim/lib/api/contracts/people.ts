@@ -38,6 +38,14 @@ const personSchema = personSummarySchema.extend({
   location: z.string().nullable(),
   /** `YYYY-MM-DD`. */
   startDate: z.string().nullable(),
+  /** IANA time zone, from the directory source or the person's Slack profile. */
+  timezone: z.string().nullable(),
+  /** The person's user ID in one of the organization's Slack Search workspaces. */
+  slackUserId: z.string().nullable(),
+  /** The Slack workspace {@link slackUserId} belongs to. */
+  slackTeamId: z.string().nullable(),
+  /** People who report to this person; listed people only. */
+  reportCount: z.number().int().optional(),
   /** The manager as shown; `null` when there is none or they are suspended. */
   manager: personSummarySchema.nullable(),
   /** The stored manager link, kept while that manager is suspended. */
@@ -93,6 +101,9 @@ export const listDepartmentsContract = defineRouteContract({
   },
 })
 
+/** The most direct reports one chart request returns; larger teams page through the rest. */
+export const CHART_REPORTS_PAGE_SIZE = 50
+
 export const getPeopleChartContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/people/chart',
@@ -100,7 +111,12 @@ export const getPeopleChartContract = defineRouteContract({
   query: z.object({
     memberId: personParams.shape.memberId.optional(),
     page: z.coerce.number().int().min(1).max(1_000_000).default(1),
-    size: z.coerce.number().int().min(1).max(4).default(4),
+    size: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(CHART_REPORTS_PAGE_SIZE)
+      .default(CHART_REPORTS_PAGE_SIZE),
   }),
   response: {
     mode: 'json',

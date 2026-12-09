@@ -12,7 +12,7 @@ export const simWorkspaceEventTrigger: TriggerConfig = {
   name: 'Sim Workspace Events',
   provider: SIM_TRIGGER_PROVIDER,
   description:
-    'Triggers when workspace events occur: run errors or successes, deployments, and alert conditions like latency or cost spikes',
+    'Triggers when workspace events occur: run errors or successes, deployments, schedules Sim turns off, and alert conditions like latency or cost spikes',
   version: '1.0.0',
   icon: SimTriggerIcon,
 
@@ -26,6 +26,7 @@ export const simWorkspaceEventTrigger: TriggerConfig = {
         { id: 'execution_success', label: 'Run Success', group: 'Events' },
         { id: 'workflow_deployed', label: 'Workflow Deployed', group: 'Events' },
         { id: 'workflow_undeployed', label: 'Workflow Undeployed', group: 'Events' },
+        { id: 'schedule_disabled', label: 'Schedule Disabled', group: 'Events' },
         { id: 'consecutive_failures', label: 'Consecutive Failures', group: 'Alert Conditions' },
         { id: 'failure_rate', label: 'Failure Rate', group: 'Alert Conditions' },
         { id: 'latency_threshold', label: 'Latency Threshold', group: 'Alert Conditions' },

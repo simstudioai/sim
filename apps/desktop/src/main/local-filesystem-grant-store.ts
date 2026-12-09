@@ -15,6 +15,7 @@ const MAX_GRANT_ID_LENGTH = 128
 const MAX_GRANT_NAME_LENGTH = 512
 const MAX_GRANT_PATH_LENGTH = 4_096
 const MAX_GRANT_BOOKMARK_LENGTH = 256 * 1024
+const VOLUME_ID_PATTERN = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/
 const logger = createLogger('LocalFilesystemGrantStore')
 
 export interface PersistedLocalFilesystemGrant {
@@ -23,6 +24,8 @@ export interface PersistedLocalFilesystemGrant {
   rootPath: string
   dev?: number | string
   ino?: number | string
+  /** The volume UUID; null when the volume has none, absent on grants saved before it was kept. */
+  volume?: string | null
   bookmark?: string
 }
 
@@ -68,6 +71,9 @@ function isPersistedGrant(value: unknown): value is PersistedLocalFilesystemGran
     !grant.rootPath.includes('\0') &&
     ((grant.dev === undefined && grant.ino === undefined) ||
       (isStoredIdentity(grant.dev) && isStoredIdentity(grant.ino))) &&
+    (grant.volume === undefined ||
+      grant.volume === null ||
+      (typeof grant.volume === 'string' && VOLUME_ID_PATTERN.test(grant.volume))) &&
     (grant.bookmark === undefined ||
       (typeof grant.bookmark === 'string' &&
         grant.bookmark.length > 0 &&

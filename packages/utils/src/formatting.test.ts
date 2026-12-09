@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatLowerBound, getTimezoneAbbreviation } from './formatting.js'
+import { formatLowerBound, getTimezoneAbbreviation } from './formatting.js'
 
 describe('getTimezoneAbbreviation', () => {
   it('resolves a valid IANA timezone outside the hardcoded map via Intl instead of the raw string', () => {
@@ -33,13 +33,6 @@ describe('getTimezoneAbbreviation daylight handling', () => {
   it('keeps the standard abbreviation for zones without daylight time', () => {
     expect(getTimezoneAbbreviation('Asia/Tokyo', new Date('2026-01-15T12:00:00Z'))).toBe('JST')
     expect(getTimezoneAbbreviation('Asia/Singapore', new Date('2026-07-15T12:00:00Z'))).toBe('SGT')
-  })
-})
-
-describe('formatDuration', () => {
-  it('formats sub-millisecond durations', () => {
-    expect(formatDuration(0.5)).toBe('0.50ms')
-    expect(formatDuration(0.001)).toBe('0ms')
   })
 })
 

@@ -58,6 +58,7 @@ export function getConversationBinding(providerId: ProviderId, request: Provider
         providerId,
         model: request.model,
         endpoint:
+          request.byokBaseUrl ??
           request.azureEndpoint ??
           (providerId === 'azure-openai' ? env.AZURE_OPENAI_ENDPOINT : undefined) ??
           (providerId === 'vllm'
@@ -75,8 +76,11 @@ export function getConversationBinding(providerId: ProviderId, request: Provider
         context: request.context,
         account: {
           apiKey: request.apiKey,
-          accessKey: request.bedrockAccessKeyId,
-          secretKey: request.bedrockSecretKey,
+          // A saved credential signs alone and resolves to new session keys each run, so the
+          // credential is the account and inline keys left on the block are not.
+          ...(request.bedrockSession
+            ? { bedrockCredential: request.bedrockSession.credentialId }
+            : { accessKey: request.bedrockAccessKeyId, secretKey: request.bedrockSecretKey }),
         },
         project: request.vertexProject,
         location: request.vertexLocation,

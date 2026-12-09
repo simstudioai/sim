@@ -7,12 +7,9 @@ import {
 } from '@/scripts/function-sandbox-packages'
 import {
   assertFunctionSandboxParityMatches,
-  createFunctionPythonVersionsAssert,
   createFunctionSandboxParityProbe,
   type FunctionSandboxParityManifest,
-  getPinnedFunctionPythonPackages,
   parseFunctionSandboxParityManifest,
-  serializeFunctionSandboxParityManifest,
 } from '@/scripts/function-sandbox-parity-manifest'
 
 function createManifest(): FunctionSandboxParityManifest {
@@ -30,12 +27,6 @@ function createManifest(): FunctionSandboxParityManifest {
 }
 
 describe('Function sandbox parity manifest', () => {
-  it('parses the complete exact provider surface', () => {
-    const manifest = createManifest()
-    expect(parseFunctionSandboxParityManifest(manifest)).toEqual(manifest)
-    expect(JSON.parse(serializeFunctionSandboxParityManifest(manifest))).toEqual(manifest)
-  })
-
   it('rejects missing, reordered, and unsafe package values', () => {
     const missing = createManifest()
     missing.pythonPackages.pop()
@@ -85,18 +76,6 @@ describe('Function sandbox parity manifest', () => {
 
     expect(() => assertFunctionSandboxParityMatches(expected, actual)).toThrow(
       'Node 20.19.0 (expected 20.20.2); numpy 999.0.0 (expected 1.0.0)'
-    )
-  })
-
-  it('builds exact Daytona Python requirements from the accepted baseline', () => {
-    const manifest = createManifest()
-    expect(getPinnedFunctionPythonPackages(manifest)).toHaveLength(49)
-    expect(getPinnedFunctionPythonPackages(manifest)[0]).toBe('numpy==1.0.0')
-    expect(createFunctionPythonVersionsAssert(manifest)).toContain(
-      'metadata.version(item["distribution"]) == item["version"]'
-    )
-    expect(createFunctionPythonVersionsAssert(manifest)).toContain(
-      '"distribution":"numpy","version":"1.0.0"'
     )
   })
 

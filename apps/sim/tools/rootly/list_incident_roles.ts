@@ -2,6 +2,7 @@ import type {
   RootlyListIncidentRolesParams,
   RootlyListIncidentRolesResponse,
 } from '@/tools/rootly/types'
+import { rootlyErrorMessage } from '@/tools/rootly/utils'
 import { ROOTLY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -13,6 +14,7 @@ export const rootlyListIncidentRolesTool: ToolConfig<
   name: 'Rootly List Incident Roles',
   description: 'List incident roles configured in Rootly (e.g. commander, scribe).',
   version: '1.0.0',
+  effect: 'read',
   oauth: ROOTLY_CREDENTIAL_OAUTH,
 
   params: {
@@ -64,7 +66,7 @@ export const rootlyListIncidentRolesTool: ToolConfig<
       return {
         success: false,
         output: { incidentRoles: [], totalCount: 0 },
-        error: errorData.errors?.[0]?.detail || `HTTP ${response.status}: ${response.statusText}`,
+        error: rootlyErrorMessage(errorData, response),
       }
     }
 

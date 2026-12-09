@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesInsertTextTool')
@@ -30,6 +31,7 @@ export const insertTextTool: ToolConfig<InsertTextParams, InsertTextResponse> = 
   description:
     'Insert text into a shape or table cell in a Google Slides presentation. Use this to add text to text boxes, shapes, or table cells.',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -77,7 +79,7 @@ export const insertTextTool: ToolConfig<InsertTextParams, InsertTextResponse> = 
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

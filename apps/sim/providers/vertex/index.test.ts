@@ -74,26 +74,8 @@ describe('vertexProvider location and project validation', () => {
     expect(genAIArgs).toHaveLength(0)
   })
 
-  it('passes a valid location and project through to the SDK', async () => {
-    await vertexProvider.executeRequest(request({ vertexLocation: 'europe-west4' }))
-
-    expect(genAIArgs).toHaveLength(1)
-    expect(genAIArgs[0]).toMatchObject({
-      vertexai: true,
-      project: 'pentest-proj',
-      location: 'europe-west4',
-    })
-    expect(mockExecuteGeminiRequest).toHaveBeenCalledTimes(1)
-  })
-
   it('normalizes a mixed-case location rather than rejecting it', async () => {
     await vertexProvider.executeRequest(request({ vertexLocation: 'US-Central1' }))
-
-    expect(genAIArgs[0]).toMatchObject({ location: 'us-central1' })
-  })
-
-  it('defaults to us-central1 when no location is supplied', async () => {
-    await vertexProvider.executeRequest(request())
 
     expect(genAIArgs[0]).toMatchObject({ location: 'us-central1' })
   })

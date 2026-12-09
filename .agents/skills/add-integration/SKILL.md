@@ -111,8 +111,8 @@ service id:
    `mode: 'advanced'`. An existing block that already takes the secret inline is never edited in
    place: add a credential-only successor (`add-block` → Credential-only successor).
 
-Then run `generate-docs`, `generate:block-successors`, `generate:deployment-config`, and
-`generate:tool-metadata`, and `check-block-registry.ts origin/staging`. This pattern does not fit
+Then run `bun run generate` (every generated artifact, docs included) and
+`check-block-registry.ts origin/staging`. This pattern does not fit
 hosted-key tools, model-provider keys, two-secret or username/password logins, or a host chosen
 per call.
 
@@ -189,6 +189,11 @@ Never point a tool at `/api/...`, construct an absolute URL back to Sim, declare
 `request.internal`, add a `directExecution` property (it fails `bun run check:tool-request-boundary`), or add an API route merely to reuse code, normalize files, or authorize
 resources. A real external/browser route and an in-process tool may share the same operation, but
 neither calls the other. Follow the full transport and handler rules in the `add-tools` skill.
+
+Every tool declares `effect: 'read' | 'write'`, classified from the API docs you researched in Step 1
+by the rules in `add-tools` → Declaring the effect. `bun run check:tool-effects` checks only that the
+label agrees with the HTTP method (or carries a `// tool-effect:` reason); classifying POST and
+in-process operations is on you.
 
 **types.ts:**
 ```typescript
@@ -371,6 +376,8 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
 }
 ```
 
+Then run `bun run generate:sdk-names` and commit the new `apps/sim/blocks/sdk-names/<type>.json` and the regenerated `apps/sim/blocks/sdk-names.generated.ts` (names are add-only: never edit or delete an existing entry; on a merge conflict in the generated module, rerun the generator), so workflow source gets a typed builder for the new block (`check:sdk-names` fails CI until it runs).
+
 ### Trigger Registry (`apps/sim/triggers/registry.ts`) - If triggers exist
 
 ```typescript
@@ -436,7 +443,7 @@ a resolvable capability must fail validation; an independent service account use
 
 ## Step 8: Generate and Validate the Catalog
 
-Run `bun run generate:tool-metadata`, `bun run scripts/generate-docs.ts`,
+Run `bun run generate:tool-metadata`, `bun run generate:docs`,
 `bun run generate:deployment-config`, then `bun run check:audits` (see the `validate-integration`
 skill → Regenerate Derived Artifacts for the full list and what each check verifies).
 
@@ -462,7 +469,7 @@ In Sim, the {Service} block lets your agents {concrete workflow uses}.
 
 Group the bullets by what the user gets done, not one bullet per tool. Only describe operations the
 block actually ships. Follow `.claude/rules/constitution.md` for voice. Re-run
-`bun run scripts/generate-docs.ts` afterwards and confirm the section survived unchanged.
+`bun run generate:docs` afterwards and confirm the section survived unchanged.
 
 The docs generator refreshes `packages/deployment-config/src/integrations.json`, and the deployment
 config generator projects service-account provider IDs from that catalog plus the canonical OAuth
@@ -504,6 +511,7 @@ If creating V2 versions (API-aligned outputs):
 - [ ] No tool points to `/api/...`, constructs a URL back to Sim, declares `request.internal` or a
       `directExecution` property (fails `bun run check:tool-request-boundary`), or has an HTTP fallback for an in-process operation
 - [ ] All params have correct visibility
+- [ ] Every tool declares `effect` from its documented semantics; `bun run check:tool-effects` passes
 - [ ] All nullable fields use `?? null`
 - [ ] All optional outputs have `optional: true`
 - [ ] Created `index.ts` barrel export
@@ -580,7 +588,7 @@ If creating V2 versions (API-aligned outputs):
 - [ ] Registered all triggers in `triggers/registry.ts`
 
 ### Docs and deployment metadata
-- [ ] Ran `bun run scripts/generate-docs.ts`
+- [ ] Ran `bun run generate:docs`
 - [ ] Ran `bun run generate:deployment-config` for OAuth or service-account changes
 - [ ] Verified docs file created
 - [ ] Wrote the `{/* MANUAL-CONTENT-START:intro */}` section under `<BlockInfoCard />` and confirmed it survives a regenerate
@@ -598,6 +606,7 @@ If creating V2 versions (API-aligned outputs):
 - [ ] Verified `tools.config.params` correctly maps and coerces all param types
 - [ ] Verified every tool output and `transformResponse` path against documented or live-verified JSON responses
 - [ ] If any response schema remained unknown, explicitly told the user instead of guessing
+- [ ] Ran the block in a workflow with `sim workflows run <workflowId> --dry`: each write is in `sideEffects.stubbed` (at most 50 entries; the rest are counted in `sideEffects.omitted.stubbed`) with the documented request where `request` is not `null` (null: the run could not vouch it was free of secrets, or could not build it once they were masked), and each read ran for real; a write absent from `stubbed` counts only if its block ran (not on an untaken branch or `--mock`ed) (send one write for real only with `--allow <block>` against a test resource)
 - [ ] `{Service}BlockMeta` exported with at least 7 templates, each having `icon`, `title`, `prompt`, `modules`, `category`, and `tags`
 
 ## File Handling

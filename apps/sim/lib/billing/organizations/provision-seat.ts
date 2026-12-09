@@ -2,20 +2,17 @@ import { subscription as subscriptionTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import { CREDIT_TIERS } from '@/lib/billing/constants'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { ensureOrganizationForTeamSubscriptionTx } from '@/lib/billing/organization'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import {
-  buildPlanName,
-  getPlanTierCredits,
-  isEnterprise,
-  isPro,
-  isTeam,
-} from '@/lib/billing/plan-helpers'
+import { buildPlanName, getPlanTierCredits, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
-import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
+import {
+  hasUsableSubscriptionStatus,
+  isTrialingSubscription,
+} from '@/lib/billing/subscriptions/utils'
 import {
   enqueueCancelAtPeriodEndSync,
   enqueueSubscriptionSeatsSync,
@@ -123,15 +120,15 @@ async function ensureOrganizationOnTeamPlan(
   await acquireOrganizationMutationLock(executor, organizationId)
   await assertNoUnresolvedEnterpriseIssuance(executor, organizationId)
 
-  const orgSub = await getOrganizationSubscription(organizationId, {
-    onError: 'throw',
+  const { subscription: orgSub, policy } = await getOrganizationBillingPolicy(
     executor,
-  })
+    organizationId
+  )
   if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) {
     return { success: false, failureCode: 'upgrade-required' }
   }
 
-  if (isEnterprise(orgSub.plan)) {
+  if (policy.seats !== 'on-demand') {
     return { success: true, organizationId, fixedSeats: true }
   }
 
@@ -164,7 +161,13 @@ async function convertPersonalSubscriptionToTeam(
     onError: 'throw',
     executor,
   })
-  if (!personalSub || !hasUsableSubscriptionStatus(personalSub.status)) {
+  // A trial cannot become a seat-billed team: the team would inherit Pro's trial without its
+  // capped allowance, and nothing has been paid yet.
+  if (
+    !personalSub ||
+    !hasUsableSubscriptionStatus(personalSub.status) ||
+    isTrialingSubscription(personalSub)
+  ) {
     return { success: false, failureCode: 'upgrade-required' }
   }
 

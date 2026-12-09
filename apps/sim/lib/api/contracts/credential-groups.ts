@@ -5,6 +5,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { CONNECT_RETURN_DESTINATIONS } from '@/lib/credential-groups/connect-return'
 import {
   CREDENTIAL_GROUP_MCP_SERVER_LIMIT,
   CREDENTIAL_GROUP_WORKFLOW_ACCESS_LIMIT,
@@ -12,6 +13,7 @@ import {
   CREDENTIAL_GROUP_WORKFLOW_NAME_MAX_LENGTH,
 } from '@/lib/credential-groups/limits'
 import { MANAGED_MCP_CONNECTOR_IDS } from '@/lib/credential-groups/managed-mcp-connectors'
+import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oauth-intent'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
@@ -136,6 +138,10 @@ export const credentialGroupEnrollmentMcpConnectionSchema = z.object({
 })
 
 export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSchema.extend({
+  /** A workflow asked this person to connect, rather than an admin. */
+  requestedByWorkflow: z.boolean(),
+  /** The person accepted: the enrollment is bound to their Sim account. */
+  bound: z.boolean(),
   connections: z
     .array(credentialGroupEnrollmentConnectionSchema)
     .max((CREDENTIAL_GROUP_PROVIDER_IDS.length + 1) * 3),
@@ -570,8 +576,19 @@ export const slackCredentialGroupConfigurationCallbackContract = defineRouteCont
   response: { mode: 'text' },
 })
 
+/**
+ * Where to offer to send the person once they are done. Any other value is ignored, never refused,
+ * so a mangled link still connects.
+ */
+const connectReturnQuerySchema = z.enum(CONNECT_RETURN_DESTINATIONS).optional().catch(undefined)
+
+const completeCredentialGroupEnrollmentQuerySchema = z.object({
+  return: connectReturnQuerySchema,
+})
+
 export const startCredentialGroupOAuthQuerySchema = z.object({
-  returnTo: z.enum(['search', 'accounts']).optional(),
+  origin: z.enum(CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS).optional(),
+  return: connectReturnQuerySchema,
 })
 export type StartCredentialGroupOAuthQuery = z.output<typeof startCredentialGroupOAuthQuerySchema>
 
@@ -587,13 +604,33 @@ export const startCredentialGroupMcpOAuthContract = defineRouteContract({
   method: 'GET',
   path: '/api/credential-groups/enroll/[token]/mcp/[mcpServerId]',
   params: startCredentialGroupMcpOAuthParamsSchema,
+  query: startCredentialGroupOAuthQuerySchema,
   response: { mode: 'empty' },
+})
+
+/**
+ * The connect page's Connect button, the only request that enrolls, binds, or mints a link for
+ * the connect URL. A same-origin form POST, so a cross-site navigation or a link unfurler cannot
+ * make it.
+ */
+export const startCredentialGroupConnectContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/credential-groups/connect/[publicId]',
+  params: z.object({ publicId: z.string().min(1).max(128) }),
+  query: z.object({
+    provider: z.string().min(1).max(128),
+    optionId: z.string().min(1).max(128).optional(),
+    for: z.string().min(1).max(64).optional(),
+    return: connectReturnQuerySchema,
+  }),
+  response: { mode: 'redirect' },
 })
 
 export const completeCredentialGroupEnrollmentContract = defineRouteContract({
   method: 'POST',
   path: '/api/credential-groups/enroll/[token]/complete',
   params: publicCredentialGroupEnrollmentParamsSchema,
+  query: completeCredentialGroupEnrollmentQuerySchema,
   response: { mode: 'empty' },
 })
 

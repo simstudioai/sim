@@ -1,7 +1,17 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
+import {
+  inputValidationMock,
+  inputValidationMockFns,
+} from '@sim/testing/mocks/input-validation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { exchangeClientCredentialsGrant } from '@/lib/credentials/client-credentials-grant'
+import { EgressRefusedError } from '@/lib/core/network/transport.server'
+import {
+  exchangeClientCredentialsGrant,
+  postToConfiguredTokenEndpoint,
+} from '@/lib/credentials/client-credentials-grant'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
+
+vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 const mockFetch = vi.fn<typeof fetch>()
 
@@ -104,6 +114,16 @@ describe('exchangeClientCredentialsGrant', () => {
     }
   )
 
+  it('accepts a lifetime the provider sends as text', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ access_token: 'token-1', expires_in: '1800' }))
+    const startedAt = Date.now()
+
+    const { expiresAt } = await exchangeClientCredentialsGrant(REQUEST)
+
+    expect(expiresAt.getTime()).toBeGreaterThanOrEqual(startedAt + 1_800_000)
+    expect(expiresAt.getTime()).toBeLessThan(startedAt + 1_860_000)
+  })
+
   it('never keeps a token longer than the lifetime cap', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ access_token: 'token-1', expires_in: 9_999_999 }))
 
@@ -140,13 +160,22 @@ describe('exchangeClientCredentialsGrant', () => {
     await expect(
       exchangeClientCredentialsGrant({ ...REQUEST, classifyRefusal })
     ).rejects.toMatchObject({ code: 'grant_not_permitted', status: 400 })
-    expect(classifyRefusal).toHaveBeenCalledWith(400, expect.stringContaining('org_mismatch'))
+    expect(classifyRefusal).toHaveBeenCalledWith(
+      400,
+      expect.stringContaining('org_mismatch'),
+      undefined
+    )
   })
 
   it.each([
     ['no access token', { expires_in: 3600 }],
     ['a blank access token', { access_token: ' ', expires_in: 3600 }],
     ['no lifetime', { access_token: 'token-1' }],
+    [
+      'a lifetime that is not a whole number of seconds',
+      { access_token: 'token-1', expires_in: '1h' },
+    ],
+    ['a blank lifetime', { access_token: 'token-1', expires_in: '' }],
     ['a fractional lifetime', { access_token: 'token-1', expires_in: 1.5 }],
     ['a non-positive lifetime', { access_token: 'token-1', expires_in: 0 }],
   ])('refuses a token response with %s', async (_label, body) => {
@@ -158,11 +187,79 @@ describe('exchangeClientCredentialsGrant', () => {
     })
   })
 
-  it('refuses a token response that is not JSON', async () => {
-    mockFetch.mockResolvedValue(new Response('<html>gateway</html>', { status: 200 }))
+  it('carries the Retry-After of a throttled exchange, also to a provider classification', async () => {
+    mockFetch.mockImplementation(async () =>
+      jsonResponse({ error: 'slow_down' }, { status: 429, headers: { 'Retry-After': '45' } })
+    )
 
     await expect(exchangeClientCredentialsGrant(REQUEST)).rejects.toMatchObject({
       code: 'provider_unavailable',
+      status: 429,
+      retryAfterMs: 45_000,
     })
+    const classifyRefusal = vi.fn(
+      (status: number, _body: string, retryAfterMs?: number) =>
+        new TokenServiceAccountValidationError(
+          'provider_unavailable',
+          status,
+          { step: REQUEST.step },
+          { retryAfterMs }
+        )
+    )
+    await expect(
+      exchangeClientCredentialsGrant({ ...REQUEST, classifyRefusal })
+    ).rejects.toMatchObject({ retryAfterMs: 45_000 })
+  })
+})
+
+describe('postToConfiguredTokenEndpoint', () => {
+  const secureFetch = inputValidationMockFns.mockSecureFetchWithValidation
+  const CONFIGURED = {
+    url: 'https://instance.example.com/oauth/token',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials',
+    step: 'configured_token_mint',
+  }
+
+  beforeEach(() => {
+    secureFetch.mockReset()
+  })
+
+  it('reports a host the egress policy refuses as the typed host, not an outage', async () => {
+    secureFetch.mockRejectedValueOnce(new EgressRefusedError('private address'))
+
+    await expect(postToConfiguredTokenEndpoint(CONFIGURED)).rejects.toMatchObject({
+      code: 'host_not_allowed',
+      status: 400,
+    })
+  })
+
+  it.each([
+    ['ENOTFOUND', 'site_not_found', 400],
+    ['EAI_AGAIN', 'provider_unavailable', 502],
+  ])('classifies a %s lookup failure as %s', async (resolverCode, code, status) => {
+    secureFetch.mockRejectedValueOnce(
+      new Error('url hostname could not be resolved', {
+        cause: Object.assign(new Error('lookup failed'), { code: resolverCode }),
+      })
+    )
+
+    await expect(postToConfiguredTokenEndpoint(CONFIGURED)).rejects.toMatchObject({
+      code,
+      status,
+    })
+  })
+
+  it('surfaces a caller abort as the abort', async () => {
+    const controller = new AbortController()
+    secureFetch.mockImplementationOnce(async () => {
+      controller.abort()
+      throw new Error('request aborted')
+    })
+
+    const posting = postToConfiguredTokenEndpoint({ ...CONFIGURED, signal: controller.signal })
+
+    await expect(posting).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(posting).rejects.not.toBeInstanceOf(TokenServiceAccountValidationError)
   })
 })

@@ -2,12 +2,7 @@ import { user } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { setEnv } from '@sim/testing/mocks/env.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  clearSuperUserGate,
-  getMothershipBaseURL,
-  getMothershipSourceEnvHeaders,
-  MOTHERSHIP_SOURCE_ENV_HEADER,
-} from './agent-url'
+import { clearSuperUserGate, getMothershipBaseURL } from './agent-url'
 
 await vi.hoisted(async () => {
   const { setEnv } = await import('@sim/testing/mocks/env.mock')
@@ -116,25 +111,5 @@ describe('getMothershipBaseURL', () => {
     await expect(getMothershipBaseURL({ userId: 'admin-1', environment: 'staging' })).resolves.toBe(
       'https://staging.mothership.test'
     )
-  })
-})
-
-describe('getMothershipSourceEnvHeaders', () => {
-  beforeEach(() => {
-    setEnv({ COPILOT_SOURCE_ENV: undefined })
-  })
-
-  it('emits the source environment header for known hosted environments', () => {
-    setEnv({ COPILOT_SOURCE_ENV: 'dev' })
-
-    expect(getMothershipSourceEnvHeaders()).toEqual({
-      [MOTHERSHIP_SOURCE_ENV_HEADER]: 'dev',
-    })
-  })
-
-  it('omits the source environment header for unknown values', () => {
-    setEnv({ COPILOT_SOURCE_ENV: 'local' })
-
-    expect(getMothershipSourceEnvHeaders()).toEqual({})
   })
 })

@@ -1,7 +1,17 @@
+import {
+  DATABASE_CONNECTION_DESCRIPTORS,
+  type DatabaseConnectionProviderId,
+} from '@/lib/credentials/database-connections/descriptors'
+import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/catalog'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
 } from '@/lib/internal/tool-operations/types'
+import {
+  MSSQL_SERVICE_ACCOUNT_PROVIDER_ID,
+  MYSQL_SERVICE_ACCOUNT_PROVIDER_ID,
+  POSTGRESQL_SERVICE_ACCOUNT_PROVIDER_ID,
+} from '@/lib/oauth/types'
 import { isMcpTool } from '@/executor/constants'
 
 type InternalToolOperationHandlerLoader = () => Promise<
@@ -557,6 +567,16 @@ const ORACLE_FUSION_FINANCIALS_TOOL_IDS = [
   'oracle_fusion_financials_update_expense_line',
   'oracle_fusion_financials_update_expense_report',
   'oracle_fusion_financials_update_receivables_invoice',
+] as const
+
+const ORACLE_P6_TOOL_IDS = [
+  'oracle_p6_create_objects',
+  'oracle_p6_delete_object',
+  'oracle_p6_list_activities',
+  'oracle_p6_list_projects',
+  'oracle_p6_query_objects',
+  'oracle_p6_schedule_project',
+  'oracle_p6_update_objects',
 ] as const
 
 const ORACLEDB_TOOL_IDS = [
@@ -1126,6 +1146,7 @@ const ELEVENLABS_TOOL_IDS = [
 
 const JIRA_TOOL_IDS = [
   'jira_write',
+  'jira_bulk_create_issues',
   'jira_update',
   'jira_add_attachment',
   'jira_create_sprint',
@@ -1411,6 +1432,11 @@ const SENDGRID_TOOL_IDS = ['sendgrid_send_mail'] as const
 
 const SMTP_TOOL_IDS = ['smtp_send_mail'] as const
 
+const PALANTIR_FOUNDRY_TOOL_IDS = [
+  'palantir_foundry_upload_attachment',
+  'palantir_foundry_upload_dataset_file',
+] as const
+
 const BOX_TOOL_IDS = ['box_upload_file'] as const
 
 const DROPBOX_TOOL_IDS = ['dropbox_upload'] as const
@@ -1461,7 +1487,11 @@ const DISCORD_TOOL_IDS = ['discord_send_message'] as const
 
 const LINQ_TOOL_IDS = ['linq_create_attachment'] as const
 
-const ASHBY_TOOL_IDS = ['ashby_upload_candidate_file', 'ashby_upload_resume'] as const
+const ASHBY_TOOL_IDS = [
+  'ashby_get_file',
+  'ashby_upload_candidate_file',
+  'ashby_upload_resume',
+] as const
 
 const MICROSOFT_DATAVERSE_TOOL_IDS = ['microsoft_dataverse_upload_file'] as const
 
@@ -1518,6 +1548,34 @@ function registerAwsFamily(
     return withAwsCredential(handler)
   })
   for (const toolId of toolIds) AWS_CREDENTIAL_OPERATION_TOOL_IDS.add(toolId)
+}
+
+/**
+ * Tool id → saved-connection service for every SQL family registered through
+ * `registerSavedDatabaseFamily`, so the wiring can be checked.
+ */
+export const SAVED_DATABASE_CONNECTION_TOOL_SERVICES = new Map<string, string>()
+
+/**
+ * Registers a SQL family wrapped so it also runs on a saved database
+ * connection, and records its tool ids. The wrapper is a no-op for calls
+ * without an executor-authorized connection, so inline-connection calls reach
+ * the family handler unchanged.
+ */
+function registerSavedDatabaseFamily(
+  providerId: DatabaseConnectionProviderId,
+  toolIds: readonly string[],
+  load: () => Promise<InternalToolOperationHandler>
+): void {
+  registerFamily(handlerLoaders, toolIds, async () => {
+    const [{ withSavedDatabaseConnection }, handler] = await Promise.all([
+      import('@/lib/credentials/database-connections/server'),
+      load(),
+    ])
+    return withSavedDatabaseConnection(providerId, handler)
+  })
+  const { service } = DATABASE_CONNECTION_DESCRIPTORS[providerId]
+  for (const toolId of toolIds) SAVED_DATABASE_CONNECTION_TOOL_SERVICES.set(toolId, service)
 }
 
 registerFamily(handlerLoaders, ASHBY_TOOL_IDS, async () => {
@@ -1582,9 +1640,11 @@ registerAwsFamily(
   CLOUDTRAIL_TOOL_IDS,
   async () => (await import('@/lib/internal/cloudtrail/execute-tool')).executeCloudtrailTool
 )
-registerFamily(handlerLoaders, POSTGRESQL_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/postgresql/execute-tool')).executePostgresqlTool
-})
+registerSavedDatabaseFamily(
+  POSTGRESQL_SERVICE_ACCOUNT_PROVIDER_ID,
+  POSTGRESQL_TOOL_IDS,
+  async () => (await import('@/lib/internal/postgresql/execute-tool')).executePostgresqlTool
+)
 registerFamily(handlerLoaders, REDIS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/redis/execute-tool')).executeRedisTool
 })
@@ -1600,9 +1660,11 @@ registerAwsFamily(
   CODEPIPELINE_TOOL_IDS,
   async () => (await import('@/lib/internal/codepipeline/execute-tool')).executeCodepipelineTool
 )
-registerFamily(handlerLoaders, MYSQL_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/mysql/execute-tool')).executeMysqlTool
-})
+registerSavedDatabaseFamily(
+  MYSQL_SERVICE_ACCOUNT_PROVIDER_ID,
+  MYSQL_TOOL_IDS,
+  async () => (await import('@/lib/internal/mysql/execute-tool')).executeMysqlTool
+)
 registerAwsFamily(
   ATHENA_TOOL_IDS,
   async () => (await import('@/lib/internal/athena/execute-tool')).executeAthenaTool
@@ -1623,12 +1685,17 @@ registerAwsFamily(
 registerFamily(handlerLoaders, JUPYTER_TOOL_IDS, async () => {
   return (await import('@/lib/internal/jupyter/execute-tool')).executeJupyterTool
 })
-registerFamily(handlerLoaders, MSSQL_TOOL_IDS, async () => {
-  return (await import('@/lib/internal/mssql/execute-tool')).executeMssqlTool
-})
+registerSavedDatabaseFamily(
+  MSSQL_SERVICE_ACCOUNT_PROVIDER_ID,
+  MSSQL_TOOL_IDS,
+  async () => (await import('@/lib/internal/mssql/execute-tool')).executeMssqlTool
+)
 registerFamily(handlerLoaders, ORACLE_FUSION_FINANCIALS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/oracle-fusion-financials/execute-tool'))
     .executeOracleFusionFinancialsTool
+})
+registerFamily(handlerLoaders, ORACLE_P6_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/oracle-p6/execute-tool')).executeOracleP6Tool
 })
 registerFamily(handlerLoaders, ORACLEDB_TOOL_IDS, async () => {
   return (await import('@/lib/internal/oracledb/execute-tool')).executeOracledbTool
@@ -1856,6 +1923,9 @@ registerFamily(handlerLoaders, SENDGRID_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, SMTP_TOOL_IDS, async () => {
   return (await import('@/lib/internal/smtp/execute-tool')).executeSmtpTool
 })
+registerFamily(handlerLoaders, PALANTIR_FOUNDRY_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/palantir-foundry/execute-tool')).executePalantirFoundryTool
+})
 registerFamily(handlerLoaders, BOX_TOOL_IDS, async () => {
   return (await import('@/lib/internal/box/execute-tool')).executeBoxTool
 })
@@ -1923,6 +1993,10 @@ registerFamily(handlerLoaders, SERVICENOW_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, PIPEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/pipedrive/execute-tool')).executePipedriveTool
 })
+registerFamily(handlerLoaders, ORGANIZATION_SEARCH_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/organization-search/execute-tool'))
+    .executeOrganizationSearchTool
+})
 registerFamily(handlerLoaders, MEMORY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/memory/execute-tool')).executeMemoryTool
 })
@@ -1941,10 +2015,6 @@ handlerLoaders.set(
 
 export function isInternalToolOperationRegistered(toolId: string): boolean {
   return handlerLoaders.has(toolId) || isMcpTool(toolId)
-}
-
-export function getRegisteredInternalToolOperationIds(): string[] {
-  return [...handlerLoaders.keys()]
 }
 
 export async function getInternalToolOperationHandler(

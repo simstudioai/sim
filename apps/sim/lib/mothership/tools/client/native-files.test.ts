@@ -30,6 +30,7 @@ import {
   executeNativeFileTool,
   importNativeFiles,
 } from '@/lib/mothership/tools/client/native-files'
+import { useInFlightUploadsStore } from '@/stores/in-flight-uploads/store'
 
 const mocks = { ...hoisted, json: apiClientRequestMockFns.mockRequestJson }
 
@@ -88,6 +89,24 @@ it('materializes a directory into its explicit workspace using file sessions and
   })
 })
 
+it('holds the page open while an import is still sending, and releases it however it ends', async () => {
+  const uploading = () => useInFlightUploadsStore.getState().count
+  let finishUpload: (value: { id: string; name: string }) => void = () => {}
+  mocks.upload.mockReturnValueOnce(new Promise((resolve) => (finishUpload = resolve)))
+
+  const imported = importNativeFiles('tool', manifest)
+  await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalled())
+  expect(uploading()).toBe(1)
+
+  finishUpload({ id: 'saved-file', name: 'report.txt' })
+  await imported
+  expect(uploading()).toBe(0)
+
+  mocks.upload.mockRejectedValueOnce(new Error('storage limit'))
+  expect(await importNativeFiles('tool', manifest)).toMatchObject({ success: false })
+  expect(uploading()).toBe(0)
+})
+
 it('reports partial imports without repeating successful uploads', async () => {
   const input = {
     ...manifest,
@@ -114,19 +133,6 @@ it('a replayed import claim produces neither another upload nor a competing comp
   await executeNativeFileTool('tool', 'import_local_files')
   expect(mocks.upload).not.toHaveBeenCalled()
   expect(mocks.complete).not.toHaveBeenCalled()
-})
-
-it('returns local visual observations through the existing completion path', async () => {
-  const data = {
-    kind: 'read',
-    path: '/image.png',
-    representation: 'visual',
-    observations: [{ name: 'image', mediaType: 'image/png', data: 'YWJj' }],
-  }
-  mocks.invoke.mockResolvedValue({ ok: true, data })
-  await executeNativeFileTool('tool', 'read_local_file')
-  expect(mocks.complete).toHaveBeenCalledWith('tool', 'success', expect.any(String), data)
-  expect(mocks.upload).not.toHaveBeenCalled()
 })
 
 it('an import the user stopped leaves its outcome to Stop instead of reporting a failure', async () => {

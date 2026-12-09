@@ -72,7 +72,14 @@ describe('Search MCP protocol', () => {
       await server.connect(serverTransport)
       await client.connect(clientTransport)
       const { tools } = await client.listTools()
-      expect(tools.map((tool) => tool.name)).toEqual(['search', 'read_document', 'chat'])
+      expect(tools.map((tool) => tool.name)).toEqual([
+        'search',
+        'read_document',
+        'chat',
+        'list_my_chat_history',
+        'search_experts',
+        'list_my_activity',
+      ])
       const searchSchema = tools.find((tool) => tool.name === 'search')?.inputSchema
       const readSchema = tools.find((tool) => tool.name === 'read_document')?.inputSchema
       expect(searchSchema?.properties).toHaveProperty('nativeQueries')
@@ -100,7 +107,7 @@ describe('Search MCP protocol', () => {
       expect(read.isError).not.toBe(true)
       expect(mocks.liveRead.mock.lastCall?.[0].input).toMatchObject({
         limit: 8,
-        scaledWindow: { documentsInCall: 1 },
+        scaledWindow: true,
       })
       expect(read.content).toEqual([
         { type: 'text', text: expect.stringContaining('Read evidence') },
@@ -112,7 +119,7 @@ describe('Search MCP protocol', () => {
       expect(batchRead.isError).not.toBe(true)
       expect(mocks.liveRead.mock.lastCall?.[0].input).toMatchObject({
         limit: 8,
-        scaledWindow: { documentsInCall: 2 },
+        scaledWindow: true,
       })
       const offsetless = await client.callTool({
         name: 'search',

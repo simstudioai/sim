@@ -47,6 +47,15 @@ interface ProviderPricing extends Pick<SandboxPricing, 'resources' | 'rates'> {
   resourcesByKind?: Partial<Record<SandboxKind, SandboxPricing['resources']>>
 }
 
+/**
+ * A provider the operator runs on their own infrastructure: Sim still meters its
+ * duration, but the operator already pays for the machines, so every rate is zero.
+ */
+const ZERO_COST_PRICING: ProviderPricing = {
+  resources: { vcpu: 0, memoryGiB: 0, diskGiB: 0 },
+  rates: { cpuUsdPerVcpuSecond: 0, memoryUsdPerGiBSecond: 0, diskUsdPerGiBSecond: 0 },
+}
+
 const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing> = {
   e2b: {
     resources: {
@@ -85,6 +94,7 @@ const PRICING_BY_PROVIDER: Record<SandboxProviderId, ProviderPricing> = {
       diskUsdPerGiBSecond: DAYTONA_DISK_USD_PER_GIB_SECOND,
     },
   },
+  kubernetes: ZERO_COST_PRICING,
 }
 
 export function createSandboxPricing(

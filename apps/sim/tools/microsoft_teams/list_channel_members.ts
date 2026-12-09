@@ -3,6 +3,7 @@ import type {
   MicrosoftTeamsToolParams,
 } from '@/tools/microsoft_teams/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listChannelMembersTool: ToolConfig<
   MicrosoftTeamsToolParams,
@@ -12,6 +13,7 @@ export const listChannelMembersTool: ToolConfig<
   name: 'List Microsoft Teams Channel Members',
   description: 'List all members of a Microsoft Teams channel',
   version: '1.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -53,7 +55,7 @@ export const listChannelMembersTool: ToolConfig<
       if (!teamId || !channelId) {
         throw new Error('Team ID and Channel ID are required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/members`
+      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/members`
     },
     method: 'GET',
     headers: (params) => {

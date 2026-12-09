@@ -9,7 +9,7 @@ import type { CreatePaymentParams, PaymentResponse } from '@/tools/square/types'
 import {
   PAYMENT_METADATA_OUTPUT_PROPERTIES,
   PAYMENT_OUTPUT,
-  SQUARE_BASE_URL,
+  SQUARE_ENVIRONMENTS,
   squareHeaders,
 } from '@/tools/square/types'
 import type { ToolConfig } from '@/tools/types'
@@ -27,10 +27,12 @@ export const squareCreatePaymentTool: ToolConfig<
   name: 'Square Create Payment',
   description: 'Take a payment using a payment source such as a card nonce or a card on file',
   version: '1.0.0',
+  effect: 'write',
   oauth: SQUARE_CREDENTIAL_OAUTH,
   errorExtractor: ErrorExtractorId.SQUARE_ERRORS,
 
   params: {
+    environment: SQUARE_ENVIRONMENTS.param,
     apiKey: {
       type: 'string',
       required: true,
@@ -100,7 +102,7 @@ export const squareCreatePaymentTool: ToolConfig<
   },
 
   request: {
-    url: () => `${SQUARE_BASE_URL}/v2/payments`,
+    url: (params) => `${SQUARE_ENVIRONMENTS.apiBase(params.environment)}/v2/payments`,
     method: 'POST',
     headers: (params) => squareHeaders(params.apiKey),
     body: (params) => {

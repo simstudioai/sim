@@ -2,9 +2,11 @@ import {
   buildMailchimpUrl,
   handleMailchimpError,
   type MailchimpMember,
+  mailchimpMemberSegment,
 } from '@/tools/mailchimp/types'
 import { MAILCHIMP_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface MailchimpUnarchiveMemberParams {
   apiKey: string
@@ -31,6 +33,7 @@ export const mailchimpUnarchiveMemberTool: ToolConfig<
   name: 'Unarchive Member in Mailchimp Audience',
   description: 'Restore an archived member to a Mailchimp audience',
   version: '1.0.0',
+  effect: 'write',
   oauth: MAILCHIMP_CREDENTIAL_OAUTH,
 
   params: {
@@ -69,7 +72,10 @@ export const mailchimpUnarchiveMemberTool: ToolConfig<
 
   request: {
     url: (params) =>
-      buildMailchimpUrl(params.apiKey, `/lists/${params.listId}/members/${params.subscriberEmail}`),
+      buildMailchimpUrl(
+        params.apiKey,
+        `/lists/${safeUrlPathSegment(params.listId, 'listId')}/members/${mailchimpMemberSegment(params.subscriberEmail)}`
+      ),
     method: 'PUT',
     headers: (params) => ({
       Authorization: `Bearer ${params.apiKey}`,
@@ -77,6 +83,7 @@ export const mailchimpUnarchiveMemberTool: ToolConfig<
     }),
     body: (params) => ({
       email_address: params.emailAddress,
+      status_if_new: params.status,
       status: params.status,
     }),
   },

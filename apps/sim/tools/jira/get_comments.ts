@@ -1,12 +1,14 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraGetCommentsParams, JiraGetCommentsResponse } from '@/tools/jira/types'
 import { COMMENT_ITEM_PROPERTIES, TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { extractAdfText, getJiraCloudId, transformUser } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
  * Transforms a raw Jira comment object into typed output.
  */
-function transformComment(comment: any) {
+export function transformComment(comment: any) {
   return {
     id: comment.id ?? '',
     body: extractAdfText(comment.body) ?? '',
@@ -23,10 +25,11 @@ function transformComment(comment: any) {
 
 export const jiraGetCommentsTool: ToolConfig<JiraGetCommentsParams, JiraGetCommentsResponse> = {
   id: 'jira_get_comments',
-  assistant: { effect: 'read', version: 1 },
+  assistant: { version: 1 },
   name: 'Jira Get Comments',
   description: 'Get all comments from a Jira issue',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -86,7 +89,7 @@ export const jiraGetCommentsTool: ToolConfig<JiraGetCommentsParams, JiraGetComme
         const startAt = params.startAt ?? 0
         const maxResults = params.maxResults ?? 50
         const orderBy = params.orderBy ?? '-created'
-        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${params.issueKey?.trim() ?? ''}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${orderBy}`
+        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/issue/${safeUrlPathSegment(params.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${encodeURIComponent(orderBy)}`
       }
       return 'https://api.atlassian.com/oauth/token/accessible-resources'
     },
@@ -104,8 +107,8 @@ export const jiraGetCommentsTool: ToolConfig<JiraGetCommentsParams, JiraGetComme
       const startAt = params?.startAt ?? 0
       const maxResults = params?.maxResults ?? 50
       const orderBy = params?.orderBy ?? '-created'
-      const commentsUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${params!.issueKey?.trim() ?? ''}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${orderBy}`
-      const commentsResponse = await fetch(commentsUrl, {
+      const commentsUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issue/${safeUrlPathSegment(params!.issueKey ?? '', 'issueKey')}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=${encodeURIComponent(orderBy)}`
+      const commentsResponse = await outboundFetch(commentsUrl, {
         method: 'GET',
         headers: {
           Accept: 'application/json',

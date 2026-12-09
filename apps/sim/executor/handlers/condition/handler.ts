@@ -1,16 +1,17 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isElseConditionTitle } from '@sim/workflow-types/workflow'
 import { adoptToolFailure, markFailureKind } from '@/lib/core/errors/failure-log'
 import { normalizeStringRecord, normalizeWorkflowVariables } from '@/lib/core/utils/records'
 import {
   isNonRetryableExecutionError,
   NonRetryableExecutionError,
 } from '@/lib/execution/non-retryable-error'
-import { isElseConditionTitle } from '@/lib/workflows/conditions'
 import type { BlockOutput } from '@/blocks/types'
 import { BlockType, DEFAULTS, EDGE } from '@/executor/constants'
 import type { BlockHandler, ExecutionContext } from '@/executor/types'
 import { collectBlockData } from '@/executor/utils/block-data'
+import { formatInertStringLiteral } from '@/executor/utils/code-formatting'
 import { createEnvVarPattern } from '@/executor/utils/reference-validation'
 import {
   buildBranchNodeId,
@@ -50,6 +51,16 @@ type ConditionEvaluation =
     }
 
 /**
+ * Declares the source block's output as the script's `context`. That output is run data, so it is
+ * parsed from an escaped string literal rather than spliced in as source: the execution-boundary
+ * compiler scans the whole script, and a `{{NAME}}` the data carried would otherwise expand to
+ * that secret whenever the author's expressions mount it.
+ */
+function declareEvaluationContext(evalContext: Record<string, unknown>): string {
+  return `const context = JSON.parse(${formatInertStringLiteral(JSON.stringify(evalContext))});`
+}
+
+/**
  * Wraps one expression as a boolean test, on its own line so a trailing line
  * comment ends before the closing parenthesis instead of swallowing it.
  *
@@ -82,7 +93,7 @@ function buildConditionScript(expressions: string[], evalContext: Record<string,
     .join('\n')
 
   return [
-    `const context = ${JSON.stringify(evalContext)};`,
+    declareEvaluationContext(evalContext),
     'let __simConditionIndex = -1',
     'try {',
     tests,
@@ -113,7 +124,8 @@ function buildConditionScript(expressions: string[], evalContext: Record<string,
  * `{{SECRET}}` would mount that secret and have the compiler expand it beside the payload.
  * Placeholders are therefore read from the expressions, which is where every legitimate route
  * to a secret passes, including a workflow variable holding `{{NAME}}`: the resolver inlines
- * that value into the expression before this runs.
+ * that value into the expression before this runs. Run data the resolver quotes into the
+ * expression has every `{` escaped, so a payload naming a secret never reads as a placeholder.
  *
  * A direct read of the environment map is not read from the resolved expression either, for the
  * same reason one step further in: resolved data is quoted inside it, so a payload containing
@@ -294,11 +306,11 @@ async function evaluateConditionList(
 async function evaluateSingleCondition(
   ctx: ExecutionContext,
   condition: ConditionEntry,
-  evalContext: Record<string, unknown>,
+  contextDeclaration: string,
   currentNodeId?: string
 ): Promise<boolean> {
   const expression = String(condition.value || '')
-  const code = `const context = ${JSON.stringify(evalContext)};\nreturn ${buildBooleanTest(expression)}`
+  const code = `${contextDeclaration}\nreturn ${buildBooleanTest(expression)}`
   const result = await runConditionCode(ctx, code, [condition], currentNodeId)
 
   if (!result.success) {
@@ -336,16 +348,7 @@ export class ConditionBlockHandler implements BlockHandler {
     const baseBlockId = extractBaseBlockId(block.id)
     const branchIndex = isBranchNodeId(block.id) ? extractBranchIndex(block.id) : null
 
-    const sourceConnection = ctx.workflow?.connections.find((conn) => conn.target === baseBlockId)
-    let sourceBlockId = sourceConnection?.source
-
-    if (sourceBlockId && branchIndex !== null) {
-      const virtualSourceId = buildBranchNodeId(sourceBlockId, branchIndex)
-      if (ctx.blockStates.has(virtualSourceId)) {
-        sourceBlockId = virtualSourceId
-      }
-    }
-
+    const sourceBlockId = this.resolveSourceBlockId(ctx, baseBlockId, branchIndex)
     const evalContext = this.buildEvaluationContext(ctx, sourceBlockId)
     const rawSourceOutput = sourceBlockId ? ctx.blockStates.get(sourceBlockId)?.output : null
 
@@ -553,12 +556,13 @@ export class ConditionBlockHandler implements BlockHandler {
     ctx: ExecutionContext,
     currentNodeId?: string
   ): Promise<ConditionEntry | null> {
+    const contextDeclaration = declareEvaluationContext(evalContext)
     for (const condition of conditions) {
       try {
         const conditionMet = await evaluateSingleCondition(
           ctx,
           condition,
-          evalContext,
+          contextDeclaration,
           currentNodeId
         )
         if (conditionMet) return condition
@@ -572,6 +576,28 @@ export class ConditionBlockHandler implements BlockHandler {
     }
 
     return null
+  }
+
+  /**
+   * The block whose output the condition evaluates against and passes on: of the blocks with an
+   * edge into it (each as its own branch's copy inside a parallel, when that copy ran), the first
+   * that ran in this execution, else the first. A condition joining an if/else so reads the
+   * branch that ran, whichever edge was drawn first. "Ran" reads `executedBlocks`, which a loop
+   * clears between iterations; a block state keeps `executed` from earlier iterations.
+   */
+  private resolveSourceBlockId(
+    ctx: ExecutionContext,
+    baseBlockId: string,
+    branchIndex: number | null
+  ): string | undefined {
+    const sources = (ctx.workflow?.connections ?? [])
+      .filter((conn) => conn.target === baseBlockId)
+      .map((conn) => {
+        if (branchIndex === null) return conn.source
+        const virtualSourceId = buildBranchNodeId(conn.source, branchIndex)
+        return ctx.blockStates.has(virtualSourceId) ? virtualSourceId : conn.source
+      })
+    return sources.find((id) => ctx.executedBlocks.has(id)) ?? sources[0]
   }
 
   private findConnectionForCondition(

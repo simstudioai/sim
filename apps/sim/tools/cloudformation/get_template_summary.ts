@@ -14,6 +14,7 @@ export const getTemplateSummaryTool: InternalToolConfig<
   description:
     'Get a summary of a template or deployed stack: resource types, required capabilities, and parameters, without full validation',
   version: '1.0.0',
+  effect: 'read',
   oauth: AWS_CREDENTIAL_OAUTH,
 
   params: {
@@ -85,7 +86,8 @@ export const getTemplateSummaryTool: InternalToolConfig<
     description: { type: 'string', description: 'Template description' },
     parameters: {
       type: 'array',
-      description: 'Template parameters with types, defaults, and descriptions',
+      description:
+        'Template parameters (parameterKey, defaultValue, parameterType, noEcho, description, allowedValues)',
     },
     capabilities: { type: 'array', description: 'Required capabilities (e.g., CAPABILITY_IAM)' },
     capabilitiesReason: { type: 'string', description: 'Reason capabilities are required' },

@@ -13,6 +13,7 @@ export const listTaskListsTool: ToolConfig<
   name: 'Google Tasks List Task Lists',
   description: 'Retrieve all task lists for the authenticated user',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -30,7 +31,7 @@ export const listTaskListsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Maximum number of task lists to return (default 20, max 100)',
+      description: 'Maximum number of task lists to return (default 1000, max 1000)',
     },
     pageToken: {
       type: 'string',

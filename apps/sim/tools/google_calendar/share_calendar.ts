@@ -5,6 +5,7 @@ import {
   type GoogleCalendarShareCalendarResponse,
 } from '@/tools/google_calendar/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const buildAclBody = (params: GoogleCalendarShareCalendarParams) => {
   const scope: { type: string; value?: string } = { type: params.scopeType }
@@ -27,7 +28,7 @@ const buildAclUrl = (params: GoogleCalendarShareCalendarParams) => {
     queryParams.append('sendNotifications', String(params.sendNotifications))
   }
   const queryString = queryParams.toString()
-  return `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/acl${queryString ? `?${queryString}` : ''}`
+  return `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/acl${queryString ? `?${queryString}` : ''}`
 }
 
 export const shareCalendarTool: ToolConfig<
@@ -38,6 +39,7 @@ export const shareCalendarTool: ToolConfig<
   name: 'Google Calendar Share Calendar',
   description: 'Grant a user, group, or domain access to a calendar by creating an ACL rule',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -136,6 +138,7 @@ export const shareCalendarV2Tool: ToolConfig<
   name: 'Google Calendar Share Calendar',
   description: 'Grant a user, group, or domain access to a calendar.',
   version: '2.0.0',
+  effect: 'write',
   oauth: shareCalendarTool.oauth,
   params: shareCalendarTool.params,
   request: shareCalendarTool.request,

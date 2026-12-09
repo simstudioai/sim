@@ -394,5 +394,4 @@ export const oracleIntrospectionInternals = {
   boundedSchemas,
   capFinalTables,
   formatOracleType,
-  introspectionStatements,
 }

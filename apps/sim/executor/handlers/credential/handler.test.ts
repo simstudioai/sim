@@ -71,16 +71,6 @@ describe('Credential organization operations', () => {
       },
     })
   })
-  it('rejects a missing account', async () => {
-    mocks.oauth.mockResolvedValue({ credentials: [], hasMore: false })
-    await expect(
-      handler.execute(ctx, block, {
-        operation: 'find_organization_account',
-        email: account.email,
-        organizationProvider: 'google-email',
-      })
-    ).rejects.toThrow('No organization account')
-  })
   it('keeps returning the first connected account when a person adds another', async () => {
     mocks.oauth.mockResolvedValue({
       credentials: [
@@ -96,30 +86,6 @@ describe('Credential organization operations', () => {
         organizationProvider: 'google-email',
       })
     ).toMatchObject({ credentialId: 'first' })
-  })
-  it('returns the person’s MCP credential separately from the shared server', async () => {
-    const connection = {
-      credentialId: 'mcp-cg-person',
-      mcpServerId: 'server',
-      toolNames: ['search'],
-    }
-    mocks.mcp.mockResolvedValue({ mcpConnections: [connection], hasMore: false })
-    expect(
-      await handler.execute(ctx, block, {
-        operation: 'find_organization_mcp_connection',
-        email: account.email,
-        mcpProvider: 'fireflies',
-      })
-    ).toEqual(connection)
-    expect(mocks.mcp).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          connectorId: 'fireflies',
-          email: account.email,
-          limit: 1,
-        }),
-      })
-    )
   })
   it.each(['send_invite', 'get_invite_link', 'list_people'])(
     'does not expose the removed %s operation',

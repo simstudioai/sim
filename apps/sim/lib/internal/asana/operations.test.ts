@@ -67,4 +67,13 @@ describe('Asana operations', () => {
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('sends the assignee and offset Asana requires for a workspace task list', async () => {
+    await executeAsanaGetTask({ ...AUTH, workspace: 'workspace1', assignee: 'me', offset: 'tok' })
+
+    const parsedUrl = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(parsedUrl.searchParams.get('workspace')).toBe('workspace1')
+    expect(parsedUrl.searchParams.get('assignee')).toBe('me')
+    expect(parsedUrl.searchParams.get('offset')).toBe('tok')
+  })
 })

@@ -4,6 +4,7 @@ import type {
 } from '@/tools/agentphone/types'
 import { AGENTPHONE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const agentphoneGetNumberMessagesTool: ToolConfig<
   AgentPhoneGetNumberMessagesParams,
@@ -13,6 +14,7 @@ export const agentphoneGetNumberMessagesTool: ToolConfig<
   name: 'Get Phone Number Messages',
   description: 'Fetch messages received on a specific phone number',
   version: '1.0.0',
+  effect: 'read',
   oauth: AGENTPHONE_CREDENTIAL_OAUTH,
 
   params: {
@@ -55,7 +57,7 @@ export const agentphoneGetNumberMessagesTool: ToolConfig<
       if (params.before) query.set('before', params.before)
       if (params.after) query.set('after', params.after)
       const qs = query.toString()
-      return `https://api.agentphone.to/v1/numbers/${params.numberId.trim()}/messages${qs ? `?${qs}` : ''}`
+      return `https://api.agentphone.to/v1/numbers/${safeUrlPathSegment(params.numberId, 'numberId')}/messages${qs ? `?${qs}` : ''}`
     },
     method: 'GET',
     headers: (params) => ({

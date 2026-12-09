@@ -22,11 +22,6 @@ function pgError(code: string): Error & { code: string } {
   return Object.assign(new Error(`pg error ${code}`), { code })
 }
 
-/** Mirrors how drizzle wraps the driver error: the SQLSTATE lives on `cause`, not the outer error. */
-function _wrappedPgError(code: string): Error {
-  return new Error('Failed query', { cause: pgError(code) })
-}
-
 describe('assertSchemaCompatibility', () => {
   it('throws immediately on an undefined-column mismatch without retrying', async () => {
     mockLimit.mockRejectedValue(pgError('42703'))

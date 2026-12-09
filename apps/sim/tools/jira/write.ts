@@ -1,5 +1,7 @@
+import { dryRunId } from '@/tools/dry-run'
 import type { JiraWriteParams, JiraWriteResponse } from '@/tools/jira/types'
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
+import { parseJiraFieldMap } from '@/tools/jira/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 interface JiraWriteOperationEnvelope {
@@ -13,8 +15,8 @@ export const jiraWriteTool: InternalToolConfig<JiraWriteParams, JiraWriteRespons
   name: 'Jira Write',
   description: 'Create a new Jira issue',
   version: '1.0.0',
+  effect: 'write',
   assistant: {
-    effect: 'write',
     version: 1,
     reviewFields: [
       { name: 'domain', label: 'Jira site', target: true },
@@ -144,6 +146,13 @@ export const jiraWriteTool: InternalToolConfig<JiraWriteParams, JiraWriteRespons
       visibility: 'user-or-llm',
       description: 'Value for the custom field',
     },
+    customFields: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Additional fields as a JSON object mapping field IDs to Jira field values (e.g., {"customfield_10016": 5, "customfield_10020": 42, "customfield_10050": {"value": "Option A"}}). Numeric keys become customfield_<n>. Explicit params take precedence for the same field.',
+    },
   },
 
   operation: {
@@ -167,9 +176,13 @@ export const jiraWriteTool: InternalToolConfig<JiraWriteParams, JiraWriteRespons
         environment: params.environment,
         customFieldId: params.customFieldId,
         customFieldValue: params.customFieldValue,
+        customFields: parseJiraFieldMap(params.customFields),
       }
     },
   },
+
+  /** A dry run's placeholder holds the summary of the issue the call creates; its id is a placeholder. */
+  dryRunOutput: (params) => ({ id: dryRunId('issue'), summary: params.summary }),
 
   transformResponse: async (response: Response) => {
     const responseText = await response.text()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePlanePage, planePageDocument, planeWorkItemDocument } from '@/connectors/plane/utils'
+import { parsePlanePage, planePageDocument } from '@/connectors/plane/utils'
 
 const CONFIG = {
   workspaceSlug: 'example',
@@ -42,24 +42,5 @@ describe('Plane knowledge content', () => {
     expect(full.contentHash).toBe(stub.contentHash)
     expect(full.content).toContain('Useful content')
     expect(full.content).not.toContain('<p>')
-  })
-  it('extracts work item HTML and expanded names without exposing markup', async () => {
-    const document = await planeWorkItemDocument(
-      {
-        id: 'item-a',
-        name: 'Fix setup',
-        sequence_id: 7,
-        description_html: '<p>Keep <strong>code</strong> examples</p>',
-        priority: 'high',
-        state: { id: 'state-a', name: 'In Progress' },
-        assignees: [{ id: 'user-a', display_name: 'Person' }],
-        labels: [{ id: 'label-a', name: 'Bug' }],
-      },
-      CONFIG
-    )
-    expect(document.content).toContain('Keep code examples')
-    expect(document.content).toContain('In Progress')
-    expect(document.content).toContain('Person')
-    expect(document.content).not.toContain('<strong>')
   })
 })

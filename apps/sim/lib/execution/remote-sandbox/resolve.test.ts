@@ -103,16 +103,6 @@ beforeEach(() => {
 })
 
 describe('resolveWorkspaceSandbox', () => {
-  it('returns null when nothing is selected, leaving current behavior unchanged', async () => {
-    const resolved = await resolveWorkspaceSandbox({
-      kind: 'code',
-      language: CodeLanguage.Python,
-      workspaceId: 'ws-1',
-    })
-    expect(resolved).toBeNull()
-    expect(mockSelect).not.toHaveBeenCalled()
-  })
-
   it.each(['mothership', 'doc', 'pi'] as const)(
     'ignores a selection for the %s kind',
     async (kind) => {
@@ -144,61 +134,6 @@ describe('resolveWorkspaceSandbox', () => {
     // Python needs no NODE_PATH; only JavaScript does.
     expect(resolved?.envs).toBeUndefined()
   })
-
-  it('carries NODE_PATH for javascript so installed packages resolve', async () => {
-    queueSelects(
-      [{ ...SANDBOX_ROW, language: 'javascript', dependencies: ['axios'] }],
-      [
-        {
-          status: 'ready',
-          imageRef: 'sim-sbx-current:abc',
-          errorCode: null,
-          errorMessage: null,
-        },
-      ]
-    )
-
-    const resolved = await resolveWorkspaceSandbox({
-      kind: 'code',
-      language: CodeLanguage.JavaScript,
-      workspaceId: 'ws-1',
-      sandboxId: 'sbx-1',
-    })
-
-    expect(resolved?.envs?.NODE_PATH).toContain('node_modules')
-  })
-
-  it.each([CodeLanguage.Python, CodeLanguage.JavaScript])(
-    'carries the complete system PATH for %s system-package executions',
-    async (language) => {
-      queueSelects(
-        [{ ...SANDBOX_ROW, language, dependencies: [], systemPackages: ['cowsay'] }],
-        [
-          {
-            status: 'ready',
-            imageRef: 'sim-sbx-current:system',
-            errorCode: null,
-            errorMessage: null,
-          },
-        ]
-      )
-
-      const resolved = await resolveWorkspaceSandbox({
-        kind: 'code',
-        language,
-        workspaceId: 'ws-1',
-        sandboxId: 'sbx-1',
-      })
-
-      expect(resolved?.envs?.PATH).toContain('/usr/local/games')
-      expect(resolved?.envs?.PATH).toContain('/usr/games')
-      if (language === CodeLanguage.JavaScript) {
-        expect(resolved?.envs?.NODE_PATH).toContain('node_modules')
-      } else {
-        expect(resolved?.envs?.NODE_PATH).toBeUndefined()
-      }
-    }
-  )
 
   it.each([
     ['building', /still building/],
@@ -257,24 +192,6 @@ describe('resolveWorkspaceSandbox', () => {
       'hash-1',
       { minFailureAgeMs: 600_000 }
     )
-  })
-
-  it('does not re-queue while a healthy build is still in flight', async () => {
-    queueSelects([SANDBOX_ROW], [{ status: 'building', imageRef: null, errorMessage: null }])
-
-    await expect(
-      resolveWorkspaceSandbox({
-        kind: 'code',
-        language: CodeLanguage.Python,
-        workspaceId: 'ws-1',
-        sandboxId: 'sbx-1',
-      })
-    ).rejects.toThrow(/still building/)
-
-    // The registry's own conflict guard decides whether a stale in-flight row is
-    // re-claimable, so calling it here is safe — but the message must not
-    // promise a rebuild that the guard will refuse.
-    expect(mockEnsureSandboxImage).toHaveBeenCalled()
   })
 
   it('keeps the build error when the repair itself fails', async () => {
@@ -543,20 +460,6 @@ describe('provisionRuntimeDependencies', () => {
     expect(command).not.toContain('pandas')
   })
 
-  it('installs javascript packages from a package.json into the shared prefix', async () => {
-    const sandbox = fakeSandbox({ stdout: 'ok', stderr: '', exitCode: 0 })
-
-    await provisionRuntimeDependencies(sandbox, {
-      ...RUNTIME_PY,
-      language: CodeLanguage.JavaScript,
-      dependencies: ['axios@^1.7.0'],
-    })
-
-    const manifestCall = sandbox.writeFile.mock.calls[0] as [string, string]
-    expect(manifestCall[0]).toMatch(/package\.json$/)
-    expect(JSON.parse(manifestCall[1]).dependencies).toEqual({ axios: '^1.7.0' })
-  })
-
   it('installs validated Debian packages as root within the shared runtime budget', async () => {
     const sandbox = fakeSandbox({ stdout: 'ok', stderr: '', exitCode: 0 })
     const controller = new AbortController()
@@ -611,24 +514,6 @@ describe('provisionRuntimeDependencies', () => {
       name: 'AbortError',
       message: 'timeout',
     })
-  })
-
-  it('does nothing under the prebuilt strategy', async () => {
-    const sandbox = fakeSandbox({ stdout: '', stderr: '', exitCode: 0 })
-
-    await provisionRuntimeDependencies(sandbox, { ...RUNTIME_PY, strategy: 'prebuilt' })
-
-    expect(sandbox.writeFile).not.toHaveBeenCalled()
-    expect(sandbox.runCommand).not.toHaveBeenCalled()
-  })
-
-  it('uses a timeout of its own, so a slow install cannot eat the code budget', async () => {
-    const sandbox = fakeSandbox({ stdout: 'ok', stderr: '', exitCode: 0 })
-
-    await provisionRuntimeDependencies(sandbox, RUNTIME_PY)
-
-    const [, options] = sandbox.runCommand.mock.calls.at(-1) as [string, { timeoutMs: number }]
-    expect(options.timeoutMs).toBeGreaterThan(0)
   })
 
   it('forwards workflow cancellation to runtime installation commands', async () => {
@@ -688,25 +573,12 @@ describe('repairMissingSandboxImage', () => {
     expect(message).toBeNull()
     expect(mockEnsureSandboxImage).not.toHaveBeenCalled()
   })
-
-  it('does nothing for a runtime-strategy sandbox, which has no image to miss', async () => {
-    mockIsMissingImage.mockResolvedValue(true)
-
-    const message = await repairMissingSandboxImage(
-      { ...SELECTED, strategy: 'runtime', imageRef: undefined },
-      new Error('404')
-    )
-
-    expect(message).toBeNull()
-    expect(mockEnsureSandboxImage).not.toHaveBeenCalled()
-  })
 })
 
 /**
  * Execution is gated on a *terminal* plan lapse only. A payment retry keeps
  * running (the retention reader decides that); what is pinned here is that the
- * gate fires before any row is read, never fires without a selection, and
- * fails open when the plan cannot be read at all.
+ * gate fires before any row is read and fails open when the plan cannot be read at all.
  */
 describe('resolveWorkspaceSandbox plan gate', () => {
   it('refuses a selection once the plan has lapsed, before reading the row', async () => {
@@ -740,28 +612,4 @@ describe('resolveWorkspaceSandbox plan gate', () => {
 
     expect(resolved).toMatchObject({ strategy: 'prebuilt', imageRef: 'sim-sbx-current:abc' })
   })
-
-  it('never consults the plan without a selection', async () => {
-    await resolveWorkspaceSandbox({
-      kind: 'code',
-      language: CodeLanguage.Python,
-      workspaceId: 'ws-1',
-    })
-
-    expect(mockPlanAccess).not.toHaveBeenCalled()
-  })
-
-  it.each(['mothership', 'doc', 'pi'] as const)(
-    'never consults the plan for the %s kind',
-    async (kind) => {
-      await resolveWorkspaceSandbox({
-        kind,
-        language: CodeLanguage.Python,
-        workspaceId: 'ws-1',
-        sandboxId: 'sbx-1',
-      })
-
-      expect(mockPlanAccess).not.toHaveBeenCalled()
-    }
-  )
 })

@@ -37,6 +37,7 @@ import {
   isTimeoutAbortReason,
   isTimeoutError,
 } from '@/lib/core/execution-limits'
+import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { isCrossSiteSessionRequest } from '@/lib/core/security/same-origin'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { SSE_HEADERS } from '@/lib/core/utils/sse'
@@ -98,7 +99,7 @@ import {
   settleClientWorkflowToolExecution,
 } from '@/lib/mothership/async-runs/repository'
 import { COPILOT_WORKFLOW_EXECUTION_CONFLICT_CODE } from '@/lib/mothership/constants'
-import { CopilotDegradedReason } from '@/lib/mothership/generated/trace-attribute-values-v1'
+import { CopilotDegradedReason } from '@/lib/mothership/observability/trace-attribute-values'
 import { recordDegraded } from '@/lib/mothership/request/metrics'
 import {
   reportQueuedClientWorkflowTool,
@@ -151,7 +152,10 @@ import {
   forwardAgentStreamToExecutionEvents,
   shouldForwardAnswerTextFromSink,
 } from '@/lib/workflows/streaming/forward-agent-stream-events'
-import { resolveOutputSelectors } from '@/lib/workflows/streaming/resolve-output-selectors'
+import {
+  resolveOutputSelectors,
+  resolveOutputSelectorsLeniently,
+} from '@/lib/workflows/streaming/resolve-output-selectors'
 import {
   agentStreamProtocolResponseHeaders,
   createStreamingResponse,
@@ -856,15 +860,23 @@ async function handleExecutePost(
       if (rawRunFromBlock.executionId) {
         const { getExecutionStateForWorkflow, getLatestExecutionStateWithExecutionId } =
           await import('@/lib/workflows/executor/execution-state')
-        const sourceExecution =
-          rawRunFromBlock.executionId === 'latest'
-            ? await getLatestExecutionStateWithExecutionId(workflowId)
-            : {
-                executionId: rawRunFromBlock.executionId,
-                state: await getExecutionStateForWorkflow(rawRunFromBlock.executionId, workflowId),
-              }
-        const snapshot = sourceExecution?.state
-        if (!snapshot) {
+        let sourceExecution: { executionId: string; state: SerializableExecutionState } | null
+        if (rawRunFromBlock.executionId === 'latest') {
+          sourceExecution = await getLatestExecutionStateWithExecutionId(workflowId)
+        } else {
+          let state: SerializableExecutionState | null
+          try {
+            state = await getExecutionStateForWorkflow(rawRunFromBlock.executionId, workflowId)
+          } catch (error) {
+            if (!(error instanceof OrchestrationError)) throw error
+            return NextResponse.json(
+              { error: error.message },
+              { status: statusForOrchestrationError(error.code) }
+            )
+          }
+          sourceExecution = state ? { executionId: rawRunFromBlock.executionId, state } : null
+        }
+        if (!sourceExecution) {
           if (rawRunFromBlock.sourceSnapshot && !isPublicApiAccess) {
             resolvedRunFromBlock = {
               startBlockId: rawRunFromBlock.startBlockId,
@@ -888,7 +900,7 @@ async function handleExecutePost(
         } else {
           resolvedRunFromBlock = {
             startBlockId: rawRunFromBlock.startBlockId,
-            sourceSnapshot: snapshot,
+            sourceSnapshot: sourceExecution.state,
             sourceExecutionId: sourceExecution.executionId,
           }
         }
@@ -1460,6 +1472,20 @@ async function handleExecutePost(
       }
 
       const executionVariables = cachedWorkflowData?.variables ?? workflow.variables ?? {}
+      /**
+       * The executor reads only the internal selector form; a public `block.path` reaching
+       * a child-workflow block would read as `workflow.block`. The sync response has never
+       * refused a stale selector, so one that names no block is dropped, not answered with 400.
+       */
+      const syncSelection = resolveOutputSelectorsLeniently({
+        selectedOutputs,
+        currentBlocks: effectiveWorkflowStateOverride?.blocks ?? {},
+      })
+      if (syncSelection.rejected.length > 0) {
+        reqLogger.warn('Ignoring selected outputs that name no block', {
+          rejected: syncSelection.rejected,
+        })
+      }
 
       const timeoutController = createTimeoutAbortController(getEffectiveSyncTimeoutMs())
       const didExecutionTimeOut = (error?: unknown) =>
@@ -1484,7 +1510,7 @@ async function handleExecutePost(
           workflow,
           processedInput,
           executionVariables,
-          selectedOutputs
+          syncSelection.selectedOutputs
         )
 
         const result = await executeWorkflowCore({

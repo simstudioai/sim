@@ -197,9 +197,13 @@ Create the name of the service account to use
 {{/*
 Create image name with optional registry and digest pinning.
 Accepts a context dict with:
-  imageRoot       — the image object (repository, optional tag, optional digest, pullPolicy)
+  imageRoot       — the image object (repository, optional registry, optional tag, optional digest, pullPolicy)
   global          — .Values.global (for imageRegistry and useRegistryForAllImages)
   chartAppVersion — .Chart.AppVersion (used as default tag when imageRoot.tag is empty)
+
+Registry: global.useRegistryForAllImages=true puts global.imageRegistry on every image (a full
+mirror). Otherwise imageRoot.registry, when set, wins (the copilot image lives on Docker Hub,
+not the ghcr.io default), and global.imageRegistry applies to the remaining simstudioai/* images.
 
 Resolution order:
   1. If imageRoot.digest is set, render "<registry?/>repo@<digest>"
@@ -216,10 +220,12 @@ Usage: {{ include "sim.image" (dict "imageRoot" .Values.app.image "global" .Valu
   {{- $tag = .chartAppVersion | default "" | toString -}}
 {{- end -}}
 {{- $registry := "" -}}
-{{- if and $global $global.imageRegistry -}}
-  {{- if or (hasPrefix "simstudioai/" $repository) $global.useRegistryForAllImages -}}
-    {{- $registry = $global.imageRegistry -}}
-  {{- end -}}
+{{- if and $global $global.imageRegistry $global.useRegistryForAllImages -}}
+  {{- $registry = $global.imageRegistry -}}
+{{- else if $imageRoot.registry -}}
+  {{- $registry = $imageRoot.registry -}}
+{{- else if and $global $global.imageRegistry (hasPrefix "simstudioai/" $repository) -}}
+  {{- $registry = $global.imageRegistry -}}
 {{- end -}}
 {{- $repoPath := $repository -}}
 {{- if $registry -}}
@@ -255,6 +261,18 @@ Database URL for internal PostgreSQL
 {{- end }}
 
 {{/*
+Fail when a secret still holds a documentation placeholder ("CHANGE-ME-...",
+"your-...") instead of a generated value. A shape check rather than a list of
+exact strings, so a placeholder reworded in an example is still rejected.
+Usage: include "sim.rejectPlaceholderSecret" (list "<values path>" <value>)
+*/}}
+{{- define "sim.rejectPlaceholderSecret" -}}
+{{- if regexMatch "(?i)^(change[-_ ]?me|your[-_ ])" (toString (index . 1)) }}
+{{- fail (printf "%s must not use a placeholder value. Generate a secure value with: openssl rand -hex 32" (index . 0)) }}
+{{- end }}
+{{- end }}
+
+{{/*
 Validate required secrets and reject default placeholder values
 Skip validation when using existing secrets or External Secrets Operator
 */}}
@@ -263,25 +281,34 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled }}
 {{- $useExistingPostgresSecret := and .Values.postgresql.auth.existingSecret .Values.postgresql.auth.existingSecret.enabled }}
 {{- $useExistingExternalDbSecret := and .Values.externalDatabase.existingSecret .Values.externalDatabase.existingSecret.enabled }}
+{{- if and .Values.postgresql.enabled .Values.externalDatabase.enabled }}
+{{- fail "postgresql.enabled and externalDatabase.enabled are both true; the chart uses the bundled database. Set externalDatabase.enabled=false to keep it, or migrate your data and set postgresql.enabled=false." }}
+{{- end }}
+{{- if and $useExistingAppSecret (not .Values.app.secrets.existingSecret.name) }}
+{{- fail "app.secrets.existingSecret.enabled=true but app.secrets.existingSecret.name is empty. Set it to the name of your pre-created app Secret." }}
+{{- end }}
+{{- if and .Values.postgresql.enabled $useExistingPostgresSecret (not .Values.postgresql.auth.existingSecret.name) }}
+{{- fail "postgresql.auth.existingSecret.enabled=true but postgresql.auth.existingSecret.name is empty. Set it to the name of your pre-created Secret holding POSTGRES_PASSWORD." }}
+{{- end }}
+{{- if and .Values.externalDatabase.enabled $useExistingExternalDbSecret (not .Values.externalDatabase.existingSecret.name) }}
+{{- fail "externalDatabase.existingSecret.enabled=true but externalDatabase.existingSecret.name is empty. Set it to the name of your pre-created Secret holding EXTERNAL_DB_PASSWORD." }}
+{{- end }}
 {{- /* App secrets validation - skip if using existing secret or ESO */ -}}
 {{- if not (or $useExistingAppSecret $useExternalSecrets) }}
 {{- if and .Values.app.enabled (not .Values.app.env.BETTER_AUTH_SECRET) }}
 {{- fail "app.env.BETTER_AUTH_SECRET is required for production deployment" }}
 {{- end }}
-{{- if and .Values.app.enabled (eq .Values.app.env.BETTER_AUTH_SECRET "CHANGE-ME-32-CHAR-SECRET-FOR-PRODUCTION-USE") }}
-{{- fail "app.env.BETTER_AUTH_SECRET must not use the default placeholder value. Generate a secure secret with: openssl rand -hex 32" }}
-{{- end }}
 {{- if and .Values.app.enabled (not .Values.app.env.ENCRYPTION_KEY) }}
 {{- fail "app.env.ENCRYPTION_KEY is required for production deployment" }}
-{{- end }}
-{{- if and .Values.app.enabled (eq .Values.app.env.ENCRYPTION_KEY "CHANGE-ME-32-CHAR-ENCRYPTION-KEY-FOR-PROD") }}
-{{- fail "app.env.ENCRYPTION_KEY must not use the default placeholder value. Generate a secure key with: openssl rand -hex 32" }}
 {{- end }}
 {{- if and .Values.app.enabled (not .Values.app.env.INTERNAL_API_SECRET) }}
 {{- fail "app.env.INTERNAL_API_SECRET is required for production deployment (shared auth between sim-app and sim-realtime pods). Generate one with: openssl rand -hex 32" }}
 {{- end }}
-{{- if and .Values.realtime.enabled (eq .Values.realtime.env.BETTER_AUTH_SECRET "CHANGE-ME-32-CHAR-SECRET-FOR-PRODUCTION-USE") }}
-{{- fail "realtime.env.BETTER_AUTH_SECRET must not use the default placeholder value. Generate a secure secret with: openssl rand -hex 32" }}
+{{- range $key := list "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "INTERNAL_API_SECRET" "CRON_SECRET" "API_ENCRYPTION_KEY" }}
+{{- include "sim.rejectPlaceholderSecret" (list (printf "app.env.%s" $key) (index $.Values.app.env $key)) }}
+{{- end }}
+{{- if .Values.realtime.enabled }}
+{{- include "sim.rejectPlaceholderSecret" (list "realtime.env.BETTER_AUTH_SECRET" .Values.realtime.env.BETTER_AUTH_SECRET) }}
 {{- end }}
 {{- /* CRON_SECRET is required when cronjobs are enabled — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
 {{- if and .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
@@ -293,8 +320,8 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.postgresql.enabled (not .Values.postgresql.auth.password) }}
 {{- fail "postgresql.auth.password is required when using internal PostgreSQL" }}
 {{- end }}
-{{- if and .Values.postgresql.enabled (eq .Values.postgresql.auth.password "CHANGE-ME-SECURE-PASSWORD") }}
-{{- fail "postgresql.auth.password must not use the default placeholder value. Set a secure password for production" }}
+{{- if .Values.postgresql.enabled }}
+{{- include "sim.rejectPlaceholderSecret" (list "postgresql.auth.password" .Values.postgresql.auth.password) }}
 {{- end }}
 {{- if and .Values.postgresql.enabled .Values.postgresql.auth.password (not (regexMatch "^[a-zA-Z0-9._-]+$" .Values.postgresql.auth.password)) }}
 {{- fail "postgresql.auth.password must only contain alphanumeric characters, hyphens, underscores, or periods to ensure DATABASE_URL compatibility. Generate with: openssl rand -base64 16 | tr -d '/+='" }}
@@ -305,12 +332,114 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- if and .Values.externalDatabase.enabled (not .Values.externalDatabase.password) }}
 {{- fail "externalDatabase.password is required when using external database" }}
 {{- end }}
+{{- if .Values.externalDatabase.enabled }}
+{{- include "sim.rejectPlaceholderSecret" (list "externalDatabase.password" .Values.externalDatabase.password) }}
+{{- end }}
 {{- if and .Values.externalDatabase.enabled .Values.externalDatabase.password (not (regexMatch "^[a-zA-Z0-9._-]+$" .Values.externalDatabase.password)) }}
 {{- fail "externalDatabase.password must only contain alphanumeric characters, hyphens, underscores, or periods to ensure DATABASE_URL compatibility." }}
 {{- end }}
 {{- end }}
+{{- include "sim.validateRedis" . }}
 {{- /* ESO coverage validation - every key set in app.env / realtime.env must be mapped in externalSecrets.remoteRefs.app */ -}}
 {{- include "sim.validateExternalSecretCoverage" . }}
+{{- end }}
+
+{{/*
+Sim requires Redis. With redis.enabled=false every enabled component (app,
+realtime) must get REDIS_URL from a source that reaches its pod:
+
+  - both pods: a top-level extraEnvVars entry named REDIS_URL (inlined on app
+    and realtime), or app.env.REDIS_URL / realtime.env.REDIS_URL (written into
+    the app Secret both pods envFrom)
+  - app only: app.envDefaults.REDIS_URL (inlined on the app container)
+  - realtime only: realtime.envDefaults.REDIS_URL (inlined on realtime)
+
+A pre-created app Secret cannot be read, so it is trusted. Under External
+Secrets the same check runs in sim.validateExternalSecretCoverage, where a
+remoteRefs.app.REDIS_URL mapping stands in for the app Secret.
+*/}}
+{{- define "sim.validateRedis" -}}
+{{- $useExistingAppSecret := and .Values.app.secrets .Values.app.secrets.existingSecret .Values.app.secrets.existingSecret.enabled }}
+{{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled }}
+{{- if not (or $useExistingAppSecret $useExternalSecrets) }}
+{{- $inSecret := or (include "sim.nonEmptyEnv" (list .Values.app.env "REDIS_URL")) (include "sim.nonEmptyEnv" (list .Values.realtime.env "REDIS_URL")) }}
+{{- $uncovered := include "sim.redisUncoveredComponents" (dict "root" . "shared" $inSecret) }}
+{{- if $uncovered }}
+{{- fail (printf "Sim requires Redis: redis.enabled=false but no REDIS_URL reaches the %s pod. Set app.env.REDIS_URL to your Redis (redis:// or rediss://), add a REDIS_URL entry to extraEnvVars (e.g. valueFrom.secretKeyRef), supply it via app.secrets.existingSecret or externalSecrets.remoteRefs.app.REDIS_URL, or set redis.enabled=true to deploy the bundled Redis." $uncovered) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+"true" when the env map (first arg) holds a non-empty value for the key (second arg).
+*/}}
+{{- define "sim.nonEmptyEnv" -}}
+{{- $value := index (index . 0 | default dict) (index . 1) -}}
+{{- if and $value (ne (toString $value) "") (ne (toString $value) "<nil>") -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+The app env keys the chart wires to the in-cluster Mothership, comma-joined, or empty. They are
+chart-computed defaults, so they follow the envDefaults rules: none in existingSecret mode (the
+pre-created Secret is the source of truth), and a key is skipped when app.env sets it or, under
+ESO, externalSecrets.remoteRefs.app maps it, since an inline env entry would mask that value.
+*/}}
+{{- define "sim.app.copilotWiredKeys" -}}
+{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) -}}
+{{- if and .Values.copilot.enabled (not $useExistingSecret) -}}
+{{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).app -}}
+{{- $keys := list -}}
+{{- range $key := list "SIM_AGENT_API_URL" "MOTHERSHIP_SIM_TRANSPORT" "COPILOT_API_KEY" -}}
+{{- $mapped := and $.Values.externalSecrets.enabled (index $remoteRefs $key) -}}
+{{- if not (or (include "sim.nonEmptyEnv" (list $.Values.app.env $key)) $mapped) -}}
+{{- $keys = append $keys $key -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $keys -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when an image root pins a tag or a digest, else empty.
+*/}}
+{{- define "sim.imagePinned" -}}
+{{- if or (include "sim.nonEmptyEnv" (list . "tag")) (include "sim.nonEmptyEnv" (list . "digest")) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+With redis.enabled=false, the enabled components ("app", "realtime", joined by
+" and ") that no REDIS_URL source reaches. `shared` is whether the app Secret
+carries REDIS_URL, which both pods envFrom. An envDefaults REDIS_URL counts
+only while no app.env (or, for realtime, realtime.env) REDIS_URL masks it: the
+deployments skip inlining a default the operator set there. Empty when every
+enabled component is covered, or when the chart deploys Redis itself.
+*/}}
+{{- define "sim.redisUncoveredComponents" -}}
+{{- $root := .root -}}
+{{- if not $root.Values.redis.enabled -}}
+{{- $shared := .shared -}}
+{{- range $root.Values.extraEnvVars | default list -}}
+{{- if and (eq (toString .name) "REDIS_URL") (or .valueFrom (and .value (ne (toString .value) ""))) -}}
+{{- $shared = true -}}
+{{- end -}}
+{{- end -}}
+{{- $setInAppEnv := include "sim.nonEmptyEnv" (list $root.Values.app.env "REDIS_URL") -}}
+{{- $setInRealtimeEnv := include "sim.nonEmptyEnv" (list $root.Values.realtime.env "REDIS_URL") -}}
+{{- $appDefault := and (not $setInAppEnv) (include "sim.nonEmptyEnv" (list $root.Values.app.envDefaults "REDIS_URL")) -}}
+{{- $realtimeDefault := and (not $setInAppEnv) (not $setInRealtimeEnv) (include "sim.nonEmptyEnv" (list $root.Values.realtime.envDefaults "REDIS_URL")) -}}
+{{- $uncovered := list -}}
+{{- if and $root.Values.app.enabled (not $shared) (not $appDefault) -}}
+{{- $uncovered = append $uncovered "app" -}}
+{{- end -}}
+{{- if and $root.Values.realtime.enabled (not $shared) (not $realtimeDefault) -}}
+{{- $uncovered = append $uncovered "realtime" -}}
+{{- end -}}
+{{- join " and " $uncovered -}}
+{{- end -}}
 {{- end }}
 
 {{/*
@@ -339,6 +468,15 @@ than enforced.
   runtime CrashLoopBackOff with cryptic env errors. Fail at template time
   if the key is neither set in app.env nor mapped via remoteRefs.app.
 */}}
+{{- /*
+  Only remoteRefs reach the synced Secret: app.env / realtime.env must be mapped there too (checked
+  below for each enabled component), and a disabled component's env is synced nowhere.
+*/ -}}
+{{- $redisInSecret := index $remoteRefs "REDIS_URL" -}}
+{{- $redisUncovered := include "sim.redisUncoveredComponents" (dict "root" . "shared" $redisInSecret) -}}
+{{- if $redisUncovered -}}
+{{- fail (printf "Required key 'REDIS_URL' is missing for the %s pod: redis.enabled=false and externalSecrets.enabled=true but the key is neither mapped in externalSecrets.remoteRefs.app nor supplied by an extraEnvVars entry. Map it via externalSecrets.remoteRefs.app.REDIS_URL='path/in/store' so it is synced into the app Secret." $redisUncovered) }}
+{{- end -}}
 {{- if .Values.app.enabled -}}
 {{- $required := list "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "INTERNAL_API_SECRET" -}}
 {{- if .Values.cronjobs.enabled -}}
@@ -638,14 +776,34 @@ Validate Copilot configuration
 */}}
 {{- define "sim.copilot.validate" -}}
 {{- if .Values.copilot.enabled -}}
+  {{- if not (include "sim.imagePinned" .Values.copilot.server.image) -}}
+    {{- fail "copilot.server.image.tag (or copilot.server.image.digest) is required when copilot.enabled=true: the copilot (Mothership) image is versioned separately from this chart, so pin the main-<commit> tag or the digest from the Mothership release notes. The image is a private Docker Hub repository: create a docker-registry Secret for docker.io with username simstudioai and the Sim-issued registry token, and list it in copilot.server.imagePullSecrets." -}}
+  {{- end -}}
+  {{- /* Names the Go service read; the TypeScript image ignores them and would refuse to start. */ -}}
+  {{- $renamed := dict "SIM_AGENT_API_KEY" "COPILOT_INBOUND_API_KEY" "SIM_BASE_URL" "SIM_ENDPOINT" "OPENAI_API_KEY_1" "OPENAI_API_KEY" -}}
+  {{- $env := .Values.copilot.server.env -}}
+  {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).copilot -}}
+  {{- range $old, $new := $renamed -}}
+    {{- if or (include "sim.nonEmptyEnv" (list $env $old)) (index $remoteRefs $old) -}}
+      {{- fail (printf "copilot %s was renamed to %s in chart 1.16.0 (the TypeScript Mothership image does not read the old name). Move the value under the new key in copilot.server.env or externalSecrets.remoteRefs.copilot." $old $new) -}}
+    {{- end -}}
+  {{- end -}}
   {{- if and (not .Values.copilot.server.secret.create) (or (not .Values.copilot.server.secret.name) (eq .Values.copilot.server.secret.name "")) -}}
     {{- fail "copilot.server.secret.name must be provided when copilot.server.secret.create=false" -}}
   {{- end -}}
   {{- if .Values.copilot.server.secret.create -}}
-    {{- $env := .Values.copilot.server.env -}}
     {{- $useExternalSecrets := and .Values.externalSecrets .Values.externalSecrets.enabled -}}
-    {{- $remoteRefs := default (dict) (default (dict) .Values.externalSecrets.remoteRefs).copilot -}}
-    {{- $required := list "AGENT_API_DB_ENCRYPTION_KEY" "INTERNAL_API_SECRET" "LICENSE_KEY" "SIM_BASE_URL" "SIM_AGENT_API_KEY" "REDIS_URL" -}}
+    {{- /* configmap-copilot.yaml defaults SIM_ENDPOINT while the chart runs the app, and REDIS_URL while it runs Redis; secrets-copilot.yaml falls back to the app's INTERNAL_API_SECRET. */ -}}
+    {{- $required := list "LICENSE_KEY" "COPILOT_INBOUND_API_KEY" -}}
+    {{- if or $useExternalSecrets (not (include "sim.nonEmptyEnv" (list .Values.app.env "INTERNAL_API_SECRET"))) -}}
+      {{- $required = prepend $required "INTERNAL_API_SECRET" -}}
+    {{- end -}}
+    {{- if not .Values.app.enabled -}}
+      {{- $required = append $required "SIM_ENDPOINT" -}}
+    {{- end -}}
+    {{- if not (include "sim.chartManagesRedis" .) -}}
+      {{- $required = append $required "REDIS_URL" -}}
+    {{- end -}}
     {{- range $key := $required -}}
       {{- $inEnv := and $env (index $env $key) (ne (index $env $key) "") -}}
       {{- $mapped := index $remoteRefs $key -}}
@@ -655,6 +813,9 @@ Validate Copilot configuration
         {{- else -}}
           {{- fail (printf "copilot.server.env.%s is required when copilot is enabled" $key) -}}
         {{- end -}}
+      {{- end -}}
+      {{- if not $useExternalSecrets -}}
+        {{- include "sim.rejectPlaceholderSecret" (list (printf "copilot.server.env.%s" $key) (index (default dict $env) $key)) -}}
       {{- end -}}
     {{- end -}}
     {{- if $useExternalSecrets -}}
@@ -666,16 +827,12 @@ Validate Copilot configuration
         {{- end -}}
       {{- end -}}
     {{- end -}}
-    {{- $hasOpenAI := or (and $env (ne (default "" (index $env "OPENAI_API_KEY_1")) "")) (and $useExternalSecrets (index $remoteRefs "OPENAI_API_KEY_1")) -}}
-    {{- $hasAnthropic := or (and $env (ne (default "" (index $env "ANTHROPIC_API_KEY_1")) "")) (and $useExternalSecrets (index $remoteRefs "ANTHROPIC_API_KEY_1")) -}}
-    {{- if not (or $hasOpenAI $hasAnthropic) -}}
-      {{- fail "Set at least one of copilot.server.env.OPENAI_API_KEY_1 or copilot.server.env.ANTHROPIC_API_KEY_1 (or map one via externalSecrets.remoteRefs.copilot when externalSecrets.enabled=true)" -}}
-    {{- end -}}
   {{- end -}}
   {{- if .Values.copilot.postgresql.enabled -}}
     {{- if or (not .Values.copilot.postgresql.auth.password) (eq .Values.copilot.postgresql.auth.password "") -}}
       {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true" -}}
     {{- end -}}
+    {{- include "sim.rejectPlaceholderSecret" (list "copilot.postgresql.auth.password" .Values.copilot.postgresql.auth.password) -}}
   {{- else -}}
     {{- if and (or (not .Values.copilot.database.existingSecretName) (eq .Values.copilot.database.existingSecretName "")) (or (not .Values.copilot.database.url) (eq .Values.copilot.database.url "")) -}}
       {{- fail "Provide copilot.database.existingSecretName or copilot.database.url when copilot.postgresql.enabled=false" -}}
@@ -685,48 +842,710 @@ Validate Copilot configuration
 {{- end }}
 
 {{/*
-Inline env entries the app container applies over its Secret, in precedence order (a later entry
-for the same name wins): envDefaults the operator did not override, existingSecret-mode app.env
-values, then extraEnvVars. Shared with the migrations init container so both resolve a key alike.
+Inline env entries a container (dict "root" $ "component" "app"|"realtime") applies over its
+Secret, in precedence order (a later entry for the same name wins): envDefaults (see
+sim.envDefaultsEntries); in existingSecret mode, app.env (overlaid on realtime by non-empty
+realtime.env), since no chart Secret carries it; then extraEnvVars. The derived
+NEXT_PUBLIC_SOCKET_URL (app only) and BETTER_AUTH_URL are emitted only when nothing else sets them;
+BETTER_AUTH_URL comes last, so its $(NEXT_PUBLIC_APP_URL) expands whichever entry defines that.
+The migrations init container reads the app's entries so both resolve a key alike.
 */}}
-{{- define "sim.appEnvOverrides" -}}
-{{- /*
-  Skip envDefaults keys that the user has explicitly overridden in app.env
-  with a non-empty value. K8s `env` takes precedence over `envFrom`, so an
-  inline default would otherwise mask the user's Secret-bound value.
-  Also skip envDefaults entirely in existingSecret mode: the pre-existing
-  Secret is the source of truth, and inlining localhost URL defaults would
-  silently shadow keys (NEXT_PUBLIC_APP_URL, BETTER_AUTH_URL, etc.) the
-  user stored in their Secret but left empty in app.env.
-*/}}
-{{- $appEnv := .Values.app.env | default dict }}
-{{- $useExistingSecret := and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) }}
-{{- if not $useExistingSecret }}
-{{- range $key, $value := .Values.app.envDefaults | default dict }}
-{{- $override := index $appEnv $key }}
-{{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") (or (not $override) (eq (toString $override) "") (eq (toString $override) "<nil>")) }}
-- name: {{ $key }}
-  value: {{ $value | quote }}
-{{- end }}
-{{- end }}
-{{- end }}
-{{- /*
-  In existingSecret mode the chart-managed Secret is not rendered, so
-  non-empty values in app.env would otherwise go nowhere — inline them
-  here so the user's overrides actually reach the pod. Skipped in ESO
-  mode (ESO is the source of truth; inlining would mask the synced value)
-  and in inline mode (values flow through the chart-managed Secret).
-*/}}
-{{- if and .Values.app.secrets.existingSecret.enabled (not .Values.externalSecrets.enabled) }}
+{{- define "sim.envOverrides" -}}
+{{- $root := .root -}}
+{{- $values := $root.Values -}}
+{{- include "sim.envDefaultsEntries" (dict "root" $root "component" .component) }}
+{{- if and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) }}
 {{- $chartComputed := list "DATABASE_URL" "SOCKET_SERVER_URL" "OLLAMA_URL" "PII_URL" }}
-{{- range $key, $value := $appEnv }}
+{{- /* Overlay by hand: sprig merge keeps the first source and treats "" as a value. */}}
+{{- $effective := deepCopy ($values.app.env | default dict) }}
+{{- if eq .component "realtime" }}
+{{- range $key, $value := $values.realtime.env | default dict }}
+{{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") }}
+{{- $_ := set $effective $key $value }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $key, $value := $effective }}
 {{- if and (ne (toString $value) "") (ne (toString $value) "<nil>") (not (has $key $chartComputed)) }}
 - name: {{ $key }}
   value: {{ $value | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
-{{- with .Values.extraEnvVars }}
+{{- if eq .component "app" }}
+{{- include "sim.socketUrlEntry" $root }}
+{{- end }}
+{{- with $values.extraEnvVars }}
 {{ toYaml . }}
 {{- end }}
+{{- include "sim.betterAuthUrlEntry" (dict "root" $root "component" .component) }}
+{{- end }}
+
+{{/*
+The app.env / realtime.env maps that reach a component's pod (dict "root" $ "component"
+"app"|"realtime"), as a YAML list, lowest precedence first. The chart-managed Secret, which both
+pods read, holds both maps with non-empty app.env winning; in existingSecret mode only realtime
+inlines realtime.env, over app.env.
+*/}}
+{{- define "sim.secretEnvs" -}}
+{{- $values := .root.Values -}}
+{{- $appEnv := $values.app.env | default dict -}}
+{{- $realtimeEnv := $values.realtime.env | default dict -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- toYaml (list $realtimeEnv $appEnv) -}}
+{{- else if eq .component "realtime" -}}
+{{- toYaml (list $appEnv $realtimeEnv) -}}
+{{- else -}}
+{{- toYaml (list $appEnv) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The value a key resolves to on a component's pod (dict "root" $ "key" "<KEY>" "component"
+"app"|"realtime"), in Kubernetes precedence: envDefaults (inlined except in existingSecret mode),
+then app.env and realtime.env (see sim.secretEnvs), then externalSecrets.remoteRefs.app, then
+extraEnvVars (the last entry wins). "" when unset; "?" when only a secret reference supplies it, so
+the chart cannot read it. A pre-created app Secret is unreadable and not considered.
+*/}}
+{{- define "sim.envValue" -}}
+{{- $values := .root.Values -}}
+{{- $key := .key -}}
+{{- $value := "" -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- $defaults := (index $values .component).envDefaults | default dict -}}
+{{- if include "sim.nonEmptyEnv" (list $defaults $key) -}}
+{{- $value = toString (index $defaults $key) -}}
+{{- end -}}
+{{- end -}}
+{{- $envs := include "sim.secretEnvs" . | fromYamlArray -}}
+{{- range $env := $envs -}}
+{{- if include "sim.nonEmptyEnv" (list $env $key) -}}
+{{- $value = toString (index $env $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if and $values.externalSecrets.enabled (index (default (dict) (default (dict) $values.externalSecrets.remoteRefs).app) $key) -}}
+{{- $value = "?" -}}
+{{- end -}}
+{{- range $values.extraEnvVars | default list -}}
+{{- if eq (toString .name) $key -}}
+{{- $value = ternary "?" (toString (.value | default "")) (not (empty .valueFrom)) -}}
+{{- end -}}
+{{- end -}}
+{{- $value -}}
+{{- end }}
+
+{{/*
+Inline env entries for a component's envDefaults (dict "root" $ "component" "app"|"realtime").
+Kubernetes `env` beats `envFrom`, so a default is skipped where it would mask a value the operator
+supplies through the Secret: app.env or realtime.env sets the key (see sim.secretEnvs), or External
+Secrets maps it in remoteRefs.app. None are inlined in existingSecret mode: the pre-created Secret
+is the source of truth there, and app.env (inlined in that mode) carries overrides.
+*/}}
+{{- define "sim.envDefaultsEntries" -}}
+{{- $values := .root.Values -}}
+{{- if not (and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled)) -}}
+{{- $remoteRefs := dict -}}
+{{- if $values.externalSecrets.enabled -}}
+{{- $remoteRefs = default (dict) (default (dict) $values.externalSecrets.remoteRefs).app -}}
+{{- end -}}
+{{- $maskingEnvs := include "sim.secretEnvs" . | fromYamlArray -}}
+{{- range $key, $value := (index $values .component).envDefaults | default dict -}}
+{{- $masked := index $remoteRefs $key -}}
+{{- range $env := $maskingEnvs -}}
+{{- if include "sim.nonEmptyEnv" (list $env $key) -}}
+{{- $masked = true -}}
+{{- end -}}
+{{- end -}}
+{{- if and (not $masked) (ne (toString $value) "") (ne (toString $value) "<nil>") }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+BETTER_AUTH_URL for a component (dict "root" $ "component" "app"|"realtime") when the operator set
+it nowhere the chart can see: it follows NEXT_PUBLIC_APP_URL through dependent env expansion, which
+resolves against envFrom and every earlier env entry, so it is emitted last.
+Never in existingSecret mode, where the pre-created Secret may hold it and an inline entry would
+mask it.
+*/}}
+{{- define "sim.betterAuthUrlEntry" -}}
+{{- $values := .root.Values -}}
+{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
+{{- $explicit := include "sim.envValue" (dict "root" .root "key" "BETTER_AUTH_URL" "component" .component) -}}
+{{- if not (or $useExistingSecret $explicit) }}
+- name: BETTER_AUTH_URL
+  value: "$(NEXT_PUBLIC_APP_URL)"
+{{- end -}}
+{{- end }}
+
+{{/*
+The host an ingress serves realtime on: realtime.host, or the app host when it is empty or
+sim-ws.local, the old default placeholder, which no browser connects to. Takes the ingress values
+(.Values.ingress or .Values.ingressInternal).
+*/}}
+{{- define "sim.ingressRealtimeHost" -}}
+{{- if or (not .realtime.host) (eq (toString .realtime.host) "sim-ws.local") -}}
+{{- .app.host -}}
+{{- else -}}
+{{- .realtime.host -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The realtime ingress paths, as a YAML list. Under sim-ws.local, the old default placeholder, the old
+default paths ([/ Prefix]) become /socket.io, since that host resolves to the app host. Takes the
+ingress values.
+*/}}
+{{- define "sim.ingressRealtimePaths" -}}
+{{- $paths := .realtime.paths | default list -}}
+{{- if and (eq (toString .realtime.host) "sim-ws.local") (eq (len $paths) 1) (eq (toString (index $paths 0).path) "/") (eq (toString (index $paths 0).pathType) "Prefix") -}}
+{{- $paths = list (dict "path" "/socket.io" "pathType" "Prefix") -}}
+{{- end -}}
+{{- toYaml $paths -}}
+{{- end }}
+
+{{/*
+Fail when realtime shares the app's ingress host with a "/" path: that rule is listed first and
+would route every app request to realtime. Takes (list <ingress values> "<values path>").
+*/}}
+{{- define "sim.validateIngressRealtimePaths" -}}
+{{- $ingress := index . 0 -}}
+{{- if eq (include "sim.ingressRealtimeHost" $ingress) (toString $ingress.app.host) -}}
+{{- range include "sim.ingressRealtimePaths" $ingress | fromYamlArray -}}
+{{- if eq (toString .path) "/" -}}
+{{- fail (printf "%s.realtime.paths has \"/\" on the app host %q, which would send every app request to realtime. Use /socket.io (the default) or a separate %s.realtime.host." (index $ 1) (toString $ingress.app.host) (index $ 1)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+NEXT_PUBLIC_SOCKET_URL for the app when the public ingress serves realtime on its own host and the
+operator set the URL nowhere the chart can see. Browsers otherwise connect to the page's origin,
+which that ingress does not route to realtime. The scheme is https when ingress.tls.enabled or the
+NEXT_PUBLIC_APP_URL the pod resolves (sim.envValue) is https. A URL only a secret reference
+supplies is unreadable, so it falls back to ingress.tls.enabled; with TLS
+terminated in front of the ingress, set NEXT_PUBLIC_SOCKET_URL. Never in existingSecret mode (the
+pre-created Secret may hold it).
+*/}}
+{{- define "sim.socketUrlEntry" -}}
+{{- $values := .Values -}}
+{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
+{{- if and $values.ingress.enabled $values.realtime.enabled (not $useExistingSecret) -}}
+{{- $realtimeHost := include "sim.ingressRealtimeHost" $values.ingress -}}
+{{- $explicit := include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_SOCKET_URL" "component" "app") -}}
+{{- /* https when the ingress terminates TLS, or when the public app URL says a load balancer in front does. */ -}}
+{{- $appUrl := include "sim.envValue" (dict "root" . "key" "NEXT_PUBLIC_APP_URL" "component" "app") -}}
+{{- $scheme := "http" -}}
+{{- if or (and $values.ingress.tls $values.ingress.tls.enabled) (hasPrefix "https://" $appUrl) -}}
+{{- $scheme = "https" -}}
+{{- end -}}
+{{- if and (ne $realtimeHost (toString $values.ingress.app.host)) (not $explicit) }}
+- name: NEXT_PUBLIC_SOCKET_URL
+  value: {{ printf "%s://%s" $scheme $realtimeHost | quote }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+"true" when the app stores uploads on its container filesystem: STORAGE_PROVIDER is "local", or it
+is unset and no object store has the keys the app needs to select it (packages/deployment-config
+STORAGE_CAPABILITY: azure = AZURE_STORAGE_CONTAINER_NAME + AZURE_CONNECTION_STRING or
+AZURE_ACCOUNT_NAME + AZURE_ACCOUNT_KEY, s3 = AWS_REGION + S3_BUCKET_NAME, gcs = GCS_BUCKET_NAME).
+Keys resolve through sim.envValue. A pre-created app Secret cannot be read, so it is trusted, and a
+volume mounted at the uploads directory keeps the files.
+*/}}
+{{- define "sim.localStorageInUse" -}}
+{{- $root := . -}}
+{{- $values := .Values -}}
+{{- $useExistingSecret := and $values.app.secrets.existingSecret.enabled (not $values.externalSecrets.enabled) -}}
+{{- $uploadsMounted := false -}}
+{{- range concat ($values.extraVolumeMounts | default list) ($values.app.extraVolumeMounts | default list) -}}
+{{- if eq (trimSuffix "/" (toString .mountPath)) "/app/apps/sim/uploads" -}}
+{{- $uploadsMounted = true -}}
+{{- end -}}
+{{- end -}}
+{{- if and $values.app.enabled (not $useExistingSecret) (not $uploadsMounted) -}}
+{{- $present := dict -}}
+{{- range $key := list "AWS_REGION" "S3_BUCKET_NAME" "AZURE_STORAGE_CONTAINER_NAME" "AZURE_CONNECTION_STRING" "AZURE_ACCOUNT_NAME" "AZURE_ACCOUNT_KEY" "GCS_BUCKET_NAME" -}}
+{{- if include "sim.envValue" (dict "root" $root "key" $key "component" "app") -}}
+{{- $_ := set $present $key true -}}
+{{- end -}}
+{{- end -}}
+{{- $provider := include "sim.envValue" (dict "root" $root "key" "STORAGE_PROVIDER" "component" "app") -}}
+{{- $azureReady := and (hasKey $present "AZURE_STORAGE_CONTAINER_NAME") (or (hasKey $present "AZURE_CONNECTION_STRING") (and (hasKey $present "AZURE_ACCOUNT_NAME") (hasKey $present "AZURE_ACCOUNT_KEY"))) -}}
+{{- $s3Ready := and (hasKey $present "AWS_REGION") (hasKey $present "S3_BUCKET_NAME") -}}
+{{- $gcsReady := hasKey $present "GCS_BUCKET_NAME" -}}
+{{- if or (eq (lower $provider) "local") (and (eq $provider "") (not (or $azureReady $s3Ready $gcsReady))) -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Local upload storage is per pod, so more than one app replica splits uploads between pods and loses
+each pod's on restart. Refused on install and upgrade alike (helm template, which Argo CD renders
+with, always reports an install), unless app.storage.allowLocalWithReplicas accepts it.
+*/}}
+{{- define "sim.validateStorage" -}}
+{{- $allowLocal := and .Values.app.storage .Values.app.storage.allowLocalWithReplicas -}}
+{{- if and (not $allowLocal) (or (gt (int .Values.app.replicaCount) 1) .Values.autoscaling.enabled) (include "sim.localStorageInUse" .) -}}
+{{- fail "More than one app replica (app.replicaCount > 1 or autoscaling.enabled) needs object storage: uploads on each pod's filesystem are not shared and are lost on restart. Configure S3, Azure Blob, or GCS in app.env (see STORAGE_PROVIDER in values.yaml), mount a ReadWriteMany volume at /app/apps/sim/uploads, or set app.storage.allowLocalWithReplicas=true." -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Volume claim template labels for a bundled database StatefulSet
+(dict "root" $ "name" "<StatefulSet name>" "claim" "<claim name>" "selectorLabels" "<include result>").
+Kubernetes rejects any change to volumeClaimTemplates, so these must never change across upgrades:
+an existing StatefulSet's labels are reused verbatim, and a new one gets only labels that never
+change.
+*/}}
+{{- define "sim.volumeClaimTemplateLabels" -}}
+{{- $root := .root -}}
+{{- $existing := lookup "apps/v1" "StatefulSet" $root.Release.Namespace .name -}}
+{{- $labels := .selectorLabels | fromYaml -}}
+{{- if $existing -}}
+{{- range ($existing.spec | default dict).volumeClaimTemplates | default list -}}
+{{- if eq (toString .metadata.name) $.claim -}}
+{{- $labels = .metadata.labels | default dict -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- with $labels -}}
+labels:
+  {{- toYaml . | nindent 2 }}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the port the in-sandbox agent listens on
+(SANDBOX_AGENT_PORT in @sim/sandbox-agent-protocol).
+*/}}
+{{- define "sim.sandbox.agentPort" -}}
+49983
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the port the network gate probes between the app and
+sandbox pods (SANDBOX_NETWORK_GATE_PORT in @sim/sandbox-agent-protocol). Only the
+app's own policy names it: the sandbox policy must keep refusing it both ways.
+*/}}
+{{- define "sim.sandbox.networkGatePort" -}}
+19984
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the network gate mode. YAML reads an unquoted `off` as
+false, so both spell it; null, as `--reuse-values` from an older chart leaves it, is the default.
+*/}}
+{{- define "sim.sandbox.networkGate" -}}
+{{- $mode := .Values.sandbox.kubernetes.networkGate -}}
+{{- if kindIs "invalid" $mode }}enforce{{ else if eq (toString $mode) "false" }}off{{ else }}{{ $mode }}{{ end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the RuntimeClass sandbox pods run under. An explicit
+runtimeClass.name wins over the preset's name; empty when neither is set (only
+valid with allowUnisolated).
+*/}}
+{{- define "sim.sandbox.runtimeClassName" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetNames := dict "isolated-sandbox" "isolated-sandbox" "gvisor" "gvisor" "kata" "kata-vm-isolation" -}}
+{{- default (get $presetNames (toString $rc.preset)) $rc.name -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the handler of a chart-created RuntimeClass.
+*/}}
+{{- define "sim.sandbox.runtimeClassHandler" -}}
+{{- $rc := .Values.sandbox.kubernetes.runtimeClass -}}
+{{- $presetHandlers := dict "gvisor" "runsc" -}}
+{{- default (get $presetHandlers (toString $rc.preset)) $rc.handler -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: node selection for the pre-pull DaemonSet. A RuntimeClass's
+scheduling is merged into each pod at admission, after the DaemonSet controller has already
+placed one pod per node it selects, so a pod on a node the class excludes stays Pending (and
+blocks helm --wait). The DaemonSet therefore selects the class's nodes itself: a chart-created
+class's runtimeClass.scheduling, or the label the platform's class selects (AKS documents
+kubernetes.azure.com/kata-vm-isolation, GKE Sandbox labels and taints its nodes
+sandbox.gke.io/runtime=gvisor, and EKS Auto Mode labels Nitro Sandbox nodes
+eks.amazonaws.com/nitro-sandbox). sandbox.kubernetes.nodeSelector adds keys, but may not give a
+shared key another value, since Kubernetes rejects a pod whose nodeSelector conflicts with its
+RuntimeClass's; its tolerations are added. A custom class the chart does not create, or a preset
+whose class name is overridden, has no known selector, so nodeSelector is required.
+*/}}
+{{- define "sim.sandbox.prePullScheduling" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+{{- $rc := $sbx.runtimeClass -}}
+{{- $preset := toString $rc.preset -}}
+{{- $selector := dict -}}
+{{- $tolerations := list -}}
+{{- $presetNames := dict "isolated-sandbox" "isolated-sandbox" "gvisor" "gvisor" "kata" "kata-vm-isolation" -}}
+{{- $knownPreset := and (hasKey $presetNames $preset) (or (not $rc.name) (eq (toString $rc.name) (get $presetNames $preset))) -}}
+{{- if $rc.create -}}
+{{- $scheduling := default (dict) $rc.scheduling -}}
+{{- $selector = deepCopy (default (dict) $scheduling.nodeSelector) -}}
+{{- $tolerations = default (list) $scheduling.tolerations -}}
+{{- else if and $knownPreset (eq $preset "isolated-sandbox") -}}
+{{- $selector = dict "eks.amazonaws.com/nitro-sandbox" "true" -}}
+{{- else if and $knownPreset (eq $preset "gvisor") -}}
+{{- $selector = dict "sandbox.gke.io/runtime" "gvisor" -}}
+{{- $tolerations = list (dict "key" "sandbox.gke.io/runtime" "operator" "Equal" "value" "gvisor" "effect" "NoSchedule") -}}
+{{- else if and $knownPreset (eq $preset "kata") -}}
+{{- $selector = dict "kubernetes.azure.com/kata-vm-isolation" "true" -}}
+{{- else if and (include "sim.sandbox.runtimeClassName" .) (not $sbx.nodeSelector) -}}
+{{- fail "sandbox.kubernetes.prePull needs sandbox.kubernetes.nodeSelector with a RuntimeClass the chart neither creates nor knows: set it to the nodes the RuntimeClass schedules onto (kubectl get runtimeclass <name> -o jsonpath='{.scheduling}'), or the pre-pull pods on other nodes stay Pending" -}}
+{{- end -}}
+{{- range $key, $value := default (dict) $sbx.nodeSelector -}}
+{{- if and (hasKey $selector $key) (ne (toString (get $selector $key)) (toString $value)) -}}
+{{- fail (printf "sandbox.kubernetes.nodeSelector sets %s=%s, but the sandbox RuntimeClass schedules onto %s=%s: Kubernetes rejects a pod whose nodeSelector conflicts with its RuntimeClass's. Drop the key or use the RuntimeClass's value." $key (toString $value) $key (toString (get $selector $key))) -}}
+{{- end -}}
+{{- $_ := set $selector $key $value -}}
+{{- end -}}
+{{- $tolerations = concat $tolerations (default (list) $sbx.tolerations) -}}
+{{- with $selector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with $tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: one sandbox image reference, or empty when neither
+tag nor digest is set (the app then uses the image built for its release, from
+the registry sim.sandbox.defaultImageRegistry names).
+Usage: {{ include "sim.sandbox.image" (dict "root" . "kind" "function") }}
+*/}}
+{{- define "sim.sandbox.image" -}}
+{{- $image := index .root.Values.sandbox.kubernetes.images .kind -}}
+{{- if or $image.tag $image.digest -}}
+{{- include "sim.image" (dict "imageRoot" $image "global" .root.Values.global "chartAppVersion" "") -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the registry the release's default sandbox images
+are pulled from, or empty to keep the registry they were published to. Those
+images are simstudioai/* repositories, which sim.image prefixes with
+global.imageRegistry whether or not useRegistryForAllImages is set, so the
+global registry is the one that applies.
+*/}}
+{{- define "sim.sandbox.defaultImageRegistry" -}}
+{{- with .Values.global -}}
+{{- .imageRegistry | default "" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider labels.
+*/}}
+{{- define "sim.sandbox.labels" -}}
+{{ include "sim.labels" . }}
+app.kubernetes.io/component: sandbox
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: fail at render time on a configuration the app would
+refuse or that would weaken isolation.
+*/}}
+{{- define "sim.sandbox.validate" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+{{- if $sbx.enabled -}}
+{{- $ns := $sbx.namespace.name -}}
+{{- if not $ns -}}
+{{- fail "sandbox.kubernetes.namespace.name is required when sandbox.kubernetes.enabled=true" -}}
+{{- end -}}
+{{- if eq $ns .Release.Namespace -}}
+{{- fail (printf "sandbox.kubernetes.namespace.name must differ from the release namespace %q: the sandbox namespace's Pod Security level, quota, and NetworkPolicies apply to every pod in it" .Release.Namespace) -}}
+{{- end -}}
+{{- $preset := toString $sbx.runtimeClass.preset -}}
+{{- if and $preset (not (has $preset (list "isolated-sandbox" "gvisor" "kata" "custom"))) -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.preset %q is not one of isolated-sandbox, gvisor, kata, custom" $preset) -}}
+{{- end -}}
+{{- if and (eq $preset "custom") (not $sbx.runtimeClass.name) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.name is required when runtimeClass.preset=custom" -}}
+{{- end -}}
+{{- if and (not (include "sim.sandbox.runtimeClassName" .)) (not $sbx.allowUnisolated) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset is required: sandboxes run untrusted code as root and need a VM or gVisor runtime. Set it for your platform: isolated-sandbox (EKS Nitro Sandboxes), gvisor (GKE Sandbox, or self-managed gVisor with runtimeClass.create=true), or kata (AKS Pod Sandboxing); any other runtime takes preset=custom with runtimeClass.name. Set allowUnisolated=true only to accept running it on the shared node kernel. See https://docs.sim.ai/platform/self-hosting/sandboxes#kubernetes-no-third-party" -}}
+{{- end -}}
+{{- if $sbx.runtimeClass.create -}}
+{{- if not (include "sim.sandbox.runtimeClassName" .) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.preset or runtimeClass.name is required when runtimeClass.create=true: the chart has no name for the RuntimeClass it would create" -}}
+{{- end -}}
+{{- if has $preset (list "isolated-sandbox" "kata") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.create must be false for preset %q: the cloud provider manages that RuntimeClass" $preset) -}}
+{{- end -}}
+{{- if not (include "sim.sandbox.runtimeClassHandler" .) -}}
+{{- fail "sandbox.kubernetes.runtimeClass.handler is required when runtimeClass.create=true" -}}
+{{- end -}}
+{{- end -}}
+{{- $handler := include "sim.sandbox.runtimeClassHandler" . -}}
+{{- if has $handler (list "runc" "crun") -}}
+{{- fail (printf "sandbox.kubernetes.runtimeClass.handler %q shares the node kernel; the chart neither creates nor vouches for a runc or crun RuntimeClass" $handler) -}}
+{{- end -}}
+{{- if and (not $sbx.namespace.create) (not $sbx.admissionPolicy.enabled) -}}
+{{- fail "sandbox.kubernetes.admissionPolicy.enabled=false with namespace.create=false leaves nothing the chart renders to refuse a privileged or host-mounting pod in the sandbox namespace. Keep admissionPolicy.enabled=true (Kubernetes 1.30+), or set namespace.create=true so the chart creates the namespace with Pod Security baseline enforced" -}}
+{{- end -}}
+{{- range $key, $_ := $sbx.namespace.labels -}}
+{{- if hasPrefix "pod-security.kubernetes.io/" $key -}}
+{{- fail (printf "sandbox.kubernetes.namespace.labels must not set %q: the chart sets the sandbox namespace's Pod Security labels" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if $sbx.limitRange.enabled -}}
+{{- /* The LimitRange max applies to the agent init container too. */ -}}
+{{- range $field := list "cpu" "memory" "ephemeralStorage" -}}
+{{- $floor := include "sim.sandbox.agentInitLimit" $field -}}
+{{- $value := toString (index $sbx.resources $field) -}}
+{{- if lt (float64 (include "sim.quantity" $value)) (float64 (include "sim.quantity" $floor)) -}}
+{{- fail (printf "sandbox.kubernetes.resources.%s %q is below %s, the agent init container's limit: the sandbox LimitRange would refuse every sandbox pod" $field $value $floor) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has (toString $sbx.egress.profile) (list "internet" "restricted")) -}}
+{{- fail (printf "sandbox.kubernetes.egress.profile %q is not one of internet, restricted" (toString $sbx.egress.profile)) -}}
+{{- end -}}
+{{- if eq (include "sim.serviceAccountName" .) "default" -}}
+{{- fail "sandbox.kubernetes.enabled=true binds pod-management RBAC to the app ServiceAccount, which resolves to \"default\". Set serviceAccount.create=true or serviceAccount.name to a dedicated ServiceAccount" -}}
+{{- end -}}
+{{- if and $sbx.prePull.enabled (not (include "sim.sandbox.image" (dict "root" . "kind" "function"))) -}}
+{{- $appImage := .Values.app.image -}}
+{{- if or $appImage.digest (and $appImage.tag (ne (toString $appImage.tag) (toString .Chart.AppVersion))) -}}
+{{- fail (printf "sandbox.kubernetes.prePull needs images.function.tag or .digest when app.image.tag or .digest is overridden: the bundled function image is the one appVersion %s runs." (toString .Chart.AppVersion)) -}}
+{{- end -}}
+{{- if not (include "sim.sandbox.bundledFunctionImage" .) -}}
+{{- fail "sandbox.kubernetes.prePull needs images.function.tag or .digest: a chart from a git checkout carries no default function image." -}}
+{{- end -}}
+{{- end -}}
+{{- /* "?" is a secret reference the chart cannot read, so it does not fail. */ -}}
+{{- $trigger := include "sim.envValue" (dict "root" . "key" "TRIGGER_DEV_ENABLED" "component" "app") -}}
+{{- if has (lower $trigger) (list "true" "1") -}}
+{{- fail "sandbox.kubernetes.enabled=true with TRIGGER_DEV_ENABLED set: executions would run on Trigger.dev workers, which cannot reach sandbox pods in this cluster, and the app reports the Kubernetes provider misconfigured. Unset TRIGGER_DEV_ENABLED in app.env, app.envDefaults, and extraEnvVars so executions run on the database-backed job queue" -}}
+{{- end -}}
+{{- if $sbx.quota.enabled -}}
+{{- range $field := list "cpu" "memory" "ephemeralStorage" -}}
+{{- $explicit := toString (index $sbx.quota $field | default "") -}}
+{{- if $explicit -}}
+{{- $needed := include "sim.sandbox.quotaFloor" (dict "root" $ "field" $field) -}}
+{{- if lt (float64 (include "sim.quantity" $explicit)) (float64 (include "sim.quantity" $needed)) -}}
+{{- fail (printf "sandbox.kubernetes.quota.%s %q is below %s, what quota.pods (%d) sandboxes need (resources.%s plus RuntimeClass overhead). Raise it, or leave it empty to derive it." $field $explicit $needed (int $sbx.quota.pods) $field) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if and $sbx.quota.enabled (gt (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- fail (printf "sandbox.kubernetes.warmCapacity.sandboxes (%d) is above quota.pods (%d): room for more sandboxes than the quota admits is never used" (int $sbx.warmCapacity.sandboxes) (int $sbx.quota.pods)) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the overhead one sandbox pod carries for a resource,
+as a quantity ("0" when none): overhead.podFixed of a RuntimeClass the chart
+creates. The overhead of one the platform provides is unknown here, so explicit
+quotas cover it. ResourceQuota counts a pod's overhead on top of its containers.
+Usage: {{ include "sim.sandbox.podOverhead" (dict "root" . "field" "memory") }}
+*/}}
+{{- define "sim.sandbox.podOverhead" -}}
+{{- $sbx := .root.Values.sandbox.kubernetes -}}
+{{- $podFixedKeys := dict "cpu" "cpu" "memory" "memory" "ephemeralStorage" "ephemeral-storage" -}}
+{{- $value := "" -}}
+{{- if $sbx.runtimeClass.create -}}
+{{- $podFixed := (($sbx.runtimeClass.overhead | default dict).podFixed) | default dict -}}
+{{- $value = index $podFixed (get $podFixedKeys .field) | default "" -}}
+{{- end -}}
+{{- toString (default "0" $value) -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the agent init container's limit for a resource
+(agentInstallerContainer in kubernetes/pod.ts), as a quantity.
+Usage: {{ include "sim.sandbox.agentInitLimit" "memory" }}
+*/}}
+{{- define "sim.sandbox.agentInitLimit" -}}
+{{- get (dict "cpu" "100m" "memory" "128Mi" "ephemeralStorage" "32Mi") . -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the least quota for a resource that admits
+quota.pods sandboxes, as a quantity: pods x (pod limit + pod overhead). The
+quota caps limits (limits.*), and a pod's limit is the larger of its one
+sandbox container's (resources.<field>) and its agent init container's.
+CPU renders in whole cores or millicores, memory and storage in Gi, Mi, or bytes.
+Usage: {{ include "sim.sandbox.quotaFloor" (dict "root" . "field" "memory") }}
+*/}}
+{{- define "sim.sandbox.quotaFloor" -}}
+{{- $sbx := .root.Values.sandbox.kubernetes -}}
+{{- $podLimit := float64 (include "sim.quantity" (toString (index $sbx.resources .field))) -}}
+{{- $initLimit := float64 (include "sim.quantity" (include "sim.sandbox.agentInitLimit" .field)) -}}
+{{- if lt $podLimit $initLimit -}}{{- $podLimit = $initLimit -}}{{- end -}}
+{{- $perPod := addf $podLimit (include "sim.quantity" (include "sim.sandbox.podOverhead" .)) -}}
+{{- if eq .field "cpu" -}}
+{{- /* Rounded up per pod, as Kubernetes rounds a sub-millicore or fractional-byte quantity; the small tolerance keeps float error from bumping an exact value. */ -}}
+{{- $millis := mul (int64 $sbx.quota.pods) (int64 (ceil (subf (mulf $perPod 1000) 0.000001))) -}}
+{{- if eq (mod $millis 1000) 0 -}}{{ div $millis 1000 }}{{- else -}}{{ $millis }}m{{- end -}}
+{{- else -}}
+{{- $bytes := mul (int64 $sbx.quota.pods) (int64 (ceil (subf $perPod 0.001))) -}}
+{{- if eq (mod $bytes 1073741824) 0 -}}{{ div $bytes 1073741824 }}Gi
+{{- else if eq (mod $bytes 1048576) 0 -}}{{ div $bytes 1048576 }}Mi
+{{- else -}}{{ $bytes }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the ResourceQuota hard limit for a resource: the
+explicit quota.<field>, or the derived sim.sandbox.quotaFloor when it is empty.
+*/}}
+{{- define "sim.sandbox.quota" -}}
+{{- $explicit := toString (index .root.Values.sandbox.kubernetes.quota .field | default "") -}}
+{{- if $explicit -}}{{ $explicit }}{{- else -}}{{ include "sim.sandbox.quotaFloor" . }}{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the function image the app of this chart's
+appVersion runs by default, moved onto global.imageRegistry the way the app
+moves it (publishedImage in kubernetes/settings.ts); empty when the chart
+carries no files/sandbox-images.json. The publish jobs write that file from
+the release's images.generated.json (scripts/write-chart-sandbox-images.ts); a
+git checkout has none.
+*/}}
+{{- define "sim.sandbox.bundledFunctionImage" -}}
+{{- $raw := .Files.Get "files/sandbox-images.json" -}}
+{{- if $raw -}}
+{{- $published := toString (get ($raw | fromJson) "function") -}}
+{{- $registry := trimSuffix "/" (include "sim.sandbox.defaultImageRegistry" .) -}}
+{{- if and $published $registry -}}
+{{- printf "%s/%s" $registry (regexReplaceAll "^[^/]+/" $published "") -}}
+{{- else -}}
+{{- $published -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: the function image the pre-pull DaemonSet holds:
+an explicit images.function tag or digest, or else sim.sandbox.bundledFunctionImage.
+Only the explicit one is exported to the app as SANDBOX_K8S_FUNCTION_IMAGE.
+*/}}
+{{- define "sim.sandbox.prePullImage" -}}
+{{- $explicit := include "sim.sandbox.image" (dict "root" . "kind" "function") -}}
+{{- if $explicit -}}
+{{- $explicit -}}
+{{- else -}}
+{{- include "sim.sandbox.bundledFunctionImage" . -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+A Kubernetes quantity in base units, for comparison. Takes the grammar
+values.schema.json admits for sandbox resources: a decimal with an optional suffix.
+*/}}
+{{- define "sim.quantity" -}}
+{{- $number := regexFind "^[0-9]+(\\.[0-9]+)?" . -}}
+{{- $suffix := trimPrefix $number . -}}
+{{- $multipliers := dict "" 1.0 "m" 0.001 "k" 1e3 "M" 1e6 "G" 1e9 "T" 1e12 "P" 1e15 "E" 1e18 "Ki" 1024.0 "Mi" 1048576.0 "Gi" 1073741824.0 "Ti" 1099511627776.0 "Pi" 1125899906842624.0 "Ei" 1152921504606846976.0 -}}
+{{- if or (not $number) (not (hasKey $multipliers $suffix)) -}}
+{{- fail (printf "%q is not a Kubernetes quantity" .) -}}
+{{- end -}}
+{{- mulf (float64 $number) (get $multipliers $suffix) -}}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: env entries for the app container.
+*/}}
+{{- define "sim.sandbox.appEnv" -}}
+{{- $sbx := .Values.sandbox.kubernetes -}}
+- name: SANDBOX_PROVIDER
+  value: kubernetes
+- name: SANDBOX_K8S_NAMESPACE
+  value: {{ $sbx.namespace.name | quote }}
+{{- with include "sim.sandbox.runtimeClassName" . }}
+- name: SANDBOX_K8S_RUNTIME_CLASS
+  value: {{ . | quote }}
+{{- end }}
+{{- /*
+  The handler of a RuntimeClass the chart created, or the one the operator named
+  for an existing class. validate already refused runc and crun, so the chart
+  vouches for it; naming it even when the app's built-in list covers it keeps that
+  list in one place (isolation.ts). The app still compares it with the class's
+  real handler, so a wrong name only refuses sandboxes.
+*/}}
+{{- if or $sbx.runtimeClass.create $sbx.runtimeClass.handler }}
+- name: SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS
+  value: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
+{{- end }}
+{{- if $sbx.allowUnisolated }}
+- name: SANDBOX_K8S_ALLOW_UNISOLATED
+  value: "true"
+{{- end }}
+- name: SANDBOX_K8S_NETWORK_GATE
+  value: {{ include "sim.sandbox.networkGate" . | quote }}
+{{- with include "sim.sandbox.defaultImageRegistry" . }}
+- name: SANDBOX_K8S_IMAGE_REGISTRY
+  value: {{ . | quote }}
+{{- end }}
+{{- range $kind := list "agent" "function" "pi" "mothership" "doc" }}
+{{- with include "sim.sandbox.image" (dict "root" $ "kind" $kind) }}
+- name: SANDBOX_K8S_{{ upper $kind }}_IMAGE
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+- name: SANDBOX_K8S_CPU
+  value: {{ $sbx.resources.cpu | toString | quote }}
+- name: SANDBOX_K8S_MEMORY
+  value: {{ $sbx.resources.memory | toString | quote }}
+- name: SANDBOX_K8S_EPHEMERAL_STORAGE
+  value: {{ $sbx.resources.ephemeralStorage | toString | quote }}
+{{- with $sbx.nodeSelector }}
+- name: SANDBOX_K8S_NODE_SELECTOR
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.tolerations }}
+- name: SANDBOX_K8S_TOLERATIONS
+  value: {{ toJson . | quote }}
+{{- end }}
+{{- with $sbx.imagePullSecret }}
+- name: SANDBOX_K8S_IMAGE_PULL_SECRET
+  value: {{ . | quote }}
+{{- end }}
+{{- end }}
+
+{{/*
+Kubernetes sandbox provider: what one sandbox pod requests of a resource, as the
+scheduler counts it: half the limit (halfQuantity in kubernetes/settings.ts), or
+the agent init container's request when that is larger (pod.ts), since a pod
+requests the larger of its init containers and the sum of its containers.
+Usage: {{ include "sim.sandbox.podRequest" (dict "limit" "1" "unit" "cpu" "init" "10m") }}
+*/}}
+{{- define "sim.sandbox.podRequest" -}}
+{{- $limit := float64 (include "sim.quantity" (toString .limit)) -}}
+{{- $init := float64 (include "sim.quantity" .init) -}}
+{{- if eq .unit "cpu" -}}
+{{- $half := max 1 (int64 (ceil (divf (round (mulf $limit 1000) 0) 2))) -}}
+{{- printf "%dm" (max $half (int64 (round (mulf $init 1000) 0))) -}}
+{{- else -}}
+{{- $half := max 1 (int64 (ceil (divf (round $limit 0) 2))) -}}
+{{- printf "%d" (max $half (int64 (round $init 0))) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The `from` of the ingress-controller rules, or nothing for any source. Kubernetes rejects an empty
+peer (`- {}`), the documented any-source value, so one in the list drops `from` instead.
+*/}}
+{{- define "sim.networkPolicy.ingressFrom" -}}
+{{- $peers := default (list) .Values.networkPolicy.ingressFrom -}}
+{{- if and $peers (not (has (dict) $peers)) -}}
+from:
+  {{- toYaml $peers | nindent 2 }}
+{{- end -}}
 {{- end }}

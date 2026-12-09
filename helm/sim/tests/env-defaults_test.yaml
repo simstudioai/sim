@@ -17,7 +17,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BETTER_AUTH_URL
+            name: NEXT_PUBLIC_APP_URL
             value: http://localhost:3000
       - contains:
           path: spec.template.spec.containers[0].env
@@ -48,7 +48,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BETTER_AUTH_URL
+            name: NEXT_PUBLIC_APP_URL
             value: http://localhost:3000
 
   - it: existingSecret mode skips envDefaults on the app pod
@@ -61,7 +61,7 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BETTER_AUTH_URL
+            name: NEXT_PUBLIC_APP_URL
             value: http://localhost:3000
 
   - it: existingSecret mode skips envDefaults on the realtime pod
@@ -74,7 +74,7 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BETTER_AUTH_URL
+            name: NEXT_PUBLIC_APP_URL
             value: http://localhost:3000
 
   - it: existingSecret mode inlines user-set app.env values on the app pod
@@ -119,3 +119,187 @@ tests:
           content:
             name: NEXT_PUBLIC_APP_URL
             value: "https://realtime.example.com"
+
+  # External Secrets: a key synced into the app Secret must not be masked by an inline envDefault.
+  - it: ESO mode skips an app envDefault whose key remoteRefs.app maps
+    template: deployment-app.yaml
+    set: &esoMapsAppUrl
+      externalSecrets.enabled: true
+      externalSecrets.secretStoreRef.name: store
+      externalSecrets.remoteRefs.app.BETTER_AUTH_SECRET: sim/app/better-auth-secret
+      externalSecrets.remoteRefs.app.ENCRYPTION_KEY: sim/app/encryption-key
+      externalSecrets.remoteRefs.app.INTERNAL_API_SECRET: sim/app/internal-api-secret
+      externalSecrets.remoteRefs.app.CRON_SECRET: sim/app/cron-secret
+      externalSecrets.remoteRefs.app.NEXT_PUBLIC_APP_URL: sim/app/public-url
+      externalSecrets.remoteRefs.postgresql.password: sim/postgresql/password
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: http://localhost:3000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: IVM_POOL_SIZE
+            value: "4"
+
+  - it: ESO mode skips a realtime envDefault whose key remoteRefs.app maps
+    template: deployment-realtime.yaml
+    set:
+      <<: *esoMapsAppUrl
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+            value: http://localhost:3000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ALLOWED_ORIGINS
+            value: http://localhost:3000
+
+  # existingSecret mode: the pre-created Secret is the source of truth, so no envDefaults value is
+  # inlined over it, even one the operator changed (overrides go in app.env, inlined in this mode).
+  - it: existingSecret mode inlines no app envDefaults, even changed ones
+    template: deployment-app.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-secret
+      postgresql.auth.password: xxxxxxxx
+      app.envDefaults.IVM_POOL_SIZE: "8"
+      app.envDefaults.NEXT_PUBLIC_BRAND_NAME: Sim
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 4
+
+  - it: existingSecret mode inlines no realtime envDefaults, even changed ones
+    template: deployment-realtime.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-secret
+      postgresql.auth.password: xxxxxxxx
+      realtime.envDefaults.ALLOWED_ORIGINS: https://sim.example.com
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 1
+
+  # BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL unless the operator sets it somewhere.
+  - it: app BETTER_AUTH_URL defaults to NEXT_PUBLIC_APP_URL, after it
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[-1]
+          value: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: realtime BETTER_AUTH_URL defaults to NEXT_PUBLIC_APP_URL, after it
+    template: deployment-realtime.yaml
+    set:
+      <<: *defaults
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[-1]
+          value: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: BETTER_AUTH_URL follows an extraEnvVars NEXT_PUBLIC_APP_URL, so the reference expands
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      extraEnvVars:
+        - name: NEXT_PUBLIC_APP_URL
+          value: https://sim.example.com
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[-1]
+          value: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: an app.env BETTER_AUTH_URL wins on both pods
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
+    set:
+      <<: *defaults
+      app.env.BETTER_AUTH_URL: https://auth.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: a realtime.env BETTER_AUTH_URL wins on the realtime pod
+    template: deployment-realtime.yaml
+    set:
+      <<: *defaults
+      realtime.env.BETTER_AUTH_URL: https://auth.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: an envDefaults BETTER_AUTH_URL is inlined instead of the reference
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.envDefaults.BETTER_AUTH_URL: https://auth.example.com
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: https://auth.example.com }
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: a remoteRefs.app BETTER_AUTH_URL wins on both pods
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
+    set:
+      <<: *esoMapsAppUrl
+      externalSecrets.remoteRefs.app.BETTER_AUTH_URL: sim/app/auth-url
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  - it: existingSecret mode leaves BETTER_AUTH_URL to the pre-created Secret
+    templates:
+      - deployment-app.yaml
+      - deployment-realtime.yaml
+    set:
+      app.secrets.existingSecret.enabled: true
+      app.secrets.existingSecret.name: my-secret
+      postgresql.auth.password: xxxxxxxx
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: BETTER_AUTH_URL, value: $(NEXT_PUBLIC_APP_URL) }
+
+  # In inline mode realtime.env is written into the app Secret both pods read, so it counts on the app
+  # pod too: nothing inline may override it there.
+  - it: a realtime.env BETTER_AUTH_URL also wins on the app pod
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      realtime.env.BETTER_AUTH_URL: https://auth.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: BETTER_AUTH_URL
+          any: true
+
+  - it: a realtime.env value masks the app envDefault for the same key
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      realtime.env.NEXT_PUBLIC_APP_URL: https://sim.example.com
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NEXT_PUBLIC_APP_URL
+          any: true

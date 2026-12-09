@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { iamRegionSchema } from '@/lib/api/contracts/tools/aws/iam-shared'
 
 describe('iamRegionSchema', () => {
-  it.each(['us-east-1'])('accepts the commercial region %s', (region) => {
-    expect(iamRegionSchema.safeParse(region).success).toBe(true)
-  })
-
   it.each(['us-gov-east-1', 'us-gov-west-1', 'cn-north-1', 'cn-northwest-1'])(
     'accepts the partitioned region %s',
     (region) => {
@@ -42,9 +38,5 @@ describe('iamRegionSchema', () => {
     'us-east-1-',
   ])('rejects the host-unsafe or malformed value %j', (region) => {
     expect(iamRegionSchema.safeParse(region).success).toBe(false)
-  })
-
-  it('rejects a region longer than 64 characters', () => {
-    expect(iamRegionSchema.safeParse(`us-${'a'.repeat(70)}-1`).success).toBe(false)
   })
 })

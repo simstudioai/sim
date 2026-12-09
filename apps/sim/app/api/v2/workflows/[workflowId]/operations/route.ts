@@ -1,3 +1,4 @@
+import { presentDry } from '@/lib/api/contracts/v2/deprecated-names'
 import { v2ApplyWorkflowOperationsContract } from '@/lib/api/contracts/v2/workflows'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2WorkflowErrorPolicies } from '@/lib/workflows/api'
@@ -26,7 +27,7 @@ export const POST = defineV2JsonRoute({
   parseOptions: { maxBodyBytes: MAX_IMPORT_BODY_BYTES },
   mapInput: ({ params, query, body }) => ({
     workflowId: params.workflowId,
-    dryRun: query.dryRun,
+    dryRun: query.dry,
     operations: body.operations,
     atomic: body.atomic,
     layout: body.layout,
@@ -53,7 +54,7 @@ export const POST = defineV2JsonRoute({
       lint: presentWorkflowLint(result.lint),
       warnings: result.warnings,
       needsRedeployment: result.needsRedeployment,
-      dryRun: result.dryRun,
+      ...presentDry(result.dryRun),
     },
   }),
 })

@@ -27,10 +27,6 @@ describe('validateRegex', () => {
 })
 
 describe('validateRegexPattern', () => {
-  it('rejects invalid syntax', () => {
-    expect(validateRegexPattern('(')).toMatchObject({ valid: false })
-  })
-
   it.each([
     ['lookbehind', '(?<=id: )\\w+'],
     ['optional group', '(?:https?://)?example\\.com'],

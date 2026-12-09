@@ -26,6 +26,7 @@ import { env } from '@/lib/core/config/env'
 import { listCredentialProviders } from '@/lib/credentials/application/list-credential-providers'
 import { listCredentialProviderCatalog } from '@/lib/credentials/application/provider-catalog'
 import { getMissingServiceAccountFields } from '@/lib/credentials/service-account-fields'
+import { TOKEN_SERVICE_ACCOUNT_DESCRIPTORS } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   isWorkloadIdentityServiceAccountProviderId,
   WORKLOAD_IDENTITY_KEYLESS_CONFIGS,
@@ -127,10 +128,12 @@ describe('v2 credential provider catalog contract', () => {
     const snowflake = keyless.find(
       (provider) => provider.providerId === 'snowflake-service-account'
     )
-    expect(snowflake?.fields.find((field) => field.id === 'serviceAccountJson')).toMatchObject({
-      required: false,
-      secret: true,
-    })
+    const snowflakeConfiguration = snowflake?.fields.find(
+      (field) => field.id === 'serviceAccountJson'
+    )
+    expect(snowflakeConfiguration).toMatchObject({ required: false, secret: true })
+    expect(snowflakeConfiguration?.hint).toContain('"key_pair"')
+    expect(snowflakeConfiguration?.hint).toContain('Keyless')
   })
 
   it('offers no keyless mode where this deployment cannot sign', async () => {
@@ -151,23 +154,73 @@ describe('v2 credential provider catalog contract', () => {
       (provider) =>
         provider.type === 'service_account' && provider.providerId === 'snowflake-service-account'
     )
-    expect(snowflake?.fields.map((field) => field.id)).toEqual(['domain', 'apiToken'])
+    expect(snowflake?.fields.map((field) => field.id)).toEqual([
+      'domain',
+      'apiToken',
+      'serviceAccountJson',
+    ])
+    const configuration = snowflake?.fields.find((field) => field.id === 'serviceAccountJson')
+    expect(configuration).toMatchObject({ required: false, secret: true, multiline: true })
+    expect(configuration?.hint).toContain('"key_pair"')
+    expect(configuration?.hint).not.toContain('Keyless')
   })
 
-  it('lists the native Claude Platform provider when filtered', async () => {
-    const providers = await listProviders('claude')
-
-    expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
-    expect(providers).toContainEqual(
-      expect.objectContaining({
-        type: 'service_account',
-        serviceId: CLAUDE_PROVIDER_ID,
-        providerId: CLAUDE_PROVIDER_ID,
-        available: true,
-        requiresClientGeneratedCredentialId: false,
-        fields: [expect.objectContaining({ id: 'apiToken', required: true, secret: true })],
-      })
+  it('offers the Snowflake key pair to organization credentials, which have no keyless mode', async () => {
+    Reflect.set(env, 'WORKLOAD_IDENTITY_SIGNING_KEY', SIGNING_KEY)
+    Reflect.set(env, 'WORKLOAD_IDENTITY_ISSUER', 'https://sim.example.com/oidc/workload')
+    const catalog = await listCredentialProviderCatalog(createSessionPrincipal(), {
+      organizationId: 'org-1',
+    })
+    const snowflake = catalog.find(
+      (provider) =>
+        provider.type === 'service_account' && provider.providerId === 'snowflake-service-account'
     )
+
+    expect(snowflake?.type === 'service_account' && snowflake.keyless).toBeFalsy()
+    const configuration = snowflake?.fields.find((field) => field.id === 'serviceAccountJson')
+    expect(configuration?.hint).toContain('"key_pair"')
+    expect(configuration?.hint).not.toContain('Keyless')
+  })
+
+  it('lists the client-credentials mode of every provider that offers one, as creation reads it', async () => {
+    const providers = await listProviders()
+    expect(responseSchema.safeParse({ data: providers, nextCursor: null }).success).toBe(true)
+    const offering = Object.values(TOKEN_SERVICE_ACCOUNT_DESCRIPTORS).filter(
+      (descriptor) => descriptor.clientCredentials
+    )
+    expect(offering.length).toBeGreaterThan(0)
+
+    for (const providerId of [
+      ...offering.map((descriptor) => descriptor.providerId),
+      'atlassian-service-account',
+    ]) {
+      const provider = providers.find(
+        (entry) => entry.type === 'service_account' && entry.providerId === providerId
+      )
+      const fields = provider?.fields ?? []
+      const requiredFor = (authMethod: string) =>
+        fields
+          .filter((field) =>
+            field.requiredForAuthMethods
+              ? field.requiredForAuthMethods.includes(authMethod)
+              : field.required
+          )
+          .map((field) => field.id)
+          .sort()
+
+      expect(fields.find((field) => field.id === 'authMethod')).toMatchObject({
+        required: false,
+        defaultValue: 'token',
+        options: [
+          { value: 'token', label: expect.any(String) },
+          { value: 'client_credentials', label: expect.any(String) },
+        ],
+      })
+      expect(requiredFor('client_credentials')).toEqual(
+        getMissingServiceAccountFields(providerId, { authMethod: 'client_credentials' }).sort()
+      )
+      expect(requiredFor('token')).toEqual(getMissingServiceAccountFields(providerId, {}).sort())
+    }
   })
 
   it('reports Claude as unavailable, not missing, when integration policy disables it', async () => {

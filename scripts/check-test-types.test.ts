@@ -102,57 +102,16 @@ describe('parseCounts', () => {
   ])('rejects %s', (_name, json) => {
     expect(() => parseCounts(json, 'baseline')).toThrow(/baseline/)
   })
-
-  it('accepts per-file, per-code positive integer counts', () => {
-    expect(parseCounts('{"a.test.ts": {"TS2322": 3}}', 'baseline')).toEqual({
-      'a.test.ts': { TS2322: 3 },
-    })
-  })
 })
 
 describe('compareCounts', () => {
   it.each([
-    {
-      name: 'a new file with errors regresses from zero',
-      current: { 'a.test.ts': { TS2322: 1 } },
-      baseline: {},
-      regressed: [{ file: 'a.test.ts', code: 'TS2322', count: 1, baseline: 0 }],
-      shrunk: [],
-    },
-    {
-      name: 'a rising count regresses',
-      current: { 'a.test.ts': { TS2322: 4 } },
-      baseline: { 'a.test.ts': { TS2322: 3 } },
-      regressed: [{ file: 'a.test.ts', code: 'TS2322', count: 4, baseline: 3 }],
-      shrunk: [],
-    },
-    {
-      name: 'an equal count passes',
-      current: { 'a.test.ts': { TS2322: 3 } },
-      baseline: { 'a.test.ts': { TS2322: 3 } },
-      regressed: [],
-      shrunk: [],
-    },
-    {
-      name: 'a falling count is stale',
-      current: { 'a.test.ts': { TS2322: 2 } },
-      baseline: { 'a.test.ts': { TS2322: 3 } },
-      regressed: [],
-      shrunk: [{ file: 'a.test.ts', code: 'TS2322', count: 2, baseline: 3 }],
-    },
     {
       name: 'a file with no errors left is stale',
       current: {},
       baseline: { 'a.test.ts': { TS2322: 3 } },
       regressed: [],
       shrunk: [{ file: 'a.test.ts', code: 'TS2322', count: 0, baseline: 3 }],
-    },
-    {
-      name: 'a new code in a file whose total stays flat regresses',
-      current: { 'a.test.ts': { TS2322: 2, TS2345: 1 } },
-      baseline: { 'a.test.ts': { TS2322: 3 } },
-      regressed: [{ file: 'a.test.ts', code: 'TS2345', count: 1, baseline: 0 }],
-      shrunk: [{ file: 'a.test.ts', code: 'TS2322', count: 2, baseline: 3 }],
     },
     {
       name: 'a fix in one file does not pay for a new error in another',

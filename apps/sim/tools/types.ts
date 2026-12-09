@@ -21,7 +21,11 @@ export type BYOKProviderId =
   | 'nebius'
   | 'ollama-cloud'
   | 'kie'
+  | 'vercel-ai-gateway'
+  | 'litellm'
   | 'thinkingmachines'
+  | 'minimax'
+  | 'alibaba'
   | 'falai'
   | 'firecrawl'
   | 'exa'
@@ -79,11 +83,15 @@ export interface OutputProperty {
   optional?: boolean
   nullable?: boolean
   properties?: Record<string, OutputProperty>
+  /** Fields beyond `properties` are valid references; an internal hint the public catalog omits. */
+  open?: boolean
   items?: {
     type: OutputType
     description?: string
     nullable?: boolean
     properties?: Record<string, OutputProperty>
+    /** Any sub-path of an item is a valid reference; an internal hint the public catalog omits. */
+    open?: boolean
   }
 }
 
@@ -160,6 +168,12 @@ export interface OAuthConfig {
    */
   credentialParams?: Readonly<Record<string, CredentialParamSource>>
   /**
+   * Mapped params a credential of this provider may lack because one of its sign-in modes has no
+   * such field (a ServiceNow client-credentials connection has no username). The executor clears
+   * such a param instead of failing, so it is never left to the caller either.
+   */
+  optionalCredentialParams?: readonly string[]
+  /**
    * Inline secrets a saved client-credential account replaces with the token
    * it mints (`credentialParams.accessToken`): the tool authenticates with the
    * token and never reads them. Listed in `credentialSuppliedParams` too.
@@ -216,9 +230,25 @@ export interface ToolParameterItemSchema {
   readonly anyOf?: readonly ToolParameterItemSchema[]
 }
 
+/**
+ * What running a tool does outside Sim. `read` means the call changes nothing outside Sim: it
+ * creates, updates, deletes, sends, posts, triggers, enqueues, consumes, and marks read nothing,
+ * starts no asynchronous provider job or query execution (one with its own id that can keep
+ * running, even briefly; a synchronous read-only query is fine), leaves no run, conversation,
+ * history item, or other resource in an account, reveals no
+ * contact data for credits, and delivers nothing elsewhere. Usage billing for the call itself does
+ * not count. `write` is anything else, including an effect that depends on the params.
+ *
+ * Revealing a person's contact data (email, phone) for credits is `write`; company/firmographic
+ * lookups and verifications that only spend lookup credits are `read`.
+ *
+ * Public catalog metadata, audited by `check:tool-effects`. Full rules: the `add-tools` skill →
+ * Declaring the effect.
+ */
+export type ToolEffect = 'read' | 'write'
+
 /** Serializable policy and review contract for an operation available to Assistant. */
 export interface AssistantOperationMetadata {
-  effect: 'read' | 'write'
   version: number
   reviewFields?: readonly {
     name: string
@@ -235,6 +265,7 @@ export interface ToolConfig<P = any, R = any> {
   name: string
   description: string
   version: string
+  effect: ToolEffect
 
   // Parameter schema - what this tool accepts
   params: Record<
@@ -252,6 +283,26 @@ export interface ToolConfig<P = any, R = any> {
   >
   // Output schema - what this tool produces
   outputs?: Record<string, ToolOutputProperty>
+  /**
+   * Pure: the outputs a dry run's unsent write derives from its request alone, never a guess at
+   * what the provider or stored state would add. `params` have every secret masked, and the result
+   * is redacted like `sideEffects.stubbed[].request`. It is laid over the sample of {@link outputs}
+   * by their declared schema, one rule at every level: field by field where an output declares
+   * `properties` (a field it does not declare is dropped), item by item where it declares array
+   * `items`, and anywhere else the value replaces the sample whole, so a hook returns an undeclared
+   * shape (a `json` row) complete, with placeholders for what the request cannot know. Whatever it
+   * leaves out keeps the sample. An id the provider would assign is `dryRunId` (`@/tools/dry-run`),
+   * and a value the request builder normalises (parsed JSON, rows built from objects) comes from a
+   * named helper the builder and the hook share, never a second copy of the builder's logic.
+   */
+  dryRunOutput?: (params: P) => Record<string, unknown>
+  /**
+   * Pure and total (never throws): whether this call of a `write` tool only reads (an HTTP
+   * request whose method is GET, HEAD or OPTIONS with no method-override header), so a dry run
+   * sends it like a `read` tool instead of stubbing it. Consulted only by a run with a side-effect
+   * policy; {@link effect} stays the catalog's conservative label for the tool as a whole.
+   */
+  readsWhen?: (params: P) => boolean
 
   // OAuth configuration for this tool (if it requires authentication)
   oauth?: OAuthConfig
@@ -531,11 +582,6 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
   apiKeyParam: string
   /** BYOK provider ID for workspace key lookup */
   byokProviderId?: BYOKProviderId
-  /**
-   * Withholds the hosted key from a free-plan payer without prepaid credits. A workspace BYOK key
-   * or a key the user passes still runs; only Sim's own key is refused.
-   */
-  requiresPaidPlan?: boolean
   /**
    * Bills the hosted charge again from the provider's exact receipt once it is recorded, for a
    * provider whose receipt arrives after the result. `falai` settles through fal's billing events.

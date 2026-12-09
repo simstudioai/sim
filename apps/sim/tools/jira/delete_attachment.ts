@@ -1,7 +1,9 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraDeleteAttachmentParams, JiraDeleteAttachmentResponse } from '@/tools/jira/types'
 import { SUCCESS_OUTPUT, TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const jiraDeleteAttachmentTool: ToolConfig<
   JiraDeleteAttachmentParams,
@@ -11,6 +13,7 @@ export const jiraDeleteAttachmentTool: ToolConfig<
   name: 'Jira Delete Attachment',
   description: 'Delete an attachment from a Jira issue',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -48,7 +51,7 @@ export const jiraDeleteAttachmentTool: ToolConfig<
   request: {
     url: (params: JiraDeleteAttachmentParams) => {
       if (params.cloudId) {
-        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/attachment/${params.attachmentId?.trim() ?? ''}`
+        return `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/attachment/${safeUrlPathSegment(params.attachmentId ?? '', 'attachmentId')}`
       }
       return 'https://api.atlassian.com/oauth/token/accessible-resources'
     },
@@ -65,8 +68,8 @@ export const jiraDeleteAttachmentTool: ToolConfig<
     if (!params?.cloudId) {
       const cloudId = await getJiraCloudId(params!.domain, params!.accessToken)
       // Make the actual request with the resolved cloudId
-      const attachmentUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/attachment/${params?.attachmentId?.trim() ?? ''}`
-      const attachmentResponse = await fetch(attachmentUrl, {
+      const attachmentUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/attachment/${safeUrlPathSegment(params?.attachmentId ?? '', 'attachmentId')}`
+      const attachmentResponse = await outboundFetch(attachmentUrl, {
         method: 'DELETE',
         headers: {
           Accept: 'application/json',

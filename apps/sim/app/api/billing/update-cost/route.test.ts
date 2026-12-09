@@ -169,7 +169,7 @@ describe('POST /api/billing/update-cost — workspaceId attribution', () => {
     })
   })
 
-  it('keeps the worker callback protocol aligned with the Go-produced wire constants', () => {
+  it('keeps the callback protocol aligned with the worker wire constants', () => {
     expect(Object.values(BillingProtocol).sort()).toEqual(
       Object.values(COPILOT_BILLING_PROTOCOL).sort()
     )
@@ -222,15 +222,12 @@ describe('POST /api/billing/update-cost — workspaceId attribution', () => {
     )
 
     expect(res.status).toBe(401)
-    await expect(res.json()).resolves.toEqual({
-      success: false,
-      error: 'Invalid internal API key',
-    })
+    await expect(res.json()).resolves.toEqual({ success: false, error: 'Unauthorized' })
     expect(mockCheckInternalApiKey).toHaveBeenCalledTimes(1)
     expect(mockRecordCumulativeUsage).not.toHaveBeenCalled()
   })
 
-  it('returns no-op success for markerless local self-hosted Go when billing is disabled', async () => {
+  it('returns no-op success for a markerless self-hosted caller when billing is disabled', async () => {
     setEnvFlags({ isBillingEnabled: false })
 
     const res = await POST(
@@ -1256,6 +1253,107 @@ describe('POST /api/billing/update-cost — mid-run usage gate', () => {
       success: true,
       usageExceeded: true,
       usageUpgrade: { action: 'upgrade_plan' },
+    })
+  })
+
+  it('pauses a sponsored run whose standing cannot be read with the limit card, not an upgrade', async () => {
+    mockRequireBillingAttributionHeader.mockReturnValue({
+      ...CURRENT_ATTRIBUTION,
+      payerSubscription: { ...PAID_SUBSCRIPTION, capEnforcement: 'strict' },
+    })
+    mockCheckAttributedUsageLimits.mockRejectedValue(new Error('ledger read timed out'))
+
+    const res = await POST(attributedCallback(), {})
+
+    await expect(res.json()).resolves.toMatchObject({
+      usageExceeded: true,
+      usageUpgrade: { action: 'increase_limit' },
+    })
+  })
+
+  describe('the card for a strict payer whose standing cannot be read', () => {
+    function directCall() {
+      callbackSequence += 1
+      const billingRequestId = `0190c03f-9f7d-4b79-8b58-${String(callbackSequence).padStart(12, '0')}`
+      return createMockRequest(
+        'POST',
+        {
+          userId: 'user-1',
+          cost: 0.5 * callbackSequence,
+          model: 'claude-opus-4.8',
+          source: 'workspace-chat',
+          idempotencyKey: billingRequestId,
+        },
+        {
+          'x-api-key': 'internal',
+          'x-sim-billing-protocol': 'direct-v1',
+          'x-sim-billing-request-id': billingRequestId,
+          'x-sim-billing-account-decision': 'serialized-account-decision',
+        }
+      )
+    }
+    function attributed(payerSubscription: Record<string, unknown>) {
+      mockRequireBillingAttributionHeader.mockReturnValue({
+        ...CURRENT_ATTRIBUTION,
+        payerSubscription: { ...PAID_SUBSCRIPTION, capEnforcement: 'strict', ...payerSubscription },
+      })
+      mockCheckAttributedUsageLimits.mockRejectedValue(new Error('ledger read timed out'))
+      return POST(attributedCallback(), {})
+    }
+    function direct(decision: Record<string, unknown>) {
+      mockRequireAccountBillingDecisionHeader.mockReturnValue({
+        ...ACCOUNT_BILLING_DECISION,
+        payerSubscriptionId: 'sub-1',
+        payerCapEnforcement: 'strict',
+        ...decision,
+      })
+      billingAttributionMockFns.mockCheckAccountBillingBlocks.mockResolvedValue({ blocked: false })
+      billingUsageMonitorMockFns.mockCheckUsageStatus.mockRejectedValue(
+        new Error('ledger read timed out')
+      )
+      return POST(directCall(), {})
+    }
+
+    it('gives a trialing organization the trial card on both paths', async () => {
+      const viaAttribution = await (await attributed({ status: 'trialing' })).json()
+      const viaDecision = await (
+        await direct({ payerPlan: 'team', payerStatus: 'trialing', payerSponsorship: null })
+      ).json()
+
+      expect(viaAttribution.usageUpgrade).toMatchObject({
+        action: 'upgrade_plan',
+        message: expect.stringContaining('free trial'),
+      })
+      expect(viaDecision.usageUpgrade).toEqual(viaAttribution.usageUpgrade)
+    })
+
+    it('tells a sponsored Team to ask Sim for credit, not to raise its cap', async () => {
+      const body = await (
+        await direct({ payerPlan: 'team', payerStatus: 'active', payerSponsorship: 'team' })
+      ).json()
+
+      expect(body.usageUpgrade).toMatchObject({
+        action: 'increase_limit',
+        message: expect.stringContaining('contact Sim about adding credit'),
+      })
+    })
+
+    it('tells a sponsored Enterprise pilot to ask Sim to raise it', async () => {
+      const body = await (await attributed({ plan: 'enterprise' })).json()
+
+      expect(body.usageUpgrade).toMatchObject({
+        action: 'increase_limit',
+        message: expect.stringContaining('sponsored pilot'),
+      })
+    })
+
+    it('keeps the paid card for a decision an older pod minted without the plan', async () => {
+      const body = await (await direct({ payerBillsOverage: true })).json()
+
+      expect(body.usageUpgrade).toMatchObject({
+        action: 'increase_limit',
+        message: expect.stringContaining('Only an organization owner or admin can raise the limit'),
+      })
     })
   })
 

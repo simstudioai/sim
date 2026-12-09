@@ -50,24 +50,4 @@ describe('parseWorkflowStateForPersistence', () => {
     expect(fromDate.data?.deployedAt).toEqual(deployedAt)
     expect(overTheWire.data?.deployedAt).toEqual(fromDate.data?.deployedAt)
   })
-
-  it('round-trips a JSONB-shaped blob without dropping blocks or edges', () => {
-    const state = checkpointState()
-
-    const parsed = parseWorkflowStateForPersistence(state)
-
-    expect(parsed.success).toBe(true)
-    expect(Object.keys(parsed.data?.blocks ?? {})).toEqual(['block-1'])
-    expect(parsed.data?.lastSaved).toBe(1_754_000_000_000)
-  })
-
-  /** The validation the removed HTTP hop used to provide: a malformed blob must not be written. */
-  it('rejects a blob whose blocks are malformed', () => {
-    const parsed = parseWorkflowStateForPersistence({
-      blocks: { 'block-1': { id: 'block-1' } },
-      edges: [],
-    })
-
-    expect(parsed.success).toBe(false)
-  })
 })

@@ -10,6 +10,7 @@ import {
   outboxEvent,
   permissions,
   subscription,
+  subscriptionSponsorship,
   user,
   workspace,
 } from '@sim/db/schema'
@@ -27,8 +28,7 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import {
   countPendingSeatInvitations,
-  planHasFixedSeatCap,
-  resolveSeatCapacity,
+  resolveSeatCap,
 } from '@/lib/billing/validation/seat-management'
 import {
   addOutboxEventSourceOperationId,
@@ -60,7 +60,6 @@ import {
   getSourceOrganization,
   type InboundSourceOrgCustomBlock,
   resolveMoveEntitlements,
-  willBrandingChange,
 } from '@/lib/workspaces/admin-move-source-impact'
 import {
   mergeInvitationMembershipIntent,
@@ -115,6 +114,8 @@ export class WorkspaceMoveError extends Error {
       | 'workspace-owner-changed'
       | 'already-organization-workspace'
       | 'seat-capacity-exceeded'
+      | 'destination-not-entitled'
+      | 'destination-owner-changed'
       | 'invitation-volume-exceeded'
       | 'source-equals-destination'
       | 'destination-entitlement-downgrade'
@@ -196,8 +197,6 @@ export interface WorkspaceMoveSourceImpact {
     email: string
     sourceOrgLimitDollars: number | null
   }>
-  /** The workspace visibly re-skins when the two orgs' whitelabel settings differ. */
-  brandingChanges: boolean
   /** Rows omitted to stay inside the contract's array bounds, or `null`. */
   truncated: {
     customBlocks: number
@@ -509,7 +508,6 @@ function buildAppliedSourceImpact(params: {
     blockingForkEdges: [],
     strippedRetentionRules: { piiRedactionRules: 0, retentionOverrides: 0 },
     retainedCollaboratorCaps: [],
-    brandingChanges: false,
     truncated: Object.values(truncated).some((dropped) => dropped > 0) ? truncated : null,
   }
 }
@@ -681,9 +679,15 @@ export async function getWorkspaceMovePreflight(
         id: subscription.id,
         plan: subscription.plan,
         status: subscription.status,
+        seats: subscription.seats,
         metadata: subscription.metadata,
+        sponsorship: subscriptionSponsorship,
       })
       .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
       .where(
         and(
           eq(subscription.referenceId, destinationOrganizationId),
@@ -694,12 +698,11 @@ export async function getWorkspaceMovePreflight(
   ])
 
   const organizationSubscription = subscriptionRows[0]
-  const seatCapacity =
-    organizationSubscription &&
-    hasPaidSubscriptionStatus(organizationSubscription.status) &&
-    planHasFixedSeatCap(organizationSubscription.plan)
-      ? await resolveSeatCapacity(organizationSubscription)
+  const seatCap =
+    organizationSubscription && hasPaidSubscriptionStatus(organizationSubscription.status)
+      ? await resolveSeatCap(organizationSubscription)
       : null
+  const seatCapacity = seatCap?.kind === 'fixed' ? seatCap.seats : null
   const currentMembers = memberCountRows[0]?.value ?? 0
   const projectedPendingInternalSeats =
     seatCapacity === null
@@ -710,7 +713,7 @@ export async function getWorkspaceMovePreflight(
         })
   const warning =
     seatCapacity !== null && currentMembers + projectedPendingInternalSeats > seatCapacity
-      ? `This move is blocked: ${currentMembers} current member${currentMembers === 1 ? '' : 's'} plus ${projectedPendingInternalSeats} pending internal invitation reservation${projectedPendingInternalSeats === 1 ? '' : 's'} exceed the ${seatCapacity}-seat Enterprise capacity.`
+      ? `This move is blocked: ${currentMembers} current member${currentMembers === 1 ? '' : 's'} plus ${projectedPendingInternalSeats} pending internal invitation reservation${projectedPendingInternalSeats === 1 ? '' : 's'} exceed the organization's ${seatCapacity}-seat capacity.`
       : null
 
   const [sourceOrganization, entitlements, credentials, forkEdges, sourceImpact] =
@@ -719,7 +722,7 @@ export async function getWorkspaceMovePreflight(
       resolveMoveEntitlements(sourceOrganizationId, destinationOrganizationId),
       collectWorkspaceCredentialSummary(workspaceId, sourceOrganizationId),
       findCrossOrgForkEdges(workspaceId, destinationOrganizationId),
-      collectSourceOrganizationImpact(workspaceId, sourceOrganizationId, destinationOrganizationId),
+      collectSourceOrganizationImpact(workspaceId, sourceOrganizationId),
     ])
 
   const boundedForkEdges = boundList(forkEdges, PREFLIGHT_LIST_LIMITS.forkEdges)
@@ -879,11 +882,6 @@ function buildMoveNotices(params: {
       `${cappedCollaborators} retained collaborator${cappedCollaborators === 1 ? '' : 's'} had a per-member usage cap in ${params.sourceOrganization.name} that will no longer apply. Re-apply it in ${params.destinationOrganization.name} if it should continue.`
     )
   }
-  if (params.sourceImpact.brandingChanges) {
-    notices.push(
-      `The workspace will re-skin to ${params.destinationOrganization.name}'s branding immediately.`
-    )
-  }
   return notices
 }
 
@@ -922,8 +920,7 @@ function formatList(items: string[]): string {
  */
 async function collectSourceOrganizationImpact(
   workspaceId: string,
-  sourceOrganizationId: string | null,
-  destinationOrganizationId: string
+  sourceOrganizationId: string | null
 ): Promise<Omit<WorkspaceMoveSourceImpact, 'blockingForkEdges'>> {
   if (!sourceOrganizationId) {
     return {
@@ -932,30 +929,22 @@ async function collectSourceOrganizationImpact(
       detachedPermissionGroups: [],
       strippedRetentionRules: { piiRedactionRules: 0, retentionOverrides: 0 },
       retainedCollaboratorCaps: [],
-      brandingChanges: false,
       truncated: null,
     }
   }
 
-  const [
-    customBlocks,
-    inboundCustomBlocks,
-    permissionGroups,
-    retentionSettings,
-    collaboratorCaps,
-    brandingChanges,
-  ] = await Promise.all([
-    findUnpublishableCustomBlocks(workspaceId, sourceOrganizationId),
-    findInboundSourceOrgCustomBlockUsage(workspaceId, sourceOrganizationId),
-    findAttachedPermissionGroups(workspaceId),
-    db
-      .select({ dataRetentionSettings: organization.dataRetentionSettings })
-      .from(organization)
-      .where(eq(organization.id, sourceOrganizationId))
-      .limit(1),
-    findRetainedCollaboratorCaps(workspaceId, sourceOrganizationId),
-    willBrandingChange(sourceOrganizationId, destinationOrganizationId),
-  ])
+  const [customBlocks, inboundCustomBlocks, permissionGroups, retentionSettings, collaboratorCaps] =
+    await Promise.all([
+      findUnpublishableCustomBlocks(workspaceId, sourceOrganizationId),
+      findInboundSourceOrgCustomBlockUsage(workspaceId, sourceOrganizationId),
+      findAttachedPermissionGroups(workspaceId),
+      db
+        .select({ dataRetentionSettings: organization.dataRetentionSettings })
+        .from(organization)
+        .where(eq(organization.id, sourceOrganizationId))
+        .limit(1),
+      findRetainedCollaboratorCaps(workspaceId, sourceOrganizationId),
+    ])
 
   const boundedBlocks = boundList(customBlocks.items, PREFLIGHT_LIST_LIMITS.customBlocks)
   /** Enrichment already capped the slice, so the gap comes from the true total. */
@@ -973,7 +962,6 @@ async function collectSourceOrganizationImpact(
       workspaceId
     ),
     retainedCollaboratorCaps: boundedCaps.items,
-    brandingChanges,
     truncated:
       droppedBlocks + boundedInbound.dropped + boundedGroups.dropped + boundedCaps.dropped > 0
         ? {
@@ -1006,6 +994,11 @@ export async function moveWorkspaceToOrganization(params: {
   durableOperationId?: string
   /** Reject a stale batch selection instead of moving a newly owned workspace. */
   expectedOwnerId?: string
+  /**
+   * Set by a deferred issuance move: the destination must still hold a paid subscription and
+   * still be owned by the user whose workspaces were selected, checked under the organization lock.
+   */
+  issuedDestination?: { ownerUserId: string }
 }): Promise<WorkspaceMovePreflight> {
   let candidateInvitationIds = await findInvitationMigrationLockIds(
     params.workspaceId,
@@ -1191,25 +1184,63 @@ export async function moveWorkspaceToOrganization(params: {
           } satisfies MoveTransactionResult
         }
 
-        const [enterpriseSubscription] = await tx
+        // Any plan whose seats are a fixed cap (Enterprise, or a sponsorship on any plan) must
+        // hold the people the moved workspace brings; seats that follow membership need no check.
+        const [destinationSubscription] = await tx
           .select({
             id: subscription.id,
             plan: subscription.plan,
             status: subscription.status,
+            seats: subscription.seats,
             metadata: subscription.metadata,
+            sponsorship: subscriptionSponsorship,
           })
           .from(subscription)
+          .leftJoin(
+            subscriptionSponsorship,
+            eq(subscriptionSponsorship.subscriptionId, subscription.id)
+          )
           .where(
             and(
               eq(subscription.referenceId, params.destinationOrganizationId),
-              eq(subscription.plan, 'enterprise'),
               inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
             )
           )
           .limit(1)
-        if (enterpriseSubscription && hasPaidSubscriptionStatus(enterpriseSubscription.status)) {
-          const [capacity, memberRows, movedWorkspaceInvitations] = await Promise.all([
-            resolveSeatCapacity(enterpriseSubscription, tx),
+        if (params.issuedDestination) {
+          if (
+            !destinationSubscription ||
+            !hasPaidSubscriptionStatus(destinationSubscription.status)
+          ) {
+            throw new WorkspaceMoveError(
+              'The organization no longer has an active subscription to move this workspace into',
+              'destination-not-entitled'
+            )
+          }
+          const [destinationOwner] = await tx
+            .select({ userId: member.userId })
+            .from(member)
+            .where(
+              and(
+                eq(member.organizationId, params.destinationOrganizationId),
+                eq(member.role, 'owner')
+              )
+            )
+            .limit(1)
+          if (destinationOwner?.userId !== params.issuedDestination.ownerUserId) {
+            throw new WorkspaceMoveError(
+              'The organization owner changed after this workspace was selected',
+              'destination-owner-changed'
+            )
+          }
+        }
+        const seatCap =
+          destinationSubscription && hasPaidSubscriptionStatus(destinationSubscription.status)
+            ? await resolveSeatCap(destinationSubscription, tx)
+            : null
+        // Only a fixed cap can refuse the move, so only it pays for counting seats.
+        if (seatCap?.kind === 'fixed') {
+          const [memberRows, movedWorkspaceInvitations] = await Promise.all([
             tx
               .select({ value: count() })
               .from(member)
@@ -1222,9 +1253,9 @@ export async function moveWorkspaceToOrganization(params: {
             executor: tx,
           })
           const currentMembers = memberRows[0]?.value ?? 0
-          if (currentMembers + projectedPendingSeats > capacity) {
+          if (currentMembers + projectedPendingSeats > seatCap.seats) {
             throw new WorkspaceMoveError(
-              `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the ${capacity}-seat Enterprise capacity`,
+              `Moving this workspace would require ${currentMembers + projectedPendingSeats} occupied or reserved seats, above the organization's ${seatCap.seats}-seat capacity`,
               'seat-capacity-exceeded'
             )
           }
@@ -2679,6 +2710,7 @@ const sendMigratedInvitationLink: OutboxHandler<{
   const result = await sendInvitationEmail({
     invitationId: migrated.id,
     token: migrated.token,
+    expiresAt: migrated.expiresAt,
     kind: migrated.kind,
     email: migrated.email,
     inviterName: migrated.inviterName ?? migrated.inviterEmail ?? 'A workspace administrator',

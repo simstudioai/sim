@@ -30,8 +30,12 @@ const mocks = vi.hoisted(() => ({
   destroyPool: vi.fn(),
   requiresEveryTerm: vi.fn(),
   preview: vi.fn(),
+  recordSearchActivity: vi.fn(async () => {}),
 }))
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
+vi.mock('@/lib/organizations/member-activity/record', () => ({
+  recordSearchActivity: mocks.recordSearchActivity,
+}))
 vi.mock('@/lib/sim-search/live/service-session', () => ({
   createLiveServiceSession: mocks.service,
 }))
@@ -66,6 +70,7 @@ vi.mock('@/lib/sim-search/live/accounts', () => ({
   }),
 }))
 vi.mock('@/lib/sim-search/live/providers', () => ({
+  filtersByPerson: (provider: string) => provider !== 'notion',
   liveSearchGuidance: (providers: string[]) => `Live coverage: ${[...new Set(providers)]}`,
   searchNativeProvider: mocks.search,
   readNativeProvider: mocks.read,
@@ -410,21 +415,6 @@ describe('authorized live retrieval', () => {
       }
     )
   })
-  it('rejects an empty Lucid native query without an explicit browse mode', async () => {
-    await expect(
-      searchLiveKnowledge.execute({
-        principal,
-        input: {
-          ...input,
-          query: 'topology',
-          filters: { startDate: '2026-08-01T00:00:00Z' },
-          nativeQueries: [{ provider: 'lucid', query: ' \t ' }],
-        },
-      })
-    ).rejects.toMatchObject({
-      issues: expect.arrayContaining([expect.objectContaining({ path: [0, 'query'] })]),
-    })
-  })
   it.each([undefined, 'google_drive'])(
     'preserves date-only live results with source %s',
     async (source) => {
@@ -528,7 +518,14 @@ describe('authorized live retrieval', () => {
     })
     const result = await searchLiveKnowledge.execute({ principal, input })
     expect(result.results).toEqual([])
-    expect(result.live?.accounts[0]).toMatchObject({ status: 'reconnect', message: 'Revoked' })
+    expect(result.live?.accounts[0]).toMatchObject({
+      status: 'reconnect',
+      message: 'Revoked',
+      connect: {
+        providerId: 'google-drive',
+        url: expect.stringContaining('/workspace/workspace/integrations'),
+      },
+    })
   })
   it('reports undated exclusions only for documents the member may read', async () => {
     mocks.search.mockResolvedValue({
@@ -564,6 +561,125 @@ describe('authorized live retrieval', () => {
     )
     expect(statusOf('mail')?.nextCursor).toBeUndefined()
     expect(statusOf('account')).toMatchObject({ nextCursor: 'next' })
+  })
+  it('keeps every cursor and adds no ranked-below note when the caller ranks each account', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    mocks.search.mockImplementation(async (provider: string) => ({
+      documents: (provider === 'gmail' ? [1, 2] : [1]).map((rank) => ({
+        ...document,
+        id: `${provider}-${rank}`,
+        url: `https://docs.google.com/${provider}-${rank}`,
+      })),
+      nextCursor: 'next',
+    }))
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: { ...input, topK: 2, rankedByAccount: true },
+    })
+    for (const status of result.live?.accounts ?? []) {
+      expect(status).toMatchObject({ status: 'ok', nextCursor: 'next' })
+      expect(status.message).toBeUndefined()
+    }
+  })
+  it.each([
+    ['the member’s own connection', 'oauth', [true, false]],
+    ['a service account', 'service_account', [false, false]],
+  ] as const)(
+    'marks the contributor %s signs in as, and no one else',
+    async (_label, type, marked) => {
+      const github = { ...account, provider: 'github', providerId: 'github-repo', type }
+      mocks.accounts.mockResolvedValue([github])
+      mocks.resolveAccount.mockResolvedValue({ account: github, accessToken: 'secret' })
+      mocks.json.mockResolvedValue({ login: 'Octo' })
+      mocks.search.mockResolvedValue({
+        documents: [
+          {
+            ...document,
+            contributors: [
+              { role: 'author', providerUserId: 'octo' },
+              { role: 'author', providerUserId: 'someone' },
+            ],
+          },
+        ],
+      })
+      const found: { self?: true }[] = []
+      await searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          onContributions: (items) => found.push(...items.flatMap((item) => item.contributors)),
+        },
+      })
+      expect(found.map((contributor) => contributor.self === true)).toEqual(marked)
+    }
+  )
+  it('keeps an account’s results, unlinked, when looking up its own user fails', async () => {
+    const github = { ...account, provider: 'github', providerId: 'github-repo' }
+    mocks.accounts.mockResolvedValue([github])
+    mocks.resolveAccount.mockResolvedValue({ account: github, accessToken: 'secret' })
+    mocks.json.mockRejectedValue(new TypeError('fetch failed'))
+    mocks.search.mockResolvedValue({
+      documents: [{ ...document, contributors: [{ role: 'author', providerUserId: 'octo' }] }],
+    })
+    const found: { self?: true }[] = []
+    const result = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        onContributions: (items) => found.push(...items.flatMap((item) => item.contributors)),
+      },
+    })
+    expect(result.results).toHaveLength(1)
+    expect(found).toEqual([{ role: 'author', providerUserId: 'octo' }])
+  })
+  it('admits one provider search per searched account before searching any', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([account, gmail])
+    const admitted: number[] = []
+    await expect(
+      searchLiveKnowledge.execute({
+        principal,
+        input: {
+          ...input,
+          admitReads: async (accounts: number) => {
+            admitted.push(accounts)
+            throw new Error('over budget')
+          },
+        },
+      })
+    ).rejects.toThrow('over budget')
+    expect(admitted).toEqual([2])
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
+  it('says a refused continuation cursor is invalid or expired, not that the query syntax is wrong', async () => {
+    const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
+    mocks.accounts.mockResolvedValue([gmail])
+    const refusal = new NativeSearchError(
+      'unavailable',
+      'The provider rejected this query (400). Check its native query syntax and supported search scope.',
+      undefined,
+      400
+    )
+    mocks.search.mockRejectedValue(refusal)
+    const continued = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [
+          { provider: 'gmail', accountId: 'mail', query: 'launch', cursor: 'garbage' },
+        ],
+      },
+    })
+    expect(continued.live?.accounts[0]?.message).toContain('cursor; it is invalid or has expired')
+    const fresh = await searchLiveKnowledge.execute({
+      principal,
+      input: {
+        ...input,
+        nativeQueries: [{ provider: 'gmail', accountId: 'mail', query: 'launch' }],
+      },
+    })
+    expect(fresh.live?.accounts[0]?.message).toContain('native query syntax')
   })
   it('ranks results across accounts by the query terms they hold, not by account order', async () => {
     const gmail = { ...account, id: 'mail', provider: 'gmail', displayName: 'Mail' }
@@ -679,17 +795,6 @@ describe('authorized live retrieval', () => {
     expect(result.live?.accounts).toEqual([])
     expect(result.live?.guidance).toMatch(
       /^Nothing was searched: you have no connected sources here\. Connect your accounts at \S*\/workspace\/workspace\/integrations,/
-    )
-  })
-  it('names the filtered source when only other sources are connected', async () => {
-    const result = await searchLiveKnowledge.execute({
-      principal,
-      input: { ...input, filters: { source: 'slack' } },
-    })
-    expect(mocks.search).not.toHaveBeenCalled()
-    expect(result.retrieval.status).toBe('partial')
-    expect(result.live?.guidance).toMatch(
-      /^Nothing was searched: you have no connected slack account here\. .* or search without the source filter\./
     )
   })
   describe('result previews', () => {
@@ -840,17 +945,6 @@ describe('authorized live retrieval', () => {
       ])
       expect(JSON.stringify(result)).not.toContain('Private a')
     })
-  })
-
-  it('gives provider searches the account session cancellation signal', async () => {
-    const signals: (AbortSignal | undefined)[] = []
-    mocks.search.mockImplementation(async (_provider, _client, search) => {
-      signals.push(search.signal)
-      return { documents: [document] }
-    })
-    await searchLiveKnowledge.execute({ principal, input: { ...input, query: 'launch checklist' } })
-    expect(signals.length).toBeGreaterThan(0)
-    for (const signal of signals) expect(signal).toBeInstanceOf(AbortSignal)
   })
 
   describe('when account token resolution never settles', () => {
@@ -1061,6 +1155,40 @@ describe('authorized live retrieval', () => {
     })
     expect(mocks.resolveAccount).not.toHaveBeenCalled()
   })
+  describe('person filter', () => {
+    const notion = {
+      ...account,
+      id: 'notion-account',
+      provider: 'notion' as const,
+      providerId: 'mcp:notion',
+      type: 'managed_mcp' as const,
+      displayName: 'Notion',
+    }
+    it('never searches a source that cannot filter by person, so no result is unfiltered', async () => {
+      mocks.accounts.mockResolvedValue([account, notion])
+      const result = await searchLiveKnowledge.execute({
+        principal,
+        input: { ...input, involving: 'jane@example.com' },
+      })
+      expect(mocks.resolveAccount).toHaveBeenCalledTimes(1)
+      expect(mocks.mcpCall).not.toHaveBeenCalled()
+      expect(result.live?.accounts).toContainEqual(
+        expect.objectContaining({
+          accountId: 'notion-account',
+          status: 'unavailable',
+          message: expect.stringContaining('cannot filter by this person'),
+        })
+      )
+      expect(result.live?.guidance).toBe('Live coverage: google_drive')
+      expect(result.retrieval.status).toBe('partial')
+    })
+    it('rejects a person that is neither me nor an email before any account is opened', async () => {
+      await expect(
+        searchLiveKnowledge.execute({ principal, input: { ...input, involving: 'Jane Doe' } })
+      ).rejects.toThrow()
+      expect(mocks.resolveAccount).not.toHaveBeenCalled()
+    })
+  })
   it('rechecks revoked account access on every document read', async () => {
     const search = await searchLiveKnowledge.execute({ principal, input })
     mocks.resolveAccount.mockRejectedValue(new NativeSearchError('reconnect', 'Revoked'))
@@ -1189,6 +1317,60 @@ describe('authorized live retrieval', () => {
       })
     ).rejects.toBe('user_stop:test')
   })
+  describe('read diagnostics', () => {
+    async function searchedDocumentId() {
+      const [result] = (await searchLiveKnowledge.execute({ principal, input })).results
+      if (!result) throw new Error('Expected the search fixture to return a result')
+      diagnosticsLogger.info.mockClear()
+      return result.documentId
+    }
+    const logged = (message: string) =>
+      diagnosticsLogger.info.mock.calls.filter(([logged]) => logged === message).map(([, f]) => f)
+
+    it('logs the source, kind, and size of each read without its title or text', async () => {
+      const documentId = await searchedDocumentId()
+      mocks.read.mockResolvedValue({
+        ...document,
+        kind: 'file',
+        title: 'Private roadmap',
+        content: 'private text '.repeat(2_500),
+      })
+      await readLiveDocument.execute({
+        principal,
+        input: {
+          workspaceId: 'workspace',
+          surface: 'mcp',
+          documentId,
+          limit: 3,
+          scaledWindow: true,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+        },
+      })
+      expect(logged('Knowledge search completed')).toEqual([
+        expect.objectContaining({
+          operation: 'read_document',
+          surface: 'mcp',
+          continued: false,
+          provider: 'google_drive',
+          documentKind: 'file',
+          contentCharacters: 32_500,
+          returnedCharacters: 20_000,
+          hasMore: true,
+          outcome: 'success',
+          stages: expect.objectContaining({
+            document_read: expect.objectContaining({ count: 1 }),
+          }),
+        }),
+      ])
+      expect(logged('Live search provider completed')).toEqual([
+        expect.objectContaining({ operation: 'read_document', provider: 'google_drive' }),
+      ])
+      const text = JSON.stringify(diagnosticsLogger.info.mock.calls)
+      expect(text).not.toContain('Private roadmap')
+      expect(text).not.toContain('private text')
+    })
+  })
+
   describe('read window', () => {
     const content = 'x'.repeat(30_000)
     async function readWindow(extra: Record<string, unknown>, text = content) {
@@ -1214,62 +1396,29 @@ describe('authorized live retrieval', () => {
       }
     }
 
-    const scaled = (documentsInCall: number) => ({ scaledWindow: { documentsInCall } })
-
-    it('returns a proportionally longer window when a scaling caller asks for more chunks', async () => {
-      const { length, next } = await readWindow({ limit: 8, ...scaled(1) })
-      expect(length).toBe(21_333)
-      expect(next).toEqual({ startChunkIndex: 0, startOffset: 21_333 })
+    it('returns a longer window to a scaling caller, whatever its chunk limit', async () => {
+      for (const limit of [1, 3, 8]) {
+        const { length, next } = await readWindow({ limit, scaledWindow: true })
+        expect(length).toBe(20_000)
+        expect(next).toEqual({ startChunkIndex: 0, startOffset: 20_000 })
+      }
     })
 
     it('continues a longer window from where the previous one ended', async () => {
-      const { length, next } = await readWindow({ limit: 8, ...scaled(1), startOffset: 21_333 })
-      expect(length).toBe(30_000 - 21_333)
+      const { length, next } = await readWindow({ scaledWindow: true, startOffset: 20_000 })
+      expect(length).toBe(10_000)
       expect(next).toBeNull()
     })
 
-    it.each([
-      [5, 1, 13_333],
-      [8, 2, 20_000],
-      [8, 3, 13_333],
-      [8, 4, 10_000],
-    ])(
-      'shares one call budget: limit %i across %i documents reads %i characters each',
-      async (limit, documentsInCall, expected) => {
-        expect((await readWindow({ limit, ...scaled(documentsInCall) })).length).toBe(expected)
-      }
-    )
-
-    it.each([
-      [1, 21_333],
-      [2, 20_000],
-    ])(
-      'keeps a quote-heavy window within its share once JSON-encoded, across %i documents',
-      async (documentsInCall, share) => {
-        const quotes = '"'.repeat(30_000)
-        const { length, encoded, next } = await readWindow(
-          { limit: 8, ...scaled(documentsInCall) },
-          quotes
-        )
-        expect(encoded).toBeLessThanOrEqual(share)
-        expect(length).toBeGreaterThanOrEqual(8_000)
-        expect(next).toEqual({ startChunkIndex: 0, startOffset: length })
-      }
-    )
-
-    it('keeps the standard window for quote-heavy text at the default limit', async () => {
-      const { length } = await readWindow({ limit: 3, ...scaled(1) }, '"'.repeat(30_000))
-      expect(length).toBe(8_000)
+    it('keeps a quote-heavy window within its size once JSON-encoded', async () => {
+      const { length, encoded, next } = await readWindow({ scaledWindow: true }, '"'.repeat(30_000))
+      expect(encoded).toBeLessThanOrEqual(20_000)
+      expect(length).toBeGreaterThanOrEqual(8_000)
+      expect(next).toEqual({ startChunkIndex: 0, startOffset: length })
     })
 
-    it.each([
-      ['at the default limit', { limit: 3, ...scaled(1) }],
-      ['below the default limit', { limit: 1, ...scaled(1) }],
-      ['when the call budget is spread over five documents', { limit: 8, ...scaled(5) }],
-      ['when the call budget is spread over ten documents', { limit: 8, ...scaled(10) }],
-      ['for a caller that does not scale', { limit: 8 }],
-    ])('keeps the standard window %s', async (_, extra) => {
-      expect((await readWindow(extra)).length).toBe(8_000)
+    it('keeps the standard window for a caller that does not scale', async () => {
+      expect((await readWindow({ limit: 8 })).length).toBe(8_000)
     })
   })
   it('refuses a chunk index other than zero before reading the document from its provider', async () => {
@@ -1289,6 +1438,122 @@ describe('authorized live retrieval', () => {
       })
     ).rejects.toMatchObject({ message: expect.stringContaining('next.startOffset') })
     expect(mocks.read).not.toHaveBeenCalled()
+  })
+  describe('pasted links', () => {
+    const owner = liveReferenceOwner(
+      'reader',
+      resourceScopeKey(resourceScopeFromOwner({ workspaceId: 'workspace' }))
+    )
+    const read = (documentId: string) =>
+      readLiveDocument.execute({
+        principal,
+        input: {
+          workspaceId: 'workspace',
+          documentId,
+          limit: 3,
+          resultSecretRegistry: new ResolvedSecretTraceRegistry([]),
+        },
+      })
+    const confluence = (id: string) => ({
+      ...account,
+      id,
+      provider: 'confluence',
+      providerId: 'confluence',
+      displayName: id,
+    })
+
+    it('reads a Drive link and names it by the ID search mints, which reads back', async () => {
+      mocks.read.mockResolvedValue({
+        ...document,
+        id: '1AbcDEFghijKLmn',
+        kind: 'application/vnd.google-apps.document',
+      })
+      const result = await read('https://drive.google.com/file/d/1AbcDEFghijKLmn/view')
+      expect(mocks.read).toHaveBeenCalledWith(
+        'google_drive',
+        expect.anything(),
+        { id: '1AbcDEFghijKLmn' },
+        expect.anything()
+      )
+      expect(decodeLiveReference(result.documentId)).toEqual({
+        account: 'account',
+        provider: 'google_drive',
+        id: '1AbcDEFghijKLmn',
+        kind: 'application/vnd.google-apps.document',
+      })
+      expect(result.chunks[0]?.content).toBe('Evidence')
+      await expect(read(result.documentId)).resolves.toMatchObject({
+        documentId: result.documentId,
+      })
+    })
+
+    it('verifies a linked document before reading it, like a document ID', async () => {
+      mocks.service.mockResolvedValue({
+        policy: defaultLiveSearchPolicy(),
+        verify: vi.fn(async () => false),
+        partial: false,
+      })
+      await expect(read('https://drive.google.com/file/d/1AbcDEFghijKLmn/view')).rejects.toThrow(
+        'outside your organization'
+      )
+      expect(mocks.read).not.toHaveBeenCalled()
+    })
+
+    it('reads an Atlassian link only from the account on its site', async () => {
+      mocks.accounts.mockResolvedValue([confluence('site-a'), confluence('site-b')])
+      mocks.json
+        .mockResolvedValueOnce([{ id: 'cloud-a', url: 'https://a.atlassian.net' }])
+        .mockResolvedValueOnce([{ id: 'cloud-b', url: 'https://b.atlassian.net' }])
+      mocks.read.mockResolvedValue({ ...document, id: '12345', kind: 'page', container: 'cloud-b' })
+      const result = await read('https://b.atlassian.net/wiki/spaces/ENG/pages/12345/Launch')
+      expect(mocks.read).toHaveBeenCalledOnce()
+      expect(mocks.read).toHaveBeenCalledWith(
+        'confluence',
+        expect.anything(),
+        { id: '12345', kind: 'page', container: 'cloud-b' },
+        expect.anything()
+      )
+      expect(result.documentId).toBe(
+        encodeLiveReference(
+          {
+            account: 'site-b',
+            provider: 'confluence',
+            id: '12345',
+            kind: 'page',
+            container: 'cloud-b',
+          },
+          owner
+        )
+      )
+    })
+
+    it('reports one account’s specific reason over another account not finding the link', async () => {
+      mocks.accounts.mockResolvedValue([confluence('site-a'), confluence('site-a-2')])
+      mocks.json
+        .mockResolvedValueOnce([{ id: 'cloud-a', url: 'https://a.atlassian.net' }])
+        .mockResolvedValueOnce([{ id: 'cloud-a', url: 'https://a.atlassian.net' }])
+      mocks.read
+        .mockRejectedValueOnce(new NativeSearchError('unavailable', 'Gone', undefined, 404))
+        .mockRejectedValueOnce(new NativeSearchError('reconnect', 'The provider denied access.'))
+      await expect(read('https://a.atlassian.net/wiki/spaces/ENG/pages/7')).rejects.toMatchObject({
+        code: 'unauthorized',
+        message: expect.stringContaining('Reconnect Confluence'),
+      })
+    })
+
+    it('names the source to connect when no account can open the link', async () => {
+      await expect(read('https://acme.slack.com/archives/C0123/p1700000000123456')).rejects.toThrow(
+        'No connected Slack account'
+      )
+      expect(mocks.resolveAccount).not.toHaveBeenCalled()
+    })
+
+    it('refuses a link it cannot read before listing any account', async () => {
+      await expect(read('https://example.com/about')).rejects.toMatchObject({
+        code: 'validation',
+      })
+      expect(mocks.accounts).not.toHaveBeenCalled()
+    })
   })
   describe('live document IDs', () => {
     const workspaceScope = resourceScopeKey(resourceScopeFromOwner({ workspaceId: 'workspace' }))

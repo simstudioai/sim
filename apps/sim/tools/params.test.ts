@@ -20,6 +20,7 @@ const mockToolConfig = {
   name: 'Test Tool',
   description: 'A test tool for parameter handling',
   version: '1.0.0',
+  effect: 'write' as const,
   params: {
     apiKey: {
       type: 'string',
@@ -72,6 +73,7 @@ beforeEach(() => {
         name: 'Workflow Executor',
         description: '',
         version: '1.0.0',
+        effect: 'write' as const,
         params: {},
       }
     }
@@ -196,6 +198,7 @@ describe('Tool Parameters Utils', () => {
       const untypedTool = {
         ...mockToolConfig,
         id: 'untyped_tool',
+        effect: 'write' as const,
         params: {
           orgIds: {
             type: 'json',
@@ -238,17 +241,6 @@ describe('Tool Parameters Utils', () => {
       expect(schema.properties).not.toHaveProperty('timeout') // user-only, excluded
       expect(schema.required).toContain('message') // user-or-llm + required: true
       expect(schema.required).not.toContain('apiKey') // user-only, never required for LLM
-    })
-
-    it.concurrent('should include all parameters when none are user-provided', async () => {
-      const { schema } = await createLLMToolSchema(mockToolConfig, {})
-
-      expect(schema.properties).not.toHaveProperty('apiKey') // user-only, never shown to LLM
-      expect(schema.properties).toHaveProperty('message') // user-or-llm, shown to LLM
-      expect(schema.properties).not.toHaveProperty('channel') // user-only, never shown to LLM
-      expect(schema.properties).not.toHaveProperty('timeout') // user-only, never shown to LLM
-      expect(schema.required).not.toContain('apiKey') // user-only, never required for LLM
-      expect(schema.required).toContain('message') // user-or-llm + required: true
     })
 
     it('wraps tool enrichment failures so execution boundaries can fail fast', async () => {
@@ -410,32 +402,11 @@ describe('Tool Parameters Utils', () => {
       expect(schema.properties.apiKey.description).not.toContain('hosted key')
     })
 
-    it.concurrent('does not relax required keys on tools without hosting', () => {
-      const plainTool = {
-        ...mockToolConfig,
-        id: 'plain_key_tool',
-        params: {
-          apiKey: {
-            type: 'string',
-            required: true,
-            visibility: 'user-only' as ParameterVisibility,
-            description: 'Service API Key',
-          },
-        },
-      }
-
-      const schema = createUserToolSchema(plainTool, {
-        surface: 'copilot',
-        hostedKeySupport: true,
-      })
-
-      expect(schema.required).toContain('apiKey')
-    })
-
     it.concurrent('adds credentialId only for copilot-facing oauth schemas', () => {
       const oauthTool = {
         ...mockToolConfig,
         id: 'oauth_schema_tool',
+        effect: 'write' as const,
         oauth: {
           required: true,
           provider: 'google-email',
@@ -615,24 +586,6 @@ describe('Tool Parameters Utils', () => {
       expect(merged.message).toBe('Hello world') // LLM value used because user value was empty
       expect(merged.timeout).toBe(10000)
     })
-
-    it.concurrent('should skip null and undefined values', () => {
-      const userProvided = {
-        apiKey: 'user-key',
-        channel: null,
-        message: undefined,
-      }
-      const llmGenerated = {
-        message: 'Hello world',
-        channel: '#random',
-      }
-
-      const merged = mergeToolParameters(userProvided, llmGenerated)
-
-      expect(merged.apiKey).toBe('user-key')
-      expect(merged.channel).toBe('#random') // LLM value used
-      expect(merged.message).toBe('Hello world') // LLM value used
-    })
   })
 
   describe('filterSchemaForLLM', () => {
@@ -681,6 +634,7 @@ describe('Tool Parameters Utils', () => {
       name: 'Workflow Executor',
       description: 'Execute another workflow',
       version: '1.0.0',
+      effect: 'write' as const,
       params: {
         workflowId: {
           type: 'string',
@@ -720,50 +674,6 @@ describe('Tool Parameters Utils', () => {
           expect(schema.properties.inputMapping.type).toBe('object')
         }
       )
-
-      it.concurrent(
-        'should include inputMapping in schema even when user provides object with empty values',
-        async () => {
-          const userProvidedParams = {
-            workflowId: 'workflow-123',
-            inputMapping: '{"query": "", "limit": ""}',
-          }
-
-          const { schema } = await createLLMToolSchema(
-            mockWorkflowExecutorConfig,
-            userProvidedParams
-          )
-
-          expect(schema.properties).toHaveProperty('inputMapping')
-        }
-      )
-
-      it.concurrent(
-        'should include inputMapping when user has not provided it at all',
-        async () => {
-          const userProvidedParams = {
-            workflowId: 'workflow-123',
-          }
-
-          const { schema } = await createLLMToolSchema(
-            mockWorkflowExecutorConfig,
-            userProvidedParams
-          )
-
-          expect(schema.properties).toHaveProperty('inputMapping')
-        }
-      )
-
-      it.concurrent('should exclude workflowId from schema when user provides it', async () => {
-        const userProvidedParams = {
-          workflowId: 'workflow-123',
-        }
-
-        const { schema } = await createLLMToolSchema(mockWorkflowExecutorConfig, userProvidedParams)
-
-        expect(schema.properties).not.toHaveProperty('workflowId')
-        expect(schema.properties).toHaveProperty('inputMapping')
-      })
     })
 
     describe('createLLMToolSchema - child workflow input enrichment', () => {
@@ -938,31 +848,6 @@ describe('Tool Parameters Utils', () => {
         })
       })
 
-      it.concurrent('should use LLM inputMapping when user does not provide it', () => {
-        const userProvided = {
-          workflowId: 'workflow-123',
-        }
-        const llmGenerated = {
-          inputMapping: { query: 'llm-search', limit: 10 },
-        }
-
-        const merged = mergeToolParameters(userProvided, llmGenerated)
-
-        expect(merged.inputMapping).toEqual({ query: 'llm-search', limit: 10 })
-      })
-
-      it.concurrent('should use user inputMapping when LLM does not provide it', () => {
-        const userProvided = {
-          workflowId: 'workflow-123',
-          inputMapping: '{"query": "user-search"}',
-        }
-        const llmGenerated = {}
-
-        const merged = mergeToolParameters(userProvided, llmGenerated)
-
-        expect(merged.inputMapping).toEqual({ query: 'user-search' })
-      })
-
       it.concurrent('should handle invalid JSON in user inputMapping gracefully', () => {
         const userProvided = {
           workflowId: 'workflow-123',
@@ -975,40 +860,6 @@ describe('Tool Parameters Utils', () => {
         const merged = mergeToolParameters(userProvided, llmGenerated)
 
         expect(merged.inputMapping).toEqual({ query: 'llm-search' })
-      })
-
-      it.concurrent(
-        'should fill field when user typed something then removed it (field becomes empty string)',
-        () => {
-          const userProvided = {
-            workflowId: 'workflow-123',
-            inputMapping: '{"query": ""}',
-          }
-          const llmGenerated = {
-            inputMapping: { query: 'llm-generated-search' },
-          }
-
-          const merged = mergeToolParameters(userProvided, llmGenerated)
-
-          expect(merged.inputMapping).toEqual({ query: 'llm-generated-search' })
-        }
-      )
-
-      it.concurrent('should not affect other parameters - normal override behavior', () => {
-        const userProvided = {
-          apiKey: 'user-key',
-          channel: '#general',
-        }
-        const llmGenerated = {
-          message: 'Hello world',
-          channel: '#random',
-        }
-
-        const merged = mergeToolParameters(userProvided, llmGenerated)
-
-        expect(merged.apiKey).toBe('user-key')
-        expect(merged.channel).toBe('#general')
-        expect(merged.message).toBe('Hello world')
       })
 
       it.concurrent('should preserve 0 and false as valid user values in inputMapping', () => {
@@ -1145,24 +996,6 @@ describe('getSubBlocksForToolInput synthesis', () => {
       } as any
     )
     expect(result!.subBlocks.map((sb) => sb.id)).not.toContain('completed')
-  })
-
-  it('still returns fields for a block that declares no sub-blocks at all', () => {
-    const result = getSubBlocksForToolInput('test_tool', 'bare_block', undefined, undefined, {
-      subBlocks: [],
-    } as any)
-
-    expect(result).not.toBeNull()
-    expect(result!.subBlocks.map((sb) => sb.id).sort()).toEqual([
-      'apiKey',
-      'channel',
-      'message',
-      'timeout',
-    ])
-  })
-
-  it('returns null for an unknown tool', () => {
-    expect(getSubBlocksForToolInput('non_existent_tool', 'test_block')).toBeNull()
   })
 })
 

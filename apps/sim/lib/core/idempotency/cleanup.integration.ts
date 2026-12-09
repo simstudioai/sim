@@ -29,6 +29,7 @@ it('deletes every expired key across resumed batches and keeps the permanent and
       createdAt: new Date(old + n),
     })),
     { key: `admin-credit-grant:${run}:0`, createdAt: new Date(old + 5) },
+    { key: `final-period-prepaid-credit:${run}:0`, createdAt: new Date(old + 6) },
     ...Array.from({ length: 7 }, (_, n) => ({
       key: `webhook:${run}:${n}`,
       createdAt: n < 5 ? tied : new Date(old + 2000 + n),
@@ -49,6 +50,7 @@ it('deletes every expired key across resumed batches and keeps the permanent and
     new Set([
       ...Array.from({ length: 4 }, (_, n) => `workflow-execution-id:${run}:${n}`),
       `admin-credit-grant:${run}:0`,
+      `final-period-prepaid-credit:${run}:0`,
       `webhook:${run}:fresh`,
     ])
   )

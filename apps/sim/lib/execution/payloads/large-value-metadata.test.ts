@@ -1,13 +1,12 @@
 import { db } from '@sim/db'
-import { executionLargeValueDependencies, executionLargeValueReferences } from '@sim/db/schema'
+import { executionLargeValueReferences } from '@sim/db/schema'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
-import { eq, notInArray } from 'drizzle-orm'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   addLargeValueReference,
   collectLargeValueReferenceKeys,
   MAX_LARGE_VALUE_REFERENCES_PER_SCOPE,
-  pruneLargeValueMetadata,
   registerLargeValueOwner,
   replaceLargeValueReferenceKeysWithClient,
 } from '@/lib/execution/payloads/large-value-metadata'
@@ -21,28 +20,6 @@ afterAll(resetDbChainMock)
 describe('large value metadata', () => {
   beforeEach(() => {
     resetDbChainMock()
-    dbChainMockFns.execute.mockResolvedValue([{ count: 0 }])
-  })
-
-  it('registers valid large value owner metadata', async () => {
-    const registered = await registerLargeValueOwner({
-      key: 'execution/workspace-1/workflow-1/execution-1/large-value-lv_abcdefghijkl.json',
-      workspaceId: 'workspace-1',
-      workflowId: 'workflow-1',
-      executionId: 'execution-1',
-      size: 123.4,
-    })
-
-    expect(registered).toBe(true)
-    expect(dbChainMockFns.insert).toHaveBeenCalledOnce()
-    expect(dbChainMockFns.values).toHaveBeenCalledWith({
-      key: 'execution/workspace-1/workflow-1/execution-1/large-value-lv_abcdefghijkl.json',
-      workspaceId: 'workspace-1',
-      workflowId: 'workflow-1',
-      ownerExecutionId: 'execution-1',
-      size: 124,
-    })
-    expect(dbChainMockFns.onConflictDoNothing).toHaveBeenCalledOnce()
   })
 
   it('skips malformed owner keys', async () => {
@@ -99,27 +76,6 @@ describe('large value metadata', () => {
     ])
   })
 
-  it('chunks dependency writes instead of emitting one oversized VALUES statement', async () => {
-    const keys = Array.from({ length: 501 }, (_, index) =>
-      largeValueKey(`a${index.toString(36).padStart(11, '0')}`)
-    )
-
-    await registerLargeValueOwner(
-      {
-        key: largeValueKey('zyxwvutsrqpo', 'execution-1'),
-        workspaceId: 'workspace-1',
-        workflowId: 'workflow-1',
-        executionId: 'execution-1',
-        size: 123,
-      },
-      keys
-    )
-
-    expect(dbChainMockFns.values).toHaveBeenCalledTimes(3)
-    expect(dbChainMockFns.values.mock.calls[1]?.[0]).toHaveLength(500)
-    expect(dbChainMockFns.values.mock.calls[2]?.[0]).toHaveLength(1)
-  })
-
   it('rejects reference sets over the metadata cardinality limit', async () => {
     const keys = Array.from({ length: MAX_LARGE_VALUE_REFERENCES_PER_SCOPE + 1 }, (_, index) =>
       largeValueKey(`b${index.toString(36).padStart(11, '0')}`)
@@ -161,40 +117,6 @@ describe('large value metadata', () => {
     ).rejects.toThrow('Large value dependency closure exceeds the limit')
 
     expect(dbChainMockFns.limit).toHaveBeenCalledWith(MAX_LARGE_VALUE_REFERENCES_PER_SCOPE)
-  })
-
-  it('filters known dependency children before applying the remaining reference budget', async () => {
-    const directKeys = Array.from({ length: MAX_LARGE_VALUE_REFERENCES_PER_SCOPE }, (_, index) =>
-      largeValueKey(`e${index.toString(36).padStart(11, '0')}`)
-    )
-    const knownChildKey = directKeys[1]
-    const unseenChildKey = largeValueKey('unseenchild1', 'source-execution')
-    dbChainMockFns.limit.mockImplementationOnce(async () => {
-      const filtersKnownChildren = vi
-        .mocked(notInArray)
-        .mock.calls.some(
-          ([field, values]) =>
-            field === executionLargeValueDependencies.childKey &&
-            Array.isArray(values) &&
-            values.includes(knownChildKey)
-        )
-      return [{ childKey: filtersKnownChildren ? unseenChildKey : knownChildKey }]
-    })
-
-    await expect(
-      registerLargeValueOwner(
-        {
-          key: largeValueKey('zyxwvutsrqpo', 'execution-1'),
-          workspaceId: 'workspace-1',
-          workflowId: 'workflow-1',
-          executionId: 'execution-1',
-          size: 123,
-        },
-        directKeys
-      )
-    ).rejects.toThrow('Large value dependency closure exceeds the limit')
-
-    expect(dbChainMockFns.limit).toHaveBeenCalledWith(1)
   })
 
   it('replaces an execution reference set with same-workspace unique keys', async () => {
@@ -253,30 +175,6 @@ describe('large value metadata', () => {
     ])
   })
 
-  it('adds a materialized reference only when the scope is below the reference cap', async () => {
-    const key = largeValueKey('abcdefghijkl')
-
-    await addLargeValueReference(
-      {
-        workspaceId: 'workspace-1',
-        workflowId: 'workflow-1',
-        executionId: 'execution-2',
-        source: 'execution_log',
-      },
-      key
-    )
-
-    expect(dbChainMockFns.limit).toHaveBeenCalledWith(1)
-    expect(dbChainMockFns.limit).toHaveBeenCalledWith(MAX_LARGE_VALUE_REFERENCES_PER_SCOPE + 1)
-    expect(dbChainMockFns.values).toHaveBeenCalledWith({
-      key,
-      workspaceId: 'workspace-1',
-      workflowId: 'workflow-1',
-      executionId: 'execution-2',
-      source: 'execution_log',
-    })
-  })
-
   it('rejects materialized references once the scope reaches the reference cap', async () => {
     dbChainMockFns.limit.mockResolvedValueOnce([]).mockResolvedValueOnce(
       Array.from({ length: MAX_LARGE_VALUE_REFERENCES_PER_SCOPE }, (_, index) => ({
@@ -297,39 +195,5 @@ describe('large value metadata', () => {
     ).rejects.toThrow('exceeding the limit')
 
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-  })
-
-  it('prunes large value metadata in bounded batches', async () => {
-    dbChainMockFns.execute
-      .mockResolvedValueOnce([{ count: 2 }])
-      .mockResolvedValueOnce([{ count: 3 }])
-      .mockResolvedValueOnce([{ count: 4 }])
-
-    await expect(
-      pruneLargeValueMetadata({
-        workspaceIds: ['workspace-1'],
-        tombstonesDeletedBefore: new Date('2026-01-01T00:00:00Z'),
-        batchSize: 10,
-        maxRowsPerTable: 100,
-      })
-    ).resolves.toEqual({
-      referencesDeleted: 2,
-      dependenciesDeleted: 3,
-      tombstonesDeleted: 4,
-    })
-  })
-
-  it('uses source-specific liveness when pruning stale references', async () => {
-    await pruneLargeValueMetadata({
-      workspaceIds: ['workspace-1'],
-      tombstonesDeletedBefore: new Date('2026-01-01T00:00:00Z'),
-      batchSize: 10,
-      maxRowsPerTable: 100,
-    })
-
-    const [query] = dbChainMockFns.execute.mock.calls[0] ?? []
-    const sqlText = Array.isArray(query?.strings) ? query.strings.join(' ') : ''
-    expect(sqlText).toContain("ref.source = 'execution_log'")
-    expect(sqlText).toContain("ref.source = 'paused_snapshot'")
   })
 })

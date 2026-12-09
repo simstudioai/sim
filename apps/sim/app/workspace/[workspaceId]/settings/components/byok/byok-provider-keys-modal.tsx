@@ -65,7 +65,11 @@ export function BYOKProviderKeysModal({
                   className='text-[var(--text-body)] text-sm'
                 />
                 <OverflowText
-                  label={key.maskedKey}
+                  label={
+                    key.baseUrl
+                      ? `${key.baseUrl} · ${key.maskedKey || 'No API key'}`
+                      : key.maskedKey
+                  }
                   className='font-mono text-[var(--text-muted)] text-caption'
                 />
               </div>
@@ -80,7 +84,7 @@ export function BYOKProviderKeysModal({
         </div>
         {capabilities.add && atCapacity && (
           <p className='px-2 text-[var(--text-muted)] text-caption'>
-            Key limit reached ({maxKeys} keys per provider).
+            Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider).
           </p>
         )}
       </ChipModalBody>

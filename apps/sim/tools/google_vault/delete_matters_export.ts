@@ -1,12 +1,14 @@
 import type { GoogleVaultDeleteMattersExportParams } from '@/tools/google_vault/types'
 import { enhanceGoogleVaultError } from '@/tools/google_vault/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteMattersExportTool: ToolConfig<GoogleVaultDeleteMattersExportParams> = {
   id: 'google_vault_delete_matters_export',
   name: 'Vault Delete Export',
   description: 'Delete an export from a matter',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -36,7 +38,7 @@ export const deleteMattersExportTool: ToolConfig<GoogleVaultDeleteMattersExportP
 
   request: {
     url: (params) =>
-      `https://vault.googleapis.com/v1/matters/${params.matterId.trim()}/exports/${params.exportId.trim()}`,
+      `https://vault.googleapis.com/v1/matters/${safeUrlPathSegment(params.matterId, 'matterId')}/exports/${safeUrlPathSegment(params.exportId, 'exportId')}`,
     method: 'DELETE',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

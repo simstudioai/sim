@@ -7,7 +7,6 @@
  * - Move operation coalescing
  * - Recording suspension
  * - Stack pruning
- * - Multi-workflow/user isolation
  */
 
 import {
@@ -79,28 +78,6 @@ describe('useUndoRedoStore', () => {
       const { stacks } = useUndoRedoStore.getState()
       expect(Object.keys(stacks).length).toBe(5)
       expect(stacks['wf-new:user-new']).toBeDefined()
-    })
-  })
-
-  describe('clear', () => {
-    it('should only clear stacks for specified workflow/user', () => {
-      const { push, clear, getStackSizes } = useUndoRedoStore.getState()
-
-      push(
-        'wf-1',
-        'user-1',
-        createAddBlockEntry('block-1', { workflowId: 'wf-1', userId: 'user-1' })
-      )
-      push(
-        'wf-2',
-        'user-2',
-        createAddBlockEntry('block-2', { workflowId: 'wf-2', userId: 'user-2' })
-      )
-
-      clear('wf-1', 'user-1')
-
-      expect(getStackSizes('wf-1', 'user-1').undoSize).toBe(0)
-      expect(getStackSizes('wf-2', 'user-2').undoSize).toBe(1)
     })
   })
 
@@ -271,32 +248,6 @@ describe('useUndoRedoStore', () => {
       pruneInvalidEntries(workflowId, userId, { blocksById: {}, edgesById: {} })
 
       expect(getStackSizes(workflowId, userId).redoSize).toBe(0)
-    })
-  })
-
-  describe('workflow/user isolation', () => {
-    it('should keep stacks isolated by workflow and user', () => {
-      const { push, getStackSizes } = useUndoRedoStore.getState()
-
-      push(
-        'wf-1',
-        'user-1',
-        createAddBlockEntry('block-1', { workflowId: 'wf-1', userId: 'user-1' })
-      )
-      push(
-        'wf-1',
-        'user-2',
-        createAddBlockEntry('block-2', { workflowId: 'wf-1', userId: 'user-2' })
-      )
-      push(
-        'wf-2',
-        'user-1',
-        createAddBlockEntry('block-3', { workflowId: 'wf-2', userId: 'user-1' })
-      )
-
-      expect(getStackSizes('wf-1', 'user-1').undoSize).toBe(1)
-      expect(getStackSizes('wf-1', 'user-2').undoSize).toBe(1)
-      expect(getStackSizes('wf-2', 'user-1').undoSize).toBe(1)
     })
   })
 

@@ -1,6 +1,7 @@
 import type { KalshiSeries } from '@/tools/kalshi/types'
 import { buildKalshiUrl, handleKalshiError } from '@/tools/kalshi/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface KalshiGetSeriesByTickerParams {
   seriesTicker: string
@@ -21,6 +22,7 @@ export const kalshiGetSeriesByTickerTool: ToolConfig<
   name: 'Get Series by Ticker from Kalshi',
   description: 'Retrieve details of a specific market series by ticker',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     seriesTicker: {
@@ -33,7 +35,7 @@ export const kalshiGetSeriesByTickerTool: ToolConfig<
 
   request: {
     url: (params) => {
-      return buildKalshiUrl(`/series/${params.seriesTicker.trim()}`)
+      return buildKalshiUrl(`/series/${safeUrlPathSegment(params.seriesTicker, 'seriesTicker')}`)
     },
     method: 'GET',
     headers: () => ({
@@ -110,6 +112,7 @@ export const kalshiGetSeriesByTickerV2Tool: ToolConfig<
   name: 'Get Series by Ticker from Kalshi V2',
   description: 'Retrieve details of a specific market series by ticker',
   version: '2.0.0',
+  effect: 'read',
 
   params: {
     seriesTicker: {
@@ -132,7 +135,9 @@ export const kalshiGetSeriesByTickerV2Tool: ToolConfig<
       if (params.includeVolume) queryParams.append('include_volume', params.includeVolume)
 
       const query = queryParams.toString()
-      const url = buildKalshiUrl(`/series/${params.seriesTicker.trim()}`)
+      const url = buildKalshiUrl(
+        `/series/${safeUrlPathSegment(params.seriesTicker, 'seriesTicker')}`
+      )
       return query ? `${url}?${query}` : url
     },
     method: 'GET',

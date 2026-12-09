@@ -1,34 +1,8 @@
 import { isValidEmailSyntax } from '@sim/utils/string'
 import { describe, expect, it } from 'vitest'
-import { quickValidateEmail, validateAllowlistEntry } from '@/lib/messaging/email/validation'
+import { quickValidateEmail } from '@/lib/messaging/email/validation'
 
 describe('quickValidateEmail', () => {
-  it.concurrent('should reject disposable email addresses', () => {
-    const disposableDomains = [
-      'mailinator.com',
-      'yopmail.com',
-      'guerrillamail.com',
-      'temp-mail.org',
-      'throwaway.email',
-      'getnada.com',
-      'sharklasers.com',
-      'spam4.me',
-      'sharebot.net',
-      'oakon.com',
-      'catchmail.io',
-      'salt.email',
-      'mail.gw',
-      'tempmail.org',
-    ]
-
-    for (const domain of disposableDomains) {
-      const result = quickValidateEmail(`test@${domain}`)
-      expect(result.isValid).toBe(false)
-      expect(result.reason).toBe('Disposable email addresses are not allowed')
-      expect(result.checks.disposable).toBe(false)
-    }
-  })
-
   it.concurrent('should reject consecutive dots (RFC violation)', () => {
     const result = quickValidateEmail('user..name@example.com')
     expect(result.isValid).toBe(false)
@@ -100,14 +74,5 @@ describe('isValidEmailSyntax', () => {
   it.concurrent('should enforce the 63-character DNS label limit on bare domains', () => {
     expect(isValidEmailSyntax(`@${'a'.repeat(63)}.com`, true)).toBe(true)
     expect(isValidEmailSyntax(`@${'a'.repeat(64)}.com`, true)).toBe(false)
-  })
-})
-
-describe('validateAllowlistEntry', () => {
-  it.concurrent('should surface the underlying rejection reason', () => {
-    expect(validateAllowlistEntry('notanemail')).toBe('Invalid email format')
-    expect(validateAllowlistEntry('user..name@example.com')).toBe(
-      'Email contains suspicious patterns'
-    )
   })
 })

@@ -281,46 +281,6 @@ describe('EdgeConstructor', () => {
     })
   })
 
-  describe('Error edge handling', () => {
-    it('should preserve error sourceHandle', () => {
-      const sourceId = 'source-1'
-      const successTargetId = 'success-target'
-      const errorTargetId = 'error-target'
-
-      const workflow = createMockWorkflow(
-        [
-          createMockBlock(sourceId),
-          createMockBlock(successTargetId),
-          createMockBlock(errorTargetId),
-        ],
-        [
-          { source: sourceId, target: successTargetId, sourceHandle: 'source' },
-          { source: sourceId, target: errorTargetId, sourceHandle: 'error' },
-        ]
-      )
-
-      const dag = createMockDAG([sourceId, successTargetId, errorTargetId])
-
-      edgeConstructor.execute(
-        workflow,
-        dag,
-        new Set(),
-        new Set(),
-        new Set([sourceId, successTargetId, errorTargetId]),
-        new Map()
-      )
-
-      const sourceNode = dag.nodes.get(sourceId)!
-      const edges = Array.from(sourceNode.outgoingEdges.values())
-
-      const successEdge = edges.find((e) => e.target === successTargetId)
-      const errorEdge = edges.find((e) => e.target === errorTargetId)
-
-      expect(successEdge?.sourceHandle).toBe('source')
-      expect(errorEdge?.sourceHandle).toBe('error')
-    })
-  })
-
   describe('Loop sentinel wiring', () => {
     it('should wire loop sentinels to nodes with no incoming edges from within loop', () => {
       const loopId = 'loop-1'

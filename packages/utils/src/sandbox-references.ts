@@ -8,7 +8,7 @@ export const IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR =
 
 export const SANDBOX_RELEASE_GENERATION_ERROR = 'must be a positive safe integer release generation'
 
-export const SANDBOX_PROVIDER_IDS = ['e2b', 'daytona'] as const
+export const SANDBOX_PROVIDER_IDS = ['e2b', 'daytona', 'kubernetes'] as const
 
 /** Leaves three decimal digits for a materializer revision in one safe integer. */
 const MAX_SANDBOX_RELEASE_GENERATION = Math.floor((Number.MAX_SAFE_INTEGER - 999) / 1000)

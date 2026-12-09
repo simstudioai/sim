@@ -5,6 +5,7 @@ import type {
   MicrosoftPlannerToolParams,
 } from '@/tools/microsoft_planner/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('MicrosoftPlannerDeletePlan')
 
@@ -16,6 +17,7 @@ export const deletePlanTool: ToolConfig<
   name: 'Delete Microsoft Planner Plan',
   description: 'Delete a Microsoft Planner plan',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -50,7 +52,7 @@ export const deletePlanTool: ToolConfig<
       if (!planId) {
         throw new Error('Plan ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/plans/${planId}`
+      return `https://graph.microsoft.com/v1.0/planner/plans/${safeUrlPathSegment(planId, 'planId')}`
     },
     method: 'DELETE',
     headers: (params) => {

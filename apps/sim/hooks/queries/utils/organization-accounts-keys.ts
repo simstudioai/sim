@@ -12,6 +12,12 @@ export const organizationAccountsKeys = {
   workspace: (workspaceId?: string) =>
     [...organizationAccountsKeys.workspaces(), workspaceId ?? ''] as const,
   access: (id?: string) => [...organizationAccountsKeys.detail(id), 'access'] as const,
+  /** Under `access`: saving Access changes which workspaces can still be added. */
+  accessWorkspaceSearch: (id: string, search: string) =>
+    [...organizationAccountsKeys.access(id), 'workspace-search', search] as const,
+  /** Under `access`: its workspace and integration choices come from the Access allowlist. */
+  connectionRequests: (id?: string) =>
+    [...organizationAccountsKeys.access(id), 'connection-requests'] as const,
   people: (id?: string) => [...organizationAccountsKeys.detail(id), 'people'] as const,
   peopleList: (id: string, search?: string, optionId?: string) =>
     [

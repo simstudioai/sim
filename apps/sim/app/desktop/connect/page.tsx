@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { auth, enforceTwoFactorRequirement } from '@/lib/auth'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { isValidHandoffState, parseLoopbackPort } from '@/app/desktop/auth/validation'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
@@ -92,10 +92,12 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
   // Force a DB-backed session read (bypass the cookie cache) so a revoked
   // browser session goes to login instead of starting a doomed link flow.
   const hdrs = await headers()
-  const session = await auth.api.getSession({
-    headers: hdrs,
-    query: { disableCookieCache: true },
-  })
+  const session = await enforceTwoFactorRequirement(
+    await auth.api.getSession({
+      headers: hdrs,
+      query: { disableCookieCache: true },
+    })
+  )
   if (!session?.user) {
     redirect(
       `/login?callbackUrl=${encodeURIComponent(

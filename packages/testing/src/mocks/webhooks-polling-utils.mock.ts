@@ -6,12 +6,43 @@ const DETERMINISTIC_ADMISSION_REJECTION_CODES = new Set([
   'ACCOUNT_SUSPENDED',
 ])
 
+/** Faithful copy of the production reservation headroom codes (`lib/core/admission/transient-failure`). */
+const RESERVATION_HEADROOM_CODES = new Set([
+  'EXECUTION_PAYER_HEADROOM_EXHAUSTED',
+  'EXECUTION_MEMBER_HEADROOM_EXHAUSTED',
+])
+
 /** Faithful copy of the production `PollAdmissionRefusedError`. */
 class PollAdmissionRefusedError extends Error {
-  constructor(result: { statusCode?: number; error?: string }) {
+  readonly clearsOnItsOwn: boolean
+
+  constructor(result: { statusCode?: number; error?: string }, clearsOnItsOwn: boolean) {
     super(`Execution admission refused (${result.statusCode}): ${result.error}`)
     this.name = 'PollAdmissionRefusedError'
+    this.clearsOnItsOwn = clearsOnItsOwn
   }
+}
+
+/**
+ * Faithful copy of the production egress-outage test (`asOrchestrationError(error)?.code ===
+ * 'unavailable'`): an `OutboundAdmissionError`, an `OutboundRoutingError` other than
+ * `MISSING_SCOPE`, or an `OrchestrationError` coded `unavailable`, anywhere in the cause chain
+ * before a `PayloadSizeLimitError`, which classifies the error first.
+ */
+function isSimOutage(error: unknown): boolean {
+  let current: unknown = error
+  while (current instanceof Error) {
+    if (current.name === 'OutboundAdmissionError') return true
+    if (current.name === 'PayloadSizeLimitError') return false
+    if (current.name === 'OutboundRoutingError') {
+      if ((current as Error & { code?: string }).code !== 'MISSING_SCOPE') return true
+    }
+    if (current.name === 'OrchestrationError') {
+      return (current as Error & { code?: string }).code === 'unavailable'
+    }
+    current = current.cause
+  }
+  return false
 }
 
 /** Faithful copy of the production `PollFetchError`. */
@@ -27,13 +58,23 @@ class PollFetchError extends Error {
   }
 }
 
+/** Faithful copy of the production `isUncountedPollFailure`. */
+function isUncountedPollFailure(error: unknown): boolean {
+  return error instanceof PollAdmissionRefusedError || isSimOutage(error)
+}
+
+/** Faithful copy of the production `holdsCursorPastCompletedItems`. */
+function holdsCursorPastCompletedItems(error: unknown): boolean {
+  return isSimOutage(error) || (error instanceof PollAdmissionRefusedError && error.clearsOnItsOwn)
+}
+
 /**
  * Controllable mock functions for `@/lib/webhooks/polling/utils`.
  *
  * State writes (`markWebhookFailed`, `markWebhookSuccess`, `updateWebhookProviderConfig`,
  * `recordPollSourceFailure`) resolve `undefined`; `fetchActiveWebhooks` resolves `[]`;
- * `resolveOAuthCredential` is a bare `vi.fn()`. `throwIfAdmissionRefused` and
- * `skipAdmissionRefusedPoll` keep production behavior so a poller's refusal path runs as it
+ * `resolveOAuthCredential` is a bare `vi.fn()`. `throwIfAdmissionRefused`,
+ * `isUncountedPollFailure`, `holdsCursorPastCompletedItems`, and `skipUncountedPollFailure` keep production behavior so a poller's refusal path runs as it
  * does in production. Defaults are `vi.fn(impl)`, so `mockReset()` restores them.
  *
  * @example
@@ -46,13 +87,23 @@ class PollFetchError extends Error {
 export const webhooksPollingUtilsMockFns = {
   mockIsPollBackedOff: vi.fn((_providerConfig: unknown, _now: number): boolean => false),
   mockThrowIfAdmissionRefused: vi.fn(
-    (result: { code?: string; statusCode?: number; error?: string }): void => {
+    (result: { code?: string; statusCode?: number; error?: string; retryable?: boolean }): void => {
       if (result.code && DETERMINISTIC_ADMISSION_REJECTION_CODES.has(result.code)) {
-        throw new PollAdmissionRefusedError(result)
+        throw new PollAdmissionRefusedError(result, false)
+      }
+      if (
+        result.retryable === true ||
+        (result.statusCode === 402 && result.code && RESERVATION_HEADROOM_CODES.has(result.code))
+      ) {
+        throw new PollAdmissionRefusedError(result, true)
       }
     }
   ),
-  mockSkipAdmissionRefusedPoll: vi.fn((..._args: unknown[]): 'skipped' => 'skipped'),
+  mockIsUncountedPollFailure: vi.fn(isUncountedPollFailure),
+  mockHoldsCursorPastCompletedItems: vi.fn(holdsCursorPastCompletedItems),
+  mockSkipUncountedPollFailure: vi.fn((error: unknown, ..._args: unknown[]): 'skipped' | null =>
+    isUncountedPollFailure(error) ? 'skipped' : null
+  ),
   mockReadPollRetryAfterMs: vi.fn((_header: string | null, _body: string): number | null => null),
   mockClearPollBackoff: vi.fn((_providerConfig: unknown): Record<string, undefined> => ({})),
   mockRecordPollSourceFailure: vi.fn(async (..._args: unknown[]): Promise<void> => {}),
@@ -79,7 +130,9 @@ export const webhooksPollingUtilsMock = {
   PollFetchError,
   isPollBackedOff: webhooksPollingUtilsMockFns.mockIsPollBackedOff,
   throwIfAdmissionRefused: webhooksPollingUtilsMockFns.mockThrowIfAdmissionRefused,
-  skipAdmissionRefusedPoll: webhooksPollingUtilsMockFns.mockSkipAdmissionRefusedPoll,
+  isUncountedPollFailure: webhooksPollingUtilsMockFns.mockIsUncountedPollFailure,
+  holdsCursorPastCompletedItems: webhooksPollingUtilsMockFns.mockHoldsCursorPastCompletedItems,
+  skipUncountedPollFailure: webhooksPollingUtilsMockFns.mockSkipUncountedPollFailure,
   readPollRetryAfterMs: webhooksPollingUtilsMockFns.mockReadPollRetryAfterMs,
   clearPollBackoff: webhooksPollingUtilsMockFns.mockClearPollBackoff,
   recordPollSourceFailure: webhooksPollingUtilsMockFns.mockRecordPollSourceFailure,

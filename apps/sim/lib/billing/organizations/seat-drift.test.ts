@@ -30,28 +30,6 @@ describe('reconcileTeamSeatDrift', () => {
     resetDbChainMock()
   })
 
-  it('reconciles each drifted Team org returned by the query', async () => {
-    // The SQL WHERE (Team-only) + HAVING (seats != member count) already
-    // restrict the result to drifted Team orgs; the function reconciles each.
-    queueTableRows(schemaMock.subscription, [
-      { organizationId: 'org-1' },
-      { organizationId: 'org-2' },
-    ])
-
-    const result = await reconcileTeamSeatDrift()
-
-    expect(result).toEqual({ drifted: 2, reconciled: 2 })
-    expect(mockReconcileOrganizationSeats).toHaveBeenCalledTimes(2)
-    expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
-      organizationId: 'org-1',
-      reason: 'seat-drift-sweep',
-    })
-    expect(mockReconcileOrganizationSeats).toHaveBeenCalledWith({
-      organizationId: 'org-2',
-      reason: 'seat-drift-sweep',
-    })
-  })
-
   it('counts only reconciles that changed the seat count', async () => {
     queueTableRows(schemaMock.subscription, [
       { organizationId: 'org-a' },

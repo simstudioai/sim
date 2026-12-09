@@ -16,12 +16,19 @@ import {
 } from '@/lib/api/contracts/credential-groups'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import {
+  CONNECTION_REQUEST_PROVIDER_LIMIT,
+  connectionRequestPolicySchema,
+  storedConnectionRequestPolicySchema,
+} from '@/lib/credential-groups/connection-request-policy'
 import { ORGANIZATION_CREDENTIAL_TYPES } from '@/lib/credential-groups/credential-types'
 import {
   ACCOUNT_SITE_LIMIT,
   ACCOUNT_SITE_NAME_MAX_LENGTH,
   ACCOUNT_SITE_URL_MAX_LENGTH,
   ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT,
+  ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT,
+  ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH,
   ORGANIZATION_VIEWER_ACCOUNT_LIMIT,
 } from '@/lib/credential-groups/limits'
 import {
@@ -31,6 +38,7 @@ import {
 
 const organizationAccountsParamsSchema = z.object({ id: organizationIdSchema })
 const organizationCredentialGroupSchema = credentialGroupSchema.extend({
+  publicId: z.string().min(1).max(128),
   workspaceId: z.null(),
   organizationId: organizationIdSchema,
 })
@@ -171,6 +179,10 @@ export type EnsureOrganizationAccountsBody = z.input<
 >
 export type UpdateOrganizationAccountsBody = z.input<typeof updateCredentialGroupBodySchema>
 
+const organizationAccountWorkspaceSchema = z.object({
+  id: workspaceIdSchema,
+  name: z.string().max(256),
+})
 export const organizationAccountWorkspaceAccessSchema = z.object({
   revision: z.number().int().positive(),
   grants: organizationAccountWorkspaceGrantsSchema,
@@ -187,9 +199,30 @@ export const getOrganizationAccountWorkspaceAccessContract = defineRouteContract
           z.object({ id: organizationCredentialTypeSchema, label: z.string().min(1).max(256) })
         )
         .max(ORGANIZATION_CREDENTIAL_TYPES.length),
+      /** The granted workspaces that are still active, with their names. */
       workspaces: z
-        .array(z.object({ id: workspaceIdSchema, name: z.string().max(256) }))
+        .array(organizationAccountWorkspaceSchema)
         .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
+    }),
+  },
+})
+export const searchOrganizationAccountWorkspacesQuerySchema = z
+  .object({
+    search: z.string().trim().max(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH).default(''),
+  })
+  .strict()
+/** Active workspaces without access whose name matches, for adding one on the Access tab. */
+export const searchOrganizationAccountWorkspacesContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/connected-accounts/workspace-access/workspaces',
+  params: organizationAccountsParamsSchema,
+  query: searchOrganizationAccountWorkspacesQuerySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      workspaces: z
+        .array(organizationAccountWorkspaceSchema)
+        .max(ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_LIMIT),
     }),
   },
 })
@@ -208,6 +241,54 @@ export type OrganizationAccountWorkspaceAccess = z.output<
 >
 export type UpdateOrganizationAccountWorkspaceAccessBody = z.input<
   NonNullable<typeof updateOrganizationAccountWorkspaceAccessContract.body>
+>
+
+export const getOrganizationConnectionRequestPolicyContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/connected-accounts/workflow-requests',
+  params: organizationAccountsParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      /** `0` while no policy was ever saved, which means requests are off. */
+      revision: z.number().int().nonnegative(),
+      policy: storedConnectionRequestPolicySchema.nullable(),
+      /** False when a turned-on policy allows nothing that still exists, so no request can pass. */
+      inEffect: z.boolean(),
+      workspaces: z
+        .array(organizationAccountWorkspaceSchema)
+        .max(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT),
+      providers: z
+        .array(z.object({ id: z.string().min(1).max(64), label: z.string().max(256) }))
+        .max(CONNECTION_REQUEST_PROVIDER_LIMIT),
+    }),
+  },
+})
+
+export const updateOrganizationConnectionRequestPolicyContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/connected-accounts/workflow-requests',
+  params: organizationAccountsParamsSchema,
+  body: z
+    .object({
+      /** `0` when no policy was saved yet. */
+      revision: z.number().int().nonnegative(),
+      policy: connectionRequestPolicySchema,
+    })
+    .strict(),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      revision: z.number().int().positive(),
+      policy: storedConnectionRequestPolicySchema,
+    }),
+  },
+})
+export type OrganizationConnectionRequestPolicyState = z.output<
+  typeof getOrganizationConnectionRequestPolicyContract.response.schema
+>
+export type UpdateOrganizationConnectionRequestPolicyBody = z.input<
+  NonNullable<typeof updateOrganizationConnectionRequestPolicyContract.body>
 >
 
 export const listOrganizationAccountPeopleQuerySchema = z.object({

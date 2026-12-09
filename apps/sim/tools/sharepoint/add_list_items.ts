@@ -1,5 +1,5 @@
 import type { SharepointAddListItemResponse, SharepointToolParams } from '@/tools/sharepoint/types'
-import { optionalTrim, sanitizeListItemFields } from '@/tools/sharepoint/utils'
+import { graphPathSegment, optionalTrim, sanitizeListItemFields } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 function resolveSanitizedFields(
@@ -29,6 +29,7 @@ export const addListItemTool: ToolConfig<SharepointToolParams, SharepointAddList
   name: 'Add SharePoint List Item',
   description: 'Add a new item to a SharePoint list',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -76,8 +77,8 @@ export const addListItemTool: ToolConfig<SharepointToolParams, SharepointAddList
       if (!listId) {
         throw new Error('listId must be provided')
       }
-      const listSegment = encodeURIComponent(listId)
-      return `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/lists/${listSegment}/items`
+      const listSegment = graphPathSegment(listId, 'listId')
+      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items`
     },
     method: 'POST',
     headers: (params) => ({

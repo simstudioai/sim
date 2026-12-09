@@ -3,6 +3,7 @@ import type {
   MicrosoftAdSetPasswordResponse,
 } from '@/tools/microsoft_ad/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const setPasswordTool: ToolConfig<
   MicrosoftAdSetPasswordParams,
@@ -13,6 +14,7 @@ export const setPasswordTool: ToolConfig<
   description:
     'Set a specific password on a user by updating their password profile. Cannot be used for federated users. Requires an administrator role in Microsoft Entra ID.',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -56,7 +58,7 @@ export const setPasswordTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
     },
     method: 'PATCH',
     headers: (params) => ({

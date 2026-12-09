@@ -6,8 +6,16 @@ on:
     paths:
       - 'packages/sim-cli/**'
       # The build bundles its workspace dependencies, so a change there
-      # changes what ships.
+      # changes what ships. `bun run check:sim-cli-bundle` fails when this
+      # list and the bundle's workspace packages disagree. bun.lock is not
+      # watched: nearly every lockfile change leaves the bundle byte-identical,
+      # and the next change to a watched package ships the ones that do not.
+      - 'packages/table-cells/**'
       - 'packages/utils/**'
+      - 'packages/workflow-code/**'
+      - 'packages/workflow-sdk/**'
+      - 'packages/workflow-types/**'
+      - 'packages/workspace-code/**'
       # A change to how the package is built or published has to republish it.
       - '.github/workflows/publish-sim-cli.yml'
 
@@ -32,8 +40,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Vitest 5 requires Node 22.12+; the published bundle is still
-      # smoke-tested on Node 20 below, its minimum supported runtime.
+      # Vitest 5 requires Node 22.12+; the published bundle is also
+      # smoke-tested below on Node 22.18.0, its minimum supported runtime.
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
@@ -106,14 +114,14 @@ jobs:
             echo "tag=$TAG"
           } >> "$GITHUB_OUTPUT"
 
-      # `./embed` and the `#sim-cli/*` imports point at TypeScript source, which
+      # `./embed`, `./host` and the `#sim-cli/*` imports point at TypeScript source, which
       # only the monorepo's own Next.js app consumes (it transpiles the package).
       # The tarball ships `dist` alone, so published they would be dead entry
       # points; the smoke test below fails on any export that does not exist.
       - name: Drop source-only entry points
         working-directory: packages/sim-cli
         run: |
-          jq 'del(.imports, .exports["./embed"])' package.json > "$RUNNER_TEMP/package.json"
+          jq 'del(.imports, .exports["./embed"], .exports["./host"])' package.json > "$RUNNER_TEMP/package.json"
           mv "$RUNNER_TEMP/package.json" package.json
 
       # Bun packs because it rewrites `workspace:` ranges to real versions,
@@ -123,10 +131,10 @@ jobs:
         working-directory: packages/sim-cli
         run: bun pm pack --ignore-scripts --filename "$RUNNER_TEMP/package.tgz" --quiet
 
-      - name: Setup Node 20 for the bundle smoke test
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+      - name: Setup the minimum supported Node for the bundle smoke test
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
-          node-version: '20'
+          node-version: '22.18.0'
 
       - name: Smoke-test packed Node bundle
         env:
@@ -184,7 +192,7 @@ jobs:
     steps:
       # Node 24 bundles npm 11.5.1+, which trusted publishing requires.
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '24'
 

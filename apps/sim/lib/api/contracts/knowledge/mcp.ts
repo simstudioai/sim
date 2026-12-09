@@ -1,9 +1,16 @@
 import { z } from 'zod'
-import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
+import {
+  liveSearchInvolvingSchema,
+  workspaceSearchFiltersSchema,
+} from '@/lib/api/contracts/knowledge/search'
 import { mcpJsonRpcMessageSchema } from '@/lib/api/contracts/mcp'
 import {
+  listMyActivityInputFieldsSchema,
+  listMyChatHistoryInputFieldsSchema,
   readDocumentInputSchema,
+  refineActivityWindow,
   refineSearchWorkspaceInput,
+  searchExpertsInputFieldsSchema,
   searchWorkspaceInputFieldsSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
@@ -48,6 +55,9 @@ const mcpDateFilterFields = {
 export const liveSearchMcpSchema = searchWorkspaceInputFieldsSchema
   .extend({
     ...mcpDateFilterFields,
+    involving: liveSearchInvolvingSchema
+      .optional()
+      .describe(searchWorkspaceInputFieldsSchema.shape.involving.description ?? ''),
     topK: searchWorkspaceInputFieldsSchema.shape.topK
       .unwrap()
       .optional()
@@ -57,6 +67,33 @@ export const liveSearchMcpSchema = searchWorkspaceInputFieldsSchema
   })
   .strict()
   .superRefine(refineSearchWorkspaceInput)
+
+/** list_my_activity as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyActivityMcpSchema = listMyActivityInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(listMyActivityInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
+
+/** list_my_chat_history as the Search MCP presents it: a date without an offset reads as UTC. */
+export const listMyChatHistoryMcpSchema = listMyChatHistoryInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(listMyChatHistoryInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(listMyChatHistoryInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
+
+/** search_experts as the Search MCP presents it: a date without an offset reads as UTC. */
+export const searchExpertsMcpSchema = searchExpertsInputFieldsSchema
+  .extend({
+    startDate: mcpDateFilter(searchExpertsInputFieldsSchema.shape.startDate),
+    endDate: mcpDateFilter(searchExpertsInputFieldsSchema.shape.endDate),
+  })
+  .strict()
+  .superRefine(refineActivityWindow)
 
 /**
  * Previews a search returns when the caller sets no topK. A query across every source shares one
@@ -75,19 +112,23 @@ export function liveSearchMcpDefaultTopK(input: z.output<typeof liveSearchMcpSch
 /** Documents one read_document call may read; each counts as one read against the rate limit. */
 const MAX_MCP_READ_DOCUMENTS = 10
 
+const mcpDocumentIdSchema = readDocumentInputSchema.shape.documentId.describe(
+  'A document ID returned by search, or a link to the document in its source.'
+)
+
 export const readLiveDocumentMcpSchema = readDocumentInputSchema
   .extend({
-    documentId: readDocumentInputSchema.shape.documentId.optional(),
+    documentId: mcpDocumentIdSchema.optional(),
     startChunkIndex: readDocumentInputSchema.shape.startChunkIndex.describe(
       'Copy next.startChunkIndex from a prior read to continue it; live documents always use 0.'
     ),
     documentIds: z
-      .array(readDocumentInputSchema.shape.documentId)
+      .array(mcpDocumentIdSchema)
       .min(1)
       .max(MAX_MCP_READ_DOCUMENTS)
       .optional()
       .describe(
-        `Up to ${MAX_MCP_READ_DOCUMENTS} document IDs returned by search, read together from the beginning. Use instead of documentId.`
+        `Up to ${MAX_MCP_READ_DOCUMENTS} document IDs or links, read together from the beginning. Use instead of documentId.`
       ),
   })
   .strict()
@@ -113,5 +154,11 @@ export const chatSearchMcpSchema = workspaceSearchFiltersSchema
   .extend({
     ...mcpDateFilterFields,
     query: z.string().trim().min(1, 'A question is required').max(8192),
+    chatId: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe('The chatId of an earlier chat answer, to ask a follow-up in that conversation.'),
   })
   .strict()

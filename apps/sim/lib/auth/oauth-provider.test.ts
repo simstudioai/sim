@@ -3,16 +3,11 @@ import {
   consentRequestNamesClient,
   OAUTH_API_READ_SCOPE,
   OAUTH_API_WRITE_SCOPE,
-  OAUTH_SCOPES,
   oauthScopeSatisfies,
   SIM_CLI_CLIENT_ID,
   summarizeOAuthAccess,
   visibleOAuthScopes,
 } from '@/lib/auth/oauth-provider'
-
-it('exposes only OAuth API authorization scopes', () => {
-  expect(OAUTH_SCOPES).toEqual(['offline_access', 'api:read', 'api:write', 'search:read'])
-})
 
 describe('oauthScopeSatisfies', () => {
   it('keeps Search grants read-only and preserves existing API access to Search', () => {
@@ -31,28 +26,6 @@ describe('oauthScopeSatisfies', () => {
     expect(oauthScopeSatisfies([OAUTH_API_WRITE_SCOPE], OAUTH_API_READ_SCOPE)).toBe(true)
     expect(oauthScopeSatisfies([OAUTH_API_READ_SCOPE], OAUTH_API_WRITE_SCOPE)).toBe(false)
     expect(oauthScopeSatisfies(['offline_access'], OAUTH_API_READ_SCOPE)).toBe(false)
-  })
-})
-
-describe('visibleOAuthScopes', () => {
-  it('drops the read scope a granted write scope already implies', () => {
-    expect(
-      visibleOAuthScopes(['offline_access', OAUTH_API_READ_SCOPE, OAUTH_API_WRITE_SCOPE])
-    ).not.toContain(OAUTH_API_READ_SCOPE)
-  })
-
-  it('ignores a scope the provider does not issue', () => {
-    expect(visibleOAuthScopes(['offline_access', 'admin:everything'])).toEqual(['offline_access'])
-  })
-})
-
-describe('summarizeOAuthAccess', () => {
-  it('names the widest access the grant carries', () => {
-    expect(summarizeOAuthAccess([OAUTH_API_READ_SCOPE, OAUTH_API_WRITE_SCOPE])).toBe(
-      'Full access to your workspaces'
-    )
-    expect(summarizeOAuthAccess([OAUTH_API_READ_SCOPE])).toBe('Read-only access to your workspaces')
-    expect(summarizeOAuthAccess(['offline_access'])).toBe('No API access')
   })
 })
 

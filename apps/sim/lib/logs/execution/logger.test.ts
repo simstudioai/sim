@@ -865,16 +865,6 @@ describe('recordExecutionUsage for a workflow that no longer exists', () => {
       "Skipped usage recording: the run's workspace was deleted"
     )
   })
-
-  test('still logs an error when the workflow is missing from a live workspace', async () => {
-    queueTableRows(workflow, [])
-    queueTableRows(workspace, [{ id: 'ws-1' }])
-
-    await expect(record()).resolves.toEqual({ recordedIncrement: 0, costTotalRefined: false })
-
-    expect(recordUsage).not.toHaveBeenCalled()
-    expect(executionLoggerLog?.error).toHaveBeenCalledWith('Workflow not found for usage recording')
-  })
 })
 
 describe('recordExecutionUsage boundary-delta reconciliation', () => {

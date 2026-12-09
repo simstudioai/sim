@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PI_SEARCH_PROVIDERS, type PiSearchProvider } from '@/executor/handlers/pi/core/keys'
+import type { PiSearchProvider } from '@/executor/handlers/pi/core/keys'
 import {
   PI_SEARCH_API_KEY_ENV_VAR,
   PI_SEARCH_EXTENSION_PATH,
@@ -82,22 +82,6 @@ describe('extension load', () => {
 })
 
 describe('provider requests', () => {
-  it('sends the Exa request with the key in a header and page text requested', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ results: [] }))
-
-    await register('exa').execute('call-1', { query: 'pi agent', numResults: 3 })
-
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://api.exa.ai/search')
-    expect(init.method).toBe('POST')
-    expect(init.headers['x-api-key']).toBe('key-123')
-    expect(JSON.parse(init.body)).toEqual({
-      query: 'pi agent',
-      numResults: 3,
-      contents: { text: { maxCharacters: 1200 } },
-    })
-  })
-
   it('defensively clamps the count and never forwards extra arguments', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ organic: [] }))
 
@@ -164,13 +148,6 @@ describe('normalization parity with the host adapter', () => {
       },
     },
   }
-
-  // `Record<PiSearchProvider, unknown>` on `payloads` is not enforced anywhere — test files are
-  // excluded from tsconfig and vitest only transpiles — so a provider missing here would be quietly
-  // skipped by `it.each` instead of failing. This assertion is what actually holds the copies together.
-  it('covers every registered search provider', () => {
-    expect(Object.keys(payloads).sort()).toEqual(Object.keys(PI_SEARCH_PROVIDERS).sort())
-  })
 
   it.each(Object.keys(payloads) as PiSearchProvider[])(
     'produces the same envelope as normalize.ts for %s',

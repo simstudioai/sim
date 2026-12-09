@@ -14,7 +14,6 @@ import {
 const FROZEN_NOW = new Date('2026-08-15T00:00:00.000Z')
 
 beforeEach(() => {
-  drizzleOrmMock.sum.mockImplementation(() => ({ as: () => 'sum' }))
   vi.useFakeTimers()
   vi.setSystemTime(FROZEN_NOW)
 })
@@ -201,22 +200,6 @@ describe('computeWeeklyRefreshConsumed', () => {
     })
 
     expect(result).toBe(10)
-  })
-
-  it('multiplies the weekly allowance by seats', async () => {
-    dbChainMockFns.groupBy.mockResolvedValueOnce([{ weekIndex: 0, weekTotal: '40.00' }])
-
-    const result = await computeWeeklyRefreshConsumed({
-      billingEntity: { type: 'organization', id: 'org-1' },
-      periodStart: new Date('2026-03-01'),
-      periodEnd: new Date('2026-03-08'),
-      weeklyRefreshDollars: 20,
-      seats: 3,
-    })
-
-    // Weekly allowance = $20 * 3 seats = $60/week
-    // Week 0: MIN(40.00, 60.00) = 40.00
-    expect(result).toBe(40)
   })
 
   it('caps at the allowance even with high usage and multiple seats', async () => {

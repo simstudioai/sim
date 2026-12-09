@@ -9,24 +9,96 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { TextQuote, X } from '@sim/emcn/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import type { ChatQuoteContext } from '@/stores/panel'
 
 /**
- * Chrome shared by both chip shapes. Not `chipFilledFillTokens` — its dark fill is
+ * Chrome shared by every chip shape. Not `chipFilledFillTokens`: its dark fill is
  * `--surface-4`, which is the composer's own background.
  */
-const CHIP_SURFACE =
-  'relative cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-5)] transition-colors hover-hover:bg-[var(--surface-active)] dark:hover-hover:bg-[var(--surface-6)]'
+const CHIP_FRAME = 'relative rounded-lg border border-[var(--border)] bg-[var(--surface-5)]'
+
+const CHIP_SURFACE = `${CHIP_FRAME} cursor-pointer transition-colors hover-hover:bg-[var(--surface-active)] dark:hover-hover:bg-[var(--surface-6)]`
+
+/**
+ * Fill is constant; the chip's own hover is the only hover affordance. It sits a step
+ * below `--surface-6` in light mode so the chip's hover fill (`--surface-active`) cannot
+ * close on it.
+ */
+const CHIP_ICON_TILE =
+  'flex size-[32px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-7)] text-[var(--text-icon)] dark:bg-[var(--surface-3)]'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
   attachedFiles: AttachedFile[]
   onFileClick: (file: AttachedFile) => void
   onRemoveFile: (id: string) => void
+  /** Excerpts of earlier chat messages this message replies to. */
+  quotes?: ChatQuoteContext[]
+  onRemoveQuote?: (quote: ChatQuoteContext) => void
 }
+
+interface ChipRemoveButtonProps {
+  label: string
+  onRemove: () => void
+  disabled?: boolean
+}
+
+function ChipRemoveButton({ label, onRemove, disabled = false }: ChipRemoveButtonProps) {
+  return (
+    <button
+      type='button'
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation()
+        onRemove()
+      }}
+      aria-label={label}
+      className={cn(
+        'absolute top-[2px] right-[2px] flex size-[16px] items-center justify-center max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
+        disabled && 'invisible'
+      )}
+    >
+      <span className='flex size-[16px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'>
+        <X className='size-[10px]' />
+      </span>
+    </button>
+  )
+}
+
+interface AttachedQuoteChipProps {
+  quote: ChatQuoteContext
+  onRemoveQuote?: (quote: ChatQuoteContext) => void
+}
+
+const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
+  quote,
+  onRemoveQuote,
+}: AttachedQuoteChipProps) {
+  return (
+    <div className='group relative h-[48px] min-w-0 max-w-[min(280px,100%)] max-md:pointer-coarse:flex max-md:pointer-coarse:items-center'>
+      <div
+        className={cn(
+          CHIP_FRAME,
+          'flex size-full items-center gap-2 py-[7px] pr-5 pl-2 max-md:pointer-coarse:min-w-0 max-md:pointer-coarse:flex-1 max-md:pointer-coarse:pr-2'
+        )}
+      >
+        <span className={CHIP_ICON_TILE}>
+          <TextQuote className='size-[16px]' />
+        </span>
+        <span className='line-clamp-2 min-w-0 break-words text-[var(--text-body)] text-small leading-tight'>
+          {quote.text}
+        </span>
+      </div>
+      {onRemoveQuote && (
+        <ChipRemoveButton label='Remove quote' onRemove={() => onRemoveQuote(quote)} />
+      )}
+    </div>
+  )
+})
 
 interface AttachedFileChipProps {
   file: AttachedFile
@@ -90,10 +162,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         </>
       ) : (
         <>
-          {/* Fill is constant — the chip's own hover is the only hover affordance. It
-                sits a step below `--surface-6` in light mode so the chip's hover fill
-                (`--surface-active`) cannot close on it. */}
-          <span className='flex size-[32px] shrink-0 items-center justify-center rounded-md bg-[var(--surface-7)] text-[var(--text-icon)] dark:bg-[var(--surface-3)]'>
+          <span className={CHIP_ICON_TILE}>
             <Icon className='size-[16px]' />
           </span>
           <span className='flex min-w-0 flex-col items-start'>
@@ -133,38 +202,29 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
       ) : (
         preview
       )}
-      <button
-        type='button'
+      <ChipRemoveButton
+        label={`Remove ${file.name}`}
+        onRemove={() => onRemoveFile(file.id)}
         disabled={file.uploading}
-        onClick={(e) => {
-          e.stopPropagation()
-          onRemoveFile(file.id)
-        }}
-        aria-label={`Remove ${file.name}`}
-        className={cn(
-          'absolute top-[2px] right-[2px] flex size-[16px] items-center justify-center max-md:pointer-coarse:static max-md:pointer-coarse:size-11 max-md:pointer-coarse:shrink-0',
-          file.uploading && 'invisible'
-        )}
-      >
-        <span className='flex size-[16px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-body)]'>
-          <X className='size-[10px]' />
-        </span>
-      </button>
+      />
     </div>
   )
 })
+
+const EMPTY_QUOTES: ChatQuoteContext[] = []
 
 export const AttachedFilesList = React.memo(function AttachedFilesList({
   attachedFiles,
   additionalAttachments,
   onFileClick,
   onRemoveFile,
+  quotes = EMPTY_QUOTES,
+  onRemoveQuote,
 }: AttachedFilesListProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scrollRef, {
-    enabled: attachedFiles.length > 0 || Boolean(additionalAttachments),
-  })
-  if (attachedFiles.length === 0 && !additionalAttachments) return null
+  const hasChips = quotes.length > 0 || attachedFiles.length > 0 || Boolean(additionalAttachments)
+  const edges = useScrollEdges(scrollRef, { enabled: hasChips })
+  if (!hasChips) return null
 
   return (
     <div
@@ -176,6 +236,9 @@ export const AttachedFilesList = React.memo(function AttachedFilesList({
       {...scrollFadeAttributes(edges)}
     >
       <div className='flex flex-wrap items-center gap-1.5'>
+        {quotes.map((quote) => (
+          <AttachedQuoteChip key={quote.label} quote={quote} onRemoveQuote={onRemoveQuote} />
+        ))}
         {additionalAttachments}
         {attachedFiles.map((file) => (
           <AttachedFileChip

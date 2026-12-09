@@ -4,7 +4,7 @@ import type {
   SalesforceGetDashboardResponse,
 } from '@/tools/salesforce/types'
 import { DASHBOARD_OUTPUT_PROPERTIES } from '@/tools/salesforce/types'
-import { extractErrorMessage, getInstanceUrl } from '@/tools/salesforce/utils'
+import { extractErrorMessage, getInstanceUrl, idPathSegment } from '@/tools/salesforce/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SalesforceDashboards')
@@ -21,6 +21,7 @@ export const salesforceGetDashboardTool: ToolConfig<
   name: 'Get Dashboard from Salesforce',
   description: 'Get details and results for a specific dashboard',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -45,7 +46,7 @@ export const salesforceGetDashboardTool: ToolConfig<
         throw new Error('Dashboard ID is required. Please provide a valid Salesforce Dashboard ID.')
       }
       const instanceUrl = getInstanceUrl(params.idToken, params.instanceUrl)
-      return `${instanceUrl}/services/data/v59.0/analytics/dashboards/${params.dashboardId}`
+      return `${instanceUrl}/services/data/v59.0/analytics/dashboards/${idPathSegment(params.dashboardId, 'Dashboard ID')}`
     },
     method: 'GET',
     headers: (params) => ({

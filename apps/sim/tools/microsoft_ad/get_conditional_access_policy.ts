@@ -5,6 +5,7 @@ import type {
 import { CONDITIONAL_ACCESS_POLICY_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
 import { mapConditionalAccessPolicy } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const getConditionalAccessPolicyTool: ToolConfig<
   MicrosoftAdGetConditionalAccessPolicyParams,
@@ -15,6 +16,7 @@ export const getConditionalAccessPolicyTool: ToolConfig<
   description:
     'Get a single conditional access policy by ID, including the conditions it matches and the controls it enforces. Read-only.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -38,7 +40,7 @@ export const getConditionalAccessPolicyTool: ToolConfig<
     url: (params) => {
       const policyId = params.policyId?.trim()
       if (!policyId) throw new Error('Policy ID is required')
-      return `https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies/${encodeURIComponent(policyId)}`
+      return `https://graph.microsoft.com/v1.0/identity/conditionalAccess/policies/${safeUrlPathSegment(policyId, 'policyId')}`
     },
     method: 'GET',
     headers: (params) => ({

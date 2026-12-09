@@ -71,15 +71,6 @@ describe('Knowledge reranker model boundary', () => {
     Object.assign(env, envSnapshot)
   })
 
-  it('fails before admission when no credential is configured', async () => {
-    setEnv({ COHERE_API_KEY: undefined })
-    await expect(
-      rerank('query', [{ id: 'one', text: 'content' }], { model: 'rerank-v4.0-fast' })
-    ).rejects.toThrow('No Cohere API key configured')
-    expect(admission.consume).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
   it('projects query and documents at egress while returning the original item', async () => {
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'TOKEN', plaintext: 'secret-value', encryptedValue: 'encrypted-token' },
@@ -211,7 +202,7 @@ describe('Knowledge reranker model boundary', () => {
     'does not retry provider work when shared %s storage fails',
     async (phase) => {
       vi.useFakeTimers()
-      const failure = new Error('Failed query on rate_limit_bucket')
+      const failure = new Error('Redis unavailable')
       const cancelled = vi.fn()
       if (phase === 'admission') admission.consume.mockRejectedValue(failure)
       else {

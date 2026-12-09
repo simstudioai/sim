@@ -15,6 +15,7 @@ export const searchTool: ToolConfig<GoogleContactsSearchParams, GoogleContactsSe
   name: 'Google Contacts Search',
   description: 'Search contacts in Google Contacts by name, email, phone, or organization',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -88,7 +89,8 @@ export const searchTool: ToolConfig<GoogleContactsSearchParams, GoogleContactsSe
     content: { type: 'string', description: 'Summary of search results count' },
     metadata: {
       type: 'json',
-      description: 'Search results with matching contacts',
+      description:
+        'contacts: [{resourceName, etag, displayName, givenName, familyName, middleName, emails, phones, organizations, addresses, biographies, urls, photos, birthdays, events, nicknames, relations, userDefined, contactGroupResourceNames}]',
     },
   },
 }

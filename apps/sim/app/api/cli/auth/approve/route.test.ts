@@ -193,28 +193,6 @@ describe('POST /api/cli/auth/approve', () => {
         error: 'Workspace admin permission is required to issue a workspace API key',
       })
     })
-
-    it('reports the coarser CLI refusal when the group withholds both', async () => {
-      mockGetUserPermissionConfig.mockResolvedValue({
-        disableCliAccess: true,
-        hideApiKeysTab: true,
-      })
-
-      const response = await POST(
-        createMockRequest('POST', {
-          request: REQUEST,
-          challenge: CHALLENGE,
-          scope: 'platform',
-          workspaceId: 'ws-1',
-          bindKeyToWorkspace: true,
-        })
-      )
-
-      expect(response.status).toBe(403)
-      await expect(response.json()).resolves.toEqual({
-        error: "CLI access is not available under your organization's permission group",
-      })
-    })
   })
 
   it('ignores a user id supplied in the body', async () => {

@@ -1,7 +1,7 @@
 import { AthenaIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
 
 /**
  * Normalizes a switch value that may arrive as a boolean or as the strings 'true' / 'false'.
@@ -342,6 +342,48 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
       mode: 'advanced',
     },
     {
+      id: 'encryptionOption',
+      title: 'Result Encryption',
+      type: 'dropdown',
+      options: [
+        { label: 'Workgroup default', id: '' },
+        { label: 'SSE-S3', id: 'SSE_S3' },
+        { label: 'SSE-KMS', id: 'SSE_KMS' },
+        { label: 'CSE-KMS', id: 'CSE_KMS' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'start_query' },
+      mode: 'advanced',
+    },
+    {
+      id: 'kmsKey',
+      title: 'KMS Key',
+      type: 'short-input',
+      placeholder: 'arn:aws:kms:us-east-1:123456789012:key/...',
+      condition: {
+        field: 'operation',
+        value: 'start_query',
+        and: { field: 'encryptionOption', value: ['SSE_KMS', 'CSE_KMS'] },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'expectedBucketOwner',
+      title: 'Expected Bucket Owner',
+      type: 'short-input',
+      placeholder: '123456789012',
+      condition: { field: 'operation', value: 'start_query' },
+      mode: 'advanced',
+    },
+    {
+      id: 'clientRequestToken',
+      title: 'Client Request Token',
+      type: 'short-input',
+      placeholder: 'Unique 32-128 character idempotency token',
+      condition: { field: 'operation', value: 'start_query' },
+      mode: 'advanced',
+    },
+    {
       id: 'queryExecutionId',
       title: 'Query Execution ID',
       type: 'short-input',
@@ -639,8 +681,9 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
             throw new Error(`Invalid Athena operation: ${params.operation}`)
         }
       },
-      params: (params) => {
-        const { operation, maxResults, ...rest } = params
+      params: (params, context) => {
+        const { maxResults, ...rest } = params
+        const operation = mapperOperation(params, context)
 
         const awsRegion = rest.awsRegion
         const awsAccessKeyId = rest.awsAccessKeyId
@@ -654,6 +697,9 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
           rest.resultReuseMaxAgeInMinutes !== ''
             ? Number.parseInt(String(rest.resultReuseMaxAgeInMinutes), 10)
             : undefined
+        const queryName = rest.queryName || toolCallArg(context, rest.name)
+        const queryDescription = rest.queryDescription || toolCallArg(context, rest.description)
+        const workGroupName = rest.workGroupName || toolCallArg(context, rest.workGroup)
 
         switch (operation) {
           case 'start_query':
@@ -670,6 +716,12 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
               ...(resultReuseEnabled !== undefined && { resultReuseEnabled }),
               ...(resultReuseEnabled &&
                 resultReuseMaxAgeInMinutes !== undefined && { resultReuseMaxAgeInMinutes }),
+              ...(rest.encryptionOption && { encryptionOption: rest.encryptionOption }),
+              ...(rest.encryptionOption &&
+                rest.encryptionOption !== 'SSE_S3' &&
+                rest.kmsKey && { kmsKey: rest.kmsKey }),
+              ...(rest.expectedBucketOwner && { expectedBucketOwner: rest.expectedBucketOwner }),
+              ...(rest.clientRequestToken && { clientRequestToken: rest.clientRequestToken }),
             }
 
           case 'get_query_execution':
@@ -718,7 +770,7 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
             }
 
           case 'create_named_query': {
-            if (!rest.queryName) {
+            if (!queryName) {
               throw new Error('Query name is required')
             }
             if (!rest.database) {
@@ -731,10 +783,10 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
               awsRegion,
               awsAccessKeyId,
               awsSecretAccessKey,
-              name: rest.queryName,
+              name: queryName,
               database: rest.database,
               queryString: rest.queryString,
-              ...(rest.queryDescription && { description: rest.queryDescription }),
+              ...(queryDescription && { description: queryDescription }),
               ...(rest.workGroup && { workGroup: rest.workGroup }),
             }
           }
@@ -831,7 +883,7 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
             if (!rest.namedQueryId) {
               throw new Error('Named query ID is required')
             }
-            if (!rest.queryName) {
+            if (!queryName) {
               throw new Error('Query name is required')
             }
             if (!rest.queryString) {
@@ -840,64 +892,66 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
             return {
               ...connection,
               namedQueryId: rest.namedQueryId,
-              name: rest.queryName,
+              name: queryName,
               queryString: rest.queryString,
-              ...(rest.queryDescription && { description: rest.queryDescription }),
+              ...(queryDescription && { description: queryDescription }),
             }
 
           case 'create_prepared_statement':
-          case 'update_prepared_statement':
+          case 'update_prepared_statement': {
+            const queryStatement = rest.queryString || toolCallArg(context, rest.queryStatement)
             if (!rest.statementName) {
               throw new Error('Statement name is required')
             }
-            if (!rest.workGroupName) {
+            if (!workGroupName) {
               throw new Error('Workgroup is required')
             }
-            if (!rest.queryString) {
+            if (!queryStatement) {
               throw new Error('SQL query statement is required')
             }
             return {
               ...connection,
               statementName: rest.statementName,
-              workGroup: rest.workGroupName,
-              queryStatement: rest.queryString,
-              ...(rest.queryDescription && { description: rest.queryDescription }),
+              workGroup: workGroupName,
+              queryStatement,
+              ...(queryDescription && { description: queryDescription }),
             }
+          }
 
           case 'get_prepared_statement':
           case 'delete_prepared_statement':
             if (!rest.statementName) {
               throw new Error('Statement name is required')
             }
-            if (!rest.workGroupName) {
+            if (!workGroupName) {
               throw new Error('Workgroup is required')
             }
             return {
               ...connection,
               statementName: rest.statementName,
-              workGroup: rest.workGroupName,
+              workGroup: workGroupName,
             }
 
           case 'batch_get_prepared_statement':
             if (!rest.preparedStatementNames) {
               throw new Error('Statement names are required')
             }
-            if (!rest.workGroupName) {
+            if (!workGroupName) {
               throw new Error('Workgroup is required')
             }
             return {
               ...connection,
               preparedStatementNames: rest.preparedStatementNames,
-              workGroup: rest.workGroupName,
+              workGroup: workGroupName,
             }
 
           case 'list_prepared_statements':
-            if (!rest.workGroupName) {
+            if (!workGroupName) {
               throw new Error('Workgroup is required')
             }
             return {
               ...connection,
-              workGroup: rest.workGroupName,
+              workGroup: workGroupName,
               ...(parsedMaxResults !== undefined && { maxResults: parsedMaxResults }),
               ...(rest.nextToken && { nextToken: rest.nextToken }),
             }
@@ -910,15 +964,17 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
               ...(rest.nextToken && { nextToken: rest.nextToken }),
             }
 
-          case 'get_data_catalog':
-            if (!rest.catalogName) {
+          case 'get_data_catalog': {
+            const catalogName = rest.catalogName || toolCallArg(context, rest.name)
+            if (!catalogName) {
               throw new Error('Data catalog name is required')
             }
             return {
               ...connection,
-              name: rest.catalogName,
+              name: catalogName,
               ...(rest.workGroup && { workGroup: rest.workGroup }),
             }
+          }
 
           case 'get_database':
             if (!rest.catalogName) {
@@ -960,10 +1016,10 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
             }
 
           case 'get_work_group':
-            if (!rest.workGroupName) {
+            if (!workGroupName) {
               throw new Error('Workgroup is required')
             }
-            return { ...connection, workGroup: rest.workGroupName }
+            return { ...connection, workGroup: workGroupName }
 
           default:
             throw new Error(`Invalid Athena operation: ${operation}`)
@@ -1014,6 +1070,19 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
       description: 'Comma-separated prepared statement names (up to 256)',
     },
     tableName: { type: 'string', description: 'Table name to get metadata for' },
+    encryptionOption: {
+      type: 'string',
+      description: 'Query result encryption (SSE_S3, SSE_KMS, CSE_KMS)',
+    },
+    kmsKey: { type: 'string', description: 'KMS key for SSE_KMS or CSE_KMS result encryption' },
+    expectedBucketOwner: {
+      type: 'string',
+      description: 'Account ID expected to own the output location bucket',
+    },
+    clientRequestToken: {
+      type: 'string',
+      description: 'Idempotency token for starting a query (32-128 characters)',
+    },
   },
   outputs: {
     queryExecutionId: {
@@ -1081,9 +1150,38 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
       type: 'string',
       description: 'S3 location of query results',
     },
+    servicePreProcessingTimeInMillis: {
+      type: 'number',
+      description: 'Time Athena spent preprocessing the query, in ms',
+    },
+    serviceProcessingTimeInMillis: {
+      type: 'number',
+      description: 'Time Athena spent publishing results after execution, in ms',
+    },
+    dataManifestLocation: {
+      type: 'string',
+      description: 'S3 location of the manifest of files written by the query',
+    },
+    reusedPreviousResult: {
+      type: 'boolean',
+      description: 'Whether the query reused a previous result',
+    },
+    athenaError: {
+      type: 'json',
+      description:
+        'Failure details for a FAILED query (errorCategory, errorType, retryable, errorMessage)',
+    },
+    executionParameters: {
+      type: 'array',
+      description: 'Values supplied for the query placeholders',
+    },
+    substatementType: {
+      type: 'string',
+      description: 'Kind of statement that was run (e.g., SELECT, INSERT)',
+    },
     columns: {
       type: 'array',
-      description: 'Column metadata (name and type)',
+      description: 'Column metadata (name, type, label, precision, scale, nullable, caseSensitive)',
     },
     rows: {
       type: 'array',
@@ -1212,7 +1310,7 @@ Return ONLY a JSON array of strings — no explanations, no markdown code blocks
     },
     engineVersion: {
       type: 'json',
-      description: 'Workgroup engine version (selected and effective)',
+      description: 'Engine version of the workgroup or query execution (selected and effective)',
     },
     identityCenterApplicationArn: {
       type: 'string',

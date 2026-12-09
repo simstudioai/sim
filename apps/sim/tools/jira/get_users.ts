@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraGetUsersParams, JiraGetUsersResponse } from '@/tools/jira/types'
 import { TIMESTAMP_OUTPUT, USER_OUTPUT_PROPERTIES } from '@/tools/jira/types'
 import { getJiraCloudId } from '@/tools/jira/utils'
@@ -26,6 +27,7 @@ export const jiraGetUsersTool: ToolConfig<JiraGetUsersParams, JiraGetUsersRespon
   description:
     'Get Jira users. If an account ID is provided, returns a single user. Otherwise, returns a list of all users.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -109,7 +111,7 @@ export const jiraGetUsersTool: ToolConfig<JiraGetUsersParams, JiraGetUsersRespon
         usersUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/users/search${queryString ? `?${queryString}` : ''}`
       }
 
-      const usersResponse = await fetch(usersUrl, {
+      const usersResponse = await outboundFetch(usersUrl, {
         method: 'GET',
         headers: {
           Accept: 'application/json',

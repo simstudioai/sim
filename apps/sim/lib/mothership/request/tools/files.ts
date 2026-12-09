@@ -3,10 +3,10 @@ import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { RunFunction, UserTable } from '@/lib/mothership/generated/tool-catalog-v1'
-import { CopilotOutputFileOutcome } from '@/lib/mothership/generated/trace-attribute-values-v1'
-import { TraceAttr } from '@/lib/mothership/generated/trace-attributes-v1'
-import { TraceEvent } from '@/lib/mothership/generated/trace-events-v1'
-import { TraceSpan } from '@/lib/mothership/generated/trace-spans-v1'
+import { CopilotOutputFileOutcome } from '@/lib/mothership/observability/trace-attribute-values'
+import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
+import { TraceEvent } from '@/lib/mothership/observability/trace-events'
+import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
 import { denyOutputWriteWithoutWritePermission } from '@/lib/mothership/request/tools/permissions'
 import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
@@ -77,7 +77,7 @@ export const FORMAT_TO_CONTENT_TYPE: Record<OutputFormat, string> = {
  * `run_function` (see `apps/sim/tools/function/types.ts` `CodeExecutionOutput`).
  * `user_table` returns `{ data, message, success }` which is left alone.
  */
-export function unwrapFunctionExecuteOutput(output: unknown): unknown {
+function unwrapFunctionExecuteOutput(output: unknown): unknown {
   if (!output || typeof output !== 'object' || Array.isArray(output)) return output
   const obj = output as Record<string, unknown>
   if ('result' in obj && 'stdout' in obj) {

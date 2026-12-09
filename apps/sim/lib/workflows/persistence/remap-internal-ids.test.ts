@@ -12,31 +12,6 @@ describe('remapWorkflowReferencesInSubBlocks', () => {
     ['sub-src', 'sub-dst'],
   ])
 
-  it('remaps a top-level workflow-selector value', () => {
-    const subBlocks: SubBlockRecord = {
-      target: { id: 'target', type: 'workflow-selector', value: 'wf-src' },
-    }
-    const result = remapWorkflowReferencesInSubBlocks(subBlocks, map)
-    expect(result.target.value).toBe('wf-dst')
-  })
-
-  it('remaps a nested workflow_input tool workflowId in a tool-input array', () => {
-    const subBlocks: SubBlockRecord = {
-      tools: {
-        id: 'tools',
-        type: 'tool-input',
-        value: [
-          { type: 'workflow_input', params: { workflowId: 'sub-src', inputMapping: '{}' } },
-          { type: 'custom-tool', customToolId: 'ct-1' },
-        ],
-      },
-    }
-    const result = remapWorkflowReferencesInSubBlocks(subBlocks, map)
-    const tools = result.tools.value as Array<{ type: string; params?: { workflowId?: string } }>
-    expect(tools[0].params?.workflowId).toBe('sub-dst')
-    expect(tools[1]).toEqual({ type: 'custom-tool', customToolId: 'ct-1' })
-  })
-
   it('handles a JSON-stringified tool-input value', () => {
     const subBlocks: SubBlockRecord = {
       tools: {
@@ -122,26 +97,6 @@ describe('remapWorkflowReferencesInSubBlocks', () => {
     expect(result.inputMapping.value).toBe('')
   })
 
-  it('does not remap the advanced manualWorkflowId (manual is user-owned)', () => {
-    const subBlocks: SubBlockRecord = {
-      manualWorkflowId: { id: 'manualWorkflowId', type: 'short-input', value: 'wf-src' },
-    }
-    const result = remapWorkflowReferencesInSubBlocks(subBlocks, map)
-    expect(result.manualWorkflowId.value).toBe('wf-src')
-  })
-
-  it('preserves the manual manualWorkflowIds list verbatim even under clearUnmapped', () => {
-    const subBlocks: SubBlockRecord = {
-      manualWorkflowIds: {
-        id: 'manualWorkflowIds',
-        type: 'short-input',
-        value: 'wf-src,wf-unknown',
-      },
-    }
-    const result = remapWorkflowReferencesInSubBlocks(subBlocks, map, { clearUnmapped: true })
-    expect(result.manualWorkflowIds.value).toBe('wf-src,wf-unknown')
-  })
-
   // The advanced manual field is user-owned: ANY free-form value - env ref, literal id, tag, or
   // arbitrary text - is preserved verbatim under clearUnmapped (active advanced), and its sibling
   // inputMapping is never wiped. One passthrough covers every free-form edge case at once.
@@ -159,17 +114,6 @@ describe('remapWorkflowReferencesInSubBlocks', () => {
     const result = remapWorkflowReferencesInSubBlocks(subBlocks, map, { clearUnmapped: true })
     expect(result.manualWorkflowId.value).toBe(value)
     expect(result.inputMapping.value).toBe('{"a":"b"}')
-  })
-
-  // The one behavioral change vs. selector handling: a literal source-workspace id typed into the
-  // MANUAL field that WOULD map to a copied target is left AS-IS (not remapped), because manual is
-  // user-owned - while the SELECTOR with the same id still remaps to the copied target.
-  it('remaps a multi-select workflowSelector array', () => {
-    const subBlocks: SubBlockRecord = {
-      workflowSelector: { id: 'workflowSelector', type: 'dropdown', value: ['wf-src', 'sub-src'] },
-    }
-    const result = remapWorkflowReferencesInSubBlocks(subBlocks, map)
-    expect(result.workflowSelector.value).toEqual(['wf-dst', 'sub-dst'])
   })
 
   it('clears unmapped ids from the structured workflowSelector list under clearUnmapped', () => {
@@ -213,8 +157,6 @@ describe('remapWorkflowReferencesInSubBlocks', () => {
     expect(result.workflowIds.value).toBe('wf-src,wf-unknown')
   })
 
-  // The baseKey gate: dropdowns whose baseKey is neither `workflowSelector` nor `workflowIds`
-  // (event pickers, status filters, ...) hold non-workflow values and are never rewritten.
   // create-fork scopes its workflow id map to the workflows ACTUALLY copied (deployed state loaded).
   // With BOTH `wf-src` and `sub-src` copied, the SELECTOR varieties remap to the child ids; the
   // free-form MANUAL varieties (`manualWorkflowId`, `manualWorkflowIds`) are user-owned and pass

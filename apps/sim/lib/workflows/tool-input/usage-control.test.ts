@@ -3,7 +3,6 @@ import { parseStoredToolInputValue } from '@/lib/workflows/tool-input/types'
 import {
   applyAgentToolUsageControlModes,
   buildAgentToolUsageControlCanonicalKey,
-  getAgentToolUsageControlMode,
   resolveAgentToolUsageControl,
 } from '@/lib/workflows/tool-input/usage-control'
 
@@ -34,10 +33,6 @@ describe('applyAgentToolUsageControlModes', () => {
 })
 
 describe('agent tool usage control', () => {
-  it('defaults legacy tools to Auto in basic mode', () => {
-    expect(resolveAgentToolUsageControl({}, 0)).toBe('auto')
-  })
-
   it('uses and normalizes the resolved expression in advanced mode', () => {
     expect(
       resolveAgentToolUsageControl({ usageControl: 'auto', usageControlExpression: ' Force ' }, 1, {
@@ -55,13 +50,6 @@ describe('agent tool usage control', () => {
     expect(
       resolveAgentToolUsageControl({ usageControlExpression: 'sometimes' }, 0, overrides)
     ).toBeUndefined()
-  })
-
-  it('scopes canonical mode independently by tool index', () => {
-    const overrides = { [buildAgentToolUsageControlCanonicalKey(1)]: 'advanced' } as const
-
-    expect(getAgentToolUsageControlMode(0, overrides)).toBe('basic')
-    expect(getAgentToolUsageControlMode(1, overrides)).toBe('advanced')
   })
 
   it('preserves the variable-capable value when parsing a stored tool input', () => {

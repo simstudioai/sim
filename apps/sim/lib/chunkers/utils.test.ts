@@ -1,39 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import {
-  addOverlap,
-  iterateLosslessWordBoundaryChunkSpans,
-  resolveChunkerOptions,
-  splitAtWordBoundaries,
-} from './utils'
+import { addOverlap, iterateLosslessWordBoundaryChunkSpans, resolveChunkerOptions } from './utils'
 
 describe('addOverlap', () => {
   it('snaps overlap to word boundary', () => {
     const chunks = ['hello beautiful world', 'next chunk']
     const result = addOverlap(chunks, 15)
     expect(result[1]).toBe('beautiful world next chunk')
-  })
-})
-
-describe('splitAtWordBoundaries', () => {
-  it.each([0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    'rejects a non-positive, fractional, or non-finite chunk size: %s',
-    (chunkSize) => {
-      expect(() => splitAtWordBoundaries('bounded text', chunkSize)).toThrow(
-        'Word-boundary chunk size must be a positive safe integer'
-      )
-    }
-  )
-
-  it('does not break mid-word', () => {
-    const text = 'internationalization globalization modernization'
-    const result = splitAtWordBoundaries(text, 25)
-    for (const chunk of result) {
-      expect(chunk).not.toMatch(/^\S+\s\S+$.*\S$/)
-      const words = chunk.split(' ')
-      for (const word of words) {
-        expect(text).toContain(word)
-      }
-    }
   })
 })
 

@@ -1,5 +1,6 @@
 import { ZENDESK_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   buildZendeskUrl,
   handleZendeskError,
@@ -29,6 +30,7 @@ export const zendeskDeleteUserTool: ToolConfig<ZendeskDeleteUserParams, ZendeskD
     name: 'Delete User from Zendesk',
     description: 'Delete a user from Zendesk',
     version: '1.0.0',
+    effect: 'write',
 
     oauth: ZENDESK_CREDENTIAL_OAUTH,
 
@@ -61,7 +63,8 @@ export const zendeskDeleteUserTool: ToolConfig<ZendeskDeleteUserParams, ZendeskD
     },
 
     request: {
-      url: (params) => buildZendeskUrl(params.subdomain, `/users/${params.userId}`),
+      url: (params) =>
+        buildZendeskUrl(params.subdomain, `/users/${safeUrlPathSegment(params.userId, 'userId')}`),
       method: 'DELETE',
       headers: (params) => ({
         Authorization: zendeskAuthorization(params),

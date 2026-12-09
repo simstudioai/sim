@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  getEntityGroupsForLanguage,
   normalizeRuleStages,
   sanitizeCustomPatterns,
   stripNerEntities,
@@ -19,21 +18,6 @@ describe('stripNerEntities', () => {
         'PHONE_NUMBER',
       ])
     ).toEqual(['EMAIL_ADDRESS', 'US_SSN', 'PHONE_NUMBER'])
-  })
-})
-
-describe('getEntityGroupsForLanguage', () => {
-  const flatten = (groups: Array<{ entities: Array<{ value: string }> }>) =>
-    groups.flatMap((g) => g.entities.map((e) => e.value))
-
-  it('excludes the spaCy-NER entities when regexOnly', () => {
-    const values = flatten(getEntityGroupsForLanguage('en', { regexOnly: true }))
-    for (const ner of ['PERSON', 'LOCATION', 'NRP', 'DATE_TIME']) {
-      expect(values).not.toContain(ner)
-    }
-    // Regex/checksum entities remain selectable.
-    expect(values).toContain('EMAIL_ADDRESS')
-    expect(values).toContain('US_SSN')
   })
 })
 

@@ -32,7 +32,6 @@ export type {
   SessionStreamEvent,
   StreamEvent,
   SubagentSpanStreamEvent,
-  SyntheticFilePreviewEventEnvelope,
   SyntheticFilePreviewPayload,
   SyntheticStreamEvent,
   ToolArgsDeltaStreamEvent,
@@ -42,7 +41,6 @@ export type {
 export {
   isContractStreamEventEnvelope,
   isSubagentSpanStreamEvent,
-  isSyntheticFilePreviewEventEnvelope,
   isTerminalStreamStatus,
   isToolArgsDeltaStreamEvent,
   isToolCallStreamEvent,
@@ -83,4 +81,5 @@ export {
 } from './run-replay'
 export { encodeSSEEnvelope, SSE_RESPONSE_HEADERS } from './sse'
 export type { StreamBatchEvent } from './types'
+export { hasStreamViewer, holdStreamViewer } from './viewer'
 export { StreamWriter, type StreamWriterOptions } from './writer'

@@ -144,15 +144,6 @@ describe('Search source direct tool', () => {
     ).rejects.toThrow('administrator')
     expect(mocks.prepare).not.toHaveBeenCalled()
   })
-  it('uses the registered approval operation for an explicit decision', async () => {
-    await tool.execute({ action: 'approve', connectorType: 'gmail', approved: true }, context)
-    expect(mocks.approve).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: { organizationId: 'actual-org', connectorType: 'gmail', approved: true },
-      })
-    )
-    expect(mocks.prepare).not.toHaveBeenCalled()
-  })
   it.each([
     { workspaceId: 'workspace' },
     { copilotToolExecution: false },

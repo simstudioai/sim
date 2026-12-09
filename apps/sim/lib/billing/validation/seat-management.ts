@@ -5,6 +5,11 @@ import { and, count, eq, gt, ne, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { resolveEnterpriseMetadataIntent } from '@/lib/billing/enterprise-outbox'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
+import {
+  type BillingPolicySponsorship,
+  billingPolicy,
+  sponsoredSeatCount,
+} from '@/lib/billing/subscriptions/policy'
 import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -77,36 +82,49 @@ export async function countPendingSeatInvitations(
 }
 
 /**
- * Resolves the organization's seat capacity, honouring an Enterprise seat
- * change that is still in flight to Stripe.
+ * How an organization's seats bound membership:
+ * - `fixed`: a cap that can actually be exhausted: an Enterprise contract outside self-serve, or
+ *   any sponsorship (a sponsored Team, or an Enterprise pilot), whose seats an admin set;
+ * - `baseline`: a self-serve Enterprise contract, whose members outgrow its seats and true up;
+ * - `on-demand`: a paid Team, billed per member, so `subscription.seats` tracks the member count
+ *   rather than a ceiling.
  */
-export async function resolveSeatCapacity(
-  organizationSubscription: { id: string; plan: string; metadata?: unknown } & Record<
-    string,
-    unknown
-  >,
+export type SeatCapKind = 'fixed' | 'baseline' | 'on-demand'
+
+/**
+ * The organization's seats and how they bound membership, honouring an Enterprise change still
+ * in flight to Stripe. Every surface that admits members or gates remaining capacity branches on
+ * `kind`.
+ */
+export async function resolveSeatCap(
+  organizationSubscription: {
+    id: string
+    plan: string
+    metadata?: unknown
+    sponsorship: (BillingPolicySponsorship & { seats: number }) | null
+  } & Record<string, unknown>,
   executor: DbOrTx = db
-): Promise<number> {
+): Promise<{ seats: number; kind: SeatCapKind }> {
+  const { sponsorship } = organizationSubscription
+  // A live sponsorship's seats are a fixed cap: the ones an admin set on it, whatever an older
+  // release, a stale webhook, or a contract change still in flight left elsewhere.
+  const sponsoredSeats = sponsoredSeatCount(organizationSubscription, sponsorship)
+  if (sponsoredSeats !== null) return { seats: sponsoredSeats, kind: 'fixed' }
+  const policy = billingPolicy(organizationSubscription, sponsorship)
   const canonicalSeats = getEffectiveSeats(organizationSubscription)
-  if (!isEnterprise(organizationSubscription.plan)) return canonicalSeats
+  if (!isEnterprise(organizationSubscription.plan)) {
+    return { seats: canonicalSeats, kind: policy.seats === 'fixed' ? 'fixed' : 'on-demand' }
+  }
+  // An Enterprise contract still honours a seat change in flight to Stripe.
   const intent = await resolveEnterpriseMetadataIntent(
     executor,
     organizationSubscription.id,
     organizationSubscription.metadata
   )
-  return intent?.effectiveSeatCapacity ?? canonicalSeats
-}
-
-/**
- * Whether the plan has a seat cap that can actually be exhausted.
- *
- * Only Enterprise does. Team seats are billed per member and grown on demand,
- * so its `subscription.seats` tracks the current member count rather than a
- * ceiling — comparing usage against it would always read as "full". Surfaces
- * that gate or visualise remaining capacity must branch on this.
- */
-export function planHasFixedSeatCap(plan: string | undefined | null): boolean {
-  return isEnterprise(plan)
+  return {
+    seats: intent.effectiveSeatCapacity ?? canonicalSeats,
+    kind: intent.seatsUncapped ? 'baseline' : 'fixed',
+  }
 }
 
 /**
@@ -192,14 +210,15 @@ export async function validateSeatAvailability(
       }
     }
 
-    const [memberCount, pendingSeats, maxSeats] = await Promise.all([
+    const [memberCount, pendingSeats, seatCap] = await Promise.all([
       executor
         .select({ count: count() })
         .from(member)
         .where(eq(member.organizationId, organizationId)),
       countPendingSeatInvitations(organizationId, executor, options.excludePendingInvitationId),
-      resolveSeatCapacity(subscription, executor),
+      resolveSeatCap(subscription, executor),
     ])
+    const maxSeats = seatCap.seats
 
     const {
       usedSeats: currentSeats,
@@ -209,7 +228,7 @@ export async function validateSeatAvailability(
       memberSeats: memberCount[0]?.count ?? 0,
       pendingSeats,
       totalSeats: maxSeats,
-      hasFixedSeatCap: planHasFixedSeatCap(subscription.plan),
+      hasFixedSeatCap: seatCap.kind === 'fixed',
     })
     /**
      * Only a fixed cap can refuse an invite. Team seats are provisioned when the
@@ -298,12 +317,13 @@ export async function getOrganizationSeatInfo(
       return null
     }
 
-    const maxSeats = await resolveSeatCapacity(subscription)
+    const seatCap = await resolveSeatCap(subscription)
+    const maxSeats = seatCap.seats
     const { availableSeats } = computeSeatUsage({
       memberSeats,
       pendingSeats,
       totalSeats: maxSeats,
-      hasFixedSeatCap: planHasFixedSeatCap(subscription.plan),
+      hasFixedSeatCap: seatCap.kind === 'fixed',
     })
 
     return {
@@ -313,7 +333,7 @@ export async function getOrganizationSeatInfo(
       maxSeats,
       availableSeats,
       subscriptionPlan: subscription.plan,
-      canAddSeats: !isEnterprise(subscription.plan),
+      canAddSeats: seatCap.kind !== 'fixed',
     }
   } catch (error) {
     logger.error('Failed to get organization seat info', { organizationId, error })

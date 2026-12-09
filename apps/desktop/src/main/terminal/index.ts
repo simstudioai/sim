@@ -651,12 +651,7 @@ export class TerminalService {
     confirmCloseRunning?: (running: string) => boolean | Promise<boolean>
   ): boolean {
     // Hard reload and history have no terminal meaning — leave them to the Browser or shell.
-    if (
-      shortcut === 'focus-omnibox' ||
-      shortcut === 'hard-reload' ||
-      shortcut === 'back' ||
-      shortcut === 'forward'
-    ) {
+    if (shortcut === 'hard-reload' || shortcut === 'back' || shortcut === 'forward') {
       return false
     }
     const visibleTabShortcut =
@@ -1233,7 +1228,7 @@ export class TerminalService {
    * while staying fresh enough to notice the user starting or leaving tmux.
    */
   private async resolveTmux(session: TerminalSession): Promise<TmuxAttachment | null> {
-    if (isTmuxUnavailable()) return null
+    if (isTmuxUnavailable(session.env)) return null
     const cached = this.tmuxCache.get(session.terminalId)
     if (cached && Date.now() - cached.at < TMUX_ATTACHMENT_TTL_MS) {
       return cached.attachment

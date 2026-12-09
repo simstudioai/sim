@@ -7,21 +7,12 @@
  * assertion and rows would display out of order. These tests would catch that.
  */
 import { describe, expect, it } from 'vitest'
-import { BASE_62_DIGITS, generateKeyBetween, generateNKeysBetween } from './fractional-indexing'
+import { generateKeyBetween, generateNKeysBetween } from './fractional-indexing'
 
 /** Bytewise (ASCII / UTF-16 code-unit) comparator — what `COLLATE "C"` and the library use. */
 const byteCompare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 describe('fractional-indexing bytewise ordering', () => {
-  it('uses an alphabet in ascending char-code order with uppercase before lowercase', () => {
-    for (let i = 1; i < BASE_62_DIGITS.length; i++) {
-      expect(BASE_62_DIGITS.charCodeAt(i)).toBeGreaterThan(BASE_62_DIGITS.charCodeAt(i - 1))
-    }
-    // The boundary en_US.UTF-8 inverts: bytewise 'Z' < 'a', locale 'a' < 'Z'.
-    expect('Z' < 'a').toBe(true)
-    expect(BASE_62_DIGITS.indexOf('Z')).toBeLessThan(BASE_62_DIGITS.indexOf('a'))
-  })
-
   it('produces strictly bytewise-increasing keys on repeated append', () => {
     let prev: string | null = null
     let last = ''

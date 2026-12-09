@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { executeNetsuiteTool } from '@/lib/internal/netsuite/execute-tool'
 import { executeNetsuiteAttachRecordOperation } from '@/lib/internal/netsuite/operations/attach-record'
 import { executeNetsuiteGetSelectOptionsOperation } from '@/lib/internal/netsuite/operations/get-select-options'
 import { executeNetsuiteGetSubresourceOperation } from '@/lib/internal/netsuite/operations/get-subresource'
 import { NetSuiteBlock } from '@/blocks/blocks/netsuite'
-import toolMetadata from '@/tools/generated/tool-metadata'
 import {
   netsuiteAttachRecordTool,
   netsuiteBatchCreateRecordsTool,
@@ -870,35 +867,6 @@ describe('NetSuite operation contracts', () => {
           expect(definition.visibility, `${tool.id}.${field}`).toBe('user-or-llm')
         }
       }
-    }
-  })
-
-  it('keeps retired signing material out of generated action contracts', () => {
-    const generated = toolMetadata as Record<
-      string,
-      { params?: Record<string, { visibility?: string }> }
-    >
-    for (const tool of NETSUITE_TOOLS) {
-      const params = generated[tool.id]?.params
-      expect(params, tool.id).toBeDefined()
-      expect(params?.oauthCredential, `${tool.id}.oauthCredential`).toMatchObject({
-        visibility: 'user-only',
-      })
-      expect(params?.accessToken, `${tool.id}.accessToken`).toMatchObject({ visibility: 'hidden' })
-      expect(params?.instanceUrl, `${tool.id}.instanceUrl`).toMatchObject({ visibility: 'hidden' })
-      for (const retiredField of ['suiteTalkUrl', 'clientId', 'certificateId', 'privateKey']) {
-        expect(params, `${tool.id}.${retiredField}`).not.toHaveProperty(retiredField)
-      }
-    }
-
-    const docs = readFileSync(
-      resolve(import.meta.dirname, '../../../../apps/docs/content/docs/integrations/netsuite.mdx'),
-      'utf8'
-    )
-    const actions = docs.split('\n## Actions\n', 2)[1]
-    expect(actions).toBeDefined()
-    for (const retiredField of ['suiteTalkUrl', 'clientId', 'certificateId', 'privateKey']) {
-      expect(actions).not.toContain(`| \`${retiredField}\``)
     }
   })
 

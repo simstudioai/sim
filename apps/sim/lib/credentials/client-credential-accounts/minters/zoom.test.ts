@@ -56,25 +56,18 @@ describe('mintZoomServiceAccountToken', () => {
     expectMintCall()
   })
 
-  it('throws invalid_credentials on 400 invalid_client', async () => {
+  it('throws provider_unavailable (not invalid_credentials) on a 429 rate limit, with its Retry-After', async () => {
     mockFetch.mockResolvedValueOnce(
-      jsonResponse({ error: 'invalid_client', reason: 'Invalid client_id or client_secret' }, 400)
+      jsonResponse(
+        { error: 'rate_limit_exceeded' },
+        { status: 429, headers: { 'Retry-After': '7' } }
+      )
     )
-
-    await expect(mintZoomServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      name: 'TokenServiceAccountValidationError',
-      code: 'invalid_credentials',
-      status: 400,
-      logDetail: expect.objectContaining({ hint: 'invalid client_id or client_secret' }),
-    })
-  })
-
-  it('throws provider_unavailable (not invalid_credentials) on a 429 rate limit', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'rate_limit_exceeded' }, 429))
 
     await expect(mintZoomServiceAccountToken(FIELDS)).rejects.toMatchObject({
       code: 'provider_unavailable',
       status: 429,
+      retryAfterMs: 7_000,
     })
   })
 })

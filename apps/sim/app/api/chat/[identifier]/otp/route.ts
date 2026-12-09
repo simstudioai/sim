@@ -7,13 +7,15 @@ import type { NextRequest } from 'next/server'
 import { getOtpSubject, renderOTPEmail } from '@/components/emails'
 import { requestChatEmailOtpContract, verifyChatEmailOtpContract } from '@/lib/api/contracts/chats'
 import { getValidationErrorMessage, parseRequest } from '@/lib/api/server'
-import { RateLimiter } from '@/lib/core/rate-limiter'
+import { enforceIpRateLimitWithIndependentBackstop, RateLimiter } from '@/lib/core/rate-limiter'
 import { isEmailAllowed } from '@/lib/core/security/deployment'
 import {
   generateOTP,
   OTP_EMAIL_RATE_LIMIT,
   OTP_IP_RATE_LIMIT,
   OTP_RESOURCE_RATE_LIMIT,
+  OTP_VERIFICATION_FAILED,
+  OTP_VERIFY_IP_RATE_LIMIT,
   storeOTP,
   verifyOTP,
 } from '@/lib/core/security/otp'
@@ -151,6 +153,14 @@ export const PUT = withRouteHandler(
     const { identifier } = await context.params
 
     try {
+      const limited = await enforceIpRateLimitWithIndependentBackstop(
+        'chat-otp-verify',
+        request,
+        OTP_VERIFY_IP_RATE_LIMIT,
+        identifier
+      )
+      if (limited) return limited
+
       const parsed = await parseRequest(verifyChatEmailOtpContract, request, context, {
         validationErrorResponse: (error) =>
           createCodedErrorResponse(getValidationErrorMessage(error, 'Invalid request'), 400),
@@ -188,20 +198,13 @@ export const PUT = withRouteHandler(
       if (deployment.authType !== 'email') {
         return createCodedErrorResponse('This chat does not use email authentication', 400)
       }
-      if (!isEmailAllowed(email, deployment.allowedEmails)) {
-        return createCodedErrorResponse('Email not authorized', 403)
-      }
-
-      const verification = await verifyOTP('chat', deployment.id, email, otp)
-      if (verification === 'missing') {
-        return createCodedErrorResponse('No verification code found, request a new one', 400)
-      }
+      const allowed = isEmailAllowed(email, deployment.allowedEmails)
+      const verification = await verifyOTP('chat', deployment.id, email, otp, getClientIp(request))
       if (verification === 'locked') {
         logger.warn('OTP invalidated after max failed attempts', { chatId: deployment.id })
-        return createCodedErrorResponse('Too many failed attempts. Please request a new code.', 429)
       }
-      if (verification === 'invalid') {
-        return createCodedErrorResponse('Invalid verification code', 400)
+      if (!allowed || verification !== 'valid') {
+        return createCodedErrorResponse(OTP_VERIFICATION_FAILED, 400)
       }
 
       const response = createSuccessResponse({

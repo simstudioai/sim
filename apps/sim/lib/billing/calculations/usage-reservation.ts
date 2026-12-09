@@ -63,7 +63,8 @@ const RESERVE_DUPLICATE = 5
  * The script performs only constant-size scalar work plus sorted-set operations
  * over at most the configured `maxConcurrency` entries. No Lua collection
  * grows with traffic. Base-charge slots have no floor: zero remaining
- * guaranteed-minimum charges is a headroom rejection, while duplicate
+ * guaranteed-minimum charges is a headroom rejection, which
+ * `reserveExecutionSlot` reports as the limit being reached, while duplicate
  * reservation ids remain idempotent.
  */
 const RESERVE_SCRIPT = `
@@ -366,7 +367,7 @@ function localKeyArguments(keys: LocalReservationKeys): string[] {
 }
 
 async function rollbackCreatedReservation(params: {
-  redis: NonNullable<ReturnType<typeof getRedisClient>>
+  redis: ReturnType<typeof getRedisClient>
   keys: LocalReservationKeys
   reservationId: string
   descriptorValue: string
@@ -480,11 +481,6 @@ export async function reserveExecutionSlot(
   }
 
   const redis = getRedisClient()
-  if (!redis) {
-    throw new UsageReservationUnavailableError(
-      'Usage admission is temporarily unavailable. Please retry.'
-    )
-  }
 
   const { billingEntity, plan, member } = params
   const reservationId = requireBoundedIdentifier(
@@ -561,10 +557,16 @@ export async function reserveExecutionSlot(
     return { reserved: false, reason: 'payer_concurrency' }
   }
   if (localResult === RESERVE_PAYER_HEADROOM_FULL) {
-    return { reserved: false, reason: 'payer_headroom' }
+    return {
+      reserved: false,
+      reason: payerBaseChargeSlots === 0 ? 'payer_limit_reached' : 'payer_headroom',
+    }
   }
   if (localResult === RESERVE_MEMBER_HEADROOM_FULL) {
-    return { reserved: false, reason: 'member_headroom' }
+    return {
+      reserved: false,
+      reason: memberBaseChargeSlots === 0 ? 'member_limit_reached' : 'member_headroom',
+    }
   }
   if (localResult !== RESERVE_CREATED && localResult !== RESERVE_DUPLICATE) {
     throw new UsageReservationUnavailableError(
@@ -649,11 +651,6 @@ export async function refreshExecutionSlotExpiry(
   if (!isHosted || !isBillingEnabled) return true
 
   const redis = getRedisClient()
-  if (!redis) {
-    throw new UsageReservationUnavailableError(
-      'Usage admission is temporarily unavailable. Please retry.'
-    )
-  }
 
   const now = Date.now()
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) {
@@ -720,9 +717,6 @@ export async function releaseExecutionSlot(reservationId: string): Promise<void>
   }
 
   const redis = getRedisClient()
-  if (!redis) {
-    return
-  }
 
   try {
     const boundedReservationId = requireBoundedIdentifier(reservationId, 'reservation id')

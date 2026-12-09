@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendBrexArrayParam, appendBrexPagination, toBrexDateTime } from '@/tools/brex/utils'
+import { appendBrexArrayParam, toBrexDateTime } from '@/tools/brex/utils'
 
 describe('toBrexDateTime', () => {
   it('strips a Z suffix by converting to naive UTC', () => {
@@ -27,24 +27,5 @@ describe('appendBrexArrayParam', () => {
     const query = new URLSearchParams()
     appendBrexArrayParam(query, 'status[]', ' APPROVED, SETTLED ,, ')
     expect(query.getAll('status[]')).toEqual(['APPROVED', 'SETTLED'])
-  })
-
-  it('does nothing for an empty value', () => {
-    const query = new URLSearchParams()
-    appendBrexArrayParam(query, 'status[]', undefined)
-    expect(query.toString()).toBe('')
-  })
-})
-
-describe('appendBrexPagination', () => {
-  it('appends cursor and limit only when present', () => {
-    const query = new URLSearchParams()
-    appendBrexPagination(query, { cursor: 'abc', limit: '10' })
-    expect(query.get('cursor')).toBe('abc')
-    expect(query.get('limit')).toBe('10')
-
-    const empty = new URLSearchParams()
-    appendBrexPagination(empty, {})
-    expect(empty.toString()).toBe('')
   })
 })

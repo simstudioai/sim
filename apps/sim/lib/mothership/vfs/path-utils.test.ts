@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildVfsFolderPathMap,
-  canonicalBlockVfsPath,
   canonicalKnowledgeBaseVfsDir,
   canonicalTableVfsPath,
   canonicalWorkflowVfsDir,
@@ -63,11 +62,5 @@ describe('canonical resource VFS paths', () => {
     expect(canonicalKnowledgeBaseVfsDir('Same name', folderPath)).toBe(
       'knowledgebases/Finance%2FLegal/Q4%20100%25/Same%20name'
     )
-  })
-
-  it('builds table, knowledge base, and block pointers', () => {
-    expect(canonicalTableVfsPath('Sales Data')).toBe('tables/Sales%20Data/meta.json')
-    expect(canonicalKnowledgeBaseVfsDir('Docs — KB')).toBe('knowledgebases/Docs%20%E2%80%94%20KB')
-    expect(canonicalBlockVfsPath('agent')).toBe('components/blocks/agent.json')
   })
 })

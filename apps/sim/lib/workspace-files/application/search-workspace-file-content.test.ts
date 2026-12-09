@@ -214,34 +214,4 @@ describe('searchWorkspaceFileContent for Chat', () => {
     expect(found.results[0]).toMatchObject({ fileId: 'refused', lineNumber: 1 })
     expect(found.results[0].text).toMatch(/preview withheld/i)
   })
-
-  it("preserves a person's point-in-time results after matching rows change", async () => {
-    resetDbChainMock()
-    queueTableRows(schemaMock.workspace, [
-      {
-        workspaceId: 'workspace-1',
-        workspaceOrganizationId: null,
-        allowPersonalApiKeys: true,
-        billedAccountUserId: 'user-1',
-      },
-    ])
-    queueTableRows(schemaMock.workspaceFiles, [])
-    queueTableRows(schemaMock.workspaceFileSearchRevision, [])
-    const raw = {
-      results: [hit('refused', 1)],
-      count: 1,
-      truncated: true,
-      complete: true,
-      indexStatus: 'ready',
-      sources: [source('refused')],
-    }
-    mocks.search.mockResolvedValue(raw)
-    const found = await searchWorkspaceFileContent.execute({ principal, input })
-    expect(mocks.search.mock.calls[0]?.[0].maxResults).toBe(input.maxResults)
-    expect(found).toMatchObject({
-      results: raw.results,
-      count: raw.count,
-      truncated: raw.truncated,
-    })
-  })
 })

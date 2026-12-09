@@ -1,4 +1,4 @@
-import { getPostHogAppBaseUrl } from '@/tools/posthog/utils'
+import { getPostHogAppBaseUrl, postHogPathSegment } from '@/tools/posthog/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface PostHogListCohortsParams {
@@ -41,6 +41,7 @@ export const listCohortsTool: ToolConfig<PostHogListCohortsParams, PostHogListCo
   description:
     'List all cohorts in a PostHog project. Returns cohort definitions, filters, and user counts.',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'posthog-errors',
 
   params: {
@@ -87,7 +88,7 @@ export const listCohortsTool: ToolConfig<PostHogListCohortsParams, PostHogListCo
   request: {
     url: (params) => {
       const baseUrl = getPostHogAppBaseUrl(params.region as 'us' | 'eu' | undefined, params.host)
-      let url = `${baseUrl}/api/projects/${params.projectId}/cohorts/`
+      let url = `${baseUrl}/api/projects/${postHogPathSegment(params.projectId, 'projectId')}/cohorts/`
 
       const queryParams = []
       if (params.limit) queryParams.push(`limit=${params.limit}`)

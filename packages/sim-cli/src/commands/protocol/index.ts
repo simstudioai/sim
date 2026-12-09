@@ -14,11 +14,28 @@ import { attachKnowledgeExport } from './knowledge-export'
 import { attachKnowledgeImport } from './knowledge-import'
 import { attachLogsFollow } from './logs-follow'
 import { attachResourceDirectoryCommands } from './resource-directory'
+import {
+  WORKSPACE_SOURCE_LOOP_HELP,
+  workflowSourceLoopHelp,
+  workflowSourceScopeHelp,
+} from './source-loop-help'
+import { primerSurface } from './source-primer'
 import { attachTableImport } from './tables-import'
 import { attachWorkflowRunFollow } from './workflow-run-follow'
 import { attachWorkflowRunGet } from './workflow-run-get'
 import { attachWorkflowRunWait } from './workflow-run-wait'
+import { attachWorkflowSourceApply, attachWorkflowSourceCreate } from './workflow-source-apply'
+import { attachWorkflowSourceCheck } from './workflow-source-check'
+import { attachWorkflowSourceFind } from './workflow-source-find'
+import { attachWorkflowSourceGet } from './workflow-source-get'
+import { attachWorkflowSourceParams } from './workflow-source-params'
+import { attachWorkflowSourceReads } from './workflow-source-reads'
+import { attachWorkflowSourceDiff, attachWorkflowSourceStatus } from './workflow-source-status'
 import { attachWorkspaceOperationWait } from './workspace-operation-wait'
+import { attachWorkspaceSourceApply } from './workspace-source-apply'
+import { attachWorkspaceSourceCheck } from './workspace-source-check'
+import { attachWorkspaceSourceGet } from './workspace-source-get'
+import { attachWorkspaceSourceDiff, attachWorkspaceSourceStatus } from './workspace-source-status'
 
 function group(program: Command, name: string): Command {
   const existing = program.commands.find((command) => command.name() === name)
@@ -74,15 +91,42 @@ export function attachProtocolCommands(program: Command): void {
     folders: 'listWorkflowFolders',
     createFolder: 'createWorkflowFolder',
   })
-  // All three augment commands the generated pass already built — `run` gains
-  // `--follow`, `runs get` gains block names, and `runs` gains `wait` — so they
-  // must attach after it, which is the order `buildProgram` calls them in.
+  // These augment commands the generated pass already built — `run` gains `--follow`, `runs get`
+  // gains block names, `runs` gains `wait`, and `source get`, `resources` and `catalog` gain
+  // `--dir` — so they must attach after it, which is the order `buildProgram` calls them in.
   attachWorkflowRunFollow(workflows)
   const runs = group(workflows, 'runs')
   attachWorkflowRunGet(runs)
   attachWorkflowRunWait(runs)
+  const source = group(workflows, 'source').description(
+    'Read and apply a workflow as TypeScript source'
+  )
+  source.addHelpText('before', () => workflowSourceScopeHelp(primerSurface()))
+  source.addHelpText('after', () => workflowSourceLoopHelp(primerSurface()))
+  attachWorkflowSourceGet(source)
+  attachWorkflowSourceApply(source)
+  attachWorkflowSourceCreate(source)
+  attachWorkflowSourceCheck(source)
+  attachWorkflowSourceStatus(source)
+  attachWorkflowSourceDiff(source)
+  attachWorkflowSourceParams(source)
+  attachWorkflowSourceFind(source)
+  attachWorkflowSourceReads(source)
 
-  attachWorkspaceOperationWait(group(group(program, 'workspaces'), 'operations'))
+  const workspaces = group(program, 'workspaces')
+  attachWorkspaceOperationWait(group(workspaces, 'operations'))
+  const workspaceSource = group(workspaces, 'source').description(
+    'Read and apply a workspace as a code directory'
+  )
+  workspaceSource.addHelpText('after', WORKSPACE_SOURCE_LOOP_HELP)
+  attachWorkspaceSourceGet(workspaceSource)
+  attachWorkspaceSourceApply(workspaceSource)
+  attachWorkspaceSourceCheck(workspaceSource)
+  attachWorkspaceSourceStatus(workspaceSource)
+  attachWorkspaceSourceDiff(workspaceSource)
+  for (const leaf of [...source.commands, ...workspaceSource.commands]) {
+    leaf.option('--json', 'Print machine-readable JSON (same as --output json)')
+  }
 
   attachLogsFollow(group(program, 'logs'))
 

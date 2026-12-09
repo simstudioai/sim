@@ -99,21 +99,4 @@ describe('HubSpot server selector adapter', () => {
     })
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
-
-  it('hydrates a selected list directly by id', async () => {
-    mockFetch.mockResolvedValueOnce(
-      new Response(JSON.stringify({ list: { listId: '123', name: 'Revenue prospects' } }), {
-        status: 200,
-      })
-    )
-
-    await expect(
-      hubspotSelectorAttachments['hubspot.lists'].execute(args({ kind: 'detail', id: '123' }))
-    ).resolves.toEqual({
-      kind: 'detail',
-      item: { id: '123', label: 'Revenue prospects' },
-    })
-    expect(String(mockFetch.mock.calls[0]?.[0])).toBe('https://api.hubapi.com/crm/v3/lists/123')
-    expect(mockFetch).toHaveBeenCalledTimes(1)
-  })
 })

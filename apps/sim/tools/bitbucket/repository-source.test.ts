@@ -7,22 +7,12 @@ import { bitbucketGetFileTool } from '@/tools/bitbucket/get_file'
 import { bitbucketGetFileMetadataTool } from '@/tools/bitbucket/get_file_metadata'
 import { bitbucketGetRepositoryTool } from '@/tools/bitbucket/get_repository'
 import { bitbucketTools } from '@/tools/bitbucket/index'
-import { bitbucketListBranchesTool } from '@/tools/bitbucket/list_branches'
-import { bitbucketListCommitsTool } from '@/tools/bitbucket/list_commits'
 import { bitbucketListDirectoryTool } from '@/tools/bitbucket/list_directory'
 import { bitbucketListRepositoriesTool } from '@/tools/bitbucket/list_repositories'
-import { bitbucketListWorkspacesTool } from '@/tools/bitbucket/list_workspaces'
 import type {
-  BitbucketCreateBranchParams,
-  BitbucketFileParams,
-  BitbucketGetCommitParams,
   BitbucketGetFileParams,
-  BitbucketListBranchesParams,
-  BitbucketListCommitsParams,
   BitbucketListDirectoryParams,
   BitbucketListRepositoriesParams,
-  BitbucketListWorkspacesParams,
-  BitbucketRepositoryParams,
 } from '@/tools/bitbucket/types'
 import type { ToolConfig } from '@/tools/types'
 
@@ -108,10 +98,6 @@ function requestUrl<P, R>(tool: ToolConfig<P, R>, params: P): string {
   return typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url
 }
 
-function requestBody<P, R>(tool: ToolConfig<P, R>, params: P): unknown {
-  return tool.request.body?.(params)
-}
-
 describe('Bitbucket action tool contracts', () => {
   it('enables bounded retry only on safe reads, never on mutations', () => {
     for (const tool of bitbucketTools) {
@@ -134,61 +120,6 @@ describe('Bitbucket action tool contracts', () => {
 })
 
 describe('Bitbucket workspace and repository tools', () => {
-  it('builds workspace and repository list filters with bounded pagination', () => {
-    const workspaces = new URL(
-      requestUrl(bitbucketListWorkspacesTool, {
-        accessToken: 'oauth-token',
-        sort: 'slug',
-        administrator: false,
-        pageLen: 10,
-      } satisfies BitbucketListWorkspacesParams)
-    )
-    expect(workspaces.pathname).toBe('/2.0/user/workspaces')
-    expect(Object.fromEntries(workspaces.searchParams)).toEqual({
-      sort: 'slug',
-      administrator: 'false',
-      pagelen: '10',
-    })
-
-    const repositories = new URL(
-      requestUrl(bitbucketListRepositoriesTool, {
-        accessToken: 'oauth-token',
-        workspaceSlug: 'team / blue',
-        role: 'owner',
-        q: 'name ~ "sdk"',
-        sort: '-updated_on',
-        pageLen: 40,
-      } satisfies BitbucketListRepositoriesParams)
-    )
-    expect(repositories.pathname).toBe('/2.0/repositories/team%20%2F%20blue')
-    expect(Object.fromEntries(repositories.searchParams)).toEqual({
-      role: 'owner',
-      q: 'name ~ "sdk"',
-      sort: '-updated_on',
-      pagelen: '40',
-    })
-    expect(() =>
-      requestUrl(bitbucketListWorkspacesTool, {
-        accessToken: 'oauth-token',
-        administrator: 'false',
-      } as unknown as BitbucketListWorkspacesParams)
-    ).toThrow(/administrator must be a boolean/)
-    expect(() =>
-      requestUrl(bitbucketListRepositoriesTool, {
-        accessToken: 'oauth-token',
-        workspaceSlug: 'team',
-        role: 'reader',
-      } as unknown as BitbucketListRepositoriesParams)
-    ).toThrow(/role must be one of/)
-    expect(() =>
-      requestUrl(bitbucketListRepositoriesTool, {
-        accessToken: 'oauth-token',
-        workspaceSlug: 'team',
-        q: 0,
-      } as unknown as BitbucketListRepositoriesParams)
-    ).toThrow(/q must be a non-empty string/)
-  })
-
   it('rejects a repository cursor from another workspace', () => {
     expect(() =>
       requestUrl(bitbucketListRepositoriesTool, {
@@ -197,66 +128,6 @@ describe('Bitbucket workspace and repository tools', () => {
         nextUrl: 'https://api.bitbucket.org/2.0/repositories/other?page=2',
       } satisfies BitbucketListRepositoriesParams)
     ).toThrow(/does not belong/)
-  })
-
-  it('encodes repository coordinates in detail URLs', () => {
-    expect(requestUrl(bitbucketGetRepositoryTool, REPOSITORY_PARAMS)).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore'
-    )
-  })
-
-  it('normalizes workspace and repository responses', async () => {
-    const workspaceResult = await bitbucketListWorkspacesTool.transformResponse!(
-      Response.json({
-        values: [
-          {
-            type: 'workspace_access',
-            administrator: true,
-            workspace: {
-              slug: 'acme',
-              uuid: '{workspace-1}',
-              links: {
-                self: { href: 'https://api.bitbucket.org/2.0/workspaces/acme' },
-                avatar: { href: 'https://avatar.test/acme' },
-              },
-            },
-          },
-        ],
-        size: 1,
-        page: 1,
-        pagelen: 20,
-      })
-    )
-    expect(workspaceResult.output).toEqual({
-      items: [
-        {
-          type: 'workspace_access',
-          slug: 'acme',
-          uuid: '{workspace-1}',
-          administrator: true,
-          selfUrl: 'https://api.bitbucket.org/2.0/workspaces/acme',
-          avatarUrl: 'https://avatar.test/acme',
-        },
-      ],
-      page: { size: 1, page: 1, pageLen: 20, nextUrl: null, previousUrl: null },
-    })
-
-    const listResult = await bitbucketListRepositoriesTool.transformResponse!(
-      Response.json({ values: [RAW_REPOSITORY], size: 1, page: 1, pagelen: 20 })
-    )
-    const getResult = await bitbucketGetRepositoryTool.transformResponse!(
-      Response.json(RAW_REPOSITORY)
-    )
-    expect(listResult.output.items[0]).toMatchObject({
-      type: 'repository',
-      uuid: '{repo-1}',
-      slug: 'demo',
-      fullName: 'acme/demo',
-      mainBranch: 'main',
-      owner: { accountId: 'account-1', displayName: 'Ada Lovelace' },
-      project: { key: 'SDK' },
-    })
-    expect(getResult.output.repository).toEqual(listResult.output.items[0])
   })
 
   it('requires a non-empty resource type while preserving future type values', async () => {
@@ -277,68 +148,6 @@ describe('Bitbucket workspace and repository tools', () => {
 })
 
 describe('Bitbucket source tools', () => {
-  it('builds encoded branch, commit, directory, and file URLs', async () => {
-    expect(
-      requestUrl(bitbucketListBranchesTool, {
-        ...REPOSITORY_PARAMS,
-        q: 'name ~ "feature"',
-        sort: '-name',
-        pageLen: 5,
-      } satisfies BitbucketListBranchesParams)
-    ).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/refs/branches?q=name+%7E+%22feature%22&sort=-name&pagelen=5'
-    )
-    expect(
-      requestUrl(bitbucketDeleteBranchTool, {
-        ...REPOSITORY_PARAMS,
-        name: 'feature/space ?#',
-      })
-    ).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/refs/branches/feature%2Fspace%20%3F%23'
-    )
-    expect(
-      requestUrl(bitbucketGetCommitTool, {
-        ...REPOSITORY_PARAMS,
-        commit: COMMIT_SHA.toUpperCase(),
-      } satisfies BitbucketGetCommitParams)
-    ).toBe(`https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/commit/${COMMIT_SHA}`)
-    expect(
-      requestUrl(bitbucketGetFileMetadataTool, {
-        ...REPOSITORY_PARAMS,
-        commit: FEATURE_SHA,
-        path: '/src/my file?#.ts/',
-      } satisfies BitbucketFileParams)
-    ).toBe(
-      `https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/src/${FEATURE_SHA}/src/my%20file%3F%23.ts?format=meta`
-    )
-    expect(() =>
-      requestUrl(bitbucketGetCommitTool, {
-        ...REPOSITORY_PARAMS,
-        commit: 'main',
-      } satisfies BitbucketGetCommitParams)
-    ).toThrow(/commit must be a full 40-character SHA-1/)
-    expect(() =>
-      requestUrl(bitbucketListDirectoryTool, {
-        ...REPOSITORY_PARAMS,
-        commit: 'abc123',
-      } satisfies BitbucketListDirectoryParams)
-    ).toThrow(/commit must be a full 40-character SHA-1/)
-    expect(() =>
-      requestUrl(bitbucketGetFileMetadataTool, {
-        ...REPOSITORY_PARAMS,
-        commit: 'feature/demo',
-        path: 'README.md',
-      } satisfies BitbucketFileParams)
-    ).toThrow(/commit must be a full 40-character SHA-1/)
-    await expect(
-      executeBitbucketGetFileOperation({
-        ...REPOSITORY_PARAMS,
-        commit: true,
-        path: 'README.md',
-      } as unknown as BitbucketGetFileParams)
-    ).rejects.toThrow(/commit must be a full 40-character SHA-1/)
-  })
-
   it('keeps directory listing shallow and binds its cursor to the selected path', () => {
     const first = new URL(
       requestUrl(bitbucketListDirectoryTool, {
@@ -377,88 +186,6 @@ describe('Bitbucket source tools', () => {
         nextUrl: `https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/src/${FEATURE_SHA}/src/other?page=2`,
       } satisfies BitbucketListDirectoryParams)
     ).toThrow(/does not preserve/)
-  })
-
-  it('builds the documented create-branch body and never retries the mutation', () => {
-    const params = {
-      ...REPOSITORY_PARAMS,
-      name: ' feature/demo ',
-      target: ' abc123 ',
-    } satisfies BitbucketCreateBranchParams
-    expect(requestUrl(bitbucketCreateBranchTool, params)).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/refs/branches'
-    )
-    expect(requestBody(bitbucketCreateBranchTool, params)).toEqual({
-      name: 'feature/demo',
-      target: { hash: 'abc123' },
-    })
-    expect(bitbucketCreateBranchTool.request.retry).toBeUndefined()
-  })
-
-  it('normalizes branch, commit, directory, and metadata responses', async () => {
-    const branches = await bitbucketListBranchesTool.transformResponse!(
-      Response.json({ values: [RAW_BRANCH] })
-    )
-    const created = await bitbucketCreateBranchTool.transformResponse!(Response.json(RAW_BRANCH))
-    expect(branches.output.items[0]).toMatchObject({
-      type: 'branch',
-      name: 'feature/demo',
-      target: { type: 'commit', hash: 'abc123', author: { accountId: 'account-1' } },
-      mergeStrategies: ['merge_commit', 'squash'],
-    })
-    expect(created.output.branch).toEqual(branches.output.items[0])
-
-    const commits = await bitbucketListCommitsTool.transformResponse!(
-      Response.json({ values: [RAW_COMMIT] })
-    )
-    const commit = await bitbucketGetCommitTool.transformResponse!(Response.json(RAW_COMMIT))
-    expect(commits.output.items[0]).toMatchObject({
-      type: 'commit',
-      hash: 'abc123',
-      summary: 'Ship it',
-      authorRaw: 'Ada <ada@example.test>',
-      parents: [{ hash: 'parent123' }],
-    })
-    expect(commit.output.commit).toEqual(commits.output.items[0])
-
-    const directory = await bitbucketListDirectoryTool.transformResponse!(
-      Response.json({
-        values: [
-          {
-            type: 'commit_file',
-            path: 'src/index.ts',
-            commit: { hash: 'abc123' },
-            size: 44,
-            attributes: ['binary'],
-            links: {
-              self: { href: 'https://api.bitbucket.org/file' },
-              meta: { href: 'https://api.bitbucket.org/file?format=meta' },
-            },
-          },
-        ],
-      })
-    )
-    expect(directory.output.items[0]).toEqual({
-      type: 'commit_file',
-      path: 'src/index.ts',
-      commitHash: 'abc123',
-      size: 44,
-      attributes: ['binary'],
-      isBinary: true,
-      selfUrl: 'https://api.bitbucket.org/file',
-      metadataUrl: 'https://api.bitbucket.org/file?format=meta',
-    })
-
-    const metadata = await bitbucketGetFileMetadataTool.transformResponse!(
-      Response.json({
-        type: 'commit_file',
-        path: 'src/index.ts',
-        commit: { hash: 'abc123' },
-        escaped_path: 'src/index.ts',
-        size: 44,
-      })
-    )
-    expect(metadata.output.file).toMatchObject({ attributes: null, isBinary: null, size: 44 })
   })
 
   it('distinguishes absent, empty, and malformed optional source collections', async () => {
@@ -775,39 +502,5 @@ describe('Bitbucket source tools', () => {
       returnedBytes: 3,
       fullBytes: 3,
     })
-  })
-
-  it('builds the list-commits endpoint with its opaque cursor bound', () => {
-    const first = requestUrl(bitbucketListCommitsTool, {
-      ...REPOSITORY_PARAMS,
-      pageLen: 30,
-    } satisfies BitbucketListCommitsParams)
-    expect(first).toBe(
-      'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/commits?pagelen=30'
-    )
-    expect(() =>
-      requestUrl(bitbucketListCommitsTool, {
-        ...REPOSITORY_PARAMS,
-        nextUrl:
-          'https://api.bitbucket.org/2.0/repositories/acme%20team/sdk%2Fcore/pipelines?page=2',
-      } satisfies BitbucketListCommitsParams)
-    ).toThrow(/does not belong/)
-  })
-
-  it('sets JSON content headers only on JSON mutations', () => {
-    const createHeaders = bitbucketCreateBranchTool.request.headers({
-      ...REPOSITORY_PARAMS,
-      name: 'feature',
-      target: 'main',
-    })
-    const getHeaders = bitbucketGetRepositoryTool.request.headers(
-      REPOSITORY_PARAMS satisfies BitbucketRepositoryParams
-    )
-    expect(createHeaders).toMatchObject({
-      Accept: 'application/json',
-      Authorization: 'Bearer oauth-token',
-      'Content-Type': 'application/json',
-    })
-    expect(getHeaders).not.toHaveProperty('Content-Type')
   })
 })

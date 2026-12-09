@@ -16,6 +16,7 @@ import {
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  credentialGroupEnrollmentLink,
   member,
   organization,
   organizationSearchIntegration,
@@ -79,7 +80,6 @@ import {
 } from '@/lib/mothership/async-runs/repository'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
-import { runStreamLoop } from '@/lib/mothership/request/go/stream'
 import { createEvent } from '@/lib/mothership/request/session/event'
 import { executeToolAndReport } from '@/lib/mothership/request/tools/executor'
 import type {
@@ -88,6 +88,7 @@ import type {
   StreamEvent,
   ToolCallState,
 } from '@/lib/mothership/request/types'
+import { runStreamLoop } from '@/lib/mothership/request/worker/stream'
 import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeTool } from '@/tools'
@@ -265,7 +266,6 @@ beforeAll(async () => {
       credentialGroupId: groupId,
       email: `${userId}@example.test`,
       status: 'completed' as const,
-      invitationTokenHash: id.replaceAll('-', '').repeat(2),
       invitationExpiresAt: new Date(Date.now() + 60_000),
       invitedAt: new Date(),
     }))
@@ -831,16 +831,19 @@ describe('organization Assistant tool permissions', () => {
       input: { ...input, revision: 0, change: { kind: 'group', effect: 'read', policy: 'allow' } },
     })
     const saved = await loadAssistantToolPermissions({ ...input, userId: ownerId })
-    const operation = getToolMetadata('gmail_list_labels_v2')?.assistant
-    if (!operation) throw new Error('Fixture operation is unavailable')
-    expect(resolveAssistantToolPolicy(saved, 'gmail_list_labels_v2', operation)).toBe('allow')
+    const tool = getToolMetadata('gmail_list_labels_v2')
+    if (!tool?.assistant) throw new Error('Fixture operation is unavailable')
     expect(
-      resolveAssistantToolPolicy(saved, 'gmail_list_labels_v2', {
-        ...operation,
-        version: operation.version + 1,
+      resolveAssistantToolPolicy(saved, 'gmail_list_labels_v2', tool.effect, tool.assistant)
+    ).toBe('allow')
+    expect(
+      resolveAssistantToolPolicy(saved, 'gmail_list_labels_v2', tool.effect, {
+        version: tool.assistant.version + 1,
       })
     ).toBe('ask')
-    expect(resolveAssistantToolPolicy(saved, 'future_operation', operation)).toBe('ask')
+    expect(resolveAssistantToolPolicy(saved, 'future_operation', tool.effect, tool.assistant)).toBe(
+      'ask'
+    )
   })
 
   it.each(['ask', 'block'] as const)(
@@ -1057,9 +1060,7 @@ describe('Managed account identity across Assistant approvals', () => {
   const originalRedisUrl = env.REDIS_URL
 
   beforeAll(() => {
-    const redisUrl = readTestRedisUrl()
-    if (!redisUrl) throw new Error('Set TEST_REDIS_URL to a disposable local Redis')
-    Object.assign(env, { REDIS_URL: redisUrl })
+    Object.assign(env, { REDIS_URL: readTestRedisUrl() })
   })
 
   afterAll(async () => {
@@ -1254,10 +1255,13 @@ describe('Managed account identity across Assistant approvals', () => {
           revokedAt: null,
         })
         .where(eq(credential.id, selectedCredentialId))
-      await db
-        .update(credentialGroupEnrollment)
-        .set({ invitationTokenHash: sha256Hex(invitationToken) })
-        .where(eq(credentialGroupEnrollment.id, enrollmentId))
+      await db.insert(credentialGroupEnrollmentLink).values({
+        id: generateId(),
+        enrollmentId,
+        tokenHash: sha256Hex(invitationToken),
+        purpose: 'email',
+        expiresAt: new Date(Date.now() + 60_000),
+      })
       if (scenario.mode === 'new') {
         await db.update(credentialGroup).set({ options }).where(eq(credentialGroup.id, groupId))
       }
@@ -1322,7 +1326,8 @@ describe('Managed account identity across Assistant approvals', () => {
       const state = new URL(authorizationUrl).searchParams.get('state')
       if (!state) throw new Error('Fixture authorization did not return state')
       const attempt = await consumeCredentialGroupOAuthAttempt(state)
-      if (!attempt) throw new Error('Fixture authorization state was unavailable')
+      if (!attempt || 'expired' in attempt)
+        throw new Error('Fixture authorization state was unavailable')
       expect(await consumeCredentialGroupOAuthAttempt(state)).toBeNull()
       const completion = completeCredentialGroupOAuth(context, attempt, 'fixture-code')
 

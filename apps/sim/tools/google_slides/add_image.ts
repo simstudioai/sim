@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { generateRandomString } from '@sim/utils/random'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesAddImageTool')
@@ -36,6 +37,7 @@ export const addImageTool: ToolConfig<AddImageParams, AddImageResponse> = {
   name: 'Add Image to Google Slides',
   description: 'Insert an image into a specific slide in a Google Slides presentation',
   version: '1.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -99,7 +101,7 @@ export const addImageTool: ToolConfig<AddImageParams, AddImageResponse> = {
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

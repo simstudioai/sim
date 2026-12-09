@@ -9,10 +9,9 @@ import { parse as parseFont } from 'opentype.js'
  *
  * One template backs every social card the site generates: light gray field,
  * the "sim" wordmark top-left, a diagonal open arrow top-right, and the title
- * set large at the bottom-left. Library post covers are the build-time
- * rendering of it (`scripts/generate-library-covers.tsx`), docs pages the
- * edge-runtime one (`apps/docs/app/api/og/route.tsx`). This is the Node
- * rendering, for `apps/sim` routes that resolve their title per request.
+ * set large at the bottom-left. Docs pages render it at the edge
+ * (`apps/docs/app/api/og/route.tsx`); this is the Node rendering, for
+ * `apps/sim` routes that resolve their title per request.
  */
 
 const COVER_WIDTH = 1200
@@ -88,9 +87,8 @@ const titleFont = await readFile(
  * (CJK, emoji), which measure and render at the same notdef advance because
  * this is the only font in the `fonts` array.
  *
- * The library cover generator measures the same way and for the same reason
- * (`scripts/generate-library-covers.tsx`); the docs route falls back to an
- * estimate only because the edge runtime has no filesystem.
+ * The docs route falls back to an estimate only because the edge runtime has
+ * no filesystem.
  */
 const titleFontMetrics = parseFont(
   titleFont.buffer.slice(

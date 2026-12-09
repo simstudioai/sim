@@ -4,10 +4,11 @@ import {
   type GoogleCalendarUnshareCalendarResponse,
 } from '@/tools/google_calendar/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const buildUnshareUrl = (params: GoogleCalendarUnshareCalendarParams) => {
   const calendarId = params.calendarId?.trim() || 'primary'
-  return `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/acl/${encodeURIComponent(params.ruleId.trim())}`
+  return `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/acl/${safeUrlPathSegment(params.ruleId, 'ruleId')}`
 }
 
 export const unshareCalendarTool: ToolConfig<
@@ -18,6 +19,7 @@ export const unshareCalendarTool: ToolConfig<
   name: 'Google Calendar Remove Sharing',
   description: 'Revoke an access control rule (sharing) from a calendar',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -97,6 +99,7 @@ export const unshareCalendarV2Tool: ToolConfig<
   name: 'Google Calendar Remove Sharing',
   description: 'Revoke an access control rule (sharing) from a calendar.',
   version: '2.0.0',
+  effect: 'write',
   oauth: unshareCalendarTool.oauth,
   params: unshareCalendarTool.params,
   request: unshareCalendarTool.request,

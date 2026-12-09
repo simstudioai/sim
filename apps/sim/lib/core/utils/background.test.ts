@@ -1,26 +1,7 @@
 import { flushMacrotask } from '@sim/testing/helpers/async'
 import { sleep } from '@sim/utils/helpers'
 import { describe, expect, it, vi } from 'vitest'
-import { createDetachedTouch, runDetached } from '@/lib/core/utils/background'
-
-describe('runDetached', () => {
-  it('swallows rejections so they do not surface as unhandled', async () => {
-    const work = vi.fn().mockRejectedValue(new Error('boom'))
-
-    expect(() => runDetached('test', work)).not.toThrow()
-    await flushMacrotask()
-    expect(work).toHaveBeenCalledTimes(1)
-  })
-
-  it('swallows synchronous throws from work', async () => {
-    const work = vi.fn(() => {
-      throw new Error('sync boom')
-    })
-
-    expect(() => runDetached('test', work)).not.toThrow()
-    await flushMacrotask()
-  })
-})
+import { createDetachedTouch } from '@/lib/core/utils/background'
 
 describe('createDetachedTouch', () => {
   const pendingWrite = () => {

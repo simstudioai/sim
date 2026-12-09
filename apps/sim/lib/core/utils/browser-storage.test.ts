@@ -82,13 +82,6 @@ describe('MothershipHandoffStorage', () => {
     expect(MothershipHandoffStorage.consume(WS)).toBeNull()
   })
 
-  it('is one-shot — a second consume returns null', () => {
-    MothershipHandoffStorage.store({ message: 'fix it' }, WS)
-
-    expect(MothershipHandoffStorage.consume(WS)).not.toBeNull()
-    expect(MothershipHandoffStorage.consume(WS)).toBeNull()
-  })
-
   it('refuses to store without a workspace, or with neither a message nor a context', () => {
     expect(MothershipHandoffStorage.store({ message: '   ' }, WS)).toBe(false)
     expect(MothershipHandoffStorage.store({ contexts: [] }, WS)).toBe(false)

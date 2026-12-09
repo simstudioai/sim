@@ -1,6 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { MAX_MEDIA_BYTES } from '@/lib/media/falai'
+import {
+  HostedKeyRequiresPaidPlanError,
+  mayUseHostedKey,
+} from '@/lib/billing/core/hosted-key-access'
+import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { generateFalVideo } from '@/lib/media/falai-video'
 import {
   executeCopilotFileUseCase,
@@ -45,11 +49,12 @@ interface GenerateVideoArgs {
 interface GenerateVideoResult {
   success: boolean
   message: string
+  /** False when the failure is on the provider account's side, so the same call cannot succeed. */
+  retryable?: boolean
   fileId?: string
   fileName?: string
   vfsPath?: string
   downloadUrl?: string
-  _serviceCost?: { service: string; cost: number }
 }
 
 export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, GenerateVideoResult> = {
@@ -68,6 +73,13 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
     }
     if (!params.prompt) {
       return { success: false, message: 'prompt is required' }
+    }
+    // Generation always draws Sim's own fal key, so only a paid payer may run it.
+    if (!(await mayUseHostedKey(workspaceId, context.billingAttribution))) {
+      return {
+        success: false,
+        message: new HostedKeyRequiresPaidPlanError('Video generation', { byok: false }).message,
+      }
     }
 
     try {
@@ -167,9 +179,11 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
         fileName: written.name,
         vfsPath: written.vfsPath,
         downloadUrl: written.downloadUrl,
-        _serviceCost: { service: 'falai_video', cost: result.cost.costDollars },
       }
     } catch (error) {
+      if (error instanceof FalAccountRefusedError) {
+        return { success: false, retryable: false, message: error.message }
+      }
       const msg = getErrorMessage(error, 'Unknown error')
       logger.error('Video generation failed', { error: msg })
       return { success: false, message: `Failed to generate video: ${msg}` }

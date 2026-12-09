@@ -309,6 +309,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
       contextId: CONTEXT_ID,
       resumeInput: { approved: true },
       userId: WORKSPACE_BILLING_OWNER_ID,
+      resumedBy: { subjectUserId: null },
       allowedPauseKinds: ['human'],
     })
   })
@@ -460,6 +461,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
         contextId: CONTEXT_ID,
         workspaceId: WORKSPACE_ID,
         userId: 'current-api-key-user',
+        resumedBy: { subjectUserId: 'current-api-key-user' },
         resumeInput: { approved: true },
         isApiCaller: true,
         pollingSurface: 'v2',
@@ -480,6 +482,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
         success: false,
         status: 'failed',
         output: { partial: true },
+        paused: null,
         error: 'Route: Condition evaluation failed',
         structuredError: {
           message: 'Condition evaluation failed',

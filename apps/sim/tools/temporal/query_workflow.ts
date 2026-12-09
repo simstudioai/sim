@@ -13,6 +13,7 @@ import {
   workflowExecutionRef,
 } from '@/tools/temporal/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const queryWorkflowTool: ToolConfig<
   TemporalQueryWorkflowParams,
@@ -23,6 +24,7 @@ export const queryWorkflowTool: ToolConfig<
   description:
     'Run a synchronous query against the state of a Temporal workflow execution and return the result.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     serverUrl: {
@@ -72,7 +74,7 @@ export const queryWorkflowTool: ToolConfig<
 
   request: {
     url: (params) =>
-      `${temporalWorkflowUrl(params.serverUrl, params.namespace, params.workflowId)}/query/${encodeURIComponent(params.queryType.trim())}`,
+      `${temporalWorkflowUrl(params.serverUrl, params.namespace, params.workflowId)}/query/${safeUrlPathSegment(params.queryType, 'queryType', { allowSeparators: true })}`,
     method: 'POST',
     headers: (params) => temporalRequestHeaders(params),
     body: (params) => {

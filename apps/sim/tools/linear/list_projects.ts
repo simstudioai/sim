@@ -1,6 +1,12 @@
 import type { LinearListProjectsParams, LinearListProjectsResponse } from '@/tools/linear/types'
-import { PAGE_INFO_OUTPUT, PROJECT_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { PAGE_INFO_OUTPUT, PROJECT_DETAIL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearNestedPageSize,
+  linearPage,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListProjectsTool: ToolConfig<
@@ -11,6 +17,7 @@ export const linearListProjectsTool: ToolConfig<
   name: 'Linear List Projects',
   description: 'List projects in Linear with optional filtering',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -34,13 +41,20 @@ export const linearListProjectsTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of projects to return (default: 50)',
+      description:
+        'Number of projects to return (default: 50, max: 250). Above 120, each project lists fewer than 50 teams (18 at 250)',
     },
     after: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description: 'Cursor for pagination',
+    },
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only projects whose name contains this text (case-insensitive)',
     },
   },
 
@@ -57,18 +71,36 @@ export const linearListProjectsTool: ToolConfig<
       }
     },
     body: (params) => {
-      // Note: ProjectFilter does not support filtering by team directly
-      // We need to filter projects client-side by team if teamId is provided
+      const teamId = typeof params.teamId === 'string' ? params.teamId.trim() : ''
+      const { first } = linearPage(params)
       return {
         query: `
-          query ListProjects($first: Int, $after: String, $includeArchived: Boolean) {
-            projects(first: $first, after: $after, includeArchived: $includeArchived) {
+          query ListProjects(
+            $first: Int
+            $after: String
+            $includeArchived: Boolean
+            $filter: ProjectFilter
+            $teamsFirst: Int
+          ) {
+            projects(
+              first: $first
+              after: $after
+              includeArchived: $includeArchived
+              filter: $filter
+            ) {
               nodes {
                 id
                 name
                 description
                 state
+                status {
+                  id
+                  name
+                  type
+                }
                 priority
+                health
+                progress
                 startDate
                 targetDate
                 completedAt
@@ -78,8 +110,9 @@ export const linearListProjectsTool: ToolConfig<
                 lead {
                   id
                   name
+                  email
                 }
-                teams {
+                teams(first: $teamsFirst) {
                   nodes {
                     id
                     name
@@ -94,15 +127,20 @@ export const linearListProjectsTool: ToolConfig<
           }
         `,
         variables: {
-          first: params.first ? Number(params.first) : 50,
+          first,
+          teamsFirst: linearNestedPageSize(first),
           after: params.after?.trim() || undefined,
           includeArchived: params.includeArchived || false,
+          filter: linearFilter({
+            accessibleTeams: teamId ? { some: { id: { eq: teamId } } } : undefined,
+            name: containsText(params.nameFilter),
+          }),
         },
       }
     },
   },
 
-  transformResponse: async (response, params) => {
+  transformResponse: async (response) => {
     const data = await response.json()
 
     if (data.errors) {
@@ -114,12 +152,15 @@ export const linearListProjectsTool: ToolConfig<
     }
 
     const result = data.data.projects
-    let projects = result.nodes.map((project: any) => ({
+    const projects = result.nodes.map((project: any) => ({
       id: project.id,
       name: project.name,
       description: project.description,
       state: project.state,
+      status: project.status,
       priority: project.priority,
+      health: project.health,
+      progress: project.progress,
       startDate: project.startDate,
       targetDate: project.targetDate,
       completedAt: project.completedAt,
@@ -129,13 +170,6 @@ export const linearListProjectsTool: ToolConfig<
       lead: project.lead,
       teams: project.teams?.nodes || [],
     }))
-
-    // Filter by teamId client-side if provided
-    if (params?.teamId) {
-      projects = projects.filter((project: any) =>
-        project.teams.some((team: any) => team.id === params.teamId)
-      )
-    }
 
     return {
       success: true,
@@ -155,7 +189,7 @@ export const linearListProjectsTool: ToolConfig<
       description: 'Array of projects',
       items: {
         type: 'object',
-        properties: PROJECT_FULL_OUTPUT_PROPERTIES,
+        properties: PROJECT_DETAIL_OUTPUT_PROPERTIES,
       },
     },
     pageInfo: PAGE_INFO_OUTPUT,

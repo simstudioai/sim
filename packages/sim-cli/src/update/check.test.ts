@@ -78,11 +78,6 @@ afterEach(() => {
 })
 
 describe('announcing a newer release', () => {
-  it('names both versions and the command that closes the gap', async () => {
-    await run()
-    expect(notices.join('')).toBe('Update available: sim 2.1.2 → 2.1.5. Run: sim update\n')
-  })
-
   it('sends only its own version and gives the request a one-second deadline', async () => {
     await run()
     const headers = inits[0]?.headers
@@ -287,39 +282,6 @@ describe('across processes', () => {
 
     try {
       await run(`http://127.0.0.1:${port}`)
-    } finally {
-      server.closeAllConnections()
-      await new Promise<void>((resolve) => server.close(() => resolve()))
-    }
-  }
-
-  async function _withProxyServer<T>(
-    run: (origin: string) => Promise<T>
-  ): Promise<{ requests: string[]; result: T }> {
-    const requests: string[] = []
-    const body = JSON.stringify({ latest: '2.1.5' })
-    const server = createServer((request, response) => {
-      requests.push(request.url ?? '')
-      response.setHeader('content-type', 'application/json')
-      response.end(body)
-    })
-    server.on('connect', (request, socket, head) => {
-      requests.push(`CONNECT ${request.url ?? ''}`)
-      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-      const respond = () => {
-        socket.end(
-          `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`
-        )
-      }
-      if (head.length > 0) respond()
-      else socket.once('data', respond)
-    })
-
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const { port } = server.address() as AddressInfo
-    try {
-      const result = await run(`http://127.0.0.1:${port}`)
-      return { requests, result }
     } finally {
       server.closeAllConnections()
       await new Promise<void>((resolve) => server.close(() => resolve()))

@@ -1,6 +1,7 @@
 import { db, jobExecutionLogs, workflowSchedule } from '@sim/db'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import type { ScheduleDisableReason } from '@/lib/workflows/schedules/disable-reasons'
 
 /** What a job run record says about how its occurrence ended. */
 export type JobRunOutcome =
@@ -127,11 +128,14 @@ export async function countJobDispatchFailure(executionId: string): Promise<numb
   return row?.failures ?? 0
 }
 
-/** Turns a job off; the caller tells its people why. */
-export async function disableJob(scheduleId: string): Promise<boolean> {
+/** Turns a job off and records why; the caller tells its people. */
+export async function disableJob(
+  scheduleId: string,
+  reason: ScheduleDisableReason
+): Promise<boolean> {
   const rows = await db
     .update(workflowSchedule)
-    .set({ status: 'disabled', nextRunAt: null, updatedAt: new Date() })
+    .set({ status: 'disabled', disabledReason: reason, nextRunAt: null, updatedAt: new Date() })
     .where(
       and(
         eq(workflowSchedule.id, scheduleId),

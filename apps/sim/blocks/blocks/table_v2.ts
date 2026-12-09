@@ -11,11 +11,17 @@ import type {
   TablePredicate,
   TablePredicateInput,
 } from '@/lib/table/types'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
 import {
+  failToolCallOnError,
+  mapperOperation,
   resolveTableColumnSelection,
+  TABLE_IGNORED_COLUMNS_OUTPUT,
   TABLE_OUTPUT_COLUMNS_INPUT,
   TABLE_OUTPUT_COLUMNS_SUBBLOCK,
+  TABLE_ROW_OUTPUT,
+  TABLE_ROWS_OUTPUT,
+  toolCallArg,
 } from '@/blocks/utils'
 import { TABLE_ID_PARAM } from '@/tools/table/params'
 import { getTrigger } from '@/triggers'
@@ -62,9 +68,12 @@ interface TableBlockParams {
   columns?: unknown
   filterInput?: unknown
   sortInput?: unknown
-  limit?: string
+  /** A string on the canvas; a number when a model supplies it on a tool call. */
+  limit?: string | number
   cursor?: string
   conflictColumn?: string
+  /** The tool's own `conflictTarget` param, set in an Agent tool row. */
+  conflictTarget?: string
 }
 
 /**
@@ -86,9 +95,24 @@ function resolveFilter(params: TableBlockParams): TablePredicate | undefined {
   return normalizeTablePredicate(predicate)
 }
 
+/**
+ * A sort-spec array (`[{field, direction}]`), as a model passes the tool's `order` arg, rather
+ * than the visual builder's rules, which always carry `column`.
+ */
+function isSortSpec(raw: unknown[]): raw is SortSpec {
+  return (
+    raw.length > 0 &&
+    raw.every(
+      (entry) =>
+        typeof entry === 'object' && entry !== null && 'field' in entry && !('column' in entry)
+    )
+  )
+}
+
 function resolveOrder(params: TableBlockParams): SortSpec | undefined {
   const raw = params.sortInput
   if (Array.isArray(raw)) {
+    if (isSortSpec(raw)) return raw
     return raw.length > 0 ? (sortRulesToSortSpec(raw as SortRule[]) ?? undefined) : undefined
   }
   const parsed = parseJSON(raw, 'Sort')
@@ -112,11 +136,11 @@ interface ParsedParams {
  * Fail-fast limit parsing for bulk ops: an unparseable limit must never
  * silently widen the operation to every matching row.
  */
-function parseOptionalLimit(raw: string | undefined): number | undefined {
-  if (!raw) return undefined
-  const value = Number.parseInt(raw, 10)
+function parseOptionalLimit(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined
+  const value = typeof raw === 'number' ? Math.trunc(raw) : Number.parseInt(String(raw), 10)
   if (Number.isNaN(value)) {
-    throw new Error(`Invalid Limit "${raw}" — expected a number.`)
+    throw new Error(`Invalid Limit "${String(raw)}" — expected a number.`)
   }
   return value
 }
@@ -130,16 +154,20 @@ function resolveCursor(raw: string | undefined): string | undefined {
   return raw
 }
 
-const paramTransformers: Record<string, (params: TableBlockParams) => ParsedParams> = {
+const paramTransformers: Record<
+  string,
+  (params: TableBlockParams, context: BlockToolParamsContext | undefined) => ParsedParams
+> = {
   insert_row: (params) => ({
     tableId: params.tableId,
     data: parseJSON(params.data, 'Row Data'),
   }),
 
-  upsert_row: (params) => ({
+  upsert_row: (params, context) => ({
     tableId: params.tableId,
     data: parseJSON(params.data, 'Row Data'),
-    conflictTarget: params.conflictColumn || undefined,
+    conflictTarget:
+      params.conflictColumn || toolCallArg(context, params.conflictTarget) || undefined,
   }),
 
   batch_insert_rows: (params) => ({
@@ -387,7 +415,7 @@ Return ONLY the data JSON:`,
       type: 'short-input',
       canonicalParamId: 'conflictColumn',
       mode: 'advanced',
-      placeholder: 'Enter the column id',
+      placeholder: 'Enter the column name',
       dependsOn: ['tableId'],
       condition: { field: 'operation', value: 'upsert_row' },
     },
@@ -542,11 +570,11 @@ Return ONLY the JSON object:`,
         }
         return toolMap[params.operation] || 'table_query_rows_v2'
       },
-      params: (params) => {
+      params: (params, context) => {
         const { operation, ...rest } = params
-        const transformer = paramTransformers[operation]
+        const transformer = paramTransformers[mapperOperation(params, context)]
         if (transformer) {
-          return transformer(rest as TableBlockParams)
+          return failToolCallOnError(context, () => transformer(rest as TableBlockParams, context))
         }
         return rest
       },
@@ -579,30 +607,19 @@ Return ONLY the JSON object:`,
     conflictColumn: {
       type: 'string',
       description:
-        'Unique column to match on for upsert (required if the table has multiple unique columns)',
+        'Unique column (name or id) to match on for upsert (required if the table has multiple unique columns)',
     },
   },
 
   outputs: {
     success: { type: 'boolean', description: 'Operation success status' },
-    row: {
-      type: 'json',
-      description: 'Single row data',
-      condition: {
-        field: 'operation',
-        value: ['get_row', 'insert_row', 'upsert_row', 'update_row'],
-      },
-    },
+    row: TABLE_ROW_OUTPUT,
     operation: {
       type: 'string',
       description: 'Operation performed (insert or update)',
       condition: { field: 'operation', value: 'upsert_row' },
     },
-    rows: {
-      type: 'array',
-      description: 'Array of rows',
-      condition: { field: 'operation', value: ['query_rows', 'batch_insert_rows'] },
-    },
+    rows: TABLE_ROWS_OUTPUT,
     rowCount: {
       type: 'number',
       description: 'Rows returned (query) or total rows in the table (get schema)',
@@ -663,6 +680,7 @@ Return ONLY the JSON object:`,
       description: "Max rows per table for the workspace's plan",
       condition: { field: 'operation', value: 'get_schema' },
     },
+    ignoredColumns: TABLE_IGNORED_COLUMNS_OUTPUT,
     message: { type: 'string', description: 'Operation status message' },
   },
   triggers: {

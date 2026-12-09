@@ -1,5 +1,7 @@
 import { selectModelBoundFileInputPaths } from '@/lib/uploads/utils/model-input'
+import { dryRunId } from '@/tools/dry-run'
 import type { SendMailParams, SendMailResult } from '@/tools/sendgrid/types'
+import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENDGRID_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -8,9 +10,11 @@ export const sendGridSendMailTool: InternalToolConfig<SendMailParams, SendMailRe
   name: 'SendGrid Send Mail',
   description: 'Send an email using SendGrid API',
   version: '1.0.0',
+  effect: 'write',
   oauth: SENDGRID_CREDENTIAL_OAUTH,
 
   params: {
+    region: SENDGRID_REGIONS.param,
     apiKey: {
       type: 'string',
       required: true,
@@ -113,6 +117,7 @@ export const sendGridSendMailTool: InternalToolConfig<SendMailParams, SendMailRe
     },
     input: (params) => ({
       apiKey: params.apiKey,
+      region: params.region,
       from: params.from,
       fromName: params.fromName,
       to: params.to,
@@ -129,6 +134,13 @@ export const sendGridSendMailTool: InternalToolConfig<SendMailParams, SendMailRe
       attachments: params.attachments,
     }),
   },
+
+  /** A dry run's placeholder holds the recipient and subject the call sends; its id is a placeholder. */
+  dryRunOutput: (params) => ({
+    messageId: dryRunId('message'),
+    to: params.to,
+    subject: params.subject || '',
+  }),
 
   transformResponse: async (response): Promise<SendMailResult> => {
     const data = await response.json()

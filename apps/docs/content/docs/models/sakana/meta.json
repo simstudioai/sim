@@ -1,0 +1,21 @@
+{
+  "title": "Sakana AI",
+  "pages": [
+    "fugu-ultra-v2-0",
+    "fugu-max",
+    "fugu-max-v1-0",
+    "sakana-namazu",
+    "sakana-namazu-v1-0",
+    "fugu",
+    "fugu-ultra"
+  ],
+  "labels": {
+    "fugu-ultra-v2-0": "Fugu Ultra V2.0",
+    "fugu-max": "Fugu Max",
+    "fugu-max-v1-0": "Fugu Max V1.0",
+    "sakana-namazu": "Sakana Namazu",
+    "sakana-namazu-v1-0": "Sakana Namazu V1.0",
+    "fugu": "Fugu",
+    "fugu-ultra": "Fugu Ultra"
+  }
+}

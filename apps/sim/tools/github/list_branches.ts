@@ -1,3 +1,4 @@
+import { githubRepoPath } from '@/tools/github/request-path'
 import type { BranchListResponse, ListBranchesParams } from '@/tools/github/types'
 import { BRANCH_OUTPUT_PROPERTIES } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -9,6 +10,7 @@ export const listBranchesTool: ToolConfig<ListBranchesParams, BranchListResponse
   description:
     'List all branches in a GitHub repository. Optionally filter by protected status and control pagination.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -52,7 +54,7 @@ export const listBranchesTool: ToolConfig<ListBranchesParams, BranchListResponse
 
   request: {
     url: (params) => {
-      const baseUrl = `https://api.github.com/repos/${params.owner}/${params.repo}/branches`
+      const baseUrl = `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/branches`
       const queryParams = new URLSearchParams()
 
       if (params.protected !== undefined) {
@@ -144,6 +146,7 @@ export const listBranchesV2Tool: ToolConfig<ListBranchesParams, any> = {
   name: listBranchesTool.name,
   description: listBranchesTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: listBranchesTool.params,
   request: listBranchesTool.request,

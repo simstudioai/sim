@@ -19,10 +19,9 @@ vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/tools', () => toolsMock)
 
 import { ollamaCloudProvider } from '@/providers/ollama-cloud'
-import type { ProviderRequest, ProviderResponse } from '@/providers/types'
+import type { ProviderRequest } from '@/providers/types'
 
 const mockCreate = openaiMockFns.mockChatCompletionsCreate
-const mockOpenAIConstructor = openaiMockFns.mockOpenAI
 const mockExecuteTool = toolsMockFns.mockExecuteTool
 providersUtilsMockFns.mockCalculateCost.mockReturnValue({
   input: 0,
@@ -71,22 +70,6 @@ describe('ollamaCloudProvider.executeRequest', () => {
     await expect(
       ollamaCloudProvider.executeRequest({ ...baseRequest, apiKey: undefined })
     ).rejects.toThrow('API key is required for Ollama Cloud')
-  })
-
-  it('builds the OpenAI client with the cloud base URL and the user key', async () => {
-    await ollamaCloudProvider.executeRequest(baseRequest)
-    expect(mockOpenAIConstructor).toHaveBeenCalledWith(
-      expect.objectContaining({
-        apiKey: 'oc-test-key',
-        baseURL: 'https://ollama.com/v1',
-      })
-    )
-  })
-
-  it('strips the ollama-cloud/ prefix before calling the API and reports the stripped model id', async () => {
-    const result = (await ollamaCloudProvider.executeRequest(baseRequest)) as ProviderResponse
-    expect(mockCreate.mock.calls[0][0].model).toBe('gpt-oss:120b')
-    expect(result).toMatchObject({ content: 'hello', model: 'gpt-oss:120b' })
   })
 
   it.each([

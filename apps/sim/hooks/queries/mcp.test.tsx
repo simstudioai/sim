@@ -16,11 +16,10 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import {
   discoverMcpToolsContract,
-  listManagedMcpCatalogContract,
   listMcpServersContract,
   type McpServer,
 } from '@/lib/api/contracts/mcp'
-import { useMcpToolServers, useMcpToolsQuery } from '@/hooks/queries/mcp'
+import { useMcpToolsQuery } from '@/hooks/queries/mcp'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
@@ -89,19 +88,6 @@ async function flush() {
   })
 }
 
-function mockServers(servers: McpServer[]) {
-  mockRequestJson.mockImplementation(async (contract) => {
-    if (contract === listMcpServersContract) {
-      return { success: true, data: { servers } }
-    }
-    if (contract === discoverMcpToolsContract) {
-      return { success: true, data: { tools: [], totalCount: 0, byServer: {} } }
-    }
-    if (contract === listManagedMcpCatalogContract) return { servers: [], tools: [] }
-    throw new Error('Unexpected MCP request')
-  })
-}
-
 // jsdom has no EventSource; useMcpToolsQuery mounts the shared SSE subscription.
 class FakeEventSource {
   onopen: (() => void) | null = null
@@ -110,35 +96,6 @@ class FakeEventSource {
   addEventListener(): void {}
   close(): void {}
 }
-
-describe('useMcpToolServers', () => {
-  it('includes allowed managed connections alongside ordinary servers', async () => {
-    const sharedServer = server('shared-server')
-    const managedServer = server('mcp-cg-123456789012345678901', {
-      name: 'Fireflies — person@example.com',
-      managedConnectorId: 'fireflies',
-      authType: 'oauth',
-      url: undefined,
-    })
-    mockRequestJson.mockImplementation(async (contract) => {
-      if (contract === listMcpServersContract) {
-        return { success: true, data: { servers: [sharedServer] } }
-      }
-      if (contract === listManagedMcpCatalogContract) return { servers: [managedServer], tools: [] }
-      throw new Error('Unexpected MCP request')
-    })
-
-    const hook = renderHookWithClient(() => useMcpToolServers(WORKSPACE_ID))
-    await flush()
-
-    expect(hook.getResult()).toEqual({
-      data: [sharedServer, managedServer],
-      isLoading: false,
-      error: null,
-    })
-    hook.unmount()
-  })
-})
 
 describe('useMcpToolsQuery', () => {
   beforeEach(() => {
@@ -152,24 +109,6 @@ describe('useMcpToolsQuery', () => {
       globalThis as unknown as { __mcp_sse_connections?: Map<string, unknown> }
     ).__mcp_sse_connections?.clear()
     ;(globalThis as unknown as { __mcp_sse_subscribed?: Set<string> }).__mcp_sse_subscribed?.clear()
-  })
-
-  it('does not auto-discover disconnected or errored OAuth servers', async () => {
-    mockServers([
-      server('oauth-disconnected', { authType: 'oauth', connectionStatus: 'disconnected' }),
-      server('oauth-error', { authType: 'oauth', connectionStatus: 'error' }),
-    ])
-
-    const { unmount } = renderHookWithClient(() => useMcpToolsQuery(WORKSPACE_ID))
-    await flush()
-
-    expect(mockRequestJson).toHaveBeenCalledTimes(2)
-    expect(mockRequestJson).toHaveBeenCalledWith(
-      listMcpServersContract,
-      expect.objectContaining({ query: { workspaceId: WORKSPACE_ID } })
-    )
-
-    unmount()
   })
 
   it('keeps last-known-good tools when a later discovery refetch fails', async () => {

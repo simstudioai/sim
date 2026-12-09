@@ -51,6 +51,7 @@ export const confluenceListPagesInSpaceTool: InternalToolConfig<
   description:
     'List all pages within a specific Confluence space. Supports pagination and filtering by status.',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -93,7 +94,7 @@ export const confluenceListPagesInSpaceTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Format for page body content: storage, atlas_doc_format, or view. If not specified, body is not included.',
+        'Format for page body content: storage or atlas_doc_format. If not specified, body is not included.',
     },
     cursor: {
       type: 'string',

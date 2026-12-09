@@ -92,7 +92,7 @@ export const quickBooksDownloadDocumentBodySchema = z.discriminatedUnion('docume
 
 export type QuickBooksDownloadDocumentBody = z.output<typeof quickBooksDownloadDocumentBodySchema>
 
-export const quickBooksAddAttachmentBodySchema = quickBooksAuthSchema
+const quickBooksAddAttachmentBodySchema = quickBooksAuthSchema
   .extend({
     attachmentKind: z.enum(['file', 'note']),
     targetType: attachmentTargetTypeSchema,

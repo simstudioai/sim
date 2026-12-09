@@ -1,5 +1,6 @@
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { mintCrowdStrikeServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/crowdstrike'
 
 const FIELDS = {
@@ -84,6 +85,39 @@ describe('CrowdStrike API client token exchange', () => {
     await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({ code })
   })
 
+  it("carries the token endpoint's Retry-After on a throttled answer", async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(
+        { errors: [{ code: 429, message: 'rate limited' }] },
+        { status: 429, headers: { 'Retry-After': '7' } }
+      )
+    )
+
+    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
+      code: 'provider_unavailable',
+      retryAfterMs: 7_000,
+    })
+  })
+
+  it("keeps a throttled answer's status and Retry-After when its error body cannot be read", async () => {
+    mockFetch.mockResolvedValue(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError('terminated'))
+          },
+        }),
+        { status: 429, headers: { 'Retry-After': '7' } }
+      )
+    )
+
+    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
+      code: 'provider_unavailable',
+      status: 429,
+      retryAfterMs: 7_000,
+    })
+  })
+
   it("reports a redirect to the API client's own cloud as a wrong cloud and never follows it", async () => {
     mockFetch.mockResolvedValue(
       new Response(null, {
@@ -121,20 +155,12 @@ describe('CrowdStrike API client token exchange', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('treats a network failure reaching the token endpoint as a provider failure', async () => {
-    mockFetch.mockRejectedValue(new TypeError('fetch failed'))
+  it('surfaces an unavailable egress route instead of a provider failure', async () => {
+    mockFetch.mockRejectedValue(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
 
-    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
-  })
-
-  it('refuses a token response without an access token', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ expires_in: 1799 }))
-
-    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toMatchObject({
-      code: 'provider_unavailable',
-    })
+    await expect(mintCrowdStrikeServiceAccountToken(FIELDS)).rejects.toBeInstanceOf(
+      OutboundRoutingError
+    )
   })
 
   it('falls back to the documented 30-minute lifetime when expires_in is unusable', async () => {

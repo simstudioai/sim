@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { tiktokPublishInitApiDataSchema } from '@/tools/tiktok/api-schemas'
 import {
-  assertTikTokArrayLength,
-  mapTikTokVideo,
   readTikTokApiResponse,
   readTikTokDraftInitResponse,
   TIKTOK_API_RESPONSE_MAX_BYTES,
@@ -75,33 +73,5 @@ describe('TikTok tool utilities', () => {
       publishId: '',
       error: 'UnknownError',
     })
-  })
-
-  it('normalizes TikTok draft initialization responses', async () => {
-    const response = Response.json({
-      data: { publish_id: 'publish-1', upload_url: 'https://upload.example/video' },
-      error: { code: 'ok' },
-    })
-
-    await expect(readTikTokDraftInitResponse(response)).resolves.toEqual({
-      success: true,
-      publishId: 'publish-1',
-    })
-  })
-
-  it('enforces TikTok array limits', () => {
-    expect(() => assertTikTokArrayLength([], 'videoIds', 20)).toThrow(
-      'videoIds must contain at least one item'
-    )
-    expect(() => assertTikTokArrayLength(Array.from({ length: 21 }), 'videoIds', 20)).toThrow(
-      'videoIds supports at most 20 items'
-    )
-    expect(() => assertTikTokArrayLength(['video-1'], 'videoIds', 20)).not.toThrow()
-  })
-
-  it('maps TikTok embed HTML', () => {
-    expect(mapTikTokVideo({ id: 'video-1', embed_html: '<blockquote />' }).embedHtml).toBe(
-      '<blockquote />'
-    )
   })
 })

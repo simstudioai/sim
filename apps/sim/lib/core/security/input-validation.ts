@@ -942,7 +942,8 @@ export function validateCallbackUrl(url: string): boolean {
   }
 }
 
-const OKTA_DOMAIN_PATTERN =
+/** Hosts Okta serves organizations from; each also serves its admin console at `<org>-admin`. */
+export const OKTA_DOMAIN_PATTERN =
   /^[a-zA-Z0-9][a-zA-Z0-9-]*\.(okta|okta-gov|okta-emea|oktapreview|trexcloud)\.com$/
 
 /**

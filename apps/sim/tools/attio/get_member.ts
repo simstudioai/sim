@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import type { AttioGetMemberParams, AttioGetMemberResponse } from './types'
 import { MEMBER_OUTPUT_PROPERTIES } from './types'
 
@@ -10,6 +11,7 @@ export const attioGetMemberTool: ToolConfig<AttioGetMemberParams, AttioGetMember
   name: 'Attio Get Member',
   description: 'Get a single workspace member by ID',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -32,7 +34,8 @@ export const attioGetMemberTool: ToolConfig<AttioGetMemberParams, AttioGetMember
   },
 
   request: {
-    url: (params) => `https://api.attio.com/v2/workspace_members/${params.memberId.trim()}`,
+    url: (params) =>
+      `https://api.attio.com/v2/workspace_members/${safeUrlPathSegment(params.memberId, 'memberId')}`,
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

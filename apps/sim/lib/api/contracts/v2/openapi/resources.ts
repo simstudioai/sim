@@ -53,6 +53,10 @@ import {
   withErrorExamples,
   withRequestBodyErrors,
 } from '@/lib/api/contracts/v2/openapi/shared'
+import {
+  SOURCE_CATALOG_HEADERS,
+  sourceCatalogOpenApiRoutes,
+} from '@/lib/api/contracts/v2/openapi/source-catalog'
 import { ssoOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/sso'
 import { workspaceInvitationOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/workspace-invitations'
 import { workspacePermissionOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/workspace-permissions'
@@ -158,6 +162,7 @@ const BLOCK_DETAIL_EXAMPLE = {
     send: {
       toolId: 'slack_message',
       toolName: 'Slack Send Message',
+      effect: 'write',
       description: 'Send a message to a Slack channel.',
       inputs: { text: { type: 'string', required: true, description: 'Message body.' } },
       outputs: { ts: { type: 'string', description: 'Message timestamp.' } },
@@ -170,6 +175,7 @@ const BLOCK_DETAIL_EXAMPLE = {
       name: 'Slack Send Message',
       description: 'Send a message to a Slack channel.',
       version: '1.0.0',
+      effect: 'write',
       hostedApiKey: 'none',
       oauth: { required: true, provider: 'slack', requiredScopes: ['chat:write'] },
       params: { text: { type: 'string', required: true, description: 'Message body.' } },
@@ -351,6 +357,7 @@ const TOOL_SUMMARY_EXAMPLE = {
   name: 'Slack Send Message',
   description: 'Send a message to a Slack channel.',
   version: '1.0.0',
+  effect: 'write',
   hostedApiKey: 'none',
   oauth: { required: true, provider: 'slack', requiredScopes: ['chat:write'] },
 } as const
@@ -619,13 +626,15 @@ const WORKLOAD_IDENTITY_SUBJECT_EXAMPLE = {
   subject: WORKLOAD_IDENTITY_SUBJECT,
   subjectProof: WORKLOAD_IDENTITY_SUBJECT_PROOF,
   expiresAt: '2026-06-21T14:17:11.000Z',
+  subjectIssuedAt: '2026-06-20T14:17:11.000Z',
+  subjectHeldUntil: '2026-07-20T14:17:11.000Z',
   keylessConfig: {
     authType: 'oidc_role',
     subject: WORKLOAD_IDENTITY_SUBJECT,
     subjectProof: WORKLOAD_IDENTITY_SUBJECT_PROOF,
   },
   requiredConfigFields: ['roleArn'],
-  optionalConfigFields: ['stsRegion', 'sessionDurationSeconds'],
+  optionalConfigFields: ['stsRegion', 'sessionDurationSeconds', 'audience'],
 } as const
 
 const SECRET_EXAMPLE = {
@@ -788,7 +797,7 @@ const declaredRoutes = [
       operationId: 'listWorkspaceMembers',
       summary: 'List workspace members',
       description:
-        'List effective workspace members, ordered by email, including explicit grants and inherited organization Admin access. Use each member’s `userId` for member administration. Requires workspace read access.',
+        'List effective workspace members, ordered by email, including explicit grants and inherited organization Admin access. When the organization withholds its member directory, only organization Admins see members whose access is inherited. Use each member’s `userId` for member administration. Requires workspace read access.',
       errors: RESOURCE_ERRORS,
       success: { description: 'An email-ordered page of effective workspace members.' },
     }),
@@ -1742,7 +1751,7 @@ const declaredRoutes = [
       applicationOperation: credentialOperations.createServiceAccount,
       operationId: 'createServiceAccountCredential',
       summary: 'Create service-account credential',
-      description: `Verify and store a service-account credential. Use the fields from List credential providers, encoded as a JSON object string in \`credentials\`. For a keyless AWS, Databricks, Snowflake, Microsoft app, or Google Cloud credential, call Create workload identity subject first, configure the cloud to trust it, then send its \`keylessConfig\` as \`serviceAccountJson\`. A refused keyless credential names its cause in \`details.code\`: \`409\` for \`WORKLOAD_IDENTITY_SUBJECT_IN_USE\` or \`WORKLOAD_IDENTITY_SUBJECT_UNVERIFIABLE\`, otherwise \`400\`, such as \`WORKLOAD_IDENTITY_PROOF_EXPIRED\` (request a new subject). Requires workspace write access. A matching source returns the existing credential with \`200\`; creation returns \`201\`. Stored secrets are omitted from the response. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Verify and store a service-account credential. Use the fields from List credential providers, encoded as a JSON object string in \`credentials\`. For a keyless AWS, Databricks, Snowflake, Microsoft app, or Google Cloud credential, call Create workload identity subject first, configure the cloud to trust it, then send its \`keylessConfig\` as \`serviceAccountJson\`. A refused keyless credential names its cause in \`details.code\`: \`409\` for \`WORKLOAD_IDENTITY_SUBJECT_IN_USE\` or \`WORKLOAD_IDENTITY_SUBJECT_UNVERIFIABLE\`, otherwise \`400\`, such as \`WORKLOAD_IDENTITY_PROOF_EXPIRED\` (renew the proof by passing the subject to Create workload identity subject). Requires workspace write access. A matching source returns the existing credential with \`200\`; creation returns \`201\`. Stored secrets are omitted from the response. ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
         byStatus: {
@@ -1840,7 +1849,7 @@ const declaredRoutes = [
       applicationOperation: credentialOperations.prepareWorkloadIdentity,
       operationId: 'createCredentialWorkloadIdentitySubject',
       summary: 'Create workload identity subject',
-      description: `Start a keyless credential. Returns the issuer, audience, and a fresh subject to configure in the cloud's trust policy, plus \`keylessConfig\`: a prefilled \`serviceAccountJson\` whose \`subjectProof\` is valid for 24 hours and only for the requesting user. Add the \`requiredConfigFields\`, then call Create service-account credential with the same \`providerId\`; Sim verifies the trust while saving. Google Cloud has no fixed audience: it is the credential's own pool provider. Without keyless support the deployment returns \`400\` with \`details.code\` \`WORKLOAD_IDENTITY_NOT_CONFIGURED\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Start a keyless credential. Returns the issuer, audience, and a new subject to configure in the cloud's trust policy (or, when \`subject\` names one Sim is holding for you, that same subject with a renewed proof), plus \`keylessConfig\`: a prefilled \`serviceAccountJson\` whose \`subjectProof\` is valid for 24 hours and only for the requesting user. Sim holds the subject for you until \`subjectHeldUntil\` (30 days, restarted by each renewal) unless a credential saves it first; pass it back as \`subject\` to renew the proof without changing the subject, so a trust policy that takes days to apply still matches. Sim holds up to 20 unsaved subjects per person and provider in a workspace; issuing more drops the one shown least recently. Add the \`requiredConfigFields\`, then call Create service-account credential with the same \`providerId\`; Sim verifies the trust while saving. The returned \`audience\` is the default; set \`audience\` in \`keylessConfig\` to have Sim sign tokens for your own value instead, and trust that value in the cloud. Google Cloud has no fixed default: it is the credential's own pool provider. Without keyless support the deployment returns \`400\` with \`details.code\` \`WORKLOAD_IDENTITY_NOT_CONFIGURED\`. ${WORKSPACE_API_KEY_DENIED}`,
       errors: RESOURCE_ERRORS,
       success: { description: 'A subject and proof for one new keyless credential.' },
     }),
@@ -1850,8 +1859,15 @@ const declaredRoutes = [
         v2CreateCredentialWorkloadIdentitySubjectContract.body,
         'CreateCredentialWorkloadIdentitySubjectRequest',
         'Create workload identity subject request',
-        'Workspace that will own the keyless credential and the service-account provider it will be created under.',
-        [{ workspaceId: WORKSPACE_ID, providerId: 'aws-service-account' }]
+        'Workspace that will own the keyless credential, the service-account provider it will be created under, and optionally a held subject whose proof to renew.',
+        [
+          { workspaceId: WORKSPACE_ID, providerId: 'aws-service-account' },
+          {
+            workspaceId: WORKSPACE_ID,
+            providerId: 'aws-service-account',
+            subject: WORKLOAD_IDENTITY_SUBJECT,
+          },
+        ]
       ),
       response: documentedSchema(
         v2CreateCredentialWorkloadIdentitySubjectContract.response.schema,
@@ -2421,7 +2437,7 @@ const declaredRoutes = [
       applicationOperation: toolExecutionOperations.execute,
       operationId: 'executeTool',
       summary: 'Run tool',
-      description: `Run a built-in tool using published parameter IDs. Requires workspace read access. Sim resolves \`credentialId\`, hosted keys, and whole-value \`{{VAR_NAME}}\` references in \`user-only\` parameters; other values pass through unchanged. Send connected credentials as top-level \`credentialId\`, not inside \`input\`. Third-party refusal returns \`200\` with \`status: "failed"\`; API failures use the error envelope. Hidden or missing tools return \`404\`; disallowed integrations return \`403\` with \`error.details.code: INTEGRATION_NOT_ALLOWED\`. Hosted-key usage is billed to the workspace. A call that would use a hosted key returns \`402\` when the workspace exceeds usage or billing limits. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Run a built-in tool using published parameter IDs. Requires workspace read access. Sim resolves \`credentialId\`, hosted keys, and whole-value \`{{VAR_NAME}}\` references in \`user-only\` parameters; other values pass through unchanged. Send connected credentials as top-level \`credentialId\`, not inside \`input\`. Third-party refusal returns \`200\` with \`status: "failed"\`; API failures use the error envelope. Hidden or missing tools return \`404\`; disallowed integrations return \`403\` with \`error.details.code: INTEGRATION_NOT_ALLOWED\`. A \`credentialId\` you cannot use in this workspace returns \`403\`. Hosted-key usage is billed to the workspace. A call that would use a hosted key returns \`402\` when the workspace exceeds usage or billing limits. ${WORKSPACE_API_KEY_DENIED}`,
       errors: [...RESOURCE_ERRORS, 'UsageLimitExceeded'],
       success: { description: 'The outcome of the tool call.' },
     }),
@@ -2493,6 +2509,7 @@ const declaredRoutes = [
   ...workspaceInvitationOpenApiRoutes,
   ...organizationUsageOpenApiRoutes,
   ...accessRequestOpenApiRoutes,
+  ...sourceCatalogOpenApiRoutes,
 ] as const
 
 const routes = declaredRoutes.map(withRequestBodyErrors)
@@ -2571,7 +2588,7 @@ export const resourcesOpenApiDocument = defineOpenApiDocument({
   ],
   security: V2_AUTH_SECURITY,
   securitySchemes: V2_AUTH_SECURITY_SCHEMES,
-  headers: V2_COMMON_HEADERS,
+  headers: { ...V2_COMMON_HEADERS, ...SOURCE_CATALOG_HEADERS },
   errorSchema: V2_ERROR_SCHEMA,
   /**
    * Most `409`s in this document are name collisions, but MCP tool discovery

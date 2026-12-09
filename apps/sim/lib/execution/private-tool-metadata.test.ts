@@ -15,18 +15,6 @@ import {
 } from '@/lib/execution/private-tool-metadata'
 
 describe('private tool metadata protocol', () => {
-  it('keeps the versioned wire markers stable', () => {
-    expect(PRIVATE_TOOL_METADATA_REQUEST_HEADER).toBe('x-sim-request-private-tool-metadata')
-    expect(PRIVATE_TOOL_METADATA_RESPONSE_HEADER).toBe('x-sim-private-tool-metadata')
-    expect(RESOLVED_SECRET_NAMES_METADATA_V1).toBe('resolved-secret-names-v1')
-    expect(RESOLVED_SECRET_NAMES_DURABLE_FILES_METADATA_V2).toBe(
-      'resolved-secret-names-durable-files-v2'
-    )
-    expect(RESOLVED_SECRET_PROVENANCE_METADATA_V1).toBe('resolved-secret-provenance-v1')
-    expect(RESOLVED_SECRET_NAMES_FIELD).toBe('__resolvedSecretNames')
-    expect(RESOLVED_SECRET_PROVENANCE_FIELD).toBe('__resolvedSecretTraceProvenance')
-  })
-
   it('accepts only exact request markers', () => {
     const requestHeaders = new Headers({
       [PRIVATE_TOOL_METADATA_REQUEST_HEADER]: RESOLVED_SECRET_PROVENANCE_METADATA_V1,

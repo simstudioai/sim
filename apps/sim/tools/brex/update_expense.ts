@@ -10,6 +10,7 @@ export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpda
     name: 'Brex Update Expense',
     description: 'Update the memo of a Brex card expense',
     version: '1.0.0',
+    effect: 'write',
     oauth: BREX_CREDENTIAL_OAUTH,
 
     params: {
@@ -73,7 +74,7 @@ export const brexUpdateExpenseTool: ToolConfig<BrexUpdateExpenseParams, BrexUpda
       paymentStatus: {
         type: 'string',
         description:
-          'Payment status (NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED)',
+          'Payment status (NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD)',
         optional: true,
       },
       category: {

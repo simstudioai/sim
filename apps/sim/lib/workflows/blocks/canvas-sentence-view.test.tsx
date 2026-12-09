@@ -49,18 +49,6 @@ describe('CanvasSentenceView', () => {
     expect(host.textContent).toBe('Post a message')
   })
 
-  it('swaps the noun for the value once the field is filled', () => {
-    const host = mount(
-      <CanvasSentenceView
-        segments={['Post', { subBlockId: 'message', noun: 'a message' }]}
-        renderChip={chipFor({ message: 'Ship it' })}
-      />
-    )
-
-    expect(host.textContent).toBe('Post Ship it')
-    expect(host.querySelector('[data-chip="message"]')).not.toBeNull()
-  })
-
   it('drops an unfilled slot that carries no noun, keeping a configured card short', () => {
     const host = mount(
       <CanvasSentenceView

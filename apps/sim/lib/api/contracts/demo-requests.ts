@@ -14,7 +14,7 @@ export const DEMO_REQUEST_COMPANY_SIZE_VALUES = [
   '10000_plus',
 ] as const
 
-export const DEMO_REQUEST_COMPANY_SIZE_OPTIONS = [
+const DEMO_REQUEST_COMPANY_SIZE_OPTIONS = [
   { value: '1_10', label: '1–10' },
   { value: '11_50', label: '11–50' },
   { value: '51_200', label: '51–200' },
@@ -55,10 +55,12 @@ export const demoRequestSchema = z.object({
     error: 'Please select company size',
   }),
   details: z.string().trim().min(1, 'Details are required').max(2000),
+  /** Honeypot: hidden from people, so any value marks the submission as automated. */
+  website: z.string().optional(),
+  captchaToken: z.string().optional(),
 })
 
 export type DemoRequestPayload = z.infer<typeof demoRequestSchema>
-export type DemoRequestBody = z.input<typeof demoRequestSchema>
 
 export function getDemoRequestCompanySizeLabel(value: DemoRequestPayload['companySize']): string {
   return DEMO_REQUEST_COMPANY_SIZE_OPTIONS.find((option) => option.value === value)?.label ?? value
@@ -69,8 +71,6 @@ export const demoRequestResponseSchema = z.object({
   message: z.string(),
 })
 
-export type DemoRequestResult = z.output<typeof demoRequestResponseSchema>
-
 export const submitDemoRequestContract = defineRouteContract({
   method: 'POST',
   path: '/api/demo-requests',
@@ -78,5 +78,40 @@ export const submitDemoRequestContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: demoRequestResponseSchema,
+  },
+})
+
+/**
+ * The envelope of a Cal.com webhook delivery. Only `BOOKING_REQUESTED` carries a
+ * booking to review; every other trigger, including the dashboard's test ping,
+ * is acknowledged and ignored.
+ */
+export const calWebhookEnvelopeSchema = z.object({
+  triggerEvent: z.string(),
+  payload: z.unknown().optional(),
+})
+
+/** The fields of a requested booking that the demo booking review reads. */
+export const calBookingRequestSchema = z.object({
+  uid: z.string().min(1),
+  attendees: z.array(z.object({ email: z.string().min(1) })).min(1),
+})
+
+/**
+ * The Cal.com webhook for the demo event. Cal.com is the only caller, so no
+ * client reads this contract; it declares the shapes the route accepts and
+ * answers. The route reads the raw body itself, because the signature covers
+ * the exact bytes Cal.com sent.
+ */
+export const calBookingWebhookContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/demo-requests/bookings',
+  body: calWebhookEnvelopeSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      ok: z.literal(true),
+      decision: z.enum(['confirmed', 'declined', 'pending']).optional(),
+    }),
   },
 })

@@ -1,5 +1,6 @@
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { UserFailure } from '@/lib/core/errors/user-failure'
+import type { AwsSigningKeys } from '@/lib/internal/aws/signing-keys'
 import type { CustomBlockInputFieldType } from '@/blocks/custom/build-config'
 import type { ProviderTimingSegment, StreamingExecution, UserFile } from '@/executor/types'
 
@@ -30,6 +31,9 @@ export type ProviderId =
   | 'baseten'
   | 'nebius'
   | 'thinkingmachines'
+  | 'minimax'
+  | 'alibaba'
+  | 'vercel-ai-gateway'
   | 'vllm'
   | 'litellm'
   | 'bedrock'
@@ -119,8 +123,6 @@ export interface ProviderResponse {
     total: number
     pricing: ModelPricing
   }
-  /** Interaction ID returned by the Interactions API (used for multi-turn deep research) */
-  interactionId?: string
 }
 
 export type ToolUsageControl = 'auto' | 'force' | 'none'
@@ -193,6 +195,12 @@ export interface EvaluationInput {
   questions: unknown
 }
 
+/**
+ * Signing credentials resolved from a saved AWS credential for one Bedrock
+ * request; `credentialId` names the saved credential the session came from.
+ */
+export type BedrockCredentialSession = AwsSigningKeys & { credentialId: string }
+
 export interface ProviderRequest {
   evaluation?: EvaluationInput
   /** Server-installed stable identity resolver; never accepted from an API payload. */
@@ -232,6 +240,12 @@ export interface ProviderRequest {
   blockNameMapping?: Record<string, string>
   isCopilotRequest?: boolean
   isBYOK?: boolean
+  /**
+   * The OpenAI-compatible server stored with the workspace's (or its organization's) BYOK entry,
+   * set only by server-side key resolution in `executeProviderRequest`, which discards any value
+   * a caller supplied. Untrusted: validated and pinned before every connection.
+   */
+  byokBaseUrl?: string
   azureEndpoint?: string
   azureApiVersion?: string
   vertexProject?: string
@@ -239,6 +253,12 @@ export interface ProviderRequest {
   bedrockAccessKeyId?: string
   bedrockSecretKey?: string
   bedrockRegion?: string
+  /**
+   * A saved AWS credential the caller authorized and resolved server-side; never
+   * taken from block or tool input. When set, Bedrock signs with it alone: never
+   * with inline keys or the deployment's own AWS credentials.
+   */
+  bedrockSession?: BedrockCredentialSession
   reasoningEffort?: string
   verbosity?: string
   thinkingLevel?: string
@@ -265,8 +285,6 @@ export interface ProviderRequest {
    * require the billing attribution header (e.g. knowledge search) receive it.
    */
   billingAttribution?: BillingAttributionSnapshot
-  /** Previous interaction ID for multi-turn Interactions API requests (deep research follow-ups) */
-  previousInteractionId?: string
   abortSignal?: AbortSignal
 }
 

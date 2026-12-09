@@ -45,6 +45,8 @@ export interface DesktopLocalFileManifest {
   targetWorkspaceId: string
   folderId?: string
   entries: DesktopLocalFileEntry[]
+  /** Entries left out: OS metadata files, `.git` and `node_modules`, Finder aliases, and links leading outside the folder. */
+  skipped?: number
 }
 
 export interface DesktopLocalFileRead {

@@ -16,7 +16,6 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
@@ -232,7 +231,6 @@ async function migrateToken(
       userId: owner.id,
       email: normalizeEmail(owner.email),
       status: 'in_progress',
-      invitationTokenHash: sha256Hex(generateId()),
       invitationExpiresAt: now,
       invitedAt: now,
     })

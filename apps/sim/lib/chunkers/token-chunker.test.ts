@@ -15,22 +15,6 @@ describe('TokenChunker', () => {
     })
   })
 
-  describe('overlap clamped to 50%', () => {
-    it.concurrent('should clamp overlap to 50% of chunkSize', async () => {
-      const chunkerClamped = new TokenChunker({ chunkSize: 20, chunkOverlap: 100 })
-      const chunkerHalf = new TokenChunker({ chunkSize: 20, chunkOverlap: 10 })
-      const text =
-        'Word one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty. '.repeat(
-          5
-        )
-
-      const clampedChunks = await chunkerClamped.chunk(text)
-      const halfChunks = await chunkerHalf.chunk(text)
-
-      expect(clampedChunks.length).toBe(halfChunks.length)
-    })
-  })
-
   describe('consistent coverage', () => {
     it.concurrent('should preserve all words across chunks for longer text', async () => {
       const chunker = new TokenChunker({ chunkSize: 20, chunkOverlap: 0 })

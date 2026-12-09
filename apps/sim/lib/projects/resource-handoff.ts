@@ -10,6 +10,7 @@ import {
 import { ORG_ADMIN_ROLES } from '@sim/platform-authz/workspace'
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { changeProjectStoragePayersInTx } from '@/lib/billing/storage/payer-transfer'
+import { textArrayLiteral } from '@/lib/db/arrays'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { ProjectConflictError } from '@/lib/projects/errors'
 import { lockProjectBackfillWrites, lockProjects, tryLockProjects } from '@/lib/projects/membership'
@@ -74,12 +75,22 @@ export async function findProjectSuccessor(
   return held.length === survivorIds.length ? teammate.userId : null
 }
 
-/** Includes archived files and prior departures even when no environment grant remains. */
-export async function listSharedResourceProjectIdsForUser(executor: DbOrTx, userId: string) {
+/**
+ * Includes archived files and prior departures even when no environment grant remains.
+ * `projectIds` limits the scan to those Projects, as a departure only asks about the ones it
+ * leaves.
+ */
+export async function listSharedResourceProjectIdsForUser(
+  executor: DbOrTx,
+  userId: string,
+  projectIds?: readonly string[]
+) {
+  if (projectIds?.length === 0) return []
+  const within = projectIds ? sql` AND project_id = ANY(${textArrayLiteral(projectIds)})` : sql``
   const rows = await executor.execute<{ projectId: string }>(sql`
     SELECT DISTINCT project_id AS "projectId" FROM (
-      SELECT project_id FROM workspace_files WHERE user_id = ${userId} AND project_id IS NOT NULL
-      UNION ALL SELECT project_id FROM folder WHERE user_id = ${userId} AND project_id IS NOT NULL
+      SELECT project_id FROM workspace_files WHERE user_id = ${userId} AND project_id IS NOT NULL${within}
+      UNION ALL SELECT project_id FROM folder WHERE user_id = ${userId} AND project_id IS NOT NULL${within}
     ) owned ORDER BY project_id
   `)
   return rows.map((row) => row.projectId)
@@ -163,7 +174,7 @@ export async function handoffProjectsForWorkspaceDepartureTx(
   workspaceIds: string[]
 ) {
   const ids = await lockProjectsForResourceDepartureTx(tx, workspaceIds)
-  const owned = new Set(await listSharedResourceProjectIdsForUser(tx, departingUserId))
+  const owned = new Set(await listSharedResourceProjectIdsForUser(tx, departingUserId, ids))
   const affectedIds = ids.filter((id) => owned.has(id))
   if (!affectedIds.length) return
   const records = await tx

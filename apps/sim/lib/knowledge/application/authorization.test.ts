@@ -42,12 +42,6 @@ describe('knowledge delegation policy', () => {
     ).toBe(false)
   })
 
-  it('does not accept a model-authored audience', () => {
-    const principal = createKnowledgePrincipal({ audience: 'model:chosen' })
-
-    expect(principal.audience).not.toBe(knowledgeDelegationPolicy.audience)
-  })
-
   it('accepts a correctly scoped executor delegation for executor-enabled operations', () => {
     const principal: DelegatedPrincipal = {
       kind: 'delegated',

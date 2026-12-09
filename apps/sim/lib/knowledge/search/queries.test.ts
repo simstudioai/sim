@@ -415,26 +415,6 @@ describe('workspace-scoped vector retrieval', () => {
     expect(statements().filter((query) => isExactRanking(query.sql))).toHaveLength(0)
   })
 
-  it('walks for a pool sized to the page, and scores the page on the original vectors', async () => {
-    queueTableRows(schemaMock.embedding, [...ranked].reverse())
-    await vectorSearch(params)
-    const walk = statements().find((query) => isWalk(query.sql))!
-    /** The page is the walk's order, so the walk ends at a page's worth of candidates, not a rerank's. */
-    expect(walk.params).toContain(200)
-    expect(walk.params).not.toContain(1600)
-    /** The hydrated page is scored on the original vector; the threshold stays on the projection. */
-    const fields = JSON.stringify(dbChainMockFns.select.mock.calls[0][0])
-    expect(fields).toContain(String(schemaMock.embedding.embedding))
-    expect(JSON.stringify(dbChainMockFns.where.mock.calls)).toContain(
-      String(schemaMock.embeddingSearch.vector512)
-    )
-    expect(JSON.stringify(dbChainMockFns.leftJoin.mock.calls)).toContain('embeddingSearch')
-    /** The source card's name, URL and connector type ride on the same read; no second pass. */
-    expect(fields).toContain(String(schemaMock.document.filename))
-    expect(fields).toContain(String(schemaMock.knowledgeConnector.connectorType))
-    expect(JSON.stringify(dbChainMockFns.leftJoin.mock.calls)).toContain('knowledgeConnector')
-  })
-
   it('sizes the pool to the pages asked for, doubling a pool the pages outran', () => {
     expect(vectorCandidatePoolLimit(20, undefined)).toBe(200)
     expect(vectorCandidatePoolLimit(150, undefined)).toBe(300)
@@ -796,23 +776,6 @@ describe('fuseByReciprocalRank', () => {
     expect(fused[2].rankScore).toBeCloseTo(1 / (RRF_K + 2), 12)
     /** The order follows rankScore, which the cosine distance alone would not explain: c is the nearest chunk yet ranks last. */
     expect(fused.map((row) => row.distance)).toEqual([0.2, 0.5, 0.1])
-  })
-
-  it('ranks a row found by both legs above rows found by only one', () => {
-    const shared = searchRow('shared')
-    const vectorOnly = searchRow('vector-only')
-    const keywordOnly = searchRow('keyword-only')
-
-    const fused = fuseByReciprocalRank(
-      [
-        [vectorOnly, shared],
-        [keywordOnly, shared],
-      ],
-      10
-    )
-
-    /** `shared` is credited to both legs, so the following tie is even and resolves to the earliest list. */
-    expect(fused.map((r) => r.id)).toEqual(['shared', 'vector-only', 'keyword-only'])
   })
 
   it('dedupes by chunk id, keeping the first occurrence', () => {

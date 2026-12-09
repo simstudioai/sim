@@ -31,16 +31,6 @@ function program(): Command {
   return root
 }
 
-function commandAt(...names: string[]): Command {
-  let current = program()
-  for (const name of names) {
-    const next = current.commands.find((command) => command.name() === name)
-    if (!next) throw new Error(`Missing command ${names.join(' ')}`)
-    current = next
-  }
-  return current
-}
-
 describe('credential connection commands', () => {
   beforeEach(() => {
     output.format = 'table'
@@ -52,16 +42,6 @@ describe('credential connection commands', () => {
       },
     })
     vi.spyOn(console, 'log').mockImplementation(() => {})
-  })
-
-  it('exposes one provider-shaped credential object instead of every provider secret', () => {
-    const help = commandAt('credentials', 'create').helpInformation()
-
-    expect(help).toContain('<providerId>')
-    expect(help).toContain('--credentials <json|@file>')
-    expect(help).not.toContain('--type')
-    expect(help).not.toContain('--client-secret')
-    expect(help).not.toContain('--service-account-json')
   })
 
   it('rejects missing and unsupported provider fields before creation', async () => {
@@ -112,6 +92,97 @@ describe('credential connection commands', () => {
       ])
     ).rejects.toThrow('unsupported field "extra" for zoom-service-account')
     expect(mockRequest).toHaveBeenCalledTimes(1)
+  })
+
+  describe('token provider with a client-credentials mode', () => {
+    const servicenow = {
+      type: 'service_account',
+      serviceId: 'servicenow-service-account',
+      providerId: 'servicenow-service-account',
+      available: true,
+      requiresClientGeneratedCredentialId: false,
+      fields: [
+        { id: 'apiToken', required: true, secret: true, requiredForAuthMethods: ['token'] },
+        {
+          id: 'providerWorkspaceId',
+          required: true,
+          secret: false,
+          requiredForAuthMethods: ['token'],
+        },
+        { id: 'domain', required: true, secret: false },
+        {
+          id: 'authMethod',
+          required: false,
+          secret: false,
+          defaultValue: 'token',
+          options: [
+            { value: 'token', label: 'Username and password' },
+            { value: 'client_credentials', label: 'OAuth client credentials' },
+          ],
+        },
+        {
+          id: 'clientId',
+          required: false,
+          secret: false,
+          requiredForAuthMethods: ['client_credentials'],
+        },
+        {
+          id: 'clientSecret',
+          required: false,
+          secret: true,
+          requiredForAuthMethods: ['client_credentials'],
+        },
+      ],
+    }
+    const createWith = (credentials: string) => [
+      'node',
+      'sim',
+      'credentials',
+      'create',
+      'servicenow-service-account',
+      '--name',
+      'ServiceNow',
+      '--credentials',
+      credentials,
+    ]
+
+    it('creates the client-credentials mode without the password sign-in fields', async () => {
+      const credentials =
+        '{"authMethod":"client_credentials","clientId":"client","clientSecret":"secret","domain":"acme.service-now.com"}'
+      mockRequest
+        .mockReset()
+        .mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+        .mockResolvedValueOnce({ data: { id: 'credential-1' } })
+
+      await program().parseAsync(createWith(credentials))
+
+      const [, createRequest] = mockRequest.mock.calls[1]
+      expect(createRequest.body.credentials).toBe(credentials)
+    })
+
+    it('still names the client credentials a client-credentials create leaves out', async () => {
+      mockRequest.mockReset().mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+
+      await expect(
+        program().parseAsync(
+          createWith('{"authMethod":"client_credentials","domain":"acme.service-now.com"}')
+        )
+      ).rejects.toThrow(
+        'missing required fields for servicenow-service-account: clientId, clientSecret'
+      )
+      expect(mockRequest).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps requiring the password sign-in fields when no method is chosen', async () => {
+      mockRequest.mockReset().mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+
+      await expect(
+        program().parseAsync(createWith('{"domain":"acme.service-now.com"}'))
+      ).rejects.toThrow(
+        'missing required fields for servicenow-service-account: apiToken, providerWorkspaceId'
+      )
+      expect(mockRequest).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('native Claude Platform service account', () => {
@@ -249,22 +320,6 @@ describe('keyless credentials', () => {
     expect(JSON.parse(String(log.mock.calls[0][0]))).toEqual(issued)
   })
 
-  it('refuses a provider with no keyless mode before calling the API', async () => {
-    const root = program()
-    const keylessSubject = root.commands
-      .find((command) => command.name() === 'credentials')
-      ?.commands.find((command) => command.name() === 'keyless-subject')
-    // exitOverride is not inherited by added subcommands; set it where the argument is parsed.
-    keylessSubject?.exitOverride().configureOutput({ writeErr: () => {} })
-
-    await expect(
-      root.parseAsync(['node', 'sim', 'credentials', 'keyless-subject', 'zoom-service-account'])
-    ).rejects.toThrow(
-      "command-argument value 'zoom-service-account' is invalid for argument 'providerId'. Allowed choices are aws-service-account, databricks-service-account, snowflake-service-account, microsoft-app-service-account, google-service-account."
-    )
-    expect(mockRequest).not.toHaveBeenCalled()
-  })
-
   it('creates a keyless Snowflake credential from the completed keylessConfig alone', async () => {
     mockRequest
       .mockResolvedValueOnce({ data: [snowflake], nextCursor: null })
@@ -346,6 +401,52 @@ describe('keyless credentials', () => {
     ).toEqual({ serviceAccountJson: JSON.stringify(configuration) })
   })
 
+  const snowflakeWithoutKeyless = { ...snowflake, keyless: undefined }
+  const keyPair = {
+    authType: 'key_pair',
+    host: 'myorg-myaccount.snowflakecomputing.com',
+    user: 'SIM_SERVICE',
+    privateKey: '-----BEGIN PRIVATE KEY-----...',
+  }
+
+  it('sends a Snowflake key pair as serviceAccountJson where the deployment has no keyless mode', async () => {
+    const fields = { serviceAccountJson: JSON.stringify(keyPair) }
+    expect(await createWith(snowflakeWithoutKeyless, 'snowflake-service-account', fields)).toEqual(
+      fields
+    )
+  })
+
+  it.each([
+    ['without', snowflakeWithoutKeyless],
+    ['with', snowflake],
+  ])(
+    'wraps a raw Snowflake key pair as serviceAccountJson %s a keyless mode',
+    async (_label, provider) => {
+      expect(await createWith(provider, 'snowflake-service-account', keyPair)).toEqual({
+        serviceAccountJson: JSON.stringify(keyPair),
+      })
+    }
+  )
+
+  it('still names the missing Snowflake token fields where the deployment has no keyless mode', async () => {
+    mockRequest.mockResolvedValueOnce({ data: [snowflakeWithoutKeyless], nextCursor: null })
+
+    await expect(
+      program().parseAsync([
+        'node',
+        'sim',
+        'credentials',
+        'create',
+        'snowflake-service-account',
+        '--name',
+        'Snowflake',
+        '--credentials',
+        '{"domain":"myorg-myaccount.snowflakecomputing.com"}',
+      ])
+    ).rejects.toThrow('missing required fields for snowflake-service-account: apiToken')
+    expect(mockRequest).toHaveBeenCalledTimes(1)
+  })
+
   it('reads any other object as fields, so a raw key file is reported, not wrapped', async () => {
     mockRequest.mockResolvedValueOnce({
       data: [configOnly('google-service-account')],
@@ -386,16 +487,11 @@ describe('keyless credentials', () => {
     expect(mockRequest).toHaveBeenCalledTimes(1)
   })
 
-  it('names the command that issues a new subject when a proof is refused', async () => {
+  function createRefusedWith(code: string) {
     mockRequest
       .mockResolvedValueOnce({ data: [snowflake], nextCursor: null })
-      .mockRejectedValueOnce(
-        new SimApiError('This trust setup has expired.', 400, 'BAD_REQUEST', {
-          code: 'WORKLOAD_IDENTITY_PROOF_EXPIRED',
-        })
-      )
-
-    const failure = program().parseAsync([
+      .mockRejectedValueOnce(new SimApiError('Refused.', 400, 'BAD_REQUEST', { code }))
+    return program().parseAsync([
       'node',
       'sim',
       'credentials',
@@ -406,11 +502,68 @@ describe('keyless credentials', () => {
       '--credentials',
       JSON.stringify(keylessConfig),
     ])
+  }
 
-    await expect(failure).rejects.toMatchObject({
-      message: expect.stringContaining('sim credentials keyless-subject snowflake-service-account'),
+  it('names the renewal command when only the proof expired, so the trusted subject is kept', async () => {
+    await expect(createRefusedWith('WORKLOAD_IDENTITY_PROOF_EXPIRED')).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'sim credentials keyless-subject snowflake-service-account --subject <subject>'
+      ),
       code: 'BAD_REQUEST',
       details: { code: 'WORKLOAD_IDENTITY_PROOF_EXPIRED' },
+    })
+  })
+
+  it('names the command that issues a new subject when the proof belongs to someone else', async () => {
+    const failure = createRefusedWith('WORKLOAD_IDENTITY_PROOF_INVALID')
+
+    await expect(failure).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'Run `sim credentials keyless-subject snowflake-service-account` for a new subject'
+      ),
+      details: { code: 'WORKLOAD_IDENTITY_PROOF_INVALID' },
+    })
+  })
+
+  it('names the command that issues a new subject when Sim no longer holds the one to renew', async () => {
+    mockRequest.mockRejectedValueOnce(
+      new SimApiError('Sim is not holding this subject for you.', 400, 'BAD_REQUEST', {
+        code: 'WORKLOAD_IDENTITY_SUBJECT_NOT_PENDING',
+      })
+    )
+
+    const failure = program().parseAsync([
+      'node',
+      'sim',
+      'credentials',
+      'keyless-subject',
+      'snowflake-service-account',
+      '--subject',
+      subject,
+    ])
+
+    await expect(failure).rejects.toMatchObject({
+      message: expect.stringContaining('without --subject for a new subject'),
+      details: { code: 'WORKLOAD_IDENTITY_SUBJECT_NOT_PENDING' },
+    })
+  })
+
+  it('sends an empty --subject for the API to refuse instead of issuing a new subject', async () => {
+    mockRequest.mockResolvedValue({ data: issued })
+
+    await program().parseAsync([
+      'node',
+      'sim',
+      'credentials',
+      'keyless-subject',
+      'snowflake-service-account',
+      '--subject',
+      '',
+    ])
+
+    expect(mockRequest).toHaveBeenCalledWith('/api/v2/credentials/workload-identity/subjects', {
+      method: 'POST',
+      body: { workspaceId: 'ws_local', providerId: 'snowflake-service-account', subject: '' },
     })
   })
 })

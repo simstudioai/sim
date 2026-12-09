@@ -25,6 +25,10 @@
       "task": "ci:e2e-organization-search"
     },
     {
+      "group": "search-permissions",
+      "task": "ci:e2e-search-permissions"
+    },
+    {
       "group": "browser-extension-navigation",
       "task": "ci:e2e-browser-extension"
     },
@@ -37,12 +41,20 @@
       "task": "ci:e2e-browser-extension"
     },
     {
-      "group": "seo",
-      "task": "ci:e2e-seo"
+      "group": "public-routes",
+      "task": "ci:e2e-public-routes"
     },
     {
       "group": "project-files",
       "task": "ci:e2e-project-files"
+    },
+    {
+      "group": "markdown-viewer",
+      "task": "ci:e2e-markdown-viewer"
+    },
+    {
+      "group": "workflow-code-ui",
+      "task": "ci:e2e-workflow-code-ui"
     }
   ],
   "production": [

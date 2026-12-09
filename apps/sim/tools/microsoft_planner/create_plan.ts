@@ -5,6 +5,7 @@ import type {
   MicrosoftPlannerToolParams,
 } from '@/tools/microsoft_planner/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('MicrosoftPlannerCreatePlan')
 
@@ -16,6 +17,7 @@ export const createPlanTool: ToolConfig<
   name: 'Create Microsoft Planner Plan',
   description: 'Create a new Microsoft Planner plan owned by a Microsoft 365 group',
   version: '1.0',
+  effect: 'write',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
@@ -69,7 +71,7 @@ export const createPlanTool: ToolConfig<
 
       const body = {
         container: {
-          url: `https://graph.microsoft.com/v1.0/groups/${groupId}`,
+          url: `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}`,
         },
         title: params.title,
       }

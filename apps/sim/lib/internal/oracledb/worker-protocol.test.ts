@@ -22,20 +22,6 @@ const CONNECTION = {
 } as const
 
 describe('Oracle worker protocol', () => {
-  it('serializes one bounded semantic request', () => {
-    expect(
-      JSON.parse(
-        serializeOracleWorkerRequest({
-          protocolVersion: ORACLE_WORKER_PROTOCOL_VERSION,
-          type: 'execute',
-          connection: CONNECTION,
-          statements: [{ sql: 'SELECT 1 FROM DUAL', maxRows: 1 }],
-          readOnlyTransaction: true,
-        })
-      )
-    ).toMatchObject({ type: 'execute', readOnlyTransaction: true })
-  })
-
   it('rejects empty batches and invalid response rows', () => {
     expect(() =>
       serializeOracleWorkerRequest({

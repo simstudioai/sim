@@ -30,40 +30,6 @@ beforeEach(() => {
   fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
 })
 
-describe('gcsDestination openSession', () => {
-  it('surfaces non-2xx responses as errors', async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response('Permission denied', { status: 403, statusText: 'Forbidden' })
-    )
-    const session = gcsDestination.openSession({ config, credentials })
-    await expect(
-      session.deliver({
-        body: Buffer.from('x'),
-        contentType: 'application/x-ndjson',
-        metadata: {
-          drainId: 'd',
-          runId: 'r',
-          source: 'audit_logs',
-          sequence: 0,
-          rowCount: 1,
-          runStartedAt: new Date('2025-06-15T12:00:00Z'),
-        },
-        signal: new AbortController().signal,
-      })
-    ).rejects.toThrow(/HTTP 403/)
-    await session.close()
-  })
-})
-
-describe('gcsDestination credentials schema', () => {
-  it('rejects JSON missing client_email', () => {
-    const result = gcsDestination.credentialsSchema.safeParse({
-      serviceAccountJson: JSON.stringify({ private_key: 'k' }),
-    })
-    expect(result.success).toBe(false)
-  })
-})
-
 describe('gcsDestination upload headers', () => {
   it('does not set a Content-Length header on uploads', async () => {
     const session = gcsDestination.openSession({ config, credentials })

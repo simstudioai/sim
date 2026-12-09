@@ -1,11 +1,13 @@
 import type { GoogleGroupsHasMemberParams, GoogleGroupsResponse } from '@/tools/google_groups/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const hasMemberTool: ToolConfig<GoogleGroupsHasMemberParams, GoogleGroupsResponse> = {
   id: 'google_groups_has_member',
   name: 'Google Groups Has Member',
   description: 'Check if a user is a member of a Google Group',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -37,8 +39,12 @@ export const hasMemberTool: ToolConfig<GoogleGroupsHasMemberParams, GoogleGroups
 
   request: {
     url: (params) => {
-      const encodedGroupKey = encodeURIComponent(params.groupKey)
-      const encodedMemberKey = encodeURIComponent(params.memberKey)
+      const encodedGroupKey = safeUrlPathSegment(params.groupKey, 'groupKey', {
+        allowSeparators: true,
+      })
+      const encodedMemberKey = safeUrlPathSegment(params.memberKey, 'memberKey', {
+        allowSeparators: true,
+      })
       return `https://admin.googleapis.com/admin/directory/v1/groups/${encodedGroupKey}/hasMember/${encodedMemberKey}`
     },
     method: 'GET',

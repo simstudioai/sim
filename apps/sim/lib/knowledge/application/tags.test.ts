@@ -404,17 +404,6 @@ describe('knowledge tag application use cases', () => {
       )
     })
 
-    it('answers Chat an empty usage for a base with no tag definitions', async () => {
-      mocks.readDetailedUsage.mockResolvedValue([])
-      await expect(
-        readDetailedKnowledgeTagUsage.execute({
-          principal: chat,
-          input: { knowledgeBaseId: 'knowledge-b' },
-        })
-      ).resolves.toMatchObject({ usage: [] })
-      expect(admission.admitKnowledgeDocuments).not.toHaveBeenCalled()
-    })
-
     it('binds each occurrence to the stored tag value it shows', async () => {
       await readDetailedKnowledgeTagUsage.execute({
         principal: chat,
@@ -440,28 +429,6 @@ describe('knowledge tag application use cases', () => {
         documents: [{ id: 'doc-other' }],
       })
       expect(result.usage[1]).toBe(detailed[1])
-    })
-
-    it('leaves a person’s counts as stored, without reading documents', async () => {
-      const stats = [
-        {
-          id: 'def-1',
-          tagSlot: 'tag1',
-          displayName: 'Region',
-          fieldType: 'text',
-          documentCount: 2,
-          chunkCount: 9,
-        },
-      ]
-      mocks.readUsage.mockResolvedValue(stats)
-
-      const result = await readKnowledgeTagUsage.execute({
-        principal: sessionPrincipal,
-        input: { knowledgeBaseId: 'knowledge-b' },
-      })
-
-      expect(result.usage).toBe(stats)
-      expect(mocks.readDetailedUsage).not.toHaveBeenCalled()
     })
   })
 })

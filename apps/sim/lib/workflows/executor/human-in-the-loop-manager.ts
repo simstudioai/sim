@@ -48,15 +48,19 @@ import {
   LIVE_ONLY_EXECUTION_EVENT_TYPES,
 } from '@/lib/workflows/executor/execution-events'
 import { getWorkflowExecutionCopilotToolCallId } from '@/lib/workflows/executor/execution-state'
+import { namePausePoints } from '@/lib/workflows/executor/pause-block-names'
 import {
   createPausedExecutionResumeMetadata,
   parsePausedExecutionResumeMetadata,
 } from '@/lib/workflows/executor/paused-execution-metadata'
+import { reopenExecutionLogForNextPause } from '@/lib/workflows/executor/reopen-execution-log'
 import {
   type AutomaticResumeWaitingMetadata,
   normalizeAutomaticResumeWaitingReason,
   resolveAutomaticResumeAdmissionFailure,
+  resumerOf,
 } from '@/lib/workflows/executor/resume-policy'
+import { pausedRunIdOf } from '@/lib/workflows/executor/run-pause'
 import {
   forwardAgentStreamToExecutionEvents,
   shouldForwardAnswerTextFromSink,
@@ -72,6 +76,7 @@ import type {
 import type {
   BlockLog,
   ExecutionResult,
+  ExecutionResumer,
   PauseKind,
   PausePoint,
   SerializedSnapshot,
@@ -80,7 +85,9 @@ import type {
 import { hasExecutionResult } from '@/executor/utils/errors'
 import { filterOutputForLog } from '@/executor/utils/output-filter'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
+import { stripLoopDigest } from '@/executor/utils/subflow-node-id-codec'
 import type { SerializedConnection } from '@/serializer/types'
+import { TEST_TRIGGER } from '@/stores/logs/filters/types'
 
 /**
  * All paused-execution / resume-queue / execution-log persistence in this
@@ -288,6 +295,22 @@ function isResumablePausedStatus(status: string): boolean {
 function updatePausePointResumeStateSql(
   contextId: string,
   resumeStatus: PausePoint['resumeStatus'],
+  automaticResumeWaitingReason?: string,
+  /** Recorded on the point when a caller resumes it, so a queued or background attempt reads it back. */
+  resumedBy?: ExecutionResumer
+): SQL {
+  const state = pausePointResumeStateSql(contextId, resumeStatus, automaticResumeWaitingReason)
+  if (resumedBy)
+    return sql`jsonb_set(${state}, ARRAY[${contextId}, 'resumedBy'], ${JSON.stringify(resumedBy)}::jsonb, true)`
+  // A point back to paused or failed is resumed afresh, so it keeps no earlier resumer.
+  return resumeStatus === 'paused' || resumeStatus === 'failed'
+    ? sql`${state} #- ARRAY[${contextId}, 'resumedBy']`
+    : state
+}
+
+function pausePointResumeStateSql(
+  contextId: string,
+  resumeStatus: PausePoint['resumeStatus'],
   automaticResumeWaitingReason?: string
 ): SQL {
   if (automaticResumeWaitingReason) {
@@ -330,32 +353,6 @@ function clearAutomaticResumeWaitingMetadataSql(contextId: string): SQL {
       THEN ${pausedExecutions.metadata} - 'automaticResumeWaiting'
     ELSE ${pausedExecutions.metadata}
   END`
-}
-
-/**
- * The terminal columns a `workflow_execution_logs` row keeps when a partial
- * resume moves it back to `pending`.
- *
- * The revival claim excludes only `cancelled`, so it also matches a row
- * `markResumeFailed` already ended: one context's resume fails, a sibling
- * context resumes successfully afterwards, and the run becomes live again
- * carrying the end timestamp and duration of the attempt that failed. A live row
- * must not carry a terminal stamp — and because `elapsedDurationMsSql` preserves
- * a `pending` row's `total_duration_ms` as its pause checkpoint, leaving it
- * there also hands the next terminal write a duration frozen at the failed
- * resume rather than one it recomputes.
- *
- * A row revived from a non-terminal status is the opposite case: its columns are
- * the checkpoint `completeWithPause` banked, which is precisely what that
- * preservation rule exists to keep, so they survive untouched. The row's own
- * status decides, read — like every expression in the same `SET` — against the
- * pre-update row.
- */
-const revivedExecutionLogStamp = {
-  endedAt: sql<Date | null>`CASE WHEN ${workflowExecutionLogs.status} IN ('failed', 'completed') THEN NULL ELSE ${workflowExecutionLogs.endedAt} END`,
-  totalDurationMs: sql<
-    number | null
-  >`CASE WHEN ${workflowExecutionLogs.status} IN ('failed', 'completed') THEN NULL ELSE ${workflowExecutionLogs.totalDurationMs} END`,
 }
 
 function withoutAutomaticResumeWaitingReason(
@@ -426,9 +423,46 @@ type PausedExecutionSummaryRow = Pick<
   | 'expiresAt'
 > & { triggerIds: string[] | null | undefined }
 
-interface PausedExecutionDetail extends PausedExecutionSummary {
-  executionSnapshot: SerializedSnapshot
+/**
+ * The columns a paused execution is read for display with. The execution snapshot can
+ * run to many megabytes per row and Postgres detoasts all of it to read one key, so
+ * `triggerIds` come from the metadata a pause records them in, and the snapshot is
+ * touched only for a row persisted before metadata carried them.
+ */
+const pausedExecutionViewColumns = {
+  id: pausedExecutions.id,
+  workflowId: pausedExecutions.workflowId,
+  executionId: pausedExecutions.executionId,
+  status: pausedExecutions.status,
+  pausePoints: pausedExecutions.pausePoints,
+  metadata: pausedExecutions.metadata,
+  pausedAt: pausedExecutions.pausedAt,
+  updatedAt: pausedExecutions.updatedAt,
+  expiresAt: pausedExecutions.expiresAt,
+  triggerIds: sql<
+    string[] | null
+  >`coalesce(${pausedExecutions.metadata}->'triggerIds', ${pausedExecutions.executionSnapshot}->'triggerIds')`,
+}
+
+interface PausedExecutionKey {
+  workflowId: string
+  executionId: string
+}
+
+function pausedExecutionKeyFilter({ workflowId, executionId }: PausedExecutionKey) {
+  return and(
+    eq(pausedExecutions.workflowId, workflowId),
+    eq(pausedExecutions.executionId, executionId)
+  )
+}
+
+/** A paused execution with its resume queue, read without the execution snapshot. */
+interface PausedExecutionView extends PausedExecutionSummary {
   queue: ResumeQueueEntrySummary[]
+}
+
+interface PausedExecutionDetail extends PausedExecutionView {
+  executionSnapshot: SerializedSnapshot
 }
 
 interface PauseContextDetail {
@@ -454,6 +488,8 @@ interface EnqueueResumeArgs {
   contextId: string
   resumeInput: unknown
   userId: string
+  /** The caller resuming the run; omitted by an automatic resume, which continues the run as is. */
+  resumedBy?: ExecutionResumer
   /** Restrict which `pauseKind`s are eligible to resume. Defaults to allowing any. */
   allowedPauseKinds?: PauseKind[]
 }
@@ -611,6 +647,7 @@ export class PauseResumeManager {
       acc[point.contextId] = {
         contextId: point.contextId,
         blockId: PauseResumeManager.normalizePauseBlockId(point.blockId ?? point.contextId),
+        blockName: point.blockName,
         response: point.response,
         resumeStatus: point.resumeStatus,
         snapshotReady: point.snapshotReady,
@@ -782,21 +819,37 @@ export class PauseResumeManager {
   }
 
   static async enqueueOrStartResume(args: EnqueueResumeArgs): Promise<EnqueueResumeResult> {
-    const { executionId, workflowId, contextId, resumeInput, userId, allowedPauseKinds } = args
+    const {
+      executionId,
+      workflowId,
+      contextId,
+      resumeInput,
+      userId,
+      allowedPauseKinds,
+      resumedBy,
+    } = args
 
     return await execDb.transaction(async (tx) => {
-      const pausedExecution = await tx
-        .select()
+      const paused = await tx
+        .select({ execution: pausedExecutions, trigger: workflowExecutionLogs.trigger })
         .from(pausedExecutions)
+        .leftJoin(
+          workflowExecutionLogs,
+          and(
+            eq(workflowExecutionLogs.executionId, pausedExecutions.executionId),
+            eq(workflowExecutionLogs.workflowId, pausedExecutions.workflowId)
+          )
+        )
         .where(
           and(
             eq(pausedExecutions.executionId, executionId),
             eq(pausedExecutions.workflowId, workflowId)
           )
         )
-        .for('update')
+        .for('update', { of: pausedExecutions })
         .limit(1)
         .then((rows) => rows[0])
+      const pausedExecution = paused?.execution
 
       if (!pausedExecution) {
         throw new ResumeAdmissionError('Paused execution not found or already resumed', 404, false)
@@ -804,6 +857,18 @@ export class PauseResumeManager {
 
       if (!isResumablePausedStatus(pausedExecution.status)) {
         throw new ResumeAdmissionError('Paused execution is not resumable', 409, false)
+      }
+
+      /**
+       * A test run (a dry run or a workflow test) answered its writes with placeholders, and a
+       * resumed run carries no side-effect policy, so resuming it would send writes built on them.
+       */
+      if (paused.trigger === TEST_TRIGGER) {
+        throw new ResumeAdmissionError(
+          'A test run (a dry run or a workflow test) is never resumed: its outputs hold placeholders for the writes it did not send',
+          409,
+          false
+        )
       }
 
       const pausePoints = pausedExecution.pausePoints as Record<string, any>
@@ -864,7 +929,7 @@ export class PauseResumeManager {
         await tx
           .update(pausedExecutions)
           .set({
-            pausePoints: updatePausePointResumeStateSql(contextId, 'queued'),
+            pausePoints: updatePausePointResumeStateSql(contextId, 'queued', undefined, resumedBy),
             metadata: clearAutomaticResumeWaitingMetadataSql(contextId),
           })
           .where(eq(pausedExecutions.id, pausedExecution.id))
@@ -906,12 +971,13 @@ export class PauseResumeManager {
       await tx
         .update(pausedExecutions)
         .set({
-          pausePoints: updatePausePointResumeStateSql(contextId, 'resuming'),
+          pausePoints: updatePausePointResumeStateSql(contextId, 'resuming', undefined, resumedBy),
           metadata: clearAutomaticResumeWaitingMetadataSql(contextId),
         })
         .where(eq(pausedExecutions.id, pausedExecution.id))
 
       pausePoint.resumeStatus = 'resuming'
+      if (resumedBy) pausePoint.resumedBy = resumedBy
       pausePoint.automaticResumeWaitingReason = undefined
 
       return {
@@ -982,7 +1048,7 @@ export class PauseResumeManager {
          * reason, then throw so the attempt settles as failed below. The thrown
          * message stays stable; the underlying error rides on `cause`.
          */
-        const effectiveExecutionId = result.metadata?.executionId ?? resumeExecutionId
+        const effectiveExecutionId = pausedRunIdOf(result, resumeExecutionId)
         const failPause = async (reason: string, cause?: unknown): Promise<never> => {
           logger.error(
             reason,
@@ -1548,6 +1614,13 @@ export class PauseResumeManager {
       resumeTerminalNoop: stateCopy?.resumeTerminalNoop === true,
       resumeHasPendingPauses: Object.entries(pausePoints).some(
         ([id, point]) => id !== contextId && point.resumeStatus !== 'resumed'
+      ),
+      ...resumerOf(
+        baseSnapshot.metadata,
+        pausePoint.resumedBy,
+        Object.entries(pausePoints)
+          .filter(([id, point]) => id !== contextId && point.resumeStatus === 'resumed')
+          .map(([, point]) => point)
       ),
     }
 
@@ -2326,20 +2399,7 @@ export class PauseResumeManager {
           })
           .where(eq(pausedExecutions.executionId, targetParentExecutionId))
       } else {
-        await tx
-          .update(workflowExecutionLogs)
-          .set({ status: 'pending', executionDeadlineAt: null, ...revivedExecutionLogStamp })
-          .where(
-            and(
-              eq(workflowExecutionLogs.executionId, targetParentExecutionId),
-              sql`${workflowExecutionLogs.status} != 'cancelled'`,
-              sql`NOT EXISTS (
-                SELECT 1 FROM ${pausedExecutions}
-                WHERE ${pausedExecutions.executionId} = ${targetParentExecutionId}
-                  AND ${pausedExecutions.status} = 'cancelling'
-              )`
-            )
-          )
+        await reopenExecutionLogForNextPause(tx, targetParentExecutionId)
       }
     })
   }
@@ -3504,24 +3564,8 @@ export class PauseResumeManager {
       }
     }
 
-    /**
-     * The summary reads only `triggerIds` from the execution snapshot, whose
-     * serialized `snapshot` string can run to megabytes per row, so that one key
-     * is projected instead of shipping and parsing the whole document.
-     */
     const rows = await execDb
-      .select({
-        id: pausedExecutions.id,
-        workflowId: pausedExecutions.workflowId,
-        executionId: pausedExecutions.executionId,
-        status: pausedExecutions.status,
-        pausePoints: pausedExecutions.pausePoints,
-        metadata: pausedExecutions.metadata,
-        pausedAt: pausedExecutions.pausedAt,
-        updatedAt: pausedExecutions.updatedAt,
-        expiresAt: pausedExecutions.expiresAt,
-        triggerIds: sql<string[] | null>`${pausedExecutions.executionSnapshot}->'triggerIds'`,
-      })
+      .select(pausedExecutionViewColumns)
       .from(pausedExecutions)
       .where(whereClause)
       .orderBy(desc(pausedExecutions.pausedAt))
@@ -3546,60 +3590,55 @@ export class PauseResumeManager {
     return rows[0] ?? null
   }
 
-  static async getPausedExecutionDetail(options: {
-    workflowId: string
-    executionId: string
-  }): Promise<PausedExecutionDetail | null> {
-    const { workflowId, executionId } = options
-
-    const row = await execDb
-      .select()
+  /** A paused execution's human pause points and resume queue, read without the execution snapshot. */
+  static async getPausedExecutionView(
+    options: PausedExecutionKey
+  ): Promise<PausedExecutionView | null> {
+    const [row] = await execDb
+      .select(pausedExecutionViewColumns)
       .from(pausedExecutions)
-      .where(
-        and(
-          eq(pausedExecutions.workflowId, workflowId),
-          eq(pausedExecutions.executionId, executionId)
-        )
-      )
+      .where(pausedExecutionKeyFilter(options))
       .limit(1)
-      .then((rows) => rows[0])
+    return row ? PauseResumeManager.buildPausedExecutionView(row) : null
+  }
 
-    if (!row) {
-      return null
-    }
+  /** {@link getPausedExecutionView} plus the execution snapshot a resume restores from. */
+  static async getPausedExecutionDetail(
+    options: PausedExecutionKey
+  ): Promise<PausedExecutionDetail | null> {
+    const [row] = await execDb
+      .select({
+        ...pausedExecutionViewColumns,
+        executionSnapshot: pausedExecutions.executionSnapshot,
+      })
+      .from(pausedExecutions)
+      .where(pausedExecutionKeyFilter(options))
+      .limit(1)
+    if (!row) return null
 
+    const view = await PauseResumeManager.buildPausedExecutionView(row)
+    return view && { ...view, executionSnapshot: row.executionSnapshot as SerializedSnapshot }
+  }
+
+  private static async buildPausedExecutionView(
+    row: PausedExecutionSummaryRow & { pausePoints: unknown }
+  ): Promise<PausedExecutionView | null> {
     const queueEntries = await execDb
       .select()
       .from(resumeQueue)
-      .where(eq(resumeQueue.parentExecutionId, executionId))
+      .where(eq(resumeQueue.parentExecutionId, row.executionId))
       .orderBy(asc(resumeQueue.queuedAt))
 
-    const normalizedQueue = queueEntries.map((entry) =>
-      PauseResumeManager.normalizeQueueEntry(entry)
-    )
-    const queuePositions = PauseResumeManager.computeQueuePositions(normalizedQueue)
-    const latestEntries = PauseResumeManager.computeLatestEntriesByContext(normalizedQueue)
-
-    const pausePoints = PauseResumeManager.mapPausePoints(
+    const queue = queueEntries.map((entry) => PauseResumeManager.normalizeQueueEntry(entry))
+    const humanPoints = PauseResumeManager.mapPausePoints(
       row.pausePoints,
-      queuePositions,
-      latestEntries
+      PauseResumeManager.computeQueuePositions(queue),
+      PauseResumeManager.computeLatestEntriesByContext(queue)
     ).filter((point) => point.pauseKind !== 'time')
+    if (humanPoints.length === 0) return null
 
-    if (pausePoints.length === 0) {
-      return null
-    }
-
-    const executionSummary = PauseResumeManager.normalizePausedExecution(
-      { ...row, triggerIds: (row.executionSnapshot as SerializedSnapshot)?.triggerIds },
-      pausePoints
-    )
-
-    return {
-      ...executionSummary,
-      executionSnapshot: row.executionSnapshot as SerializedSnapshot,
-      queue: normalizedQueue,
-    }
+    const pausePoints = await namePausePoints(row.workflowId, row.executionId, humanPoints)
+    return { ...PauseResumeManager.normalizePausedExecution(row, pausePoints), queue }
   }
 
   static async getPauseContextDetail(options: {
@@ -3608,18 +3647,13 @@ export class PauseResumeManager {
     contextId: string
   }): Promise<PauseContextDetail | null> {
     const { workflowId, executionId, contextId } = options
-    const detail = await PauseResumeManager.getPausedExecutionDetail({ workflowId, executionId })
-
-    if (!detail) {
+    const view = await PauseResumeManager.getPausedExecutionView({ workflowId, executionId })
+    const pausePoint = view?.pausePoints.find((point) => point.contextId === contextId)
+    if (!view || !pausePoint) {
       return null
     }
 
-    const pausePoint = detail.pausePoints.find((point) => point.contextId === contextId)
-    if (!pausePoint) {
-      return null
-    }
-
-    const activeResumeEntry = detail.queue.find(
+    const activeResumeEntry = view.queue.find(
       (entry) =>
         entry.contextId === contextId && (entry.status === 'claimed' || entry.status === 'pending')
     )
@@ -3628,9 +3662,9 @@ export class PauseResumeManager {
     // are already returned via `pausePoint` below; strip them from
     // `execution.pausePoints` so a large HITL payload isn't duplicated in full
     // within the same response.
-    const execution: PausedExecutionDetail = {
-      ...detail,
-      pausePoints: detail.pausePoints.map(({ display, inputFields, ...point }) =>
+    const execution: PausedExecutionSummary = {
+      ...view,
+      pausePoints: view.pausePoints.map(({ display, inputFields, ...point }) =>
         point.response ? { ...point, response: { ...point.response, data: undefined } } : point
       ),
     }
@@ -3638,7 +3672,7 @@ export class PauseResumeManager {
     return {
       execution,
       pausePoint,
-      queue: detail.queue,
+      queue: view.queue,
       activeResumeEntry,
     }
   }
@@ -3837,6 +3871,7 @@ export class PauseResumeManager {
       return {
         contextId: point.contextId,
         blockId,
+        blockName: typeof point.blockName === 'string' ? point.blockName : undefined,
         response: point.response,
         registeredAt: point.registeredAt,
         resumeStatus: point.resumeStatus || 'paused',
@@ -3906,7 +3941,7 @@ export class PauseResumeManager {
       return ''
     }
 
-    const normalized = id.replace(/_loop\d+/g, '')
+    const normalized = stripLoopDigest(id)
 
     return normalized || id
   }

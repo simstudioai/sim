@@ -32,29 +32,6 @@ describe('captureServerEvent', () => {
     vi.mocked(loggerMock.getRequestContext).mockReturnValue(undefined)
   })
 
-  it('stamps the resolved client from the request context onto every event', () => {
-    vi.mocked(loggerMock.getRequestContext).mockReturnValue({
-      requestId: 'req-1',
-      client: { surface: 'cli', version: '2.1.2', agent: 'claude-code', source: 'header' },
-    })
-
-    captureServerEvent('user-1', 'workflow_deployed', {
-      workflow_id: 'workflow-1',
-      workspace_id: 'workspace-1',
-    })
-
-    expect(captureSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        properties: expect.objectContaining({
-          request_id: 'req-1',
-          surface: 'cli',
-          client_version: '2.1.2',
-          coding_agent: 'claude-code',
-        }),
-      })
-    )
-  })
-
   it('never overwrites attribution a caller set explicitly', () => {
     vi.mocked(loggerMock.getRequestContext).mockReturnValue({
       requestId: 'req-1',

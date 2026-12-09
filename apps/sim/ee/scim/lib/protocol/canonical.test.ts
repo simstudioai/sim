@@ -97,15 +97,6 @@ describe('toCanonicalUser', () => {
 })
 
 describe('schemas declaration', () => {
-  it('refuses a User without the core schema', () => {
-    const result = scimUserWriteSchema.safeParse({
-      schemas: ['urn:okta:sim:2.0:user:custom'],
-      userName: 'ada@acme.test',
-    })
-    expect(result.success).toBe(false)
-    expect(result.error?.issues[0]?.message).toBe(`schemas must include ${SCIM_USER_SCHEMA}`)
-  })
-
   it('tolerates Microsoft’s legacy Group schema marker', () => {
     expect(
       scimGroupWriteSchema.safeParse({

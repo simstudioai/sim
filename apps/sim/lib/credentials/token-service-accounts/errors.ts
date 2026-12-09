@@ -1,5 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
+import { parseRetryAfter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
@@ -27,24 +30,72 @@ export type TokenServiceAccountValidationCode =
    */
   | 'unsupported_use'
   /**
+   * The credential signs in to a different cloud instance than the one this service calls: a
+   * US Government or China Microsoft app credential picked for a tool that calls the global cloud.
+   */
+  | 'cloud_mismatch'
+  /**
    * The provider refused this grant for the account the credential names, although the client
    * itself may be valid: Shopify answers `shop_not_permitted` when the app and the store are not
    * in the same Shopify organization.
    */
   | 'grant_not_permitted'
 
+export interface TokenServiceAccountValidationErrorOptions {
+  /** See {@link TokenServiceAccountValidationError.userMessage}. */
+  message?: string
+  /** See {@link TokenServiceAccountValidationError.retryAfterMs}. */
+  retryAfterMs?: number
+  /** See {@link TokenServiceAccountValidationError.replayForMs}. */
+  replayForMs?: number
+}
+
 export class TokenServiceAccountValidationError extends Error {
+  /**
+   * The provider's `Retry-After` on a 429 or 503 answer, in milliseconds, uncapped as the provider
+   * sent it. Absent when the provider named none. Only ever set from a provider's own answer.
+   */
+  public readonly retryAfterMs?: number
+
+  /**
+   * How much longer, in milliseconds, this failure is replayed to later callers before the provider
+   * is asked again, whether it was just answered or is itself a replay. It says when the provider
+   * will next be asked, not that asking will then succeed (a refusal of the credentials carries it
+   * too).
+   */
+  public readonly replayForMs?: number
+
+  /**
+   * A message for the user naming what the credential refused and what to change. Absent when the
+   * code alone says enough; the error's `message` is then just its code.
+   */
+  public readonly userMessage?: string
+
   constructor(
     public readonly code: TokenServiceAccountValidationCode,
     public readonly status: number,
-    public readonly logDetail?: Record<string, unknown>
+    public readonly logDetail?: Record<string, unknown>,
+    options: TokenServiceAccountValidationErrorOptions = {}
   ) {
-    super(code)
+    super(options.message ?? code)
     this.name = 'TokenServiceAccountValidationError'
+    if (options.message !== undefined) this.userMessage = options.message
+    if (options.retryAfterMs !== undefined) this.retryAfterMs = options.retryAfterMs
+    if (options.replayForMs !== undefined) this.replayForMs = options.replayForMs
   }
 }
 
-const ERROR_SNIPPET_MAX_LENGTH = 500
+const ERROR_SNIPPET_MAX_LENGTH = 200
+const CONTROL_CHARACTERS_GLOBAL = /[\u0000-\u001f\u007f]+/g
+
+/**
+ * Bounds a provider error body for server logs. Validators reach hosts the user typed, so the
+ * text is attacker-controlled: keep enough to diagnose a real provider failure, with control
+ * characters collapsed so it cannot forge log structure.
+ */
+export function toProviderErrorLogSnippet(text: string): string {
+  return truncate(text.replace(CONTROL_CHARACTERS_GLOBAL, ' '), ERROR_SNIPPET_MAX_LENGTH)
+}
 
 /**
  * Narrows the optional `clientSecret` for the single-grant client-credential
@@ -127,6 +178,16 @@ export function providerFailureCode(
     : 'provider_unavailable'
 }
 
+/**
+ * The `Retry-After` of a 429 (RFC 6585) or 503 (RFC 9110 section 15.6.4) answer in milliseconds,
+ * as delay-seconds or an HTTP-date (RFC 9110 section 10.2.3); `undefined` for any other status or
+ * a missing or unparsable header. Uncapped: the caller that waits decides how long is too long.
+ */
+export function throttledRetryAfterMs(response: ProviderResponse): number | undefined {
+  if (response.status !== 429 && response.status !== 503) return undefined
+  return parseRetryAfter(response.headers.get('retry-after'), Number.POSITIVE_INFINITY) ?? undefined
+}
+
 export interface FetchProviderOptions {
   /**
    * Validation code thrown when the host does not resolve (`ENOTFOUND` only —
@@ -157,7 +218,8 @@ export function isHostNotFound(error: unknown): boolean {
  * (DNS, TLS, connection reset) to `provider_unavailable` so they never escape
  * as raw undici errors — whose `cause` can carry connection details — and are
  * never blamed on the pasted token. DNS-resolution failures can optionally be
- * mapped to a different code via {@link FetchProviderOptions}.
+ * mapped to a different code via {@link FetchProviderOptions}. A blocked or unavailable
+ * organization egress route is Sim's outage, not the provider's, so it propagates unchanged.
  *
  * Redirects are refused (`redirect: 'error'`) unless `init` names another mode:
  * every caller sends a secret, and fetch replays custom headers and 307/308
@@ -173,9 +235,10 @@ export async function fetchProvider(
   try {
     const timeout = AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS)
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-    return await fetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
+    return await outboundFetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
   } catch (error) {
     init.signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     // Only ENOTFOUND proves the host doesn't exist; EAI_AGAIN is a transient
     // resolver failure and stays provider_unavailable.
     if (options?.dnsFailureCode && isHostNotFound(error)) {
@@ -237,7 +300,7 @@ export async function readProviderErrorSnippet(res: ProviderResponse): Promise<s
       maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
       label: 'provider error response',
     })
-    return truncate(text, ERROR_SNIPPET_MAX_LENGTH)
+    return toProviderErrorLogSnippet(text)
   } catch {
     return ''
   }
@@ -254,7 +317,7 @@ export async function readProviderErrorSnippet(res: ProviderResponse): Promise<s
  * classifying a permanently-wrong `domain`, `orgId`, or `clientId` as an outage
  * makes it retry forever. A 4xx that is not 408/429 is by definition something
  * the caller must change, so it is answered as a caller error and never
- * advertises a retry.
+ * advertises a retry. A 429 or 503 carries its `Retry-After` as `retryAfterMs`.
  *
  * `invalid_credentials` covers the whole non-transient 4xx range rather than
  * splitting further: telling a rejected token apart from a wrong host takes
@@ -268,9 +331,10 @@ export async function throwForProviderResponse(
 ): Promise<void> {
   if (res.ok) return
   const body = await readProviderErrorSnippet(res)
-  throw new TokenServiceAccountValidationError(providerFailureCode(res.status), res.status, {
-    step,
-    body,
-    ...context,
-  })
+  throw new TokenServiceAccountValidationError(
+    providerFailureCode(res.status),
+    res.status,
+    { step, body, ...context },
+    { retryAfterMs: throttledRetryAfterMs(res) }
+  )
 }

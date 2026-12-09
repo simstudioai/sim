@@ -81,18 +81,6 @@ describe('renderSimPageDocumentWithAssets memory bounds', () => {
     )
   })
 
-  it('never offers a download more than the per-image limit', async () => {
-    mockRenderSimPageDocument.mockReturnValue(documentReferencing(['solo']))
-    mockGetFileMetadataById.mockResolvedValue(imageRecord('solo', 1024))
-    mockDownloadFile.mockResolvedValue(Buffer.from('png-bytes'))
-
-    await renderSimPageDocumentWithAssets('source', { workspaceId: WORKSPACE_ID })
-
-    expect(mockDownloadFile).toHaveBeenCalledWith(
-      expect.objectContaining({ maxBytes: 8 * MB, context: 'workspace' })
-    )
-  })
-
   it('keeps the URL reference when a capped download rejects', async () => {
     mockRenderSimPageDocument.mockReturnValue(documentReferencing(['big']))
     mockGetFileMetadataById.mockResolvedValue(imageRecord('big', 1024))

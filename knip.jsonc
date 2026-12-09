@@ -38,9 +38,7 @@
         // Bundled by build:xlsx-worker and spawned as a worker thread by filename.
         "lib/file-parsers/xlsx-worker-entry.ts",
         // Compile-time fixture compatibility assertion, included by tsconfig.
-        "lib/table/fixture-contract.ts",
-        // scripts/generate-docs.ts imports this through pathToFileURL.
-        "app/(landing)/integrations/data/landing-content.ts"
+        "lib/table/fixture-contract.ts"
       ],
       // Required/discoverable barrels whose children have direct live imports.
       // Ignore only the barrel file finding, so it cannot keep dead children alive.
@@ -71,11 +69,7 @@
         "lib/api/contracts/tools/communication/index.ts": ["files"],
         "lib/api/contracts/tools/databases/index.ts": ["files"],
         "lib/api/contracts/tools/media/index.ts": ["files"],
-        "lib/api/contracts/v1/index.ts": ["files"],
-        "app/(landing)/components/shared/two-block-workflow-preview/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-card/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-media/index.ts": ["files"],
-        "app/(landing)/customers/components/customer-story-page/index.ts": ["files"]
+        "lib/api/contracts/v1/index.ts": ["files"]
       },
       "ignoreDependencies": [
         // docker/app.Dockerfile invokes this binary to rebuild isolated-vm.
@@ -114,8 +108,7 @@
     },
     "apps/desktop": {
       "includeEntryExports": false,
-      // scripts/build.ts and e2e/updater.spec.ts supply these to esbuild by path; the nested
-      // Playwright run in e2e/check-report.spec.ts loads worker-restart.ts through its config.
+      // scripts/build.ts and e2e/updater.spec.ts supply these to esbuild by path.
       "entry": [
         "src/main/index.ts",
         "src/preload/*.ts",
@@ -123,7 +116,6 @@
         "src/renderer/*/index.tsx",
         "scripts/*.ts",
         "e2e/fixtures/updater.ts",
-        "e2e/fixtures/worker-restart.ts",
         // The native permission test launches this Electron fixture by filename.
         "native/computer-use/tests/electron-fixture/*.cjs"
       ],
@@ -175,6 +167,31 @@
       "entry": ["src/index.ts", "src/runtime.ts", "scripts/*.ts"]
     },
     "packages/sim-setup": { "includeEntryExports": false },
+    // Entry exports stay checked, so a `./codegen` export nothing in the monorepo imports fails.
+    // Exempt: `core.d.ts` and `workspace/*.d.ts`, the authoring surface workflow files outside
+    // this monorepo import (the CLI writes them next to those files as `CORE_DTS` and
+    // `WORKSPACE_SDK_DTS`), so no workspace imports them. `test/examples`, `test/negative` and `test/core` are type-check fixtures whose
+    // default export is the workflow: nothing imports them, because `test/typecheck-project.ts`
+    // globs them into a tsconfig that a test runs tsgo against. `cookbook/examples/*.ts` are
+    // the examples the CLI writes as text (`COOKBOOK_EXAMPLES`), type-checked by apps/sim's real-catalog test;
+    // `cookbook/workspace/**` is the example workspace directory it writes as `WORKSPACE_COOKBOOK`
+    // (its `tools/*.js` is custom tool code, which runs in a sandbox, not as a module).
+    "packages/workflow-sdk": {
+      "entry": [
+        "scripts/*.ts",
+        "cookbook/examples/*.ts",
+        "cookbook/workspace/**/*.{ts,js}",
+        "test/core/*.ts",
+        "test/examples/*.ts",
+        "test/negative/*.ts"
+      ],
+      "ignoreIssues": {
+        "src/core.d.ts": ["exports", "types"],
+        "src/workspace/*.d.ts": ["exports", "types"],
+        "cookbook/**": ["exports"],
+        "test/{core,examples,negative}/*.ts": ["exports"]
+      }
+    },
     // This shared config is consumed by apps that own the Next dependency.
     "packages/tsconfig": { "ignoreUnresolved": ["next"] }
   }

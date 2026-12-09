@@ -8,6 +8,7 @@ import {
   parseThriveResponse,
 } from '@/tools/thrive/utils'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listEnrolmentsTool: ToolConfig<
   ThriveListEnrolmentsParams,
@@ -17,6 +18,7 @@ export const listEnrolmentsTool: ToolConfig<
   name: 'Thrive List Enrolments',
   description: 'List enrolments for a compliance assignment in Thrive.',
   version: '1.0.0',
+  effect: 'read',
   oauth: THRIVE_CREDENTIAL_OAUTH,
 
   params: {
@@ -80,7 +82,7 @@ export const listEnrolmentsTool: ToolConfig<
   request: {
     url: (params) => {
       const url = new URL(
-        `${getThriveBaseUrl(params.host, 'v1')}/assignments/${encodeURIComponent(params.assignmentId)}/enrolments`
+        `${getThriveBaseUrl(params.host, 'v1')}/assignments/${safeUrlPathSegment(params.assignmentId, 'assignmentId')}/enrolments`
       )
       appendThriveQuery(url, 'updatedAtFrom', params.updatedAtFrom)
       appendThriveQuery(url, 'updatedAtTo', params.updatedAtTo)

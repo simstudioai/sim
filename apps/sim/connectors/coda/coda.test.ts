@@ -15,12 +15,6 @@ const page = {
   isHidden: false,
   isEffectivelyHidden: false,
 }
-const _table = {
-  id: 'grid-1',
-  name: 'Tasks',
-  browserLink: 'https://coda.io/d/_ddoc-1/Tasks_t1',
-  tableType: 'table',
-}
 const config = { docIds: ['doc-1'] }
 const line = (content: string) => ({ type: 'line', itemContent: { format: 'plainText', content } })
 

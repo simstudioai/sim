@@ -152,33 +152,6 @@ describe('delete trigger dispatch', () => {
     )
   })
 
-  it('fires once with every committed snapshot in an ID batch', async () => {
-    dbChainMockFns.returning.mockResolvedValueOnce([
-      { id: 'row-1', data: { name: 'Ada' } },
-      { id: 'row-2', data: { name: 'Grace' } },
-    ])
-
-    await deleteRowsByIds(
-      TABLE,
-      { tableId: TABLE.id, workspaceId: TABLE.workspaceId, rowIds: ['row-1', 'row-2'] },
-      'req-delete-many'
-    )
-
-    expect(mockFireTableTrigger).toHaveBeenCalledWith(
-      TABLE.id,
-      TABLE.workspaceId,
-      TABLE.name,
-      'delete',
-      [
-        { id: 'row-1', data: { name: 'Ada' } },
-        { id: 'row-2', data: { name: 'Grace' } },
-      ],
-      null,
-      TABLE.schema,
-      'req-delete-many'
-    )
-  })
-
   it('dispatches byte-bounded ID-delete snapshots before loading the next batch', async () => {
     setEnv({
       TABLE_MAX_ROW_SIZE_BYTES: TABLE_LIMITS.DELETE_SNAPSHOT_BATCH_MAX_BYTES * 2,

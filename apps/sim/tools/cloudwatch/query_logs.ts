@@ -13,6 +13,7 @@ export const queryLogsTool: InternalToolConfig<
   name: 'CloudWatch Query Logs',
   description: 'Run a CloudWatch Log Insights query against one or more log groups',
   version: '1.0.0',
+  effect: 'write',
   oauth: AWS_CREDENTIAL_OAUTH,
 
   params: {
@@ -92,6 +93,7 @@ export const queryLogsTool: InternalToolConfig<
         results: data.output.results,
         statistics: data.output.statistics,
         status: data.output.status,
+        queryId: data.output.queryId ?? null,
       },
     }
   },
@@ -116,6 +118,11 @@ export const queryLogsTool: InternalToolConfig<
     status: {
       type: 'string',
       description: 'Query completion status (Complete, Failed, Cancelled, or Timeout)',
+    },
+    queryId: {
+      type: 'string',
+      description: 'ID of the Logs Insights query',
+      optional: true,
     },
   },
 }

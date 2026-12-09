@@ -35,12 +35,14 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const {
   mockGetWorkspaceHostContextForViewer,
+  mockGetWorkspacePermissions,
   mockKnowledgePresenterList,
   mockListPinnedItemsForUser,
   mockListWorkspacesForViewer,
   mockListMothershipChats,
 } = vi.hoisted(() => ({
   mockGetWorkspaceHostContextForViewer: vi.fn(),
+  mockGetWorkspacePermissions: vi.fn(),
   mockKnowledgePresenterList: vi.fn(),
   mockListPinnedItemsForUser: vi.fn(),
   mockListWorkspacesForViewer: vi.fn(),
@@ -56,6 +58,9 @@ vi.mock('@/lib/pinned-items/queries', () => ({
   listPinnedItemsForUser: mockListPinnedItemsForUser,
 }))
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@/lib/workspaces/permissions/viewer', () => ({
+  getWorkspacePermissionsForAuthorizedViewer: mockGetWorkspacePermissions,
+}))
 vi.mock('@/lib/workflows/queries', () => workflowsQueriesMock)
 vi.mock('@/lib/workspaces/list', () => ({
   listWorkspacesForViewer: mockListWorkspacesForViewer,
@@ -112,8 +117,6 @@ for (const authorize of [
   authorize.mockImplementation((...args: unknown[]) => mockAuthorizeResource(...args))
 }
 
-const mockGetWorkspacePermissions =
-  permissionsMockFns.mockGetWorkspacePermissionsForAuthorizedViewer
 const mockListTables = tableServiceMockFns.mockListTables
 const mockGetWorkspaceMemberProfiles = permissionsMockFns.mockGetWorkspaceMemberProfiles
 

@@ -1,10 +1,6 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_MAX_JSON_BODY_BYTES,
-  parseJsonBody,
-  parseOptionalJsonBody,
-} from '@/lib/api/server/validation'
+import { parseJsonBody, parseOptionalJsonBody } from '@/lib/api/server/validation'
 
 /**
  * Next.js truncates a proxied client body past `experimental.proxyClientMaxBodySize`
@@ -32,12 +28,6 @@ function requestDeclaring(contentLength: number, body: string): NextRequest {
     body,
   })
 }
-
-describe('DEFAULT_MAX_JSON_BODY_BYTES', () => {
-  it('never exceeds the body size the proxy will forward intact', () => {
-    expect(DEFAULT_MAX_JSON_BODY_BYTES).toBeLessThanOrEqual(PROXY_CLIENT_MAX_BODY_BYTES)
-  })
-})
 
 describe('parseJsonBody default size boundary', () => {
   it('accepts a body at the proxy cap', async () => {

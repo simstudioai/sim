@@ -51,12 +51,6 @@ const FEATURE_FLAGS = {
       'Enable dashboard resources, rendering, analytics, and Mothership authoring. Supports global and organization rollout; disabled by default.',
     fallback: 'DASHBOARDS',
   },
-  'mothership-computer-use': {
-    description:
-      'Enable native macOS computer use in Mothership. Supports global and organization rollout; ' +
-      'personal workspaces follow the global switch. Each device must also opt in.',
-    fallback: 'MSHIP_COMPUTER_USE',
-  },
   'workflow-tests': {
     description:
       'Enable workflow tests: the workspace Tests page, tests/<name>.test.js files, and the Sim tests tool. Supports global and organization rollout; disabled by default.',
@@ -133,12 +127,36 @@ const FEATURE_FLAGS = {
       'unreachable the host stays in use.',
     fallback: null,
   },
+  'organization-activity-rollup-reads': {
+    description:
+      'Serve organization activity summaries and breakdowns from the hourly workflow activity ' +
+      'rollup where it covers the window, with identical results. Supports organization rollout; ' +
+      'off by default, which reads the source tables. Off-AppConfig falls back to ' +
+      'ORGANIZATION_ACTIVITY_ROLLUP_READS.',
+    fallback: 'ORGANIZATION_ACTIVITY_ROLLUP_READS',
+  },
+  'activity-rollup-maintenance': {
+    description:
+      'Run the activity rollup pass on its cron: backfill and maintain workflow_activity_hourly. ' +
+      'Global on/off only; off by default, which starts no pass. Off-AppConfig falls back to ' +
+      'ACTIVITY_ROLLUP_MAINTENANCE.',
+    fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
+  },
   'mothership-abandoned-run-takeover-disabled': {
     description:
       'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +
       're-running their interrupted tool. Global on/off only; on stops every takeover scan. ' +
       'Off by default, so takeovers run unless this is turned on.',
     fallback: null,
+  },
+  'sponsored-subscriptions': {
+    description:
+      'Allow issuing sponsorships: the admin sponsored Team and Enterprise pilot issue, and ' +
+      'sponsored subscription offers. Paid Enterprise offers are unaffected. Global on/off only; ' +
+      'off by default. Keep it off on prod until the previous release has fully drained: that ' +
+      'release treats a sponsored Team as a paid Team. Remove in SIM-941. Off-AppConfig falls ' +
+      'back to SPONSORED_SUBSCRIPTIONS.',
+    fallback: 'SPONSORED_SUBSCRIPTIONS',
   },
 } satisfies Record<string, FeatureFlagDefinition>
 

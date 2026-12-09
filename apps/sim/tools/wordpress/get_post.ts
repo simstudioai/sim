@@ -1,4 +1,5 @@
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 import {
   WORDPRESS_COM_API_BASE,
   type WordPressGetPostParams,
@@ -10,6 +11,7 @@ export const getPostTool: ToolConfig<WordPressGetPostParams, WordPressGetPostRes
   name: 'WordPress Get Post',
   description: 'Get a single blog post from WordPress.com by ID',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -33,7 +35,8 @@ export const getPostTool: ToolConfig<WordPressGetPostParams, WordPressGetPostRes
   },
 
   request: {
-    url: (params) => `${WORDPRESS_COM_API_BASE}/${params.siteId}/posts/${params.postId}`,
+    url: (params) =>
+      `${WORDPRESS_COM_API_BASE}/${safeUrlPathSegment(params.siteId, 'siteId')}/posts/${safeUrlPathSegment(params.postId, 'postId')}`,
     method: 'GET',
     headers: (params) => ({
       'Content-Type': 'application/json',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { liveCitationId } from '@/lib/knowledge/search/citation'
 import {
   encodeLiveReference,
   type LiveReference,
@@ -65,5 +66,11 @@ describe('live document IDs', () => {
       id: `src/${'設計書'.repeat(150)}.md`,
     } as const
     expect(encodeLiveReference(reference, owner).length).toBeLessThan(earlierForm(reference).length)
+  })
+
+  it('tells a caller holding a citation ID to read the citation’s documentId or url', () => {
+    expect(() =>
+      readLiveReference(liveCitationId(encodeLiveReference(thread, owner)), owner)
+    ).toThrow('Read the citation’s documentId or url')
   })
 })

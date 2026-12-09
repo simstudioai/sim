@@ -1,16 +1,17 @@
 import { AuthLegal } from '@sim/auth-ui'
-import { getBrandConfig } from '@/ee/whitelabeling'
+import { SIM_SITE_URL } from '@sim/utils/site'
 
 interface AuthLegalFooterProps {
   action: string
 }
+
+/** The legal pages live on the public website, which self-hosted deployments do not serve. */
 export function AuthLegalFooter({ action }: AuthLegalFooterProps) {
-  const brand = getBrandConfig()
   return (
     <AuthLegal
       action={action}
-      termsHref={brand.termsUrl || '/terms'}
-      privacyHref={brand.privacyUrl || '/privacy'}
+      termsHref={`${SIM_SITE_URL}/terms`}
+      privacyHref={`${SIM_SITE_URL}/privacy`}
     />
   )
 }

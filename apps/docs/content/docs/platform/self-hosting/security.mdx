@@ -9,16 +9,17 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 
 ## Pre-launch checklist
 
-- All five secrets generated fresh, stored in a secret manager, and **`ENCRYPTION_KEY` backed up separately**
-- `BETTER_AUTH_SECRET` identical on app and realtime
-- Images pinned to an explicit tag or digest on app, realtime, and migrations
+- Every secret generated fresh, stored in a secret manager, and the encryption keys backed up separately
+- Installed from a chart example older than 1.11.20? Those shipped literal placeholder secrets that passed validation; rotate any you did not override
+- A pinned chart version or `SIM_VERSION`, so app, realtime, and migrations run one release
 - TLS terminating at the ingress; HTTP redirected or disabled
 - `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the real public origin
 - `AUTH_TRUSTED_PROXIES` set if behind a load balancer
-- Signup restricted (`DISABLE_REGISTRATION` or `ALLOWED_LOGIN_DOMAINS`)
+- Signup restricted (`REGISTRATION_MODE=closed` or `ALLOWED_LOGIN_DOMAINS`)
 - `DISABLE_AUTH` **not** set
 - NetworkPolicy enabled and `ingressFrom` scoped to the ingress controller
 - Namespace labelled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
+- With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
 - Object storage buckets private, with CORS limited to your Sim origin
 - Database reachable only from the deployment — on Compose, no host `ports:` mapping on the `db` service, or one bound to `127.0.0.1` — with a generated `POSTGRES_PASSWORD`
 - TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS — the shipped Compose database does not enable it
@@ -26,31 +27,27 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 - Sandbox strategy and required immutable images configured for user code
 - Stored PII policy and internal masking path verified if redaction is required
 
-## Restricting who can use the instance
+## Access and client IPs
 
-Signup allowlists and blocklists, social-login toggles, SSO, and the `DISABLE_AUTH` escape hatch are all covered in [Authentication](/platform/self-hosting/authentication). Restrict signup before exposing the instance, and never set `DISABLE_AUTH=true` behind an internet-facing ingress.
-
-## Client IP and forwarded headers
-
-Behind a load balancer, `X-Forwarded-For` is client-controllable. Set `AUTH_TRUSTED_PROXIES` to your proxies' actual addresses so Better Auth resolves the real client IP, and `TRUSTED_ORIGINS` if users reach Sim from more than one origin. Both are covered in [Authentication](/platform/self-hosting/authentication#behind-a-load-balancer).
+Restrict sign-up before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` to your proxies so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
 
 ## Secrets
 
-Five secrets drive the security of a deployment. Generate each with `openssl rand -hex 32`.
+Generate each secret with `openssl rand -hex 32` and keep it in a secret manager, with a recovery copy stored apart from database backups.
 
-| Secret | Protects | Rotatable |
+| Secret | Protects | Rotate |
 |---|---|---|
-| `BETTER_AUTH_SECRET` | Session tokens | Yes — invalidates all sessions |
-| `ENCRYPTION_KEY` | Workspace env vars, stored provider keys, MCP OAuth credentials, connected-account OAuth tokens, deployment/chat secrets | **No** — see below |
-| `API_ENCRYPTION_KEY` | Encrypted stored API-key material when configured | Rotation needs re-encryption; existing hash-based authentication continues, but old encrypted material cannot be decrypted with a new key |
-| `INTERNAL_API_SECRET` | Service-to-service calls | Yes — roll app and realtime together |
-| `CRON_SECRET` | Background job endpoints | Yes — roll app and cron together |
+| `ENCRYPTION_KEY` | Workspace and personal environment variables, stored provider keys, MCP OAuth credentials, connected-account tokens, deployment and Chat secrets. Must be 64 hex characters | **Never.** There is no re-encryption procedure |
+| `API_ENCRYPTION_KEY` | Stored Sim API-key material. Without it, legacy API keys can be stored in plain text. Must be 64 hex characters | Not without re-encryption; stored material becomes unreadable |
+| `BETTER_AUTH_SECRET` | Sessions. Must be identical on the app and realtime | Signs everyone out |
+| `INTERNAL_API_SECRET` | Calls between the app, realtime, and a self-run Mothership | Roll all of them together |
+| `CRON_SECRET` | The background job endpoints | Roll the app and scheduler together |
 
 <Callout type="error">
-  Changing `ENCRYPTION_KEY` without re-encrypting existing data makes that data unreadable until the original key is restored. Losing the original key makes the data unrecoverable. Back it up independently of the database.
+  A database backup is only readable with the `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` that encrypted it. Lose or change a key and every value it protected is unrecoverable: integrations and saved keys fail even though the app still loads and signs in. Back the keys up separately from the database, and never generate new ones for an existing installation.
 </Callout>
 
-`BETTER_AUTH_SECRET` must be **identical** on the app and realtime services — they share sessions through the database, and a mismatch means realtime rejects every authenticated socket.
+On Helm, choose how secrets reach pods with the [secret strategy](/platform/self-hosting/kubernetes#secret-stores). A secret committed to a values file stays in Git history.
 
 ### Account token sealing
 
@@ -65,23 +62,18 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
   Once tokens are sealed, do not roll back to a release older than v0.9.33. Those releases cannot read sealed tokens, so every connected account would have to be reconnected. Opting out does not unseal stored tokens.
 </Callout>
 
-### Storing them
+## Verify the chart [#verify-the-chart]
 
-Choose how to supply secrets:
+Published charts carry Sigstore keyless signatures and build-provenance attestations in the registry. With cosign 3.0 or later:
 
-1. **`--set` on the command line** — dev only. Values appear in `helm get values` output and shell history.
-2. **A pre-created Kubernetes Secret** — set `app.secrets.existingSecret.enabled: true` and the secret name. Works with Sealed Secrets and SOPS. The secret is consumed wholesale and must use the standard key names.
-3. **External Secrets Operator** — sync from Vault, AWS Secrets Manager, Azure Key Vault, or GCP Secret Manager. Recommended.
+```bash
+cosign verify "ghcr.io/simstudioai/charts/sim:$CHART_VERSION" \
+  --certificate-identity-regexp '^https://github.com/simstudioai/sim/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify "oci://ghcr.io/simstudioai/charts/sim:$CHART_VERSION" --repo simstudioai/sim
+```
 
-The delivery mode changes how values reach pods:
-
-| Mode | Behavior |
-|---|---|
-| Default | `app.env` and `realtime.env` keys go into a chart-managed Secret consumed through `envFrom` |
-| External Secrets | The operator populates the app Secret from `externalSecrets.remoteRefs.app`; an unmapped non-empty `app.env` key fails rendering |
-| `existingSecret` | The pre-created Secret supplies values. Non-empty `app.env` overrides are inlined on the pod and shadow Secret values; supply secrets through the Secret in this mode |
-
-A secret committed to `values.yaml` remains in Git history.
+There is no GPG `.prov` file, so `helm install --verify` does not apply. When you mirror a chart, copy its signature and attestation too.
 
 ## Network boundaries
 
@@ -157,7 +149,7 @@ Guarded application requests refuse these metadata destinations regardless of th
 
 ### Optional Chat service NetworkPolicy
 
-The `copilot` and `copilot-postgresql` workloads deliberately have no policy of their own, and neither do the CronJob pods — nothing in the chart's policies selects them, so they are unisolated whenever `networkPolicy.enabled: true`. The `copilot` service requires `REDIS_URL` on a non-443 port, and the chart cannot know your Redis host at render time — a default egress rule would block Redis on most installs. If you run `networkPolicy.enabled: true` with `copilot.enabled: true`, those two pods are unisolated until you write dedicated NetworkPolicies for them. The chart-level `networkPolicy.egress` list does not reach them — it is only rendered into the policies the chart creates, and it creates none for these workloads.
+The `copilot` and `copilot-postgresql` workloads deliberately have no policy of their own, and neither do the CronJob pods — nothing in the chart's policies selects them, so they are unisolated whenever `networkPolicy.enabled: true`. The `copilot` service may use an external Redis or PostgreSQL on a port the chart cannot know at render time, so a default egress rule would block it. If you run `networkPolicy.enabled: true` with `copilot.enabled: true`, those two pods are unisolated until you write dedicated NetworkPolicies for them. The chart-level `networkPolicy.egress` list does not reach them — it is only rendered into the policies the chart creates, and it creates none for these workloads.
 
 ### Pod Security Standards
 
@@ -166,6 +158,8 @@ Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege e
 ```bash
 kubectl label namespace simstudio pod-security.kubernetes.io/enforce=restricted
 ```
+
+The Kubernetes sandbox namespace is the other exception, by design: the chart labels it `enforce=baseline`, because the sandbox agent runs as root and adds capabilities that `restricted` forbids. A microVM or gVisor runtime is what contains it; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#install-with-helm).
 
 `readOnlyRootFilesystem` is not set by default: Postgres and Ollama need a writable root, and the app container writes to Next.js's `.next/cache`. It is viable on the genuinely stateless services — set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` (the copilot keys nest one level deeper) to `readOnlyRootFilesystem: true`, and mount an `emptyDir` at `/tmp` via the matching `extraVolumes` / `extraVolumeMounts`.
 
@@ -178,14 +172,13 @@ Workflows can execute user-authored JavaScript and Python. Know which sandbox yo
 | **isolated-vm** (default) | none | V8 isolate in a Node child worker inside the app container. The worker shares the container's network namespace and OS/filesystem context. JavaScript only. |
 | **E2B** | `E2B_ENABLED=true`, `E2B_API_KEY`, `E2B_FUNCTION_TEMPLATE_ID`, `E2B_FUNCTION_TEMPLATE_GENERATION` | Remote sandbox per execution; requires outbound access to E2B. Review the provider's isolation and network configuration. |
 | **Daytona** | `SANDBOX_PROVIDER=daytona`, `DAYTONA_API_KEY`, `DAYTONA_FUNCTION_SNAPSHOT_ID` | Remote sandbox per execution. |
+| **Kubernetes** | `sandbox.kubernetes.enabled: true` and a `runtimeClass.preset` in the Helm chart (`SANDBOX_PROVIDER=kubernetes`, `SANDBOX_K8S_RUNTIME_CLASS`) | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass (EKS Nitro Sandboxes, GKE Sandbox, AKS Pod Sandboxing, or self-managed). Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`. Default-deny ingress, egress to the public internet only, no ServiceAccount token. See [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). |
 
 Python, Shell, JavaScript with external imports, and tooling-dependent blocks
-require a remote sandbox provider. On a billing-free self-host the provider and
-Function base are not sufficient on their own: `SANDBOXES_ENABLED` grants the
-server-side entitlement (so does the `ENTERPRISE_ENABLED` master switch when `SANDBOXES_ENABLED`
-is left unset), and without that entitlement a workspace offers no Shell language and the
-Sandboxes settings page shows an upgrade notice even when the provider is configured correctly. JavaScript without `import` or `require`
-continues to run in the local isolate when no remote provider is configured.
+require a remote sandbox provider and, on a billing-disabled self-host, the sandbox
+entitlement. See [Enable sandbox access and controls](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls).
+JavaScript without `import` or `require` continues to run in the local isolate when
+no remote provider is configured.
 
 <Callout type="warn">
   **The credential alone does not enable a remote sandbox.** Each provider also needs an *immutable* reference to the dedicated Function image, and Sim validates the format before it will use it — an old shell template or snapshot name is deliberately not accepted as a fallback:
@@ -197,27 +190,13 @@ continues to run in the local isolate when no remote provider is configured.
   Without valid provider credentials and the required Function image, code that needs a remote sandbox fails with a configuration error. Verify readiness before enabling its browser controls.
 </Callout>
 
-Two browser-side variables assert readiness in the UI; neither is derived automatically:
-
-| Variable | Effect when unset |
-|---|---|
-| `NEXT_PUBLIC_SANDBOXES_ENABLED` | The Function block's Sandbox selector stays hidden, even with a working provider. Shell and **Settings → Sandboxes** are unaffected — Shell appears, and the settings page swaps its upgrade notice for the sandbox list, from the server's own readiness check. Python stays selectable; whether it runs depends on the server-side provider and Function image, not on this flag |
-| `NEXT_PUBLIC_E2B_ENABLED` | The E2B-backed Pi block modes stay hidden; `sim-setup doctor` reports it as a mismatch against `E2B_ENABLED`. Revealing them is not enough to make them run — Pi executes on its own image, pinned with `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`, and fails closed without it |
-
-Set the public values only **after** the server-side configuration above is complete — they are assertions about readiness, not switches, and the server-side check has its own conditions beyond them. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and promotion procedure. `bunx sim-setup doctor` reports a mismatch in either direction.
+The Function block's Sandbox selector, Shell, and **Settings → Sandboxes** follow the server's own readiness check; no browser variable is involved. The Pi block's cloud modes appear when the selected sandbox provider is enabled and has its Pi image configured (`DAYTONA_PI_SNAPSHOT_ID` on Daytona). On E2B, `E2B_ENABLED` alone still reveals them, but revealing them is not enough to make them run — Pi executes on its own image, pinned with `E2B_PI_TEMPLATE_ID`, and fails closed without it. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and promotion procedure.
 
 <Callout type="warn">
   With the default local sandbox, treat everyone who can author a workflow as someone running code in your app container's security context. If your Sim instance is open to a wide or partly-trusted audience, use a remote sandbox provider and enable the NetworkPolicy egress restrictions.
 </Callout>
 
-Resource ceilings for the local-worker path:
-
-| Variable | Controls |
-|---|---|
-| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before a worker is recycled |
-| `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
-| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
-| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Max result payload size |
+Worker limits for local JavaScript (`IVM_*`) are in [Code execution](/platform/self-hosting/environment-variables#code-execution).
 
 ## The SSRF boundary
 
@@ -267,19 +246,10 @@ EGRESS_ALLOWED_HOSTS=host.docker.internal
   An allowlist widens what every workflow author on the instance can reach. Name specific hosts and narrow ranges rather than whole private networks, and pair it with a NetworkPolicy that constrains what the app can actually reach. When `networkPolicy.enabled` is true the chart permits broad egress on port 443 only, so an allowlisted in-cluster target on another port also needs a `networkPolicy.egress` rule — or `networkPolicy.allowExternalEgress: true` for unrestricted egress.
 </Callout>
 
-### Upgrading from an earlier release
+### Content fetches and redirects
 
-Review these compatibility cases when upgrading:
-
-- **`ALLOW_PRIVATE_DATABASE_HOSTS`** still works, but it is deprecated and logs a warning at startup. It vouches for the whole private address space, loopback included, for database, cache, and mail connector hosts. Replace it with `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES` naming the hosts you actually use.
-- **1Password Connect** on a private, non-loopback address, and an **MCP server** on a private address or reached through a DNS name that points at loopback, are no longer reachable implicitly. Name them.
-- **`ALLOWED_MCP_DOMAINS`** governs which domains may be used; it no longer disables the address check, so an MCP server on a private address needs the allowlist too.
-- **Content fetches** — an image URL, a file imported by URL, an MCP OAuth endpoint on a different origin than the MCP server itself — never use the allowlist. Those destinations have to be publicly routable. (An SSO OIDC *discovery* URL is a configured endpoint and does use the allowlist; the endpoints named *inside* the discovery document are validated as content when Sim registers the provider, so an internal IdP endpoint is refused there and cannot be allowlisted — provide the endpoints explicitly to have them validated as configured endpoints instead.)
-- **Redirects** are re-judged at every hop under the request's own provenance. Four rules follow from that:
-  - A hop landing on a blocked port is refused, and one downgrading to plain HTTP is refused for every provenance except the self-hosted-service and proxy classes, which expect it by design.
-  - Only 301, 302, 303, 307 and 308 are followed. 300, 305 and 306 are not.
-  - A cross-origin hop drops every header when the caller supplied no redirect policy, so no credential — `Authorization`, `Cookie`, or a custom one like `PRIVATE-TOKEN` — reaches the new origin. A caller that supplies a policy keeps its non-credential headers and drops the ones it marked sensitive.
-  - A cross-origin hop that would carry a request body is refused rather than replayed. A body-preserving hop (307, 308, or any hop in a legacy-replay workflow) fails with a message saying so; a 301, 302 or 303 drops the body to a GET and continues.
+- **Content fetches** (an image URL, a file imported by URL, an MCP OAuth endpoint on another origin than its MCP server) never use the allowlist and must be publicly routable. An SSO OIDC discovery URL is a configured endpoint, but the endpoints inside the discovery document are validated as content; supply them explicitly to reach an internal identity provider.
+- **Redirects** are judged again at every hop. A hop to a blocked port is refused, and a downgrade to plain HTTP is refused except for self-hosted services and the proxy. Only 301, 302, 303, 307, and 308 are followed. A cross-origin hop drops credential headers, and a cross-origin hop that would replay a request body is refused.
 
 ### Response size cap
 
@@ -345,7 +315,7 @@ The Compose files do not publish `db` on a host port. `simstudio`, `realtime`, a
   - **You set `POSTGRES_PASSWORD` before the first start.** Nothing else to do — updating the file closes the port.
   - **You never set it.** Postgres applies `POSTGRES_PASSWORD` only when it creates the data volume, so the database still uses `postgres`. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose -f docker-compose.prod.yml exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` in place of `postgres` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `docker compose -f docker-compose.prod.yml up -d`. Setting a new value in `.env` alone does not change the database's password and locks the app out.
 
-  `bunx sim-setup start` and `bunx sim-setup update` write the right value for you and print the rotation steps.
+  `npx sim-setup start` and `npx sim-setup update` write the right value for you and print the rotation steps.
 </Callout>
 
 To reach the database from the host — `psql`, a desktop client, a backup job — use `docker compose -f docker-compose.prod.yml exec db psql -U postgres simstudio`, or pass a second Compose file that publishes it on loopback only and connect over an SSH tunnel:

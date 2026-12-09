@@ -141,6 +141,11 @@ export const user = pgTable(
      * undone by a directory sync.
      */
     suspensionSource: text('suspension_source'),
+    /**
+     * Whether sign-in asks this user for a second factor. Written by Better Auth's two-factor
+     * plugin, and true only once the user has proven a code from their authenticator app.
+     */
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   },
   (table) => ({
     /**
@@ -240,6 +245,32 @@ export const verification = pgTable(
   (table) => ({
     identifierIdx: index('verification_identifier_idx').on(table.identifier),
     expiresAtIdx: index('verification_expires_at_idx').on(table.expiresAt),
+  })
+)
+
+/**
+ * A user's authenticator-app secret and backup codes, owned by Better Auth's two-factor plugin.
+ * Both are encrypted with the Better Auth secret. One row per user: enrolling again replaces it.
+ * `verified` is false between starting enrollment and proving the first code, so a half-finished
+ * enrollment never gates sign-in.
+ */
+export const twoFactor = pgTable(
+  'two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').notNull().default(true),
+    /** Consecutive failed sign-in codes, across challenges; reaching the cap sets `lockedUntil`. */
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdIdx: uniqueIndex('two_factor_user_id_idx').on(table.userId),
   })
 )
 
@@ -472,6 +503,22 @@ export const workflow = pgTable(
   })
 )
 
+/**
+ * Source-form facts a workflow's graph does not hold (each block's TS binding, declaration order,
+ * and comments), keyed by block id so canvas edits never orphan them. Shape and validator:
+ * `WorkflowSourceMetaV1` / `parseSourceMeta` in `@sim/workflow-code/source-meta`. A side table rather
+ * than a `workflow` column, so the hot workflow row (and every `select()` of it) never carries it;
+ * only the source get/apply, copy and prune paths read it. Not part of the workflow state, so it
+ * never counts as a deploy change. No row until a source is applied; an empty value deletes it.
+ */
+export const workflowSourceMeta = pgTable('workflow_source_meta', {
+  workflowId: text('workflow_id')
+    .primaryKey()
+    .references(() => workflow.id, { onDelete: 'cascade' }),
+  meta: jsonb('meta').notNull(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+})
+
 export const workflowBlocks = pgTable(
   'workflow_blocks',
   {
@@ -539,6 +586,13 @@ export const workflowEdges = pgTable(
       table.workflowId,
       table.targetBlockId
     ),
+    /**
+     * Serve the `ON DELETE CASCADE` lookups (`WHERE source_block_id = $1`) Postgres runs once
+     * per deleted `workflow_blocks` row; the composite indexes above lead with `workflow_id`
+     * and cannot, so without these every deleted block seq-scans the whole edges table.
+     */
+    sourceBlockFkIdx: index('workflow_edges_source_block_fk_idx').on(table.sourceBlockId),
+    targetBlockFkIdx: index('workflow_edges_target_block_fk_idx').on(table.targetBlockId),
   })
 )
 
@@ -561,15 +615,6 @@ export const workflowSubflows = pgTable(
     workflowTypeIdx: index('workflow_subflows_workflow_type_idx').on(table.workflowId, table.type),
   })
 )
-
-export const waitlist = pgTable('waitlist', {
-  id: text('id').primaryKey(),
-  email: text('email').notNull().unique(),
-  /** pending, approved, rejected */
-  status: text('status').notNull().default('pending'),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-})
 
 export const workflowExecutionSnapshots = pgTable(
   'workflow_execution_snapshots',
@@ -712,6 +757,154 @@ export const workflowExecutionLogs = pgTable(
       .where(
         sql`${table.status} = 'completed' AND ${table.level} = 'info' AND ${table.endedAt} IS NOT NULL`
       ),
+    /**
+     * Runs that ended at least two hours after they started, by end. The activity rollup reads
+     * new entries to recompute the hours they started in, which it computed before they ended.
+     * The threshold must stay an hour below the rollup's settle lag (`ACTIVITY_ROLLUP_SETTLE_MS`).
+     */
+    lateEndIdx: index('workflow_execution_logs_late_end_idx')
+      .on(table.endedAt)
+      .where(sql`${table.endedAt} >= ${table.startedAt} + interval '2 hours'`)
+      .concurrently(),
+  })
+)
+
+/**
+ * Workflow runs per UTC hour, workspace, workflow, and trigger, rolled up from
+ * `workflow_execution_logs` for the organization activity summary and breakdown.
+ *
+ * Only the activity rollup pass writes it (`apps/sim/lib/billing/activity-rollup`), always by
+ * recomputing whole cells from the source rows, so a cell is never incremented. It holds every
+ * workspace, without an organization or foreign keys: reads join `workspace` for the current
+ * organization and `workflow` for the current name, so moving a workspace or deleting a workflow
+ * needs no write here.
+ *
+ * The pass finds old source rows that change by their late `ended_at` and by rechecking cells
+ * that held unfinished runs. Deletes and runs reopened without an end are invisible to it: any
+ * code that deletes execution log rows, or reopens a finished one, must call
+ * `markWorkflowActivityDirty` in the same transaction.
+ */
+export const workflowActivityHourly = pgTable(
+  'workflow_activity_hourly',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    /** The UTC hour, in the same `timestamp` domain as `started_at`. */
+    bucketStart: timestamp('bucket_start').notNull(),
+    /** `''` for runs whose workflow was already deleted when the cell was computed. */
+    workflowId: text('workflow_id').notNull(),
+    trigger: text('trigger').notNull(),
+    runs: integer('runs').notNull(),
+    completed: integer('completed').notNull(),
+    failed: integer('failed').notNull(),
+    cancelled: integer('cancelled').notNull(),
+    /** Runs not yet completed, failed, or cancelled; the pass rechecks cells that hold any. */
+    inFlight: integer('in_flight').notNull(),
+    /** Completed and failed runs with a non-negative duration, which is what activity averages. */
+    durationSumMs: bigint('duration_sum_ms', { mode: 'number' }).notNull(),
+    durationCount: integer('duration_count').notNull(),
+    /** When the cell last changed. */
+    computedAt: timestamp('computed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      name: 'workflow_activity_hourly_pk',
+      columns: [table.workspaceId, table.bucketStart, table.workflowId, table.trigger],
+    }),
+    /** Index-only reads of an organization's workspaces over a range of hours. */
+    readIdx: index('workflow_activity_hourly_read_idx').on(
+      table.workspaceId,
+      table.bucketStart,
+      table.workflowId,
+      table.trigger,
+      table.runs,
+      table.completed,
+      table.failed,
+      table.cancelled,
+      table.inFlight,
+      table.durationSumMs,
+      table.durationCount
+    ),
+    bucketStartIdx: index('workflow_activity_hourly_bucket_start_idx').on(table.bucketStart),
+  })
+)
+
+/**
+ * The activity rollup's progress, one row per rollup (`'workflow'`). Every hour in
+ * `[coverage_start, fresh_through)` is computed; reads use the rollup only when `version`
+ * matches their code, and serve every instant outside that range from the source table.
+ */
+export const activityRollupState = pgTable('activity_rollup_state', {
+  id: text('id').primaryKey(),
+  version: integer('version').notNull(),
+  coverageStart: timestamp('coverage_start'),
+  freshThrough: timestamp('fresh_through'),
+  /** Set once no source row is older than `coverage_start`. */
+  backfillCompletedAt: timestamp('backfill_completed_at', { withTimezone: true }),
+  /** The `ended_at` up to which late-ending runs have been marked dirty. */
+  lastEndScan: timestamp('last_end_scan'),
+  /** The pass holding the lease, so two passes never run at once. */
+  leaseOwner: text('lease_owner'),
+  leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  housekeepingAt: timestamp('housekeeping_at', { withTimezone: true }),
+  /**
+   * When a pass last ran at this version past its reset decision (or started a coverage). Writers
+   * mark changes only while this is recent, and a pass that finds it older than the maintenance gap
+   * rebuilds the rollup.
+   */
+  maintainedAt: timestamp('maintained_at', { withTimezone: true }),
+  /**
+   * Passes in a row that failed after taking the lease, by throwing or by dying with it held;
+   * reset by the next pass that completes.
+   */
+  failedPasses: integer('failed_passes').notNull().default(0),
+  /**
+   * When a pass last ran both correction queues (dirty marks and in-flight rechecks) to the end of
+   * their step. Reads use the rollup only while this is recent, so cells nothing corrects any more
+   * are never served. Seeded when a coverage starts.
+   */
+  correctionsAt: timestamp('corrections_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/**
+ * Hours no read could aggregate within its statement bounds, retried with backoff. Finalize and
+ * backfill wait at a blocked hour until a retry reads it; the pass's other steps keep running.
+ */
+export const activityRollupBlocked = pgTable('activity_rollup_blocked', {
+  bucketStart: timestamp('bucket_start').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  retryAt: timestamp('retry_at', { withTimezone: true }).notNull(),
+})
+
+/** Rollup cells whose source rows were deleted or reopened, recomputed once due. */
+export const activityRollupDirty = pgTable(
+  'activity_rollup_dirty',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    bucketStart: timestamp('bucket_start').notNull(),
+    /** Rewritten by every mark; the pass removes a mark only at the `due_at` it read. */
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    /** Recomputes of this cell that failed, each pushing `due_at` out with backoff. */
+    attempts: integer('attempts').notNull().default(0),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.workspaceId, table.bucketStart] }),
+    dueAtIdx: index('activity_rollup_dirty_due_at_idx').on(table.dueAt),
+  })
+)
+
+/** Rollup cells computed while runs in them were unfinished, rechecked with backoff. */
+export const activityRollupInflight = pgTable(
+  'activity_rollup_inflight',
+  {
+    workspaceId: text('workspace_id').notNull(),
+    bucketStart: timestamp('bucket_start').notNull(),
+    nextCheckAt: timestamp('next_check_at', { withTimezone: true }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.workspaceId, table.bucketStart] }),
+    nextCheckAtIdx: index('activity_rollup_inflight_next_check_at_idx').on(table.nextCheckAt),
   })
 )
 
@@ -1094,6 +1287,8 @@ export const workspaceBYOKKeys = pgTable(
       .references(() => workspace.id, { onDelete: 'cascade' }),
     providerId: text('provider_id').notNull(),
     encryptedApiKey: text('encrypted_api_key').notNull(),
+    /** OpenAI-compatible server root for endpoint providers (`litellm`); null for every other provider. */
+    baseUrl: text('base_url'),
     name: text('name'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -1116,6 +1311,8 @@ export const organizationBYOKKeys = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     providerId: text('provider_id').notNull(),
     encryptedApiKey: text('encrypted_api_key').notNull(),
+    /** OpenAI-compatible server root for endpoint providers (`litellm`); null for every other provider. */
+    baseUrl: text('base_url'),
     name: text('name'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -1129,7 +1326,6 @@ export const organizationBYOKKeys = pgTable(
   })
 )
 
-// contract-pending(after the release that stops declaring them is deployed): drop settings.show_training_controls and settings.copilot_enabled_models — nothing has read or written either since v0.7.56; safe once no deployed release declares them.
 export const settings = pgTable('settings', {
   /** Use the user id as the key */
   id: text('id').primaryKey(),
@@ -1196,6 +1392,12 @@ export const workflowSchedule = pgTable(
     infraRetryCount: integer('infra_retry_count').notNull().default(0),
     /** 'active', 'disabled', or 'completed' */
     status: text('status').notNull().default('active'),
+    /**
+     * Why Sim turned the schedule off (a `ScheduleDisableReason`). Null when a
+     * person disabled it; read it through `readScheduleDisableReason`, which
+     * ignores it unless `status` is 'disabled'.
+     */
+    disabledReason: text('disabled_reason'),
     lastFailedAt: timestamp('last_failed_at'),
     /** 'workflow' or 'job' */
     sourceType: text('source_type').notNull().default('workflow'),
@@ -1673,6 +1875,16 @@ export const subscription = pgTable(
      * the marker is settled, and a later charge into one is refused.
      */
     lastClosedPeriodStart: timestamp('last_closed_period_start'),
+    /**
+     * Seat-months of usage an annual Team plan's current period includes. A seat added partway
+     * through the year includes only the months left, matching Stripe's prorated charge, so a late
+     * seat cannot buy a full year of credits. Valid only while `allowancePeriodStart` equals
+     * `periodStart`; otherwise the period includes `seats × 12`. The hourly billing reconcile keeps
+     * it in step with `seats` (`allowanceSeats` is the count it last accounted for).
+     */
+    allowancePeriodStart: timestamp('allowance_period_start'),
+    allowanceSeats: integer('allowance_seats'),
+    allowanceSeatMonths: decimal('allowance_seat_months'),
   },
   (table) => ({
     referenceStatusIdx: index('subscription_reference_status_idx').on(
@@ -1681,9 +1893,9 @@ export const subscription = pgTable(
     ),
     /**
      * Partial index for the cycle-close sweep's keyset iteration: exactly the
-     * entitled subscriptions whose close marker lags the current period. The
+     * settled subscriptions whose close marker lags the current period. The
      * predicate must mirror the sweep query in `lib/billing/cycle-close.ts`
-     * (status list = ENTITLED_SUBSCRIPTION_STATUSES, hardcoded here because
+     * (status list = SETTLED_SUBSCRIPTION_STATUSES, hardcoded here because
      * packages cannot import from apps); a drifted predicate degrades to a
      * seq scan, never a wrong result. The index stays tiny — closes remove
      * rows from it — so the candidate scan is O(lagging), not O(fleet).
@@ -1700,15 +1912,176 @@ export const subscription = pgTable(
   })
 )
 
-export const rateLimitBucket = pgTable('rate_limit_bucket', {
-  key: text('key').primaryKey(),
-  tokens: decimal('tokens').notNull(),
-  lastRefillAt: timestamp('last_refill_at').notNull(),
-  blockedUntil: timestamp('blocked_until'),
-  /** Bounded adaptive provider budgets and expiring request leases; ordinary buckets leave it null. */
-  capacityState: jsonb('capacity_state'),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-})
+/**
+ * A sponsorship of one subscription: an admin-issued, fully discounted Team or Enterprise plan that
+ * ends on a set date. The row is the source of truth for the sponsorship's lifecycle; the Stripe
+ * subscription carries the same terms (`sponsored`, `sponsorshipEndsAt` metadata, the 100% coupon
+ * and `cancel_at`) because the lifecycle sync writes them there. It is created in the transaction
+ * that writes the sponsored subscription row and outlives the sponsorship: once the paid phase
+ * starts, `continuedAt` is set and the subscription bills as an ordinary paid plan.
+ */
+export const subscriptionSponsorship = pgTable(
+  'subscription_sponsorship',
+  {
+    subscriptionId: text('subscription_id')
+      .primaryKey()
+      .references(() => subscription.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** `team` (Pro or Max for Teams) or `enterprise` (an Enterprise pilot). */
+    kind: text('kind').$type<'team' | 'enterprise'>().notNull(),
+    /**
+     * The seats the sponsorship covers: its fixed seat cap and, for a Team, its allowance. Set at
+     * issue and when an admin changes a pilot's seats; the subscription row's seats follow it.
+     */
+    seats: integer('seats').notNull(),
+    /** When the sponsored phase ends: Stripe's `cancel_at`, or the paid phase's start. */
+    endsAt: timestamp('ends_at').notNull(),
+    /** The end date it was issued with, so a moved date shows as extended. */
+    originalEndsAt: timestamp('original_ends_at').notNull(),
+    /** Bumped by every lifecycle change that the sponsorship sync must carry to Stripe. */
+    revision: integer('revision').notNull().default(0),
+    /**
+     * The last revision the sync saw Stripe hold. Diagnostic: nothing reads it to decide what to
+     * write; a change still above it once the sponsorship ended is reported as never reaching
+     * Stripe (the sync's too-late error).
+     */
+    appliedRevision: integer('applied_revision').notNull().default(0),
+    /**
+     * How the sponsorship continues on paid at `endsAt`, or null when it simply ends:
+     * `{source, requestedAt, requestedByUserId, card?, contract?}`. A Team continues on the card
+     * its owner saved, an Enterprise pilot on the contract an admin converted it to.
+     */
+    continuation: jsonb('continuation').$type<SponsorshipContinuationRecord>(),
+    /** Set when an admin ended the sponsorship now; nothing is synced to Stripe after it. */
+    endRequestedAt: timestamp('end_requested_at'),
+    /** Set when the paid phase started; the subscription is an ordinary paid plan from then on. */
+    continuedAt: timestamp('continued_at'),
+    /**
+     * A sponsored Team's rollover settlement: how much of its elapsed, still unclosed period's
+     * overage has been dealt with, whether taken from prepaid credit or absorbed, and the
+     * `periodStart` that period ended at. Set when the period rolls over so the new period's limit
+     * never counts credit the elapsed period used; cycle close then takes only what was recorded
+     * since. Counts only while `rolloverSettledPeriodStart` equals the period being closed, so a
+     * settlement left from an earlier period is never mistaken for this one.
+     */
+    rolloverSettledPeriodStart: timestamp('rollover_settled_period_start'),
+    rolloverSettledAmount: decimal('rollover_settled_amount'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Live-sponsorship lookups by organization, and `ON DELETE CASCADE` from it. */
+    organizationIdx: index('subscription_sponsorship_organization_idx').on(table.organizationId),
+    kindValid: check(
+      'subscription_sponsorship_kind_check',
+      sql`${table.kind} IS NOT NULL AND ${table.kind} IN ('team', 'enterprise')`
+    ),
+    seatsValid: check(
+      'subscription_sponsorship_seats_check',
+      sql`${table.seats} IS NOT NULL AND ${table.seats} >= 1`
+    ),
+    /** Stripe dates are whole seconds, so the end date is stored on one. */
+    endsAtWholeSecond: check(
+      'subscription_sponsorship_ends_at_check',
+      sql`date_trunc('second', ${table.endsAt}) = ${table.endsAt}`
+    ),
+    revisionValid: check(
+      'subscription_sponsorship_revision_check',
+      sql`${table.revision} IS NOT NULL AND ${table.revision} >= 0 AND ${table.appliedRevision} IS NOT NULL AND ${table.appliedRevision} >= 0 AND ${table.appliedRevision} <= ${table.revision}`
+    ),
+    /**
+     * A Team continues on the owner's card, an Enterprise pilot on its converted contract. A
+     * missing key reads as NULL, which COALESCE fails rather than lets through.
+     */
+    continuationValid: check(
+      'subscription_sponsorship_continuation_check',
+      sql`${table.continuation} IS NULL OR COALESCE(jsonb_typeof(${table.continuation}) = 'object'
+        AND ${table.continuation} ->> 'source' IN ('owner', 'admin')
+        AND jsonb_typeof(${table.continuation} -> CASE WHEN ${table.kind} = 'team' THEN 'card' ELSE 'contract' END) = 'object', false)`
+    ),
+    continuedNeedsContinuation: check(
+      'subscription_sponsorship_continued_at_check',
+      sql`${table.continuedAt} IS NULL OR ${table.continuation} IS NOT NULL`
+    ),
+    /** Only a sponsored Team spends prepaid credit, so only it settles a rollover. */
+    rolloverSettlement: check(
+      'subscription_sponsorship_rollover_check',
+      sql`(${table.rolloverSettledPeriodStart} IS NULL AND ${table.rolloverSettledAmount} IS NULL)
+        OR (${table.rolloverSettledPeriodStart} IS NOT NULL AND ${table.rolloverSettledAmount} IS NOT NULL AND ${table.rolloverSettledAmount} >= 0 AND ${table.kind} = 'team')`
+    ),
+  })
+)
+
+/** A sponsorship's continuation as `subscription_sponsorship.continuation` stores it. */
+export interface SponsorshipContinuationRecord {
+  /** An owner's own choice, which the owner may withdraw, or an admin conversion, which they may not. */
+  source: 'owner' | 'admin'
+  requestedAt: string
+  requestedByUserId: string | null
+  /** The card the owner saved for a Team continuation. */
+  card?: { paymentMethodId: string; setupSessionId: string; label: string }
+  /** The contract an admin converted an Enterprise sponsorship to. */
+  contract?: { priceId: string; invoiceAmountCents: number; billingInterval: 'month' | 'year' }
+}
+
+/**
+ * One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a
+ * monthly term. The seat sweep raises `peakExtraSeats` to the most members past the contract it
+ * sees while the window is open, priced at the rate in force when the window opened, then bills
+ * them once the window closes and stamps `billedAt`, so each window is invoiced at most once.
+ */
+export const enterpriseSeatTrueUp = pgTable(
+  'enterprise_seat_true_up',
+  {
+    id: text('id').primaryKey(),
+    subscriptionId: text('subscription_id')
+      .notNull()
+      .references(() => subscription.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    windowStart: timestamp('window_start').notNull(),
+    windowEnd: timestamp('window_end').notNull(),
+    peakExtraSeats: integer('peak_extra_seats').notNull(),
+    /** The contract's rate per seat per month when the window opened. */
+    seatPriceCents: integer('seat_price_cents').notNull(),
+    /** What the closed window was invoiced; null while it is open. */
+    amountCents: integer('amount_cents'),
+    billedAt: timestamp('billed_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    subscriptionWindowUnique: uniqueIndex('enterprise_seat_true_up_subscription_window_unique').on(
+      table.subscriptionId,
+      table.windowStart
+    ),
+    organizationIdx: index('enterprise_seat_true_up_organization_id_idx').on(table.organizationId),
+    unbilledIdx: index('enterprise_seat_true_up_unbilled_idx')
+      .on(table.windowEnd)
+      .where(sql`billed_at IS NULL`),
+  })
+)
+
+/**
+ * Cards that have started a Pro free trial, keyed by Stripe's card fingerprint, so a card gets one
+ * trial across every account. A row outlives its account (`user_id` is nulled), so deleting the
+ * account and signing up again cannot reuse the card.
+ */
+export const trialCard = pgTable(
+  'trial_card',
+  {
+    fingerprint: text('fingerprint').primaryKey(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    stripeSubscriptionId: text('stripe_subscription_id').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    userIdIdx: index('trial_card_user_id_idx').on(table.userId),
+  })
+)
 
 export const chat = pgTable(
   'chat',
@@ -1887,21 +2260,21 @@ export const organization = pgTable('organization', {
    * keep password sign-in as a break-glass path for a broken identity provider.
    */
   requireSso: boolean('require_sso').notNull().default(false),
-  whitelabelSettings: json('whitelabel_settings').$type<{
-    brandName?: string
-    logoUrl?: string
-    primaryColor?: string
-    primaryHoverColor?: string
-    accentColor?: string
-    accentHoverColor?: string
-    supportEmail?: string
-    documentationUrl?: string
-    termsUrl?: string
-    privacyUrl?: string
-    hidePoweredBySim?: boolean
-  }>(),
+  /**
+   * Whether members must use two-factor authentication. A member without it is sent to enroll
+   * after their first factor and gets no session until they do; turning it on signs out every
+   * member who has not enrolled. Unlike `requireSso` there is no owner exemption: enrolling is
+   * always possible, so nobody can be locked out by it.
+   */
+  requireTwoFactor: boolean('require_two_factor').notNull().default(false),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
+  /**
+   * The usage limit an owner or admin chose on a self-serve Enterprise contract, in dollars. Kept
+   * apart from `orgUsageLimit`, which the contract webhook rederives on every reconcile, so the
+   * customer's choice survives allowance changes; null when the contract is not self-serve.
+   */
+  selfServeUsageLimit: decimal('self_serve_usage_limit'),
   /**
    * Storage upload/delete hot-path tracker for org-scoped plans.
    *
@@ -1935,6 +2308,17 @@ export const awsMarketplaceLicenseStatusEnum = pgEnum('aws_marketplace_license_s
   'pending',
   'active',
   'inactive',
+])
+
+/**
+ * A usage report's progress: `pending` until AWS answers, `reported` once AWS accepted it (a
+ * duplicate counts, since AWS keeps the first record for the hour), `rejected` when AWS refused it
+ * or it aged out of the 24 hours AWS accepts.
+ */
+export const awsMarketplaceUsageReportStatusEnum = pgEnum('aws_marketplace_usage_report_status', [
+  'pending',
+  'reported',
+  'rejected',
 ])
 
 /**
@@ -1972,6 +2356,10 @@ export const awsMarketplaceLicense = pgTable(
     claimTokenHash: text('claim_token_hash'),
     claimExpiresAt: timestamp('claim_expires_at'),
     linkedByUserId: text('linked_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** When `organization_id` last changed to its current value; usage counts from here. */
+    organizationLinkedAt: timestamp('organization_linked_at'),
+    /** When a read first found the license no longer granting access; cleared if it returns. */
+    endedAt: timestamp('ended_at'),
     /** Whom to contact about provisioning, as the buyer entered it during setup. */
     contactEmail: text('contact_email'),
     companyName: text('company_name'),
@@ -1990,6 +2378,72 @@ export const awsMarketplaceLicense = pgTable(
     index('aws_marketplace_license_last_attempt_idx').on(table.lastVerificationAttemptAt),
     index('aws_marketplace_license_organization_id_idx').on(table.organizationId),
     index('aws_marketplace_license_linked_by_user_id_idx').on(table.linkedByUserId),
+  ]
+)
+
+/**
+ * How much of an organization's billed usage AWS Marketplace has been charged for, per dimension
+ * and billing period. Each meter run re-sums the period's usage and charges only the whole units
+ * above `units`, so a cost raised in place after it was first counted is still charged, and a
+ * fraction of a unit waits in `cost_usd` until it adds up. `counted_from` fixes where the period's
+ * sum starts, the moment the organization's billing through AWS began.
+ */
+export const awsMarketplaceUsageTally = pgTable(
+  'aws_marketplace_usage_tally',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    dimension: text('dimension').notNull(),
+    periodStart: timestamp('period_start').notNull(),
+    countedFrom: timestamp('counted_from').notNull(),
+    costUsd: decimal('cost_usd').notNull(),
+    units: integer('units').notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.dimension, table.periodStart] })]
+)
+
+/**
+ * The units owed to AWS Marketplace for usage counted during one hour, on one license and
+ * dimension: the key AWS deduplicates records on. A row gathers units while its hour is open and
+ * is sent once it closes, or at once for a license that has ended.
+ */
+export const awsMarketplaceUsageReport = pgTable(
+  'aws_marketplace_usage_report',
+  {
+    id: text('id').primaryKey(),
+    /** Kept null when the organization is deleted, so usage already charged is still sent. */
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    licenseId: text('license_id')
+      .notNull()
+      .references(() => awsMarketplaceLicense.id, { onDelete: 'cascade' }),
+    dimension: text('dimension').notNull(),
+    hourStart: timestamp('hour_start').notNull(),
+    quantity: integer('quantity').notNull(),
+    status: awsMarketplaceUsageReportStatusEnum('status').notNull().default('pending'),
+    /**
+     * When the record first went to AWS. AWS keeps the first record it accepts for a license,
+     * dimension and hour, so the quantity is fixed from then on.
+     */
+    sentAt: timestamp('sent_at'),
+    meteringRecordId: text('metering_record_id'),
+    /** Why AWS refused the record, or why it can no longer be sent. */
+    error: text('error'),
+    reportedAt: timestamp('reported_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('aws_marketplace_usage_report_license_dimension_hour_unique').on(
+      table.licenseId,
+      table.dimension,
+      table.hourStart
+    ),
+    index('aws_marketplace_usage_report_status_hour_idx').on(table.status, table.hourStart),
+    index('aws_marketplace_usage_report_organization_id_idx').on(table.organizationId),
   ]
 )
 
@@ -2094,6 +2548,8 @@ export const peopleDirectorySync = pgTable(
     phase: text('phase').$type<'users' | 'relationships' | 'publish'>(),
     cursor: text('cursor'),
     usersRead: integer('users_read').notNull().default(0),
+    /** Distinct manager references the last publish matched to nobody, such as departed managers. */
+    unmatchedManagers: integer('unmatched_managers').notNull().default(0),
     retryCount: integer('retry_count').notNull().default(0),
     nextSyncAt: timestamp('next_sync_at').notNull().defaultNow(),
     lastAttemptAt: timestamp('last_attempt_at'),
@@ -2133,6 +2589,10 @@ export const peopleDirectoryEntry = pgTable(
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    /** The source's hire or start date, when it records one. */
+    startDate: date('start_date'),
+    /** IANA time zone the source records for the person. */
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2143,7 +2603,11 @@ export const peopleDirectoryEntry = pgTable(
   ]
 )
 
-/** A private working generation. Only a complete generation may replace the public People entries. */
+/**
+ * A private working generation. Only a complete generation may replace the public People entries.
+ * An account the source returned unusable keeps a row with its `issue`, so publication can skip it
+ * or keep its last published version instead of failing the whole run.
+ */
 export const peopleDirectoryStage = pgTable(
   'people_directory_stage',
   {
@@ -2153,18 +2617,34 @@ export const peopleDirectoryStage = pgTable(
     runId: text('run_id').notNull(),
     externalId: text('external_id').notNull(),
     proposedId: text('proposed_id').notNull(),
-    email: text('email').notNull(),
+    /** Normalized; null only when the source gave no usable address (`issue` is then set). */
+    email: text('email'),
+    /** The source's sign-in name, which decides which account keeps an email two accounts share. */
+    login: text('login'),
+    /** The source's employee or worker ID, which a manager reference may name instead of an account ID. */
+    employeeNumber: text('employee_number'),
+    /**
+     * `invalid_email` cannot be published as read; `field_cleared` is published without the
+     * fields in `issueFields`; publication marks accounts that share an email `duplicate_email`.
+     */
+    issue: text('issue').$type<'invalid_email' | 'field_cleared' | 'duplicate_email'>(),
+    /** The fields a `field_cleared` row lost. */
+    issueFields: text('issue_fields')
+      .array()
+      .$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
     name: text('name').notNull(),
     title: text('title'),
     department: text('department'),
     location: text('location'),
+    startDate: date('start_date'),
+    timezone: text('timezone'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.organizationId, table.runId, table.externalId] }),
-    uniqueIndex('people_directory_stage_email_idx').on(
+    index('people_directory_stage_run_email_idx').on(
       table.organizationId,
       table.runId,
       table.email
@@ -2172,7 +2652,90 @@ export const peopleDirectoryStage = pgTable(
     index('people_directory_stage_pending_idx')
       .on(table.organizationId, table.runId, table.externalId)
       .where(sql`NOT ${table.reportsComplete}`),
+    check(
+      'people_directory_stage_email_check',
+      sql`${table.email} IS NOT NULL OR ${table.issue} IS NOT NULL`
+    ),
   ]
+)
+
+/**
+ * Accounts the last published directory generation could not take as the source gave them, and
+ * what publication did instead. Each publish replaces the organization's rows; `since` is the
+ * first publish that saw the account with this kind of issue and carries forward while it stays.
+ */
+export const peopleDirectoryIssue = pgTable(
+  'people_directory_issue',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => peopleDirectorySync.organizationId, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    kind: text('kind')
+      .$type<
+        | 'duplicate_email'
+        | 'invalid_email'
+        | 'field_cleared'
+        | 'manager_cleared'
+        | 'manager_ambiguous'
+      >()
+      .notNull(),
+    /** The address as the source gave it, which for `invalid_email` may be missing or malformed. */
+    email: text('email'),
+    login: text('login'),
+    name: text('name').notNull(),
+    title: text('title'),
+    /** The fields a `field_cleared` account lost. */
+    fields: text('fields').array().$type<Array<'title' | 'department' | 'location' | 'manager'>>(),
+    /** How a shared email was settled; null for every other kind. */
+    resolution: text('resolution').$type<'auto' | 'needs_review'>(),
+    /** The manager reference several accounts match, for `manager_ambiguous`; null for every other kind. */
+    reference: text('reference'),
+    /** The chart still shows this account's last published details. */
+    keptPrevious: boolean('kept_previous').notNull().default(false),
+    since: timestamp('since').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.externalId, table.kind] })]
+)
+
+/**
+ * Each person's Slack account in each of the organization's Slack Search workspaces, by folded
+ * email, read from Slack's member list with that workspace's bot. A refresh brings an
+ * organization's rows to the current lists, so a member who left Slack disappears with them.
+ */
+export const peopleSlackIdentity = pgTable(
+  'people_slack_identity',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** The Slack workspace, one per Slack Search bot; a person may be in several. */
+    slackTeamId: text('slack_team_id').notNull(),
+    email: text('email').notNull(),
+    slackUserId: text('slack_user_id').notNull(),
+    /** The IANA time zone the person set in Slack. */
+    timezone: text('timezone'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.slackTeamId, table.email] }),
+    index('people_slack_identity_email_idx').on(table.organizationId, table.email),
+  ]
+)
+
+/** When an organization's Slack identities were last refreshed, and why the last attempt failed. */
+export const peopleSlackSync = pgTable(
+  'people_slack_sync',
+  {
+    organizationId: text('organization_id')
+      .primaryKey()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    nextRefreshAt: timestamp('next_refresh_at').notNull().defaultNow(),
+    /** The sweep holding this organization; only its holder may write the result. */
+    leaseToken: text('lease_token'),
+    refreshedAt: timestamp('refreshed_at'),
+    lastError: text('last_error'),
+  },
+  (table) => [index('people_slack_sync_due_idx').on(table.nextRefreshAt)]
 )
 
 /** Stores hashes of processed user-list and direct-report cursors to detect replays. */
@@ -2615,6 +3178,126 @@ export const workspaceForkBlockMap = pgTable(
     ),
   })
 )
+
+/**
+ * Resource kinds a workflow-source key can name: `ResourceKind` from `@sim/workflow-code`, which is
+ * `PortableResourceKind` from `@sim/workflow-types/resources` minus `env-var` (env names are their
+ * own keys). Kept as a literal list so `@sim/db` takes no dependency on the workflow packages; the
+ * binding service writes this column from a `ResourceKind`, so a kind missing here is a type error.
+ */
+export const workspaceResourceKindEnum = pgEnum('workspace_resource_kind', [
+  'credential',
+  'knowledge-base',
+  'knowledge-document',
+  'table',
+  'file',
+  'file-folder',
+  'mcp-server',
+  'custom-tool',
+  'custom-block',
+  'skill',
+  'sandbox',
+  'workflow',
+])
+
+/**
+ * Persisted resource keys for workflow source: `table('leads')` names the table bound to
+ * `(workspace, 'table', 'leads')` here, never one found by slugifying names. A key is allocated
+ * once, from the resource's name at that moment, and never changes: renaming the resource keeps
+ * it, and deleting the resource leaves the row pointing at the dead id so a later file reports the
+ * key as unresolved instead of silently binding another resource. Only the workspace cascades.
+ *
+ * `resource_id` is plain text with no FK: one column spans every kind's table, and the row must
+ * outlive the resource it names. `origin` records how the row came to exist: `allocated` (lazily,
+ * the first time source referenced the resource), `adopted` (a later sync bound an existing
+ * resource to a key), or `created` (a sync created the resource for the key).
+ */
+export const workspaceResourceKey = pgTable(
+  'workspace_resource_key',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    kind: workspaceResourceKindEnum('kind').notNull(),
+    key: text('key').notNull(),
+    resourceId: text('resource_id').notNull(),
+    origin: text('origin', { enum: ['allocated', 'adopted', 'created'] }).notNull(),
+    /** SET NULL: removing a user must not unbind the keys their source reads allocated. */
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    keyUnique: uniqueIndex('workspace_resource_key_ws_kind_key_unique').on(
+      table.workspaceId,
+      table.kind,
+      table.key
+    ),
+    resourceUnique: uniqueIndex('workspace_resource_key_ws_kind_resource_unique').on(
+      table.workspaceId,
+      table.kind,
+      table.resourceId
+    ),
+    keyFormat: check(
+      'workspace_resource_key_key_format',
+      sql`${table.key} ~ '^[a-z][a-z0-9_-]{0,63}$'`
+    ),
+    originCheck: check(
+      'workspace_resource_key_origin_check',
+      sql`${table.origin} IN ('allocated', 'adopted', 'created')`
+    ),
+  })
+)
+
+/**
+ * Binary files staged for a workspace source apply, content-addressed by SHA-256 and scoped to the
+ * workspace and the caller that staged them (`scope`: `user:<id>` or `workspace_api_key:<id>`).
+ * The bytes live in object storage at `storage_key`; an apply references them by hash, and a
+ * sweep deletes rows and objects past `expires_at`.
+ */
+export const workspaceSourceStagedBlob = pgTable(
+  'workspace_source_staged_blob',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    scope: text('scope').notNull(),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    storageKey: text('storage_key').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    expiresAt: timestamp('expires_at').notNull(),
+    /**
+     * When an apply wrote these bytes into the workspace, which then stores (and charges for) them:
+     * a consumed blob no longer counts toward the payer's storage quota. Staging it again clears it.
+     */
+    consumedAt: timestamp('consumed_at'),
+  },
+  (table) => ({
+    scopeHashUnique: uniqueIndex('workspace_source_staged_blob_scope_hash_unique').on(
+      table.workspaceId,
+      table.scope,
+      table.sha256
+    ),
+    expiresAtIdx: index('workspace_source_staged_blob_expires_at_idx').on(table.expiresAt),
+  })
+)
+
+/**
+ * The workspace source apply writing a workspace now, at most one per workspace: the apply holds
+ * the row (`token`) for its whole write phase and renews `expires_at` while it writes. A second
+ * apply finds it held and is refused; a lease past `expires_at` (its process died) is taken over.
+ */
+export const workspaceSourceApplyLease = pgTable('workspace_source_apply_lease', {
+  workspaceId: text('workspace_id')
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: 'cascade' }),
+  token: text('token').notNull(),
+  acquiredAt: timestamp('acquired_at').notNull().defaultNow(),
+  expiresAt: timestamp('expires_at').notNull(),
+})
 
 /**
  * The user's stored dependent-field re-picks for an edge: a (target workflow, target block,
@@ -3103,7 +3786,7 @@ export const workspaceFiles = pgTable(
      * tokens, realtime versions — all of which truncate to milliseconds, while `now()` stores
      * microseconds. A sub-millisecond value therefore stops comparing equal to its own round-trip, and
      * every SQL equality keyed on it matches zero rows: a file whose
-     * `workspace_file_search_index.source_content_updated_at` came from such a round trip can never be
+     * `workspace_file_search_revision.source_content_updated_at` came from such a round trip can never be
      * claimed, indexed, or cleaned up. The default truncates, and the
      * `workspace_files_content_version_millisecond` trigger enforces it for the writers a default cannot
      * reach — explicit `CURRENT_TIMESTAMP` expressions, raw SQL inserts, and updates that change row
@@ -3196,6 +3879,13 @@ export const workspaceFiles = pgTable(
       .where(
         sql`${table.deletedAt} IS NULL AND ${table.context} = 'workspace' AND ${table.workspaceId} IS NOT NULL`
       ),
+    /** Serves a workspace's live file list most recently modified first, the file browser's default. */
+    workspaceActiveUpdatedIdx: index('workspace_files_workspace_active_updated_idx')
+      .on(table.workspaceId, table.updatedAt, table.id)
+      .concurrently()
+      .where(
+        sql`${table.deletedAt} IS NULL AND ${table.context} = 'workspace' AND ${table.workspaceId} IS NOT NULL`
+      ),
     /**
      * Serves a folder page by upload date: `(workspace_id, coalesce(folder_id, ''))` equality,
      * then the raw `(uploaded_at, id)` keyset the file sorts order on, and seeks a folder's live
@@ -3270,76 +3960,7 @@ export const workspaceFileSearchIndexStatusEnum = pgEnum('workspace_file_search_
   'failed',
 ])
 
-/** contract-pending(chunk search fully deployed): retire legacy index state and segments after rollback window. */
-export const workspaceFileSearchIndex = pgTable(
-  'workspace_file_search_index',
-  {
-    fileId: text('file_id').notNull(),
-    workspaceId: text('workspace_id').notNull(),
-    sourceContentUpdatedAt: timestamp('source_content_updated_at').notNull(),
-    status: workspaceFileSearchIndexStatusEnum('status').notNull().default('pending'),
-    partial: boolean('partial').notNull().default(false),
-    failureReason: text('failure_reason'),
-    lineCount: integer('line_count').notNull().default(0),
-    indexedBytes: integer('indexed_bytes').notNull().default(0),
-    dispatchedAt: timestamp('dispatched_at'),
-    createdAt: timestamp('created_at').notNull().defaultNow(),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    pk: primaryKey({
-      name: 'workspace_file_search_index_pk',
-      columns: [table.fileId, table.sourceContentUpdatedAt],
-    }),
-    fileFk: foreignKey({
-      name: 'workspace_file_search_index_file_fk',
-      columns: [table.fileId],
-      foreignColumns: [workspaceFiles.id],
-    }).onDelete('cascade'),
-    workspaceFk: foreignKey({
-      name: 'workspace_file_search_index_workspace_fk',
-      columns: [table.workspaceId],
-      foreignColumns: [workspace.id],
-    }).onDelete('cascade'),
-    workspaceStatusIdx: index('workspace_file_search_index_workspace_status_idx').on(
-      table.workspaceId,
-      table.status,
-      table.sourceContentUpdatedAt
-    ),
-    pendingDispatchIdx: index('workspace_file_search_index_pending_dispatch_idx')
-      .on(table.workspaceId, table.updatedAt, table.fileId, table.sourceContentUpdatedAt)
-      .where(sql`${table.status} = 'pending' AND ${table.dispatchedAt} IS NULL`),
-    activeDispatchIdx: index('workspace_file_search_index_active_dispatch_idx')
-      .on(table.workspaceId, table.dispatchedAt)
-      .where(sql`${table.status} = 'pending' AND ${table.dispatchedAt} IS NOT NULL`),
-  })
-)
-
-// contract-pending(after owner-aware search workers are fully deployed): retire this queue and dual enqueue after old dispatchers and retries drain.
-/** @deprecated Compatibility scheduling for previously deployed workspace workers. */
-export const workspaceFileSearchDispatchQueue = pgTable(
-  'workspace_file_search_dispatch_queue',
-  {
-    workspaceId: text('workspace_id').primaryKey(),
-    enqueuedAt: timestamp('enqueued_at').notNull().defaultNow(),
-    lastDispatchedAt: timestamp('last_dispatched_at'),
-    updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  },
-  (table) => ({
-    workspaceFk: foreignKey({
-      name: 'workspace_file_search_queue_workspace_fk',
-      columns: [table.workspaceId],
-      foreignColumns: [workspace.id],
-    }).onDelete('cascade'),
-    scheduleIdx: index('workspace_file_search_dispatch_queue_schedule_idx').on(
-      table.lastDispatchedAt.asc().nullsFirst(),
-      table.enqueuedAt,
-      table.workspaceId
-    ),
-  })
-)
-
-/** Owner-neutral dispatch replaces the workspace-only queue after older workers drain. */
+/** Owner-neutral file search dispatch queue. */
 export const fileSearchDispatchQueue = pgTable(
   'file_search_dispatch_queue',
   {
@@ -3375,47 +3996,6 @@ export const workspaceFileSearchBackfill = pgTable('workspace_file_search_backfi
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 })
 
-/** Bounded, overlapping logical-line segments searched through PostgreSQL trigram indexes. */
-export const workspaceFileSearchSegment = pgTable(
-  'workspace_file_search_segment',
-  {
-    fileId: text('file_id').notNull(),
-    workspaceId: text('workspace_id').notNull(),
-    sourceContentUpdatedAt: timestamp('source_content_updated_at').notNull(),
-    lineNumber: integer('line_number').notNull(),
-    segmentNumber: integer('segment_number').notNull(),
-    segmentStart: integer('segment_start').notNull(),
-    lineLength: integer('line_length').notNull(),
-    content: text('content').notNull(),
-  },
-  (table) => ({
-    pk: primaryKey({
-      name: 'workspace_file_search_segment_pk',
-      columns: [table.fileId, table.sourceContentUpdatedAt, table.lineNumber, table.segmentNumber],
-    }),
-    fileFk: foreignKey({
-      name: 'workspace_file_search_segment_file_fk',
-      columns: [table.fileId],
-      foreignColumns: [workspaceFiles.id],
-    }).onDelete('cascade'),
-    workspaceFk: foreignKey({
-      name: 'workspace_file_search_segment_workspace_fk',
-      columns: [table.workspaceId],
-      foreignColumns: [workspace.id],
-    }).onDelete('cascade'),
-    workspaceRevisionIdx: index('workspace_file_search_segment_workspace_revision_idx').on(
-      table.workspaceId,
-      table.fileId,
-      table.sourceContentUpdatedAt
-    ),
-    contentTrigramIdx: index('workspace_file_search_segment_workspace_content_trgm_idx').using(
-      'gin',
-      table.workspaceId.asc().op('text_ops'),
-      table.content.asc().op('gin_trgm_ops')
-    ),
-  })
-)
-
 /** Builds outlive file deletion so their text can be reclaimed in bounded background batches. */
 export const workspaceFileSearchBuild = pgTable(
   'workspace_file_search_build',
@@ -3432,7 +4012,6 @@ export const workspaceFileSearchBuild = pgTable(
     expiresAt: timestamp('expires_at'),
   },
   (table) => ({
-    /** contract-pending(after owner-aware search workers are fully deployed): validate file_search_build_owner_check separately — 0426 added it NOT VALID so rollout avoids a workspace_file_search_build scan. */
     ownerCheck: check(
       'file_search_build_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
@@ -3472,10 +4051,23 @@ export const workspaceFileSearchRevision = pgTable(
      * made before this column existed, which fall back to the stale-dispatch window.
      */
     handoffExpiresAt: timestamp('handoff_expires_at'),
+    /**
+     * When the run now inside a build began it; the run clears it however it leaves, unless it is
+     * killed (out of memory, past its maximum duration). The next run to begin a build finds it set
+     * and counts its predecessor as killed.
+     */
+    buildStartedAt: timestamp('build_started_at'),
+    /** Runs of this revision killed inside a build; reset when its inputs change. */
+    abandonedBuilds: integer('abandoned_builds').notNull().default(0),
+    /**
+     * The compiled artifact the latest build bound, NULL for a build of stored bytes. A revision
+     * stopped by killed builds stays stopped for this artifact; a different one means its inputs
+     * changed, which earns a fresh count.
+     */
+    lastBuildArtifactKey: text('last_build_artifact_key'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => ({
-    /** contract-pending(after owner-aware search workers are fully deployed): validate file_search_revision_owner_check separately — 0426 added it NOT VALID so rollout avoids a workspace_file_search_revision scan. */
     ownerCheck: check(
       'file_search_revision_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
@@ -3529,7 +4121,6 @@ export const workspaceFileSearchChunk = pgTable(
     content: text('content').notNull(),
   },
   (table) => ({
-    /** contract-pending(after owner-aware search workers are fully deployed): validate file_search_chunk_owner_check separately — 0426 added it NOT VALID so rollout avoids a workspace_file_search_chunk scan. */
     ownerCheck: check(
       'file_search_chunk_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
@@ -3854,7 +4445,6 @@ export const publicShare = pgTable(
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => ({
-    /** contract-pending(after 0034_backfill_public_share_entities has run in every environment): validate public_share_entity_binding_check separately — 0425 added it NOT VALID so rollout avoids a public_share scan. */
     entityBinding: check(
       'public_share_entity_binding_check',
       sql`
@@ -4232,6 +4822,12 @@ export const document = pgTable(
     storageKey: text('storage_key'),
     /** Size in bytes */
     fileSize: integer('file_size').notNull(),
+    /**
+     * SHA-256 (hex) of the original file's bytes, recorded when the server holds them: on upload,
+     * or on the first read of an older document's original. An original never changes in place,
+     * so it stays valid. NULL until then.
+     */
+    fileSha256: text('file_sha256'),
     /** e.g., 'application/pdf', 'text/plain' */
     mimeType: text('mime_type').notNull(),
 
@@ -4938,7 +5534,6 @@ export const mothershipMemorySelections = pgTable(
   })
 )
 
-// contract-pending(after the release that stops declaring plan_artifact is deployed): drop copilot_chats.plan_artifact — the plan artifact moved into the message transcript; safe once no deployed release declares the column.
 export const copilotChats = pgTable(
   'copilot_chats',
   {
@@ -5029,7 +5624,6 @@ export const mothershipResourceEffects = pgTable(
   (table) => ({ pk: primaryKey({ columns: [table.chatId, table.effectId] }) })
 )
 
-// contract-pending(after the release that stops declaring them is deployed): drop copilot_messages.parent_message_id, tokens_in, and tokens_out — no code has read or written them since they were added; safe once no deployed release declares them.
 export const copilotMessages = pgTable(
   'copilot_messages',
   {
@@ -5067,6 +5661,17 @@ export const copilotMessages = pgTable(
     chatStreamIdx: index('copilot_messages_chat_stream_idx')
       .on(table.chatId, table.streamId)
       .where(sql`${table.streamId} IS NOT NULL`),
+    /**
+     * A chat's questions in transcript order, deleted ones included: where the next question
+     * starts, which bounds an answer to the one before it.
+     */
+    chatUserSeqIdx: index('copilot_messages_chat_user_seq_idx')
+      .on(table.chatId, table.seq)
+      .where(sql`${table.role} = 'user'`),
+    /** A chat's questions over a time range, as a person's own chat history reads them. */
+    chatUserCreatedAtIdx: index('copilot_messages_chat_user_created_at_idx')
+      .on(table.chatId, table.createdAt, table.id)
+      .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
     userCreatedAtIdx: index('copilot_messages_user_created_at_idx')
       .on(table.createdAt, table.chatId, table.messageId)
       .where(sql`${table.role} = 'user' AND ${table.deletedAt} IS NULL`),
@@ -5372,7 +5977,14 @@ export const copilotAsyncToolCalls = pgTable(
       .$type<
         Record<
           string,
-          { sandboxId: string; sessionKey: string; settled: boolean; ownerToken?: string }
+          {
+            sandboxId: string
+            sessionKey: string
+            settled: boolean
+            ownerToken?: string
+            /** The sandbox provider that launched it; absent on legacy (E2B) receipts. */
+            providerId?: string
+          }
         >
       >()
       .notNull()
@@ -5566,6 +6178,154 @@ export const outboxEvent = pgTable(
     eventTypeCreatedIdx: index('outbox_event_type_created_idx').on(
       table.eventType,
       table.createdAt
+    ),
+  })
+)
+
+/**
+ * A plan an admin offered to an email address: sponsored Pro for Teams, Max for Teams or Enterprise,
+ * or a paid Enterprise contract. The recipient claims it through an emailed link; claiming creates
+ * their organization and starts the issue operation for the offer's kind. Until the claim this row
+ * is the source of truth for the terms; after it, the subscription and Stripe are, and the terms
+ * here are frozen history. Enterprise owner claims created before offers existed were copied in
+ * with their claim id as the offer id.
+ */
+export const issuedSubscriptionOffer = pgTable(
+  'issued_subscription_offer',
+  {
+    id: text('id').primaryKey(),
+    /** Folded like `foldedEmail(user.email)`, the identity the signed-in claimant must match. */
+    recipientEmail: text('recipient_email').notNull(),
+    kind: text('kind').$type<'sponsored' | 'paid'>().notNull(),
+    plan: text('plan').$type<'pro_for_teams' | 'max_for_teams' | 'enterprise'>().notNull(),
+    seats: integer('seats').notNull(),
+    /** Null takes the claimant's name at claim time. */
+    organizationName: text('organization_name'),
+    /** Sponsorship end; set exactly when `kind = 'sponsored'`. */
+    endsAt: timestamp('ends_at'),
+    /** Enterprise terms; null takes today's defaults. */
+    usageLimitCredits: bigint('usage_limit_credits', { mode: 'number' }),
+    concurrencyLimit: integer('concurrency_limit'),
+    workflowExecutionTimeoutSeconds: integer('workflow_execution_timeout_seconds'),
+    /** Contract terms; set exactly when `kind = 'paid'`. */
+    invoiceAmountCents: bigint('invoice_amount_cents', { mode: 'number' }),
+    billingInterval: text('billing_interval').$type<'month' | 'year'>(),
+    pausePaymentCollection: boolean('pause_payment_collection'),
+    /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
+    invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
+    /** SHA-256 of the claim link's token; replaced when the offer is resent. */
+    tokenHash: text('token_hash').notNull(),
+    claimExpiresAt: timestamp('claim_expires_at').notNull(),
+    status: text('status')
+      .$type<'open' | 'claimed' | 'revoked' | 'expired'>()
+      .notNull()
+      .default('open'),
+    /** Caller-chosen key that makes a retried issue return the existing offer. */
+    issuanceKey: text('issuance_key'),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimantUserId: text('claimant_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** Outbox id of the issue operation started at claim. No FK: outbox rows are pruned. */
+    issueOperationId: text('issue_operation_id'),
+    claimedAt: timestamp('claimed_at'),
+    /** The admin actor that issued the offer: `{id, name, email}`. */
+    createdByActor: jsonb('created_by_actor').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at'),
+  },
+  (table) => ({
+    /** The sign-in banner looks up open offers by email. */
+    recipientStatusIdx: index('issued_subscription_offer_recipient_status_idx').on(
+      table.recipientEmail,
+      table.status
+    ),
+    /** The admin list pages by status and creation. */
+    statusCreatedIdx: index('issued_subscription_offer_status_created_idx').on(
+      table.status,
+      table.createdAt,
+      table.id
+    ),
+    issuanceKeyUnique: uniqueIndex('issued_subscription_offer_issuance_key_unique')
+      .on(table.issuanceKey)
+      .where(sql`${table.issuanceKey} IS NOT NULL`),
+    /** Keeps `ON DELETE SET NULL` from scanning the table when an organization or user goes. */
+    organizationIdx: index('issued_subscription_offer_organization_idx')
+      .on(table.organizationId)
+      .where(sql`${table.organizationId} IS NOT NULL`),
+    claimantIdx: index('issued_subscription_offer_claimant_idx')
+      .on(table.claimantUserId)
+      .where(sql`${table.claimantUserId} IS NOT NULL`),
+    recipientEmailFolded: check(
+      'issued_subscription_offer_recipient_email_check',
+      sql`${table.recipientEmail} = lower(btrim(${table.recipientEmail})) AND length(${table.recipientEmail}) BETWEEN 3 AND 320`
+    ),
+    kindValid: check(
+      'issued_subscription_offer_kind_check',
+      sql`${table.kind} IN ('sponsored', 'paid')`
+    ),
+    planValid: check(
+      'issued_subscription_offer_plan_check',
+      sql`${table.plan} IN ('pro_for_teams', 'max_for_teams', 'enterprise') AND (${table.kind} = 'sponsored' OR ${table.plan} = 'enterprise')`
+    ),
+    /** A Team sponsorship holds at most 500 seats; Enterprise contracts keep their own ceiling. */
+    seatsValid: check(
+      'issued_subscription_offer_seats_check',
+      sql`${table.seats} >= 1 AND ${table.seats} <= CASE WHEN ${table.plan} = 'enterprise' THEN 100000 ELSE 500 END`
+    ),
+    endsAtByKind: check(
+      'issued_subscription_offer_ends_at_check',
+      sql`(${table.kind} = 'sponsored') = (${table.endsAt} IS NOT NULL)`
+    ),
+    enterpriseTerms: check(
+      'issued_subscription_offer_enterprise_terms_check',
+      sql`(${table.plan} = 'enterprise' OR (${table.usageLimitCredits} IS NULL AND ${table.concurrencyLimit} IS NULL AND ${table.workflowExecutionTimeoutSeconds} IS NULL))
+        AND (${table.usageLimitCredits} IS NULL OR ${table.usageLimitCredits} >= 0)
+        AND (${table.concurrencyLimit} IS NULL OR ${table.concurrencyLimit} > 0)
+        AND (${table.workflowExecutionTimeoutSeconds} IS NULL OR ${table.workflowExecutionTimeoutSeconds} > 0)`
+    ),
+    /** A sponsored pilot has no contract price, so its allowance is the usage limit it names. */
+    sponsoredEnterpriseAllowance: check(
+      'issued_subscription_offer_sponsored_enterprise_allowance_check',
+      sql`NOT (${table.kind} = 'sponsored' AND ${table.plan} = 'enterprise') OR (${table.usageLimitCredits} IS NOT NULL AND ${table.usageLimitCredits} > 0)`
+    ),
+    contractTerms: check(
+      'issued_subscription_offer_contract_terms_check',
+      sql`CASE WHEN ${table.kind} = 'paid'
+        THEN ${table.invoiceAmountCents} IS NOT NULL AND ${table.invoiceAmountCents} > 0 AND ${table.billingInterval} IS NOT NULL AND ${table.billingInterval} IN ('month', 'year') AND ${table.pausePaymentCollection} IS NOT NULL
+        ELSE ${table.invoiceAmountCents} IS NULL AND ${table.billingInterval} IS NULL AND ${table.pausePaymentCollection} IS NULL END`
+    ),
+    invitationsArray: check(
+      'issued_subscription_offer_invitations_check',
+      sql`jsonb_typeof(${table.invitations}) = 'array'`
+    ),
+    tokenHashLength: check(
+      'issued_subscription_offer_token_hash_check',
+      sql`length(${table.tokenHash}) = 64`
+    ),
+    /** A late claim must still leave at least a day of sponsorship. */
+    claimWindow: check(
+      'issued_subscription_offer_claim_window_check',
+      sql`${table.endsAt} IS NULL OR ${table.claimExpiresAt} <= ${table.endsAt} - interval '1 day'`
+    ),
+    statusValid: check(
+      'issued_subscription_offer_status_check',
+      sql`${table.status} IN ('open', 'claimed', 'revoked', 'expired')`
+    ),
+    /**
+     * Claim columns are written together at claim. The organization and claimant may later be
+     * nulled by their own deletion, so only the operation and time are required of a claimed row.
+     */
+    claimColumns: check(
+      'issued_subscription_offer_claim_check',
+      sql`CASE WHEN ${table.status} = 'claimed'
+        THEN ${table.claimedAt} IS NOT NULL AND ${table.issueOperationId} IS NOT NULL
+        ELSE ${table.claimedAt} IS NULL AND ${table.issueOperationId} IS NULL AND ${table.organizationId} IS NULL AND ${table.claimantUserId} IS NULL END`
+    ),
+    revokedAtByStatus: check(
+      'issued_subscription_offer_revoked_at_check',
+      sql`(${table.status} = 'revoked') = (${table.revokedAt} IS NOT NULL)`
     ),
   })
 )
@@ -5967,7 +6727,6 @@ export const oauthRefreshToken = pgTable(
       'oauth_refresh_token_generation_check',
       sql`${table.generation} BETWEEN 0 AND 1000`
     ),
-    /** contract-pending(after #7613 is fully deployed): validate oauth_refresh_token_search_resource_check separately so rollout avoids a token-table scan. */
     searchResourceCheck: check(
       'oauth_refresh_token_search_resource_check',
       sql`NOT ('search:read' = ANY(${table.scopes})) OR ${table.resource} IS NOT NULL`
@@ -6002,7 +6761,6 @@ export const oauthAccessToken = pgTable(
     userClientIdx: index('oauth_access_token_user_client_idx').on(table.userId, table.clientId),
     /** Drives the cleanup pass; nothing else reads tokens by expiry. */
     expiresAtIdx: index('oauth_access_token_expires_at_idx').on(table.expiresAt),
-    /** contract-pending(after #7613 is fully deployed): validate oauth_access_token_search_resource_check separately so rollout avoids a token-table scan. */
     searchResourceCheck: check(
       'oauth_access_token_search_resource_check',
       sql`NOT ('search:read' = ANY(${table.scopes})) OR ${table.resource} IS NOT NULL`
@@ -6242,7 +7000,17 @@ export const organizationSearchMcpInvocation = pgTable(
     /** Snapshots survive OAuth client deletion; names are client-declared, not verified branding. */
     oauthClientId: text('oauth_client_id'),
     clientName: text('client_name'),
-    toolName: text('tool_name').$type<'search' | 'read_document' | 'chat'>().notNull(),
+    toolName: text('tool_name')
+      .$type<
+        | 'search'
+        | 'read_document'
+        | 'chat'
+        | 'search_people'
+        | 'search_experts'
+        | 'list_my_activity'
+        | 'list_my_chat_history'
+      >()
+      .notNull(),
     outcome: text('outcome').$type<'success' | 'error' | 'cancelled' | 'rate_limited'>().notNull(),
     durationMs: integer('duration_ms').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -6263,9 +7031,11 @@ export const organizationSearchMcpInvocation = pgTable(
       table.createdAt
     ),
     userIdIdx: index('organization_search_mcp_invocation_user_idx').on(table.userId),
+    /** Serves the retention sweep, which deletes across organizations by age. */
+    createdAtIdx: index('organization_search_mcp_invocation_created_idx').on(table.createdAt),
     toolNameCheck: check(
       'organization_search_mcp_invocation_tool_check',
-      sql`${table.toolName} IN ('search', 'read_document', 'chat')`
+      sql`${table.toolName} IN ('search', 'read_document', 'chat', 'search_people', 'search_experts', 'list_my_activity', 'list_my_chat_history')`
     ),
     outcomeCheck: check(
       'organization_search_mcp_invocation_outcome_check',
@@ -6285,6 +7055,105 @@ export const organizationSearchMcpInvocation = pgTable(
         OR (${table.authKind} IN ('personal_api_key', 'workspace_api_key') AND ${table.oauthClientId} IS NULL AND ${table.clientName} IS NULL)`
     ),
   })
+)
+
+/**
+ * How many times a member used each Sim surface on one UTC day, counted as the action happens.
+ * Content-free: adoption reads who was active where, never what they asked. Only a member of the
+ * organization at the time is counted; their rows stay after they leave, as history, and go with
+ * the user or the organization.
+ */
+export const organizationMemberActivityDaily = pgTable(
+  'organization_member_activity_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    eventCount: integer('event_count').notNull(),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_member_activity_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.userId],
+    }),
+    index('organization_member_activity_daily_day_idx').on(table.day),
+    index('organization_member_activity_daily_user_idx').on(table.userId),
+    check(
+      'organization_member_activity_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check('organization_member_activity_daily_count_check', sql`${table.eventCount} > 0`),
+  ]
+)
+
+/**
+ * How a member's Search use reached each integration on one UTC day: the searches that queried
+ * it, by that integration's outcome, and the results they opened from it. Counted as the action
+ * happens, and only for a surface that `organization_member_activity_daily` also counts.
+ * Content-free: no query, link, title or document. `connector_type` is the live Search
+ * provider ID, the same ID `organization_search_integration.connector_type` and Search's service
+ * sources in `knowledge_connector.connector_type` hold. Rows go with the user or the organization
+ * and are swept with the rest of adoption history.
+ */
+export const organizationSearchIntegrationDaily = pgTable(
+  'organization_search_integration_daily',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    day: date('day', { mode: 'string' }).notNull(),
+    surface: text('surface')
+      .$type<'assistant' | 'agent' | 'search' | 'search_mcp' | 'slack' | 'workflows'>()
+      .notNull(),
+    connectorType: text('connector_type').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** Searches this integration served completely. */
+    searchesOk: integer('searches_ok').notNull().default(0),
+    /** Searches it served in part: some of its accounts or queries, or incomplete coverage. */
+    searchesPartial: integer('searches_partial').notNull().default(0),
+    /** Searches it could not serve until the member reconnects or the source is reconfigured. */
+    searchesReconnect: integer('searches_reconnect').notNull().default(0),
+    searchesRateLimited: integer('searches_rate_limited').notNull().default(0),
+    searchesUnavailable: integer('searches_unavailable').notNull().default(0),
+    searchesTimeout: integer('searches_timeout').notNull().default(0),
+    /** Results from this integration the member opened from a Search result or a chat citation. */
+    opens: integer('opens').notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: 'organization_search_integration_daily_pk',
+      columns: [table.organizationId, table.day, table.surface, table.connectorType, table.userId],
+    }),
+    index('organization_search_integration_daily_day_idx').on(table.day),
+    index('organization_search_integration_daily_user_idx').on(table.userId),
+    check(
+      'organization_search_integration_daily_surface_check',
+      sql`${table.surface} IN ('assistant', 'agent', 'search', 'search_mcp', 'slack', 'workflows')`
+    ),
+    check(
+      'organization_search_integration_daily_connector_type_check',
+      sql`${table.connectorType} ~ '^[a-z][a-z0-9_]{0,63}$'`
+    ),
+    check(
+      'organization_search_integration_daily_counts_check',
+      sql`LEAST(${table.searchesOk}, ${table.searchesPartial}, ${table.searchesReconnect}, ${table.searchesRateLimited}, ${table.searchesUnavailable}, ${table.searchesTimeout}, ${table.opens}) >= 0`
+    ),
+    check(
+      'organization_search_integration_daily_total_check',
+      sql`${table.searchesOk} + ${table.searchesPartial} + ${table.searchesReconnect} + ${table.searchesRateLimited} + ${table.searchesUnavailable} + ${table.searchesTimeout} + ${table.opens} > 0`
+    ),
+  ]
 )
 
 export const usageLog = pgTable(
@@ -6435,7 +7304,6 @@ export interface ManagedMcpToolSnapshot {
   outputSchema?: Record<string, unknown>
 }
 
-/** contract-pending(after all GitLab tokens migrate and workspace-token writers are retired): drop credential_personal_token_identity_unique; only the index is retired. */
 export const credential = pgTable(
   'credential',
   {
@@ -6548,15 +7416,6 @@ export const credential = pgTable(
     workspacePersonalEnvUnique: uniqueIndex('credential_workspace_personal_env_unique')
       .on(table.workspaceId, table.type, table.envKey, table.envOwnerUserId)
       .where(sql`type = 'env_personal'`),
-    personalTokenIdentityUnique: uniqueIndex('credential_personal_token_identity_unique')
-      .on(
-        table.workspaceId,
-        table.createdBy,
-        table.providerId,
-        table.providerTenantId,
-        table.providerSubjectId
-      )
-      .where(sql`type = 'personal_token'`),
     personalTokenSourceConstraint: check(
       'credential_personal_token_source_check',
       sql`(type::text <> 'personal_token') OR (
@@ -6641,6 +7500,45 @@ export const credential = pgTable(
       'credential_personal_env_source_check',
       sql`(type <> 'env_personal') OR (env_key IS NOT NULL AND env_owner_user_id IS NOT NULL)`
     ),
+  })
+)
+
+/**
+ * Keyless trust subjects Sim issued that no credential holds yet. A customer pins the
+ * subject in a trust policy that can take days to apply, so the subject outlives the
+ * connect dialog: reopening it shows the same subject, and its issuer can renew the
+ * proof that attaches it to a new credential. The row is deleted once a credential
+ * saves the subject, so a subject is never offered again after it has been used.
+ */
+export const workloadIdentityPendingSubject = pgTable(
+  'workload_identity_pending_subject',
+  {
+    id: text('id').primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** Who the subject was issued to; only they can attach it to a credential. */
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** The keyless provider family (`aws`, `databricks`, …) the subject was issued for. */
+    provider: text('provider').notNull(),
+    subject: text('subject').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    /** Renewed whenever the subject is shown again; once it passes, the subject is no longer offered. */
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  (table) => ({
+    subjectUnique: uniqueIndex('workload_identity_pending_subject_subject_unique').on(
+      table.subject
+    ),
+    issuerIdx: index('workload_identity_pending_subject_issuer_idx').on(
+      table.workspaceId,
+      table.userId,
+      table.provider,
+      table.createdAt
+    ),
+    userIdIdx: index('workload_identity_pending_subject_user_id_idx').on(table.userId),
   })
 )
 
@@ -6819,7 +7717,16 @@ export const credentialGroupEnrollment = pgTable(
     /** Bound once after the invitee signs in with the verified invitation email. */
     userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
     status: credentialGroupEnrollmentStatusEnum('status').notNull().default('invited'),
-    invitationTokenHash: text('invitation_token_hash').notNull(),
+    /**
+     * @deprecated Unused: invitation tokens live in `credential_group_enrollment_link`, and the app
+     * neither reads nor writes this column. Scheduled for removal, with its unique index and
+     * length check, in its own contract migration.
+     */
+    invitationTokenHash: text('invitation_token_hash'),
+    /**
+     * When an unbound enrollment stops waiting for its person. An admin's invitation or reminder,
+     * or a workflow's request or reminder, renews it; a bound enrollment never expires.
+     */
     invitationExpiresAt: timestamp('invitation_expires_at').notNull(),
     invitedAt: timestamp('invited_at').notNull(),
     sentAt: timestamp('sent_at'),
@@ -6827,6 +7734,15 @@ export const credentialGroupEnrollment = pgTable(
     revokedAt: timestamp('revoked_at'),
     lastDeliveryError: text('last_delivery_error'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Set when a workflow's connection request created the row, then moved to the workflow that
+     * asked most recently; an admin invitation clears it.
+     */
+    requestedByWorkflowId: text('requested_by_workflow_id'),
+    /** The credential provider that workflow asked for, so a reminder asks for it again. */
+    requestedProviderId: text('requested_provider_id'),
+    /** Reminder emails sent for a workflow-requested enrollment after its first invitation. */
+    connectionRequestReminders: integer('connection_request_reminders').notNull().default(0),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -6858,6 +7774,108 @@ export const credentialGroupEnrollment = pgTable(
     invitationTokenHashLength: check(
       'credential_group_enrollment_invitation_token_hash_length_check',
       sql`length(${table.invitationTokenHash}) = 64`
+    ),
+  })
+)
+
+export const credentialGroupEnrollmentLinkPurposeEnum = pgEnum(
+  'credential_group_enrollment_link_purpose',
+  ['email', 'self', 'connect']
+)
+
+/**
+ * One bearer link into an enrollment. Issuing a link never invalidates another; expiry binds
+ * only while the enrollment has no user, and disconnect or revocation revokes every link.
+ */
+export const credentialGroupEnrollmentLink = pgTable(
+  'credential_group_enrollment_link',
+  {
+    id: text('id').primaryKey(),
+    enrollmentId: text('enrollment_id')
+      .notNull()
+      .references(() => credentialGroupEnrollment.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    purpose: credentialGroupEnrollmentLinkPurposeEnum('purpose').notNull(),
+    /** Set when the link focuses a single account option. */
+    optionId: text('option_id'),
+    expiresAt: timestamp('expires_at').notNull(),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex('credential_group_enrollment_link_token_hash_unique').on(
+      table.tokenHash
+    ),
+    enrollmentIdx: index('credential_group_enrollment_link_enrollment_id_idx').on(
+      table.enrollmentId
+    ),
+    /** Retention deletes expired session links oldest first. */
+    sessionExpiresAtIdx: index('credential_group_enrollment_link_session_expires_at_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.purpose} in ('self', 'connect')`),
+    tokenHashLength: check(
+      'credential_group_enrollment_link_token_hash_length_check',
+      sql`length(${table.tokenHash}) = 64`
+    ),
+  })
+)
+
+/**
+ * The organization admin's policy for workflow connection requests, one row per Credential Group.
+ * Kept apart from the group's Access resource policy so neither document format depends on the
+ * other. No row means requests are off; `revision` guards concurrent admin edits.
+ */
+export const credentialGroupConnectionRequestPolicy = pgTable(
+  'credential_group_connection_request_policy',
+  {
+    credentialGroupId: text('credential_group_id')
+      .primaryKey()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    policy: jsonb('policy').$type<unknown>().notNull(),
+    revision: integer('revision').notNull().default(1),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    revisionPositive: check(
+      'credential_group_connection_request_policy_revision_check',
+      sql`${table.revision} >= 1`
+    ),
+  })
+)
+
+/**
+ * One row per person a workflow asked about each day, whatever the person's state: a repeat
+ * request for an address already logged in the last 24 hours writes nothing. The daily cap counts
+ * these rows, so it counts distinct people per day. Rows are never read after that 24-hour window
+ * and are pruned two days after they were written.
+ */
+export const credentialGroupConnectionRequest = pgTable(
+  'credential_group_connection_request',
+  {
+    id: text('id').primaryKey(),
+    credentialGroupId: text('credential_group_id')
+      .notNull()
+      .references(() => credentialGroup.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    workflowId: text('workflow_id').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    groupCreatedAtIdx: index('credential_group_connection_request_group_created_at_idx').on(
+      table.credentialGroupId,
+      table.createdAt
+    ),
+    groupEmailCreatedAtIdx: index(
+      'credential_group_connection_request_group_email_created_at_idx'
+    ).on(table.credentialGroupId, table.email, table.createdAt),
+    /** Retention deletes rows past the cap's window oldest first, across every group. */
+    createdAtIdx: index('credential_group_connection_request_created_at_idx').on(table.createdAt),
+    normalizedEmail: check(
+      'credential_group_connection_request_normalized_email_check',
+      sql`${table.email} = lower(btrim(${table.email})) AND length(${table.email}) BETWEEN 3 AND 320`
     ),
   })
 )
@@ -7447,6 +8465,68 @@ export const knowledgeConnectorPermissionGrant = pgTable(
   })
 )
 
+/** Bounded permission uploads remain private until a snapshot activates their immutable generation. */
+export const knowledgeConnectorPermissionImport = pgTable(
+  'knowledge_connector_permission_import',
+  {
+    id: text('id').primaryKey(),
+    connectorId: text('connector_id')
+      .notNull()
+      .references(() => knowledgeConnector.id, { onDelete: 'cascade' }),
+    credentialBinding: text('credential_binding').notNull(),
+    expectedRevision: integer('expected_revision').notNull(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull(),
+    manifest: jsonb('manifest').$type<Record<string, unknown>>().notNull(),
+    partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
+    userRows: integer('user_rows').notNull().default(0),
+    projectRows: integer('project_rows').notNull().default(0),
+    bytes: integer('bytes').notNull().default(0),
+    completedRevision: integer('completed_revision'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    connectorIdx: index('kcpi_connector_idx').on(table.connectorId),
+    expiresIdx: index('kcpi_expires_idx').on(table.expiresAt, table.id),
+    revisionCheck: check('kcpi_revision_check', sql`${table.expectedRevision} > 0`),
+  })
+)
+
+/** One canonical identity per provider user and subject within an uploaded generation. */
+export const knowledgeConnectorPermissionImportIdentity = pgTable(
+  'knowledge_connector_permission_import_identity',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    subjectToken: text('subject_token').notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
+    subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** Unmapped provider users stay in the snapshot but gain no access through the identity join. */
+export const knowledgeConnectorPermissionImportGrant = pgTable(
+  'knowledge_connector_permission_import_grant',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    userId: text('user_id').notNull(),
+    groupKey: text('group_key'),
+  },
+  (table) => ({
+    pk: primaryKey({
+      name: 'kcpig_pk',
+      columns: [table.importId, table.projectPath, table.userId],
+    }),
+    subjectIdx: index('kcpig_subject_idx').on(table.importId, table.userId, table.groupKey),
+  })
+)
+
 /**
  * One row per (members-mode connector, member credential). Membership is
  * derived from the credential-group option on every run: `active` while the
@@ -7945,7 +9025,8 @@ export const userTableRows = pgTable(
      *
      * Stored with `COLLATE "C"` (migration 0228) so Postgres compares it bytewise,
      * matching the fractional-indexing library's ASCII ordering. drizzle can't
-     * express column collation, so the collation lives only in the migration.
+     * express column collation, so push-managed databases get it from
+     * `scripts/apply-dev-table-triggers.ts`.
      */
     orderKey: text('order_key'),
     secretProvenanceVersion: integer('secret_provenance_version'),
@@ -8329,6 +9410,8 @@ export const mothershipInboxTask = pgTable(
       .notNull()
       .references(() => workspace.id, { onDelete: 'cascade' }),
     fromEmail: text('from_email').notNull(),
+    /** Whether the receiving provider authenticated `fromEmail`'s domain (SPF, DKIM, or DMARC). */
+    senderAuthenticated: boolean('sender_authenticated').notNull().default(false),
     fromName: text('from_name'),
     subject: text('subject').notNull(),
     bodyPreview: text('body_preview'),
@@ -8385,6 +9468,7 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
   'azure_blob',
   'sentinel',
   'datadog',
+  'splunk',
   'bigquery',
   'snowflake',
   'webhook',
@@ -8392,7 +9476,11 @@ export const dataDrainDestinationEnum = pgEnum('data_drain_destination', [
 
 export type DataDrainDestination = (typeof dataDrainDestinationEnum.enumValues)[number]
 
-export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', ['hourly', 'daily'])
+export const dataDrainCadenceEnum = pgEnum('data_drain_cadence', [
+  'every_15_minutes',
+  'hourly',
+  'daily',
+])
 
 export type DataDrainCadence = (typeof dataDrainCadenceEnum.enumValues)[number]
 
@@ -8971,4 +10059,39 @@ export const copilotServiceUsage = pgTable(
   (t) => [
     index('copilot_service_usage_pending_idx').on(t.nextAttemptAt).where(sql`delivered_at IS NULL`),
   ]
+)
+
+/** Platform service credentials are deployment-bound, actorless and never own customer data. */
+export const adminServiceCredential = pgTable(
+  'admin_service_credential',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    audience: text('audience').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    access: text('access', { enum: ['read', 'write'] }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex('admin_service_credential_token_hash_unique').on(table.tokenHash),
+    audienceIdIdx: index('admin_service_credential_audience_id_idx').on(table.audience, table.id),
+    hashCheck: check(
+      'admin_service_credential_hash_check',
+      sql`${table.tokenHash} ~ '^[a-f0-9]{64}$'`
+    ),
+    nameCheck: check(
+      'admin_service_credential_name_check',
+      sql`length(trim(${table.name})) BETWEEN 1 AND 120`
+    ),
+    expiryCheck: check(
+      'admin_service_credential_expiry_check',
+      sql`${table.expiresAt} > ${table.createdAt}`
+    ),
+    accessCheck: check(
+      'admin_service_credential_access_check',
+      sql`${table.access} IN ('read', 'write')`
+    ),
+  })
 )

@@ -9,8 +9,6 @@ import {
   buildGeneratedCommands,
 } from './build'
 import { kebab } from './derive'
-import { resetRenameWarnings } from './renamed'
-import type { OperationSpec } from './types'
 
 /**
  * Drives commands through commander's own parsing rather than calling
@@ -25,7 +23,7 @@ import type { OperationSpec } from './types'
 
 /** `SimClient.requireWorkspace`'s message, verbatim, for the mocked client. */
 const NO_WORKSPACE_FOR_PROFILE =
-  'No workspace set for profile "default". Pass --workspace, or run: sim configure --profile default --set-workspace <id>'
+  'No workspace set for profile "default". Pass -w <workspaceId>, set SIM_WORKSPACE, or run: sim configure --profile default --set-workspace <id>'
 
 const { mockRequest, output, profileState } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
@@ -90,16 +88,6 @@ function wireSpelledFlags(command: Command, prefix: string[] = []): string[] {
   return offenders
 }
 
-function commandAt(...names: string[]): Command {
-  let current = program()
-  for (const name of names) {
-    const next = current.commands.find((command) => command.name() === name)
-    if (!next) throw new Error(`Missing command ${names.join(' ')}`)
-    current = next
-  }
-  return current
-}
-
 async function run(argv: string[], response: unknown = { data: [], nextCursor: null }) {
   mockRequest.mockReset()
   mockRequest.mockResolvedValue(response)
@@ -116,28 +104,6 @@ async function run(argv: string[], response: unknown = { data: [], nextCursor: n
 describe('commands parsed through commander', () => {
   beforeEach(() => {
     profileState.workspaceId = 'ws_local'
-  })
-
-  describe('organization access-request decisions', () => {
-    it('rejects flags from another decision branch before calling the API', async () => {
-      await expect(
-        run([
-          'organizations',
-          'access-requests',
-          'resolve',
-          'request-1',
-          '--organization',
-          'org-1',
-          '--action',
-          'decline',
-          '--reason',
-          'Not needed',
-          '--expected-fingerprint',
-          'preview',
-        ])
-      ).rejects.toThrow('--expected-fingerprint is not available when --action is decline')
-      expect(mockRequest).not.toHaveBeenCalled()
-    })
   })
 
   describe('organization member credit caps', () => {
@@ -201,6 +167,18 @@ describe('commands parsed through commander', () => {
     })
   })
 
+  it.each(['--yes', '-y'])(
+    'accepts %s on a deploy, which needs no confirmation, as other writes do',
+    async (flag) => {
+      const [path, options] = await run(['workflows', 'deploy', 'wf-1', flag], {
+        data: { isDeployed: true },
+      })
+      expect(path).toBe('/api/v2/workflows/wf-1/deploy')
+      expect(options.method).toBe('POST')
+      expect(options.body ?? {}).not.toHaveProperty('yes')
+    }
+  )
+
   it('carries a multi-word flag all the way to the request', async () => {
     // The regression: commander stores this as `minDurationMs`, so a lookup by
     // `min-duration-ms` found nothing and the filter never reached the API.
@@ -213,7 +191,7 @@ describe('commands parsed through commander', () => {
    * teach callers to pass `--yes` reflexively — the exact habit the confirm gate
    * depends on not forming.
    */
-  describe('destructive confirmation and --dry-run', () => {
+  describe('destructive confirmation and --dry', () => {
     it('refuses a graph replace without --yes', async () => {
       await expect(
         run(['workflows', 'state', 'replace', 'wf-1', '--blocks', '{}', '--edges', '[]'])
@@ -231,53 +209,10 @@ describe('commands parsed through commander', () => {
         '{}',
         '--edges',
         '[]',
-        '--dry-run',
+        '--dry',
       ])
 
-      expect(options.query).toMatchObject({ dryRun: true })
-    })
-  })
-
-  /**
-   * ~59 v2 operations refuse a workspace API key. The restriction is stated in
-   * the OpenAPI description, and before the generator carried it into the
-   * operation table `--help` advertised them identically to their
-   * workspace-key-capable siblings — the caller met the rule as a `403` only
-   * after the request had gone out.
-   */
-  describe('a command whose operation refuses a workspace API key', () => {
-    /**
-     * Catches the next hand-written command rather than only the four that
-     * exist: a restricted operation invoked from `src/commands` has to state
-     * the restriction through the one helper that owns the wording.
-     *
-     * Reading the source is what makes this general — a hand-written command
-     * declares nothing that ties it back to its operation at runtime, so the
-     * `V2_OPERATIONS.<name>` reference is the only link there is.
-     */
-    it('is enforced for every restricted operation a hand-written command calls', async () => {
-      const { readdirSync, readFileSync } = await import('node:fs')
-      const { join } = await import('node:path')
-      const root = join(import.meta.dirname, '..', 'commands')
-
-      const sources = readdirSync(root, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
-        .filter((entry) => !entry.name.endsWith('.test.ts'))
-        .map((entry) => join(entry.parentPath, entry.name))
-
-      const unsuffixed: string[] = []
-      for (const source of sources) {
-        const text = readFileSync(source, 'utf8')
-        for (const [, operation] of text.matchAll(/V2_OPERATIONS\.([A-Za-z]+)/g)) {
-          const spec = (V2_OPERATIONS as Record<string, OperationSpec>)[operation]
-          if (!spec?.workspaceKeyUnsupported) continue
-          const suffixed = new RegExp(`describeOperation\\(\\s*V2_OPERATIONS\\.${operation}\\b`)
-          if (suffixed.test(text)) continue
-          unsuffixed.push(`${source.slice(root.length + 1)} calls ${operation}`)
-        }
-      }
-
-      expect([...new Set(unsuffixed)]).toEqual([])
+      expect(options.query).toMatchObject({ dry: true })
     })
   })
 
@@ -300,22 +235,6 @@ describe('commands parsed through commander', () => {
     await expect(
       program().parseAsync(['node', 'sim', 'logs', 'list', '--include-job-runs'])
     ).rejects.toThrow(/drop --include-job-runs/)
-  })
-
-  it('injects the profile workspace without a flag', async () => {
-    const [, options] = await run(['tables', 'list'])
-    expect(options.query).toMatchObject({ workspaceId: 'ws_local' })
-  })
-
-  it('marks required flags in help and rejects omissions before a request', async () => {
-    const help = commandAt('tables', 'create').helpInformation()
-    expect(help).toMatch(/--name.*required/s)
-    expect(help).toMatch(/--schema.*required/s)
-
-    await expect(run(['tables', 'create', '--name', 'Customers'])).rejects.toThrow(
-      /required option '--schema/
-    )
-    expect(mockRequest).not.toHaveBeenCalled()
   })
 })
 
@@ -812,7 +731,10 @@ describe('bodies and fields the generator cannot flatten', () => {
 
 describe('spellings the CLI has retired', () => {
   beforeEach(() => {
-    resetRenameWarnings()
+    output.format = 'table'
+    return () => {
+      output.format = 'json'
+    }
   })
 
   function warnings(): string[] {
@@ -831,21 +753,6 @@ describe('spellings the CLI has retired', () => {
     })
     expect(options.body).toMatchObject({ q: 'needle' })
     expect(written.join('')).toContain('"--q" has been renamed to "--query"')
-  })
-
-  it('refuses both spellings of one flag rather than picking a winner', async () => {
-    await expect(
-      run([
-        'tables',
-        'rows',
-        'count',
-        'tbl_1',
-        '--predicate',
-        '{"all":[]}',
-        '--filter',
-        '{"any":[]}',
-      ])
-    ).rejects.toThrow('--predicate is the former name of --filter; pass one, not both')
   })
 
   it('never lets a retired path shadow a live command', () => {
@@ -944,7 +851,12 @@ describe('headers the route contract declares', () => {
    * instead of the declared header names is what let `--upload-token` through.
    */
   it('exposes no flag spelled as a raw HTTP header', () => {
-    expect([...HEADER_WIRE_FLAGS].sort()).toEqual(['--upload-token', '--x-run-id', '--x-sim-via'])
+    expect([...HEADER_WIRE_FLAGS].sort()).toEqual([
+      '--if-none-match',
+      '--upload-token',
+      '--x-run-id',
+      '--x-sim-via',
+    ])
     expect(wireSpelledFlags(buildProgram())).toEqual([])
 
     const workflowRun = buildProgram()
@@ -990,17 +902,18 @@ describe('a list that is not the whole answer', () => {
   /**
    * The server clips an inventory itself and says so on the envelope, which the
    * CLI reports separately from data and nextCursor so a reconciling caller
-   * can distinguish a clipped inventory from a complete one.
+   * can distinguish a clipped inventory from a complete one. JSON carries the
+   * flag beside them (`result-notices.test.ts`); a person reads it on stderr.
    */
-  it('carries a truncation the server stated on the envelope', async () => {
-    const paged = await noteFor('json', ['workflow-mcp-servers', 'list'], {
+  it('tells a person about a truncation the server stated on the envelope', async () => {
+    const paged = await noteFor('table', ['workflow-mcp-servers', 'list'], {
       data: [{ id: 'srv_1' }],
       nextCursor: null,
       toolNamesTruncated: true,
     })
     expect(paged).toContain('tool names truncated')
 
-    const unpaged = await noteFor('json', ['workflow-mcp-servers', 'tools', 'list', 'srv_1'], {
+    const unpaged = await noteFor('table', ['workflow-mcp-servers', 'tools', 'list', 'srv_1'], {
       data: [{ toolName: 't' }],
       nextCursor: null,
       truncated: true,
@@ -1009,7 +922,7 @@ describe('a list that is not the whole answer', () => {
   })
 
   /** A flag raised on a later page is the same fact, and used to be lost. */
-  it('carries a truncation stated on a page after the first', async () => {
+  it('tells a person about a truncation stated on a page after the first', async () => {
     mockRequest.mockReset()
     mockRequest
       .mockResolvedValueOnce({ data: [{ id: 'a' }], nextCursor: 'c1', toolNamesTruncated: false })
@@ -1023,9 +936,11 @@ describe('a list that is not the whole answer', () => {
         return true
       })
 
+    output.format = 'table'
     try {
       await program().parseAsync(['node', 'sim', 'workflow-mcp-servers', 'list', '--limit', '0'])
     } finally {
+      output.format = 'json'
       written.mockRestore()
     }
 

@@ -10,6 +10,7 @@ import {
   contextDevJsonHeaders,
   extractCreditMetadata,
   parseContextDevResponse,
+  timeoutOpts,
 } from '@/tools/context_dev/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -21,6 +22,7 @@ export const contextDevExtractProductTool: ToolConfig<
   name: 'Context.dev Extract Product',
   description: 'Detect and extract structured product details from a single product page URL.',
   version: '1.0.0',
+  effect: 'read',
 
   hosting: contextDevHosting<ContextDevExtractProductParams>(),
 
@@ -58,7 +60,7 @@ export const contextDevExtractProductTool: ToolConfig<
     body: (params) => {
       const body: Record<string, any> = { url: params.url }
       if (params.maxAgeMs != null) body.maxAgeMs = params.maxAgeMs
-      if (params.timeoutMS != null) body.timeoutMS = params.timeoutMS
+      body.timeoutOpts = timeoutOpts(params.timeoutMS)
       return body
     },
   },

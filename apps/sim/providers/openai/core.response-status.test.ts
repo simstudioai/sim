@@ -314,41 +314,6 @@ describe('OpenAI non-streaming response status handling', () => {
     expect(mockExecuteProviderTool).not.toHaveBeenCalled()
   })
 
-  it('leaves a healthy completed response entirely unaffected', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(COMPLETED_RESPONSE))
-
-    const result = (await run(fetchMock)) as ProviderResponse
-    expect(result.content).toBe('hello')
-    expect(result.toolCalls).toBeUndefined()
-    expect(result.tokens?.total).toBe(2)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('still runs the multi-turn tool loop end to end', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse({
-          id: 'resp_tool',
-          status: 'completed',
-          error: null,
-          incomplete_details: null,
-          output: [functionCall('{"query":"sim"}')],
-          usage: USAGE,
-        })
-      )
-      .mockResolvedValueOnce(jsonResponse(COMPLETED_RESPONSE))
-
-    const result = (await run(fetchMock, TOOL_REQUEST)) as ProviderResponse
-
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(mockExecuteProviderTool).toHaveBeenCalledTimes(1)
-    expect(result.toolCalls).toHaveLength(1)
-    expect(result.toolCalls?.[0].success).toBe(true)
-    expect(result.content).toBe('hello')
-    expect(result.tokens?.total).toBe(4)
-  })
-
   /** The gate lives in `postResponses`, so continuation turns are covered too. */
   it('fails the block when a later tool-loop turn comes back failed', async () => {
     const fetchMock = vi

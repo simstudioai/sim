@@ -4,6 +4,7 @@ import type {
 } from '@/tools/microsoft_ad/types'
 import { AUTHENTICATION_METHOD_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const listAuthenticationMethodsTool: ToolConfig<
   MicrosoftAdListAuthenticationMethodsParams,
@@ -14,6 +15,7 @@ export const listAuthenticationMethodsTool: ToolConfig<
   description:
     'List the authentication methods a user has registered, such as passwords, phone numbers, FIDO2 keys, and authenticator apps',
   version: '1.0.0',
+  effect: 'read',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -37,7 +39,7 @@ export const listAuthenticationMethodsTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/authentication/methods`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}/authentication/methods`
     },
     method: 'GET',
     headers: (params) => ({

@@ -1,6 +1,7 @@
 import { ChipLink, StatusPageContent } from '@sim/emcn'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { LogoShell } from '@/components/logo-shell'
 import { getSession } from '@/lib/auth'
 import { APP_ENTRY_PATH, organizationRoutes, simLinkPath } from '@/lib/navigation/paths'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
@@ -11,7 +12,6 @@ import {
 } from '@/lib/sim-links/application/use-cases'
 import { parseTypedSimLink, simLinkNameSchema } from '@/lib/sim-links/validation'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
-import { LogoShell } from '@/app/(landing)/components/logo-shell'
 import { serializeSimLinkView } from '@/app/o/[organizationId]/links/search-params'
 
 export const metadata: Metadata = {

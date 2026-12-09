@@ -1,4 +1,5 @@
 import dns from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import zlib from 'node:zlib'
 import http from 'http'
@@ -17,6 +18,7 @@ import {
   errors,
   type RequestInit as UndiciRequestInit,
 } from 'undici/index.js'
+import { waitForOutboundAdmission } from '@/lib/core/network/admission.server'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   createOutboundTransport,
@@ -145,12 +147,33 @@ export async function validateAndPinProxyUrl(
 }
 
 /**
+ * One DNS name: dot-separated labels of letters, digits, `-`, and `_` (Docker
+ * and K8s service names carry underscores), with an optional trailing dot.
+ */
+const DATABASE_HOSTNAME_PATTERN =
+  /^(?=.{1,253}\.?$)[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*\.?$/
+
+/**
+ * True when `host` names exactly one host: a DNS name, an IPv4 literal, or an
+ * IPv6 literal (bracketed or bare, no zone id). Connection strings give `,`,
+ * `/`, `@`, `?`, `#`, and `:` structural meaning, so a value carrying any of
+ * them could name hosts, ports, or options the address check never judged.
+ */
+function isSingleDatabaseHost(host: string): boolean {
+  const bare = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host
+  if (bare.includes(':')) return isIP(bare) === 6 && !bare.includes('%')
+  return bare === host && DATABASE_HOSTNAME_PATTERN.test(host)
+}
+
+/**
  * Validates a database hostname by resolving DNS and checking the resolved IP
  * against private/reserved ranges to prevent SSRF via database connections.
  *
- * Permissive about hostname format, so a legitimate database host is not
- * rejected on shape alone — Docker and K8s service names carry underscores that
- * a strict RFC check would refuse. Only the address is judged.
+ * The value must be exactly one hostname or IP literal (see
+ * {@link isSingleDatabaseHost}); a port, credentials, path, query, or second
+ * host is refused before any lookup, because drivers that build a connection
+ * string from it would otherwise connect to hosts this check never saw.
+ * Underscores are accepted for Docker and K8s service names.
  *
  * Self-hosted operators reach a database on their private network (e.g. a
  * Docker/Swarm service name that resolves to an internal IP) by naming it in the
@@ -174,6 +197,13 @@ export async function validateDatabaseHost(
 ): Promise<AsyncValidationResult> {
   if (!host) {
     return { isValid: false, error: `${paramName} is required` }
+  }
+
+  if (!isSingleDatabaseHost(host.toLowerCase())) {
+    return {
+      isValid: false,
+      error: `${paramName} must be a single hostname or IP address, without a port, credentials, path, or options`,
+    }
   }
 
   const cleanHost = unwrapIpv6Brackets(host.toLowerCase())
@@ -369,6 +399,11 @@ export interface SecureFetchOptions {
   /** Rejects a redirect target before DNS resolution or a follow-up request is attempted. */
   assertRedirectTarget?: (url: string) => void
   /**
+   * Awaited before each redirect hop is resolved and requested, after `assertRedirectTarget`
+   * allowed it: a caller pacing its requests (a crawl's Crawl-delay) holds the hop until its turn.
+   */
+  beforeRedirect?: (url: string) => Promise<void>
+  /**
    * Pre-validated, IP-pinned `http://` proxy URL (see {@link validateAndPinProxyUrl}).
    * When set, the connection routes through this proxy and target-IP pinning is
    * bypassed (the proxy resolves the target).
@@ -464,7 +499,8 @@ export const MAX_JSON_API_RESPONSE_BYTES = 10 * 1024 * 1024
  */
 const FOLLOWED_REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
 
-function isRedirectStatus(status: number): boolean {
+/** Whether `status` names a redirect target (301, 302, 303, 307 or 308). */
+export function isRedirectStatus(status: number): boolean {
   return FOLLOWED_REDIRECT_STATUSES.has(status)
 }
 
@@ -1013,6 +1049,7 @@ function createValidatedFetch(
   const rawFetch = async (url: string, init: UndiciRequestInit): Promise<Response> => {
     const selected = await dispatcher.selectDispatcher(url, init.signal ?? undefined)
     if (!selected) throw new OutboundRoutingError('GATEWAY_UNAVAILABLE')
+    await waitForOutboundAdmission(url, init.signal ?? undefined)
     return undiciRequestAsResponse(url, init, selected, options.maxResponseSize)
   }
   return {
@@ -1161,7 +1198,14 @@ export async function secureFetchWithPinnedIP(
     resolvedIP,
     proxyUrl: options.proxyUrl,
   })
-  const outboundDispatcher = await transport.selectDispatcher(url, options.signal)
+  let outboundDispatcher: Dispatcher | null
+  try {
+    outboundDispatcher = await transport.selectDispatcher(url, options.signal)
+    await waitForOutboundAdmission(url, options.signal)
+  } catch (error) {
+    await transport.destroy()
+    throw error
+  }
 
   return new Promise((resolve, reject) => {
     const parsed = new URL(url)
@@ -1241,10 +1285,15 @@ export async function secureFetchWithPinnedIP(
           settledReject(error)
           return
         }
-        validateUrlWithDNS(redirectUrl, 'redirectUrl', options.profile, {
-          logDetails: options.logUrlValidationDetails,
-          signal: options.signal,
-        })
+        // Called inside the chain, so a hook that throws synchronously rejects the request.
+        Promise.resolve()
+          .then(() => options.beforeRedirect?.(redirectUrl))
+          .then(() =>
+            validateUrlWithDNS(redirectUrl, 'redirectUrl', options.profile, {
+              logDetails: options.logUrlValidationDetails,
+              signal: options.signal,
+            })
+          )
           .then((validation) => {
             if (!validation.isValid) {
               settledReject(

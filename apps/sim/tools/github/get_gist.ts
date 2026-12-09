@@ -1,3 +1,4 @@
+import { githubPathSegment } from '@/tools/github/request-path'
 import { GIST_FILES_OUTPUT, GIST_OUTPUT_PROPERTIES, GIST_OWNER_OUTPUT } from '@/tools/github/types'
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -37,6 +38,7 @@ export const getGistTool: ToolConfig<GetGistParams, GetGistResponse> = {
   name: 'GitHub Get Gist',
   description: 'Get a gist by ID including its file contents',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -55,7 +57,7 @@ export const getGistTool: ToolConfig<GetGistParams, GetGistResponse> = {
   },
 
   request: {
-    url: (params) => `https://api.github.com/gists/${params.gist_id?.trim()}`,
+    url: (params) => `https://api.github.com/gists/${githubPathSegment(params.gist_id, 'gist_id')}`,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -150,6 +152,7 @@ export const getGistV2Tool: ToolConfig<GetGistParams, any> = {
   name: getGistTool.name,
   description: getGistTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getGistTool.params,
   request: getGistTool.request,

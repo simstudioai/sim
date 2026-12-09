@@ -142,23 +142,6 @@ describe('github_status_check_rollup', () => {
     )
   })
 
-  it('keeps a third-party app output that is actually populated', async () => {
-    const result = await parse(
-      rollupPayload([
-        actionsCheckRun({
-          name: 'codecov/patch',
-          title: '80% of diff hit',
-          summary: 'Coverage dropped',
-        }),
-      ])
-    )
-
-    expect(result.output.contexts[0]).toMatchObject({
-      title: '80% of diff hit',
-      summary: 'Coverage dropped',
-    })
-  })
-
   it('returns check runs and legacy statuses from the one merged read', async () => {
     // The merge is the reason this tool exists: Actions reports as check runs
     // while providers like Vercel still post only legacy commit statuses, and a

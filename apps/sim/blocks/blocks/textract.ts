@@ -1,13 +1,20 @@
+import { isRecordLike } from '@sim/utils/object'
 import { TextractIcon } from '@/components/icons'
 import {
   AuthMode,
   type BlockConfig,
   type BlockMeta,
   type BlockToolParams,
+  type BlockToolParamsContext,
   IntegrationType,
   type SubBlockType,
 } from '@/blocks/types'
-import { normalizeFileInput, withSavedCredential } from '@/blocks/utils'
+import {
+  mapperOperation,
+  normalizeFileInput,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 const LEGACY_DOCUMENT_FIELD = ['fileUpload', 'filePath', 's3Uri'] as const
 const DOCUMENT_FIELD = ['fileUpload', 'fileReference', 's3Uri'] as const
@@ -240,6 +247,72 @@ function resolveDocumentParam(value: unknown): { file?: object; filePath?: strin
   return {}
 }
 
+interface TextractQueryParam {
+  Text: string
+  Alias?: string
+  Pages?: string[]
+}
+
+/** Whether text is a JSON object, which is never a valid query list or question. */
+function parsesAsJsonObject(text: string): boolean {
+  if (!text.startsWith('{')) return false
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return isRecordLike(parsed)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Accepts a JSON array of query strings or `{Text, Alias, Pages}` objects, or
+ * one plain-text question per line.
+ */
+function parseTextractQueries(value: unknown): TextractQueryParam[] {
+  if (value === undefined || value === null) return []
+  let raw: unknown = value
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return []
+    if (trimmed.startsWith('[')) {
+      try {
+        raw = JSON.parse(trimmed)
+      } catch {
+        throw new Error('Queries must be a JSON array or one question per line')
+      }
+    } else {
+      if (parsesAsJsonObject(trimmed)) {
+        throw new Error('Queries must be a JSON array or one question per line')
+      }
+      raw = trimmed.split('\n')
+    }
+  }
+  if (!Array.isArray(raw)) {
+    throw new Error('Queries must be a JSON array or one question per line')
+  }
+  return raw.flatMap((entry): TextractQueryParam[] => {
+    if (typeof entry === 'string') {
+      const text = entry.trim()
+      return text ? [{ Text: text }] : []
+    }
+    const record =
+      typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+    const text = typeof record.Text === 'string' ? record.Text.trim() : ''
+    if (!text) {
+      throw new Error('Each query must be a question string or an object with a non-empty "Text"')
+    }
+    return [
+      {
+        Text: text,
+        ...(typeof record.Alias === 'string' && record.Alias.trim()
+          ? { Alias: record.Alias.trim() }
+          : {}),
+        ...(Array.isArray(record.Pages) ? { Pages: record.Pages.map(String) } : {}),
+      },
+    ]
+  })
+}
+
 interface AwsAccessKeys {
   accessKeyId: string
   secretAccessKey: string
@@ -266,9 +339,13 @@ function requireAwsRegion(params: Record<string, unknown>): string {
  * Tool params for a Textract v2+ operation. `accessKeys` is empty when a saved
  * AWS credential supplies them server-side.
  */
-function textractToolParams(params: BlockToolParams, accessKeys: Partial<AwsAccessKeys>) {
+function textractToolParams(
+  params: BlockToolParams,
+  accessKeys: Partial<AwsAccessKeys>,
+  context?: BlockToolParamsContext
+) {
   const region = requireAwsRegion(params)
-  const operation = params.operation || 'analyze_document'
+  const operation = mapperOperation(params, context) || 'analyze_document'
 
   if (operation === 'analyze_id') {
     const front = resolveDocumentParam(params.document)
@@ -309,12 +386,23 @@ function textractToolParams(params: BlockToolParams, accessKeys: Partial<AwsAcce
 
   if (operation === 'analyze_expense') return parameters
 
-  const featureTypes: string[] = []
-  if (params.extractTables) featureTypes.push('TABLES')
-  if (params.extractForms) featureTypes.push('FORMS')
-  if (params.detectSignatures) featureTypes.push('SIGNATURES')
-  if (params.analyzeLayout) featureTypes.push('LAYOUT')
-  if (featureTypes.length > 0) parameters.featureTypes = featureTypes
+  /** A tool call's model-chosen feature types are kept alongside the block's toggles. */
+  const modelFeatureTypes = toolCallArg(context, params.featureTypes)
+  const featureTypes = new Set<string>(
+    Array.isArray(modelFeatureTypes)
+      ? modelFeatureTypes.filter((type): type is string => typeof type === 'string')
+      : []
+  )
+  if (params.extractTables) featureTypes.add('TABLES')
+  if (params.extractForms) featureTypes.add('FORMS')
+  if (params.detectSignatures) featureTypes.add('SIGNATURES')
+  if (params.analyzeLayout) featureTypes.add('LAYOUT')
+  const queries = parseTextractQueries(params.queries)
+  if (queries.length > 0) {
+    featureTypes.add('QUERIES')
+    parameters.queries = queries
+  }
+  if (featureTypes.size > 0) parameters.featureTypes = [...featureTypes]
 
   return parameters
 }
@@ -475,6 +563,15 @@ export const TextractV2Block: BlockConfig = {
       type: 'switch' as SubBlockType,
       condition: { field: 'operation', value: 'analyze_document' },
     },
+    {
+      id: 'queries',
+      title: 'Queries',
+      type: 'long-input' as SubBlockType,
+      placeholder:
+        'One question per line (e.g., What is the policy number?), or a JSON array of {"Text", "Alias", "Pages"}',
+      condition: { field: 'operation', value: 'analyze_document' },
+      mode: 'advanced' as const,
+    },
   ],
   tools: {
     access: ['textract_parser_v2', 'textract_analyze_expense', 'textract_analyze_id'],
@@ -485,7 +582,8 @@ export const TextractV2Block: BlockConfig = {
         if (operation === 'analyze_id') return 'textract_analyze_id'
         return 'textract_parser_v2'
       },
-      params: (params) => textractToolParams(params, requireAwsAccessKeys(params)),
+      params: (params, context) =>
+        textractToolParams(params, requireAwsAccessKeys(params), context),
     },
   },
   inputs: {
@@ -504,6 +602,10 @@ export const TextractV2Block: BlockConfig = {
     extractForms: { type: 'boolean', description: 'Extract form key-value pairs' },
     detectSignatures: { type: 'boolean', description: 'Detect signatures' },
     analyzeLayout: { type: 'boolean', description: 'Analyze document layout' },
+    queries: {
+      type: 'string',
+      description: 'Natural-language queries (one per line or a JSON array), for analyze_document',
+    },
     region: { type: 'string', description: 'AWS region' },
     accessKeyId: { type: 'string', description: 'AWS Access Key ID' },
     secretAccessKey: { type: 'string', description: 'AWS Secret Access Key' },
@@ -511,7 +613,8 @@ export const TextractV2Block: BlockConfig = {
   outputs: {
     blocks: {
       type: 'json',
-      description: 'Array of detected blocks (PAGE, LINE, WORD, TABLE, CELL, KEY_VALUE_SET, etc.)',
+      description:
+        'Array of detected blocks (PAGE, LINE, WORD, TABLE, CELL, KEY_VALUE_SET, QUERY, QUERY_RESULT, etc.)',
       condition: { field: 'operation', value: 'analyze_document' },
     },
     expenseDocuments: {
@@ -534,6 +637,18 @@ export const TextractV2Block: BlockConfig = {
       type: 'string',
       description: 'Version of the Textract model used for processing',
     },
+    jobStatus: {
+      type: 'string',
+      description: 'Async job status: SUCCEEDED or PARTIAL_SUCCESS (multi-page mode only)',
+    },
+    statusMessage: {
+      type: 'string',
+      description: 'Why an async job only partially succeeded (multi-page mode only)',
+    },
+    warnings: {
+      type: 'json',
+      description: 'Async job warnings: [{errorCode, pages}] (multi-page mode only)',
+    },
   },
 }
 
@@ -546,7 +661,7 @@ export const TextractV3Block: BlockConfig = {
   ...withSavedCredential(
     TextractV2Block,
     { id: 'credential', type: 'oauth-input', serviceId: 'aws', title: 'AWS Credential' },
-    { params: (params) => textractToolParams(params, {}) }
+    { params: (params, context) => textractToolParams(params, {}, context) }
   ),
 }
 

@@ -1,7 +1,7 @@
 import type {
-  ComputerUseInput,
   ComputerUseNativeError,
   ComputerUseResult,
+  ComputerUseWithAppCommandsInput,
 } from './computer-use.generated'
 import type { DesktopLocalFileRequest, DesktopLocalFileResponse } from './local-files'
 
@@ -58,8 +58,17 @@ export interface ComputerUseActivity {
 export interface ComputerUseStatus {
   supported: boolean
   enabled: boolean
-  permissions: { accessibility: boolean; screenCapture: boolean }
+  /** The app-data permissions are absent in shells without app commands. */
+  permissions: {
+    accessibility: boolean
+    screenCapture: boolean
+    reminders?: boolean
+    calendars?: boolean
+    contacts?: boolean
+  }
   activeAction: ComputerUseActivity | null
+  /** Whether a first use of each app needs approval; absent in older shells, which always ask. */
+  askForApps?: boolean
 }
 
 export interface ComputerUseAppPermission {
@@ -81,18 +90,41 @@ export class ComputerUseError extends Error {
   }
 }
 
+/** The macOS privacy permissions Computer Use can ask for. */
+export const COMPUTER_USE_PERMISSIONS = [
+  'accessibility',
+  'screenCapture',
+  'reminders',
+  'calendars',
+  'contacts',
+] as const
+export type ComputerUsePermission = (typeof COMPUTER_USE_PERMISSIONS)[number]
+
+export function isComputerUsePermission(value: unknown): value is ComputerUsePermission {
+  return COMPUTER_USE_PERMISSIONS.some((permission) => permission === value)
+}
+
 /** Optional so a new web deployment remains compatible with older desktop shells. */
 interface SimDesktopComputerUseApi {
+  /**
+   * An element keeps its id across observations of the same app process, so an action's observation
+   * can list only what changed. Absent in older shells, whose ids are positional.
+   */
+  stableElementIds?: true
+  /** The computer tool accepts typed app commands (reminders); absent in older shells. */
+  appCommands?: true
   /** Current activity without starting the helper; absent in older shells. */
   getActivity?(): Promise<ComputerUseActivity | null>
   getStatus(): Promise<ComputerUseStatus>
   setEnabled(enabled: boolean): Promise<ComputerUseStatus>
-  requestPermission(permission: 'accessibility' | 'screenCapture'): Promise<ComputerUseStatus>
+  requestPermission(permission: ComputerUsePermission): Promise<ComputerUseStatus>
+  /** Absent in older shells, which always ask before a first use of each app. */
+  setAskForApps?(ask: boolean): Promise<ComputerUseStatus>
   listAppPermissions(): Promise<ComputerUseAppPermission[]>
   revokeApp(bundleId: string): Promise<void>
   executeTool(
     toolCallId: string,
-    params: ComputerUseInput
+    params: ComputerUseWithAppCommandsInput
   ): Promise<ComputerUseResult | ComputerUseToolFailure>
   cancel(toolCallId?: string): Promise<void>
   onActivity(callback: (activity: ComputerUseActivity | null) => void): () => void
@@ -417,6 +449,13 @@ export interface BrowserImportProfile {
   browserLabel: string
   /** The profile on its own, e.g. `Microtrades` or `Default`. */
   profileLabel: string
+  /**
+   * False for a browser that opens a handed-off page in whichever of its
+   * profiles is in front (Arc, Dia), so a sign-in cannot be sent to one
+   * profile and is offered once per browser. Absent on older shells, which
+   * always open the chosen profile.
+   */
+  opensChosenProfile?: boolean
 }
 
 /**
@@ -427,6 +466,7 @@ export type BrowserImportError =
   | 'unsupported-platform'
   | 'chrome-not-found'
   | 'keychain-unavailable'
+  | 'keychain-item-missing'
   | 'profile-unreadable'
   | 'unsupported-schema'
   | 'nothing-imported'
@@ -516,7 +556,7 @@ interface SimDesktopBrowserImportApi {
    */
   continueSignIn?(profileId: string, scopeId: string): Promise<BrowserContinueSignInResult>
   /** Imports the chat's pending sign-in back. @see continueSignIn */
-  bringSignInBack?(scopeId: string): Promise<BrowserImportResult>
+  bringSignInBack?(scopeId: string): Promise<BrowserBringBackResult>
   /** Drops the chat's pending sign-in. @see continueSignIn */
   cancelSignIn?(scopeId: string): Promise<void>
   /** The chat's pending sign-in, so a remounted panel can keep offering to bring it back. */
@@ -536,6 +576,22 @@ export interface BrowserPendingSignIn {
   site: string
   /** The browser it was continued in, e.g. `Chrome`. */
   browserLabel: string
+  /**
+   * True once a bring-back has imported the site. The handoff stays pending
+   * until the user is done, so a sign-in the browser saved after an early
+   * bring-back can still be brought back again. Absent on older shells.
+   */
+  broughtBack?: boolean
+}
+
+/**
+ * A bring-back's import outcome. `retired` is true when a cancel, a newer
+ * continue, or sign-out ended the handoff while it was being brought back:
+ * nothing was written and the result should be ignored. Shells that keep the
+ * handoff pending after a bring-back always set it; older shells omit it.
+ */
+export interface BrowserBringBackResult extends BrowserImportResult {
+  retired?: boolean
 }
 
 /**
@@ -996,6 +1052,13 @@ export interface DesktopPreferences {
    */
   preventSleepWhileRunning?: boolean
   /**
+   * Global shortcut that shows or hides the quick chat window, or null when it is off. Absent
+   * on installed shells that predate quick chat.
+   */
+  quickChatShortcut?: QuickChatShortcut | null
+  /** False when another app already holds `quickChatShortcut`, so pressing it reaches that app. */
+  quickChatShortcutAvailable?: boolean
+  /**
    * Appearance used by browser pages on this device. `app` follows Sim's
    * current preference; explicit values override it.
    */
@@ -1008,6 +1071,19 @@ export interface DesktopPreferences {
   terminalTheme: TerminalAppearanceTheme
   /** Default canvas zoom used by current and future built-in terminal tabs. */
   terminalDefaultZoom: DesktopZoomPercent
+}
+
+/** Accelerators the quick chat window can be bound to; the user picks one in desktop settings. */
+export const QUICK_CHAT_SHORTCUTS = [
+  'Alt+Space',
+  'CommandOrControl+Shift+Space',
+  'CommandOrControl+Shift+J',
+] as const
+
+export type QuickChatShortcut = (typeof QUICK_CHAT_SHORTCUTS)[number]
+
+export function isQuickChatShortcut(value: unknown): value is QuickChatShortcut {
+  return (QUICK_CHAT_SHORTCUTS as readonly unknown[]).includes(value)
 }
 
 export const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
@@ -1093,6 +1169,11 @@ interface SimDesktopSettingsApi {
    * compatibility with installed shells that predate the background executor.
    */
   setPreventSleepWhileRunning?(enabled: boolean): Promise<DesktopPreferences>
+  /**
+   * Binds the quick chat window to a global shortcut, or unbinds it with null. Optional for
+   * installed shells that predate quick chat.
+   */
+  setQuickChatShortcut?(shortcut: QuickChatShortcut | null): Promise<DesktopPreferences>
   /** Optional for installed shells that predate the explicit full-file-access setting. */
   setFullFileAccess?(enabled: boolean): Promise<DesktopPreferences>
   /** Keeps settings in sync when folder consent changes access in the native shell. */

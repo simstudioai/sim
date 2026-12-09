@@ -67,49 +67,21 @@ describe('AgentBlock', () => {
       expect(toolIds).not.toContain('Tool 2')
       expect(toolIds).toContain('Custom Tool')
     })
+  })
 
-    it('should correctly transform custom tools', () => {
-      const params = {
-        model: 'gpt-4o',
-        systemPrompt: 'You are a helpful assistant.',
-        tools: [
-          {
-            type: 'custom-tool',
-            title: 'Custom Tool',
-            schema: {
-              function: {
-                name: 'custom_function',
-                description: 'A custom function description',
-                parameters: {
-                  type: 'object',
-                  properties: {
-                    param1: { type: 'string' },
-                  },
-                },
-              },
-            },
-            usageControl: 'force',
-          },
-        ],
-      }
+  describe('tools.config.tool function', () => {
+    const toolFunction = AgentBlock.tools.config?.tool
 
-      const result = paramsFunction(params)
+    it('records the provider sim-auto falls back to, since it has none of its own', () => {
+      expect(toolFunction?.({ model: 'sim-auto' })).toBe('anthropic')
+    })
 
-      // Verify custom tool transformation
-      expect(result.tools[0]).toEqual({
-        id: 'custom_function',
-        name: 'Custom Tool',
-        description: 'A custom function description',
-        params: {},
-        parameters: {
-          type: 'object',
-          properties: {
-            param1: { type: 'string' },
-          },
-        },
-        type: 'custom-tool',
-        usageControl: 'force',
-      })
+    it('falls back to the same provider when no model is set', () => {
+      expect(toolFunction?.({})).toBe('anthropic')
+    })
+
+    it('records the default provider for a model reference, not its written namespace', () => {
+      expect(toolFunction?.({ model: 'openrouter/<variable.x>' })).toBe('anthropic')
     })
   })
 })

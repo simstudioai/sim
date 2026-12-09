@@ -1,3 +1,4 @@
+import { githubRepoPath } from '@/tools/github/request-path'
 import type { ListReleasesParams, ListReleasesResponse } from '@/tools/github/types'
 import {
   RELEASE_ASSET_OUTPUT_PROPERTIES,
@@ -13,6 +14,7 @@ export const listReleasesTool: ToolConfig<ListReleasesParams, ListReleasesRespon
   description:
     'List all releases for a GitHub repository. Returns release information including tags, names, and download URLs.',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -52,7 +54,9 @@ export const listReleasesTool: ToolConfig<ListReleasesParams, ListReleasesRespon
 
   request: {
     url: (params) => {
-      const url = new URL(`https://api.github.com/repos/${params.owner}/${params.repo}/releases`)
+      const url = new URL(
+        `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/releases`
+      )
       if (params.per_page) {
         url.searchParams.append('per_page', Number(params.per_page).toString())
       }
@@ -148,6 +152,7 @@ export const listReleasesV2Tool: ToolConfig<ListReleasesParams, any> = {
   name: listReleasesTool.name,
   description: listReleasesTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: listReleasesTool.params,
   request: listReleasesTool.request,

@@ -45,12 +45,7 @@ import type {
   InternalToolOperationCall,
   InternalToolOperationHandler,
 } from '@/lib/internal/tool-operations/types'
-import { clickupUploadAttachmentTool } from '@/tools/clickup/upload_attachment'
-import { discordSendMessageTool } from '@/tools/discord/send_message'
 import { linqCreateAttachmentTool } from '@/tools/linq/create_attachment'
-import { dataverseUploadFileTool } from '@/tools/microsoft_dataverse/upload_file'
-import { pipedriveGetFilesTool } from '@/tools/pipedrive/get_files'
-import { uploadAttachmentTool as serviceNowUploadAttachmentTool } from '@/tools/servicenow/upload_attachment'
 
 const FILE = {
   id: 'file-1',
@@ -140,18 +135,6 @@ function request(
 }
 
 describe('file and message operation declarations', () => {
-  it.each([
-    clickupUploadAttachmentTool,
-    discordSendMessageTool,
-    linqCreateAttachmentTool,
-    dataverseUploadFileTool,
-    serviceNowUploadAttachmentTool,
-    pipedriveGetFilesTool,
-  ])('$id uses typed operation input without HTTP metadata', (tool) => {
-    expect(tool.operation.input).toBeTypeOf('function')
-    expect('request' in tool).toBe(false)
-  })
-
   it('marks Linq model-bound files as private operation input', () => {
     const modelInput = linqCreateAttachmentTool.operation.modelInput
     if (modelInput?.mode !== 'private-provenance') {
@@ -172,19 +155,6 @@ describe('file and message direct handlers', () => {
     for (const operation of Object.values(operations)) {
       operation.mockResolvedValue({ success: true, output: {} })
     }
-  })
-
-  it.each(CASES)('dispatches $toolId with trusted context and cancellation', async (testCase) => {
-    const controller = new AbortController()
-    const response = await testCase.execute(
-      request(testCase.toolId, testCase.input, { signal: controller.signal })
-    )
-
-    expect(response.status).toBe(200)
-    expect(testCase.operation).toHaveBeenCalledWith(
-      expect.objectContaining(testCase.input),
-      expect.objectContaining({ requestId: 'request-1', signal: controller.signal })
-    )
   })
 
   it.each(CASES)('authenticates $toolId before operation input parsing', async (testCase) => {

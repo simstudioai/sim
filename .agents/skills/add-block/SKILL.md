@@ -626,7 +626,8 @@ Use `wandConfig` on fields that are hard to fill by hand — timestamps (`genera
 **Write operation ids and tool ids as string literals** in the `operation` dropdown `options` and
 `tools.access`, never through constants (`id: SEARCH`, `access: [SEARCH]`). `scripts/generate-docs.ts`
 reads them from source with regexes, so a constant parses as empty: the docs page loses its whole
-Actions section and the integration catalog ships blank operation descriptions, with no check failing.
+Actions section and the integration catalog ships blank operation descriptions. `generate:docs` now
+fails on an id it can't read (in `tools.access` only, a spread of a same-file `const` string array is resolved).
 
 **Preferred:** Use tool names directly as dropdown option IDs to avoid switch cases:
 ```typescript
@@ -1018,13 +1019,15 @@ When adding or changing `sunset.replacedBy`, run `bun run generate:block-success
 map to resolve legacy and current block IDs consistently without importing the executable registry.
 Verify it with `bun run check:block-successors`.
 
+A new block type also needs `bun run generate:sdk-names` (commit the new `apps/sim/blocks/sdk-names/<type>.json` and the regenerated `apps/sim/blocks/sdk-names.generated.ts`; names are add-only, and a merge conflict in the generated module is resolved by rerunning the generator) so workflow source gets a typed builder for it; `check:sdk-names` fails CI until it runs.
+
 Adding a block on its own needs no **tool metadata** regeneration — a block references existing
 tool IDs through `tools.access` and does not change any tool's shape.
 
 But if the same change also adds, edits **or removes** a tool, run `bun run generate:tool-metadata` and commit the result, or CI fails on stale artifacts. That matters here because a block's `outputs` are authored to match its tools' outputs, and the UI reads those from the generated metadata, not the executable registry — an unregenerated tool change makes the block's outputs disagree with what the panel renders. See `.agents/skills/tool-registry-boundary/SKILL.md`.
 
 A visible integration block does require the generated integration catalog and docs to be refreshed:
-`bun run generate:tool-metadata` (only when a tool changed), `bun run scripts/generate-docs.ts`,
+`bun run generate:tool-metadata` (only when a tool changed), `bun run generate:docs`,
 `bun run generate:deployment-config`, then `bun run check:audits`. Also run
 `bun run apps/sim/scripts/check-block-registry.ts origin/staging` (CI runs it outside `check:audits`). Commit the
 full generator output. For what each check verifies, see the `validate-integration` skill →
@@ -1049,7 +1052,7 @@ Regenerate Derived Artifacts.
 - [ ] Block + meta registered in registry-maps.ts (`BLOCK_REGISTRY` / `BLOCK_META_REGISTRY`)
 - [ ] If `sunset.replacedBy` changed: regenerated and committed the block successor map; `bun run check:block-successors` passes
 - [ ] If any tool was added, changed or removed alongside the block: ran `bun run generate:tool-metadata` and committed the artifacts
-- [ ] Ran `bun run scripts/generate-docs.ts`, reviewed the generated diff, and committed the integration catalog changes
+- [ ] Ran `bun run generate:docs`, reviewed the generated diff, and committed the integration catalog changes
 - [ ] `bun run check:integration-catalog` passes
 - [ ] `bun run check:docs` passes (CI gate — fails on any stale generated docs page)
 - [ ] If icon missing: asked user to provide SVG
@@ -1079,6 +1082,9 @@ Validate the block against every tool in `tools.access`:
    tool must already be either a registered `InternalToolConfig.operation` or an absolute external
    HTTP(S) `ToolConfig.request`. If transport needs to change, use the `add-tools` skill; never add a
    same-origin `/api/...` hop or a `directExecution` property from the block.
+8. **Verify every tool declares `effect`** — the block's catalog `effect` (and its per-operation
+   `operationEffects`) is derived from them, so a mislabelled tool misreports the block to agents
+   and Assistant. Fix the tool with the `add-tools` rules (Declaring the effect), never the block.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 

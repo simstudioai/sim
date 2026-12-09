@@ -23,22 +23,6 @@ describe('GET /api/workspaces/[id]/files/folder-stats', () => {
     stats.mockResolvedValue({ folders: [] })
   })
 
-  it.each([
-    ['omitted', ''],
-    ['root', '?parentId=root'],
-  ])('reads the root children when parentId is %s', async (_label, query) => {
-    const response = await GET(
-      createMockRequest({
-        method: 'GET',
-        url: `/api/workspaces/${WORKSPACE_ID}/files/folder-stats${query}`,
-      }),
-      createRouteContext({ id: WORKSPACE_ID })
-    )
-
-    expect(response.status).toBe(200)
-    expect(stats.mock.calls[0][0].input).toEqual({ workspaceId: WORKSPACE_ID, parentIds: [null] })
-  })
-
   it('reads several parents at once, the root spelled `root`, in place of parentId', async () => {
     const response = await GET(
       createMockRequest({

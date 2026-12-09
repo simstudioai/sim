@@ -19,10 +19,17 @@ if (process.platform !== 'darwin' && process.platform !== 'linux') {
 const includeDirectory = nodeIncludeDirectory()
 const outputDirectory = 'dist/native'
 mkdirSync(outputDirectory, { recursive: true })
-const modules = [
-  { name: 'directory', source: 'native/directory.cc', appKit: false },
+const modules: { name: string; source: string; frameworks: string[] }[] = [
+  { name: 'directory', source: 'native/directory.cc', frameworks: [] },
   ...(process.platform === 'darwin'
-    ? [{ name: 'help-search', source: 'native/help-search.mm', appKit: true }]
+    ? [
+        {
+          name: 'help-search',
+          source: 'native/help-search.mm',
+          frameworks: ['AppKit', 'Foundation'],
+        },
+        { name: 'keychain', source: 'native/keychain.mm', frameworks: ['Security', 'Foundation'] },
+      ]
     : []),
 ]
 for (const module of modules) {
@@ -61,8 +68,12 @@ for (const module of modules) {
         : ['-shared', '-fPIC']),
       '-I',
       includeDirectory,
-      ...(module.appKit
-        ? ['-fobjc-arc', '-fblocks', '-framework', 'AppKit', '-framework', 'Foundation']
+      ...(module.frameworks.length > 0
+        ? [
+            '-fobjc-arc',
+            '-fblocks',
+            ...module.frameworks.flatMap((framework) => ['-framework', framework]),
+          ]
         : []),
       '-o',
       output,
@@ -89,6 +100,7 @@ function compileComputerUse(): void {
     try {
       execFileSync('xcrun', ['lipo', binary, '-verify_arch', 'arm64', 'x86_64'])
       execFileSync('codesign', ['--verify', '--strict', bundle])
+      assertWeakScreenCaptureKit(binary)
       return
     } catch {
       rmSync(bundle, { recursive: true, force: true })
@@ -108,6 +120,11 @@ function compileComputerUse(): void {
         '-O',
         '-target',
         `${arch}-apple-macosx14.0`,
+        // The macOS 26 screenshot classes do not exist on 14/15; a strong reference stops the helper loading there.
+        '-Xlinker',
+        '-weak_framework',
+        '-Xlinker',
+        'ScreenCaptureKit',
         'native/computer-use/ComputerUse.swift',
         '-o',
         output,
@@ -118,9 +135,27 @@ function compileComputerUse(): void {
   }
   execFileSync('xcrun', ['lipo', '-create', ...parts, '-output', binary], { stdio: 'inherit' })
   for (const part of parts) rmSync(part)
+  assertWeakScreenCaptureKit(binary)
   execFileSync('codesign', ['--force', '--sign', '-', bundle], { stdio: 'inherit' })
   recordNativeBuild('computer-use', outputs)
   logger.info('Compiled native macOS Computer Use helper')
+}
+
+/**
+ * The helper targets macOS 14 but uses ScreenCaptureKit classes added later behind `#available`.
+ * Runners build on the newest macOS, where a strong reference still loads, so this is the only
+ * place a helper that dyld would refuse on older macOS is caught before it ships.
+ */
+function assertWeakScreenCaptureKit(binary: string) {
+  const strong = execFileSync('nm', ['-m', binary], { encoding: 'utf8' })
+    .split('\n')
+    .filter(
+      (line) => line.includes('(undefined) external') && line.includes('(from ScreenCaptureKit)')
+    )
+  if (strong.length > 0)
+    throw new Error(
+      `The Computer Use helper links ScreenCaptureKit strongly and would not load on macOS 14/15:\n${strong.join('\n')}`
+    )
 }
 
 if (args.includes('--computer-use')) compileComputerUse()

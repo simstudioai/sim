@@ -39,7 +39,7 @@ import { isPro, isTeam } from '@/lib/billing/plan-helpers'
 import { getPlans } from '@/lib/billing/plans'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { withAdminAuth } from '@/app/api/v1/admin/middleware'
+import { withAdminAuth, withFullAdminAuth } from '@/app/api/v1/admin/middleware'
 import {
   adminBadRequestResponse,
   adminInternalErrorResponse,
@@ -136,7 +136,7 @@ async function resolveProductIds(
 }
 
 export const GET = withRouteHandler(
-  withAdminAuth(async (request) => {
+  withFullAdminAuth(async (request) => {
     try {
       const stripe = requireStripeClient()
       const parsed = await parseRequest(

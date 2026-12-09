@@ -3,7 +3,7 @@ import type {
   LinearListCustomerTiersResponse,
 } from '@/tools/linear/types'
 import { CUSTOMER_TIER_OUTPUT_PROPERTIES, PAGE_INFO_OUTPUT } from '@/tools/linear/types'
-import { linearAuthorizationHeader } from '@/tools/linear/utils'
+import { linearAuthorizationHeader, linearPage } from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListCustomerTiersTool: ToolConfig<
@@ -14,6 +14,7 @@ export const linearListCustomerTiersTool: ToolConfig<
   name: 'Linear List Customer Tiers',
   description: 'List all customer tiers in Linear',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -25,7 +26,7 @@ export const linearListCustomerTiersTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of tiers to return (default: 50)',
+      description: 'Number of tiers to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -69,8 +70,7 @@ export const linearListCustomerTiersTool: ToolConfig<
         }
       `,
       variables: {
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

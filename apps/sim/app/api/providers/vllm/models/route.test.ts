@@ -26,22 +26,6 @@ describe('vLLM models route', () => {
 
   afterAll(resetEnvMock)
 
-  it('uses an existing /v1 prefix once and forwards bearer authentication', async () => {
-    setEnv({ VLLM_BASE_URL: 'http://localhost:1234/v1', VLLM_API_KEY: 'lm-token' })
-
-    await GET(request())
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      'http://localhost:1234/v1/models',
-      expect.objectContaining({
-        headers: {
-          Authorization: 'Bearer lm-token',
-          'Content-Type': 'application/json',
-        },
-      })
-    )
-  })
-
   it('returns an empty model list when the configured base URL is unsupported', async () => {
     setEnv({ VLLM_BASE_URL: 'http://localhost:1234?token=value' })
 

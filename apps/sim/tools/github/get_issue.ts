@@ -1,3 +1,4 @@
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
 import type { GetIssueParams, IssueResponse } from '@/tools/github/types'
 import {
   ISSUE_OUTPUT_PROPERTIES,
@@ -13,6 +14,7 @@ export const getIssueTool: ToolConfig<GetIssueParams, IssueResponse> = {
   name: 'GitHub Get Issue',
   description: 'Get detailed information about a specific issue in a GitHub repository',
   version: '1.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -44,7 +46,7 @@ export const getIssueTool: ToolConfig<GetIssueParams, IssueResponse> = {
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/issues/${params.issue_number}`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/issues/${githubPathSegment(params.issue_number, 'issue_number')}`,
     method: 'GET',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
@@ -118,6 +120,7 @@ export const getIssueV2Tool: ToolConfig<GetIssueParams, any> = {
   name: getIssueTool.name,
   description: getIssueTool.description,
   version: '2.0.0',
+  effect: 'read',
   oauth: GITHUB_CREDENTIAL_OAUTH,
   params: getIssueTool.params,
   request: getIssueTool.request,

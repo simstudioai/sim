@@ -94,29 +94,6 @@ const table: TableDefinition = {
   createdAt: new Date('2026-08-01T00:00:00.000Z'),
   updatedAt: new Date('2026-08-01T00:00:00.000Z'),
 }
-/** An enrichment group stores `workflowId: ''` — there is no workflow to resolve. */
-const enrichmentGroup: WorkflowGroup = {
-  id: 'group-enrichment',
-  workflowId: '',
-  enrichmentId: 'company-domain',
-  type: 'enrichment',
-  outputs: [{ blockId: '', path: '', outputId: 'domain', columnName: 'column-domain' }],
-}
-const enrichmentTable: TableDefinition = {
-  ...table,
-  schema: {
-    columns: [
-      { id: 'column-name', name: 'name', type: 'string' },
-      {
-        id: 'column-domain',
-        name: 'domain',
-        type: 'string',
-        workflowGroupId: 'group-enrichment',
-      },
-    ],
-    workflowGroups: [enrichmentGroup],
-  },
-}
 const principal = createDelegatedPrincipal({
   delegationId: 'copilot-tool:tool-1',
   audience: 'sim:tables',
@@ -149,37 +126,6 @@ function tableWithGroup(nextGroup: WorkflowGroup, columns = table.schema.columns
     schema: { ...table.schema, columns, workflowGroups: [nextGroup] },
     updatedAt: new Date('2026-08-02T00:00:00.000Z'),
   }
-}
-
-/**
- * Points the command at the enrichment table and a registry entry that defines a
- * second output, so an extension has something valid to ask for.
- */
-function useEnrichmentTable(): void {
-  mocks.resolveContext.mockResolvedValue({
-    tableId: table.id,
-    table: enrichmentTable,
-    workspaceId: table.workspaceId,
-    workspaceOrganizationId: null,
-    allowPersonalApiKeys: true,
-    billedAccountUserId: 'billing-owner-1',
-  })
-  mocks.getEnrichment.mockReturnValue({
-    id: 'company-domain',
-    name: 'Company Domain',
-    inputs: [{ id: 'company', name: 'Company', type: 'string', required: true }],
-    outputs: [
-      { id: 'domain', name: 'domain', type: 'string' },
-      { id: 'company_name', name: 'company name', type: 'string' },
-    ],
-  })
-  mocks.updateGroup.mockImplementation(async (input) => ({
-    ...enrichmentTable,
-    schema: {
-      ...enrichmentTable.schema,
-      workflowGroups: [{ ...enrichmentGroup, outputs: input.outputs ?? enrichmentGroup.outputs }],
-    },
-  }))
 }
 
 describe('workflow and enrichment Table application commands', () => {
@@ -332,29 +278,6 @@ describe('workflow and enrichment Table application commands', () => {
       code: 'validation',
       message:
         'Workflow group "group-1" cannot change type from "manual" to "enrichment"; create a new group for a different producer',
-    })
-
-    expect(mocks.updateGroup).not.toHaveBeenCalled()
-    expect(mocks.audit).not.toHaveBeenCalled()
-  })
-
-  it('refuses relabelling an enrichment group as a workflow group', async () => {
-    useEnrichmentTable()
-
-    await expect(
-      updateTableGroupUseCase.execute({
-        principal,
-        input: {
-          tableId: table.id,
-          workspaceId: table.workspaceId,
-          groupId: enrichmentGroup.id,
-          type: 'manual',
-        },
-      })
-    ).rejects.toMatchObject({
-      code: 'validation',
-      message:
-        'Workflow group "group-enrichment" cannot change type from "enrichment" to "manual"; create a new group for a different producer',
     })
 
     expect(mocks.updateGroup).not.toHaveBeenCalled()

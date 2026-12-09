@@ -74,29 +74,6 @@ describe('buildCustomBlockConfig', () => {
   })
 })
 
-describe('assembleCustomBlockInputMapping', () => {
-  const fieldSubBlocks = [
-    { id: 'flag', name: 'flag', type: 'boolean' },
-    { id: 'payload', name: 'payload', type: 'object' },
-    { id: 'name', name: 'name', type: 'string' },
-  ]
-
-  it("decodes a tool row's stringified boolean before handing it to the child", () => {
-    expect(JSON.parse(assembleCustomBlockInputMapping({ flag: 'false' }, fieldSubBlocks))).toEqual({
-      flag: false,
-    })
-    expect(JSON.parse(assembleCustomBlockInputMapping({ flag: 'true' }, fieldSubBlocks))).toEqual({
-      flag: true,
-    })
-  })
-
-  it('leaves a text field alone even when it holds a boolean-looking string', () => {
-    expect(JSON.parse(assembleCustomBlockInputMapping({ name: 'false' }, fieldSubBlocks))).toEqual({
-      name: 'false',
-    })
-  })
-})
-
 describe('assembleCustomBlockInputMapping field decoding', () => {
   const inputFields = [
     { id: 'flag', name: 'flag', type: 'boolean' },

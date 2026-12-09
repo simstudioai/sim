@@ -7,6 +7,7 @@ import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/aut
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { assertSsoRequirementSatisfied, satisfiesSsoRequirement } from '@/lib/auth/sso-policy'
+import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
 
 const logger = createLogger('SessionHooks')
 
@@ -40,6 +41,12 @@ export async function prepareSessionForCreation<T extends Session>(
       message: 'Access restricted. Please contact your administrator.',
     })
   }
+
+  /**
+   * Before the membership fallback below, which admits a sign-in when its read fails: a two-factor
+   * state that cannot be read must refuse, never admit.
+   */
+  await assertTwoFactorAllowsSession(session.userId, context?.path, executor)
 
   /**
    * A membership that cannot be read is not a membership that does not exist, so a failed lookup

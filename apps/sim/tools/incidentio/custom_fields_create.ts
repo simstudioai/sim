@@ -10,6 +10,7 @@ export const customFieldsCreateTool: ToolConfig<
   name: 'incident.io Custom Fields Create',
   description: 'Create a new custom field in incident.io.',
   version: '1.0.0',
+  effect: 'write',
   oauth: INCIDENTIO_CREDENTIAL_OAUTH,
 
   params: {
@@ -68,7 +69,6 @@ export const customFieldsCreateTool: ToolConfig<
           field_type: data.custom_field.field_type,
           created_at: data.custom_field.created_at,
           updated_at: data.custom_field.updated_at,
-          options: data.custom_field.options,
         },
       },
     }

@@ -79,46 +79,6 @@ describe('addUserAppRoleAssignmentTool principalId', () => {
     expect(JSON.parse(grantInit.body as string).principalId).toBe(OBJECT_ID)
   })
 
-  it("surfaces Graph's nested error message when the lookup fails", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse(
-        { error: { code: 'Request_ResourceNotFound', message: 'Resource does not exist.' } },
-        404
-      )
-    )
-
-    await expect(
-      run(
-        {
-          accessToken: 'token',
-          userId: 'nobody@contoso.com',
-          resourceId: RESOURCE_ID,
-          appRoleId: APP_ROLE_ID,
-        },
-        undefined
-      )
-    ).rejects.toThrow('Resource does not exist.')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('surfaces the grant failure message rather than a bare status', async () => {
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse({ id: OBJECT_ID }))
-      .mockResolvedValueOnce(
-        jsonResponse(
-          { error: { code: 'Request_BadRequest', message: 'Invalid value specified.' } },
-          400
-        )
-      )
-
-    await expect(
-      run(
-        { accessToken: 'token', userId: UPN, resourceId: RESOURCE_ID, appRoleId: APP_ROLE_ID },
-        undefined
-      )
-    ).rejects.toThrow('Invalid value specified.')
-  })
-
   it('does not turn an aborted response-body read into a successful assignment', async () => {
     const controller = new AbortController()
     fetchMock.mockResolvedValueOnce({

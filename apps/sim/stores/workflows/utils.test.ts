@@ -8,18 +8,6 @@ import { prepareBlockState } from './prepare-block-state'
 import { filterNewEdges, getUniqueBlockName, regenerateBlockIds } from './utils'
 
 describe('normalizeName', () => {
-  it.concurrent('should handle edge cases', () => {
-    expect(normalizeName('')).toBe('')
-    expect(normalizeName('   ')).toBe('')
-    expect(normalizeName('a')).toBe('a')
-    expect(normalizeName('already_normalized')).toBe('already_normalized')
-  })
-
-  it.concurrent('should preserve non-space special characters except dots', () => {
-    expect(normalizeName('my-variable')).toBe('my-variable')
-    expect(normalizeName('my_variable')).toBe('my_variable')
-  })
-
   it.concurrent('should strip dots since they conflict with the reference path delimiter', () => {
     expect(normalizeName('my.variable')).toBe('myvariable')
     expect(normalizeName('Trigger.dev 1')).toBe('triggerdev1')

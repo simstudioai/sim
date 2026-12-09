@@ -5,8 +5,12 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
+import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { getSubscriptionBillingPolicy } from '@/lib/billing/core/billing-policy'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
+import { scheduleSponsorshipSync } from '@/lib/billing/sponsorships/lifecycle'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { resolveDefaultPaymentMethod } from '@/lib/billing/stripe-payment-method'
 import { hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
@@ -15,9 +19,11 @@ import {
   type CancelAtPeriodEndSyncPayload,
   cancelAtPeriodEndSyncIdempotencyKey,
   readRecordedSyncValue,
+  recordCancelAtPeriodEnd,
   type SubscriptionSeatsSyncPayload,
 } from '@/lib/billing/webhooks/subscription-sync'
-import type { OutboxHandler } from '@/lib/core/outbox/service'
+import { type OutboxHandler, OutboxPermanentError } from '@/lib/core/outbox/service'
+import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('BillingOutboxHandlers')
 
@@ -87,6 +93,11 @@ interface StripeThresholdOverageInvoicePayload {
   invoiceIdemKeyStem: string
   itemIdemKeyStem: string
   metadata?: Record<string, string>
+  /** How the invoice is collected, fixed on the first attempt (see the handler). */
+  collection?: {
+    method: 'charge_automatically' | 'send_invoice'
+    paymentMethodId?: string
+  }
 }
 
 async function getSubscriptionSeatSyncState(subscriptionId: string) {
@@ -113,15 +124,19 @@ async function getSubscriptionSeatSyncState(subscriptionId: string) {
  */
 async function readDesiredCancelAtPeriodEnd(
   eventId: string,
-  subscriptionId: string
+  subscriptionId: string,
+  executor: DbOrTx = db
 ): Promise<boolean | null> {
-  const [row] = await db
+  const [row] = await executor
     .select({ cancelAtPeriodEnd: subscriptionTable.cancelAtPeriodEnd })
     .from(subscriptionTable)
     .where(eq(subscriptionTable.id, subscriptionId))
     .limit(1)
   if (!row) return null
-  return (await readRecordedSyncValue(eventId))?.cancelAtPeriodEnd ?? Boolean(row.cancelAtPeriodEnd)
+  return (
+    (await readRecordedSyncValue(eventId, executor))?.cancelAtPeriodEnd ??
+    Boolean(row.cancelAtPeriodEnd)
+  )
 }
 
 /**
@@ -135,7 +150,48 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   payload,
   ctx
 ) => {
+  // The audit records the request itself; whether Stripe applied it is logged below, so a request
+  // a sponsorship overrides is still on record.
   await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
+  // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
+  // lifecycle. A period-end cancel written here would replace that end with the period's, so it
+  // is refused for good and the local flag goes back to what Stripe holds. Clearing the flag has
+  // nothing to apply to a sponsorship, so it completes.
+  const found = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
+  if (found && !found.policy.changes.cancelAtPeriodEnd) {
+    // Decided again under the organization lock every cancel writer takes: a paid phase recorded
+    // since makes the cancel valid, and it must not be cleared.
+    const refused = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, found.subscription.referenceId)
+      const current = await getSubscriptionBillingPolicy(tx, payload.subscriptionId)
+      if (!current || current.policy.changes.cancelAtPeriodEnd) return false
+      const desired = await readDesiredCancelAtPeriodEnd(ctx.eventId, payload.subscriptionId, tx)
+      if (!desired) return 'nothing-to-apply' as const
+      await tx
+        .update(subscriptionTable)
+        .set({ cancelAtPeriodEnd: false })
+        .where(eq(subscriptionTable.id, payload.subscriptionId))
+      await recordCancelAtPeriodEnd(tx, payload.subscriptionId, false)
+      return true
+    })
+    if (refused === 'nothing-to-apply') {
+      logger.info('Nothing to sync: a sponsored subscription is not cancelled at period end', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+      })
+      return
+    }
+    if (refused) {
+      logger.warn('Refused to sync cancel_at_period_end onto a sponsored subscription', {
+        eventId: ctx.eventId,
+        subscriptionId: payload.subscriptionId,
+        stripeOutcome: 'refused',
+      })
+      throw new OutboxPermanentError(
+        `Subscription ${payload.subscriptionId} is sponsored; its end belongs to the sponsorship`
+      )
+    }
+  }
   const stripe = requireStripeClient()
 
   for (let attempt = 1; attempt <= MAX_SYNC_ATTEMPTS; attempt++) {
@@ -283,6 +339,32 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     const priceNeedsChange = Boolean(targetPriceId) && subscriptionItem.price?.id !== targetPriceId
     const quantityNeedsChange = subscriptionItem.quantity !== desiredSeats
 
+    // A live sponsorship's Stripe terms belong to the sponsorship, with or without a schedule: its
+    // sync writes them under the sponsorship lease from the current revision, while a direct write
+    // here could overwrite a change committed since (and a schedule refuses one). The sync itself
+    // skips, with its reason logged, a sponsorship that is ending, continued (a schedule not yet
+    // released included), or past its end date.
+    const scheduleId =
+      typeof stripeSubscription.schedule === 'string'
+        ? stripeSubscription.schedule
+        : stripeSubscription.schedule?.id
+    const sponsored = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
+    const sponsorship = sponsored?.sponsorship
+    const onSchedule = Boolean(scheduleId || sponsored?.subscription?.stripeScheduleId)
+    if (sponsorship && (sponsored.policy.sponsorship !== null || onSchedule)) {
+      if (priceNeedsChange || quantityNeedsChange) {
+        const syncOperationId = await db.transaction((tx) =>
+          scheduleSponsorshipSync(tx, payload.subscriptionId)
+        )
+        logger.info('Routed sponsored seat repair through the sponsorship sync', {
+          eventId: ctx.eventId,
+          subscriptionId: payload.subscriptionId,
+          syncOperationId,
+        })
+      }
+      // A sponsorship's terms are never written here, whichever branch ran above.
+      return
+    }
     if (priceNeedsChange || quantityNeedsChange) {
       await stripe.subscriptions.update(
         row.stripeSubscriptionId,
@@ -342,11 +424,30 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
   // invoice (no subscription link) falls back to customer-level PM
   // only, which may not be set for customers onboarded via Checkout
   // Subscription flows.
-  const { paymentMethodId: defaultPaymentMethod } = await resolveDefaultPaymentMethod(
-    stripe,
-    payload.stripeSubscriptionId,
-    payload.customerId
-  )
+  //
+  // The first attempt fixes the collection settings: retries reuse the same Stripe idempotency
+  // keys, which reject changed parameters if the customer switches how they pay in between.
+  let collection = payload.collection
+  if (!collection) {
+    const resolved = await resolveDefaultPaymentMethod(
+      stripe,
+      payload.stripeSubscriptionId,
+      payload.customerId
+    )
+    if (!resolved.collectionMethod) {
+      throw new Error('Could not read the subscription collection method for an overage invoice')
+    }
+    collection = {
+      method: resolved.collectionMethod,
+      ...(resolved.paymentMethodId ? { paymentMethodId: resolved.paymentMethodId } : {}),
+    }
+    await ctx.checkpointPayload({ collection })
+  }
+  const collectionMethod = collection.method
+  const defaultPaymentMethod = collection.paymentMethodId
+  // A subscription paid by emailed invoice gets its overage the same way: charging automatically
+  // with no method on file would leave the invoice open and never collected.
+  const sendInvoice = collectionMethod === 'send_invoice'
 
   // Compose Stripe idempotency keys from caller-provided stem + outbox
   // event id so retries of the SAME outbox event collapse on Stripe's
@@ -355,6 +456,7 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
   const itemIdemKey = `${payload.itemIdemKeyStem}:${ctx.eventId}`
   const finalizeIdemKey = `${payload.invoiceIdemKeyStem}:finalize:${ctx.eventId}`
   const payIdemKey = `${payload.invoiceIdemKeyStem}:pay:${ctx.eventId}`
+  const sendIdemKey = `${payload.invoiceIdemKeyStem}:send:${ctx.eventId}`
 
   // `auto_advance: false` + explicit finalize mirrors pre-refactor
   // behavior: we control exactly when the invoice finalizes, so it
@@ -363,11 +465,15 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
   const invoice = await stripe.invoices.create(
     {
       customer: payload.customerId,
-      collection_method: 'charge_automatically',
       auto_advance: false,
       description: payload.description,
       metadata: payload.metadata,
-      ...(defaultPaymentMethod ? { default_payment_method: defaultPaymentMethod } : {}),
+      ...(sendInvoice
+        ? { collection_method: 'send_invoice', days_until_due: INVOICE_DAYS_UNTIL_DUE }
+        : {
+            collection_method: 'charge_automatically',
+            ...(defaultPaymentMethod ? { default_payment_method: defaultPaymentMethod } : {}),
+          }),
     },
     { idempotencyKey: invoiceIdemKey }
   )
@@ -394,7 +500,9 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
     { idempotencyKey: finalizeIdemKey }
   )
 
-  if (finalized.status === 'open' && finalized.id && defaultPaymentMethod) {
+  if (sendInvoice && finalized.status === 'open' && finalized.id) {
+    await stripe.invoices.sendInvoice(finalized.id, {}, { idempotencyKey: sendIdemKey })
+  } else if (finalized.status === 'open' && finalized.id && defaultPaymentMethod) {
     try {
       await stripe.invoices.pay(
         finalized.id,
@@ -402,10 +510,13 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
         { idempotencyKey: payIdemKey }
       )
     } catch (payError) {
-      logger.warn('Auto-pay failed for threshold overage invoice — Stripe dunning will retry', {
-        invoiceId: finalized.id,
-        error: getErrorMessage(payError),
-      })
+      logger.warn(
+        'Auto-pay failed for threshold overage invoice; it stays open until the payer pays it',
+        {
+          invoiceId: finalized.id,
+          error: getErrorMessage(payError),
+        }
+      )
     }
   }
 
@@ -415,6 +526,7 @@ const stripeThresholdOverageInvoice: OutboxHandler<StripeThresholdOverageInvoice
     customerId: payload.customerId,
     amountCents: payload.amountCents,
     billingPeriod: payload.billingPeriod,
+    collectionMethod,
     defaultPaymentMethod: defaultPaymentMethod ? 'resolved' : 'none',
   })
 }

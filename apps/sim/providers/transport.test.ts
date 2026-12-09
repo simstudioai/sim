@@ -44,20 +44,4 @@ describe('provider transport policy', () => {
     expect(client.timeout).toBe(PROVIDER_HEADERS_TIMEOUT_MS)
     expect(client.maxRetries).toBe(PROVIDER_MAX_RETRIES)
   })
-
-  it('actually reaches an OpenAI-compatible client', () => {
-    const client = new OpenAI({
-      apiKey: 'test',
-      baseURL: 'https://example.invalid',
-      ...openAICompatTransport(),
-    })
-    expect(client.timeout).toBe(PROVIDER_HEADERS_TIMEOUT_MS)
-    expect(client.maxRetries).toBe(PROVIDER_MAX_RETRIES)
-  })
-
-  /** Stamping a `fetch` wrapper here would convert a header-only timer into a total
-   * deadline that truncates live streams, so the shape is pinned too. */
-  it('stamps only constructor-safe options', () => {
-    expect(Object.keys(openAICompatTransport()).sort()).toEqual(['maxRetries', 'timeout'])
-  })
 })

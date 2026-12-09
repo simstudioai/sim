@@ -10,6 +10,7 @@ import {
   RAILWAY_GRAPHQL_URL,
   railwayHeaders,
 } from '@/tools/railway/utils'
+import { RAILWAY_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 interface RailwayGetProjectData {
@@ -33,6 +34,8 @@ export const railwayGetProjectTool: ToolConfig<RailwayGetProjectParams, RailwayG
     name: 'Railway Get Project',
     description: 'Get a Railway project with its services and environments',
     version: '1.0.0',
+    effect: 'read',
+    oauth: RAILWAY_CREDENTIAL_OAUTH,
 
     params: {
       apiKey: {

@@ -22,7 +22,9 @@ const {
   mockResolveSearchKey,
   mockBuildSearchTool,
   mockBuildSimToolSpecs,
+  mockNotifyDeprecatedModelUsed,
 } = vi.hoisted(() => ({
+  mockNotifyDeprecatedModelUsed: vi.fn(),
   mockRunLocal: vi.fn(),
   mockRunCloud: vi.fn(),
   mockRunCloudBranch: vi.fn(),
@@ -76,6 +78,9 @@ vi.mock('@/providers/pi-providers', () => ({
   resolvePiModelId: mockResolvePiModelId,
 }))
 vi.mock('@/providers/utils', () => providersUtilsMock)
+vi.mock('@/lib/workflows/notifications/deprecated-model', () => ({
+  notifyDeprecatedModelUsed: mockNotifyDeprecatedModelUsed,
+}))
 vi.mock('@/blocks/utils', () => ({
   parseOptionalNumberInput: (
     value: unknown,
@@ -115,6 +120,7 @@ function ctx(overrides: Partial<ExecutionContext> = {}): ExecutionContext {
     workflowId: 'wf',
     workspaceId: 'ws',
     userId: 'user',
+    metadata: {},
     resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
     ...overrides,
   } as ExecutionContext
@@ -228,7 +234,12 @@ describe('PiBlockHandler', () => {
 
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {
     mockBuildSimToolSpecs.mockImplementation(
-      async (_ctx: unknown, _tools: unknown, functionToolCost: { total: number }) => {
+      async (
+        _ctx: unknown,
+        _blockId: string,
+        _tools: unknown,
+        functionToolCost: { total: number }
+      ) => {
         functionToolCost.total += 0.125
         return []
       }
@@ -287,72 +298,6 @@ describe('PiBlockHandler', () => {
     // three numeric fields it will let cross the handler boundary. `total` is
     // what the ledger bills on, and it carries the sandbox charge intact.
     expect(readTrustedExecutionCost(error)).toEqual({ input: 0, output: 0, total: 0.0631 })
-  })
-
-  it('passes enabled Babysit configuration through Create PR and forces a ready PR', async () => {
-    mockResolveSkills.mockResolvedValue([{ name: 'style', content: 'Be concise.' }])
-    mockLoadMemory.mockResolvedValue([{ role: 'user', content: 'earlier context' }])
-    mockRunCloud.mockResolvedValue({
-      totals: {
-        finalText: 'Create PR:\ncreated\n\nBabysit:\npartial',
-        inputTokens: 2,
-        outputTokens: 3,
-        toolCalls: [],
-      },
-      memoryText: 'created',
-      prUrl: 'https://github.com/o/r/pull/7',
-      branch: 'pi/abc',
-      rounds: 0,
-      threadsClean: false,
-      checksGreen: false,
-      threadsResolved: 0,
-      commitsPushed: 0,
-      stopReason: 'awaiting_checks',
-    })
-    const output = (await handler.execute(ctx({ executionId: 'execution-1' }), block, {
-      mode: 'cloud',
-      task: 'build it',
-      model: 'claude',
-      owner: 'o',
-      repo: 'r',
-      githubToken: 'ghp',
-      babysitMode: true,
-      maxRounds: '4',
-      reviewMentions: '@greptile, @cursor review',
-      skills: [{ skillId: 'skill-1' }],
-      memoryType: 'conversation',
-      conversationId: 'memory',
-      draft: true,
-    })) as Record<string, unknown>
-
-    const params = mockRunCloud.mock.calls[0][0]
-    expect(params).toMatchObject({
-      mode: 'cloud',
-      task: 'build it',
-      draft: false,
-      initialMessages: [{ role: 'user', content: 'earlier context' }],
-      babysit: {
-        maxRounds: 4,
-        reviewMentions: ['@greptile', '@cursor review'],
-        executionId: 'execution-1',
-      },
-    })
-    expect(params.skills).toEqual([{ name: 'style', content: 'Be concise.' }])
-    expect(mockLoadMemory).toHaveBeenCalled()
-    expect(mockAppendMemory).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      'build it',
-      'created'
-    )
-    expect(output).toMatchObject({
-      rounds: 0,
-      threadsClean: false,
-      checksGreen: false,
-      threadsResolved: 0,
-      commitsPushed: 0,
-      stopReason: 'awaiting_checks',
-    })
   })
 
   it.each(['cloud', 'cloud_branch'])(
@@ -552,7 +497,12 @@ describe('PiBlockHandler', () => {
 
   it('streams text when the block is selected for streaming output', async () => {
     mockBuildSimToolSpecs.mockImplementation(
-      async (_ctx: unknown, _tools: unknown, functionToolCost: { total: number }) => {
+      async (
+        _ctx: unknown,
+        _blockId: string,
+        _tools: unknown,
+        functionToolCost: { total: number }
+      ) => {
         functionToolCost.total += 0.25
         return []
       }

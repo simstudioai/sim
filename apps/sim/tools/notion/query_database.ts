@@ -1,7 +1,7 @@
 import { toError } from '@sim/utils/errors'
 import type { NotionQueryDatabaseParams, NotionResponse } from '@/tools/notion/types'
 import { DATABASE_QUERY_RESULTS_OUTPUT, PAGINATION_OUTPUT_PROPERTIES } from '@/tools/notion/types'
-import { extractTitle, formatPropertyValue } from '@/tools/notion/utils'
+import { clampNotionPageSize, extractTitle, formatPropertyValue } from '@/tools/notion/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, NotionResponse> = {
@@ -9,6 +9,7 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
   name: 'Query Notion Database',
   description: 'Query and filter Notion database entries with advanced filtering',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -92,8 +93,9 @@ export const notionQueryDatabaseTool: ToolConfig<NotionQueryDatabaseParams, Noti
       }
 
       // Add page size if provided
-      if (params.pageSize) {
-        body.page_size = Math.min(Number(params.pageSize), 100)
+      const pageSize = clampNotionPageSize(params.pageSize)
+      if (pageSize != null) {
+        body.page_size = pageSize
       }
 
       // Add pagination cursor if provided
@@ -177,6 +179,7 @@ export const notionQueryDatabaseV2Tool: ToolConfig<
   name: 'Query Notion Database',
   description: 'Query and filter Notion database entries with advanced filtering',
   version: '2.0.0',
+  effect: 'read',
   oauth: notionQueryDatabaseTool.oauth,
   params: notionQueryDatabaseTool.params,
   request: notionQueryDatabaseTool.request,

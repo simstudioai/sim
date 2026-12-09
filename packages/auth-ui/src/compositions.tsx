@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
 import { AuthIcon } from './icons'
 import styles from './styles.module.css'
+import { AuthWordmark } from './wordmark'
 
 interface AuthHeaderProps {
   title: string
@@ -105,17 +106,15 @@ export function AuthNavPrompt({ prompt, href, linkLabel, onNavigate }: AuthNavPr
 
 interface AuthShellViewProps {
   children: ReactNode
-  logo: ReactNode
   homeHref: string
   navigation?: ReactNode
   footer?: ReactNode
   titlebar?: ReactNode
 }
-/** Lays out host-supplied branding, navigation, native titlebar, and footer inside AuthRoot.
+/** Lays out the wordmark and host-supplied navigation, native titlebar, and footer inside AuthRoot.
  * The shared column owns responsive sizing, while the host owns authentication and routing. */
 export function AuthShellView({
   children,
-  logo,
   homeHref,
   navigation,
   footer,
@@ -127,7 +126,7 @@ export function AuthShellView({
       <header className={styles.header}>
         <nav className={styles.nav} aria-label='Authentication'>
           <a className={styles.wordmark} href={homeHref} aria-label='Home'>
-            {logo}
+            <AuthWordmark />
           </a>
           {navigation}
         </nav>
@@ -239,10 +238,12 @@ export function AuthSection({ title, children, className, description }: AuthSec
 
 interface AuthLegalProps {
   action: string
+  /** Terms of Service page. */
   termsHref: string
+  /** Privacy Policy page. */
   privacyHref: string
 }
-/** Uses host-supplied legal URLs, opening them separately without losing form state. */
+/** Links the Terms of Service and Privacy Policy, opening them separately without losing form state. */
 export function AuthLegal({ action, termsHref, privacyHref }: AuthLegalProps) {
   return (
     <p className={styles.legal}>

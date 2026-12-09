@@ -12,6 +12,7 @@ export const getCompensationTool: InternalToolConfig<
   name: 'Get Workday Compensation',
   description: 'Retrieve compensation plan details for a specific worker.',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     tenantUrl: {
@@ -42,7 +43,7 @@ export const getCompensationTool: InternalToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Worker ID to retrieve compensation data for',
+      description: 'Employee ID of the worker to retrieve compensation data for',
     },
   },
 

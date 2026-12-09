@@ -98,17 +98,6 @@ describe('file_v5 folder operations produce contract-valid tool input', () => {
   })
 
   describe('write takes a folder, append does not', () => {
-    it('sends the picked folder alongside the file name on write', () => {
-      const params = paramsFor('file_write', {
-        fileName: 'data.csv',
-        content: 'a,b',
-        writeFolderRef: '/Reports',
-      })
-
-      expect(params.fileName).toBe('data.csv')
-      expect(params.folderPath).toBe('/Reports')
-    })
-
     /*
      * Append gets the folder field too, but it only ever narrows the picker: a
      * file is the target, and a folder is not a thing you can append to. So the
@@ -282,15 +271,6 @@ describe('file_v5 folder operations produce contract-valid tool input', () => {
     })
 
     describe('search takes the folder as a filter, not a selection', () => {
-      it('confines the search to a chosen folder', () => {
-        const params = paramsFor('file_search', {
-          query: 'commitment',
-          folderScopeRef: '/memory/user-a',
-        })
-
-        expect(params.folderPaths).toEqual(['/memory/user-a'])
-      })
-
       it('sends the narrow scope only when subfolders are switched off', () => {
         const recursive = paramsFor('file_search', {
           query: 'commitment',

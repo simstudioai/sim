@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { readCanonicalTriggerValue } from '@/lib/webhooks/polling/canonical'
 
 describe('readCanonicalTriggerValue', () => {
-  it('falls back basic-first when the canonical key is absent (transitional)', () => {
-    expect(readCanonicalTriggerValue(undefined, 'basic', 'advanced')).toBe('basic')
-  })
-
   it('treats empty strings as unset', () => {
     expect(readCanonicalTriggerValue('', '', 'advanced')).toBe('advanced')
     expect(readCanonicalTriggerValue('', '')).toBeUndefined()

@@ -3,15 +3,24 @@ import { credential } from '@sim/db/schema'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { EgressRefusedError } from '@/lib/core/network/transport.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { validateDatabricksWorkspaceHost } from '@/lib/core/security/input-validation'
+import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import { failureClause, parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
   providerFailureCode,
   TokenServiceAccountValidationError,
 } from '@/lib/credentials/token-service-accounts/errors'
-import { WORKLOAD_IDENTITY_AUDIENCES } from '@/lib/credentials/workload-identity/audiences'
+import {
+  storedAudienceField,
+  storedWorkloadIdentityAudienceSchema,
+  WORKLOAD_IDENTITY_AUDIENCES,
+  workloadIdentityAudienceSchema,
+} from '@/lib/credentials/workload-identity/audiences'
 import {
   isWorkloadIdentityConfigured,
   MAX_WORKLOAD_IDENTITY_TOKEN_TTL_SECONDS,
@@ -35,14 +44,16 @@ import { DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
  *   client ID and secret mint a workspace token per run.
  * - `oidc_federation`: no stored secret — Sim signs a short-lived OIDC token
  *   for this credential's subject and exchanges it (RFC 8693) for a token of
- *   the service principal whose federation policy trusts it.
+ *   the service principal whose federation policy trusts it. The token's `aud`
+ *   is the credential's own `audience` when set (one the customer's federation
+ *   policy lists, such as their account ID), else the Sim default.
  *
  * Every mode resolves server-side to a bearer token plus the workspace host
  * (`accessToken`, `domain`), which fill the tools' `apiKey` and `host`.
  */
 
 const DATABRICKS_CREDENTIAL_SECRET_TYPE = 'databricks_credential_v1' as const
-const DATABRICKS_WORKLOAD_IDENTITY_AUDIENCE = WORKLOAD_IDENTITY_AUDIENCES.databricks
+const DEFAULT_DATABRICKS_AUDIENCE = WORKLOAD_IDENTITY_AUDIENCES.databricks
 
 const REQUEST_TIMEOUT_MS = 15_000
 /** Token and identity responses are small; the cap keeps a misbehaving host from exhausting memory. */
@@ -79,6 +90,8 @@ const oidcShape = {
   host: hostSchema,
   clientId: clientIdSchema,
   subject: z.string().min(1).max(512),
+  /** Absent for the default audience, so those credentials keep the shape earlier releases read. */
+  audience: storedWorkloadIdentityAudienceSchema,
 }
 
 const patSchema = z
@@ -114,6 +127,7 @@ const submittedConfigSchema = z.discriminatedUnion('authType', [
       ...oidcShape,
       subject: oidcShape.subject.optional(),
       subjectProof: z.string().min(1).max(512).optional(),
+      audience: workloadIdentityAudienceSchema('databricks').optional(),
     })
     .strict(),
 ])
@@ -137,13 +151,20 @@ async function requestWorkspaceToken(
   host: string,
   body: URLSearchParams,
   signal: AbortSignal | undefined,
-  headers: Record<string, string> = {}
+  {
+    headers = {},
+    refusalDetail = '',
+  }: {
+    headers?: Record<string, string>
+    /** Appended to a refusal, naming what the federation policy must match. */
+    refusalDetail?: string
+  } = {}
 ): Promise<string> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   const url = `${workspaceOrigin(host)}/oidc/v1/token`
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await outboundFetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
       body,
@@ -151,8 +172,9 @@ async function requestWorkspaceToken(
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     // A network failure, timeout, or refused redirect says nothing about the credential.
     throw new DatabricksCredentialError('Could not reach the Databricks workspace', 502)
   }
@@ -184,7 +206,7 @@ async function requestWorkspaceToken(
           ? payload.error
           : `HTTP ${response.status}`
     throw new DatabricksCredentialError(
-      `Databricks rejected the token request: ${reason}`,
+      `Databricks rejected the token request: ${reason}${refusalDetail}`,
       response.status
     )
   }
@@ -204,12 +226,13 @@ async function resolveDatabricksAccessToken(
       config.host,
       new URLSearchParams({ grant_type: 'client_credentials', scope: 'all-apis' }),
       signal,
-      { Authorization: `Basic ${basic}` }
+      { headers: { Authorization: `Basic ${basic}` } }
     )
   }
+  const audience = config.audience ?? DEFAULT_DATABRICKS_AUDIENCE
   const subjectToken = await mintWorkloadIdentityToken({
     subject: config.subject,
-    audience: DATABRICKS_WORKLOAD_IDENTITY_AUDIENCE,
+    audience,
     owner,
     // Databricks' token expires with this one, and Genie polls for up to five minutes.
     ttlSeconds: MAX_WORKLOAD_IDENTITY_TOKEN_TTL_SECONDS,
@@ -223,19 +246,25 @@ async function resolveDatabricksAccessToken(
       grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
       scope: 'all-apis',
     }),
-    signal
+    signal,
+    { refusalDetail: ` (the federation policy's audiences must include ${audience})` }
   )
 }
 
-/** The auth mode a decrypted Databricks secret holds, or undefined when it is not one. */
-export function storedDatabricksAuthType(
-  decrypted: string
-): DatabricksCredentialConfig['authType'] | undefined {
+/** The non-secret fields a reconnect keeps from a decrypted Databricks secret: its mode and custom audience. */
+export function storedDatabricksReconnectFields(decrypted: string): {
+  authType?: DatabricksCredentialConfig['authType']
+  audience?: string
+} {
   try {
     const parsed = storedSecretSchema.safeParse(JSON.parse(decrypted))
-    return parsed.success ? parsed.data.config.authType : undefined
+    if (!parsed.success) return {}
+    const { config } = parsed.data
+    return config.authType === 'oidc_federation' && config.audience
+      ? { authType: config.authType, audience: config.audience }
+      : { authType: config.authType }
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -260,31 +289,64 @@ function bindSubject(
   })
 }
 
-/** Proves a configuration by calling the workspace's SCIM `Me` with the resolved token. */
+/** Longest Databricks refusal reason carried into a verification error. */
+const MAX_REFUSAL_REASON_LENGTH = 300
+
+/**
+ * Reads the reason from a Databricks error body: REST APIs answer
+ * `{ "error_code", "message" }` and SCIM answers `{ "detail", "status" }`.
+ * Returns `undefined` for a body that is not JSON or names no string reason.
+ */
+function databricksRefusalReason(body: string): string | undefined {
+  let payload: unknown
+  try {
+    payload = JSON.parse(body)
+  } catch {
+    return undefined
+  }
+  if (!payload || typeof payload !== 'object') return undefined
+  const { message, detail } = payload as { message?: unknown; detail?: unknown }
+  const reason = typeof message === 'string' ? message : typeof detail === 'string' ? detail : ''
+  return reason.trim().slice(0, MAX_REFUSAL_REASON_LENGTH) || undefined
+}
+
+/**
+ * Proves a configuration by minting a workspace token and calling the workspace's
+ * SCIM `Me` with it. Both requests leave through the organization's outbound
+ * gateway when it has one, so a workspace whose IP access list allows only the
+ * organization's dedicated egress addresses accepts them.
+ */
 async function verifyWorkspaceIdentity(
   config: DatabricksCredentialConfig,
   owner: WorkloadIdentityOwner
 ): Promise<string> {
   try {
     const token = await resolveDatabricksAccessToken(config, owner)
-    const response = await fetch(`${workspaceOrigin(config.host)}/api/2.0/preview/scim/v2/Me`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-    if (!response.ok) throw new Error(`workspace returned HTTP ${response.status}`)
-    // A malformed body only loses the display name; an oversized one must fail
-    // verification rather than save the host as the identity.
-    const me = (await readResponseJsonWithLimit(response, {
-      maxBytes: MAX_RESPONSE_BYTES,
-      label: 'Databricks identity response',
-    }).catch((error: unknown) => {
-      if (error instanceof SyntaxError) return {}
-      throw error
-    })) as {
-      userName?: unknown
-      displayName?: unknown
+    const response = await secureFetchWithValidation(
+      `${workspaceOrigin(config.host)}/api/2.0/preview/scim/v2/Me`,
+      {
+        profile: 'configuredEndpoint',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        // `timeout` resets on activity; the signal caps the whole call, DNS included.
+        timeout: REQUEST_TIMEOUT_MS,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        maxRedirects: 0,
+        // An oversized body rejects here and fails verification rather than
+        // saving the host as the identity.
+        maxResponseBytes: MAX_RESPONSE_BYTES,
+        logUrlValidationDetails: false,
+      }
+    )
+    const body = await response.text()
+    if (!response.ok) {
+      const reason = databricksRefusalReason(body)
+      throw new Error(`workspace returned HTTP ${response.status}${reason ? `: ${reason}` : ''}`)
     }
+    // A malformed body only loses the display name.
+    let me: { userName?: unknown; displayName?: unknown } = {}
+    try {
+      me = JSON.parse(body) ?? {}
+    } catch {}
     return (
       (typeof me.userName === 'string' && me.userName) ||
       (typeof me.displayName === 'string' && me.displayName) ||
@@ -293,6 +355,12 @@ async function verifyWorkspaceIdentity(
   } catch (error) {
     // A keyless refusal already names its cause and code; wrapping it would lose both.
     if (error instanceof KeylessCredentialRefusedError) throw error
+    if (isUnavailableFailure(error)) throw error
+    if (error instanceof EgressRefusedError) {
+      throw new DatabricksCredentialError(
+        'Could not verify the Databricks credential: the workspace host is not allowed'
+      )
+    }
     throw new DatabricksCredentialError(
       `Could not verify the Databricks credential: ${getErrorMessage(error, 'Unknown error')}`
     )
@@ -301,9 +369,10 @@ async function verifyWorkspaceIdentity(
 
 /**
  * Sim signs tokens for any service principal a member names, and every Sim
- * tenant shares the issuer and audience, so a federation policy that matches on
- * a claim other than `sub` (a `subject_claim` of `sim_workspace_id`, say) would
- * let other Sim credentials act as the principal. Exchanging a subject no
+ * tenant shares the issuer and can claim any audience (by default the same one),
+ * so a federation policy that matches on a claim other than `sub` (a
+ * `subject_claim` of `sim_workspace_id`, say) would let other Sim credentials act
+ * as the principal. Exchanging a subject no
  * credential holds must be refused before the credential is saved.
  */
 async function assertPolicyPinsSubject(
@@ -323,6 +392,7 @@ async function assertPolicyPinsSubject(
       providerFailureCode(error.status) === 'invalid_credentials'
     if (refused) return
     if (error instanceof KeylessCredentialRefusedError) throw error
+    if (isUnavailableFailure(error)) throw error
     throw new DatabricksCredentialError(
       `Sim could not confirm the federation policy limits this service principal to this credential: ${failureClause(error)}. Try again.`
     )
@@ -356,8 +426,12 @@ export async function verifyAndEncryptDatabricksCredential(
         'Use a personal access token or a service principal OAuth secret.'
       )
     }
-    const { subject, subjectProof, ...rest } = submitted
-    config = { ...rest, subject: bindSubject(subject, subjectProof, owner) }
+    const { subject, subjectProof, audience, ...rest } = submitted
+    config = {
+      ...rest,
+      subject: bindSubject(subject, subjectProof, owner),
+      ...storedAudienceField(audience, DEFAULT_DATABRICKS_AUDIENCE),
+    }
   } else {
     config = submitted
   }

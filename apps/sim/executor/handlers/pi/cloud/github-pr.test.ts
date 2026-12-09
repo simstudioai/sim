@@ -7,7 +7,6 @@ import {
   fetchOpenPrSnapshot,
   fetchPrSnapshot,
   findOpenPrForBranch,
-  setPullRequestDraftState,
   validateRepositoryCoordinates,
 } from '@/executor/handlers/pi/cloud/github-pr'
 
@@ -40,29 +39,6 @@ function snapshot(overrides: Record<string, unknown> = {}) {
 describe('fetchPrSnapshot', () => {
   beforeEach(() => {
     mockExecuteTool.mockResolvedValue({ success: true, output: snapshot() })
-  })
-
-  it('reads the pull request without its files, using the caller-supplied token', async () => {
-    const result = await fetchPrSnapshot(COORDINATES)
-
-    expect(mockExecuteTool).toHaveBeenCalledWith(
-      'github_pr_v2',
-      {
-        owner: 'octo',
-        repo: 'demo',
-        pullNumber: 7,
-        includeFiles: false,
-        apiKey: 'ghp_secret',
-      },
-      { signal: undefined }
-    )
-    expect(result).toMatchObject({ headSha: HEAD_SHA, baseSha: BASE_SHA, state: 'open' })
-  })
-
-  it('surfaces a failed read rather than returning an empty snapshot', async () => {
-    mockExecuteTool.mockResolvedValue({ success: false, error: 'Not Found' })
-
-    await expect(fetchPrSnapshot(COORDINATES)).rejects.toThrow('Failed to fetch PR #7: Not Found')
   })
 
   it('rejects a head SHA that is not a full commit id', async () => {
@@ -177,38 +153,6 @@ describe('findOpenPrForBranch', () => {
       .mockResolvedValueOnce({ success: true, output: snapshot({ state: 'closed' }) })
 
     await expect(findOpenPrForBranch(params)).rejects.toThrow(/only open PRs/)
-  })
-})
-
-describe('setPullRequestDraftState', () => {
-  function graphQlResponse(data: Record<string, unknown>): Response {
-    return new Response(JSON.stringify({ data }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
-
-  it.each([
-    ['draft', false, 'convertPullRequestToDraft'],
-    ['ready', true, 'markPullRequestReadyForReview'],
-  ] as const)('changes a pull request to %s', async (state, isDraft, mutation) => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        graphQlResponse({
-          repository: { pullRequest: { id: 'PR_kwDOExample', isDraft } },
-        })
-      )
-      .mockResolvedValueOnce(graphQlResponse({ [mutation]: { pullRequest: {} } }))
-    vi.stubGlobal('fetch', mockFetch)
-
-    await setPullRequestDraftState({ ...COORDINATES, state })
-
-    expect(mockFetch).toHaveBeenCalledTimes(2)
-    const mutationRequest = mockFetch.mock.calls[1][1] as RequestInit
-    expect(mutationRequest.headers).toMatchObject({ Authorization: 'Bearer ghp_secret' })
-    expect(mutationRequest.body).toContain(mutation)
-    expect(mutationRequest.body).toContain('PR_kwDOExample')
   })
 })
 

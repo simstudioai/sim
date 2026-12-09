@@ -55,6 +55,7 @@ import type {
   NormalizedBlockOutput,
   StreamingExecution,
 } from '@/executor/types'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
@@ -225,6 +226,7 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
+    noticeDeprecatedModel(ctx, model)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,
@@ -232,6 +234,7 @@ export class PiBlockHandler implements BlockHandler {
       mode,
       workspaceId: ctx.workspaceId,
       apiKey: asRawString(inputs.apiKey),
+      billingAttribution: ctx.metadata.billingAttribution,
     })
 
     const search = await this.resolveSearch(ctx, inputs, mode)
@@ -300,7 +303,7 @@ export class PiBlockHandler implements BlockHandler {
       const usePrivateKey = inputs.authMethod === 'privateKey'
       const port = parseOptionalNumberInput(inputs.port, 'port', { integer: true, min: 1 }) ?? 22
       const sandboxCost: SandboxCostSink = { total: 0 }
-      const tools = await buildSimToolSpecs(ctx, inputs.tools, sandboxCost)
+      const tools = await buildSimToolSpecs(ctx, block.id, inputs.tools, sandboxCost)
       const params: PiLocalRunParams = {
         ...contextualBase,
         mode: 'local',

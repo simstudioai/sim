@@ -1,3 +1,4 @@
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import type {
   ClientCredentialAccountFields,
   ClientCredentialAccountMintOptions,
@@ -68,6 +69,7 @@ export async function mintCrowdStrikeServiceAccountToken(
     )
   } catch (error) {
     options?.signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     if (error instanceof CrowdStrikeTokenRedirectError) {
       throw new TokenServiceAccountValidationError('invalid_credentials', 400, {
         step: STEP,
@@ -82,7 +84,8 @@ export async function mintCrowdStrikeServiceAccountToken(
       throw new TokenServiceAccountValidationError(
         providerFailureCode(error.status),
         error.status,
-        { step: STEP, cloud }
+        { step: STEP, cloud },
+        { retryAfterMs: error.retryAfterMs }
       )
     }
     throw new TokenServiceAccountValidationError('provider_unavailable', 502, {

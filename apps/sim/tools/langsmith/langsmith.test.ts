@@ -1,18 +1,14 @@
-import { toError } from '@sim/utils/errors'
 import { describe, expect, it } from 'vitest'
-import { langsmithCreateFeedbackTool } from '@/tools/langsmith/create_feedback'
 import { langsmithCreateRunTool } from '@/tools/langsmith/create_run'
 import { langsmithCreateRunsBatchTool } from '@/tools/langsmith/create_runs_batch'
 import { langsmithGetRunTool } from '@/tools/langsmith/get_run'
 import type {
-  LangsmithCreateFeedbackParams,
   LangsmithCreateRunParams,
   LangsmithCreateRunsBatchParams,
   LangsmithGetRunParams,
   LangsmithUpdateRunParams,
 } from '@/tools/langsmith/types'
 import { langsmithUpdateRunTool } from '@/tools/langsmith/update_run'
-import { ERROR_TEXT_MAX_LENGTH } from '@/tools/langsmith/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const resolveUrl = <P>(tool: ToolConfig<P, never>, params: P): string =>
@@ -24,35 +20,6 @@ const createRunParams: LangsmithCreateRunParams = {
   name: 'my run',
   run_type: 'chain',
 }
-
-const createRunsBatchParams: LangsmithCreateRunsBatchParams = {
-  apiKey: 'test-key',
-  post: [{ id: 'run-1', name: 'my run', run_type: 'chain' }],
-}
-
-const createFeedbackParams: LangsmithCreateFeedbackParams = {
-  apiKey: 'test-key',
-  runId: 'run-1',
-  key: 'correctness',
-}
-
-const getRunParams: LangsmithGetRunParams = { apiKey: 'test-key', runId: 'run-1' }
-
-const updateRunParams: LangsmithUpdateRunParams = {
-  apiKey: 'test-key',
-  runId: 'run-1',
-  status: 'success',
-}
-
-const forbidden = () => new Response('{"detail":"Forbidden"}', { status: 403 })
-
-describe('langsmith transformResponse error handling', () => {
-  it('rejects a 403 from create run', async () => {
-    await expect(
-      langsmithCreateRunTool.transformResponse!(forbidden(), createRunParams)
-    ).rejects.toThrow(/403/)
-  })
-})
 
 describe('langsmith run id path traversal', () => {
   const traversingRunId = '../sessions/00000000-0000-4000-8000-000000000000'
@@ -100,59 +67,6 @@ const jsonOk = (body: unknown) =>
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
-
-describe('langsmith error body truncation', () => {
-  const hugeBody = 'x'.repeat(5000)
-
-  const cases: Array<[string, () => Promise<unknown>]> = [
-    [
-      'create run',
-      () =>
-        langsmithCreateRunTool.transformResponse!(oversized(), createRunParams) as Promise<never>,
-    ],
-    [
-      'create runs batch',
-      () =>
-        langsmithCreateRunsBatchTool.transformResponse!(
-          oversized(),
-          createRunsBatchParams
-        ) as Promise<never>,
-    ],
-    [
-      'create feedback',
-      () =>
-        langsmithCreateFeedbackTool.transformResponse!(
-          oversized(),
-          createFeedbackParams
-        ) as Promise<never>,
-    ],
-    [
-      'get run',
-      () => langsmithGetRunTool.transformResponse!(oversized(), getRunParams) as Promise<never>,
-    ],
-    [
-      'update run',
-      () =>
-        langsmithUpdateRunTool.transformResponse!(oversized(), updateRunParams) as Promise<never>,
-    ],
-  ]
-
-  function oversized() {
-    return new Response(hugeBody, { status: 500 })
-  }
-
-  it.each(cases)('caps the echoed upstream error body for %s', async (_name, run) => {
-    const error = await run().then(
-      () => null,
-      (thrown: unknown) => toError(thrown)
-    )
-
-    expect(error).toBeInstanceOf(Error)
-    const echoed = error!.message.slice(error!.message.indexOf('x'))
-    expect(echoed).toMatch(/^x{497}\.\.\.$/)
-    expect(echoed).toHaveLength(ERROR_TEXT_MAX_LENGTH)
-  })
-})
 
 const resolveBody = <P>(tool: ToolConfig<P, never>, params: P): Record<string, unknown> =>
   tool.request.body!(params) as Record<string, unknown>

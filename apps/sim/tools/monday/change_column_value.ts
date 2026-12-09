@@ -7,6 +7,7 @@ import {
   MONDAY_API_URL,
   mondayHeaders,
   sanitizeNumericId,
+  toGraphqlJsonArg,
 } from '@/tools/monday/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -18,6 +19,7 @@ export const mondayChangeColumnValueTool: ToolConfig<
   name: 'Monday Change Column Value',
   description: "Update a single column's value on a Monday.com item",
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -73,7 +75,7 @@ export const mondayChangeColumnValueTool: ToolConfig<
         `board_id: ${sanitizeNumericId(params.boardId, 'boardId')}`,
         `item_id: ${sanitizeNumericId(params.itemId, 'itemId')}`,
         `column_id: ${JSON.stringify(params.columnId)}`,
-        `value: ${JSON.stringify(params.value)}`,
+        `value: ${toGraphqlJsonArg(params.value)}`,
       ]
       if (params.createLabelsIfMissing) {
         args.push('create_labels_if_missing: true')

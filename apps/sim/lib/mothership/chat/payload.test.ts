@@ -105,6 +105,7 @@ vi.mocked(getToolMetadata).mockImplementation((id) =>
       : id === 'gmail_send'
         ? {
             id,
+            effect: 'write',
             params: { accessToken: { type: 'string', visibility: 'hidden', required: true } },
             oauth: { required: true, provider: 'google-email' },
           }
@@ -426,7 +427,9 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(enabled ? ['dashboards'] : [])
+      expect(payload.entitlements).toEqual(
+        enabled ? ['dashboards', 'workflow-code'] : ['workflow-code']
+      )
       expect(payload.clientCapabilities).toEqual([
         'workflow-tool-pickup',
         TOOL_DEADLINE_CAPABILITY,
@@ -458,7 +461,9 @@ describe('buildCopilotRequestPayload', () => {
         mode: 'agent',
         model: '',
       })
-      expect(payload.entitlements).toEqual(enabled ? [entitlement] : [])
+      expect(payload.entitlements).toEqual(
+        enabled ? [entitlement, 'workflow-code', 'my-activity'] : ['workflow-code', 'my-activity']
+      )
       expect(featureFlagsMockFns.mockIsFeatureEnabled).toHaveBeenCalledWith(rolloutFlag, {
         orgId: 'org-1',
       })
@@ -490,6 +495,7 @@ describe('buildCopilotRequestPayload', () => {
         contexts: [
           { type: 'workflow', content: 'ignored-context' },
           { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+          { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         ],
         browser: true,
         terminalCapable: true,
@@ -498,6 +504,7 @@ describe('buildCopilotRequestPayload', () => {
       expect(ChatPayloadSchema.safeParse(payload).success).toBe(true)
       expect(payload.context).toEqual([
         { type: 'browser_page', tag: '@Page', content: 'Quoted page snapshot' },
+        { type: 'chat_quote', tag: '@Quote', content: 'Quoted chat excerpt' },
         {
           type: owner === 'organization' ? 'search_integrations' : 'connected_accounts',
           content: '{"credentials":[]}',
@@ -888,6 +895,26 @@ describe('desktop request capabilities', () => {
     }
   )
 
+  it.each([false, true])(
+    'offers app commands only where computer use itself is allowed (allowed=%s)',
+    async (allowed) => {
+      mockComputerUseAvailable.mockResolvedValueOnce(allowed)
+      const payload = await buildCopilotRequestPayload({
+        message: 'Add my sprint reminders',
+        workspaceId: 'workspace',
+        userId: 'user',
+        principal: { kind: 'session', userId: 'user', sessionId: 'session' },
+        userMessageId: 'message',
+        mode: 'agent',
+        model: 'gpt-6-astra',
+        browser: true,
+        computerUse: true,
+        computerUseAppCommands: true,
+      })
+      expect(payload.desktop?.computerUseAppCommands ?? false).toBe(allowed)
+    }
+  )
+
   it('preserves desktop capabilities and current session hints on the worker wire', async () => {
     const payload = await buildCopilotRequestPayload({
       message: 'Inspect my local page',
@@ -905,6 +932,7 @@ describe('desktop request capabilities', () => {
     })
     expect(payload.desktop).toEqual({
       computerUse: false,
+      computerUseAppCommands: false,
       browser: true,
       terminal: true,
       terminals: [{ id: 'terminal-1', cwd: '/work/app', active: true }],
@@ -926,6 +954,7 @@ describe('desktop request capabilities', () => {
     })
     expect(payload.desktop).toEqual({
       computerUse: false,
+      computerUseAppCommands: false,
       localFiles: true,
       browser: false,
       terminal: false,

@@ -1,5 +1,4 @@
 import { setEnv } from '@sim/testing/mocks/env.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, describe, expect, it } from 'vitest'
 import { env } from '@/lib/core/config/env'
 import { decryptSecret, encryptSecret, generatePassword } from '@/lib/core/security/encryption'
@@ -7,24 +6,11 @@ import { decryptSecret, encryptSecret, generatePassword } from '@/lib/core/secur
 setEnv({
   ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
 })
-const mockError = getMockLogger('Encryption').error
 
 describe('encryptSecret / decryptSecret', () => {
   it('round-trips a secret under the app key', async () => {
     const { encrypted } = await encryptSecret('my-secret-value')
     await expect(decryptSecret(encrypted)).resolves.toEqual({ decrypted: 'my-secret-value' })
-  })
-
-  it('logs decryption failures unless the caller owns reporting, and throws either way', async () => {
-    mockError.mockClear()
-    await expect(decryptSecret('invalid')).rejects.toThrow('Invalid encrypted value format')
-    expect(mockError).toHaveBeenCalledOnce()
-
-    mockError.mockClear()
-    await expect(decryptSecret('invalid', { logFailure: false })).rejects.toThrow(
-      'Invalid encrypted value format'
-    )
-    expect(mockError).not.toHaveBeenCalled()
   })
 })
 

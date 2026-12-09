@@ -1,0 +1,113 @@
+suite: Kubernetes sandbox provider — warm capacity
+release:
+  name: t
+  namespace: sim
+templates:
+  - deployment-sandbox-warm-capacity.yaml
+defaults: &defaults
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.INTERNAL_API_SECRET: x
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+enabled: &enabled
+  <<: *defaults
+  sandbox.kubernetes.enabled: true
+  sandbox.kubernetes.runtimeClass.preset: isolated-sandbox
+
+tests:
+  - it: renders nothing at the default of zero sandboxes
+    set:
+      <<: *enabled
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: renders nothing when the provider is disabled
+    set:
+      <<: *defaults
+      sandbox.kubernetes.warmCapacity.sandboxes: 3
+    asserts:
+      - hasDocuments: { count: 0 }
+
+  - it: gives placeholders a priority every default-priority sandbox preempts, and that cluster-autoscaler still scales for
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 2
+    documentSelector: { path: kind, value: PriorityClass }
+    asserts:
+      - equal: { path: value, value: -10 }
+      - equal: { path: globalDefault, value: false }
+      - equal: { path: preemptionPolicy, value: Never }
+
+  - it: shapes each placeholder like one sandbox pod, outside the sandbox namespace and its quota
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 2
+      sandbox.kubernetes.resources.cpu: "1"
+      sandbox.kubernetes.resources.memory: 2Gi
+      sandbox.kubernetes.resources.ephemeralStorage: 4Gi
+      sandbox.kubernetes.nodeSelector: { pool: sandboxes }
+      sandbox.kubernetes.tolerations:
+        - { key: sandbox, operator: Exists, effect: NoSchedule }
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal: { path: metadata.namespace, value: sim }
+      - equal: { path: spec.replicas, value: 2 }
+      - equal: { path: spec.template.spec.priorityClassName, value: sim-t-sim-sandbox-warm-capacity }
+      - equal: { path: spec.template.spec.runtimeClassName, value: isolated-sandbox }
+      - equal: { path: spec.template.spec.nodeSelector, value: { pool: sandboxes } }
+      - equal:
+          path: spec.template.spec.tolerations
+          value: [{ key: sandbox, operator: Exists, effect: NoSchedule }]
+      - equal: { path: spec.template.spec.terminationGracePeriodSeconds, value: 0 }
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits: { cpu: "1", memory: 2Gi, ephemeral-storage: 4Gi }
+            requests: { cpu: 500m, memory: "1073741824", ephemeral-storage: "2147483648" }
+
+  - it: requests the agent init container's size when half a limit is smaller
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 1
+      sandbox.kubernetes.resources.ephemeralStorage: 32Mi
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: "33554432"
+
+  - it: rounds a fractional CPU limit up to whole millicores, as the app does
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 1
+      sandbox.kubernetes.resources.cpu: "0.3"
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal: { path: "spec.template.spec.containers[0].resources.requests.cpu", value: 150m }
+
+  - it: refuses a negative count
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: -1
+    asserts:
+      - failedTemplate: {}
+
+  - it: refuses more room than the sandbox quota admits
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 21
+    asserts:
+      - failedTemplate:
+          errorPattern: "warmCapacity.sandboxes \\(21\\) is above quota.pods \\(20\\)"
+
+  - it: pulls the placeholder image through a mirror under the same path
+    set:
+      <<: *enabled
+      sandbox.kubernetes.warmCapacity.sandboxes: 1
+      sandbox.kubernetes.warmCapacity.image.registry: mirror.example.com
+    documentSelector: { path: kind, value: Deployment }
+    asserts:
+      - equal:
+          path: "spec.template.spec.containers[0].image"
+          value: mirror.example.com/pause:3.10

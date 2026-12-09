@@ -43,9 +43,8 @@ export interface BrandIconProps {
  * ignore it; anything with no registered color falls back to `--text-icon` so
  * a glyph never inherits an arbitrary surrounding text color.
  *
- * Reaches the block registry, so it is for workspace surfaces only — the
- * public landing `/integrations` page uses the registry-free helpers in
- * `@/blocks/icon-color` instead.
+ * Reaches the block registry, so it is for workspace surfaces only; surfaces
+ * that must stay registry-free use the helpers in `@/blocks/icon-color`.
  */
 export function BrandIcon({ icon: Icon, className }: BrandIconProps) {
   const color = getIconColor(Icon)

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesDeleteObjectTool')
@@ -27,6 +28,7 @@ export const deleteObjectTool: ToolConfig<DeleteObjectParams, DeleteObjectRespon
   description:
     'Delete a page element (shape, image, table, etc.) or an entire slide from a Google Slides presentation',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -60,7 +62,7 @@ export const deleteObjectTool: ToolConfig<DeleteObjectParams, DeleteObjectRespon
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

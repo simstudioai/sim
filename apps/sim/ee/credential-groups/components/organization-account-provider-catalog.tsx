@@ -83,31 +83,31 @@ export function OrganizationAccountProviderCatalog({
   return (
     <ChipModal
       open
-      srTitle='Add provider'
+      srTitle='Add integration'
       dismissDisabled={pending}
       onOpenChange={(open) => {
         if (!open && !pending) onClose()
       }}
     >
       <ChipModalHeader onClose={onClose} closeDisabled={pending}>
-        Add provider
+        Add integration
       </ChipModalHeader>
       <ChipModalBody className='h-[480px] max-h-[70dvh] flex-none overflow-hidden'>
         <ChipModalField
           type='custom'
-          title='Find a provider'
+          title='Find an integration'
           submitOnEnter={false}
           className='shrink-0'
         >
           <ChipInput
             icon={Search}
-            aria-label='Search providers'
-            placeholder='Search providers'
+            aria-label='Search integrations'
+            placeholder='Search integrations'
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </ChipModalField>
-        <ChipModalField type='custom' title='Available providers' className='min-h-0 flex-1'>
+        <ChipModalField type='custom' title='Available integrations' className='min-h-0 flex-1'>
           <div className='-mx-2 min-h-0 flex-1 overflow-y-auto px-2 [scrollbar-gutter:stable]'>
             <div className={RESOURCE_LIST_STACK}>
               {providers.map(({ name, icon: Icon, choice }) => (
@@ -138,7 +138,9 @@ export function OrganizationAccountProviderCatalog({
               ))}
               {!providers.length && (
                 <SettingsEmptyState variant='inline'>
-                  {query ? 'No matching providers.' : 'All available providers have been added.'}
+                  {query
+                    ? 'No matching integrations.'
+                    : 'All available integrations have been added.'}
                 </SettingsEmptyState>
               )}
             </div>

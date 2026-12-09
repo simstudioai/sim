@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import type { HubSpotDeleteTicketParams, HubSpotDeleteTicketResponse } from '@/tools/hubspot/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('HubSpotDeleteTicket')
 
@@ -12,6 +13,7 @@ export const hubspotDeleteTicketTool: ToolConfig<
   name: 'Delete Ticket from HubSpot',
   description: 'Archive a ticket in HubSpot by ID (moves it to the recycling bin)',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -34,7 +36,8 @@ export const hubspotDeleteTicketTool: ToolConfig<
   },
 
   request: {
-    url: (params) => `https://api.hubapi.com/crm/v3/objects/tickets/${params.ticketId.trim()}`,
+    url: (params) =>
+      `https://api.hubapi.com/crm/v3/objects/tickets/${safeUrlPathSegment(params.ticketId, 'ticketId')}`,
     method: 'DELETE',
     headers: (params) => {
       if (!params.accessToken) {

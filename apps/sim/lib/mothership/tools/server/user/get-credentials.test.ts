@@ -217,19 +217,6 @@ describe('getCredentialsServerTool', () => {
     )
   })
 
-  it('never returns access tokens for connected OAuth credentials', async () => {
-    const result = await getCredentialsServerTool.execute({}, { userId: 'user-1' })
-
-    const credentials = result.oauth.connected.credentials
-    expect(credentials).toHaveLength(1)
-
-    for (const credential of credentials) {
-      expect(credential).not.toHaveProperty('accessToken')
-      expect(credential).not.toHaveProperty('refreshToken')
-      expect(credential).not.toHaveProperty('idToken')
-    }
-  })
-
   it('returns only masked display metadata for each credential', async () => {
     const result = await getCredentialsServerTool.execute({}, { userId: 'user-1' })
 

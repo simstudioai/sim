@@ -39,17 +39,6 @@ afterEach(() => {
   container = null
 })
 
-describe('claimPermissionResponse', () => {
-  it('allows one response per request id across effect recreation', () => {
-    const handledRequestIds = new Set<string>()
-
-    expect(claimPermissionResponse(handledRequestIds, 'request-1')).toBe(true)
-    expect(claimPermissionResponse(handledRequestIds, 'request-1')).toBe(false)
-    expect(claimPermissionResponse(handledRequestIds, 'request-2')).toBe(true)
-    expect(claimPermissionResponse(handledRequestIds, 'request-1')).toBe(false)
-  })
-})
-
 describe('browser permission prompt', () => {
   const siteRequest = {
     requestId: 'site-request-1',

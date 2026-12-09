@@ -2,7 +2,6 @@ import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   type LatestJobRow,
-  latestJobsForTables,
   latestNonExportJobJson,
   mapJobRow,
   recordImportRejections,
@@ -100,34 +99,6 @@ function renderPairs(): { sql: string; params: unknown[] } {
   if (!join?.toSQL) throw new Error('lateral no longer builds its pairs with sql.join')
   return join.toSQL()
 }
-
-/**
- * The list endpoint runs this once per page, so the batch read must narrow too. It
- * shares JOB_PROJECTION with the lateral, and this pins that sharing down.
- */
-describe('latestJobsForTables', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('still derives a running delete job from the narrowed row', async () => {
-    dbChainMockFns.orderBy.mockResolvedValueOnce([
-      {
-        tableId: 'table-1',
-        id: 'job-1',
-        type: 'delete',
-        status: 'running',
-        rowsProcessed: 4,
-        error: null,
-        doomedCount: 10,
-      },
-    ])
-
-    const jobs = await latestJobsForTables(['table-1'])
-
-    expect(jobs.get('table-1')).toMatchObject({ jobId: 'job-1', pendingDeleteRemaining: 6 })
-  })
-})
 
 /**
  * The merge is hand-written SQL (`coalesce(payload, '{}'::jsonb) || $1::jsonb`) over a

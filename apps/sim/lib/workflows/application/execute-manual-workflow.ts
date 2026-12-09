@@ -1,12 +1,18 @@
 import { requirePrincipalSubjectUserId, type WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { mergeSubblockStateWithValues } from '@sim/workflow-persistence/subblocks'
+import { normalizeWorkflowBlockName } from '@sim/workflow-types/workflow'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   inlinesRunFiles,
   withholdUnadmittedInlineFiles,
 } from '@/lib/workflows/application/admit-run-files'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
+import { resolveBlockSelector } from '@/lib/workflows/application/block-selector'
 import { resolveActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
+import {
+  type DryRunRequest,
+  resolveRunOverrides,
+} from '@/lib/workflows/application/dry-run-overrides'
 import type { ExecuteWorkflowInput } from '@/lib/workflows/application/execute-workflow'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import {
@@ -23,7 +29,7 @@ import {
   validateTriggerInput,
 } from '@/lib/workflows/triggers/run-options'
 
-interface ManualExecutionInput extends Omit<ExecuteWorkflowInput, 'input' | 'mode'> {
+interface ManualExecutionInput extends Omit<ExecuteWorkflowInput, 'input' | 'mode'>, DryRunRequest {
   input?: unknown
   mode: 'sync' | 'stream' | 'sync-result-stream'
   stopAfterBlockId?: string
@@ -31,7 +37,8 @@ interface ManualExecutionInput extends Omit<ExecuteWorkflowInput, 'input' | 'mod
 
 export interface ExecuteManualWorkflowInput extends ManualExecutionInput {
   triggerBlockId?: string
-  useMockPayload: boolean
+  /** Run with the selected trigger's sample payload instead of `input`. */
+  sample: boolean
 }
 
 export interface ExecuteManualWorkflowFromBlockInput extends ManualExecutionInput {
@@ -77,26 +84,22 @@ function reachableFrom(state: ManualWorkflowState, entryBlockId: string): Set<st
 }
 
 /**
- * The engine stops only when it completes a node whose id equals the target, so
+ * The id of the block a run stops after ({@link resolveBlockSelector}). The engine stops only
+ * when it completes a node whose id equals the target, so
  * a target the run cannot reach would silently run everything after the entry:
  * an unknown or disabled block, a block upstream of the entry or only behind a
  * disabled one, or a block inside a loop or parallel (which would stop after its
  * first iteration or never). All are refused, matching the editor, which offers
  * "Run until block" only outside subflows.
  */
-function assertStopAfterBlock(
+function resolveStopAfterBlock(
   state: ManualWorkflowState,
-  blockId: string | undefined,
+  selector: string | undefined,
   entryBlockId: string
-): void {
-  if (blockId === undefined) return
-  const block = Object.hasOwn(state.blocks, blockId) ? state.blocks[blockId] : undefined
-  if (!block) {
-    throw new OrchestrationError(
-      'validation',
-      `run.stopAfterBlockId "${blockId}" is not a block in the current saved workflow.`
-    )
-  }
+): string | undefined {
+  if (selector === undefined) return undefined
+  const blockId = resolveBlockSelector(state.blocks, selector, 'run.stopAfterBlockId')
+  const block = state.blocks[blockId]
   if (block.enabled === false) {
     throw new OrchestrationError(
       'validation',
@@ -115,19 +118,52 @@ function assertStopAfterBlock(
       `run.stopAfterBlockId "${blockId}" is not reachable from entry block "${entryBlockId}"; stop after the entry block or one downstream of it.`
     )
   }
+  return blockId
 }
 
-function listTriggers(options: ReturnType<typeof resolveTriggerRunOptions>): string {
+type TriggerRunOptions = ReturnType<typeof resolveTriggerRunOptions>
+
+function listTriggers(options: TriggerRunOptions): string {
   return options.map((option) => `${option.triggerBlockId} (${option.blockName})`).join(', ')
 }
 
-function executionServiceInput(params: {
+/**
+ * The runnable trigger `selector` names: its block id, else its display name or reference key
+ * ("Nightly" and `nightly`), as a block selector names any block. One naming no runnable trigger,
+ * or several, is refused with the triggers to choose from.
+ */
+function selectTrigger(options: TriggerRunOptions, selector: string): TriggerRunOptions[number] {
+  const byId = options.find((option) => option.triggerBlockId === selector)
+  if (byId) return byId
+  const key = normalizeWorkflowBlockName(selector)
+  const named = options.filter((option) => normalizeWorkflowBlockName(option.blockName) === key)
+  if (named.length === 1) return named[0]
+  throw new OrchestrationError(
+    'validation',
+    named.length > 1
+      ? `run.entry.blockId "${selector}" names ${named.length} runnable triggers: ${listTriggers(named)}. Pass one of their ids.`
+      : `run.entry.blockId "${selector}" is not a runnable trigger in the saved workflow. Valid triggers: ${listTriggers(options)}.`
+  )
+}
+
+async function executionServiceInput(params: {
   principal: WorkflowExecutionPrincipal
   context: Awaited<ReturnType<typeof resolveActiveWorkflowApplicationContext>>
   input: ManualExecutionInput
   draftState: NormalizedWorkflowData
+  /** The resolved id of the block to stop after, never the caller's raw selector. */
+  stopAfterBlockId: string | undefined
 }) {
   return {
+    ...(await resolveRunOverrides({
+      principal: params.principal,
+      workspaceId: params.context.workspaceId,
+      workflow: params.context.workflow,
+      blocks: params.draftState.blocks,
+      mode: params.input.mode,
+      detachable: params.input.detachable,
+      request: params.input,
+    })),
     workflowId: params.context.workflowId,
     principal: params.principal,
     userId: requirePrincipalSubjectUserId(params.principal),
@@ -143,7 +179,7 @@ function executionServiceInput(params: {
     ),
     base64MaxBytes: params.input.base64MaxBytes,
     selectedOutputs: params.input.selectedOutputs,
-    stopAfterBlockId: params.input.stopAfterBlockId,
+    stopAfterBlockId: params.stopAfterBlockId,
     rateLimitCounter: 'sync' as const,
     requestedTimeoutSeconds: params.input.requestedTimeoutSeconds,
     abortSignal: params.input.abortSignal,
@@ -152,7 +188,6 @@ function executionServiceInput(params: {
     requestHeaders: params.input.requestHeaders,
     includeThinking: params.input.includeThinking,
     includeToolCalls: params.input.includeToolCalls,
-    triggerType: 'manual' as const,
     useDraftState: true,
     draftState: params.draftState,
   }
@@ -162,11 +197,8 @@ export const executeManualWorkflowOperation = defineAuthorizedWorkflowUseCase({
   operation: workflowOperations.executeManual,
   resolveContext: resolveContext<ExecuteManualWorkflowInput>,
   async execute({ principal, context, input }): Promise<ExecuteWorkflowServiceResult> {
-    if (input.useMockPayload && input.input !== undefined) {
-      throw new OrchestrationError(
-        'validation',
-        'input and run.entry.useMockPayload cannot be combined'
-      )
+    if (input.sample && input.input !== undefined) {
+      throw new OrchestrationError('validation', 'input and run.entry.sample cannot be combined')
     }
     const state = await loadManualState(context.workflowId)
     const options = resolveTriggerRunOptions(mergeSubblockStateWithValues(state.blocks))
@@ -179,23 +211,20 @@ export const executeManualWorkflowOperation = defineAuthorizedWorkflowUseCase({
 
     let selected = options[0]
     if (input.triggerBlockId) {
-      const explicit = options.find((option) => option.triggerBlockId === input.triggerBlockId)
-      if (!explicit) {
-        throw new OrchestrationError(
-          'validation',
-          `run.entry.blockId "${input.triggerBlockId}" is not a runnable trigger in the saved workflow. Valid triggers: ${listTriggers(options)}.`
-        )
-      }
-      selected = explicit
+      selected = selectTrigger(options, input.triggerBlockId)
     } else if (options.length > 1) {
       throw new OrchestrationError(
         'validation',
-        `This workflow has multiple runnable triggers. Pass run.entry.blockId to choose one: ${listTriggers(options)}.`
+        `This workflow has multiple runnable triggers. Choose one with run.entry.blockId, by its id or name: ${listTriggers(options)}.`
       )
     }
 
-    assertStopAfterBlock(state, input.stopAfterBlockId, selected.triggerBlockId)
-    const executionInput = input.useMockPayload ? selected.mockPayload : input.input
+    const stopAfterBlockId = resolveStopAfterBlock(
+      state,
+      input.stopAfterBlockId,
+      selected.triggerBlockId
+    )
+    const executionInput = input.sample ? selected.mockPayload : input.input
     const validation = validateTriggerInput(selected, executionInput)
     if (!validation.ok) {
       if (!validation.error) throw new Error('Trigger input validation failed without an error')
@@ -203,7 +232,13 @@ export const executeManualWorkflowOperation = defineAuthorizedWorkflowUseCase({
     }
 
     const result = await executeWorkflowService({
-      ...executionServiceInput({ principal, context, input, draftState: state }),
+      ...(await executionServiceInput({
+        principal,
+        context,
+        input,
+        draftState: state,
+        stopAfterBlockId,
+      })),
       input: executionInput,
       triggerBlockId: selected.triggerBlockId,
     })
@@ -216,15 +251,14 @@ export const executeManualWorkflowFromBlockOperation = defineAuthorizedWorkflowU
   resolveContext: resolveContext<ExecuteManualWorkflowFromBlockInput>,
   async execute({ principal, context, input }): Promise<ExecuteWorkflowServiceResult> {
     const state = await loadManualState(context.workflowId)
-    if (!Object.hasOwn(state.blocks, input.blockId)) {
-      throw new OrchestrationError(
-        'validation',
-        `run.entry.blockId "${input.blockId}" is not a block in the current saved workflow.`
-      )
-    }
-    assertStopAfterBlock(state, input.stopAfterBlockId, input.blockId)
+    const blockId = resolveBlockSelector(state.blocks, input.blockId, 'run.entry.blockId')
+    const stopAfterBlockId = resolveStopAfterBlock(state, input.stopAfterBlockId, blockId)
 
-    const sourceSnapshot = await getExecutionStateForWorkflow(input.sourceRunId, context.workflowId)
+    const sourceSnapshot = await getExecutionStateForWorkflow(
+      input.sourceRunId,
+      context.workflowId,
+      { allowTestRun: input.dry === true }
+    )
     if (!sourceSnapshot) {
       throw new OrchestrationError(
         'not_found',
@@ -233,10 +267,16 @@ export const executeManualWorkflowFromBlockOperation = defineAuthorizedWorkflowU
     }
 
     const result = await executeWorkflowService({
-      ...executionServiceInput({ principal, context, input, draftState: state }),
+      ...(await executionServiceInput({
+        principal,
+        context,
+        input,
+        draftState: state,
+        stopAfterBlockId,
+      })),
       input: input.input,
       runFromBlock: {
-        startBlockId: input.blockId,
+        startBlockId: blockId,
         sourceSnapshot,
         sourceExecutionId: input.sourceRunId,
       },

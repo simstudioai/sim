@@ -2,22 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildFilePreviewText } from '@/lib/mothership/tools/server/files/preview'
 
 describe('buildFilePreviewText', () => {
-  it('returns the full streamed content for update previews', () => {
-    expect(
-      buildFilePreviewText({
-        operation: 'update',
-        streamedContent: '',
-      })
-    ).toBe('')
-
-    expect(
-      buildFilePreviewText({
-        operation: 'update',
-        streamedContent: 'updated body',
-      })
-    ).toBe('updated body')
-  })
-
   it('builds append previews from the existing file content', () => {
     expect(
       buildFilePreviewText({

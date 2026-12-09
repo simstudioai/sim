@@ -3,6 +3,7 @@ import type {
   MicrosoftAdDeleteUserResponse,
 } from '@/tools/microsoft_ad/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const deleteUserTool: ToolConfig<
   MicrosoftAdDeleteUserParams,
@@ -13,6 +14,7 @@ export const deleteUserTool: ToolConfig<
   description:
     'Delete a user from Azure AD (Microsoft Entra ID). The user is moved to a temporary container and can be restored within 30 days.',
   version: '1.0.0',
+  effect: 'write',
   errorExtractor: 'nested-error-object',
   oauth: {
     required: true,
@@ -36,7 +38,7 @@ export const deleteUserTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}`
+      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
     },
     method: 'DELETE',
     headers: (params) => ({

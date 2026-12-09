@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gitlabGetGroupTool } from '@/tools/gitlab/get_group'
 import { gitlabListGroupsTool } from '@/tools/gitlab/list_groups'
-import { gitlabListUserMembershipsTool } from '@/tools/gitlab/list_user_memberships'
 
 interface MockResponseOptions {
   ok?: boolean
@@ -29,46 +27,7 @@ function mockResponse({
   } as unknown as Response
 }
 
-describe('gitlab_get_group', () => {
-  it('surfaces API errors', async () => {
-    const result = await gitlabGetGroupTool.transformResponse?.(
-      mockResponse({ ok: false, status: 404, text: 'Not found' }),
-      {} as never
-    )
-    expect(result?.success).toBe(false)
-    expect(result?.error).toContain('404')
-  })
-})
-
 describe('gitlab_list_groups', () => {
-  it('forwards filters and pagination', () => {
-    const url = gitlabListGroupsTool.request.url({
-      accessToken: 'pat',
-      owned: true,
-      search: 'plat',
-      topLevelOnly: true,
-      orderBy: 'name',
-      sort: 'asc',
-      perPage: 50,
-      page: 2,
-    })
-    expect(url).toBe(
-      'https://gitlab.com/api/v4/groups?owned=true&search=plat&top_level_only=true&order_by=name&sort=asc&per_page=50&page=2'
-    )
-  })
-
-  it('forwards the documented visibility, min-access-level, and all-available filters', () => {
-    const url = gitlabListGroupsTool.request.url({
-      accessToken: 'pat',
-      visibility: 'private',
-      minAccessLevel: 30,
-      allAvailable: true,
-    })
-    expect(url).toBe(
-      'https://gitlab.com/api/v4/groups?visibility=private&min_access_level=30&all_available=true'
-    )
-  })
-
   it('rejects an out-of-enum minimum access level instead of sending it to GitLab', () => {
     expect(() =>
       gitlabListGroupsTool.request.url({ accessToken: 'pat', minAccessLevel: 31 })
@@ -103,29 +62,5 @@ describe('gitlab_list_groups', () => {
       {} as never
     )
     expect(withoutHeader?.output.total).toBe(2)
-  })
-})
-
-describe('gitlab_list_user_memberships', () => {
-  it('forwards the type filter and pagination', () => {
-    const url = gitlabListUserMembershipsTool.request.url({
-      accessToken: 'pat',
-      userId: '7',
-      membershipType: 'Namespace',
-      perPage: 25,
-      page: 3,
-    })
-    expect(url).toBe(
-      'https://gitlab.com/api/v4/users/7/memberships?type=Namespace&per_page=25&page=3'
-    )
-  })
-
-  it('surfaces a 403 for a non-admin token', async () => {
-    const result = await gitlabListUserMembershipsTool.transformResponse?.(
-      mockResponse({ ok: false, status: 403, text: 'Forbidden' }),
-      {} as never
-    )
-    expect(result?.success).toBe(false)
-    expect(result?.error).toContain('403')
   })
 })

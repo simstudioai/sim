@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { generateRandomString } from '@sim/utils/random'
+import { batchUpdateUrl } from '@/tools/google_slides/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('GoogleSlidesAddSlideTool')
@@ -45,6 +46,7 @@ export const addSlideTool: ToolConfig<AddSlideParams, AddSlideResponse> = {
   name: 'Add Slide to Google Slides',
   description: 'Add a new slide to a Google Slides presentation with a specified layout',
   version: '1.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -93,7 +95,7 @@ export const addSlideTool: ToolConfig<AddSlideParams, AddSlideResponse> = {
       if (!presentationId) {
         throw new Error('Presentation ID is required')
       }
-      return `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`
+      return batchUpdateUrl(presentationId)
     },
     method: 'POST',
     headers: (params) => {

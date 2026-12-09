@@ -30,6 +30,15 @@ describe('sim cli search', () => {
     ['switch workspace', 'sim configure'],
     ['edit workflow blocks', 'sim workflows operations apply'],
     ['how much have i spent', 'sim billing status'],
+    ['build a workflow', 'sim workflows source create'],
+    ['create a new workflow', 'sim workflows source create'],
+    [
+      'build a workflow that answers questions from a knowledge base',
+      'sim workflows source create',
+    ],
+    ['change the model in every agent block', 'sim workspaces source get'],
+    ['promote dev to prod', 'sim workspaces source apply'],
+    ['promote a dev workspace to a prod workspace', 'sim workspaces source apply'],
   ])('ranks the intended command first for "%s"', (query, expected) => {
     expect(searchReal(query)[0]?.command).toBe(expected)
   })
@@ -112,15 +121,20 @@ describe('the agent discovery note', () => {
     return out
   }
 
-  it('leads root and group help when an agent runs the CLI', () => {
+  it('leads the root help when an agent runs the CLI', () => {
     expect(helpOf(['--help'], { CLAUDECODE: '1' })).toMatch(/^=== AGENT COMMAND DISCOVERY ===/)
-    expect(helpOf(['workflows', '--help'], { CLAUDECODE: '1' })).toContain('sim cli search')
   })
 
-  it('stays off leaf help, where the command is already found', () => {
-    expect(helpOf(['workflows', 'runs', 'get', '--help'], { CLAUDECODE: '1' })).not.toContain(
-      'AGENT COMMAND DISCOVERY'
-    )
+  it('stays off group and leaf help, where the agent has already found its area', () => {
+    for (const argv of [
+      ['workflows', '--help'],
+      ['workflows', 'source', '--help'],
+      ['workflows', 'runs', 'get', '--help'],
+    ]) {
+      expect(helpOf(argv, { CLAUDECODE: '1' }), argv.join(' ')).not.toContain(
+        'AGENT COMMAND DISCOVERY'
+      )
+    }
   })
 
   it('is never shown to a person', () => {

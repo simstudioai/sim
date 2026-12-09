@@ -24,6 +24,7 @@ export const newRelicNrqlQueryTool: ToolConfig<NewRelicNrqlQueryParams, NewRelic
     name: 'New Relic NRQL Query',
     description: 'Run a NRQL query against a New Relic account using NerdGraph.',
     version: '1.0.0',
+    effect: 'read',
     oauth: NEW_RELIC_CREDENTIAL_OAUTH,
 
     params: {
@@ -37,7 +38,7 @@ export const newRelicNrqlQueryTool: ToolConfig<NewRelicNrqlQueryParams, NewRelic
         type: 'string',
         required: false,
         visibility: 'user-only',
-        description: 'New Relic data center region: us or eu',
+        description: 'New Relic data center region: us, eu, or jp',
       },
       accountId: {
         type: 'number',

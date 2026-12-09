@@ -56,26 +56,26 @@ Promote a previous version to restore its deployed definition. Promotion reuses 
 
 ## Manage deployment through the API
 
-The legacy v1 API supports deploying the current draft, undeploying, and rolling back. It requires an API-key caller with Admin access to the workflow's workspace and the deployment capability; a workspace API key cannot satisfy the Admin requirement.
+The v2 API deploys the current draft, undeploys, and rolls back. Each call needs Admin access to the workflow's workspace, through a personal API key or an OAuth token with the `api:write` scope; a workspace API key returns `403`. A [permission group](/platform/enterprise/access-control) that restricts API Deployment also blocks these calls.
 
 ```bash
-curl -X POST 'https://www.sim.ai/api/v1/workflows/{workflow-id}/deploy' \
+curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/deploy' \
   -H "X-API-Key: $SIM_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Release 4","description":"Fixes the agent prompt"}'
 ```
 
-The deploy body is optional. To undeploy:
+The deploy body is optional. Activation finishes in the background, so poll `GET /api/v2/workflows/{workflow-id}/deployment` until `latestDeploymentAttempt.status` is `active`, and stop if it is `failed` or `superseded`. To undeploy:
 
 ```bash
-curl -X DELETE 'https://www.sim.ai/api/v1/workflows/{workflow-id}/deploy' \
+curl -X DELETE 'https://www.sim.ai/api/v2/workflows/{workflow-id}/deploy' \
   -H "X-API-Key: $SIM_API_KEY"
 ```
 
 To activate the previous version, or pass `{"version": N}` for a specific version:
 
 ```bash
-curl -X POST 'https://www.sim.ai/api/v1/workflows/{workflow-id}/rollback' \
+curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/rollback' \
   -H "X-API-Key: $SIM_API_KEY"
 ```
 

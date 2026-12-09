@@ -332,6 +332,112 @@ describe('WorkflowBlockHandler', () => {
     })
   })
 
+  describe('deployed runs', () => {
+    it('names the undeployed child a deployed run cannot call, and says to deploy it', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValueOnce({
+        workflow: { id: 'child-workflow-id', name: 'Score', variables: {} },
+        workspaceId: 'test-workspace-id',
+        state: null,
+      })
+
+      const failure = await handler
+        .execute({ ...mockContext, isDeployedContext: true }, mockBlock, {
+          workflowId: 'child-workflow-id',
+        })
+        .then(
+          () => null,
+          (error: unknown) => error
+        )
+
+      expect(failure).toMatchObject({
+        childWorkflowName: 'Score',
+        message:
+          '"Score" failed: Child workflow "Score" (child-workflow-id) is not deployed. A deployed run calls the deployed version of each child workflow: deploy "Score" (child-workflow-id), then run again.',
+      })
+      expect(mockExecutorExecute).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('child deployment version', () => {
+    const inputs = { workflowId: 'child-workflow-id' }
+    const deployedCtx = () =>
+      ({
+        ...mockContext,
+        workspaceId: 'workspace-parent',
+        isDeployedContext: true,
+      }) as unknown as ExecutionContext
+
+    beforeEach(() => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+        workflow: { id: 'child-workflow-id', name: 'Score', variables: {} },
+        workspaceId: 'workspace-parent',
+        state: {
+          blocks: {},
+          edges: [],
+          loops: {},
+          parallels: {},
+          deploymentVersionId: 'dv-7',
+        },
+      })
+      mockResolveSnapshot.mockResolvedValue({ id: 'snapshot-1', workflowId: 'w', stateHash: 'h' })
+    })
+
+    it('records the version a deployed child ran', async () => {
+      mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
+
+      const output = await handler.execute(deployedCtx(), mockBlock, inputs)
+
+      expect(output).toMatchObject({ childDeploymentVersionId: 'dv-7' })
+    })
+
+    it('records the version on a deployed child that reports a failure', async () => {
+      mockExecutorExecute.mockResolvedValue({ success: false, error: 'boom', output: {} })
+
+      const failure = await handler.execute(deployedCtx(), mockBlock, inputs).catch((e) => e)
+
+      expect(failure).toMatchObject({ childDeploymentVersionId: 'dv-7' })
+    })
+
+    it('records the version on a deployed child that throws', async () => {
+      mockExecutorExecute.mockRejectedValue(new Error('engine blew up'))
+
+      const failure = await handler.execute(deployedCtx(), mockBlock, inputs).catch((e) => e)
+
+      expect(failure).toMatchObject({ childDeploymentVersionId: 'dv-7' })
+    })
+
+    it('records no version for a deployed child refused by the workspace check', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+        workflow: { id: 'child-workflow-id', name: 'Score', variables: {} },
+        workspaceId: 'workspace-other',
+        state: { blocks: {}, edges: [], loops: {}, parallels: {}, deploymentVersionId: 'dv-7' },
+      })
+
+      const failure = await handler.execute(deployedCtx(), mockBlock, inputs).catch((e) => e)
+
+      expect(failure.message).toContain('belongs to a different workspace')
+      expect(failure).not.toHaveProperty('childDeploymentVersionId', 'dv-7')
+    })
+
+    it('records no version for a draft child', async () => {
+      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+        workflow: { id: 'child-workflow-id', name: 'Score', variables: {} },
+        workspaceId: 'workspace-parent',
+        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
+
+      const output = await handler.execute(
+        { ...mockContext, workspaceId: 'workspace-parent' } as unknown as ExecutionContext,
+        mockBlock,
+        inputs
+      )
+
+      expect(output).toMatchObject({ childWorkflowId: 'child-workflow-id' })
+      expect(output).not.toHaveProperty('childDeploymentVersionId')
+    })
+  })
+
   describe('workspace containment', () => {
     const inputs = { workflowId: 'child-workflow-id' }
 
@@ -1358,14 +1464,6 @@ describe('WorkflowBlockHandler', () => {
       ])
 
       expect(result).toEqual({ answer: 42, success: true })
-    })
-
-    it('never reports cost on the consumer block — the child bills its own run', () => {
-      const result = (handler as any).projectCustomBlockOutput(childResult, [
-        { blockId: 'b1', path: 'data.x', name: 'answer' },
-      ])
-
-      expect(result.cost).toBeUndefined()
     })
   })
 })

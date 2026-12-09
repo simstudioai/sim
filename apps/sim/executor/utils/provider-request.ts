@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 import type { ExecutionContext } from '@/executor/types'
+import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeProviderRequest } from '@/providers'
 import type { ProviderRequest, ProviderResponse } from '@/providers/types'
@@ -39,6 +40,8 @@ export async function executeBlockProviderRequest({
       throw new Error('Forbidden')
     }
   }
+
+  noticeDeprecatedModel(ctx, request.model)
 
   /**
    * No `executionContext`: it is only inherited by model-emitted tool calls, and the route

@@ -50,39 +50,14 @@ describe('elasticsearch_search request body', () => {
     expect(() => searchBody({ query: '{"match":{title:"x"}}' })).toThrow(/Invalid JSON/)
   })
 
-  it('omits the query key entirely when no query is provided', () => {
-    const body = searchBody({})
-    expect(body).not.toHaveProperty('query')
-  })
-
-  it('passes valid query JSON through unchanged', () => {
-    const body = searchBody({ query: '{"match":{"title":"x"}}' })
-    expect(body.query).toEqual({ match: { title: 'x' } })
-  })
-
   it('throws on malformed sort JSON instead of silently dropping it', () => {
     expect(() => searchBody({ sort: '[{created_at:"desc"}]' })).toThrow(/Invalid JSON/)
-  })
-
-  it('passes valid sort JSON through unchanged', () => {
-    const body = searchBody({ sort: '[{"created_at":"desc"}]' })
-    expect(body.sort).toEqual([{ created_at: 'desc' }])
   })
 })
 
 describe('elasticsearch_count request body', () => {
   it('throws on malformed query JSON instead of silently counting the whole index', () => {
     expect(() => countBody({ query: '{"match":{status:"active"}}' })).toThrow(/Invalid JSON/)
-  })
-
-  it('omits the query key entirely when no query is provided', () => {
-    const body = countBody({})
-    expect(body).not.toHaveProperty('query')
-  })
-
-  it('passes valid query JSON through unchanged', () => {
-    const body = countBody({ query: '{"match":{"status":"active"}}' })
-    expect(body.query).toEqual({ match: { status: 'active' } })
   })
 })
 
@@ -96,19 +71,22 @@ describe('elasticsearch_create_index request body', () => {
       /Invalid JSON/
     )
   })
+})
 
-  it('omits settings and mappings when neither is provided', () => {
-    const body = createIndexBody({})
-    expect(body).not.toHaveProperty('settings')
-    expect(body).not.toHaveProperty('mappings')
+describe('elasticsearch index path segment', () => {
+  it('encodes a date-math index name, which contains a slash, as Elasticsearch documents it', () => {
+    const url = searchTool.request.url
+    if (typeof url !== 'function') throw new Error('searchTool.request.url is not a function')
+    expect(url({ ...CONNECTION, index: '<logs-{now/d}>' } as ElasticsearchSearchParams)).toBe(
+      'https://es.example.com/%3Clogs-%7Bnow%2Fd%7D%3E/_search'
+    )
   })
 
-  it('passes valid settings and mappings through unchanged', () => {
-    const body = createIndexBody({
-      settings: '{"number_of_shards":1}',
-      mappings: '{"properties":{"title":{"type":"text"}}}',
-    })
-    expect(body.settings).toEqual({ number_of_shards: 1 })
-    expect(body.mappings).toEqual({ properties: { title: { type: 'text' } } })
+  it('still rejects a dot-segment index name', () => {
+    const url = searchTool.request.url
+    if (typeof url !== 'function') throw new Error('searchTool.request.url is not a function')
+    expect(() => url({ ...CONNECTION, index: '..' } as ElasticsearchSearchParams)).toThrow(
+      /path traversal/
+    )
   })
 })

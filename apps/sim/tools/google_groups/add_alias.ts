@@ -3,12 +3,14 @@ import type {
   GoogleGroupsAddAliasResponse,
 } from '@/tools/google_groups/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const addAliasTool: ToolConfig<GoogleGroupsAddAliasParams, GoogleGroupsAddAliasResponse> = {
   id: 'google_groups_add_alias',
   name: 'Google Groups Add Alias',
   description: 'Add an email alias to a Google Group',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -39,7 +41,9 @@ export const addAliasTool: ToolConfig<GoogleGroupsAddAliasParams, GoogleGroupsAd
 
   request: {
     url: (params) => {
-      const encodedGroupKey = encodeURIComponent(params.groupKey.trim())
+      const encodedGroupKey = safeUrlPathSegment(params.groupKey, 'groupKey', {
+        allowSeparators: true,
+      })
       return `https://admin.googleapis.com/admin/directory/v1/groups/${encodedGroupKey}/aliases`
     },
     method: 'POST',

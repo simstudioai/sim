@@ -1,4 +1,5 @@
-import type { IssueResponse, UpdateIssueParams } from '@/tools/github/types'
+import { githubPathSegment, githubRepoPath } from '@/tools/github/request-path'
+import type { IssueResponse, UpdateIssueParams, UpdateIssueV2Params } from '@/tools/github/types'
 import {
   ISSUE_OUTPUT_PROPERTIES,
   LABEL_OUTPUT,
@@ -8,11 +9,22 @@ import {
 import { GITHUB_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
+function updateIssueBody(params: UpdateIssueParams): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  if (params.title !== undefined) body.title = params.title
+  if (params.body !== undefined) body.body = params.body
+  if (params.state) body.state = params.state
+  if (params.labels !== undefined) body.labels = params.labels
+  if (params.assignees !== undefined) body.assignees = params.assignees
+  return body
+}
+
 export const updateIssueTool: ToolConfig<UpdateIssueParams, IssueResponse> = {
   id: 'github_update_issue',
   name: 'GitHub Update Issue',
   description: 'Update an existing issue in a GitHub repository',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -74,22 +86,14 @@ export const updateIssueTool: ToolConfig<UpdateIssueParams, IssueResponse> = {
 
   request: {
     url: (params) =>
-      `https://api.github.com/repos/${params.owner}/${params.repo}/issues/${params.issue_number}`,
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/issues/${githubPathSegment(params.issue_number, 'issue_number')}`,
     method: 'PATCH',
     headers: (params) => ({
       Accept: 'application/vnd.github.v3+json',
       Authorization: `Bearer ${params.apiKey}`,
       'X-GitHub-Api-Version': '2022-11-28',
     }),
-    body: (params) => {
-      const body: any = {}
-      if (params.title !== undefined) body.title = params.title
-      if (params.body !== undefined) body.body = params.body
-      if (params.state !== undefined) body.state = params.state
-      if (params.labels !== undefined) body.labels = params.labels
-      if (params.assignees !== undefined) body.assignees = params.assignees
-      return body
-    },
+    body: updateIssueBody,
   },
 
   transformResponse: async (response) => {
@@ -146,13 +150,36 @@ ${assignees.length > 0 ? `Assignees: ${assignees.join(', ')}` : ''}`
   },
 }
 
-export const updateIssueV2Tool: ToolConfig = {
+export const updateIssueV2Tool: ToolConfig<UpdateIssueV2Params> = {
   id: 'github_update_issue_v2',
   name: updateIssueTool.name,
   description: updateIssueTool.description,
   version: '2.0.0',
-  params: updateIssueTool.params,
-  request: updateIssueTool.request,
+  effect: 'write',
+  params: {
+    ...updateIssueTool.params,
+    state_reason: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Reason for the state change: completed, not_planned, duplicate, or reopened. Ignored unless state changes.',
+    },
+    milestone: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Milestone number to set on the issue',
+    },
+  },
+  request: {
+    ...updateIssueTool.request,
+    body: (params) => ({
+      ...updateIssueBody(params),
+      ...(params.state_reason ? { state_reason: params.state_reason } : {}),
+      ...(params.milestone ? { milestone: params.milestone } : {}),
+    }),
+  },
   oauth: updateIssueTool.oauth,
   transformResponse: async (response: Response) => {
     const issue = await response.json()

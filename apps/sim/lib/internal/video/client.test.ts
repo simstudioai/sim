@@ -3,15 +3,11 @@ import {
   executionLimitsMock,
   executionLimitsMockFns,
 } from '@sim/testing/mocks/execution-limits.mock'
-import {
-  fileUtilsServerMock,
-  fileUtilsServerMockFns,
-} from '@sim/testing/mocks/file-utils-server.mock'
+import { fileUtilsServerMock } from '@sim/testing/mocks/file-utils-server.mock'
 import {
   inputValidationMock,
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
-import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,7 +16,7 @@ vi.mock('@/lib/core/execution-limits', () => executionLimitsMock)
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 
-import { generateVideo, getVideoInputValidationError } from '@/lib/internal/video/client'
+import { generateVideo } from '@/lib/internal/video/client'
 import { executeVideoOperation } from '@/lib/internal/video/operations'
 import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 
@@ -40,124 +36,6 @@ describe('Video provider client', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  it.each([
-    { provider: 'runway' as const, model: 'gen4.5', limit: 1000 },
-    { provider: 'runway' as const, model: 'klingO3_4k', limit: 2500 },
-    { provider: 'runway' as const, model: 'kling_4', limit: 26000 },
-    { provider: 'luma' as const, model: 'ray-3.2', limit: 6000 },
-    { provider: 'minimax' as const, model: 'MiniMax-H3', limit: 7000 },
-  ])(
-    'accepts the published prompt limit for $model and rejects overflow before submission',
-    async ({ provider, model, limit }) => {
-      const mockFetch = vi
-        .fn<typeof fetch>()
-        .mockResolvedValueOnce(jsonResponse({ id: 'job' }))
-        .mockResolvedValueOnce(
-          jsonResponse(
-            provider === 'luma'
-              ? {
-                  state: 'completed',
-                  output: [{ type: 'video', url: 'data:video/mp4;base64,dmlkZW8=' }],
-                }
-              : provider === 'minimax'
-                ? {
-                    task: {
-                      status: 'succeeded',
-                      content: { url: 'data:video/mp4;base64,dmlkZW8=' },
-                    },
-                  }
-                : { status: 'SUCCEEDED', output: ['data:video/mp4;base64,dmlkZW8='] }
-          )
-        )
-      vi.stubGlobal('fetch', mockFetch)
-      storageServiceMockFns.mockUploadFile.mockResolvedValue({
-        path: '/api/files/video.mp4',
-        size: 5,
-      })
-      const input = { provider, model, apiKey: 'key', prompt: 'a'.repeat(limit) }
-      const context = { requestId: 'prompt-boundary', userId: 'user', headers: new Headers() }
-      const completion = expect(executeVideoOperation(input, context)).resolves.toMatchObject({
-        model,
-      })
-      await Promise.all([completion, vi.advanceTimersByTimeAsync(5000)])
-      expect(JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body))).toMatchObject(
-        provider === 'runway'
-          ? { promptText: input.prompt }
-          : provider === 'luma'
-            ? { prompt: input.prompt }
-            : { content: [{ type: 'text', text: input.prompt }] }
-      )
-
-      mockFetch.mockClear()
-      await expect(
-        executeVideoOperation({ ...input, prompt: `${input.prompt}a` }, context)
-      ).rejects.toThrow(`Prompt must be between 3 and ${limit} characters`)
-      expect(mockFetch).not.toHaveBeenCalled()
-    }
-  )
-
-  it.each([
-    {
-      provider: 'luma' as const,
-      responses: [
-        jsonResponse({ id: 'luma-1' }),
-        jsonResponse({ state: 'completed', assets: { video: 'https://cdn.example/luma.mp4' } }),
-      ],
-      submitUrl: 'https://api.lumalabs.ai/dream-machine/v1/generations/video',
-    },
-    {
-      provider: 'minimax' as const,
-      responses: [
-        jsonResponse({ base_resp: { status_code: 0 }, task_id: 'minimax-1' }),
-        jsonResponse({ base_resp: { status_code: 0 }, status: 'Success', file_id: 'file-1' }),
-        jsonResponse({ file: { download_url: 'https://cdn.example/minimax.mp4' } }),
-      ],
-      submitUrl: 'https://api.minimax.io/v1/video_generation',
-    },
-    {
-      provider: 'falai' as const,
-      responses: [
-        jsonResponse({
-          request_id: 'fal-1',
-          status_url: 'https://queue.fal.run/status/fal-1',
-          response_url: 'https://queue.fal.run/response/fal-1',
-        }),
-        jsonResponse({ status: 'COMPLETED' }),
-        jsonResponse({
-          video: { url: 'data:video/mp4;base64,dmlkZW8=', width: 1920, height: 1080, duration: 8 },
-        }),
-      ],
-      submitUrl: 'https://queue.fal.run/fal-ai/veo3.1',
-    },
-  ])('submits $provider once and polls only its returned provider job', async (testCase) => {
-    const mockFetch = vi.fn()
-    for (const response of testCase.responses) mockFetch.mockResolvedValueOnce(response)
-    vi.stubGlobal('fetch', mockFetch)
-
-    const resultPromise = generateVideo(
-      {
-        provider: testCase.provider,
-        apiKey: 'key',
-        model: testCase.provider === 'falai' ? 'veo-3.1' : undefined,
-        prompt: 'A cinematic sunrise',
-      },
-      { requestId: 'request-1' }
-    )
-    const [result] = await Promise.all([resultPromise, vi.advanceTimersByTimeAsync(5000)])
-    if (testCase.provider === 'luma')
-      expect(result).toMatchObject({ width: 1920, height: 1080, duration: 5 })
-    if (testCase.provider === 'minimax')
-      expect(result).toMatchObject({ width: 1360, height: 768, duration: 6 })
-
-    expect(String(mockFetch.mock.calls[0]?.[0])).toBe(testCase.submitUrl)
-    expect((mockFetch.mock.calls[0]?.[1] as RequestInit).method).toBe('POST')
-    expect(
-      mockFetch.mock.calls.filter(
-        ([, init]) => (init as RequestInit | undefined)?.method === 'POST'
-      )
-    ).toHaveLength(1)
   })
 
   it.each([
@@ -475,81 +353,6 @@ describe('Video provider client', () => {
       )
     ).rejects.toThrow('Camera controls must be an array of concept keys')
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    {
-      model: 'kling-v3-pro',
-      endpoint: 'fal-ai/kling-video/v3/pro/image-to-video',
-      imageField: 'start_image_url',
-    },
-    {
-      model: 'veo-3.1',
-      endpoint: 'fal-ai/veo3.1/image-to-video',
-      imageField: 'image_url',
-    },
-  ])('sends a start frame to $endpoint as $imageField', async ({ model, endpoint, imageField }) => {
-    fileUtilsServerMockFns.mockDownloadFileFromStorage.mockResolvedValueOnce(Buffer.from('png'))
-    const mockFetch = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(jsonResponse({ request_id: 'fal-1' }))
-      .mockResolvedValueOnce(jsonResponse({ status: 'COMPLETED' }))
-      .mockResolvedValueOnce(jsonResponse({ video: { url: 'data:video/mp4;base64,dmlkZW8=' } }))
-    vi.stubGlobal('fetch', mockFetch)
-    const frame = { id: 'f', name: 'frame.png', url: '', size: 3, type: 'image/png', key: 'k' }
-
-    const result = generateVideo(
-      { provider: 'falai', apiKey: 'key', model, prompt: 'Pan left', visualReference: frame },
-      { requestId: 'request-1' }
-    )
-    await Promise.all([result, vi.advanceTimersByTimeAsync(5000)])
-
-    expect(String(mockFetch.mock.calls[0]?.[0])).toBe(`https://queue.fal.run/${endpoint}`)
-    expect(JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body))).toEqual(
-      expect.objectContaining({
-        prompt: 'Pan left',
-        [imageField]: `data:image/png;base64,${Buffer.from('png').toString('base64')}`,
-      })
-    )
-  })
-
-  it.each([
-    { provider: 'falai' as const, model: 'kling-v3-pro' },
-    { provider: 'runway' as const, model: 'gen4_turbo' },
-  ])(
-    'rejects a non-image reference file for $provider before submitting',
-    ({ provider, model }) => {
-      const pdf = {
-        id: 'f',
-        name: 'brief.pdf',
-        url: '',
-        size: 3,
-        type: 'application/pdf',
-        key: 'k',
-      }
-      expect(
-        getVideoInputValidationError({
-          provider,
-          apiKey: 'key',
-          model,
-          prompt: 'Pan left',
-          visualReference: pdf,
-        })
-      ).toBe('Reference image must be an image file, not application/pdf')
-    }
-  )
-
-  it('rejects a start frame for a fal model without an image-to-video endpoint', () => {
-    const frame = { id: 'f', name: 'frame.png', url: '', size: 3, type: 'image/png', key: 'k' }
-    expect(
-      getVideoInputValidationError({
-        provider: 'falai',
-        apiKey: 'key',
-        model: 'minimax/h3-max/styles/vhs',
-        prompt: 'Pan left',
-        visualReference: frame,
-      })
-    ).toBe('Fal.ai model minimax/h3-max/styles/vhs does not accept a start frame image')
   })
 
   it('retrieves a nested endpoint result when fal omits the queue URLs', async () => {

@@ -1,6 +1,7 @@
 import type { PolymarketMarket } from '@/tools/polymarket/types'
 import { buildGammaUrl, handlePolymarketError } from '@/tools/polymarket/types'
 import type { ToolConfig } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 export interface PolymarketGetMarketParams {
   marketId?: string // Market ID
@@ -22,6 +23,7 @@ export const polymarketGetMarketTool: ToolConfig<
   name: 'Get Market from Polymarket',
   description: 'Retrieve details of a specific prediction market by ID or slug',
   version: '1.0.0',
+  effect: 'read',
 
   params: {
     marketId: {
@@ -43,9 +45,9 @@ export const polymarketGetMarketTool: ToolConfig<
   request: {
     url: (params) => {
       if (params.slug) {
-        return buildGammaUrl(`/markets/slug/${params.slug.trim()}`)
+        return buildGammaUrl(`/markets/slug/${safeUrlPathSegment(params.slug, 'slug')}`)
       }
-      return buildGammaUrl(`/markets/${params.marketId?.trim()}`)
+      return buildGammaUrl(`/markets/${safeUrlPathSegment(params.marketId ?? '', 'marketId')}`)
     },
     method: 'GET',
     headers: () => ({

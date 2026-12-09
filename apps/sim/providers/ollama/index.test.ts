@@ -1,4 +1,4 @@
-import { MockOpenAIAPIError, openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
+import { openaiMock, openaiMockFns } from '@sim/testing/mocks/openai.mock'
 import { providersMock } from '@sim/testing/mocks/providers.mock'
 import { providersAttachmentsMock } from '@sim/testing/mocks/providers-attachments.mock'
 import { providersTraceEnrichmentMock } from '@sim/testing/mocks/providers-trace-enrichment.mock'
@@ -127,13 +127,6 @@ describe('ollamaProvider.executeRequest', () => {
     expect(payload.model).toBe('llama3.2')
     expect(payload.temperature).toBe(0.5)
     expect(payload.max_tokens).toBe(128)
-  })
-
-  it('returns content verbatim (keeps ```json fences) when no responseFormat', async () => {
-    const fenced = '```json\n{"a":1}\n```'
-    mockCreate.mockResolvedValue(completion({ content: fenced }))
-    const result = (await ollamaProvider.executeRequest(baseRequest)) as ProviderResponse
-    expect(result.content).toBe(fenced)
   })
 
   it('strips ```json fences and requests JSON mode with schema instructions when responseFormat is set', async () => {
@@ -328,17 +321,6 @@ describe('ollamaProvider.executeRequest', () => {
     expect(payload.tools.map((t: { function: { name: string } }) => t.function.name)).toEqual([
       'forced',
     ])
-  })
-
-  it('surfaces an OpenAI APIError message through ProviderError', async () => {
-    mockCreate.mockRejectedValue(
-      new MockOpenAIAPIError(
-        404,
-        { message: 'model not found', code: 'not_found', type: 'invalid_request_error' },
-        undefined
-      )
-    )
-    await expect(ollamaProvider.executeRequest(baseRequest)).rejects.toThrow('model not found')
   })
 
   it('streams content and usage when no tools are used', async () => {

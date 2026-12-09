@@ -4,6 +4,7 @@ import {
   type OrganizationCredentialType,
 } from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
+import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
 import {
   type OrganizationAccountWorkspaceGrant,
   organizationAccountWorkspaceGrantsSchema,
@@ -172,6 +173,15 @@ export function listOrganizationAccountWorkspaceIds(
       )
     ),
   ].sort()
+}
+
+/** Whether the Access tab lets a workspace use the accounts of one Credential Group provider. */
+export function organizationAccountPolicyAllowsProvider(
+  document: OrganizationAccountAccessPolicy,
+  workspaceId: string,
+  provider: CredentialGroupProvider
+): boolean {
+  return organizationAccountPolicyAllowsWorkspace(document, workspaceId, `oauth:${provider}`)
 }
 
 /** Tests the resource policy with the canonical integration, or any registered integration for a catalog entry point. */
