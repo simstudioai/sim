@@ -5,6 +5,7 @@ import postgres from 'postgres'
 /**
  * Second pass of script migration 0038, run once the release before offers has drained: copies
  * owner claims that release created, accepted or revoked after the migrate step. Idempotent.
+ * Remove in SIM-941.
  */
 const logger = createLogger('IssuedSubscriptionOfferBackfill', { enabled: true, logLevel: 'INFO' })
 

@@ -42,7 +42,8 @@ import {
 /**
  * Compatibility for the Enterprise owner claim, which offers replaced: the outbox handlers for
  * events the previous release queued, and the `enterprise-owner-claims` admin routes the admin UI
- * calls until it moves to `subscription-offers`. Both go in the cleanup after that move.
+ * calls until it moves to `subscription-offers`. Both go in the cleanup after that move: remove in
+ * SIM-941.
  */
 
 const logger = createLogger('LegacyEnterpriseOwnerClaim')

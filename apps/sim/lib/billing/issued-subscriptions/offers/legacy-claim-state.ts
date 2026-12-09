@@ -16,7 +16,8 @@ import type { DbTransaction } from '@/lib/db/types'
 /**
  * The Enterprise owner claims an offer can be copied from, as the release before offers left
  * them. That release keeps serving until its containers drain, so the claim stays authoritative
- * for what it did to the claim; these helpers read it where the offer path needs it.
+ * for what it did to the claim; these helpers read it where the offer path needs it. Remove in
+ * SIM-941.
  */
 
 const logger = createLogger('LegacyOwnerClaimState')
@@ -114,7 +115,7 @@ export async function retireLegacyOwnerClaimToken(
 /**
  * Copies an owner claim the previous release created after the backfill's first pass, so its
  * emailed link works before the catch-up pass reaches it. A no-op when the offer row exists or no
- * claim has this id.
+ * claim has this id. Remove in SIM-941.
  */
 export async function ensureLegacyOwnerClaimOffer(offerId: string): Promise<void> {
   const [existing] = await db

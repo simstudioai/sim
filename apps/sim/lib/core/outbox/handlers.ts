@@ -178,7 +178,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
-    // Owner-claim events the previous release queued; removed once none are pending.
+    // Owner-claim events the previous release queued; remove in SIM-941 once none are pending.
     events: [ENTERPRISE_OWNER_CLAIM_EVENT_TYPE, ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE],
     load: async () => {
       const { legacyOwnerClaimOutboxHandlers } = await import(

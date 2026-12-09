@@ -16,6 +16,7 @@ import {
 
 const logger = createLogger('AdminEnterpriseOwnerClaimRetryAPI')
 
+/** Owner-claim admin routes the admin UI calls until it moves to `subscription-offers`; remove in SIM-941. */
 export const POST = withRouteHandler(
   withAdminAuthParams<{ id: string }>(async (request, context) => {
     const parsed = await parseRequest(

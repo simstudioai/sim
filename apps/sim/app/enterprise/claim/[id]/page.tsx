@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Enterprise owner-claim links sent before offers replaced them. The claim became an offer with
- * the same id and the same token, so the link carries straight over.
+ * the same id and the same token, so the link carries straight over. Remove in SIM-941.
  */
 export default async function EnterpriseOwnerClaimRedirect({
   params,
