@@ -168,6 +168,10 @@ export const user = pgTable(
     gmailMailboxIdx: index('user_gmail_mailbox_idx')
       .on(gmailMailbox(table.email))
       .where(sql`${gmailMailbox(table.email)} IS NOT NULL`),
+    /** Resolves a Stripe webhook's customer to its user without a sequential scan of `user`. */
+    stripeCustomerIdIdx: index('user_stripe_customer_id_idx')
+      .on(table.stripeCustomerId)
+      .concurrently(),
   })
 )
 
@@ -229,6 +233,14 @@ export const account = pgTable(
       table.accountId,
       table.providerId
     ),
+    /**
+     * Serves lookups that fix the provider and match the account id by prefix, such as every
+     * bot-token row of one Slack team (`account_id LIKE 'T123-%'`), which the
+     * `(account_id, provider_id)` index can only answer by walking it whole.
+     */
+    providerAccountIdx: index('idx_account_on_provider_id_account_id')
+      .on(table.providerId, table.accountId)
+      .concurrently(),
   })
 )
 
@@ -364,7 +376,15 @@ export const folder = pgTable(
       table.parentId
     ),
     parentSortIdx: index('folder_parent_sort_idx').on(table.parentId, table.sortOrder),
-    deletedAtIdx: index('folder_deleted_at_idx').on(table.deletedAt),
+    /**
+     * Partial so retention sweeps (`deleted_at < cutoff`) can use it while live listings
+     * (`deleted_at IS NULL`) cannot: in a workspace whose folders are mostly deleted the planner
+     * otherwise picks it and filters every live folder in the database.
+     */
+    deletedAtIdx: index('folder_deleted_at_partial_idx')
+      .on(table.deletedAt)
+      .where(sql`${table.deletedAt} IS NOT NULL`)
+      .concurrently(),
     workspaceDeletedAtPartialIdx: index('folder_workspace_deleted_partial_idx')
       .on(table.workspaceId, table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
@@ -1022,9 +1042,15 @@ export const pausedExecutions = pgTable(
     workflowIdx: index('paused_executions_workflow_id_idx').on(table.workflowId),
     statusIdx: index('paused_executions_status_idx').on(table.status),
     executionUnique: uniqueIndex('paused_executions_execution_id_unique').on(table.executionId),
-    nextResumeAtIdx: index('paused_executions_next_resume_at_idx')
+    /**
+     * The time-pause resume poll, oldest due first. Partial on `next_resume_at` alone, not on
+     * status: the poll binds its statuses as parameters, which a cached generic plan cannot match
+     * against a status predicate, and only rows with a pending time pause carry `next_resume_at`.
+     */
+    nextResumeAtIdx: index('paused_executions_due_resume_idx')
       .on(table.nextResumeAt)
-      .where(sql`status = 'paused' AND next_resume_at IS NOT NULL`),
+      .where(sql`${table.nextResumeAt} IS NOT NULL`)
+      .concurrently(),
   })
 )
 
@@ -6952,7 +6978,14 @@ export const auditLog = pgTable(
         sql`${table.workspaceId} IS NULL AND (${table.metadata}->>'organizationId') IS NOT NULL`
       ),
     resourceIdx: index('audit_log_resource_idx').on(table.resourceType, table.resourceId),
-    actionIdx: index('audit_log_action_idx').on(table.action),
+    /**
+     * Action first so action-only reads keep a prefix; the workspace column lets an action-filtered
+     * listing fetch just its workspaces' rows instead of intersecting every row of that action
+     * with every row of those workspaces.
+     */
+    actionWorkspaceIdx: index('audit_log_action_workspace_idx')
+      .on(table.action, table.workspaceId)
+      .concurrently(),
   })
 )
 
