@@ -2143,6 +2143,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 }
 
+/**
+ * Writes an Enterprise configuration intent's metadata to Stripe. It runs outside the
+ * sponsorship lease on purpose: its intents carry no sponsorship keys (`sponsored`,
+ * `sponsorshipEndsAt` are stripped when enqueued), so it cannot change a sponsorship's terms.
+ */
 export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
   rawPayload,
   context

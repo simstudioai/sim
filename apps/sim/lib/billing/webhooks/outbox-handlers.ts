@@ -343,15 +343,18 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
     const priceNeedsChange = Boolean(targetPriceId) && subscriptionItem.price?.id !== targetPriceId
     const quantityNeedsChange = subscriptionItem.quantity !== desiredSeats
 
-    // A sponsorship's schedule belongs to the sponsorship: a schedule-managed subscription refuses
-    // a direct item update, and writing its terms here could overwrite a change committed since.
+    // A live sponsorship's Stripe terms belong to the sponsorship, with or without a schedule: its
+    // sync writes them under the sponsorship lease from the current revision, while a direct write
+    // here could overwrite a change committed since (and a schedule refuses one). A continued
+    // sponsorship whose schedule is not released yet is left to the paid-phase start.
     const scheduleId =
       typeof stripeSubscription.schedule === 'string'
         ? stripeSubscription.schedule
         : stripeSubscription.schedule?.id
     const sponsored = await getSubscriptionBillingPolicy(db, payload.subscriptionId)
     const sponsorship = sponsored?.sponsorship
-    if (sponsorship && (scheduleId || sponsored.subscription.stripeScheduleId)) {
+    const onSchedule = Boolean(scheduleId || sponsored?.subscription?.stripeScheduleId)
+    if (sponsorship && (sponsored.policy.sponsorship !== null || onSchedule)) {
       // The sponsorship sync acts only on a live sponsorship that is not ending, before its end
       // date, while Stripe still carries the coupon; it writes the seats from the sponsorship.
       const syncWillAct =
@@ -361,7 +364,7 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
         carriesSponsorshipCoupon(stripeSubscription)
       if (!syncWillAct) {
         logger.warn(
-          'Seat repair skipped: the sponsorship schedule is owned by its paid-phase start or end',
+          'Seat repair skipped: the sponsorship terms are owned by its paid-phase start or end',
           {
             eventId: ctx.eventId,
             subscriptionId: payload.subscriptionId,
@@ -381,7 +384,7 @@ const stripeSyncSubscriptionSeats: OutboxHandler<SubscriptionSeatsSyncPayload> =
           syncOperationId,
         })
       }
-      // The sponsorship's schedule is never written here, whichever branch ran above.
+      // A sponsorship's terms are never written here, whichever branch ran above.
       return
     }
     if (priceNeedsChange || quantityNeedsChange) {
