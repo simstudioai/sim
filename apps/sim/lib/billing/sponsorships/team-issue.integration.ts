@@ -51,7 +51,7 @@ import {
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { and, eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 
@@ -589,6 +589,21 @@ afterAll(async () => {
           and(
             gte(outboxEvent.createdAt, testStartedAt),
             sql`${outboxEvent.payload}::text ~ ${ownedIds.join('|')}`
+          )
+        )
+    }
+    // Audit rows this suite's issues, credits and lifecycle changes wrote, by the organizations
+    // and users they name as resource, actor or organization.
+    if (ownedIds.length > 0) {
+      await db
+        .delete(auditLog)
+        .where(
+          or(
+            inArray(auditLog.resourceId, ownedIds),
+            userIds.length > 0 ? inArray(auditLog.actorId, userIds) : undefined,
+            organizationIds.length > 0
+              ? inArray(sql`${auditLog.metadata} ->> 'organizationId'`, organizationIds)
+              : undefined
           )
         )
     }
