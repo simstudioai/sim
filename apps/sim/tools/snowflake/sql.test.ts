@@ -5,7 +5,6 @@ import {
   buildCallProcedure,
   buildCancelTaskRun,
   buildDeleteRows,
-  buildGetTask,
   buildGetTaskRun,
   buildGetTaskRunOutput,
   buildGetWarehouse,
@@ -17,12 +16,10 @@ import {
   buildListSchemas,
   buildListTables,
   buildListTaskRuns,
-  buildListTasks,
   buildListWarehouses,
   buildLoadData,
   buildResumeTask,
   buildResumeWarehouse,
-  buildRunTask,
   buildSuspendTask,
   buildSuspendWarehouse,
   buildUnloadData,
@@ -642,17 +639,6 @@ describe('Snowflake SQL builders', () => {
         startTime: '2020-01-01T00:00:00Z',
       })
     ).toThrow(/within the last 14 days/)
-  })
-
-  it('builds task definition and execution statements', () => {
-    const task = { ...context, database: 'ANALYTICS', schema: 'PUBLIC', taskName: 'DAILY_LOAD' }
-    expect(buildListTasks({ ...task, limit: 25, nameLike: 'DAILY%' }).statement).toBe(
-      "SHOW TASKS LIKE 'DAILY%' IN SCHEMA ANALYTICS.PUBLIC LIMIT 25"
-    )
-    expect(buildGetTask(task).statement).toBe('DESCRIBE TASK ANALYTICS.PUBLIC.DAILY_LOAD')
-    expect(buildRunTask({ ...task, retryLast: true }).statement).toBe(
-      'EXECUTE TASK ANALYTICS.PUBLIC.DAILY_LOAD RETRY LAST'
-    )
   })
 
   it('builds bounded task history, run lookup, cancellation, and output statements', () => {

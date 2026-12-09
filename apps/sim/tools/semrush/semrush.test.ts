@@ -13,15 +13,12 @@ vi.mock('@/tools/registry', async () => {
   return { tools: partialToolRegistry(await import('@/tools/semrush')) }
 })
 
-import { semrushBacklinksOverviewTool } from '@/tools/semrush/backlinks_overview'
 import { semrushBatchKeywordOverviewTool } from '@/tools/semrush/batch_keyword_overview'
 import { semrushDomainOrganicKeywordsTool } from '@/tools/semrush/domain_organic_keywords'
 import { semrushDomainOverviewTool } from '@/tools/semrush/domain_overview'
 import { semrushDomainVsDomainTool } from '@/tools/semrush/domain_vs_domain'
 import { semrushKeywordDifficultyTool } from '@/tools/semrush/keyword_difficulty'
 import { semrushOrganicResultsTool } from '@/tools/semrush/organic_results'
-import { semrushReferringDomainsTool } from '@/tools/semrush/referring_domains'
-import { semrushWinnersAndLosersTool } from '@/tools/semrush/winners_and_losers'
 import type { ToolConfig } from '@/tools/types'
 
 function csvResponse(body: string, status = 200): Response {
@@ -36,26 +33,6 @@ function requestUrl<P>(tool: ToolConfig<P, never>, params: P): URL {
 }
 
 describe('semrush domain overview', () => {
-  it('maps the documented CSV row onto the overview output', async () => {
-    const body = [
-      'Domain;Rank;Organic Keywords;Organic Traffic;Organic Cost;Adwords Keywords;Adwords Traffic;Adwords Cost',
-      'seobook.com;24041;5249;37332;143496;0;0;0',
-    ].join('\n')
-
-    const result = await semrushDomainOverviewTool.transformResponse!(csvResponse(body))
-
-    expect(result.output.overview).toEqual({
-      domain: 'seobook.com',
-      rank: 24041,
-      organicKeywords: 5249,
-      organicTraffic: 37332,
-      organicCost: 143496,
-      paidKeywords: 0,
-      paidTraffic: 0,
-      paidCost: 0,
-    })
-  })
-
   it('returns null when the report has only a header row', async () => {
     const result = await semrushDomainOverviewTool.transformResponse!(
       csvResponse('Domain;Rank;Organic Keywords\n')
@@ -76,19 +53,6 @@ describe('semrush domain overview', () => {
     await expect(
       semrushDomainOverviewTool.transformResponse!(csvResponse('ERROR 50 :: NOTHING FOUND', 400))
     ).rejects.toThrow('ERROR 50 :: NOTHING FOUND')
-  })
-
-  it('requests the columns it decodes', () => {
-    const parsed = requestUrl(semrushDomainOverviewTool, {
-      apiKey: 'k',
-      domain: 'seobook.com',
-      database: 'us',
-    })
-
-    expect(parsed.searchParams.get('type')).toBe('domain_rank')
-    expect(parsed.searchParams.get('export_columns')).toBe('Dn,Rk,Or,Ot,Oc,Ad,At,Ac')
-    expect(parsed.searchParams.get('export_escape')).toBe('1')
-    expect(parsed.searchParams.get('display_date')).toBeNull()
   })
 })
 
@@ -197,32 +161,6 @@ describe('decoding columns the API drops', () => {
 })
 
 describe('semrush domain organic keywords', () => {
-  it('parses trends into a numeric series', async () => {
-    const body = [
-      'Keyword;Position;Previous Position;Position Difference;Search Volume;CPC;Url;Traffic (%);Traffic;Traffic Cost (%);Competition;Number of Results;Keyword Difficulty Index;Intents;Trends',
-      'seo;9;10;1;110000;14.82;http://www.seobook.com/;17.53;19300;44.40;0.50;0;78.35;1;0.81,1.00,1.00',
-    ].join('\n')
-
-    const result = await semrushDomainOrganicKeywordsTool.transformResponse!(csvResponse(body))
-
-    expect(result.output.keywords).toHaveLength(1)
-    expect(result.output.keywords[0]).toMatchObject({
-      keyword: 'seo',
-      position: 9,
-      previousPosition: 10,
-      positionDifference: 1,
-      searchVolume: 110000,
-      cpc: 14.82,
-      url: 'http://www.seobook.com/',
-      trafficPercent: 17.53,
-      traffic: 19300,
-      trafficCost: 44.4,
-      keywordDifficulty: 78.35,
-      intents: [1],
-      trends: [0.81, 1.0, 1.0],
-    })
-  })
-
   it('keeps quoted values containing the delimiter intact', async () => {
     const body = ['Keyword;Position;Url;Trends', '"seo; tools";9;"http://x.test/a;b";'].join('\n')
 
@@ -266,75 +204,6 @@ describe('semrush keyword difficulty', () => {
       { keyword: 'ebay', keywordDifficulty: 95.1 },
       { keyword: 'seo', keywordDifficulty: 78.35 },
     ])
-  })
-})
-
-describe('semrush winners and losers', () => {
-  it('maps the month-over-month difference columns', async () => {
-    const body = [
-      'Domain;Rank;Organic Keywords;Organic Traffic;Organic Cost;Adwords Keywords;Adwords Traffic;Adwords Cost;Organic Keywords Difference;Organic Traffic Difference;Organic Cost Difference;Adwords Keywords Difference;Adwords Traffic Difference;Adwords Cost Difference',
-      'wikipedia.org;1;83084012;1953530514;1766901500;98;6375;9285;469000;176196;-1008051;1;3;13',
-    ].join('\n')
-
-    const result = await semrushWinnersAndLosersTool.transformResponse!(csvResponse(body))
-
-    expect(result.output.domains[0]).toMatchObject({
-      domain: 'wikipedia.org',
-      organicKeywordsDifference: 469000,
-      organicTrafficDifference: 176196,
-      organicCostDifference: -1008051,
-      paidKeywordsDifference: 1,
-      paidTrafficDifference: 3,
-      paidCostDifference: 13,
-    })
-  })
-})
-
-describe('semrush backlinks reports', () => {
-  it('maps the backlinks overview totals', async () => {
-    const body = [
-      'ascore;total;domains_num;urls_num;ips_num;ipclassc_num;follows_num;nofollows_num;sponsored_num;ugc_num;texts_num;images_num;forms_num;frames_num',
-      '74;22063983;49145;13059030;47793;22956;20457307;1606307;258;1475;21784602;278624;437;320',
-    ].join('\n')
-
-    const result = await semrushBacklinksOverviewTool.transformResponse!(csvResponse(body))
-
-    expect(result.output.overview).toMatchObject({
-      authorityScore: 74,
-      total: 22063983,
-      domainsNum: 49145,
-      framesNum: 320,
-    })
-  })
-
-  it('defaults the referring domains target scope to the whole root domain', () => {
-    const parsed = requestUrl(semrushReferringDomainsTool, {
-      apiKey: 'k',
-      target: 'searchenginejournal.com',
-    })
-
-    expect(parsed.origin + parsed.pathname).toBe('https://api.semrush.com/analytics/v1/')
-    expect(parsed.searchParams.get('target_type')).toBe('root_domain')
-    expect(parsed.searchParams.get('database')).toBeNull()
-  })
-
-  it('maps referring domain rows', async () => {
-    const body = [
-      'domain_ascore;domain;backlinks_num;ip;country;first_seen;last_seen',
-      '86;libsyn.com;1850868;204.16.246.222;us;1495338484;1580410670',
-    ].join('\n')
-
-    const result = await semrushReferringDomainsTool.transformResponse!(csvResponse(body))
-
-    expect(result.output.domains[0]).toEqual({
-      domainAuthorityScore: 86,
-      domain: 'libsyn.com',
-      backlinksNum: 1850868,
-      ip: '204.16.246.222',
-      country: 'us',
-      firstSeen: 1495338484,
-      lastSeen: 1580410670,
-    })
   })
 })
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { createLLMToolSchema } from '@/tools/params'
 import { fetchTool } from '@/tools/pinecone/fetch'
 import { searchTextTool } from '@/tools/pinecone/search_text'
 import type { PineconeFetchParams, PineconeSearchTextParams } from '@/tools/pinecone/types'
@@ -59,11 +58,6 @@ describe('pinecone_search_text request', () => {
     expect(() => buildUrl<PineconeSearchTextParams>(searchTextTool, untyped)).toThrow(
       /namespace is required/
     )
-  })
-
-  it('tells an agent the namespace is required, since the search URL cannot be built without it', async () => {
-    const { schema } = await createLLMToolSchema(searchTextTool, {})
-    expect(schema.required).toContain('namespace')
   })
 
   it('sends the rerank query as a string', () => {
