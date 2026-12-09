@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
@@ -198,10 +198,21 @@ describe('generateWorkspaceTypes', () => {
 })
 
 /** Table row, rows and filter params each written as one whole reference. */
-const WHOLE_REFS = readFileSync(
-  path.resolve(import.meta.dirname, '../../test/whole-refs/table.ts'),
-  'utf8'
-)
+const WHOLE_REFS = [
+  '// @sim-sdk 1',
+  "import { fn, js, table, trigger, workflow } from '@sim/workflow-sdk'",
+  '',
+  "export default workflow('Whole refs', {}, () => {",
+  "  const start = trigger.start('Start', {})",
+  "  const build = fn('Build', { code: js`return { row: { email: 'a@b.co' }, filter: [] }` })",
+  "  const insert = table.insertRow('Insert', { tableId: table('leads'), data: build.result.row })",
+  "  const upsert = table.upsertRow('Upsert', { tableId: table('leads'), data: build.result.row })",
+  "  const batch = table.batchInsertRows('Batch', { tableId: table('leads'), rows: build.result })",
+  "  const query = table.queryRows('Query', { tableId: table('leads'), filterInput: build.result.filter })",
+  '  start.to(build).to(insert).to(upsert).to(batch).to(query)',
+  '})',
+  '',
+].join('\n')
 
 function compileWholeRefs(text: string) {
   return compileWorkflow({
@@ -212,19 +223,21 @@ function compileWholeRefs(text: string) {
   })
 }
 
-/** Type-checks the workflow files in `dir` against the fixture types; `''` when clean. */
-function typecheckDir(dir: string): string {
-  const outDir = mkdtempSync(path.join(tmpdir(), 'sim-sdk-whole-refs-'))
+/** Type-checks one workflow file against the fixture types; `''` when clean. */
+function typecheckSource(text: string): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sim-sdk-whole-refs-'))
   try {
-    return typecheck(writeTypecheckProject(outDir, [dir]).tsconfig)
+    mkdirSync(path.join(dir, 'source'))
+    writeFileSync(path.join(dir, 'source', 'workflow.ts'), text)
+    return typecheck(writeTypecheckProject(dir, [path.join(dir, 'source')]).tsconfig)
   } finally {
-    rmSync(outDir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true })
   }
 }
 
 describe('a table row, rows or filter param written as one whole reference', () => {
   it('type-checks and stores what the json template of the same reference stores', () => {
-    expect(typecheckDir('whole-refs')).toBe('')
+    expect(typecheckSource(WHOLE_REFS)).toBe('')
     const bare = compileWholeRefs(WHOLE_REFS)
     const templatedText = WHOLE_REFS.replace(
       /: (build\.result[.\w]*)/g,
@@ -239,18 +252,12 @@ describe('a table row, rows or filter param written as one whole reference', () 
 
   it('type-checks as printed back from the stored workflow', () => {
     const { workflow } = compileWholeRefs(WHOLE_REFS)
-    if (!workflow) throw new Error('whole-refs fixture did not compile')
+    if (!workflow) throw new Error('the whole-refs source did not compile')
     const printed = printWorkflow({
       workflow,
       catalog: loadCatalog(),
       options: { functionCode: 'inline' },
     })
-    const dir = mkdtempSync(path.join(tmpdir(), 'sim-sdk-printed-'))
-    try {
-      writeFileSync(path.join(dir, 'workflow.ts'), printed.files[0].text)
-      expect(typecheckDir(dir)).toBe('')
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    expect(typecheckSource(printed.files[0].text)).toBe('')
   }, 120_000)
 })
