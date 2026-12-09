@@ -47,13 +47,13 @@ export const linearCreateProjectTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project start date (ISO format)',
+      description: 'Project start date (YYYY-MM-DD)',
     },
     targetDate: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Project target date (ISO format)',
+      description: 'Project target date (YYYY-MM-DD)',
     },
     priority: {
       type: 'number',

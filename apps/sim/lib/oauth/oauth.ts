@@ -217,7 +217,7 @@ const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedS
 
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
- * them stays valid and only those tools ask for a reconnect.
+ * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
  */
 const JIRA_SOFTWARE_READ_SCOPES = [
   'read:board-scope:jira-software',

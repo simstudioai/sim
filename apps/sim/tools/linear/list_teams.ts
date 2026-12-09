@@ -1,6 +1,11 @@
 import type { LinearListTeamsParams, LinearListTeamsResponse } from '@/tools/linear/types'
 import { PAGE_INFO_OUTPUT, TEAM_FULL_OUTPUT_PROPERTIES } from '@/tools/linear/types'
-import { containsText, linearAuthorizationHeader, linearFilter } from '@/tools/linear/utils'
+import {
+  containsText,
+  linearAuthorizationHeader,
+  linearFilter,
+  linearPage,
+} from '@/tools/linear/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTeamsResponse> = {
@@ -20,7 +25,7 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of teams to return (default: 50)',
+      description: 'Number of teams to return (default: 50, max: 250)',
     },
     after: {
       type: 'string',
@@ -67,8 +72,7 @@ export const linearListTeamsTool: ToolConfig<LinearListTeamsParams, LinearListTe
       `,
       variables: {
         filter: linearFilter({ name: containsText(params.nameFilter) }),
-        first: params.first ? Number(params.first) : 50,
-        after: params.after?.trim() || undefined,
+        ...linearPage(params),
       },
     }),
   },

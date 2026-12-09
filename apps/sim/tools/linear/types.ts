@@ -13,7 +13,10 @@ import type { OutputProperty, ToolResponse } from '@/tools/types'
 export const STATE_OUTPUT_PROPERTIES = {
   id: { type: 'string', description: 'State ID' },
   name: { type: 'string', description: 'State name (e.g., "Todo", "In Progress")' },
-  type: { type: 'string', description: 'State type (unstarted, started, completed, canceled)' },
+  type: {
+    type: 'string',
+    description: 'State type (triage, backlog, unstarted, started, completed, canceled, duplicate)',
+  },
 } as const satisfies Record<string, OutputProperty>
 
 /**
@@ -268,7 +271,7 @@ export const ISSUE_OUTPUT_PROPERTIES = {
   description: { type: 'string', description: 'Issue description', nullable: true },
   priority: {
     type: 'number',
-    description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+    description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
   },
   estimate: { type: 'number', description: 'Estimate in points', nullable: true },
   url: { type: 'string', description: 'Issue URL' },
@@ -344,7 +347,7 @@ export const WORKFLOW_STATE_OUTPUT_PROPERTIES = {
   description: { type: 'string', description: 'State description' },
   type: {
     type: 'string',
-    description: 'State type (triage, backlog, unstarted, started, completed, canceled)',
+    description: 'State type (triage, backlog, unstarted, started, completed, canceled, duplicate)',
   },
   color: { type: 'string', description: 'State color (hex)' },
   position: { type: 'number', description: 'State position in workflow' },
@@ -494,7 +497,7 @@ export const ISSUE_LIST_OUTPUT_PROPERTIES = {
   description: { type: 'string', description: 'Issue description', nullable: true },
   priority: {
     type: 'number',
-    description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Normal, 4=Low)',
+    description: 'Priority (0=No priority, 1=Urgent, 2=High, 3=Medium, 4=Low)',
   },
   estimate: { type: 'number', description: 'Estimate in points', nullable: true },
   url: { type: 'string', description: 'Issue URL' },
