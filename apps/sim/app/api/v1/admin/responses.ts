@@ -7,6 +7,12 @@
 import { NextResponse } from 'next/server'
 import type { z } from 'zod'
 import { getValidationErrorMessage, serializeZodIssues } from '@/lib/api/server'
+import { type InternalErrorPolicy, internalErrorResponse } from '@/lib/api/server/routes'
+import {
+  asOrchestrationError,
+  messageForOrchestrationError,
+  statusForOrchestrationError,
+} from '@/lib/core/orchestration/types'
 import type {
   AdminErrorResponse,
   AdminListResponse,
@@ -95,4 +101,34 @@ export function adminNotConfiguredResponse(): NextResponse {
     'Admin API is not configured. Set ADMIN_API_KEY environment variable.',
     503
   )
+}
+
+/**
+ * The admin API's `{ error: { code, message } }` envelope, for an error policy of a route built
+ * with the shared route builders.
+ */
+export function adminErrorEnvelope(status: number, code: string, message: string) {
+  return internalErrorResponse(status, { error: { code, message } })
+}
+
+/**
+ * An admin route's error policy for classified orchestration failures: each keeps its status
+ * under its code in the admin envelope, and anything unclassified is a static 500.
+ */
+export const adminOrchestrationErrorPolicy: InternalErrorPolicy = {
+  project(error) {
+    const classified = asOrchestrationError(error)
+    if (!classified) return null
+    return adminErrorEnvelope(
+      statusForOrchestrationError(classified.code),
+      classified.code.toUpperCase(),
+      messageForOrchestrationError(
+        { error: classified.message, errorCode: classified.code },
+        'Internal server error'
+      )
+    )
+  },
+  unhandled() {
+    return adminErrorEnvelope(500, 'INTERNAL_ERROR', 'Internal server error')
+  },
 }

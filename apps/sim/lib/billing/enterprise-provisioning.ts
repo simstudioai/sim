@@ -12,9 +12,8 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
-import { generateId } from '@sim/utils/id'
-import { isRecordLike } from '@sim/utils/object'
-import { normalizeEmail, slugify } from '@sim/utils/string'
+import { isRecordLike, toRecord } from '@sim/utils/object'
+import { normalizeEmail } from '@sim/utils/string'
 import {
   and,
   count,
@@ -57,6 +56,7 @@ import {
   enterpriseProvisionPayloadSchema,
   enterpriseWorkspaceMovePayloadSchema,
   parseEnterpriseProvisionPayload,
+  SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION,
 } from '@/lib/billing/enterprise-outbox'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
@@ -69,18 +69,44 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import {
+  assertIssuanceSelection,
+  assertIssuanceStillHolds,
+  deferUntilWebhookAcknowledged,
+  findLocalIssuedSubscription,
+  findStripeIssuedSubscription,
+  getIssuanceSeatRequirement,
+  type IssuanceInvitationSource,
+  type IssuanceSeatRequirement,
+  IssuedSubscriptionError,
+  type IssuedSubscriptionKind,
+  isNonterminalSubscriptionStatus,
+  MAX_ISSUANCE_WORKSPACE_SELECTION,
+  metadataString,
+  normalizeIssuanceSelection,
+  type OwnerMembershipSnapshot,
+  readOwnerMembershipSnapshot,
+  resolveOwnerOrganizationTx,
+  resolveOwnerStripeCustomer,
+} from '@/lib/billing/issued-subscriptions'
 import {
   acquireOrganizationMutationLock,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
+import {
+  ensureSponsorshipCoupon,
+  isStripeResourceMissing,
+  parseSponsorshipEnd,
+  sponsorshipSubscriptionTerms,
+} from '@/lib/billing/sponsorships/stripe-terms'
+import { parseSponsoredTeamIssuePayload } from '@/lib/billing/sponsorships/team-payload'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { withEnterpriseReconciliationLease } from '@/lib/billing/stripe-lease'
 import {
   isSelfServeEnterpriseMetadata,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
-import { withEnterpriseReconciliationLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   lockSubscriptionForSyncRetry,
@@ -95,9 +121,8 @@ import {
   type OutboxHandler,
   outboxEventHasSourceOperationId,
 } from '@/lib/core/outbox/service'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
-import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { sendInvitationEmail } from '@/lib/invitations/send'
 import {
   createWorkspaceInvitation,
@@ -107,12 +132,19 @@ import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
 
-const TERMINAL_STATUSES = new Set<string>(TERMINAL_SUBSCRIPTION_STATUSES)
-const ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_GRACE_MS = 30 * 60 * 1000
-const ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_POLL_MS = 30 * 1000
-export const MAX_ENTERPRISE_WORKSPACE_SELECTION = 1_000
-const MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS = 10_000
+const ENTERPRISE_ISSUED_SUBSCRIPTION: IssuedSubscriptionKind = {
+  metadataKey: 'enterpriseOperationId',
+  idempotencyPrefix: 'enterprise',
+  label: 'Enterprise',
+}
 const MAX_ENTERPRISE_PROVISIONING_LOOKUP_ORGANIZATIONS = 250
+
+/**
+ * Attempts for a sponsored issue: workers from a release before payload version 3 spend one
+ * attempt per hourly deferral, so this outlasts about 72 hours of them (12 ramping up to the
+ * 1h backoff cap, then 72 at it, plus margin).
+ */
+const SPONSORED_ENTERPRISE_PROVISION_MAX_ATTEMPTS = 96
 const ENTERPRISE_MEMBER_RECONCILIATION_BATCH_SIZE = 50
 const MAX_ENTERPRISE_FOLLOW_UP_FAILURE_DETAILS = 100
 
@@ -122,167 +154,6 @@ const ENTERPRISE_FOLLOW_UP_EVENT_TYPES = [
   MIGRATED_INVITATION_EMAIL_EVENT_TYPE,
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
 ] as const
-
-async function waitForEnterpriseWebhookAcknowledgement(
-  acknowledgement: { startedAt: string; deadlineAt: string } | undefined,
-  context: OutboxEventContext
-) {
-  let durableAcknowledgement = acknowledgement
-  if (!durableAcknowledgement) {
-    const startedAt = new Date()
-    durableAcknowledgement = {
-      startedAt: startedAt.toISOString(),
-      deadlineAt: new Date(
-        startedAt.getTime() + ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_GRACE_MS
-      ).toISOString(),
-    }
-    await context.checkpointPayload({ acknowledgement: durableAcknowledgement })
-  }
-
-  const remainingGraceMs = new Date(durableAcknowledgement.deadlineAt).getTime() - Date.now()
-  if (remainingGraceMs > 0) {
-    return deferOutboxHandler(
-      'Waiting for the verified Stripe webhook acknowledgement',
-      Math.min(ENTERPRISE_WEBHOOK_ACKNOWLEDGEMENT_POLL_MS, remainingGraceMs),
-      false
-    )
-  }
-
-  return deferOutboxHandler(
-    'Verified Stripe webhook acknowledgement was not received before the acknowledgement deadline'
-  )
-}
-
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return isRecordLike(value) ? (value as Record<string, unknown>) : {}
-}
-
-function isNonterminalSubscriptionStatus(status: string | null | undefined): boolean {
-  return !status || !TERMINAL_STATUSES.has(status)
-}
-
-function subscriptionOrganizationId(metadata: unknown): string | null {
-  const record = metadataRecord(metadata)
-  const value = record.referenceId ?? record.organizationId
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function subscriptionOperationId(metadata: unknown): string | null {
-  const value = metadataRecord(metadata).enterpriseOperationId
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-async function inspectLocalOrganizationSubscriptions(params: {
-  organizationId: string
-  operationId: string
-  expectedStripeSubscriptionId: string | null
-}): Promise<string | null> {
-  const rows = await db
-    .select({
-      status: subscription.status,
-      stripeSubscriptionId: subscription.stripeSubscriptionId,
-      metadata: subscription.metadata,
-    })
-    .from(subscription)
-    .where(eq(subscription.referenceId, params.organizationId))
-
-  let recoveredStripeSubscriptionId: string | null = null
-  for (const row of rows) {
-    const belongsToOperation = subscriptionOperationId(row.metadata) === params.operationId
-    const isExpected =
-      Boolean(params.expectedStripeSubscriptionId) &&
-      row.stripeSubscriptionId === params.expectedStripeSubscriptionId
-
-    if (belongsToOperation || isExpected) {
-      if (
-        row.stripeSubscriptionId &&
-        recoveredStripeSubscriptionId &&
-        recoveredStripeSubscriptionId !== row.stripeSubscriptionId
-      ) {
-        throw new Error('Multiple Stripe subscriptions exist for this Enterprise operation')
-      }
-      recoveredStripeSubscriptionId = row.stripeSubscriptionId ?? recoveredStripeSubscriptionId
-      continue
-    }
-
-    if (isNonterminalSubscriptionStatus(row.status)) {
-      throw new Error('Organization already has a different nonterminal subscription')
-    }
-  }
-  return recoveredStripeSubscriptionId
-}
-
-async function inspectStripeOrganizationSubscriptions(params: {
-  stripe: Stripe
-  customerId: string
-  organizationId: string
-  operationId: string
-  expectedStripeSubscriptionId: string | null
-}): Promise<Stripe.Subscription | null> {
-  let matching: Stripe.Subscription | null = null
-  let startingAfter: string | undefined
-
-  for (;;) {
-    const page = await params.stripe.subscriptions.list({
-      customer: params.customerId,
-      status: 'all',
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    })
-    for (const candidate of page.data) {
-      const belongsToOperation = candidate.metadata?.enterpriseOperationId === params.operationId
-      const isExpected = candidate.id === params.expectedStripeSubscriptionId
-      if (belongsToOperation || isExpected) {
-        if (matching && matching.id !== candidate.id) {
-          throw new Error('Multiple Stripe subscriptions exist for this Enterprise operation')
-        }
-        matching = candidate
-        continue
-      }
-      if (
-        subscriptionOrganizationId(candidate.metadata) === params.organizationId &&
-        isNonterminalSubscriptionStatus(candidate.status)
-      ) {
-        throw new Error('Organization already has a different nonterminal Stripe subscription')
-      }
-    }
-    if (!page.has_more) break
-    startingAfter = page.data.at(-1)?.id
-    if (!startingAfter) break
-  }
-
-  if (params.expectedStripeSubscriptionId && !matching) {
-    throw new Error('Recorded Stripe subscription could not be recovered')
-  }
-  return matching
-}
-
-async function findOperationCustomer(
-  stripe: Stripe,
-  email: string,
-  operationId: string
-): Promise<Stripe.Customer | null> {
-  let match: Stripe.Customer | null = null
-  let startingAfter: string | undefined
-  for (;;) {
-    const page = await stripe.customers.list({
-      email,
-      limit: 100,
-      ...(startingAfter ? { starting_after: startingAfter } : {}),
-    })
-    for (const candidate of page.data) {
-      if (candidate.metadata?.enterpriseOperationId !== operationId) continue
-      if (match && match.id !== candidate.id) {
-        throw new Error('Multiple Stripe customers exist for this Enterprise operation')
-      }
-      match = candidate
-    }
-    if (!page.has_more) break
-    startingAfter = page.data.at(-1)?.id
-    if (!startingAfter) break
-  }
-  return match
-}
 
 async function findOperationPrice(
   stripe: Stripe,
@@ -311,15 +182,6 @@ async function findOperationPrice(
   return match
 }
 
-function isStripeMissingResource(error: unknown): boolean {
-  return Boolean(
-    error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      (error as { code?: unknown }).code === 'resource_missing'
-  )
-}
-
 async function retrieveOperationProduct(
   stripe: Stripe,
   operationId: string
@@ -332,7 +194,7 @@ async function retrieveOperationProduct(
     }
     return product
   } catch (error) {
-    if (isStripeMissingResource(error)) return null
+    if (isStripeResourceMissing(error)) return null
     throw error
   }
 }
@@ -373,6 +235,11 @@ export interface IssueEnterpriseProvisioningInput {
   concurrencyLimit?: number
   workflowExecutionTimeoutSeconds?: number
   pausePaymentCollection?: boolean
+  /**
+   * Issues the contract as a sponsorship (a pilot): 100% discounted, ending at this ISO time,
+   * hard-capped. Payment collection cannot be paused on a sponsorship, as nothing is collected.
+   */
+  sponsorshipEndsAt?: string
   requestedByEmail: string
   requestedByUserId: string | null
   requestedByName?: string
@@ -391,6 +258,7 @@ export interface EnterpriseProvisioningView {
   concurrencyLimit: number
   workflowExecutionTimeoutSeconds: number
   pausePaymentCollection: boolean
+  sponsorshipEndsAt: string | null
   stripeSubscriptionId: string | null
   error: string | null
   createdAt: string
@@ -435,7 +303,8 @@ export interface EnterpriseFollowUpProgress {
   }>
 }
 
-export class EnterpriseProvisioningError extends Error {
+/** An Enterprise-specific correction; callers catch {@link IssuedSubscriptionError}, its base. */
+class EnterpriseProvisioningError extends IssuedSubscriptionError {
   constructor(message: string) {
     super(message)
     this.name = 'EnterpriseProvisioningError'
@@ -491,254 +360,9 @@ export interface EnterpriseIssuanceReview {
     requested: number
     additionalSeatReservationsFromWorkspaceSweep: number
   }
-  seats: EnterpriseIssuanceSeatRequirement & {
+  seats: IssuanceSeatRequirement & {
     capacity: number
     sufficient: boolean
-  }
-}
-
-interface NormalizedEnterpriseIssuanceSelection {
-  workspaceIds: string[]
-  invitationSpecs: Array<{
-    email: string
-    role: 'admin' | 'member'
-    permission: 'admin' | 'write' | 'read'
-  }>
-}
-
-function normalizeEnterpriseIssuanceSelection(
-  input: Pick<IssueEnterpriseProvisioningInput, 'workspaceIds' | 'invitations'>
-): NormalizedEnterpriseIssuanceSelection {
-  const workspaceIds = [...new Set(input.workspaceIds ?? [])].sort()
-  if (workspaceIds.length > MAX_ENTERPRISE_WORKSPACE_SELECTION) {
-    throw new EnterpriseProvisioningError('At most 1,000 workspaces can be selected')
-  }
-  const invitationSpecs = (input.invitations ?? []).map((invite) => ({
-    ...invite,
-    email: normalizeEmail(invite.email),
-  }))
-  if (invitationSpecs.length > MAX_INVITE_EMAILS) {
-    throw new EnterpriseProvisioningError(
-      `At most ${MAX_INVITE_EMAILS} people can be invited at once`
-    )
-  }
-  const invitationEmails = new Set(invitationSpecs.map((invite) => invite.email))
-  if (
-    invitationEmails.size !== invitationSpecs.length ||
-    invitationSpecs.some((invite) => !invite.email.includes('@'))
-  ) {
-    throw new EnterpriseProvisioningError('Invitation emails must be valid and unique')
-  }
-  if (invitationSpecs.length > 0 && workspaceIds.length === 0) {
-    throw new EnterpriseProvisioningError(
-      'Select at least one workspace before inviting people during Enterprise creation'
-    )
-  }
-  if (invitationSpecs.length > 0 && workspaceIds.length > MAX_INVITE_WORKSPACES) {
-    throw new EnterpriseProvisioningError(
-      `Creation-time invitations can include at most ${MAX_INVITE_WORKSPACES} selected workspaces`
-    )
-  }
-  return { workspaceIds, invitationSpecs }
-}
-
-export function computeEnterpriseIssuanceRequiredSeats({
-  memberSeats,
-  pendingSeats,
-  invitationEmails,
-  migratedInvitationEmails = [],
-  existingMemberEmails,
-  pendingInvitationEmails,
-}: {
-  memberSeats: number
-  pendingSeats: number
-  invitationEmails: string[]
-  migratedInvitationEmails?: string[]
-  existingMemberEmails: Set<string>
-  pendingInvitationEmails: Set<string>
-}): number {
-  const newSeatInvitations = new Set(
-    [...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)
-  )
-  for (const email of existingMemberEmails) newSeatInvitations.delete(normalizeEmail(email))
-  for (const email of pendingInvitationEmails) newSeatInvitations.delete(normalizeEmail(email))
-  return memberSeats + pendingSeats + newSeatInvitations.size
-}
-
-interface EnterpriseIssuanceSeatRequirement {
-  memberSeats: number
-  pendingSeats: number
-  migratedPendingSeats: number
-  newInvitationSeats: number
-  requiredSeats: number
-}
-
-async function assertEnterpriseWorkspaceSelection({
-  executor,
-  ownerUserId,
-  workspaceIds,
-}: {
-  executor: DbOrTx
-  ownerUserId: string
-  workspaceIds: string[]
-}): Promise<void> {
-  if (workspaceIds.length === 0) return
-  const selectedWorkspaces = await executor
-    .select({ id: workspace.id })
-    .from(workspace)
-    .where(
-      and(
-        ownedAttachableWorkspacesWhere({ userId: ownerUserId, includeArchived: true }),
-        inArray(workspace.id, workspaceIds)
-      )
-    )
-    .orderBy(workspace.id)
-  if (
-    selectedWorkspaces.length !== workspaceIds.length ||
-    selectedWorkspaces.some((row, index) => row.id !== workspaceIds[index])
-  ) {
-    throw new EnterpriseProvisioningError(
-      'One or more selected workspaces are no longer owned personal workspaces'
-    )
-  }
-}
-
-export async function getEnterpriseIssuanceSeatRequirement({
-  executor,
-  organizationId,
-  workspaceIds,
-  invitationEmails,
-  existingSeatEmails = [],
-}: {
-  executor: DbOrTx
-  organizationId: string | null
-  workspaceIds: string[]
-  invitationEmails: string[]
-  existingSeatEmails?: string[]
-}): Promise<EnterpriseIssuanceSeatRequirement> {
-  const migratedInvitationRows =
-    workspaceIds.length === 0
-      ? []
-      : await executor
-          .select({ email: invitation.email })
-          .from(invitation)
-          .innerJoin(
-            invitationWorkspaceGrant,
-            eq(invitationWorkspaceGrant.invitationId, invitation.id)
-          )
-          .where(
-            and(
-              eq(invitation.status, 'pending'),
-              eq(invitation.membershipIntent, 'internal'),
-              gt(invitation.expiresAt, new Date()),
-              inArray(invitationWorkspaceGrant.workspaceId, workspaceIds),
-              organizationId
-                ? or(
-                    isNull(invitation.organizationId),
-                    ne(invitation.organizationId, organizationId)
-                  )
-                : undefined
-            )
-          )
-          .groupBy(invitation.email)
-          .limit(MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS + 1)
-  if (migratedInvitationRows.length > MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS) {
-    throw new EnterpriseProvisioningError(
-      `The selected workspace sweep carries more than ${MAX_ENTERPRISE_MIGRATED_INVITATION_EMAILS.toLocaleString()} pending invitation recipients. Reduce the workspace selection or resolve older invitations before issuing Enterprise; none were omitted.`
-    )
-  }
-  const migratedInvitationEmails = [
-    ...new Set(migratedInvitationRows.map((row) => normalizeEmail(row.email))),
-  ]
-  const relevantEmails = [
-    ...new Set([...migratedInvitationEmails, ...invitationEmails].map(normalizeEmail)),
-  ]
-  const [memberCount, pendingSeats, existingMemberRows, pendingInvitationRows] = await Promise.all([
-    organizationId
-      ? executor
-          .select({ value: count() })
-          .from(member)
-          .where(eq(member.organizationId, organizationId))
-      : Promise.resolve([{ value: 1 }]),
-    organizationId ? countPendingSeatInvitations(organizationId, executor) : Promise.resolve(0),
-    !organizationId || relevantEmails.length === 0
-      ? Promise.resolve([])
-      : executor
-          .select({ email: user.email })
-          .from(user)
-          .innerJoin(member, eq(member.userId, user.id))
-          .where(inArray(sql<string>`lower(${user.email})`, relevantEmails)),
-    !organizationId || relevantEmails.length === 0
-      ? Promise.resolve([])
-      : executor
-          .select({ email: invitation.email })
-          .from(invitation)
-          .where(
-            and(
-              eq(invitation.organizationId, organizationId),
-              eq(invitation.status, 'pending'),
-              eq(invitation.membershipIntent, 'internal'),
-              gt(invitation.expiresAt, new Date()),
-              inArray(invitation.email, relevantEmails)
-            )
-          ),
-  ])
-  const existingMemberEmails = new Set([
-    ...existingMemberRows.map((row) => normalizeEmail(row.email)),
-    ...existingSeatEmails.map(normalizeEmail),
-  ])
-  const pendingInvitationEmails = new Set(
-    pendingInvitationRows.map((row) => normalizeEmail(row.email))
-  )
-  const migratedPendingSeats = migratedInvitationEmails.filter(
-    (email) => !existingMemberEmails.has(email) && !pendingInvitationEmails.has(email)
-  ).length
-  const migratedSeatEmails = new Set(migratedInvitationEmails)
-  const newInvitationSeats = invitationEmails.filter(
-    (email) =>
-      !migratedSeatEmails.has(email) &&
-      !existingMemberEmails.has(email) &&
-      !pendingInvitationEmails.has(email)
-  ).length
-  const memberSeats = memberCount[0]?.value ?? 0
-  return {
-    memberSeats,
-    pendingSeats,
-    migratedPendingSeats,
-    newInvitationSeats,
-    requiredSeats: computeEnterpriseIssuanceRequiredSeats({
-      memberSeats,
-      pendingSeats,
-      invitationEmails,
-      migratedInvitationEmails,
-      existingMemberEmails,
-      pendingInvitationEmails,
-    }),
-  }
-}
-
-export async function assertEnterpriseInvitationEligibility({
-  executor,
-  organizationId,
-  invitationEmails,
-}: {
-  executor: DbOrTx
-  organizationId: string | null
-  invitationEmails: string[]
-}): Promise<void> {
-  if (invitationEmails.length === 0) return
-  const existingInvitees = await executor
-    .select({ email: user.email, organizationId: member.organizationId })
-    .from(user)
-    .leftJoin(member, eq(member.userId, user.id))
-    .where(inArray(sql<string>`lower(${user.email})`, invitationEmails))
-  const crossOrganizationInvitees = existingInvitees.filter(
-    (invitee) => invitee.organizationId !== null && invitee.organizationId !== organizationId
-  )
-  if (crossOrganizationInvitees.length > 0) {
-    throw new EnterpriseProvisioningError(
-      `Cannot invite existing users who belong to another organization: ${crossOrganizationInvitees.map((invitee) => invitee.email).join(', ')}`
-    )
   }
 }
 
@@ -809,7 +433,7 @@ export async function getEnterpriseIssuancePreflight({
       .from(workspace)
       .where(allPersonalWorkspacesWhere)
       .orderBy(workspace.id)
-      .limit(MAX_ENTERPRISE_WORKSPACE_SELECTION + 1),
+      .limit(MAX_ISSUANCE_WORKSPACE_SELECTION + 1),
   ])
 
   let reason: string | null = null
@@ -836,7 +460,7 @@ export async function getEnterpriseIssuancePreflight({
 
   const totalPersonalWorkspaces = personalWorkspaceCount[0]?.value ?? 0
   const totalEligibleWorkspaces = selectionRows[0]?.total ?? 0
-  const includesAllEligible = totalEligibleWorkspaces <= MAX_ENTERPRISE_WORKSPACE_SELECTION
+  const includesAllEligible = totalEligibleWorkspaces <= MAX_ISSUANCE_WORKSPACE_SELECTION
   const previewTermsComplete =
     invoiceAmountUsd !== undefined &&
     billingInterval !== undefined &&
@@ -929,7 +553,7 @@ export async function getEnterpriseIssuancePreflight({
           }))
         : [],
       includesAllEligible,
-      limit: MAX_ENTERPRISE_WORKSPACE_SELECTION,
+      limit: MAX_ISSUANCE_WORKSPACE_SELECTION,
     },
     billingPreview,
     canIssue: reason === null,
@@ -943,7 +567,7 @@ export async function reviewEnterpriseProvisioning(
     'requestedByEmail' | 'requestedByUserId' | 'requestedByName'
   >
 ): Promise<EnterpriseIssuanceReview> {
-  const { workspaceIds, invitationSpecs } = normalizeEnterpriseIssuanceSelection(input)
+  const { workspaceIds, invitationSpecs } = normalizeIssuanceSelection(input)
   const preflight = await getEnterpriseIssuancePreflight({
     ownerUserId: input.ownerUserId,
     search: '',
@@ -970,22 +594,12 @@ export async function reviewEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('Enterprise billing terms could not be previewed')
   }
 
-  await assertEnterpriseWorkspaceSelection({
+  const seatRequirement = await assertIssuanceSelection({
     executor: db,
     ownerUserId: input.ownerUserId,
-    workspaceIds,
-  })
-  const invitationEmails = invitationSpecs.map((invite) => invite.email)
-  await assertEnterpriseInvitationEligibility({
-    executor: db,
-    organizationId: preflight.organization?.id ?? null,
-    invitationEmails,
-  })
-  const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
-    executor: db,
     organizationId: preflight.organization?.id ?? null,
     workspaceIds,
-    invitationEmails,
+    invitationEmails: invitationSpecs.map((invite) => invite.email),
     existingSeatEmails: preflight.organization ? [] : [preflight.owner.email],
   })
 
@@ -1004,11 +618,6 @@ export async function reviewEnterpriseProvisioning(
       sufficient: input.seats >= seatRequirement.requiredSeats,
     },
   }
-}
-
-function slugifyOrganizationName(name: string, organizationId: string): string {
-  const base = slugify(name).slice(0, 80)
-  return `${base || 'organization'}-${organizationId.slice(-8)}`
 }
 
 /** Builds a deterministic key from every Enterprise commercial term. */
@@ -1039,6 +648,10 @@ export function buildEnterpriseProvisioningRequestKey(
     `workflow-timeout=${input.workflowExecutionTimeoutSeconds ?? 'default'}`,
     `collection=${input.pausePaymentCollection ? 'paused' : 'active'}`,
   ]
+  // Appended only for sponsorships, so a contract's key is unchanged from before they existed.
+  if (input.sponsorshipEndsAt !== undefined) {
+    requestTerms.push(`sponsorship-ends=${new Date(input.sponsorshipEndsAt).toISOString()}`)
+  }
   return requestTerms.join(':')
 }
 
@@ -1068,6 +681,7 @@ function toEnterpriseProvisioningView(
         env.EXECUTION_TIMEOUT_ASYNC_ENTERPRISE
       ),
     pausePaymentCollection: request.pausePaymentCollection,
+    sponsorshipEndsAt: request.sponsorshipEndsAt ?? null,
     stripeSubscriptionId:
       payload.applicationResult?.subscriptionId ?? payload.stripeProgress.subscriptionId ?? null,
     error: row.lastError,
@@ -1125,7 +739,7 @@ async function getEnterpriseWorkspaceMoveProgress(
             )
           )
           .orderBy(outboxEvent.createdAt, outboxEvent.id)
-          .limit(operationIds.length * MAX_ENTERPRISE_WORKSPACE_SELECTION)
+          .limit(operationIds.length * MAX_ISSUANCE_WORKSPACE_SELECTION)
       : []
 
   const result = new Map<string, EnterpriseWorkspaceMoveProgress>()
@@ -1543,9 +1157,25 @@ export function decideEnterpriseProvisioningRetry(
   return { shouldRetry: false, operationId }
 }
 
-export async function issueEnterpriseProvisioning(
-  input: IssueEnterpriseProvisioningInput
-): Promise<EnterpriseProvisioningView> {
+export interface EnterpriseProvisioningStart {
+  operationId: string
+  /** False when an identical request was already issued and this one reused its operation. */
+  created: boolean
+  organizationId: string
+  workspaceCount: number
+}
+
+/**
+ * Starts an Enterprise issue inside `tx`: resolves (or creates) the owner's organization, checks
+ * the terms, selection and seats, and enqueues the issue operation with the caller's transaction,
+ * or reuses the operation an identical request already started. The admin issue and an offer's
+ * claim both start here; the caller runs {@link finishEnterpriseProvisioningIssue} once `tx`
+ * commits.
+ */
+export async function startEnterpriseProvisioning(
+  tx: DbTransaction,
+  input: IssueEnterpriseProvisioningInput & { membershipSnapshot: OwnerMembershipSnapshot | null }
+): Promise<EnterpriseProvisioningStart> {
   const invoiceAmountCents = Math.round(input.invoiceAmountUsd * 100)
   if (
     invoiceAmountCents <= 0 ||
@@ -1569,7 +1199,14 @@ export async function issueEnterpriseProvisioning(
   ) {
     throw new EnterpriseProvisioningError('Reporting-period start must be today or a past date')
   }
-  const { workspaceIds, invitationSpecs } = normalizeEnterpriseIssuanceSelection(input)
+  const { workspaceIds, invitationSpecs } = normalizeIssuanceSelection(input)
+  let sponsorshipEndsAt: string | undefined
+  if (input.sponsorshipEndsAt !== undefined) {
+    if (input.pausePaymentCollection) {
+      throw new EnterpriseProvisioningError('A sponsorship has no payment collection to pause')
+    }
+    sponsorshipEndsAt = parseSponsorshipEnd(input.sponsorshipEndsAt).toISOString()
+  }
   if (
     input.concurrencyLimit !== undefined &&
     parseBillingConcurrencyLimit(input.concurrencyLimit) !== input.concurrencyLimit
@@ -1584,184 +1221,90 @@ export async function issueEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('Workflow execution timeout is invalid')
   }
 
-  // Discover the lock scope without holding a transaction connection or row
-  // lock. The transaction below re-reads all membership state after taking
-  // the canonical organization → user-billing-identity lock order.
-  const [membershipSnapshot] = await db
-    .select({ role: member.role, organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, input.ownerUserId))
+  const { organizationId } = await resolveOwnerOrganizationTx(tx, {
+    ownerUserId: input.ownerUserId,
+    organizationName: input.organizationName,
+    membershipSnapshot: input.membershipSnapshot,
+  })
+
+  // Existing organizations were locked before the billing-identity lock.
+  // Newly created rows are transaction-private, so no second advisory lock
+  // is necessary and avoiding one preserves the canonical lock order.
+  const [organizationRow] = await tx
+    .select({ creditBalance: organization.creditBalance })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .for('update')
     .limit(1)
+  if (!organizationRow) throw new EnterpriseProvisioningError('Organization not found')
+  // A sponsorship freezes prepaid credit (nothing settles usage against it), so the admin's
+  // limit is the pilot's whole allowance rather than allowance plus prepaid balance.
+  const prepaidCredits =
+    sponsorshipEndsAt === undefined
+      ? dollarsToCredits(Number(organizationRow.creditBalance ?? 0))
+      : 0
+  if (input.usageLimitCredits !== undefined && input.usageLimitCredits < prepaidCredits) {
+    throw new EnterpriseProvisioningError(
+      'Enterprise usage limit cannot be below the organization prepaid balance'
+    )
+  }
+  const configuredUsageLimitCredits =
+    input.usageLimitCredits === undefined
+      ? defaultUsageLimitCredits
+      : input.usageLimitCredits - prepaidCredits
+  const normalizedInput = { ...input, usageLimitCredits: configuredUsageLimitCredits }
+  const requestKey = buildEnterpriseProvisioningRequestKey(normalizedInput, organizationId, {
+    billingInterval,
+    reportingPeriodAnchorDate,
+  })
+  const [lockedOwner] = await tx
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, input.ownerUserId)))
+    .limit(1)
+  if (lockedOwner?.role !== 'owner') {
+    throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
+  }
 
-  const result = await db.transaction(async (tx) => {
-    let organizationId: string
-    let organizationToCreate: { id: string; name: string } | null = null
-    if (membershipSnapshot) {
-      if (membershipSnapshot.role !== 'owner') {
-        throw new EnterpriseProvisioningError(
-          'The selected user is a member, but not the owner, of an organization'
-        )
-      }
-      organizationId = membershipSnapshot.organizationId
-      await acquireOrganizationMutationLock(tx, organizationId)
-      await acquireUserBillingIdentityLock(tx, input.ownerUserId)
-      const [currentMembership] = await tx
-        .select({ role: member.role, organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, input.ownerUserId))
-        .limit(1)
-      if (
-        currentMembership?.organizationId !== organizationId ||
-        currentMembership.role !== 'owner'
-      ) {
-        throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
-      }
-    } else {
-      await acquireUserBillingIdentityLock(tx, input.ownerUserId)
-      const [currentMembership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, input.ownerUserId))
-        .limit(1)
-      if (currentMembership) {
-        throw new EnterpriseProvisioningError(
-          'The selected user joined an organization while issuance was starting; retry the request'
-        )
-      }
-      if (!input.organizationName) {
-        throw new EnterpriseProvisioningError(
-          'Organization name is required when the owner has no organization'
-        )
-      }
-      organizationId = `org_${generateId()}`
-      organizationToCreate = { id: organizationId, name: input.organizationName }
-    }
+  await assertIssuanceSelection({
+    executor: tx,
+    ownerUserId: input.ownerUserId,
+    organizationId,
+    workspaceIds,
+    invitationEmails: invitationSpecs.map((invite) => invite.email),
+    seats: {
+      issued: input.seats,
+      shortfallMessage: (requiredSeats) =>
+        `Enterprise seat capacity cannot be below the ${requiredSeats} seats occupied or reserved by current members, invitations, and the selected workspace sweep`,
+    },
+  })
 
-    const [owner] = await tx
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.id, input.ownerUserId))
-      .limit(1)
-    if (!owner) throw new EnterpriseProvisioningError('Owner user not found')
-
-    if (organizationToCreate) {
-      const now = new Date()
-      await tx.insert(organization).values({
-        id: organizationToCreate.id,
-        name: organizationToCreate.name,
-        slug: slugifyOrganizationName(organizationToCreate.name, organizationToCreate.id),
-        createdAt: now,
-        updatedAt: now,
-      })
-      await tx.insert(member).values({
-        id: generateId(),
-        userId: input.ownerUserId,
-        organizationId,
-        role: 'owner',
-        createdAt: now,
-      })
-    }
-
-    // Existing organizations were locked before the billing-identity lock.
-    // Newly created rows are transaction-private, so no second advisory lock
-    // is necessary and avoiding one preserves the canonical lock order.
-    const [organizationRow] = await tx
-      .select({ creditBalance: organization.creditBalance })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-      .for('update')
-      .limit(1)
-    if (!organizationRow) throw new EnterpriseProvisioningError('Organization not found')
-    const prepaidCredits = dollarsToCredits(Number(organizationRow.creditBalance ?? 0))
-    if (input.usageLimitCredits !== undefined && input.usageLimitCredits < prepaidCredits) {
-      throw new EnterpriseProvisioningError(
-        'Enterprise usage limit cannot be below the organization prepaid balance'
+  const operationRows = await tx
+    .select()
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, ENTERPRISE_PROVISION_EVENT_TYPE),
+        sql`${outboxEvent.payload} #>> '{request,organizationId}' = ${organizationId}`
       )
-    }
-    const configuredUsageLimitCredits =
-      input.usageLimitCredits === undefined
-        ? defaultUsageLimitCredits
-        : input.usageLimitCredits - prepaidCredits
-    const normalizedInput = { ...input, usageLimitCredits: configuredUsageLimitCredits }
-    const requestKey = buildEnterpriseProvisioningRequestKey(normalizedInput, organizationId, {
-      billingInterval,
-      reportingPeriodAnchorDate,
-    })
-    const [lockedOwner] = await tx
-      .select({ role: member.role })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, input.ownerUserId)))
-      .limit(1)
-    if (lockedOwner?.role !== 'owner') {
-      throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
-    }
+    )
+    .orderBy(desc(outboxEvent.createdAt), desc(outboxEvent.id))
+    .for('update')
+    .limit(1)
+  const latestOperation = operationRows[0]
+  const latestPayload = latestOperation
+    ? parseEnterpriseProvisionPayload(latestOperation.payload)
+    : null
+  if (latestOperation && !latestPayload) {
+    throw new EnterpriseProvisioningError(
+      `Existing Enterprise issuance operation ${latestOperation.id} has an invalid payload`
+    )
+  }
 
-    await assertEnterpriseInvitationEligibility({
-      executor: tx,
-      organizationId,
-      invitationEmails: invitationSpecs.map((invite) => invite.email),
-    })
-
-    await assertEnterpriseWorkspaceSelection({
-      executor: tx,
-      ownerUserId: input.ownerUserId,
-      workspaceIds,
-    })
-    const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
-      executor: tx,
-      organizationId,
-      workspaceIds,
-      invitationEmails: invitationSpecs.map((invite) => invite.email),
-    })
-    if (input.seats < seatRequirement.requiredSeats) {
-      throw new EnterpriseProvisioningError(
-        `Enterprise seat capacity cannot be below the ${seatRequirement.requiredSeats} seats occupied or reserved by current members, invitations, and the selected workspace sweep`
-      )
-    }
-
-    const operationRows = await tx
-      .select()
-      .from(outboxEvent)
-      .where(
-        and(
-          eq(outboxEvent.eventType, ENTERPRISE_PROVISION_EVENT_TYPE),
-          sql`${outboxEvent.payload} #>> '{request,organizationId}' = ${organizationId}`
-        )
-      )
-      .orderBy(desc(outboxEvent.createdAt), desc(outboxEvent.id))
-      .for('update')
-      .limit(1)
-    const latestOperation = operationRows[0]
-    const latestPayload = latestOperation
-      ? parseEnterpriseProvisionPayload(latestOperation.payload)
-      : null
-    if (latestOperation && !latestPayload) {
-      throw new EnterpriseProvisioningError(
-        `Existing Enterprise issuance operation ${latestOperation.id} has an invalid payload`
-      )
-    }
-
-    const appliedSubscriptionId = latestPayload?.applicationResult?.subscriptionId ?? null
-    const subscriptionRows: EnterpriseSubscriptionState[] = []
-    if (appliedSubscriptionId) {
-      const [appliedSubscription] = await tx
-        .select({
-          status: subscription.status,
-          stripeSubscriptionId: subscription.stripeSubscriptionId,
-          metadata: subscription.metadata,
-        })
-        .from(subscription)
-        .where(
-          and(
-            eq(subscription.referenceId, organizationId),
-            eq(subscription.stripeSubscriptionId, appliedSubscriptionId)
-          )
-        )
-        .limit(1)
-      if (appliedSubscription) subscriptionRows.push(appliedSubscription)
-    }
-
-    const [unrelatedNonterminalSubscription] = await tx
+  const appliedSubscriptionId = latestPayload?.applicationResult?.subscriptionId ?? null
+  const subscriptionRows: EnterpriseSubscriptionState[] = []
+  if (appliedSubscriptionId) {
+    const [appliedSubscription] = await tx
       .select({
         status: subscription.status,
         stripeSubscriptionId: subscription.stripeSubscriptionId,
@@ -1771,60 +1314,98 @@ export async function issueEnterpriseProvisioning(
       .where(
         and(
           eq(subscription.referenceId, organizationId),
-          or(
-            isNull(subscription.status),
-            notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-          ),
-          appliedSubscriptionId
-            ? or(
-                isNull(subscription.stripeSubscriptionId),
-                ne(subscription.stripeSubscriptionId, appliedSubscriptionId)
-              )
-            : undefined
+          eq(subscription.stripeSubscriptionId, appliedSubscriptionId)
         )
       )
       .limit(1)
-    if (unrelatedNonterminalSubscription) {
-      subscriptionRows.push(unrelatedNonterminalSubscription)
-    }
+    if (appliedSubscription) subscriptionRows.push(appliedSubscription)
+  }
 
-    const decision = decideEnterpriseProvisioningIssue(requestKey, operationRows, subscriptionRows)
-    if (decision.kind === 'reuse') {
-      return { operationId: decision.operationId, created: false as const }
-    }
+  const [unrelatedNonterminalSubscription] = await tx
+    .select({
+      status: subscription.status,
+      stripeSubscriptionId: subscription.stripeSubscriptionId,
+      metadata: subscription.metadata,
+    })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.referenceId, organizationId),
+        or(
+          isNull(subscription.status),
+          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+        ),
+        appliedSubscriptionId
+          ? or(
+              isNull(subscription.stripeSubscriptionId),
+              ne(subscription.stripeSubscriptionId, appliedSubscriptionId)
+            )
+          : undefined
+      )
+    )
+    .limit(1)
+  if (unrelatedNonterminalSubscription) {
+    subscriptionRows.push(unrelatedNonterminalSubscription)
+  }
 
-    const request: EnterpriseProvisionRequest = {
-      requestKey,
-      ownerUserId: input.ownerUserId,
+  const decision = decideEnterpriseProvisioningIssue(requestKey, operationRows, subscriptionRows)
+  if (decision.kind === 'reuse') {
+    return {
+      operationId: decision.operationId,
+      created: false,
       organizationId,
-      requestedByEmail: input.requestedByEmail,
-      requestedByUserId: input.requestedByUserId,
-      requestedByName: input.requestedByName ?? 'Admin Panel',
-      invoiceAmountCents,
-      billingInterval,
-      reportingPeriodAnchorDate,
-      workspaceIds,
-      invitations: invitationSpecs,
-      usageLimitCredits: configuredUsageLimitCredits,
-      prepaidBalanceCreditsAtIssuance: prepaidCredits,
-      seats: input.seats,
-      ...(input.concurrencyLimit !== undefined ? { concurrencyLimit: input.concurrencyLimit } : {}),
-      ...(input.workflowExecutionTimeoutSeconds !== undefined
-        ? { workflowExecutionTimeoutSeconds: input.workflowExecutionTimeoutSeconds }
-        : {}),
-      pausePaymentCollection: input.pausePaymentCollection ?? false,
-      logoutOwnerOnApply: true,
+      workspaceCount: workspaceIds.length,
     }
-    const payload: EnterpriseProvisionPayload = {
-      version: 2,
-      request,
-      retryRevision: 0,
-      stripeProgress: {},
-    }
-    const operationId = await enqueueOutboxEvent(tx, ENTERPRISE_PROVISION_EVENT_TYPE, payload)
-    return { operationId, created: true as const }
-  })
+  }
 
+  const request: EnterpriseProvisionRequest = {
+    requestKey,
+    ownerUserId: input.ownerUserId,
+    organizationId,
+    requestedByEmail: input.requestedByEmail,
+    requestedByUserId: input.requestedByUserId,
+    requestedByName: input.requestedByName ?? 'Admin Panel',
+    invoiceAmountCents,
+    billingInterval,
+    reportingPeriodAnchorDate,
+    workspaceIds,
+    invitations: invitationSpecs,
+    usageLimitCredits: configuredUsageLimitCredits,
+    prepaidBalanceCreditsAtIssuance: prepaidCredits,
+    seats: input.seats,
+    ...(input.concurrencyLimit !== undefined ? { concurrencyLimit: input.concurrencyLimit } : {}),
+    ...(input.workflowExecutionTimeoutSeconds !== undefined
+      ? { workflowExecutionTimeoutSeconds: input.workflowExecutionTimeoutSeconds }
+      : {}),
+    pausePaymentCollection: input.pausePaymentCollection ?? false,
+    ...(sponsorshipEndsAt !== undefined ? { sponsorshipEndsAt } : {}),
+    logoutOwnerOnApply: true,
+  }
+  const payload: EnterpriseProvisionPayload = {
+    version: sponsorshipEndsAt !== undefined ? SPONSORED_ENTERPRISE_PROVISION_PAYLOAD_VERSION : 2,
+    request,
+    retryRevision: 0,
+    stripeProgress: {},
+  }
+  const operationId = await enqueueOutboxEvent(
+    tx,
+    ENTERPRISE_PROVISION_EVENT_TYPE,
+    payload,
+    sponsorshipEndsAt !== undefined
+      ? { maxAttempts: SPONSORED_ENTERPRISE_PROVISION_MAX_ATTEMPTS }
+      : undefined
+  )
+  return { operationId, created: true, organizationId, workspaceCount: workspaceIds.length }
+}
+
+/** Reads back a started Enterprise issue and audits it once the starting transaction committed. */
+export async function finishEnterpriseProvisioningIssue(
+  input: Pick<
+    IssueEnterpriseProvisioningInput,
+    'requestedByEmail' | 'requestedByUserId' | 'requestedByName'
+  >,
+  result: EnterpriseProvisioningStart
+): Promise<EnterpriseProvisioningView> {
   const view = await getEnterpriseProvisioningById(result.operationId)
   if (!view) throw new Error('Enterprise issuance operation was not persisted')
   if (result.created) {
@@ -1841,17 +1422,32 @@ export async function issueEnterpriseProvisioning(
         invoiceAmountCents: Math.round(view.invoiceAmountUsd * 100),
         billingInterval: view.billingInterval,
         reportingPeriodAnchorDate: view.reportingPeriodAnchorDate,
-        workspaceCount: workspaceIds.length,
+        workspaceCount: result.workspaceCount,
         usageLimitCredits: view.usageLimitCredits,
         seats: view.seats,
         concurrencyLimit: view.concurrencyLimit,
         workflowExecutionTimeoutSeconds: view.workflowExecutionTimeoutSeconds,
         pausePaymentCollection: view.pausePaymentCollection,
+        sponsored: view.sponsorshipEndsAt !== null,
+        ...(view.sponsorshipEndsAt !== null ? { sponsorshipEndsAt: view.sponsorshipEndsAt } : {}),
         status: view.status,
       },
     })
   }
   return view
+}
+
+export async function issueEnterpriseProvisioning(
+  input: IssueEnterpriseProvisioningInput
+): Promise<EnterpriseProvisioningView> {
+  // Discover the lock scope without holding a transaction connection or row
+  // lock. The transaction re-reads all membership state after taking
+  // the canonical organization → user-billing-identity lock order.
+  const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
+  const result = await db.transaction((tx) =>
+    startEnterpriseProvisioning(tx, { ...input, membershipSnapshot })
+  )
+  return finishEnterpriseProvisioningIssue(input, result)
 }
 
 export async function retryEnterpriseProvisioning(
@@ -1893,8 +1489,8 @@ export async function retryEnterpriseProvisioning(
       .where(eq(subscription.referenceId, payload.request.organizationId))
     const conflicting = localSubscriptions.find(
       (candidate) =>
-        subscriptionOperationId(candidate.metadata) !== operationId &&
-        isNonterminalSubscriptionStatus(candidate.status)
+        metadataString(candidate.metadata, ENTERPRISE_ISSUED_SUBSCRIPTION.metadataKey) !==
+          operationId && isNonterminalSubscriptionStatus(candidate.status)
     )
     if (conflicting) {
       throw new EnterpriseProvisioningError(
@@ -2183,51 +1779,6 @@ export async function retryEnterpriseFollowUpJob(
   return view
 }
 
-async function resolveCanonicalCustomer(params: {
-  stripe: Stripe
-  operationId: string
-  payload: EnterpriseProvisionPayload
-  owner: { id: string; name: string; email: string; stripeCustomerId: string | null }
-}): Promise<string> {
-  if (params.owner.stripeCustomerId) return params.owner.stripeCustomerId
-
-  let candidateId = params.payload.stripeProgress.customerId ?? null
-  if (!candidateId) {
-    candidateId =
-      (await findOperationCustomer(params.stripe, params.owner.email, params.operationId))?.id ??
-      null
-  }
-  if (!candidateId) {
-    const customer = await params.stripe.customers.create(
-      {
-        email: params.owner.email,
-        name: params.owner.name,
-        metadata: {
-          enterpriseOperationId: params.operationId,
-          ownerUserId: params.owner.id,
-        },
-      },
-      { idempotencyKey: `enterprise:${params.operationId}:customer` }
-    )
-    candidateId = customer.id
-  }
-
-  const attached = await db
-    .update(user)
-    .set({ stripeCustomerId: candidateId, updatedAt: new Date() })
-    .where(and(eq(user.id, params.owner.id), isNull(user.stripeCustomerId)))
-    .returning({ stripeCustomerId: user.stripeCustomerId })
-  if (attached[0]?.stripeCustomerId) return attached[0].stripeCustomerId
-
-  const [current] = await db
-    .select({ stripeCustomerId: user.stripeCustomerId })
-    .from(user)
-    .where(eq(user.id, params.owner.id))
-    .limit(1)
-  if (!current?.stripeCustomerId) throw new Error('Unable to establish canonical Stripe customer')
-  return current.stripeCustomerId
-}
-
 /**
  * The subscription create call also creates its first invoice. Freeze that
  * invoice before pausing collection so it cannot auto-finalize in the small
@@ -2351,10 +1902,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 
   const stripe = requireStripeClient()
-  const customerId = await resolveCanonicalCustomer({
+  const customerId = await resolveOwnerStripeCustomer({
     stripe,
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     operationId: context.eventId,
-    payload,
+    checkpointedCustomerId: payload.stripeProgress.customerId ?? null,
     owner: {
       id: record.ownerId,
       name: record.ownerName,
@@ -2368,7 +1920,8 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     payload = { ...payload, stripeProgress }
   }
 
-  const locallyRecoveredSubscriptionId = await inspectLocalOrganizationSubscriptions({
+  const locallyRecoveredSubscriptionId = await findLocalIssuedSubscription({
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     organizationId: request.organizationId,
     operationId: context.eventId,
     expectedStripeSubscriptionId: payload.stripeProgress.subscriptionId ?? null,
@@ -2382,6 +1935,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     organizationId: request.organizationId,
     enterpriseOperationId: context.eventId,
     invoiceAmountCents: request.invoiceAmountCents.toString(),
+    ...(request.sponsorshipEndsAt
+      ? { sponsored: 'true', sponsorshipEndsAt: request.sponsorshipEndsAt }
+      : {}),
     ...(request.reportingPeriodAnchorDate
       ? {
           reportingPeriodAnchorDate: request.reportingPeriodAnchorDate,
@@ -2400,8 +1956,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
 
   // Recover the subscription before creating supporting catalog objects. This
   // handles a prior successful create whose final outbox checkpoint was lost.
-  let stripeSubscription = await inspectStripeOrganizationSubscriptions({
+  let stripeSubscription = await findStripeIssuedSubscription({
     stripe,
+    kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
     customerId,
     organizationId: request.organizationId,
     operationId: context.eventId,
@@ -2474,8 +2031,9 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
 
     // A different process may have created a subscription while catalog
     // recovery was running. Re-scan immediately before the create call.
-    stripeSubscription = await inspectStripeOrganizationSubscriptions({
+    stripeSubscription = await findStripeIssuedSubscription({
       stripe,
+      kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
       customerId,
       organizationId: request.organizationId,
       operationId: context.eventId,
@@ -2491,14 +2049,16 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
     // outbox intent. Re-read local state and capacity at the final external
     // side-effect boundary as defense in depth against a checkout/webhook that
     // was already in flight before the intent was committed.
-    const finalLocalSubscriptionId = await inspectLocalOrganizationSubscriptions({
+    const finalLocalSubscriptionId = await findLocalIssuedSubscription({
+      kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
       organizationId: request.organizationId,
       operationId: context.eventId,
       expectedStripeSubscriptionId: expectedSubscriptionId,
     })
     if (finalLocalSubscriptionId) {
-      stripeSubscription = await inspectStripeOrganizationSubscriptions({
+      stripeSubscription = await findStripeIssuedSubscription({
         stripe,
+        kind: ENTERPRISE_ISSUED_SUBSCRIPTION,
         customerId,
         organizationId: request.organizationId,
         operationId: context.eventId,
@@ -2506,17 +2066,14 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
       })
     }
 
-    const finalSeatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    await assertIssuanceStillHolds({
       executor: db,
       organizationId: request.organizationId,
+      ownerUserId: request.ownerUserId,
+      seats: request.seats,
       workspaceIds: request.workspaceIds,
       invitationEmails: request.invitations.map((invite) => invite.email),
     })
-    if (request.seats < finalSeatRequirement.requiredSeats) {
-      throw new Error(
-        'Enterprise seat capacity is below current occupied or reserved seats, including the selected workspace sweep'
-      )
-    }
   }
 
   if (!stripeSubscription) {
@@ -2526,6 +2083,12 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
       {
         customer: customerId,
         items: [{ price: priceId, quantity: 1 }],
+        ...(request.sponsorshipEndsAt
+          ? sponsorshipSubscriptionTerms(
+              await ensureSponsorshipCoupon(stripe),
+              new Date(request.sponsorshipEndsAt)
+            )
+          : {}),
         collection_method: 'send_invoice',
         days_until_due: INVOICE_DAYS_UNTIL_DUE,
         metadata,
@@ -2544,6 +2107,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 
   if (!createdSubscription || request.pausePaymentCollection) {
+    // A recovered subscription may have been created without the sponsorship terms (by a release
+    // that predates sponsored issues), and the webhook would never match it. Setting them again is
+    // idempotent; an invoice already sent at full price is not undone here. The key differs from
+    // a plain retry's so a key such a release used with other parameters cannot collide.
+    const recoveredSponsorshipEndsAt = createdSubscription ? undefined : request.sponsorshipEndsAt
     stripeSubscription = await stripe.subscriptions.update(
       stripeSubscription.id,
       {
@@ -2552,11 +2120,17 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
           enterpriseRetryRevision: payload.retryRevision.toString(),
         },
         pause_collection: request.pausePaymentCollection ? { behavior: 'keep_as_draft' } : '',
+        ...(recoveredSponsorshipEndsAt
+          ? sponsorshipSubscriptionTerms(
+              await ensureSponsorshipCoupon(stripe),
+              new Date(recoveredSponsorshipEndsAt)
+            )
+          : {}),
       },
       {
         idempotencyKey: createdSubscription
           ? `enterprise:${context.eventId}:pause-collection`
-          : `enterprise:${context.eventId}:retry:${payload.retryRevision}`,
+          : `enterprise:${context.eventId}:retry:${payload.retryRevision}${recoveredSponsorshipEndsAt ? ':sponsorship' : ''}`,
       }
     )
   }
@@ -2571,6 +2145,11 @@ export const provisionEnterpriseInStripe: OutboxHandler<unknown> = async (rawPay
   }
 }
 
+/**
+ * Writes an Enterprise configuration intent's metadata to Stripe. It runs outside the
+ * sponsorship lease on purpose: its intents carry no sponsorship keys (`sponsored`,
+ * `sponsorshipEndsAt` are stripped when enqueued), so it cannot change a sponsorship's terms.
+ */
 export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
   rawPayload,
   context
@@ -2590,7 +2169,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     .limit(1)
   if (!subscriptionRow?.stripeSubscriptionId) return
   const stripeSubscriptionId = subscriptionRow.stripeSubscriptionId
-  if (metadataRecord(subscriptionRow.metadata).simConfigOperationId === context.eventId) return
+  if (toRecord(subscriptionRow.metadata).simConfigOperationId === context.eventId) return
 
   return withEnterpriseReconciliationLease(stripeSubscriptionId, async () => {
     const [currentSubscription] = await db
@@ -2598,7 +2177,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
       .from(subscription)
       .where(eq(subscription.id, payload.subscriptionId))
       .limit(1)
-    if (metadataRecord(currentSubscription?.metadata).simConfigOperationId === context.eventId) {
+    if (toRecord(currentSubscription?.metadata).simConfigOperationId === context.eventId) {
       return
     }
 
@@ -2655,7 +2234,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
         deliveryState,
         context,
       })
-      return waitForEnterpriseWebhookAcknowledgement(latestPayload.data.acknowledgement, context)
+      return deferUntilWebhookAcknowledged(latestPayload.data.acknowledgement, context)
     }
     if (latestPayload.data.terms) {
       if (enterpriseMetadataIntentProviderAccepted(latestPayload.data)) {
@@ -2668,7 +2247,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     }
 
     const desiredSeats = Number(latestPayload.data.metadata.seats)
-    const currentSeatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    const currentSeatRequirement = await getIssuanceSeatRequirement({
       executor: db,
       organizationId: subscriptionRow.referenceId,
       workspaceIds: [],
@@ -2715,7 +2294,7 @@ export const syncEnterpriseMetadataInStripe: OutboxHandler<unknown> = async (
     // canonical subscription row. Normal delivery latency has a durable grace
     // window that does not consume handler attempts. A genuinely missing
     // acknowledgement begins consuming the finite outbox budget after it.
-    return waitForEnterpriseWebhookAcknowledgement(latestPayload.data.acknowledgement, context)
+    return deferUntilWebhookAcknowledged(latestPayload.data.acknowledgement, context)
   })
 }
 
@@ -2748,6 +2327,7 @@ export const moveEnterpriseWorkspace: OutboxHandler<unknown> = async (rawPayload
     workspaceId: payload.workspaceId,
     destinationOrganizationId: payload.destinationOrganizationId,
     expectedOwnerId: payload.expectedOwnerId,
+    issuedDestination: { ownerUserId: payload.expectedOwnerId },
     adminEmail: payload.adminEmail,
     auditActor: {
       id: payload.adminUserId,
@@ -2888,6 +2468,53 @@ async function resolveEnterpriseInvitationApplicationState(
   }
 }
 
+/**
+ * The applied issue an invitation follow-up belongs to: its organization, owner, the workspaces
+ * the invitation grants, and who requested it. Null until the issue has applied.
+ */
+function resolveIssuanceInvitationContext(
+  source: IssuanceInvitationSource,
+  parentRow: { eventType: string; payload: unknown } | undefined
+): {
+  organizationId: string
+  ownerUserId: string
+  workspaceIds: string[]
+  auditActor: { id: string | null; name: string; email: string | null }
+} | null {
+  if (source === 'enterprise') {
+    const provisioning =
+      parentRow?.eventType === ENTERPRISE_PROVISION_EVENT_TYPE
+        ? parseEnterpriseProvisionPayload(parentRow.payload)
+        : null
+    if (!provisioning?.applicationResult) return null
+    return {
+      organizationId: provisioning.request.organizationId,
+      ownerUserId: provisioning.request.ownerUserId,
+      workspaceIds: provisioning.request.workspaceIds,
+      auditActor: {
+        id: provisioning.request.requestedByUserId,
+        name: provisioning.request.requestedByName,
+        email: provisioning.request.requestedByEmail,
+      },
+    }
+  }
+  const issue =
+    parentRow?.eventType === SPONSORED_TEAM_ISSUE_EVENT_TYPE
+      ? parseSponsoredTeamIssuePayload(parentRow.payload)
+      : null
+  if (!issue?.setupEnqueuedAt) return null
+  return {
+    organizationId: issue.organizationId,
+    ownerUserId: issue.ownerUserId,
+    workspaceIds: issue.workspaceIds,
+    auditActor: {
+      id: issue.requestedBy.userId,
+      name: issue.requestedBy.name,
+      email: issue.requestedBy.email,
+    },
+  }
+}
+
 export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload, context) => {
   const parsed = enterpriseInvitePeoplePayloadSchema.safeParse(rawPayload)
   if (!parsed.success) throw new Error('Invalid Enterprise invitation outbox payload')
@@ -2901,25 +2528,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     .limit(1)
   let workspaceIds: string[]
   let auditActor: { id: string | null; name: string; email: string | null }
-  if (payload.source === 'enterprise') {
-    const provisioning =
-      parentRow?.eventType === ENTERPRISE_PROVISION_EVENT_TYPE
-        ? parseEnterpriseProvisionPayload(parentRow.payload)
-        : null
-    if (
-      !provisioning?.applicationResult ||
-      provisioning.request.organizationId !== payload.organizationId ||
-      provisioning.request.ownerUserId !== payload.ownerUserId
-    ) {
-      throw new Error('Enterprise provisioning context is unavailable for invitation delivery')
-    }
-    workspaceIds = provisioning.request.workspaceIds
-    auditActor = {
-      id: provisioning.request.requestedByUserId,
-      name: provisioning.request.requestedByName,
-      email: provisioning.request.requestedByEmail,
-    }
-  } else {
+  if (payload.source === 'admin') {
     const operation =
       parentRow?.eventType === ADMIN_INVITATION_OPERATION_EVENT_TYPE
         ? parseAdminInvitationOperationPayload(parentRow.payload)
@@ -2933,6 +2542,17 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     }
     workspaceIds = operation.request.workspaceIds
     auditActor = operation.request.actor
+  } else {
+    const issue = resolveIssuanceInvitationContext(payload.source, parentRow)
+    if (
+      !issue ||
+      issue.organizationId !== payload.organizationId ||
+      issue.ownerUserId !== payload.ownerUserId
+    ) {
+      throw new Error('Issue operation context is unavailable for invitation delivery')
+    }
+    workspaceIds = issue.workspaceIds
+    auditActor = issue.auditActor
   }
   if (workspaceIds.length === 0) {
     throw new Error('Invitation operation has no selected workspace grants')
@@ -2955,7 +2575,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
     return deferOutboxHandler('Waiting for an earlier invitation recipient', undefined, false)
   }
 
-  if (payload.source === 'enterprise') {
+  if (payload.source !== 'admin') {
     const moveRows = await db
       .select({ status: outboxEvent.status })
       .from(outboxEvent)
@@ -2970,7 +2590,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
       moveRows.some((row) => row.status !== 'completed')
     ) {
       return deferOutboxHandler(
-        'Waiting for the Enterprise workspace sweep before sending invitations',
+        'Waiting for the workspace sweep before sending invitations',
         undefined,
         false
       )

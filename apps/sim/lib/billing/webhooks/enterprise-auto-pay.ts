@@ -4,13 +4,13 @@ import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { withEnterpriseReconciliationLease } from '@/lib/billing/stripe-lease'
 import { getCustomerId, getPaymentMethodId } from '@/lib/billing/stripe-payment-method'
 import {
   hasPaidSubscriptionStatus,
   isEnterpriseSelfServe,
   isSelfServeEnterpriseMetadata,
 } from '@/lib/billing/subscriptions/utils'
-import { withEnterpriseReconciliationLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 
 const logger = createLogger('EnterpriseAutoPay')
 

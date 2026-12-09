@@ -2,9 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { adminDashboardReviewEnterpriseOwnerClaimContract } from '@/lib/api/contracts/v1/admin/dashboard'
 import { parseRequest } from '@/lib/api/server'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { reviewEnterpriseOwnerClaim } from '@/lib/billing/enterprise-owner-claim'
-import { EnterpriseProvisioningError } from '@/lib/billing/enterprise-provisioning'
+import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import { reviewLegacyOwnerClaim } from '@/lib/billing/issued-subscriptions/offers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuth } from '@/app/api/v1/admin/middleware'
 import {
@@ -17,6 +16,7 @@ import {
 
 const logger = createLogger('AdminEnterpriseOwnerClaimReviewAPI')
 
+/** Owner-claim admin routes the admin UI calls until it moves to `subscription-offers`; remove in SIM-941. */
 export const POST = withRouteHandler(
   withAdminAuth(async (request) => {
     const parsed = await parseRequest(
@@ -30,20 +30,9 @@ export const POST = withRouteHandler(
     )
     if (!parsed.success) return parsed.response
     try {
-      const { usageLimitDollars, ...body } = parsed.data.body
-      return singleResponse(
-        await reviewEnterpriseOwnerClaim({
-          ...body,
-          usageLimitCredits:
-            usageLimitDollars === undefined ? undefined : dollarsToCredits(usageLimitDollars),
-          requestedByEmail: 'admin-review',
-          requestedByUserId: null,
-          requestedByName: 'Admin Panel',
-        })
-      )
+      return singleResponse(await reviewLegacyOwnerClaim(parsed.data.body))
     } catch (error) {
-      if (error instanceof EnterpriseProvisioningError)
-        return adminBadRequestResponse(error.message)
+      if (error instanceof IssuedSubscriptionError) return adminBadRequestResponse(error.message)
       logger.error('Failed to review Enterprise owner claim', { error })
       return adminInternalErrorResponse(
         getErrorMessage(error, 'Failed to review the Enterprise owner invitation')

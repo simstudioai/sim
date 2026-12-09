@@ -24,9 +24,9 @@ import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/cor
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isEnterprise, isFree, isPaid, isTeam } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import type { OrgAllowanceInput } from '@/lib/billing/subscriptions/utils'
 import {
-  canEditUsageLimit,
   formatTrialEndDate,
   getFreeTierAllowance,
   getFreeTierLimit,
@@ -394,7 +394,7 @@ export async function getUserUsageLimitInfo(userId: string): Promise<UsageLimitI
         ? toNumber(toDecimal(stats.currentUsageLimit))
         : getFreeTierAllowance(stats.freeTierEligible)
       minimumLimit = getPerUserMinimumLimit(subscription, stats.freeTierEligible)
-      canEdit = canEditUsageLimit(subscription)
+      canEdit = billingPolicy(subscription, subscription?.sponsorship).usageLimitEditable
     }
 
     return {
@@ -436,7 +436,7 @@ export async function updateUserUsageLimit(
       return { success: false, error: 'Free plan users cannot edit usage limits' }
     }
 
-    if (!canEditUsageLimit(subscription)) {
+    if (!billingPolicy(subscription, subscription.sponsorship).usageLimitEditable) {
       return {
         success: false,
         error: isTrialingSubscription(subscription)

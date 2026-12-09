@@ -2,12 +2,14 @@ import { db, dbReplica } from '@sim/db'
 import {
   enterpriseSeatTrueUp,
   organization,
+  subscriptionSponsorship,
   subscription as subscriptionTable,
 } from '@sim/db/schema'
-import { and, desc, eq, gt, isNull } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
   getOrganizationBillingBlockState,
   getUpgradeWorkspaceId,
@@ -16,13 +18,13 @@ import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/repo
 import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy, sponsoredSeatCount } from '@/lib/billing/subscriptions/policy'
 import {
   type EnterpriseSelfServeTerms,
   getEffectiveSeats,
   getEnterpriseSelfServeTerms,
   getOrgIncludedUsageDollars,
   getSubscriptionWeeklyRefreshDollars,
-  isHardCappedEnterprise,
   resolveBillingInterval,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
@@ -50,6 +52,8 @@ export interface OrganizationBillingSummaryResult {
   blockedByOrgOwner: boolean
   upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
+  /** Whether a live sponsorship governs the organization now; false once it ended or continued. */
+  sponsored: boolean
   /** The contract terms when the organization's Enterprise contract is self-serve, else null. */
   enterpriseSelfServe:
     | (EnterpriseSelfServeTerms & {
@@ -103,6 +107,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       latestSubscriptionRows,
       billingStatus,
       upgradeWorkspaceId,
+      governing,
     ] = await Promise.all([
       db
         .select({
@@ -118,13 +123,19 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         onError: 'throw',
       }),
       db
-        .select()
+        .select({ ...getTableColumns(subscriptionTable), sponsorship: subscriptionSponsorship })
         .from(subscriptionTable)
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscriptionTable.id)
+        )
         .where(eq(subscriptionTable.referenceId, organizationId))
         .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
         .limit(1),
       getOrganizationBillingBlockState(organizationId, actorUserId, db),
       getUpgradeWorkspaceId({ type: 'organization', id: organizationId }, db),
+      // A sponsorship governs only while it is live: never an ended or continued one.
+      getOrganizationBillingPolicy(db, organizationId),
     ])
 
     const organizationRecord = organizationRows[0]
@@ -192,12 +203,19 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
           peakExtraSeats: openWindow?.peakExtraSeats ?? 0,
         }
       : null
-    // A hard-capped Enterprise contract includes exactly its configured limit.
+    // A hard-capped subscription (contract Enterprise or sponsored pilot) includes exactly its
+    // configured limit; a sponsored Team includes its allowance, and its credit sits on top.
     const minimumBillingAmount = !entitledSubscription
       ? 0
-      : isHardCappedEnterprise(entitledSubscription)
+      : billingPolicy(entitledSubscription, entitledSubscription.sponsorship).enterprise ===
+          'contract'
         ? (configuredLimit ?? 0)
-        : getOrgIncludedUsageDollars(entitledSubscription)
+        : getOrgIncludedUsageDollars({
+            ...entitledSubscription,
+            seats:
+              sponsoredSeatCount(entitledSubscription, entitledSubscription.sponsorship) ??
+              entitledSubscription.seats,
+          })
     const totalUsageLimit =
       configuredLimit === null
         ? minimumBillingAmount
@@ -219,6 +237,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ...billingStatus,
       upgradeWorkspaceId,
       userRole,
+      sponsored: governing.policy.sponsorship !== null,
       enterpriseSelfServe,
     }
   },

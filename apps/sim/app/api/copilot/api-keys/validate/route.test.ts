@@ -467,6 +467,43 @@ describe('POST /api/copilot/api-keys/validate billing protocols', () => {
       ...ACCOUNT_BILLING_DECISION,
       payerSubscriptionId: ACCOUNT_SUBSCRIPTION.id,
       payerBillsOverage: true,
+      payerCapEnforcement: 'none',
+      payerPlan: ACCOUNT_SUBSCRIPTION.plan,
+      payerStatus: ACCOUNT_SUBSCRIPTION.status,
+      payerSponsorship: null,
+    })
+  })
+
+  it('records a sponsored direct-v1 payer as capped mid-run, with the overage flag older pods read', async () => {
+    mockSerializeAccountBillingDecisionHeader.mockImplementation((decision: object) =>
+      encodeURIComponent(JSON.stringify(decision))
+    )
+    mockGetHighestPrioritySubscription.mockResolvedValueOnce({
+      id: 'sponsored-subscription',
+      plan: 'team_6000',
+      status: 'active',
+      metadata: {},
+      sponsorship: { kind: 'team', continuedAt: null },
+    })
+
+    const res = await POST(
+      request(
+        { userId: 'user-1', workspaceId: 'local-self-hosted-workspace' },
+        {
+          'x-sim-billing-protocol': 'direct-v1',
+          'x-sim-billing-request-id': '0190c03f-9f7d-4b79-8b58-e7f779fd29e1',
+        }
+      ),
+      createRouteContext({})
+    )
+
+    expect(res.status).toBe(200)
+    expect(
+      JSON.parse(decodeURIComponent(res.headers.get('x-sim-billing-account-decision') ?? ''))
+    ).toMatchObject({
+      payerSubscriptionId: 'sponsored-subscription',
+      payerBillsOverage: true,
+      payerCapEnforcement: 'strict',
     })
   })
 

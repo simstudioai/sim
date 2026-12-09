@@ -16,6 +16,7 @@ import { backfillPublicShareEntitiesMigration } from '@sim/db/script-migrations/
 import { validateFileWorkspaceBindingMigration } from '@sim/db/script-migrations/0035_validate_file_workspace_binding'
 import { archiveLegacyScheduledJobsMigration } from '@sim/db/script-migrations/0036_archive_legacy_scheduled_jobs'
 import { sealAccountTokensMigration } from '@sim/db/script-migrations/0037_seal_account_tokens'
+import { backfillIssuedSubscriptionOffersMigration } from '@sim/db/script-migrations/0038_backfill_issued_subscription_offers'
 import { createLogger } from '@sim/logger'
 import type { Sql } from 'postgres'
 import { backfillTableOrderKeys } from './0001_backfill_table_order_keys'
@@ -75,6 +76,8 @@ export const scriptMigrations: readonly ScriptMigration[] = [
   archiveLegacyScheduledJobsMigration,
   /** Defers until this deployment seals account token writes; see its `up`. */
   sealAccountTokensMigration,
+  /** Copies Enterprise owner claims into the offer table; rerun after the old release drains. */
+  backfillIssuedSubscriptionOffersMigration,
 ]
 
 /**

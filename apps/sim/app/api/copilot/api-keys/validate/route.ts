@@ -28,14 +28,16 @@ import {
 } from '@/lib/billing/core/attribution'
 import { payerHasChatAccess } from '@/lib/billing/core/chat-access'
 import {
-  isCappedRunPayer,
   readMidRunAccountUsageVerdict,
   readMidRunUsageVerdict,
+  runCapEnforcement,
 } from '@/lib/billing/core/mid-run-usage'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { isEnterprisePlan } from '@/lib/billing/core/subscription'
 import { deriveBillingContext } from '@/lib/billing/core/usage-log'
-import { billsOverage } from '@/lib/billing/subscriptions/utils'
+import { isPaid } from '@/lib/billing/plan-helpers'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
+import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { resolveUsageUpgradePayload, type UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -276,6 +278,7 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
     })
     const billingContext = deriveBillingContext(admission.userId, subscription)
     const usage = await checkServerSideUsageLimits(admission.userId, subscription, billingContext)
+    const policy = billingPolicy(subscription, subscription?.sponsorship)
     return {
       isExceeded: usage.isExceeded,
       currentUsage: usage.currentUsage,
@@ -293,7 +296,16 @@ async function checkAdmissionUsage(admission: AdmissionBillingDecision): Promise
             : {}),
         },
         ...(subscription ? { payerSubscriptionId: subscription.id } : {}),
-        payerBillsOverage: billsOverage(subscription),
+        // Staging's meaning, which pods still running it read: a paid plan past its trial.
+        payerBillsOverage:
+          subscription !== null &&
+          isPaid(subscription.plan) &&
+          !isTrialingSubscription(subscription),
+        payerCapEnforcement: policy.capEnforcement,
+        ...(subscription
+          ? { payerPlan: subscription.plan, payerStatus: subscription.status ?? null }
+          : {}),
+        payerSponsorship: policy.sponsorship,
       },
     }
   }
@@ -463,7 +475,9 @@ export const POST = withRouteHandler((req: NextRequest) =>
           const unreadCappedPayer =
             verdict?.status === 'unknown' &&
             billing !== null &&
-            isCappedRunPayer(billing.kind === 'attributed' ? billing.attribution : billing.decision)
+            runCapEnforcement(
+              billing.kind === 'attributed' ? billing.attribution : billing.decision
+            ) === 'strict'
           if (verdict?.status === 'exceeded' || unreadCappedPayer) {
             logger.info('[API VALIDATION] Continuation usage exceeded', {
               userId,

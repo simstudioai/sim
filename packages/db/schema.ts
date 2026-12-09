@@ -1913,6 +1913,120 @@ export const subscription = pgTable(
 )
 
 /**
+ * A sponsorship of one subscription: an admin-issued, fully discounted Team or Enterprise plan that
+ * ends on a set date. The row is the source of truth for the sponsorship's lifecycle; the Stripe
+ * subscription carries the same terms (`sponsored`, `sponsorshipEndsAt` metadata, the 100% coupon
+ * and `cancel_at`) because the lifecycle sync writes them there. It is created in the transaction
+ * that writes the sponsored subscription row and outlives the sponsorship: once the paid phase
+ * starts, `continuedAt` is set and the subscription bills as an ordinary paid plan.
+ */
+export const subscriptionSponsorship = pgTable(
+  'subscription_sponsorship',
+  {
+    subscriptionId: text('subscription_id')
+      .primaryKey()
+      .references(() => subscription.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** `team` (Pro or Max for Teams) or `enterprise` (an Enterprise pilot). */
+    kind: text('kind').$type<'team' | 'enterprise'>().notNull(),
+    /**
+     * The seats the sponsorship covers: its fixed seat cap and, for a Team, its allowance. Set at
+     * issue and when an admin changes a pilot's seats; the subscription row's seats follow it.
+     */
+    seats: integer('seats').notNull(),
+    /** When the sponsored phase ends: Stripe's `cancel_at`, or the paid phase's start. */
+    endsAt: timestamp('ends_at').notNull(),
+    /** The end date it was issued with, so a moved date shows as extended. */
+    originalEndsAt: timestamp('original_ends_at').notNull(),
+    /** Bumped by every lifecycle change that the sponsorship sync must carry to Stripe. */
+    revision: integer('revision').notNull().default(0),
+    /**
+     * The last revision the sync saw Stripe hold. Diagnostic: nothing reads it to decide what to
+     * write; a change still above it once the sponsorship ended is reported as never reaching
+     * Stripe (the sync's too-late error).
+     */
+    appliedRevision: integer('applied_revision').notNull().default(0),
+    /**
+     * How the sponsorship continues on paid at `endsAt`, or null when it simply ends:
+     * `{source, requestedAt, requestedByUserId, card?, contract?}`. A Team continues on the card
+     * its owner saved, an Enterprise pilot on the contract an admin converted it to.
+     */
+    continuation: jsonb('continuation').$type<SponsorshipContinuationRecord>(),
+    /** Set when an admin ended the sponsorship now; nothing is synced to Stripe after it. */
+    endRequestedAt: timestamp('end_requested_at'),
+    /** Set when the paid phase started; the subscription is an ordinary paid plan from then on. */
+    continuedAt: timestamp('continued_at'),
+    /**
+     * A sponsored Team's rollover settlement: how much of its elapsed, still unclosed period's
+     * overage has been dealt with, whether taken from prepaid credit or absorbed, and the
+     * `periodStart` that period ended at. Set when the period rolls over so the new period's limit
+     * never counts credit the elapsed period used; cycle close then takes only what was recorded
+     * since. Counts only while `rolloverSettledPeriodStart` equals the period being closed, so a
+     * settlement left from an earlier period is never mistaken for this one.
+     */
+    rolloverSettledPeriodStart: timestamp('rollover_settled_period_start'),
+    rolloverSettledAmount: decimal('rollover_settled_amount'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Live-sponsorship lookups by organization, and `ON DELETE CASCADE` from it. */
+    organizationIdx: index('subscription_sponsorship_organization_idx').on(table.organizationId),
+    kindValid: check(
+      'subscription_sponsorship_kind_check',
+      sql`${table.kind} IS NOT NULL AND ${table.kind} IN ('team', 'enterprise')`
+    ),
+    seatsValid: check(
+      'subscription_sponsorship_seats_check',
+      sql`${table.seats} IS NOT NULL AND ${table.seats} >= 1`
+    ),
+    /** Stripe dates are whole seconds, so the end date is stored on one. */
+    endsAtWholeSecond: check(
+      'subscription_sponsorship_ends_at_check',
+      sql`date_trunc('second', ${table.endsAt}) = ${table.endsAt}`
+    ),
+    revisionValid: check(
+      'subscription_sponsorship_revision_check',
+      sql`${table.revision} IS NOT NULL AND ${table.revision} >= 0 AND ${table.appliedRevision} IS NOT NULL AND ${table.appliedRevision} >= 0 AND ${table.appliedRevision} <= ${table.revision}`
+    ),
+    /**
+     * A Team continues on the owner's card, an Enterprise pilot on its converted contract. A
+     * missing key reads as NULL, which COALESCE fails rather than lets through.
+     */
+    continuationValid: check(
+      'subscription_sponsorship_continuation_check',
+      sql`${table.continuation} IS NULL OR COALESCE(jsonb_typeof(${table.continuation}) = 'object'
+        AND ${table.continuation} ->> 'source' IN ('owner', 'admin')
+        AND jsonb_typeof(${table.continuation} -> CASE WHEN ${table.kind} = 'team' THEN 'card' ELSE 'contract' END) = 'object', false)`
+    ),
+    continuedNeedsContinuation: check(
+      'subscription_sponsorship_continued_at_check',
+      sql`${table.continuedAt} IS NULL OR ${table.continuation} IS NOT NULL`
+    ),
+    /** Only a sponsored Team spends prepaid credit, so only it settles a rollover. */
+    rolloverSettlement: check(
+      'subscription_sponsorship_rollover_check',
+      sql`(${table.rolloverSettledPeriodStart} IS NULL AND ${table.rolloverSettledAmount} IS NULL)
+        OR (${table.rolloverSettledPeriodStart} IS NOT NULL AND ${table.rolloverSettledAmount} IS NOT NULL AND ${table.rolloverSettledAmount} >= 0 AND ${table.kind} = 'team')`
+    ),
+  })
+)
+
+/** A sponsorship's continuation as `subscription_sponsorship.continuation` stores it. */
+export interface SponsorshipContinuationRecord {
+  /** An owner's own choice, which the owner may withdraw, or an admin conversion, which they may not. */
+  source: 'owner' | 'admin'
+  requestedAt: string
+  requestedByUserId: string | null
+  /** The card the owner saved for a Team continuation. */
+  card?: { paymentMethodId: string; setupSessionId: string; label: string }
+  /** The contract an admin converted an Enterprise sponsorship to. */
+  contract?: { priceId: string; invoiceAmountCents: number; billingInterval: 'month' | 'year' }
+}
+
+/**
  * One seat true-up window of a self-serve Enterprise contract: a quarter of an annual term, or a
  * monthly term. The seat sweep raises `peakExtraSeats` to the most members past the contract it
  * sees while the window is open, priced at the rate in force when the window opened, then bills
@@ -6064,6 +6178,154 @@ export const outboxEvent = pgTable(
     eventTypeCreatedIdx: index('outbox_event_type_created_idx').on(
       table.eventType,
       table.createdAt
+    ),
+  })
+)
+
+/**
+ * A plan an admin offered to an email address: sponsored Pro for Teams, Max for Teams or Enterprise,
+ * or a paid Enterprise contract. The recipient claims it through an emailed link; claiming creates
+ * their organization and starts the issue operation for the offer's kind. Until the claim this row
+ * is the source of truth for the terms; after it, the subscription and Stripe are, and the terms
+ * here are frozen history. Enterprise owner claims created before offers existed were copied in
+ * with their claim id as the offer id.
+ */
+export const issuedSubscriptionOffer = pgTable(
+  'issued_subscription_offer',
+  {
+    id: text('id').primaryKey(),
+    /** Folded like `foldedEmail(user.email)`, the identity the signed-in claimant must match. */
+    recipientEmail: text('recipient_email').notNull(),
+    kind: text('kind').$type<'sponsored' | 'paid'>().notNull(),
+    plan: text('plan').$type<'pro_for_teams' | 'max_for_teams' | 'enterprise'>().notNull(),
+    seats: integer('seats').notNull(),
+    /** Null takes the claimant's name at claim time. */
+    organizationName: text('organization_name'),
+    /** Sponsorship end; set exactly when `kind = 'sponsored'`. */
+    endsAt: timestamp('ends_at'),
+    /** Enterprise terms; null takes today's defaults. */
+    usageLimitCredits: bigint('usage_limit_credits', { mode: 'number' }),
+    concurrencyLimit: integer('concurrency_limit'),
+    workflowExecutionTimeoutSeconds: integer('workflow_execution_timeout_seconds'),
+    /** Contract terms; set exactly when `kind = 'paid'`. */
+    invoiceAmountCents: bigint('invoice_amount_cents', { mode: 'number' }),
+    billingInterval: text('billing_interval').$type<'month' | 'year'>(),
+    pausePaymentCollection: boolean('pause_payment_collection'),
+    /** People invited to the claimant's workspaces once the plan is active: `{email, role, permission}`. */
+    invitations: jsonb('invitations').notNull().default(sql`'[]'::jsonb`),
+    /** SHA-256 of the claim link's token; replaced when the offer is resent. */
+    tokenHash: text('token_hash').notNull(),
+    claimExpiresAt: timestamp('claim_expires_at').notNull(),
+    status: text('status')
+      .$type<'open' | 'claimed' | 'revoked' | 'expired'>()
+      .notNull()
+      .default('open'),
+    /** Caller-chosen key that makes a retried issue return the existing offer. */
+    issuanceKey: text('issuance_key'),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    claimantUserId: text('claimant_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /** Outbox id of the issue operation started at claim. No FK: outbox rows are pruned. */
+    issueOperationId: text('issue_operation_id'),
+    claimedAt: timestamp('claimed_at'),
+    /** The admin actor that issued the offer: `{id, name, email}`. */
+    createdByActor: jsonb('created_by_actor').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at'),
+  },
+  (table) => ({
+    /** The sign-in banner looks up open offers by email. */
+    recipientStatusIdx: index('issued_subscription_offer_recipient_status_idx').on(
+      table.recipientEmail,
+      table.status
+    ),
+    /** The admin list pages by status and creation. */
+    statusCreatedIdx: index('issued_subscription_offer_status_created_idx').on(
+      table.status,
+      table.createdAt,
+      table.id
+    ),
+    issuanceKeyUnique: uniqueIndex('issued_subscription_offer_issuance_key_unique')
+      .on(table.issuanceKey)
+      .where(sql`${table.issuanceKey} IS NOT NULL`),
+    /** Keeps `ON DELETE SET NULL` from scanning the table when an organization or user goes. */
+    organizationIdx: index('issued_subscription_offer_organization_idx')
+      .on(table.organizationId)
+      .where(sql`${table.organizationId} IS NOT NULL`),
+    claimantIdx: index('issued_subscription_offer_claimant_idx')
+      .on(table.claimantUserId)
+      .where(sql`${table.claimantUserId} IS NOT NULL`),
+    recipientEmailFolded: check(
+      'issued_subscription_offer_recipient_email_check',
+      sql`${table.recipientEmail} = lower(btrim(${table.recipientEmail})) AND length(${table.recipientEmail}) BETWEEN 3 AND 320`
+    ),
+    kindValid: check(
+      'issued_subscription_offer_kind_check',
+      sql`${table.kind} IN ('sponsored', 'paid')`
+    ),
+    planValid: check(
+      'issued_subscription_offer_plan_check',
+      sql`${table.plan} IN ('pro_for_teams', 'max_for_teams', 'enterprise') AND (${table.kind} = 'sponsored' OR ${table.plan} = 'enterprise')`
+    ),
+    /** A Team sponsorship holds at most 500 seats; Enterprise contracts keep their own ceiling. */
+    seatsValid: check(
+      'issued_subscription_offer_seats_check',
+      sql`${table.seats} >= 1 AND ${table.seats} <= CASE WHEN ${table.plan} = 'enterprise' THEN 100000 ELSE 500 END`
+    ),
+    endsAtByKind: check(
+      'issued_subscription_offer_ends_at_check',
+      sql`(${table.kind} = 'sponsored') = (${table.endsAt} IS NOT NULL)`
+    ),
+    enterpriseTerms: check(
+      'issued_subscription_offer_enterprise_terms_check',
+      sql`(${table.plan} = 'enterprise' OR (${table.usageLimitCredits} IS NULL AND ${table.concurrencyLimit} IS NULL AND ${table.workflowExecutionTimeoutSeconds} IS NULL))
+        AND (${table.usageLimitCredits} IS NULL OR ${table.usageLimitCredits} >= 0)
+        AND (${table.concurrencyLimit} IS NULL OR ${table.concurrencyLimit} > 0)
+        AND (${table.workflowExecutionTimeoutSeconds} IS NULL OR ${table.workflowExecutionTimeoutSeconds} > 0)`
+    ),
+    /** A sponsored pilot has no contract price, so its allowance is the usage limit it names. */
+    sponsoredEnterpriseAllowance: check(
+      'issued_subscription_offer_sponsored_enterprise_allowance_check',
+      sql`NOT (${table.kind} = 'sponsored' AND ${table.plan} = 'enterprise') OR (${table.usageLimitCredits} IS NOT NULL AND ${table.usageLimitCredits} > 0)`
+    ),
+    contractTerms: check(
+      'issued_subscription_offer_contract_terms_check',
+      sql`CASE WHEN ${table.kind} = 'paid'
+        THEN ${table.invoiceAmountCents} IS NOT NULL AND ${table.invoiceAmountCents} > 0 AND ${table.billingInterval} IS NOT NULL AND ${table.billingInterval} IN ('month', 'year') AND ${table.pausePaymentCollection} IS NOT NULL
+        ELSE ${table.invoiceAmountCents} IS NULL AND ${table.billingInterval} IS NULL AND ${table.pausePaymentCollection} IS NULL END`
+    ),
+    invitationsArray: check(
+      'issued_subscription_offer_invitations_check',
+      sql`jsonb_typeof(${table.invitations}) = 'array'`
+    ),
+    tokenHashLength: check(
+      'issued_subscription_offer_token_hash_check',
+      sql`length(${table.tokenHash}) = 64`
+    ),
+    /** A late claim must still leave at least a day of sponsorship. */
+    claimWindow: check(
+      'issued_subscription_offer_claim_window_check',
+      sql`${table.endsAt} IS NULL OR ${table.claimExpiresAt} <= ${table.endsAt} - interval '1 day'`
+    ),
+    statusValid: check(
+      'issued_subscription_offer_status_check',
+      sql`${table.status} IN ('open', 'claimed', 'revoked', 'expired')`
+    ),
+    /**
+     * Claim columns are written together at claim. The organization and claimant may later be
+     * nulled by their own deletion, so only the operation and time are required of a claimed row.
+     */
+    claimColumns: check(
+      'issued_subscription_offer_claim_check',
+      sql`CASE WHEN ${table.status} = 'claimed'
+        THEN ${table.claimedAt} IS NOT NULL AND ${table.issueOperationId} IS NOT NULL
+        ELSE ${table.claimedAt} IS NULL AND ${table.issueOperationId} IS NULL AND ${table.organizationId} IS NULL AND ${table.claimantUserId} IS NULL END`
+    ),
+    revokedAtByStatus: check(
+      'issued_subscription_offer_revoked_at_check',
+      sql`(${table.status} = 'revoked') = (${table.revokedAt} IS NOT NULL)`
     ),
   })
 )

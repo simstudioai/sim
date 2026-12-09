@@ -57,6 +57,11 @@ vi.mock('@/app/workspace/[workspaceId]/components/impersonation-banner', () => (
   ImpersonationBanner: () => null,
 }))
 
+// A client island that reads the session, which a server render in this test has not mounted.
+vi.mock('@/app/workspace/[workspaceId]/components/subscription-offer-banner', () => ({
+  SubscriptionOfferBanner: () => null,
+}))
+
 vi.mock('@/app/workspace/[workspaceId]/components/session-expired', () => ({
   SessionExpired: () => null,
 }))

@@ -971,7 +971,7 @@
     "TS2493": 1
   },
   "apps/sim/lib/billing/enterprise-outbox.test.ts": {
-    "TS2345": 4
+    "TS2345": 1
   },
   "apps/sim/lib/billing/enterprise-provisioning.test.ts": {
     "TS2345": 2,

@@ -150,7 +150,7 @@ describe('annual plan allowance', () => {
       createdAt: new Date(sub.periodStart.getTime() + 60_000),
     })
 
-    expect(await calculateSubscriptionOverage(sub)).toBe(0)
+    expect(await calculateSubscriptionOverage({ ...sub, sponsorship: null })).toBe(0)
   })
 
   it('floors an annual Team organization at twelve months per seat', async () => {
@@ -276,9 +276,13 @@ describe('closing a period after an interval switch', () => {
     })
     const [sub] = await db.select().from(subscription).where(eq(subscription.id, row.id))
 
-    const result = await closeElapsedBillingPeriod(sub as NonNullable<typeof sub>, {
-      bypassSettlementGrace: true,
-    })
+    if (!sub) throw new Error('subscription row missing')
+    const result = await closeElapsedBillingPeriod(
+      { ...sub, sponsorship: null },
+      {
+        bypassSettlementGrace: true,
+      }
+    )
 
     // $100 used, less one week's $10 refresh and one month's $30 allowance.
     expect(result.overageBilled).toBe(60)

@@ -3445,6 +3445,13 @@
       "when": 1796790319341,
       "tag": "0492_byok_base_url",
       "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1796796135180,
+      "tag": "0493_issued_subscriptions",
+      "breakpoints": true
     }
   ]
 }

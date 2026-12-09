@@ -1,6 +1,14 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, organization, outboxEvent, session, subscription, user } from '@sim/db/schema'
+import {
+  foldedEmail,
+  organization,
+  outboxEvent,
+  session,
+  subscription,
+  subscriptionSponsorship,
+  user,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
@@ -22,31 +30,32 @@ import {
   parseEnterpriseProvisionPayload,
 } from '@/lib/billing/enterprise-outbox'
 import {
-  ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE,
   ENTERPRISE_METADATA_SYNC_EVENT_TYPE,
   ENTERPRISE_PROVISION_EVENT_TYPE,
-  ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
 } from '@/lib/billing/enterprise-outbox-events'
-import { getEnterpriseIssuanceSeatRequirement } from '@/lib/billing/enterprise-provisioning'
+import {
+  enqueueIssuanceSetup,
+  getIssuanceSeatRequirement,
+} from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { toWholeSecond } from '@/lib/billing/sponsorships/dates'
+import { insertSponsorship } from '@/lib/billing/sponsorships/records'
+import { hasSponsorshipSubscriptionTerms } from '@/lib/billing/sponsorships/stripe-terms'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import {
+  assertEnterpriseReconciliationLeaseHeld,
+  type StripeLease,
+  withEnterpriseReconciliationLease,
+} from '@/lib/billing/stripe-lease'
+import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   hasPaidSubscriptionStatus,
   isSelfServeEnterpriseMetadata,
 } from '@/lib/billing/subscriptions/utils'
 import { Decimal, toDecimal } from '@/lib/billing/utils/decimal'
-import {
-  assertEnterpriseReconciliationLeaseHeld,
-  type EnterpriseReconciliationLease,
-  withEnterpriseReconciliationLease,
-} from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
-import {
-  enqueueOutboxEvent,
-  enqueueOutboxEvents,
-  patchOutboxEventPayload,
-} from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
@@ -54,6 +63,22 @@ import { captureServerEvent } from '@/lib/posthog/server'
 import { parseEnterpriseSubscriptionMetadata } from '../types'
 
 const logger = createLogger('BillingEnterprise')
+
+/**
+ * When a sponsored Enterprise pilot ends, as issued: the `sponsorshipEndsAt` its issue wrote to
+ * Stripe, but only when the subscription carries the sponsorship's terms for that end (read with
+ * `expand: ['discounts']`). Null when the metadata names no valid end or Stripe lacks the terms.
+ */
+function issuedSponsorshipEnd(
+  sponsorshipEndsAt: unknown,
+  stripeSubscription: Stripe.Subscription
+): Date | null {
+  const parsed = typeof sponsorshipEndsAt === 'string' ? new Date(sponsorshipEndsAt) : null
+  if (!parsed || !Number.isFinite(parsed.getTime())) return null
+  // Stored on its whole second, so a value carrying milliseconds still fits the table.
+  const end = toWholeSecond(parsed)
+  return hasSponsorshipSubscriptionTerms(stripeSubscription, end) ? end : null
+}
 
 /**
  * Reconciles an Enterprise Stripe subscription onto the organization its metadata references.
@@ -101,14 +126,16 @@ function resolveSelfServeUsageLimit(params: {
 
 async function reconcileManualEnterpriseSubscription(
   eventSubscription: Stripe.Subscription,
-  reconciliationLease: EnterpriseReconciliationLease,
+  reconciliationLease: StripeLease,
   trigger: { eventType: string; created: boolean; previousStatus: string | null }
 ) {
   // Stripe does not promise webhook ordering. Read the current object before
   // taking DB locks so a delayed created/updated event cannot overwrite newer
   // status or metadata that Stripe has already accepted.
+  // Discounts are expanded so a sponsored pilot's coupon can be checked against its issuance.
   const stripeSubscription = await requireStripeClient().subscriptions.retrieve(
-    eventSubscription.id
+    eventSubscription.id,
+    { expand: ['discounts'] }
   )
 
   const metaPlan = (stripeSubscription.metadata?.plan as string | undefined)?.toLowerCase() || ''
@@ -168,7 +195,7 @@ async function reconcileManualEnterpriseSubscription(
   }
 
   const { seats, invoiceAmountUsd } = enterpriseMetadata
-  const selfServe = isSelfServeEnterpriseMetadata(metadata)
+  const issuedSponsored = metadata.sponsored === 'true'
   // Get the first subscription item which contains the period information
   const referenceItem = stripeSubscription.items?.data?.[0]
   if (
@@ -236,6 +263,18 @@ async function reconcileManualEnterpriseSubscription(
       .limit(1)
     if (!organizationRow) return { outcome: 'organization-missing' as const }
 
+    // Stripe's `sponsored` decides only the first write of the row. After it, the sponsorship
+    // record is the truth: it stops governing when the paid phase is recorded, whatever the
+    // metadata copied in between says.
+    const [recorded] = await tx
+      .select({ id: subscription.id, sponsorship: subscriptionSponsorship })
+      .from(subscription)
+      .leftJoin(
+        subscriptionSponsorship,
+        eq(subscriptionSponsorship.subscriptionId, subscription.id)
+      )
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscription.id))
+      .limit(1)
     const operationId = metadata.enterpriseOperationId
     let correlatedOperation: EnterpriseProvisionPayload | null = null
     let operationNewlyApplied = false
@@ -309,7 +348,34 @@ async function reconcileManualEnterpriseSubscription(
       }
     }
 
-    const seatRequirement = await getEnterpriseIssuanceSeatRequirement({
+    // A first write records a sponsorship only when Stripe carries its terms: the one valid 100%
+    // coupon and a `cancel_at` at the end its metadata names. Metadata alone is not enough.
+    const sponsorshipEnd =
+      !recorded && issuedSponsored
+        ? issuedSponsorshipEnd(metadata.sponsorshipEndsAt, stripeSubscription)
+        : null
+    if (!recorded && issuedSponsored && !sponsorshipEnd) {
+      if (correlatedOperation) {
+        throw new Error(
+          `Enterprise issuance operation ${String(operationId)} does not yet match the Stripe subscription`
+        )
+      }
+      logger.error(
+        '[subscription] Sponsored metadata without sponsorship terms; treating as a contract',
+        {
+          subscriptionId: stripeSubscription.id,
+          referenceId,
+        }
+      )
+    }
+    // A sponsorship bills nothing past its allowance, so self-serve terms never apply to it: its
+    // seats stay a cap and no saved self-serve headroom can lift its limit.
+    const sponsored = recorded
+      ? billingPolicy(null, recorded.sponsorship).sponsorship !== null
+      : sponsorshipEnd !== null
+    const selfServe = !sponsored && isSelfServeEnterpriseMetadata(metadata)
+
+    const seatRequirement = await getIssuanceSeatRequirement({
       executor: tx,
       organizationId: referenceId,
       workspaceIds:
@@ -426,15 +492,29 @@ async function reconcileManualEnterpriseSubscription(
     } else {
       await tx.insert(subscription).values(subscriptionRow)
     }
+    if (sponsorshipEnd) {
+      // A sponsored pilot's lifecycle is recorded once, with the row; later webhooks leave it to
+      // the lifecycle operations, which hold the same organization lock.
+      await insertSponsorship(tx, {
+        subscriptionId: existing?.id ?? subscriptionRow.id,
+        organizationId: referenceId,
+        kind: 'enterprise',
+        seats,
+        endsAt: sponsorshipEnd,
+      })
+    }
+    // After the first write a pilot's seats change only through the sponsorship's own write path
+    // (an admin seat change), never from a Stripe read that can be older than the last change.
 
     const creditLimits = deriveEnterpriseCreditLimits({
       metadata,
       invoiceAmountUsd,
-      prepaidBalanceDollars: organizationRow.creditBalance,
+      // A sponsored pilot's prepaid credit is frozen: nothing settles usage against it.
+      prepaidBalanceDollars: sponsored ? 0 : organizationRow.creditBalance,
     })
     const selfServeUsageLimit = resolveSelfServeUsageLimit({
       selfServe,
-      requestsSelfServe: metadata.selfServe === 'true',
+      requestsSelfServe: !sponsored && metadata.selfServe === 'true',
       chosen: organizationRow.selfServeUsageLimit,
       contractLimit: creditLimits.effectiveUsageLimitDollars,
     })
@@ -452,34 +532,20 @@ async function reconcileManualEnterpriseSubscription(
       })
       .where(eq(organization.id, referenceId))
 
-    if (operationNewlyApplied && correlatedOperation) {
-      await enqueueOutboxEvents(
-        tx,
-        ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
-        correlatedOperation.request.workspaceIds.map((workspaceId, sequence) => ({
-          provisioningOperationId: operationId,
-          workspaceId,
-          destinationOrganizationId: referenceId,
-          expectedOwnerId: correlatedOperation.request.ownerUserId,
-          adminUserId: correlatedOperation.request.requestedByUserId,
-          adminName: correlatedOperation.request.requestedByName,
-          adminEmail: correlatedOperation.request.requestedByEmail,
-          sequence,
-        }))
-      )
-      if (correlatedOperation.request.invitations.length > 0) {
-        await enqueueOutboxEvents(
-          tx,
-          ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
-          correlatedOperation.request.invitations.map((invite, sequence) => ({
-            provisioningOperationId: operationId,
-            organizationId: referenceId,
-            ownerUserId: correlatedOperation.request.ownerUserId,
-            sequence,
-            ...invite,
-          }))
-        )
-      }
+    if (operationNewlyApplied && correlatedOperation && typeof operationId === 'string') {
+      await enqueueIssuanceSetup(tx, {
+        source: 'enterprise',
+        operationId,
+        organizationId: referenceId,
+        ownerUserId: correlatedOperation.request.ownerUserId,
+        workspaceIds: correlatedOperation.request.workspaceIds,
+        invitations: correlatedOperation.request.invitations,
+        actor: {
+          userId: correlatedOperation.request.requestedByUserId,
+          name: correlatedOperation.request.requestedByName,
+          email: correlatedOperation.request.requestedByEmail,
+        },
+      })
       if (correlatedOperation.request.logoutOwnerOnApply) {
         await tx
           .delete(session)
