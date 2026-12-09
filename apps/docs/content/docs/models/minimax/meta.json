@@ -1,5 +1,9 @@
 {
   "title": "MiniMax",
-  "pages": ["minimax-m3-1-flash", "minimax-m3"],
-  "labels": { "minimax-m3-1-flash": "MiniMax M3.1 Flash", "minimax-m3": "MiniMax M3" }
+  "pages": ["minimax-m4", "minimax-m3-1-flash", "minimax-m3"],
+  "labels": {
+    "minimax-m4": "MiniMax M4",
+    "minimax-m3-1-flash": "MiniMax M3.1 Flash",
+    "minimax-m3": "MiniMax M3"
+  }
 }
