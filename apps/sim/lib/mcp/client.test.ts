@@ -100,6 +100,26 @@ describe('McpClient notification handler', () => {
     expect(client.getStatus().lastError).toBeUndefined()
   })
 
+  it('bounds tools/list with an idle timeout, hard cap, and progress reset', async () => {
+    const client = new McpClient({
+      config: createConfig(),
+      securityPolicy: { requireConsent: false, auditLevel: 'basic' },
+    })
+
+    await client.connect()
+    await client.listTools()
+
+    expect(mockSdkListTools).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({
+        timeout: 30_000,
+        maxTotalTimeout: expect.any(Number),
+        resetTimeoutOnProgress: true,
+        onprogress: expect.any(Function),
+      })
+    )
+  })
+
   it('keeps the output schema a tool declares and adds none to a tool that declares none', async () => {
     const outputSchema = {
       type: 'object',

@@ -11,7 +11,7 @@ import {
   tableApplicationRowsMock,
   tableApplicationRowsMockFns,
 } from '@sim/testing/mocks/table-application-rows.mock'
-import { tableEventsMock } from '@sim/testing/mocks/table-events.mock'
+import { tableEventsMock, tableEventsMockFns } from '@sim/testing/mocks/table-events.mock'
 import {
   tableWorkflowColumnsMock,
   tableWorkflowColumnsMockFns,
@@ -51,7 +51,12 @@ vi.mock('@/lib/table/events', () => tableEventsMock)
 
 vi.mock('@/lib/table/workflow-columns', () => tableWorkflowColumnsMock)
 
-import { cancelTableDispatch, readTableDispatch, startTableRun } from '@/lib/table/application/runs'
+import {
+  cancelTableDispatch,
+  cancelTableRuns,
+  readTableDispatch,
+  startTableRun,
+} from '@/lib/table/application/runs'
 
 const { mockGetRowById, mockGetTableById, mockRequireTableRowIds } = tableMockFns
 const {
@@ -59,8 +64,10 @@ const {
   mockResolveTableWorkspaceContext: mockResolveWorkspaceContext,
 } = tableApplicationContextMockFns
 const mockTranslatePredicate = tableApplicationRowsMockFns.mockTablePredicateNamesToFilter
-const { mockRunWorkflowColumn } = tableWorkflowColumnsMockFns
+const { mockCancelWorkflowGroupRuns: mockCancelRuns, mockRunWorkflowColumn } =
+  tableWorkflowColumnsMockFns
 const mockResolvePermission = workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
+const mockSignalRowsChanged = tableEventsMockFns.mockSignalTableRowsChanged
 
 const TABLE: TableDefinition = {
   id: 'table-1',
@@ -109,6 +116,7 @@ describe('table run application use cases', () => {
       shouldSignalRowsChanged: true,
     })
     mockRequireTableRowIds.mockResolvedValue(undefined)
+    mockCancelRuns.mockResolvedValue(1)
     mockTranslatePredicate.mockReturnValue({ all: [] })
   })
 
@@ -182,6 +190,43 @@ describe('table run application use cases', () => {
     ).rejects.toMatchObject({ code: 'validation' })
     expect(mockRunWorkflowColumn).not.toHaveBeenCalled()
   })
+
+  it('signals a cleared row state when cancellation wins before dispatch', async () => {
+    mockRunWorkflowColumn.mockResolvedValue({
+      dispatchId: null,
+      shouldSignalRowsChanged: true,
+    })
+
+    await startTableRun.execute({
+      principal: PRINCIPAL,
+      input: {
+        kind: 'selection',
+        tableId: TABLE.id,
+        groupIds: ['group-1'],
+        mode: 'all',
+      },
+    })
+
+    expect(mockSignalRowsChanged).toHaveBeenCalledWith(TABLE.id)
+  })
+
+  it('signals only authoritative cancellations and propagates infrastructure failures', async () => {
+    mockCancelRuns.mockResolvedValueOnce(0)
+    await cancelTableRuns.execute({
+      principal: PRINCIPAL,
+      input: { scope: 'all', tableId: TABLE.id },
+    })
+    expect(mockSignalRowsChanged).not.toHaveBeenCalled()
+
+    mockCancelRuns.mockRejectedValueOnce(new Error('database unavailable'))
+    await expect(
+      cancelTableRuns.execute({
+        principal: PRINCIPAL,
+        input: { scope: 'all', tableId: TABLE.id },
+      })
+    ).rejects.toThrow('database unavailable')
+    expect(mockSignalRowsChanged).not.toHaveBeenCalled()
+  })
 })
 
 /**
@@ -232,6 +277,15 @@ describe('table run dispatch reads', () => {
     )
     mockReadDispatch.mockResolvedValue(DISPATCH)
     mockListDispatches.mockResolvedValue([DISPATCH])
+  })
+
+  it('reads a dispatch under its table named by its name, as every table route takes it', async () => {
+    await expect(
+      readTableDispatch.execute({
+        principal: PRINCIPAL,
+        input: { tableId: TABLE.name, dispatchId: DISPATCH.id, workspaceId: TABLE.workspaceId },
+      })
+    ).resolves.toMatchObject({ dispatch: { id: DISPATCH.id } })
   })
 
   it('conceals a dispatch in another workspace as not found', async () => {

@@ -135,6 +135,24 @@ describe('/api/v2/workflows/[workflowId]/operations', () => {
     })
   })
 
+  it('maps the setBlockEnabled flag onto the use case input', async () => {
+    await POST(
+      request({
+        operations: [ADD],
+        setBlockEnabled: [{ block_id: 'block-1', enabled: false }],
+      }),
+      routeContext
+    )
+
+    expect(mocks.applyWorkflowOperations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          blockEnabledChanges: [{ blockId: 'block-1', enabled: false }],
+        }),
+      })
+    )
+  })
+
   it('answers a refused atomic batch with 409 and the declined operations', async () => {
     mocks.applyWorkflowOperations.mockRejectedValue(
       new WorkflowOperationsNotAppliedError([SKIPPED] as never)

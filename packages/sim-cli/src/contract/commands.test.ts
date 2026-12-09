@@ -186,6 +186,26 @@ describe('folder-path fields', () => {
   })
 })
 
+describe('confirm gates say what is actually at stake', () => {
+  it('gates the three workflow writes that change what production serves', () => {
+    // `undeploy` takes the workflow offline for every consumer, its published
+    // MCP tools included. `rollback` and `activate` are the same application
+    // operation under two transitions and both change which version is live,
+    // while the gated `revert` only overwrites the draft.
+    const undeploy = CLI_CONTRACT.undeployWorkflow?.confirm ?? ''
+    expect(undeploy).toContain('offline')
+    expect(undeploy).toMatch(/MCP/)
+    // The outage is temporary: MCP registrations are archived, and deploying
+    // again republishes the workflow on the servers it was on before. Saying
+    // they are lost for good would be the same false-warning defect this batch
+    // exists to remove.
+    expect(undeploy).toContain('until it is deployed again')
+    expect(undeploy).not.toMatch(/does not restore|not recoverable|cannot be undone/)
+    expect(CLI_CONTRACT.rollbackWorkflow?.confirm).toBeTruthy()
+    expect(CLI_CONTRACT.activateWorkflowVersion?.confirm).toBeTruthy()
+  })
+})
+
 describe('the import cancel refuses through commander, not just in the contract', () => {
   beforeEach(() => {
     mockRequest.mockReset()

@@ -12,11 +12,18 @@ vi.mock('@/executor/handlers/workflow/handler', () => ({
 }))
 
 import { ChildWorkflowError } from '@/executor/errors/child-workflow-error'
+import type { PiiBlockOutputRedaction } from '@/executor/execution/types'
 import {
   buildCustomBlockExecutionContext,
   runCustomBlockTool,
 } from '@/executor/handlers/workflow/custom-block-tool-runner'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+
+const PII_POLICY: PiiBlockOutputRedaction = {
+  enabled: true,
+  entityTypes: ['EMAIL_ADDRESS'],
+  language: 'en',
+}
 
 const mockRunnerLogger =
   vi.mocked(createLogger).mock.results[
@@ -56,6 +63,19 @@ describe('buildCustomBlockExecutionContext', () => {
     expect(ctx.decisions.condition).toBeInstanceOf(Map)
     expect(Array.isArray(ctx.blockLogs)).toBe(true)
     expect(ctx.executionId).toBeTruthy()
+  })
+
+  it('carries the caller-supplied env map and redaction policy verbatim', () => {
+    const ctx = buildCustomBlockExecutionContext(
+      { workspaceId: 'ws-1' },
+      {
+        environmentVariables: { MY_API_KEY: 'secret-value' },
+        piiBlockOutputRedaction: PII_POLICY,
+      }
+    )
+
+    expect(ctx.environmentVariables).toEqual({ MY_API_KEY: 'secret-value' })
+    expect(ctx.piiBlockOutputRedaction).toBe(PII_POLICY)
   })
 })
 
@@ -108,5 +128,41 @@ describe('runCustomBlockTool', () => {
     const [ctxArg] = mockExecute.mock.calls[0]
     expect(ctxArg.environmentVariables).toEqual({})
     expect(ctxArg.piiBlockOutputRedaction).toBeUndefined()
+  })
+
+  it('rejects a missing block type without invoking the handler', async () => {
+    const res = await runCustomBlockTool({ _context: {} })
+    expect(res.success).toBe(false)
+    expect(mockExecute).not.toHaveBeenCalled()
+  })
+})
+
+describe('buildCustomBlockExecutionContext invoker identity', () => {
+  it("adopts the invoking run's ids so correlation names a real execution", () => {
+    const ctx = buildCustomBlockExecutionContext(
+      {
+        workspaceId: 'ws-1',
+        executionId: 'agent-execution-id',
+        requestId: 'agent-request-id',
+      },
+      { environmentVariables: {} }
+    )
+
+    expect(ctx.executionId).toBe('agent-execution-id')
+    expect(ctx.metadata.executionId).toBe('agent-execution-id')
+    expect(ctx.metadata.requestId).toBe('agent-request-id')
+  })
+})
+
+describe('buildCustomBlockExecutionContext secret provenance', () => {
+  it('carries the server-only parent registry without putting it in model parameters', () => {
+    const registry = new ResolvedSecretTraceRegistry()
+
+    const ctx = buildCustomBlockExecutionContext(
+      { workspaceId: 'ws-1' },
+      { environmentVariables: {}, resolvedSecretTraceRegistry: registry }
+    )
+
+    expect(ctx.resolvedSecretTraceRegistry).toBe(registry)
   })
 })

@@ -10,8 +10,8 @@ import {
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { auditMock } from '@sim/testing/mocks/audit.mock'
-import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
+import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { realtimeNotifyMock, realtimeNotifyMockFns } from '@sim/testing/mocks/realtime-notify.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import {
   workflowContextMock,
@@ -81,6 +81,45 @@ describe('POST /api/v2/workflows/[workflowId]/versions/[version]/revert', () => 
     mockPerformRevertToVersion.mockResolvedValue({ success: true, lastSaved: 1765535400000 })
   })
 
+  it('overwrites the draft with the version named by the path', async () => {
+    const response = await post()
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      data: { id: 'workflow-1', version: 3, lastSaved: 1765535400000 },
+    })
+    expect(
+      workflowContextMockFns.mockResolveActiveWorkflowApplicationContext
+    ).toHaveBeenCalledBefore(mockPerformRevertToVersion)
+    expect(mockPerformRevertToVersion).toHaveBeenCalledWith(expect.objectContaining({ version: 3 }))
+  })
+
+  it('accepts the literal active as a version', async () => {
+    const response = await post('active')
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).data.version).toBe('active')
+    expect(mockPerformRevertToVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 'active' })
+    )
+  })
+
+  it('records one semantic audit entry and notifies collaborators', async () => {
+    await post()
+
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
+    expect(auditMockFns.mockRecordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'workflow.deployment_reverted',
+        resourceId: 'workflow-1',
+      })
+    )
+    expect(realtimeNotifyMockFns.mockNotifyWorkflowReverted).toHaveBeenCalledWith(
+      'workflow-1',
+      1765535400000
+    )
+  })
+
   it('rejects a workspace API key before canonical loading', async () => {
     v2RouteMocks.authenticate.mockResolvedValue(workspaceKeyAuth)
 
@@ -111,5 +150,20 @@ describe('POST /api/v2/workflows/[workflowId]/versions/[version]/revert', () => 
     expect(response.status).toBe(404)
     expect((await response.json()).error.code).toBe('NOT_FOUND')
     expect(mockPerformRevertToVersion).not.toHaveBeenCalled()
+  })
+
+  it('writes no audit entry and sends no notification when the revert fails', async () => {
+    mockPerformRevertToVersion.mockResolvedValue({
+      success: false,
+      errorCode: 'not_found',
+      error: 'Deployment version not found',
+    })
+
+    const response = await post()
+
+    expect(response.status).toBe(404)
+    expect((await response.json()).error.message).toBe('Deployment version not found')
+    expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
+    expect(realtimeNotifyMockFns.mockNotifyWorkflowReverted).not.toHaveBeenCalled()
   })
 })

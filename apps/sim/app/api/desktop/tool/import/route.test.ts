@@ -92,6 +92,15 @@ describe('PUT /api/desktop/tool/import', () => {
     expect(stored).toEqual([])
   })
 
+  it('stores a whole file under the claim the token header names', async () => {
+    const { request } = put({})
+
+    const response = await PUT(request, {})
+
+    expect(response.status).toBe(200)
+    expect(stored).toEqual([{ executionToken: 'token-1', bytes: 5 }])
+  })
+
   it('refuses a body that does not match its declared length, storing nothing', async () => {
     const { request } = put({ length: '10' })
 

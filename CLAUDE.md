@@ -51,6 +51,7 @@ Most unit tests restate the code they test: they pass first time, break on every
 - Never write unit tests after the code: a test written to describe existing code restates it and proves nothing. When a change needs proof, prove it end to end against the real boundary (real Postgres/Redis `*.integration.ts`, the running app over HTTP (`apps/sim/scripts/test-*-e2e.ts`), or the packaged desktop app), ending in a report artifact written to a caller-supplied `<SUITE>_REPORT_PATH` (`apps/sim/scripts/test-scim-e2e.ts` is the reference).
 - Testing in isolation: first list the failure modes (bad input, boundary, concurrency, partial failure, permission denial, resource cap), then write one test per mode that fails before the code exists. A regression test must fail on the pre-fix code: revert each guard of the fix and watch its test go red.
 - Never test declarations, mock every collaborator and assert on the mocks, check rendered text or class names, or hand-roll a mock that `apps/sim/vitest.setup.ts` or `@sim/testing` provides (`check:test-patterns`).
+- Every test names the specific bug it catches that type-check, the build, the audits and the integration suites would not. Snapshots (`check:test-patterns` bans them), "renders without crashing", "was it called" as the main assertion, tests of trivial code, and a second test of a path another test already covers name none: do not write them.
 
 Use the `test-audit` skill whenever you write, change, or review tests; mechanics are in `.claude/rules/sim-testing.md`.
 

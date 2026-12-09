@@ -26,7 +26,10 @@ vi.mock('@/lib/workspace-files/resolve-folder-scope', () => ({
 
 vi.mock('@/lib/folders/queries', () => folderQueriesMock)
 
-import { queryWorkspaceFilePage } from '@/lib/workspace-files/application/list-workspace-files'
+import {
+  listWorkspaceFilesInFolderScope,
+  queryWorkspaceFilePage,
+} from '@/lib/workspace-files/application/list-workspace-files'
 
 const mocks = {
   loadWorkspace: workspaceUploadsMockFns.mockLoadActiveWorkspaceContext,
@@ -101,7 +104,37 @@ describe('queryWorkspaceFilePage folder scoping', () => {
       billedAccountUserId: 'billing-owner',
     })
     mocks.loadFolderIndex.mockResolvedValue(buildIndex())
+    mocks.resolveFolderScope.mockResolvedValue({
+      folderIds: new Set(['a', 'b', 'c']),
+      includeRootItems: false,
+    })
     mocks.queryFiles.mockResolvedValue({ files: [], nextKeys: null })
+  })
+
+  it('pushes a multi-path scope into the bounded query', async () => {
+    await listWorkspaceFilesInFolderScope.execute({
+      principal,
+      input: {
+        workspaceId: 'workspace-1',
+        folderPaths: ['/Projects', '/Archive'],
+        includeSubfolders: false,
+        limit: 5000,
+      },
+    })
+
+    expect(mocks.resolveFolderScope).toHaveBeenCalledWith({
+      principal,
+      workspaceId: 'workspace-1',
+      folderPaths: ['/Projects', '/Archive'],
+      includeSubfolders: false,
+    })
+    expect(mocks.queryFiles).toHaveBeenCalledWith(
+      'workspace-1',
+      expect.objectContaining({
+        folderScope: { folderIds: new Set(['a', 'b', 'c']), includeRootItems: false },
+        limit: 5000,
+      })
+    )
   })
 
   it('stops at the subtree it was asked for', async () => {

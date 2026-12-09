@@ -77,4 +77,50 @@ describe('azureBlobDestination openSession', () => {
 
     await session.close()
   })
+
+  it('surfaces Azure REST errors', async () => {
+    mockUpload.mockRejectedValueOnce(
+      Object.assign(new Error('Forbidden'), {
+        statusCode: 403,
+        code: 'AuthenticationFailed',
+      })
+    )
+    const session = azureBlobDestination.openSession({ config, credentials })
+    await expect(
+      session.deliver({
+        body: Buffer.from('x'),
+        contentType: 'application/x-ndjson',
+        metadata: {
+          drainId: 'd',
+          runId: 'r',
+          source: 'audit_logs',
+          sequence: 0,
+          rowCount: 1,
+          runStartedAt: new Date('2025-06-15T12:00:00Z'),
+        },
+        signal: new AbortController().signal,
+      })
+    ).rejects.toThrow(/AuthenticationFailed 403/)
+    await session.close()
+  })
+})
+
+describe('azureBlobDestination config schema', () => {
+  it('rejects invalid account names', () => {
+    const result = azureBlobDestination.configSchema.safeParse({
+      accountName: 'BAD-NAME',
+      containerName: 'drains',
+    })
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('azureBlobDestination credentials schema', () => {
+  it('rejects non-base64 account keys', () => {
+    const padded = 'a'.repeat(70)
+    const result = azureBlobDestination.credentialsSchema.safeParse({
+      accountKey: `${padded}!@#$`,
+    })
+    expect(result.success).toBe(false)
+  })
 })

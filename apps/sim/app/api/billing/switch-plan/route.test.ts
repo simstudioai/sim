@@ -66,7 +66,7 @@ vi.mock('@/lib/workspaces/host-context', () => ({
 
 import { POST } from '@/app/api/billing/switch-plan/route'
 
-const { mockIsSubscriptionOrgScoped } = billingCoreMockFns
+const { mockGetOrganizationSubscription, mockIsSubscriptionOrgScoped } = billingCoreMockFns
 
 const routeContext = { params: Promise.resolve({}) }
 
@@ -83,6 +83,62 @@ afterAll(resetEnvFlagsMock)
 describe('POST /api/billing/switch-plan', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue({ user: { id: 'viewer-1' } })
+    mockCanManageWorkspaceBilling.mockReturnValue(true)
+    mockGetOrganizationSubscription.mockResolvedValue({
+      id: 'subscription-1',
+      referenceId: 'organization-1',
+      plan: 'enterprise',
+      status: 'active',
+      stripeSubscriptionId: 'stripe-subscription-1',
+    })
+    mockGetWorkspaceHostContextForViewer.mockResolvedValue({
+      workspace: {
+        id: 'workspace-1',
+        name: 'Workspace',
+        workspaceMode: 'organization',
+        billedAccountUserId: 'payer-1',
+      },
+      hostOrganizationId: 'organization-1',
+      ownerBilling: {
+        plan: 'enterprise',
+        status: 'active',
+        isPaid: true,
+        isPro: false,
+        isTeam: false,
+        isEnterprise: true,
+        isOrgScoped: true,
+        organizationId: 'organization-1',
+        billingInterval: 'month',
+        billingBlocked: false,
+        billingBlockedReason: null,
+      },
+      viewer: {
+        permission: 'admin',
+        isHostOrganizationMember: true,
+        isHostOrganizationAdmin: true,
+      },
+    })
+    mockGetEffectiveBillingStatus.mockResolvedValue({
+      billingBlocked: true,
+      billingBlockedReason: 'payment_failed',
+      blockedByOrgOwner: true,
+    })
+  })
+
+  it('uses only the routed workspace payer block state', async () => {
+    const response = await POST(
+      createMockRequest('POST', {
+        targetPlanName: 'enterprise',
+        workspaceId: 'workspace-1',
+      }),
+      routeContext
+    )
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      error: 'Enterprise plan changes must be handled via support',
+    })
+    expect(mockGetEffectiveBillingStatus).not.toHaveBeenCalled()
   })
 
   describe('during a Pro free trial', () => {

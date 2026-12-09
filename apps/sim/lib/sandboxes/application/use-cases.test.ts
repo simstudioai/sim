@@ -59,6 +59,7 @@ import {
   createWorkspaceSandboxUseCase,
   deleteWorkspaceSandboxUseCase,
   getWorkspaceSandboxUseCase,
+  listWorkspaceSandboxesUseCase,
   updateWorkspaceSandboxUseCase,
 } from '@/lib/sandboxes/application/use-cases'
 
@@ -122,6 +123,7 @@ describe('sandbox application use cases', () => {
     resolveGroupConfigMock.mockResolvedValue(DEFAULT_PERMISSION_GROUP_CONFIG)
     mocks.hasAccess.mockResolvedValue(true)
     mocks.budget.mockResolvedValue(BUDGET_OK)
+    mocks.listPage.mockResolvedValue({ data: [sandbox], nextCursorKeys: null })
     mocks.read.mockResolvedValue(sandbox)
     mocks.create.mockImplementation(async (_workspaceId, _createdBy, _input, options) => {
       await options?.admit?.()
@@ -132,6 +134,59 @@ describe('sandbox application use cases', () => {
       return sandbox
     })
     mocks.remove.mockResolvedValue(undefined)
+  })
+
+  describe('list', () => {
+    it('reads at member role, reports entitlement, and never spends the build budget', async () => {
+      mocks.resolvePermission.mockResolvedValue('read')
+      mocks.hasAccess.mockResolvedValue(false)
+
+      const result = await listWorkspaceSandboxesUseCase.execute({
+        principal: session,
+        input: { workspaceId: workspace.workspaceId, sortBy: 'name', sortOrder: 'asc' },
+      })
+
+      expect(result).toEqual({
+        sandboxes: [sandbox],
+        nextCursorKeys: null,
+        strategy: 'prebuilt',
+        entitled: false,
+        sortBy: 'name',
+        sortOrder: 'asc',
+      })
+      expect(mocks.listPage).toHaveBeenCalledWith({
+        workspaceId: workspace.workspaceId,
+        sortBy: 'name',
+        sortOrder: 'asc',
+      })
+      expect(mocks.budget).not.toHaveBeenCalled()
+      expect(mocks.audit).not.toHaveBeenCalled()
+    })
+
+    it('pages for a workspace API key and hands back the resume keys', async () => {
+      mocks.listPage.mockResolvedValue({
+        data: [sandbox],
+        nextCursorKeys: ['data-tools', 'sandbox-1'],
+      })
+
+      const result = await listWorkspaceSandboxesUseCase.execute({
+        principal: workspaceKey,
+        input: {
+          workspaceId: workspace.workspaceId,
+          search: 'data',
+          sortBy: 'name',
+          sortOrder: 'asc',
+          limit: 1,
+          cursorKeys: undefined,
+        },
+      })
+
+      expect(result.nextCursorKeys).toEqual(['data-tools', 'sandbox-1'])
+      expect(mocks.listPage).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceId: workspace.workspaceId, search: 'data', limit: 1 })
+      )
+      expect(mocks.resolvePermission).not.toHaveBeenCalled()
+    })
   })
 
   describe('read', () => {
@@ -149,6 +204,47 @@ describe('sandbox application use cases', () => {
   })
 
   describe('create', () => {
+    it('admits an admin on a Max plan, records the actor as creator, and audits the result', async () => {
+      const result = await createWorkspaceSandboxUseCase.execute({
+        principal: session,
+        input: createInput,
+      })
+
+      expect(result).toEqual({ sandbox })
+      expect(mocks.hasAccess).toHaveBeenCalledWith(workspace.workspaceId)
+      expect(mocks.budget).toHaveBeenCalledWith(
+        'route:sandbox-mutations:workspace:workspace-1',
+        expect.objectContaining({ maxTokens: 20 })
+      )
+      expect(mocks.create).toHaveBeenCalledWith(
+        workspace.workspaceId,
+        'user-1',
+        {
+          name: 'data-tools',
+          language: 'python',
+          dependencies: ['pandas'],
+          cliTools: [],
+          systemPackages: [],
+        },
+        { admit: expect.any(Function) }
+      )
+      expect(mocks.audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: workspace.workspaceId,
+          actorId: 'user-1',
+          action: 'sandbox.created',
+          resourceType: 'sandbox',
+          resourceId: sandbox.id,
+          resourceName: sandbox.name,
+          metadata: expect.objectContaining({
+            source: 'api',
+            language: 'python',
+            operation: 'sandboxes.create',
+          }),
+        })
+      )
+    })
+
     it('refuses a workspace key before loading anything', async () => {
       await expect(
         createWorkspaceSandboxUseCase.execute({ principal: workspaceKey, input: createInput })
@@ -261,6 +357,36 @@ describe('sandbox application use cases', () => {
   })
 
   describe('update', () => {
+    it('applies the supplied fields to the canonical sandbox and audits it', async () => {
+      const result = await updateWorkspaceSandboxUseCase.execute({
+        principal: session,
+        input: {
+          workspaceId: workspace.workspaceId,
+          sandboxId: sandbox.id,
+          dependencies: ['pandas', 'numpy'],
+          source: 'settings',
+        },
+      })
+
+      expect(result).toEqual({ sandbox })
+      expect(mocks.update).toHaveBeenCalledWith(
+        workspace.workspaceId,
+        sandbox.id,
+        {
+          name: undefined,
+          language: undefined,
+          dependencies: ['pandas', 'numpy'],
+          cliTools: undefined,
+          systemPackages: undefined,
+        },
+        { admit: expect.any(Function) }
+      )
+      expect(mocks.budget).toHaveBeenCalledTimes(1)
+      expect(mocks.audit).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'sandbox.updated', resourceId: sandbox.id })
+      )
+    })
+
     it('answers not found before admission for a sandbox the workspace does not hold', async () => {
       mocks.read.mockResolvedValue(null)
 
@@ -276,6 +402,23 @@ describe('sandbox application use cases', () => {
   })
 
   describe('delete', () => {
+    it('deletes the canonical sandbox and audits from the record it held', async () => {
+      const result = await deleteWorkspaceSandboxUseCase.execute({
+        principal: session,
+        input: { workspaceId: workspace.workspaceId, sandboxId: sandbox.id, source: 'api' },
+      })
+
+      expect(result).toEqual({ sandbox })
+      expect(mocks.remove).toHaveBeenCalledWith(workspace.workspaceId, sandbox.id)
+      expect(mocks.audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'sandbox.deleted',
+          resourceId: sandbox.id,
+          resourceName: sandbox.name,
+        })
+      )
+    })
+
     /**
      * Deleting builds nothing, and a workspace that spent its budget on saves
      * must still be able to clean up.

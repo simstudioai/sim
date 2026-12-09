@@ -158,6 +158,36 @@ describe('/api/v2/knowledge route composition', () => {
     expect(mockList).toHaveBeenCalled()
   })
 
+  it('refuses a cursor minted under a different filter', async () => {
+    mockList.mockResolvedValue({
+      knowledgeBases: [{ knowledgeBase: buildKnowledgeBase(), folderPath: '/' }],
+      nextCursorKeys: ['Support docs', 'kb-1'],
+      sortBy: 'name',
+      sortOrder: 'desc',
+    })
+
+    const minted = await GET(
+      createMockRequest({
+        url: `http://localhost/api/v2/knowledge?workspaceId=${WORKSPACE_ID}&search=support`,
+        headers: { 'x-api-key': 'secret' },
+      })
+    )
+    const { nextCursor } = await minted.json()
+    expect(nextCursor).toEqual(expect.any(String))
+
+    mockList.mockClear()
+    const replayed = await GET(
+      createMockRequest({
+        url: `http://localhost/api/v2/knowledge?workspaceId=${WORKSPACE_ID}&search=billing&cursor=${encodeURIComponent(nextCursor)}`,
+        headers: { 'x-api-key': 'secret' },
+      })
+    )
+
+    expect(replayed.status).toBe(400)
+    expect((await replayed.json()).error.message).toBe(REFILTERED_CURSOR_MESSAGE)
+    expect(mockList).not.toHaveBeenCalled()
+  })
+
   it('does not attribute workspace-key creation analytics to a billing owner', async () => {
     mockAuthenticate.mockResolvedValue({
       principal: createWorkspaceApiKeyPrincipal({ workspaceId: WORKSPACE_ID, keyId: 'key-2' }),
