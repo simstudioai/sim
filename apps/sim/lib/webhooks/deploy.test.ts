@@ -256,6 +256,16 @@ describe('resolveTriggerCredentialId', () => {
     expect(eq).toHaveBeenCalledWith(credential.id, 'credential-1')
     expect(eq).toHaveBeenCalledWith(credential.accountId, 'credential-1')
   })
+
+  it('looks up only service accounts of the same service for a service-account trigger', async () => {
+    vi.mocked(eq).mockClear()
+    await resolveTriggerCredentialId('credential-1', 'workspace-1', 'monaco', 'service-account')
+
+    expect(eq).toHaveBeenCalledWith(credential.workspaceId, 'workspace-1')
+    expect(eq).toHaveBeenCalledWith(credential.type, 'service_account')
+    expect(eq).toHaveBeenCalledWith(credential.providerId, 'monaco-service-account')
+    expect(eq).not.toHaveBeenCalledWith(credential.type, 'oauth')
+  })
 })
 
 describe('resolveWebhookConfigForBlock — slack_oauth routing', () => {

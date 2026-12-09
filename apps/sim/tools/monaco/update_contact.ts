@@ -66,7 +66,7 @@ export const monacoUpdateContactTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Country of the contact, as a country name or code (max 128 characters)',
+      description: 'Country of the contact, as a country name or code (max 256 characters)',
     },
     jobStartDate: {
       type: 'string',
