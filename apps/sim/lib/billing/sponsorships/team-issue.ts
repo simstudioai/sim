@@ -539,6 +539,7 @@ async function enqueueSponsoredTeamSetup(
   })
 }
 
+/** The outbox handler that creates and activates a sponsored Team's Stripe subscription. */
 export const sponsoredTeamOutboxHandlers = {
   [SPONSORED_TEAM_ISSUE_EVENT_TYPE]: issueSponsoredTeamInStripe,
 }

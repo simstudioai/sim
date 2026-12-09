@@ -434,7 +434,8 @@ function cutShortSponsorshipEnd(sub: SubscriptionRow, from: Date, periodEnd: Dat
  * issued with, even when the Team has since continued on paid and reconciled down to its members.
  */
 function closedPeriodSeats(sub: SubscriptionRow, periodEnd: Date): number | null {
-  if (closedPeriodWasSponsoredTeam(sub, periodEnd) && sub.sponsorship) return sub.sponsorship.seats
+  if (sponsoredTeamPeriod(sub.sponsorship, periodEnd) && sub.sponsorship)
+    return sub.sponsorship.seats
   return sub.seats ?? null
 }
 
@@ -484,11 +485,6 @@ export async function measureUnclosedOrgOverage(
     periodStart,
     overage: await computeClosedOrgOverage(sub, closedRange, closedLedgerUsage),
   }
-}
-
-/** Whether the period ending at `periodEnd` was a sponsored Team ({@link sponsoredTeamPeriod}). */
-function closedPeriodWasSponsoredTeam(sub: SubscriptionRow, periodEnd: Date): boolean {
-  return sponsoredTeamPeriod(sub.sponsorship, periodEnd)
 }
 
 /**
@@ -616,7 +612,7 @@ export async function closeElapsedBillingPeriod(
   let totalOverage = 0
   // A sponsored Team invoices nothing, but its usage past the allowance spends the prepaid credit
   // its limit was raised by; leaving the credit unspent would let it buy the same usage again.
-  const closedSponsoredTeam = closedPeriodWasSponsoredTeam(sub, periodStart)
+  const closedSponsoredTeam = sponsoredTeamPeriod(sub.sponsorship, periodStart)
   const policy = billingPolicy(sub, sub.sponsorship)
   const billsClosedOverage = policy.overage === 'invoice' && !closedSponsoredTeam
   const spendsClosedOverageCredit = orgScoped && closedSponsoredTeam

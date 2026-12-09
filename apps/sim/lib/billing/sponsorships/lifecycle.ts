@@ -62,7 +62,6 @@ const logger = createLogger('SponsorshipLifecycle')
 /** How long a sync waits before retrying when another write of the same terms is under way. */
 const SYNC_BUSY_BACKOFF_MS = 5_000
 
-export type SponsorshipContinuation = SponsorshipContinuationRecord
 type SubscriptionRow = typeof subscription.$inferSelect
 
 /** A refused lifecycle change, with a message the caller can show as is. */
@@ -84,6 +83,19 @@ export async function lockLiveSponsorship(
 ): Promise<LiveSponsorship> {
   await acquireOrganizationMutationLock(tx, organizationId)
   const live = await selectLiveSponsorship(tx, organizationId, { forUpdate: true })
+  if (!live) {
+    throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
+  }
+  assertSponsorshipChangeable(live)
+  return live
+}
+
+/**
+ * Reads the organization's live sponsorship for a check made before any write, refusing it as
+ * {@link lockLiveSponsorship} does. Takes no lock: the write re-checks under one.
+ */
+export async function readChangeableSponsorship(organizationId: string): Promise<LiveSponsorship> {
+  const live = await selectLiveSponsorship(db, organizationId)
   if (!live) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
@@ -170,7 +182,7 @@ export async function recordSponsorshipSeatsTx(
 export async function commitSponsorshipLifecycle(
   tx: DbTransaction,
   locked: LiveSponsorship,
-  changes: { endsAt?: Date; continuation?: SponsorshipContinuation | null }
+  changes: { endsAt?: Date; continuation?: SponsorshipContinuationRecord | null }
 ): Promise<{ sponsorship: SubscriptionSponsorship; operationId: string }> {
   const subscriptionId = locked.subscription.id
   const operationId = await scheduleSponsorshipSync(tx, subscriptionId)
@@ -183,6 +195,7 @@ export async function commitSponsorshipLifecycle(
   return { sponsorship, operationId }
 }
 
+/** The admin a lifecycle change is audited as. */
 export interface SponsorshipAdminActor {
   id: string | null
   name: string
@@ -221,14 +234,15 @@ function parseEnd(endsAt: string): Date {
 
 /** What a continuation shows outside the server: never the saved card's Stripe ids. */
 export interface SponsorshipContinuationView {
-  source: SponsorshipContinuation['source']
+  source: SponsorshipContinuationRecord['source']
   requestedAt: string
   cardLabel: string | null
   contract?: { invoiceAmountCents: number; billingInterval: 'month' | 'year' }
 }
 
+/** The {@link SponsorshipContinuationView} of a stored continuation. */
 export function toContinuationView(
-  continuation: SponsorshipContinuation | null
+  continuation: SponsorshipContinuationRecord | null
 ): SponsorshipContinuationView | null {
   if (!continuation) return null
   return {
@@ -246,6 +260,7 @@ export function toContinuationView(
   }
 }
 
+/** What an admin lifecycle change answers: the new end and continuation, and its sync operation. */
 export interface SponsorshipChangeResult {
   organizationId: string
   subscriptionId: string
@@ -424,6 +439,7 @@ function sponsoredPhaseEndInStripe(live: Stripe.Subscription, endsAt: Date): Dat
   return start && start.getTime() < endsAt.getTime() ? start : endsAt
 }
 
+/** The contract an Enterprise pilot converts to: its invoice amount and billing interval. */
 export interface EnterpriseConversionTerms {
   invoiceAmountUsd: number
   billingInterval: 'month' | 'year'
@@ -470,7 +486,7 @@ export async function convertSponsorship(input: {
       throw new SponsorshipLifecycleError('conflict', 'The sponsorship changed; try again')
     }
     const existing = locked.sponsorship.continuation
-    let continuation: SponsorshipContinuation
+    let continuation: SponsorshipContinuationRecord
     if (contract) {
       continuation = {
         source: 'admin',
@@ -517,7 +533,7 @@ export async function convertSponsorship(input: {
 async function createContractPrice(
   row: SubscriptionRow,
   terms: EnterpriseConversionTerms
-): Promise<NonNullable<SponsorshipContinuation['contract']>> {
+): Promise<NonNullable<SponsorshipContinuationRecord['contract']>> {
   const invoiceAmountCents = Math.round(terms.invoiceAmountUsd * 100)
   if (!Number.isInteger(invoiceAmountCents) || invoiceAmountCents < 1) {
     throw new SponsorshipLifecycleError('validation', 'Invoice amount must be at least one cent')
@@ -726,6 +742,7 @@ async function readSyncState(subscriptionId: string) {
   return read ?? null
 }
 
+/** The outbox handlers that carry a sponsorship's lifecycle to Stripe: its sync and its end. */
 export const sponsorshipLifecycleOutboxHandlers = {
   [SPONSORSHIP_SYNC_EVENT_TYPE]: syncSponsorshipInStripe,
   [SPONSORSHIP_END_EVENT_TYPE]: cancelEndedSponsorshipInStripe,
@@ -839,7 +856,7 @@ async function endInsteadOfContinuing(
  */
 export async function handleSponsorshipContinuationStarted(event: Stripe.Event): Promise<void> {
   if (event.type !== 'customer.subscription.updated') return
-  const eventSubscription = event.data.object as Stripe.Subscription
+  const eventSubscription = event.data.object
   // Still sponsored in Stripe: the paid phase has not started, so there is nothing to record and
   // no reason to contend for the lease (the sync's own writes send these events).
   if (eventSubscription.metadata?.sponsored === 'true') return

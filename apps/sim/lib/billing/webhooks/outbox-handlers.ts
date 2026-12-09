@@ -150,8 +150,8 @@ const stripeSyncCancelAtPeriodEnd: OutboxHandler<CancelAtPeriodEndSyncPayload> =
   payload,
   ctx
 ) => {
-  // The request is audited as requested, as it always was; whether Stripe applied it is logged
-  // below, so a request a sponsorship overrides is still on record.
+  // The audit records the request itself; whether Stripe applied it is logged below, so a request
+  // a sponsorship overrides is still on record.
   await recordAdminCancellationAudit({ ...payload, timing: 'period_end' })
   // A sponsorship's end is its Stripe `cancel_at` (or its schedule), owned by the sponsorship
   // lifecycle. A period-end cancel written here would replace that end with the period's, so it

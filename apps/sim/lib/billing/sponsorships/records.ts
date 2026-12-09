@@ -15,10 +15,6 @@ export interface LiveSponsorship {
   sponsorship: SubscriptionSponsorship
 }
 
-/** Why an admin cannot set a sponsored Team's usage limit directly. */
-export const SPONSORED_TEAM_LIMIT_EDIT_REFUSAL =
-  "A sponsored Team's usage limit is its allowance plus prepaid credit; grant credit to raise it"
-
 /**
  * Where the sponsored phase ended, or is to end: once the paid phase started, when Stripe started
  * it (`continuedAt`), which a change of end date that never reached Stripe leaves apart from the

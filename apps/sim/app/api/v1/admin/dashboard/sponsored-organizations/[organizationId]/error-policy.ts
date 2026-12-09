@@ -10,7 +10,9 @@ const logger = createLogger('AdminSponsorshipLifecycleAPI')
  * Keeps the admin API's `{ error: { code, message } }` envelope for a refused sponsorship change;
  * anything else is logged and answered with a static 500 naming the change.
  */
-export function sponsorshipLifecycleErrorPolicy(action: string): InternalErrorPolicy {
+export function sponsorshipLifecycleErrorPolicy(
+  action: 'extend' | 'end' | 'convert'
+): InternalErrorPolicy {
   return {
     project(error) {
       if (error instanceof SponsorshipLifecycleError) {

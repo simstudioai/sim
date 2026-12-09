@@ -42,6 +42,7 @@ const sponsoredTeamIssuePayloadSchema = z.object({
 
 export type SponsoredTeamIssuePayload = z.infer<typeof sponsoredTeamIssuePayloadSchema>
 
+/** The sponsored Team issue operation's payload, or null when it does not match the schema. */
 export function parseSponsoredTeamIssuePayload(value: unknown): SponsoredTeamIssuePayload | null {
   const result = sponsoredTeamIssuePayloadSchema.safeParse(value)
   return result.success ? result.data : null

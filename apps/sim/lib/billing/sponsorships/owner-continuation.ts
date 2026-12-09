@@ -8,6 +8,7 @@ import { getPlanByName } from '@/lib/billing/plans'
 import {
   commitSponsorshipLifecycle,
   lockLiveSponsorship,
+  readChangeableSponsorship,
   type SponsorshipContinuationView,
   SponsorshipLifecycleError,
   toContinuationView,
@@ -20,6 +21,7 @@ import type { SponsorshipKind } from '@/lib/billing/subscriptions/policy'
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
 const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
 
+/** What the billing page shows of an organization's live sponsorship. */
 export interface SponsorshipSummary {
   kind: SponsorshipKind
   planName: string
@@ -87,9 +89,7 @@ export async function startSponsorshipContinuationSetup(input: {
   actorUserId: string
   returnUrl: string
 }): Promise<{ url: string }> {
-  const { subscription: row, sponsorship } = await db.transaction((tx) =>
-    lockLiveSponsorship(tx, input.organizationId)
-  )
+  const { subscription: row, sponsorship } = await readChangeableSponsorship(input.organizationId)
   assertOwnerCanChange(sponsorship)
   if (sponsorship.continuation) {
     throw new SponsorshipLifecycleError(
@@ -201,9 +201,8 @@ export async function confirmSponsorshipContinuation(input: {
   actorUserId: string
   setupSessionId: string
 }): Promise<SponsorshipSummary> {
-  const { subscription: current, sponsorship: currentSponsorship } = await db.transaction((tx) =>
-    lockLiveSponsorship(tx, input.organizationId)
-  )
+  const { subscription: current, sponsorship: currentSponsorship } =
+    await readChangeableSponsorship(input.organizationId)
   assertOwnerCanChange(currentSponsorship)
   const card = await verifySetupSession(input.setupSessionId, current, currentSponsorship.seats)
 

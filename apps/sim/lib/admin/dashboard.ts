@@ -60,8 +60,8 @@ import {
   transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
-import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/records'
 import {
   applySponsoredTeamLimitTx,
   holdSponsoredTeamCreditTx,

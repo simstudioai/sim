@@ -64,16 +64,6 @@ import { parseEnterpriseSubscriptionMetadata } from '../types'
 const logger = createLogger('BillingEnterprise')
 
 /**
- * Reconciles an Enterprise Stripe subscription onto the organization its metadata references.
- *
- * Transient conditions (lease or lock contention, database errors, an issuance whose Stripe
- * writes have not landed yet) throw so Stripe redelivers the event. A referenced organization
- * that does not exist is permanent: issuance commits the organization before it creates the
- * Stripe subscription, and a deleted organization never returns, so the event is acknowledged
- * with an error log instead of being retried until Stripe drops it.
- */
-
-/**
  * When a sponsored Enterprise pilot ends, as issued: the `sponsorshipEndsAt` its issue wrote to
  * Stripe, but only when the subscription carries the sponsorship's terms for that end (read with
  * `expand: ['discounts']`). Null when the metadata names no valid end or Stripe lacks the terms.
@@ -86,6 +76,16 @@ function issuedSponsorshipEnd(
   if (!end || !Number.isFinite(end.getTime())) return null
   return hasSponsorshipSubscriptionTerms(stripeSubscription, end) ? end : null
 }
+
+/**
+ * Reconciles an Enterprise Stripe subscription onto the organization its metadata references.
+ *
+ * Transient conditions (lease or lock contention, database errors, an issuance whose Stripe
+ * writes have not landed yet) throw so Stripe redelivers the event. A referenced organization
+ * that does not exist is permanent: issuance commits the organization before it creates the
+ * Stripe subscription, and a deleted organization never returns, so the event is acknowledged
+ * with an error log instead of being retried until Stripe drops it.
+ */
 export async function handleManualEnterpriseSubscription(event: Stripe.Event) {
   return processManualEnterpriseSubscription(event)
 }

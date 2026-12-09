@@ -1,10 +1,9 @@
 import { z } from 'zod'
+import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /** The query param Stripe returns the owner with, carrying the completed card setup session id. */
 export const SPONSORSHIP_SETUP_RETURN_PARAM = 'sponsorship_setup'
-
-const organizationIdSchema = z.string().min(1)
 
 const sponsorshipSchema = z.object({
   kind: z.enum(['team', 'enterprise']),
@@ -50,7 +49,7 @@ export const getOrganizationSponsorshipContract = defineRouteContract({
 export const startSponsorshipContinuationContract = defineRouteContract({
   method: 'POST',
   path: '/api/billing/sponsorship/continue/setup',
-  body: z.object({ organizationId: organizationIdSchema, returnUrl: z.string().url() }),
+  body: z.object({ organizationId: organizationIdSchema, returnUrl: z.string().url().max(2048) }),
   response: { mode: 'json', schema: z.object({ url: z.string().url() }) },
 })
 
