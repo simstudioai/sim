@@ -1,24 +1,12 @@
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { join } from 'node:path'
+import { generatedJsonReader } from '@/lib/content/generated'
 import { flattenNavigation } from '@/lib/content/navigation'
 import type { ContentCatalog, DocsPage, DocsSection } from '@/lib/content/types'
 
-/**
- * Read on first use, never imported: bundled as a module, the ~48 MB catalog becomes `JSON.parse`
- * of one giant string literal that peaks around 4 GB and stalls a serverless cold start. Keep the
- * path a literal so file tracing ships only this file.
- */
-const CATALOG_PATH = path.join(process.cwd(), '.content', 'catalog.json')
-
-let loaded: { catalog: ContentCatalog; pagesByUrl: Map<string, DocsPage> } | undefined
-
-function load() {
-  if (!loaded) {
-    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as ContentCatalog
-    loaded = { catalog, pagesByUrl: new Map(catalog.pages.map((page) => [page.url, page])) }
-  }
-  return loaded
-}
+const load = generatedJsonReader(join(process.cwd(), '.content', 'catalog.json'), (data) => {
+  const catalog = data as ContentCatalog
+  return { catalog, pagesByUrl: new Map(catalog.pages.map((page) => [page.url, page])) }
+})
 
 export function getPages(): DocsPage[] {
   return load().catalog.pages
