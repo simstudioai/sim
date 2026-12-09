@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { document } from '@sim/db/schema'
-import { and, eq, gt, isNull, type SQL, sql } from 'drizzle-orm'
+import { and, gt, type SQL, sql } from 'drizzle-orm'
 
 /**
  * Ids of `doc_connector_reconciliation_v2_idx` one reconciliation statement may scan. The rows a
