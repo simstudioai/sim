@@ -559,10 +559,10 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     .innerJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
     .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
+  // An admin's end request does not stop this: if its Stripe cancel never landed, the paid phase
+  // runs anyway, and Stripe's live state below decides.
   const sponsorship = row?.sponsorship
-  if (!row || !sponsorship?.continuation || sponsorship.continuedAt || sponsorship.endRequestedAt) {
-    return
-  }
+  if (!row || !sponsorship?.continuation || sponsorship.continuedAt) return
 
   const stripe = requireStripeClient()
   const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {

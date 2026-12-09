@@ -1421,6 +1421,22 @@ describe('the paid phase starting', () => {
     expect((await readLifecycle(team.subscriptionId)).appliedRevision).toBe(appliedRevision)
   })
 
+  it('records the paid phase even after an end request whose Stripe cancel failed', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    stripeFake.subscriptionSchedules.cancel.mockRejectedValueOnce(new Error('Stripe timed out'))
+    await expect(
+      endSponsorship({ organizationId: team.organizationId, actor: admin })
+    ).rejects.toThrow('Stripe timed out')
+    expect((await readLifecycle(team.subscriptionId)).endRequestedAt).not.toBeNull()
+
+    await handleSponsorshipContinuationStarted(startPaidPhase(team.stripeSubscriptionId))
+
+    expect(await isSponsored(team.subscriptionId)).toBe(false)
+    expect((await readLifecycle(team.subscriptionId)).continuedAt).not.toBeNull()
+  })
+
   it('stops further lifecycle changes once the row continued', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
