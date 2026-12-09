@@ -4,12 +4,14 @@ import { invitation, member, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
   acquireOrganizationMutationLock,
   ensureUserInOrganizationTx,
   reapplyPaidOrgJoinBillingForExistingMemberTx,
 } from '@/lib/billing/organizations/membership'
+import { resolveSeatCap } from '@/lib/billing/validation/seat-management'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -200,6 +202,16 @@ export async function attachOwnedWorkspacesToOrganization({
   }
 }
 
+/** Whether the organization's entitled subscription caps seats at a fixed count, read under its lock. */
+async function hasFixedSeatCap(tx: DbTransaction, organizationId: string): Promise<boolean> {
+  await acquireOrganizationMutationLock(tx, organizationId)
+  const subscription = await getOrganizationSubscription(organizationId, {
+    executor: tx,
+    onError: 'throw',
+  })
+  return subscription ? (await resolveSeatCap(subscription, tx)).kind === 'fixed' : false
+}
+
 /**
  * Transaction-enlisted Pro→Team conversion path used by invitation
  * acceptance. The caller supplies the exact workspace IDs whose deterministic
@@ -353,6 +365,9 @@ export async function attachOwnedWorkspacesToOrganizationTx(
   const skippedUserIds = new Set(skippedMembers.map((row) => row.userId))
   const joinableUserIds = workspaceMemberIds.filter((userId) => !skippedUserIds.has(userId))
 
+  // Collaborators join past an on-demand seat cap, which grows with them, but never past a
+  // fixed one (a sponsorship or an Enterprise contract), so each join is validated against it.
+  const seatCapIsFixed = joinableUserIds.length > 0 && (await hasFixedSeatCap(tx, organizationId))
   const addedMemberIds: string[] = []
   const usageLimitUserIds: string[] = []
   for (const userId of joinableUserIds) {
@@ -360,7 +375,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       userId,
       organizationId,
       role: userId === ownerMembership.userId ? 'owner' : 'member',
-      skipSeatValidation: true,
+      skipSeatValidation: !seatCapIsFixed,
     })
     if (!result.success) {
       throw new Error(result.error || 'Failed to sync workspace member into organization')
