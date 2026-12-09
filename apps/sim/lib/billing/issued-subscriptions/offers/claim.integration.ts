@@ -789,6 +789,20 @@ describe('the issue an accept starts', () => {
     ])
   })
 
+  it('leaves a sponsored offer open while sponsorships are turned off', async () => {
+    const recipient = await createUser()
+    const issued = await offer(teamTerms(recipient.email, { endsAt: inDays(45) }))
+    Object.assign(env, { SPONSORED_SUBSCRIPTIONS: false })
+    try {
+      const result = await accept(recipient, issued.id, issued.token)
+      expect(result).toMatchObject({ success: false, kind: 'unavailable' })
+    } finally {
+      Object.assign(env, { SPONSORED_SUBSCRIPTIONS: true })
+    }
+    expect(await readOffer(issued.id)).toMatchObject({ status: 'open', issueOperationId: null })
+    expect(await memberships(recipient.id)).toEqual([])
+  })
+
   it("starts a paid Enterprise issue on the offer's contract, anchored on the accept date", async () => {
     const recipient = await createUser()
     const chosen = await personalWorkspace(recipient.id)

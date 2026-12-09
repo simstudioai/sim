@@ -21,6 +21,7 @@ const STATUS_BY_REFUSAL: Record<AcceptSubscriptionOfferFailure, number> = {
   'workspace-invitation-limit': 400,
   'insufficient-seats': 400,
   'setup-blocked': 400,
+  unavailable: 409,
   'server-error': 500,
 }
 

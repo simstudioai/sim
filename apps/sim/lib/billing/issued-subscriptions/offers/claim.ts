@@ -36,6 +36,7 @@ import {
   recordSponsoredTeamIssued,
   startSponsoredTeamIssue,
 } from '@/lib/billing/sponsorships/team-issue'
+import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
@@ -104,6 +105,7 @@ export type AcceptSubscriptionOfferFailure =
   | 'workspace-invitation-limit'
   | 'insufficient-seats'
   | 'setup-blocked'
+  | 'unavailable'
   | 'server-error'
 
 export type AcceptSubscriptionOfferResult =
@@ -398,6 +400,11 @@ export async function acceptSubscriptionOffer(
       }
       if (status === 'revoked') return failure('revoked')
       if (status === 'expired') return failure('expired')
+      // A sponsored offer issues a sponsorship, which the deployment may not allow yet; the offer
+      // stays open for when it does.
+      if (row.kind === 'sponsored' && !(await isFeatureEnabled('sponsored-subscriptions'))) {
+        return failure('unavailable')
+      }
       if (row.kind === 'paid') {
         // Until the old release drains, it can still revoke or accept the claim this was copied from.
         const legacy = await lockLegacyOwnerClaimState(tx, row.id)
