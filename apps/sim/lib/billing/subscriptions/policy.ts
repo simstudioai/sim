@@ -13,13 +13,11 @@ export type SponsorshipKind = 'team' | 'enterprise'
  * - `strict`: nothing ever pays for spend past the limit (the free plan, a trial, a sponsorship).
  *   The standing is read from the ledger after every charge, and a standing that cannot be read
  *   stops the run.
- * - `lenient`: an Enterprise contract outside self-serve, whose flat price covers usage up to its
- *   limit. The standing is read through the cached gate, the run stops only when a read shows the
- *   limit spent, and a standing that cannot be read lets it continue: a large contract's ledger
- *   can outlast the read budget, and a database blip must not end a paying contract's run.
- * - `none`: overage is billed, so the run is left to admission and the cached cost-callback check.
+ * - `none`: the run is left to admission and the cached cost-callback check. A paid plan's
+ *   overage is billed; an Enterprise contract's flat price covers its usage, and admission refuses
+ *   a new run once its limit is spent, so a run under way is never stopped mid-run.
  */
-export type UsageCapEnforcement = 'strict' | 'lenient' | 'none'
+export type UsageCapEnforcement = 'strict' | 'none'
 
 /**
  * How a subscription is billed and what may change it, answered once for every surface. Compute
@@ -134,7 +132,6 @@ export function billingPolicy(
       switchPlan: unsponsored && enterprise === null,
       portal: unsponsored,
     },
-    capEnforcement:
-      !admitsOverage || sponsored !== null ? 'strict' : hardCapped ? 'lenient' : 'none',
+    capEnforcement: !admitsOverage || sponsored !== null ? 'strict' : 'none',
   }
 }

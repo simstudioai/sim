@@ -388,11 +388,7 @@ export function assertBillingAttributionSnapshot(value: unknown): BillingAttribu
       throw new Error('Billing attribution Enterprise reporting-period anchor is invalid')
     }
     const capEnforcement = subscription.capEnforcement
-    if (
-      capEnforcement !== undefined &&
-      capEnforcement !== 'strict' &&
-      capEnforcement !== 'lenient'
-    ) {
+    if (capEnforcement !== undefined && capEnforcement !== 'strict') {
       throw new Error('Billing attribution cap enforcement is invalid')
     }
 
@@ -617,7 +613,6 @@ function assertAccountBillingDecision(value: unknown): AccountBillingDecision {
   if (
     payerCapEnforcement !== undefined &&
     payerCapEnforcement !== 'strict' &&
-    payerCapEnforcement !== 'lenient' &&
     payerCapEnforcement !== 'none'
   ) {
     throw new Error('Account billing decision must contain a valid cap enforcement')

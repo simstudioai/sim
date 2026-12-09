@@ -60,16 +60,16 @@ export function recordModelStepCost(
 }
 
 /**
- * Stops a capped workflow run ({@link runCapEnforcement}: free plan, trial, sponsorship or a
- * hard-capped Enterprise contract) before its next model call once the payer's
+ * Stops a capped workflow run ({@link runCapEnforcement}: free plan, trial or sponsorship) before
+ * its next model call once the payer's
  * recorded usage plus the run's own unrecorded model spend reaches its limit. A run's cost reaches
  * the ledger only with its log, so admission alone would let one run keep calling models long past
  * the limit, and a capped payer's spend past its limit is never billed. Any other paid payer's
- * overshoot is billed as overage, so its runs are left to admission and never read here.
+ * overshoot is billed as overage or covered by its contract, so its runs are left to admission
+ * and never read here.
  *
- * Reads nothing until the run has spent, then the payer's ledger (an Enterprise contract's
- * through the cached gate). A gate that cannot answer stops a `strict` payer's run as if the
- * limit were spent and lets an Enterprise contract's continue. A blocked account lets the run continue and
+ * Reads nothing until the run has spent, then the payer's ledger. A gate that cannot answer stops
+ * the run as if the limit were spent. A blocked account lets the run continue and
  * is not read again for {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}: the next admission refuses it with
  * blocked-account copy rather than the upgrade card. The stop is not retried,
  * it carries the cost of the request's settled steps and tool calls so the stopped block is
@@ -98,7 +98,6 @@ export async function assertRunWithinUsageLimit(
   })
   // A run cancelled during the read keeps its cancellation; the provider call then aborts.
   if (verdict.status === 'within' || executionContext.abortSignal?.aborted) return
-  if (verdict.status === 'unknown' && runCapEnforcement(attribution) === 'lenient') return
   if (verdict.status === 'blocked') {
     unrecorded.readDeferredUntil = Date.now() + NEAR_LIMIT_USAGE_GATE_TTL_MS
     return

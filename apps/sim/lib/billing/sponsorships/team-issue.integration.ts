@@ -1164,7 +1164,7 @@ describe('an Enterprise pilot', () => {
     expect((await validateSeatAvailability(organizationId, 1)).canInvite).toBe(false)
   })
 
-  it('enforces a hard-capped Enterprise contract leniently mid-run, unlike a sponsorship or a paid Team', async () => {
+  it('leaves a hard-capped Enterprise contract to admission mid-run, like a paid Team and unlike a sponsorship', async () => {
     async function organizationOn(plan: string) {
       const ownerId = await createUser()
       const organizationId = await createOrganizationWith(ownerId)
@@ -1194,8 +1194,8 @@ describe('an Enterprise pilot', () => {
     const enterprise = await organizationOn('enterprise')
     const team = await organizationOn('team_6000')
     expect(await midRunCapEnforcement(enterprise.ownerId, enterprise.organizationId)).toEqual([
-      'lenient',
-      'lenient',
+      'none',
+      'none',
     ])
     expect(await midRunCapEnforcement(team.ownerId, team.organizationId)).toEqual(['none', 'none'])
   })
