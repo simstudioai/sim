@@ -375,9 +375,10 @@ async function scheduleSponsorshipEnd(tx: DbTransaction, subscriptionId: string)
 const endPayloadSchema = z.object({ subscriptionId: z.string().min(1) })
 
 /**
- * Cancels the Stripe subscription of a sponsorship an admin ended, under the sponsorship lease,
- * the only writer of that cancel. Retries through the outbox until Stripe has it; defers while
- * another write of the sponsorship's terms holds the lease. A subscription already ended is done.
+ * Cancels the Stripe subscription of a sponsorship an admin ended, and voids what Stripe invoiced
+ * for a paid phase that started anyway, under the sponsorship lease: the only writer of both.
+ * Retries through the outbox until Stripe has them; defers while another write of the
+ * sponsorship's terms holds the lease. A subscription already ended is only checked for invoices.
  */
 export const cancelEndedSponsorshipInStripe: OutboxHandler<unknown> = async (
   rawPayload,
@@ -395,11 +396,14 @@ export const cancelEndedSponsorshipInStripe: OutboxHandler<unknown> = async (
   try {
     await withSponsorshipStripeLease(stripeSubscriptionId, async () => {
       const stripe = requireStripeClient()
+      const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
+        expand: ['discounts'],
+      })
       await cancelSponsoredStripeSubscription(stripe, stripeSubscriptionId)
       await voidPaidPhaseInvoices(stripe, {
         subscriptionId,
         stripeSubscriptionId,
-        sponsoredUntil: read.sponsorship.endsAt,
+        sponsoredUntil: sponsoredPhaseEndInStripe(live, read.sponsorship.endsAt),
       })
     })
   } catch (error) {
@@ -411,6 +415,16 @@ export const cancelEndedSponsorshipInStripe: OutboxHandler<unknown> = async (
     stripeSubscriptionId,
     eventId: context.eventId,
   })
+}
+
+/**
+ * Where Stripe ended the sponsored phase: the recorded end date, or the paid phase's start when
+ * Stripe already started it earlier (an extension that never reached Stripe).
+ */
+function sponsoredPhaseEndInStripe(live: Stripe.Subscription, endsAt: Date): Date {
+  if (carriesSponsorshipCoupon(live) || live.metadata?.sponsored === 'true') return endsAt
+  const start = paidPhaseStart(live)
+  return start && start.getTime() < endsAt.getTime() ? start : endsAt
 }
 
 export interface EnterpriseConversionTerms {
@@ -794,38 +808,25 @@ async function voidPaidPhaseInvoice(
 
 /**
  * A paid phase Stripe started for a sponsorship that is not continuing (an admin ended it, or a
- * withdraw never reached Stripe) is not a continuation: the end is recorded if it was not, its
- * cancel event is ensured, the sponsored phase's end is set to when the paid phase actually began,
- * and what Stripe invoiced for the paid phase is voided or logged for refund review.
+ * withdraw never reached Stripe) is not a continuation: the end is recorded if it was not, and its
+ * end event ensured, which cancels the subscription and voids what Stripe invoiced for the paid
+ * phase ({@link cancelEndedSponsorshipInStripe}).
  */
 async function endInsteadOfContinuing(
   row: { id: string; referenceId: string },
-  stripeSubscriptionId: string,
-  live: Stripe.Subscription
+  stripeSubscriptionId: string
 ): Promise<void> {
-  const actualEnd = paidPhaseStart(live)
-  const { operationId, sponsoredUntil } = await db.transaction(async (tx) => {
+  const operationId = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, row.referenceId)
     const current = await selectSponsorship(tx, row.id, { forUpdate: true })
-    const now = new Date()
-    await tx
-      .update(subscriptionSponsorship)
-      .set({
-        endRequestedAt: current?.endRequestedAt ?? now,
-        ...(current && endedEarlier(actualEnd, current.endsAt) ? { endsAt: actualEnd } : {}),
-        updatedAt: now,
-      })
-      .where(eq(subscriptionSponsorship.subscriptionId, row.id))
-    return {
-      operationId: await scheduleSponsorshipEnd(tx, row.id),
-      sponsoredUntil:
-        current && endedEarlier(actualEnd, current.endsAt) ? actualEnd : (current?.endsAt ?? now),
+    if (!current?.endRequestedAt) {
+      const now = new Date()
+      await tx
+        .update(subscriptionSponsorship)
+        .set({ endRequestedAt: now, updatedAt: now })
+        .where(eq(subscriptionSponsorship.subscriptionId, row.id))
     }
-  })
-  await voidPaidPhaseInvoices(requireStripeClient(), {
-    subscriptionId: row.id,
-    stripeSubscriptionId,
-    sponsoredUntil,
+    return scheduleSponsorshipEnd(tx, row.id)
   })
   logger.info('Kept a sponsorship that is not continuing from going on paid', {
     subscriptionId: row.id,
@@ -867,7 +868,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     if (carriesSponsorshipCoupon(live) || live.metadata?.sponsored === 'true') return null
     // A paid phase the sponsorship did not accept (ended, or never continuing) takes the end path.
     if (!row.sponsorship.continuation || row.sponsorship.endRequestedAt) {
-      return { kind: 'end' as const, live }
+      return { kind: 'end' as const }
     }
     // Before the row changes, so a retry after a failed release still releases.
     const releasedSchedule = await releaseContinuedSponsorshipSchedule(stripe, live)
@@ -897,12 +898,12 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
         .where(eq(subscriptionSponsorship.subscriptionId, row.id))
       return true
     })
-    if (changed === 'ended') return { kind: 'end' as const, live }
+    if (changed === 'ended') return { kind: 'end' as const }
     return { kind: 'continued' as const, changed, releasedSchedule }
   })
   if (!outcome) return
   if (outcome.kind === 'end') {
-    await endInsteadOfContinuing(row, stripeSubscriptionId, outcome.live)
+    await endInsteadOfContinuing(row, stripeSubscriptionId)
     return
   }
   if (outcome.changed) {

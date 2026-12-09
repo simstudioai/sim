@@ -1863,10 +1863,38 @@ describe('the paid phase starting', () => {
 
     await handleSponsorshipContinuationStarted(paidPhaseStarted)
 
-    expect(stripeFake.state.invoices[0]?.status).toBe('void')
+    // The webhook only records the end; its end event is the one writer of the cancel and voids.
+    expect(stripeFake.state.invoices[0]?.status).toBe('open')
     expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
     await runEnd(team.subscriptionId)
+    expect(stripeFake.state.invoices[0]?.status).toBe('void')
     expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
+  })
+
+  it('voids the paid phase Stripe started before an extension that never reached it', async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: inDays(60),
+      actor: admin,
+    })
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    const paidPhaseStarted = startPaidPhase(team.stripeSubscriptionId)
+    const paidStart = toSeconds(team.endsAt)
+    stripeFake.state.invoices.push({
+      id: `in_${generateId()}`,
+      subscription: team.stripeSubscriptionId,
+      status: 'open',
+      total: 12_000,
+      lines: { data: [{ period: { start: paidStart, end: paidStart + 30 * 86_400 } }] },
+    })
+
+    await handleSponsorshipContinuationStarted(paidPhaseStarted)
+    await runEnd(team.subscriptionId)
+
+    expect(stripeFake.state.invoices[0]?.status).toBe('void')
   })
 
   it("voids the paid phase's draft invoice, which Stripe would otherwise finalize and charge", async () => {
