@@ -6,7 +6,7 @@ import {
   isSponsoredSubscription,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
 /**
  * Whether the reference holds a live sponsorship, including one still being issued: its row is
@@ -33,22 +33,41 @@ export const SPONSORED_TEAM_LIMIT_EDIT_REFUSAL =
 export async function getLiveSponsorshipKind(
   tx: DbTransaction,
   organizationId: string
-): Promise<'team' | 'enterprise' | null> {
+): Promise<SponsorshipKind | null> {
   await acquireOrganizationMutationLock(tx, organizationId)
-  const rows = await tx
-    .select({ plan: subscription.plan, metadata: subscription.metadata })
+  // An unrecorded status is not known to have ended, so it still counts as live.
+  const sponsored = await selectLiveSponsoredRow(tx, organizationId, {
+    includeUnrecordedStatus: true,
+  })
+  return sponsored ? sponsorshipKind(sponsored) : null
+}
+
+export type SponsorshipKind = 'team' | 'enterprise'
+
+export function sponsorshipKind(row: { plan: string }): SponsorshipKind {
+  return isEnterprise(row.plan) ? 'enterprise' : 'team'
+}
+
+/**
+ * The organization's live sponsored subscription row, if any: a sponsored row whose status is not
+ * terminal. `forUpdate` row-locks the organization's nonterminal rows; `includeUnrecordedStatus`
+ * also counts a row whose status was never recorded.
+ */
+export async function selectLiveSponsoredRow(
+  executor: DbOrTx,
+  organizationId: string,
+  options: { forUpdate?: boolean; includeUnrecordedStatus?: boolean } = {}
+): Promise<typeof subscription.$inferSelect | null> {
+  const nonterminal = notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
+  const query = executor
+    .select()
     .from(subscription)
     .where(
       and(
         eq(subscription.referenceId, organizationId),
-        // An unrecorded status is not known to have ended, so it still counts as live.
-        or(
-          isNull(subscription.status),
-          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-        )
+        options.includeUnrecordedStatus ? or(isNull(subscription.status), nonterminal) : nonterminal
       )
     )
-  const sponsored = rows.find(isSponsoredSubscription)
-  if (!sponsored) return null
-  return isEnterprise(sponsored.plan) ? 'enterprise' : 'team'
+  const rows = options.forUpdate ? await query.for('update') : await query
+  return rows.find(isSponsoredSubscription) ?? null
 }

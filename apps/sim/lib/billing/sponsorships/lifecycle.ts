@@ -2,7 +2,7 @@ import { AuditAction, type AuditActionType, AuditResourceType, recordAudit } fro
 import { db } from '@sim/db'
 import { subscription } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq, notInArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 import {
@@ -19,15 +19,14 @@ import {
   type SponsorshipStripeTarget,
 } from '@/lib/billing/issued-subscriptions'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-import { isEnterprise } from '@/lib/billing/plan-helpers'
 import { getPlanByName } from '@/lib/billing/plans'
 import { SPONSORSHIP_SYNC_EVENT_TYPE } from '@/lib/billing/sponsorships/continuation-events'
 import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
+import { selectLiveSponsoredRow, sponsorshipKind } from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   hasUsableSubscriptionStatus,
   isSponsoredSubscription,
-  TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -111,12 +110,6 @@ export function readSponsorshipLifecycle(row: {
   return { revision: 0, endsAt: issuedEnd, originalEndsAt: issuedEnd, continuation: null }
 }
 
-export type SponsorshipKind = 'team' | 'enterprise'
-
-export function sponsorshipKind(row: { plan: string }): SponsorshipKind {
-  return isEnterprise(row.plan) ? 'enterprise' : 'team'
-}
-
 interface LockedSponsorship {
   row: SubscriptionRow
   lifecycle: SponsorshipLifecycle
@@ -131,17 +124,7 @@ export async function lockLiveSponsorship(
   organizationId: string
 ): Promise<LockedSponsorship> {
   await acquireOrganizationMutationLock(tx, organizationId)
-  const rows = await tx
-    .select()
-    .from(subscription)
-    .where(
-      and(
-        eq(subscription.referenceId, organizationId),
-        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-      )
-    )
-    .for('update')
-  const row = rows.find(isSponsoredSubscription)
+  const row = await selectLiveSponsoredRow(tx, organizationId, { forUpdate: true })
   if (!row) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
@@ -183,17 +166,27 @@ export async function commitSponsorshipLifecycle(
     revision: locked.lifecycle.revision + 1,
     syncOperationId: operationId,
   }
+  await writeLifecycle(tx, row, lifecycle, { sponsorshipEndsAt: lifecycle.endsAt })
+  return { lifecycle, operationId }
+}
+
+/** Stores `lifecycle` on the row, with any `extra` metadata keys written before it. */
+async function writeLifecycle(
+  tx: DbTransaction,
+  row: { id: string; metadata: unknown },
+  lifecycle: SponsorshipLifecycle,
+  extra: Record<string, unknown> = {}
+): Promise<void> {
   await tx
     .update(subscription)
     .set({
       metadata: {
         ...metadataRecord(row.metadata),
-        sponsorshipEndsAt: lifecycle.endsAt,
+        ...extra,
         [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: lifecycle,
       },
     })
     .where(eq(subscription.id, row.id))
-  return { lifecycle, operationId }
 }
 
 export interface SponsorshipAdminActor {
@@ -318,18 +311,7 @@ export async function endSponsorship(input: {
 }): Promise<{ organizationId: string; subscriptionId: string }> {
   const row = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, input.organizationId)
-    const [locked] = (
-      await tx
-        .select()
-        .from(subscription)
-        .where(
-          and(
-            eq(subscription.referenceId, input.organizationId),
-            notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-          )
-        )
-        .for('update')
-    ).filter(isSponsoredSubscription)
+    const locked = await selectLiveSponsoredRow(tx, input.organizationId, { forUpdate: true })
     if (!locked) {
       throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
     }
@@ -338,18 +320,7 @@ export async function endSponsorship(input: {
     }
     const lifecycle = readSponsorshipLifecycle(locked)
     if (lifecycle && !lifecycle.endRequestedAt) {
-      await tx
-        .update(subscription)
-        .set({
-          metadata: {
-            ...metadataRecord(locked.metadata),
-            [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: {
-              ...lifecycle,
-              endRequestedAt: new Date().toISOString(),
-            },
-          },
-        })
-        .where(eq(subscription.id, locked.id))
+      await writeLifecycle(tx, locked, { ...lifecycle, endRequestedAt: new Date().toISOString() })
     }
     return locked
   })
@@ -382,17 +353,7 @@ export async function convertSponsorship(input: {
   enterprise?: EnterpriseConversionTerms
   actor: SponsorshipAdminActor
 }): Promise<SponsorshipChangeResult> {
-  const [current] = (
-    await db
-      .select()
-      .from(subscription)
-      .where(
-        and(
-          eq(subscription.referenceId, input.organizationId),
-          notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-        )
-      )
-  ).filter(isSponsoredSubscription)
+  const current = await selectLiveSponsoredRow(db, input.organizationId)
   if (!current) {
     throw new SponsorshipLifecycleError('not_found', 'Organization has no live sponsorship')
   }
@@ -601,18 +562,10 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
         .limit(1)
       const currentLifecycle = current ? readSponsorshipLifecycle(current) : null
       if (!current || currentLifecycle?.revision !== lifecycle.revision) return false
-      await tx
-        .update(subscription)
-        .set({
-          metadata: {
-            ...metadataRecord(current.metadata),
-            [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: {
-              ...currentLifecycle,
-              appliedRevision: lifecycle.revision,
-            },
-          },
-        })
-        .where(eq(subscription.id, subscriptionId))
+      await writeLifecycle(tx, current, {
+        ...currentLifecycle,
+        appliedRevision: lifecycle.revision,
+      })
       return true
     })
     logger.info('Applied sponsorship lifecycle to Stripe', {
@@ -642,19 +595,25 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
   if (event.type !== 'customer.subscription.updated') return
   const stripeSubscriptionId = (event.data.object as Stripe.Subscription).id
   const [row] = await db
-    .select()
+    .select({
+      id: subscription.id,
+      referenceId: subscription.referenceId,
+      metadata: subscription.metadata,
+      cancelAt: subscription.cancelAt,
+    })
     .from(subscription)
     .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
   const lifecycle = row ? readSponsorshipLifecycle(row) : null
   if (!row || !lifecycle?.continuation || lifecycle.continuedAt || lifecycle.endRequestedAt) return
 
-  const live = await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId, {
+  const stripe = requireStripeClient()
+  const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
     expand: ['discounts'],
   })
   if (carriesSponsorshipCoupon(live) || live.metadata?.sponsored === 'true') return
   // Before the row changes, so a retry after a failed release still releases.
-  const releasedSchedule = await releaseContinuedSponsorshipSchedule(requireStripeClient(), live)
+  const releasedSchedule = await releaseContinuedSponsorshipSchedule(stripe, live)
 
   const continuedAt = new Date().toISOString()
   const changed = await db.transaction(async (tx) => {
@@ -671,16 +630,12 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
     // prepaid credit, which is where a fresh paid Team starts, and closing the last sponsored
     // period spends that credit as sponsored (`continuedFromSponsorshipAt` tells cycle close).
     const { sponsored, sponsorshipEndsAt, ...rest } = metadataRecord(current.metadata)
-    await tx
-      .update(subscription)
-      .set({
-        metadata: {
-          ...rest,
-          continuedFromSponsorshipAt: currentLifecycle.endsAt,
-          [SPONSORSHIP_LIFECYCLE_METADATA_KEY]: { ...currentLifecycle, continuedAt },
-        },
-      })
-      .where(eq(subscription.id, current.id))
+    await writeLifecycle(
+      tx,
+      { id: current.id, metadata: rest },
+      { ...currentLifecycle, continuedAt },
+      { continuedFromSponsorshipAt: currentLifecycle.endsAt }
+    )
     return true
   })
   if (changed) {

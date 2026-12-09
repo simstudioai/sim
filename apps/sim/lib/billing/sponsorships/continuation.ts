@@ -1,7 +1,6 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { subscription } from '@sim/db/schema'
-import { and, eq, notInArray } from 'drizzle-orm'
+import type { subscription } from '@sim/db/schema'
 import type Stripe from 'stripe'
 import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
 import { getDisplayPlanName, getPlanTierDollars } from '@/lib/billing/plan-helpers'
@@ -11,17 +10,16 @@ import {
   lockLiveSponsorship,
   readSponsorshipLifecycle,
   type SponsorshipContinuationView,
-  type SponsorshipKind,
   SponsorshipLifecycleError,
-  sponsorshipKind,
   toContinuationView,
 } from '@/lib/billing/sponsorships/lifecycle'
-import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
-  getEffectiveSeats,
-  isSponsoredSubscription,
-  TERMINAL_SUBSCRIPTION_STATUSES,
-} from '@/lib/billing/subscriptions/utils'
+  type SponsorshipKind,
+  selectLiveSponsoredRow,
+  sponsorshipKind,
+} from '@/lib/billing/sponsorships/live'
+import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { getEffectiveSeats } from '@/lib/billing/subscriptions/utils'
 
 /** Marks a Checkout setup session as saving the card a sponsorship continues on. */
 export const SPONSORSHIP_CONTINUATION_PURPOSE = 'sponsorship-continuation'
@@ -59,16 +57,7 @@ function rowSeats(row: { plan: string; seats: number | null; metadata: unknown }
 export async function describeSponsorship(
   organizationId: string
 ): Promise<SponsorshipSummary | null> {
-  const rows = await db
-    .select()
-    .from(subscription)
-    .where(
-      and(
-        eq(subscription.referenceId, organizationId),
-        notInArray(subscription.status, [...TERMINAL_SUBSCRIPTION_STATUSES])
-      )
-    )
-  const row = rows.find(isSponsoredSubscription)
+  const row = await selectLiveSponsoredRow(db, organizationId)
   const lifecycle = row ? readSponsorshipLifecycle(row) : null
   if (!row || !lifecycle || lifecycle.endRequestedAt) return null
   const kind = sponsorshipKind(row)
