@@ -43,6 +43,16 @@ const subscriptionOfferDetailsSchema = z.object({
       requiredSeats: z.number().int().positive().nullable(),
     })
     .nullable(),
+  /**
+   * For the claimant of a claimed offer: whether its plan and workspace moves have finished
+   * (`ready`, with the active workspace to open), are still running or retrying, or failed.
+   */
+  setup: z
+    .object({
+      status: z.enum(['pending', 'retrying', 'ready', 'failed']),
+      workspaceId: z.string().nullable(),
+    })
+    .nullable(),
 })
 
 export const getSubscriptionOfferContract = defineRouteContract({

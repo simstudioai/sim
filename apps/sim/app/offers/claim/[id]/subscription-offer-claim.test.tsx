@@ -161,7 +161,8 @@ let container: HTMLDivElement
 let root: Root
 let details: SubscriptionOfferDetails
 let detailsError: ApiClientError | null
-let listedWorkspaces: Array<{ id: string; organizationId: string | null; archivedAt?: string }>
+/** What the server reports for the claim's setup once it is claimed. */
+let claimedSetup: NonNullable<SubscriptionOfferDetails['setup']>
 
 function offerDetails(overrides: Partial<SubscriptionOfferDetails> = {}): SubscriptionOfferDetails {
   return {
@@ -180,6 +181,7 @@ function offerDetails(overrides: Partial<SubscriptionOfferDetails> = {}): Subscr
     organizationId: null,
     workspaces: [{ id: 'workspace-1', name: 'Personal', archived: false }],
     acceptanceReview: { canAccept: true, reason: null, requiredSeats: 1 },
+    setup: null,
     ...overrides,
   }
 }
@@ -235,7 +237,7 @@ beforeEach(() => {
   })
   details = offerDetails()
   detailsError = null
-  listedWorkspaces = [{ id: 'workspace-1', organizationId: null }]
+  claimedSetup = { status: 'pending', workspaceId: null }
   mockClearUserData.mockResolvedValue(true)
   mockGetSession.mockResolvedValue({ data: null })
   mockInvalidateQueries.mockImplementation(async () => {
@@ -243,7 +245,10 @@ beforeEach(() => {
   })
   mockRequestJson.mockImplementation((contract: { method: string; path: string }) => {
     if (contract.path === '/api/subscription-offers/[id]') {
-      return detailsError ? Promise.reject(detailsError) : Promise.resolve(details)
+      if (detailsError) return Promise.reject(detailsError)
+      return Promise.resolve(
+        details.status === 'claimed' ? { ...details, setup: claimedSetup } : details
+      )
     }
     if (contract.path === '/api/subscription-offers/[id]/accept') {
       details = { ...details, status: 'claimed', organizationId: ORGANIZATION_ID, workspaces: null }
@@ -252,9 +257,6 @@ beforeEach(() => {
         organizationId: ORGANIZATION_ID,
         redirectPath: '/home',
       })
-    }
-    if (contract.path === '/api/workspaces') {
-      return Promise.resolve({ workspaces: listedWorkspaces, lastActiveWorkspaceId: null })
     }
     return Promise.reject(new Error(`Unexpected request to ${contract.path}`))
   })
@@ -309,18 +311,20 @@ describe('SubscriptionOfferClaim', () => {
   })
 
   describe('after accepting', () => {
-    it('stays on the setup card while no workspace has joined the organization', async () => {
+    it('waits on the setup card with no way into the not-yet-set-up app', async () => {
       await renderClaim()
       await clickAction('Accept')
 
       expect(container.textContent).toContain('Pro for Teams is being set up')
+      expect(actionLabels()).not.toContain('Go to Sim')
       expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('refreshes the account reads and opens the workspace once it has joined', async () => {
-      listedWorkspaces = [{ id: 'workspace-1', organizationId: ORGANIZATION_ID }]
+    it('refreshes the account reads and opens the workspace once setup is ready', async () => {
       await renderClaim()
       await clickAction('Accept')
+      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
+      await pollOnce()
 
       const invalidatedKeys = mockInvalidateQueries.mock.calls.map(
         ([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey[0]
@@ -332,72 +336,51 @@ describe('SubscriptionOfferClaim', () => {
       expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
     })
 
-    it('waits for an active workspace rather than opening the app when an archived one joins first', async () => {
-      details = offerDetails({
-        workspaces: [
-          { id: 'workspace-1', name: 'Personal', archived: false },
-          { id: 'workspace-2', name: 'Old', archived: true },
-        ],
-      })
-      listedWorkspaces = [
-        { id: 'workspace-1', organizationId: null },
-        {
-          id: 'workspace-2',
-          organizationId: ORGANIZATION_ID,
-          archivedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ]
+    it('opens the app when setup has no active workspace to open', async () => {
       await renderClaim()
       await clickAction('Accept')
+      claimedSetup = { status: 'ready', workspaceId: null }
       await pollOnce()
 
+      expect(mockPush).toHaveBeenCalledWith('/')
+    })
+
+    it('lets the claimant leave while a failed step is retrying', async () => {
+      await renderClaim()
+      await clickAction('Accept')
+      claimedSetup = { status: 'retrying', workspaceId: null }
+      await pollOnce()
+
+      expect(container.textContent).toContain('taking longer than usual')
+      expect(actionLabels()).toContain('Go to Sim')
       expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('offers the workspace on a page reopened mid-setup once it joins after an archived one', async () => {
+    it('says setup failed and lets the claimant leave', async () => {
+      await renderClaim()
+      await clickAction('Accept')
+      claimedSetup = { status: 'failed', workspaceId: null }
+      await pollOnce()
+
+      expect(container.textContent).toContain('Pro for Teams setup failed')
+      expect(actionLabels()).toEqual(['Go to Sim'])
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('keeps checking a reopened claim and offers its workspace once ready', async () => {
       details = offerDetails({
         status: 'claimed',
         organizationId: ORGANIZATION_ID,
         workspaces: null,
       })
-      listedWorkspaces = [
-        { id: 'workspace-1', organizationId: null },
-        {
-          id: 'workspace-2',
-          organizationId: ORGANIZATION_ID,
-          archivedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ]
       await renderClaim()
-      expect(actionLabels()).not.toContain('Open workspace')
+      expect(container.textContent).toContain('being set up')
 
-      listedWorkspaces = [
-        { id: 'workspace-1', organizationId: ORGANIZATION_ID },
-        {
-          id: 'workspace-2',
-          organizationId: ORGANIZATION_ID,
-          archivedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ]
+      claimedSetup = { status: 'ready', workspaceId: 'workspace-1' }
       await pollOnce()
-      expect(actionLabels()).toContain('Open workspace')
-    })
-
-    it('opens the app once setup moves a claim that brought only archived workspaces', async () => {
-      details = offerDetails({
-        workspaces: [{ id: 'workspace-2', name: 'Old', archived: true }],
-      })
-      listedWorkspaces = [
-        {
-          id: 'workspace-2',
-          organizationId: ORGANIZATION_ID,
-          archivedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ]
-      await renderClaim()
-      await clickAction('Accept')
-
-      expect(mockPush).toHaveBeenCalledWith('/')
+      expect(mockPush).not.toHaveBeenCalled()
+      await clickAction('Open workspace')
+      expect(mockPush).toHaveBeenCalledWith('/workspace/workspace-1/home')
     })
   })
 })

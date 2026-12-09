@@ -33,6 +33,10 @@ import {
   ensureLegacyOwnerClaimOffer,
   lockLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
+import {
+  readSubscriptionOfferSetup,
+  type SubscriptionOfferSetup,
+} from '@/lib/billing/issued-subscriptions/offers/setup'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
@@ -94,6 +98,8 @@ export interface SubscriptionOfferDetails {
     /** Seats needed if every listed workspace comes along. */
     requiredSeats: number | null
   } | null
+  /** Once the claimant has claimed it, how far the plan and workspace moves have got. */
+  setup: SubscriptionOfferSetup | null
 }
 
 export type AcceptSubscriptionOfferFailure =
@@ -278,6 +284,13 @@ export async function getSubscriptionOfferDetails(
         workspaces.map((entry) => entry.id)
       )
     : null
+  const setup =
+    status === 'claimed' &&
+    row.claimantUserId === claimant.userId &&
+    row.issueOperationId &&
+    row.organizationId
+      ? await readSubscriptionOfferSetup(row.issueOperationId, row.organizationId)
+      : null
   return {
     id: row.id,
     kind: row.kind,
@@ -294,6 +307,7 @@ export async function getSubscriptionOfferDetails(
     organizationId: row.organizationId,
     workspaces: workspaces?.slice(0, MAX_ISSUANCE_WORKSPACE_SELECTION) ?? null,
     acceptanceReview,
+    setup,
   }
 }
 

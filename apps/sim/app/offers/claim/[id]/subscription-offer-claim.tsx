@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Checkbox, Label, OverflowText } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -15,10 +16,8 @@ import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/invite/components'
 import {
-  type ClaimedOfferSetup,
   refreshAfterOfferSetup,
   useAcceptSubscriptionOffer,
-  useClaimedOfferSetup,
   useSubscriptionOfferDetails,
 } from '@/hooks/queries/subscription-offers'
 import { clearUserData } from '@/stores'
@@ -188,29 +187,25 @@ export default function SubscriptionOfferClaim({
   const callbackUrl = `/offers/claim/${offerId}${token ? `?token=${encodeURIComponent(token)}` : ''}`
   const details = detailsQuery.data
   const selectedIds = selected ?? new Set((details?.workspaces ?? []).map((row) => row.id))
-  const claimedOrganizationId =
-    acceptOffer.data?.organizationId ??
-    (details?.status === 'claimed' ? details.organizationId : null)
-  /**
-   * A claim made here brings an active workspace unless every one chosen is archived (an empty
-   * choice creates one), so the wait holds for an active workspace to join. Decided at submit:
-   * the refetched details of a claimed offer no longer list its workspaces.
-   */
-  const [awaitActiveWorkspace, setAwaitActiveWorkspace] = useState(false)
-  const setup = useClaimedOfferSetup(claimedOrganizationId, awaitActiveWorkspace).data ?? null
+  /** Until the claim's own read returns, a claim just made here is setting up. */
+  const setup =
+    details?.setup ??
+    (acceptOffer.isSuccess ? { status: 'pending' as const, workspaceId: null } : null)
   const openedSetupRef = useRef(false)
 
-  const openSetup = async (ready: ClaimedOfferSetup) => {
+  const openClaimedWorkspace = async (workspaceId: string | null) => {
     if (openedSetupRef.current) return
     openedSetupRef.current = true
     await refreshAfterOfferSetup(queryClient)
-    router.push(ready.workspaceId ? `/workspace/${ready.workspaceId}/home` : '/')
+    router.push(workspaceId ? `/workspace/${workspaceId}/home` : '/')
   }
 
-  /** Accepting here waits on this card until the plan's setup has moved a workspace, then opens it. */
+  /** Accepting here waits on this card until the plan and workspace moves finish, then opens. */
   useEffect(() => {
-    if (acceptOffer.isSuccess && setup) void openSetup(setup)
-  }, [acceptOffer.isSuccess, setup])
+    if (acceptOffer.isSuccess && setup?.status === 'ready') {
+      void openClaimedWorkspace(setup.workspaceId)
+    }
+  }, [acceptOffer.isSuccess, setup?.status, setup?.workspaceId])
 
   const switchAccount = async (path: '/login' | '/signup') => {
     const url = authLink(path, callbackUrl)
@@ -340,18 +335,34 @@ export default function SubscriptionOfferClaim({
   }
   if (acceptOffer.isSuccess || details.status === 'claimed') {
     const planName = SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]
-    const settingUp = Boolean(claimedOrganizationId) && !setup
+    if (setup?.status === 'failed') {
+      return (
+        <InviteLayout>
+          <InviteStatusCard
+            type='error'
+            title={`${planName} setup failed`}
+            description={`Your organization is created, but setting up its plan failed. Contact ${SIM_SUPPORT_EMAIL} and we'll finish it. This page updates once it's done.`}
+            icon='error'
+            actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
+          />
+        </InviteLayout>
+      )
+    }
+    const ready = setup?.status === 'ready'
+    const settingUp = setup?.status === 'pending' || setup?.status === 'retrying'
     return (
       <InviteLayout>
         <InviteStatusCard
           type='success'
-          title={setup ? `${planName} is ready` : `${planName} is being set up`}
+          title={ready ? `${planName} is ready` : `${planName} is being set up`}
           description={
-            setup
+            ready
               ? 'Your organization and its workspaces are ready.'
-              : settingUp
-                ? 'Your organization is created. Your workspace opens here once the plan is ready, usually within a few minutes.'
-                : 'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
+              : setup?.status === 'retrying'
+                ? 'Setup is taking longer than usual and is retrying on its own. Your workspace opens here once it finishes.'
+                : settingUp
+                  ? 'Your organization is created. Your workspace opens here once the plan is ready, usually within a few minutes.'
+                  : 'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
           }
           icon='success'
           actions={[
@@ -360,14 +371,16 @@ export default function SubscriptionOfferClaim({
                   {
                     label: 'Open workspace',
                     onClick: () => {
-                      if (setup) void openSetup(setup)
+                      if (ready) void openClaimedWorkspace(setup.workspaceId)
                     },
                     disabled: settingUp,
                     loading: settingUp,
                   },
                 ]
               : []),
-            { label: 'Go to Sim', onClick: () => router.push('/') },
+            ...(setup?.status === 'pending'
+              ? []
+              : [{ label: 'Go to Sim', onClick: () => router.push('/') }]),
           ]}
         />
       </InviteLayout>
@@ -382,10 +395,6 @@ export default function SubscriptionOfferClaim({
   }
 
   const accept = () => {
-    setAwaitActiveWorkspace(
-      selectedIds.size === 0 ||
-        (details?.workspaces ?? []).some((row) => !row.archived && selectedIds.has(row.id))
-    )
     acceptOffer.mutate(
       { offerId, token, workspaceIds: [...selectedIds] },
       {

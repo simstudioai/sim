@@ -5,7 +5,6 @@ import {
   getSubscriptionOfferContract,
   listPendingSubscriptionOffersContract,
 } from '@/lib/api/contracts/subscription-offers'
-import { listWorkspacesContract } from '@/lib/api/contracts/workspaces'
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
@@ -15,10 +14,10 @@ import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000
 /** Offers change rarely and claiming one drops this read, so the banner reads it about hourly. */
 const PENDING_SUBSCRIPTION_OFFERS_STALE_TIME = 60 * 60 * 1000
-/** The claimed plan's setup runs in background steps a minute or so apart, so a few seconds is prompt. */
+/** A claimed plan's setup runs in background steps a minute or so apart, so a few seconds is prompt. */
 const CLAIMED_OFFER_SETUP_POLL_INTERVAL = 5 * 1000
-/** Each setup check reads fresh: a cached "not yet" would hold the card after the move lands. */
-const CLAIMED_OFFER_SETUP_STALE_TIME = 0
+/** A failed setup waits on an operator's retry, so it is checked far less often. */
+const FAILED_OFFER_SETUP_POLL_INTERVAL = 30 * 1000
 
 const subscriptionOfferKeys = {
   all: ['subscription-offers'] as const,
@@ -26,8 +25,6 @@ const subscriptionOfferKeys = {
   details: () => [...subscriptionOfferKeys.all, 'detail'] as const,
   detail: (offerId: string, token: string | null, viewerId: string | null) =>
     [...subscriptionOfferKeys.details(), offerId, token ?? '', viewerId ?? ''] as const,
-  setupWorkspace: (organizationId: string) =>
-    [...subscriptionOfferKeys.all, 'setup-workspace', organizationId] as const,
 }
 
 export function useSubscriptionOfferDetails(
@@ -46,6 +43,13 @@ export function useSubscriptionOfferDetails(
       }),
     enabled: Boolean(offerId) && (options?.enabled ?? true),
     staleTime: SUBSCRIPTION_OFFER_STALE_TIME,
+    refetchInterval: (query) => {
+      const setup = query.state.data?.setup
+      if (!setup || setup.status === 'ready') return false
+      return setup.status === 'failed'
+        ? FAILED_OFFER_SETUP_POLL_INTERVAL
+        : CLAIMED_OFFER_SETUP_POLL_INTERVAL
+    },
     retry: false,
   })
 }
@@ -57,37 +61,6 @@ export function usePendingSubscriptionOffers(viewerId: string | null) {
     queryFn: ({ signal }) => requestJson(listPendingSubscriptionOffersContract, { signal }),
     enabled: Boolean(viewerId),
     staleTime: PENDING_SUBSCRIPTION_OFFERS_STALE_TIME,
-    retry: false,
-  })
-}
-
-/** A claimed plan's setup once a workspace has joined: the active one to open, if any joined. */
-export interface ClaimedOfferSetup {
-  workspaceId: string | null
-}
-
-/**
- * Null until one of the viewer's workspaces has moved into `organizationId`, then the first active
- * one among them. A claim commits the organization at once, but its subscription and workspace
- * moves finish in background steps afterwards, so this polls until an active workspace has joined:
- * a page reopened mid-setup cannot tell whether one is still on its way. With
- * `awaitActive`, only an active workspace counts, for a claim that brings or creates one: an
- * archived one moving first would otherwise end the wait before there is anything to open.
- */
-export function useClaimedOfferSetup(organizationId: string | null, awaitActive: boolean) {
-  return useQuery({
-    queryKey: subscriptionOfferKeys.setupWorkspace(organizationId ?? ''),
-    queryFn: async ({ signal }): Promise<ClaimedOfferSetup | null> => {
-      const data = await requestJson(listWorkspacesContract, { query: { scope: 'all' }, signal })
-      const joined = data.workspaces.filter((row) => row.organizationId === organizationId)
-      const active = joined.find((row) => !row.archivedAt)
-      if (active) return { workspaceId: active.id }
-      return joined.length > 0 && !awaitActive ? { workspaceId: null } : null
-    },
-    enabled: Boolean(organizationId),
-    staleTime: CLAIMED_OFFER_SETUP_STALE_TIME,
-    refetchInterval: (query) =>
-      query.state.data?.workspaceId ? false : CLAIMED_OFFER_SETUP_POLL_INTERVAL,
     retry: false,
   })
 }
