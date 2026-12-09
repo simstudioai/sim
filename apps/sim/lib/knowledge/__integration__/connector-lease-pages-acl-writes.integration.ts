@@ -11,7 +11,7 @@ import { installKnowledgeProjectionAsync } from '@sim/db/script-migrations/0024_
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import postgres from 'postgres'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 const provider = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), changes: vi.fn() }))
 vi.mock('@/connectors/registry.server', () => ({
