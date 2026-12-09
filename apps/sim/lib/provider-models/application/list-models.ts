@@ -219,6 +219,8 @@ export async function listProviderModels(
 
 /** Caps a workspace server's `/models` body, which Sim does not control. */
 const STORED_ENDPOINT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+/** Bounds the whole `/models` exchange, body included, so a stalled server lists nothing. */
+const STORED_ENDPOINT_LIST_TIMEOUT_MS = 10_000
 
 /**
  * Lists the models a workspace's stored LiteLLM endpoint serves, validated and pinned like a
@@ -239,7 +241,7 @@ async function listStoredEndpointModels(baseUrl: string, apiKey: string): Promis
       baseUrl,
       apiKey: apiKey || undefined,
       prefix: 'litellm/',
-      init: { cache: 'no-store' },
+      init: { cache: 'no-store', signal: AbortSignal.timeout(STORED_ENDPOINT_LIST_TIMEOUT_MS) },
       fetchImpl: pinned.fetch,
     })
     return models ?? []

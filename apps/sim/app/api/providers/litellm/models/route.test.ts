@@ -127,4 +127,28 @@ describe('GET /api/providers/litellm/models', () => {
     expect(mockPinnedFetch).not.toHaveBeenCalled()
     expect(mockFetch).not.toHaveBeenCalled()
   })
+
+  it('lists nothing once its deadline passes when the stored endpoint stalls', async () => {
+    signInAs('read')
+    mockValidateUrlWithDNS.mockResolvedValue({
+      isValid: true,
+      resolvedIP: '203.0.113.10',
+      originalHostname: 'litellm.example.com',
+    })
+    const deadline = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+    mockPinnedFetch.mockImplementation(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        })
+    )
+
+    const listing = GET(requestWithWorkspace('ws-1'), { params: Promise.resolve({}) })
+    await vi.waitFor(() => expect(mockPinnedFetch).toHaveBeenCalled())
+    deadline.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+
+    expect(await (await listing).json()).toEqual({ models: [] })
+    timeout.mockRestore()
+  })
 })
