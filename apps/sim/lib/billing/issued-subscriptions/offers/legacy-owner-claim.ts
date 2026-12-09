@@ -361,8 +361,10 @@ function sameLegacyTerms(row: SubscriptionOfferRow, terms: ReturnType<typeof toP
 }
 
 /**
- * Offers a paid Enterprise plan as the owner claim did: an open offer to the same email on the
- * same terms is returned again, and one on different terms must be revoked first.
+ * Offers a paid Enterprise plan through the owner-claim route: an open offer to the same email on
+ * the same terms is returned again, and one on different terms must be revoked first. Unlike the
+ * owner claim, it may go to an email that already has an account; the recipient claims it signed
+ * in.
  */
 export async function createLegacyOwnerClaim(
   input: LegacyOwnerClaimInput,
