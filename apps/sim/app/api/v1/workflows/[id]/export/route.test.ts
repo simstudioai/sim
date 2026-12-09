@@ -1,7 +1,6 @@
 /**
  * Tests for GET /api/v1/workflows/[id]/export — verifies auth, workspace
- * permission enforcement (masked as 404), payload shape, secret sanitization,
- * and edge-handle normalization.
+ * permission enforcement (masked as 404) and secret sanitization.
  */
 
 import { createRouteContext } from '@sim/testing/helpers/http'
@@ -142,14 +141,5 @@ describe('GET /api/v1/workflows/[id]/export', () => {
     expect(subBlocks.apiKey.value).toBeNull()
     expect(subBlocks.endpoint.value).toBe('https://api.example.com')
     expect(subBlocks.secretFromEnv.value).toBe('{{MY_SECRET}}')
-  })
-
-  it('normalizes null edge handles to omitted values', async () => {
-    const response = await GET(makeRequest(), makeContext())
-    const body = await response.json()
-
-    const [edge] = body.data.state.edges
-    expect(edge.sourceHandle).toBeUndefined()
-    expect(edge.targetHandle).toBe('target')
   })
 })

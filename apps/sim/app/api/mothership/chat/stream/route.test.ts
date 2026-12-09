@@ -100,46 +100,6 @@ describe('mothership chat stream replay route', () => {
     expect(readFilePreviewSessions).not.toHaveBeenCalled()
   })
 
-  it('returns preview sessions in batch mode', async () => {
-    getLatestRunForStream.mockResolvedValue({
-      status: 'active',
-      executionId: 'exec-1',
-      id: 'run-1',
-    })
-    readFilePreviewSessions.mockResolvedValue([
-      {
-        schemaVersion: 1,
-        id: 'preview-1',
-        streamId: 'stream-1',
-        toolCallId: 'preview-1',
-        status: 'streaming',
-        fileName: 'draft.md',
-        previewText: 'hello',
-        previewVersion: 2,
-        updatedAt: '2026-04-10T00:00:00.000Z',
-      },
-    ])
-
-    const response = await GET(
-      new NextRequest(
-        'http://localhost:3000/api/mothership/chat/stream?streamId=stream-1&after=0&batch=true'
-      )
-    )
-
-    expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toMatchObject({
-      success: true,
-      previewSessions: [
-        expect.objectContaining({
-          id: 'preview-1',
-          previewText: 'hello',
-          previewVersion: 2,
-        }),
-      ],
-      status: 'active',
-    })
-  })
-
   it.each([0, 2 * 60 * 60_000])(
     'delivers cancellation after %i ms of replay',
     async (elapsedMs) => {

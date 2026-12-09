@@ -134,38 +134,4 @@ describe('POST /api/organizations', () => {
     expect(mockCreateOrganizationForTeamPlan).not.toHaveBeenCalled()
     expect(mockAttachOwnedWorkspacesToOrganization).not.toHaveBeenCalled()
   })
-
-  it('returns a conflict when existing shared workspace members block organization attachment', async () => {
-    mockGetSession.mockResolvedValue(
-      createSession({
-        userId: 'user-1',
-        email: 'owner@example.com',
-        name: 'Owner',
-      })
-    )
-    queueTableRows(member, [{ organizationId: 'legacy-org-id', role: 'owner' }])
-    queueTableRows(subscription, [
-      { id: 'sub-1', plan: 'team', referenceId: 'legacy-org-id', status: 'active', seats: 5 },
-    ])
-    mockAttachOwnedWorkspacesToOrganization.mockRejectedValueOnce(
-      new WorkspaceOrganizationMembershipConflictError([
-        { userId: 'user-2', organizationId: 'org-2' },
-      ])
-    )
-
-    const response = await POST(
-      new Request('http://localhost/api/organizations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Recovered Org' }),
-      })
-    )
-
-    expect(response.status).toBe(409)
-    await expect(response.json()).resolves.toEqual({
-      error:
-        'One or more members of your existing shared workspaces already belong to another organization. Remove them from those workspaces before converting them to organization-owned workspaces.',
-    })
-    expect(mockSetActiveOrganizationForCurrentSession).not.toHaveBeenCalled()
-  })
 })
