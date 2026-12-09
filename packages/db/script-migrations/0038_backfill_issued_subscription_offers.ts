@@ -32,6 +32,12 @@ export interface OwnerClaimBackfillOptions {
   /** Budget for each read, write and verification statement. */
   statementTimeoutMs?: number
   lockTimeoutMs?: number
+  /**
+   * Verifies only the claims that existed when the copy started. The migration runs while the
+   * previous release still serves and can create a claim after the copy passed its place; the
+   * catch-up pass after that release drains verifies every claim.
+   */
+  verifyOnlyClaimsBeforeStart?: boolean
 }
 
 /** A batch the database refused, with what an operator needs to find the claim and rerun. */
@@ -72,9 +78,16 @@ export async function backfillIssuedSubscriptionOffers(
     now = new Date(),
     statementTimeoutMs = 30_000,
     lockTimeoutMs = 5_000,
+    verifyOnlyClaimsBeforeStart = false,
   }: OwnerClaimBackfillOptions = {}
 ): Promise<OwnerClaimBackfillResult> {
   const budget = { statementTimeoutMs, lockTimeoutMs }
+  const startedAtSnapshot = verifyOnlyClaimsBeforeStart
+    ? await withBudget(sql, budget, async (tx) => {
+        const [row] = await tx<{ now: string }[]>`SELECT now()::timestamp::text AS now`
+        return row.now
+      })
+    : null
   const result: OwnerClaimBackfillResult = {
     scanned: 0,
     inserted: 0,
@@ -144,7 +157,7 @@ export async function backfillIssuedSubscriptionOffers(
     elapsedMs: Date.now() - startedAt,
     ...result,
   })
-  await verifyIssuedSubscriptionOffers(sql, budget)
+  await verifyIssuedSubscriptionOffers(sql, budget, startedAtSnapshot)
   return result
 }
 
@@ -154,13 +167,16 @@ export async function backfillIssuedSubscriptionOffers(
  * under the budget. Statuses are not compared, since an offer may have moved on through the offer
  * path since its claim was copied; coverage holds as of each batch, so the catch-up pass after the
  * previous release drains is what proves it for claims that release created.
+ *
+ * @param createdAtOrBefore - Checks only claims created by this database timestamp; null checks all.
  */
 export async function verifyIssuedSubscriptionOffers(
   sql: Sql,
   budget: { statementTimeoutMs: number; lockTimeoutMs: number } = {
     statementTimeoutMs: 30_000,
     lockTimeoutMs: 5_000,
-  }
+  },
+  createdAtOrBefore: string | null = null
 ): Promise<void> {
   const startedAt = Date.now()
   let checked = 0
@@ -179,7 +195,7 @@ export async function verifyIssuedSubscriptionOffers(
     for (;;) {
       const after: { createdAt: string; id: string } | null = cursor
       const batch = await withBudget(sql, budget, async (tx) => {
-        const claims = await readOwnerClaimIds(tx, after)
+        const claims = await readOwnerClaimIds(tx, after, createdAtOrBefore)
         if (claims.length === 0) return { claims, absent: [] as string[] }
         const present = await tx<{ id: string }[]>`
           SELECT id FROM issued_subscription_offer WHERE id = ANY(${claims.map((c) => c.id)}::text[])
@@ -216,11 +232,16 @@ export async function verifyIssuedSubscriptionOffers(
   })
 }
 
-function readOwnerClaimIds(tx: TransactionSql, cursor: { createdAt: string; id: string } | null) {
+function readOwnerClaimIds(
+  tx: TransactionSql,
+  cursor: { createdAt: string; id: string } | null,
+  createdAtOrBefore: string | null
+) {
   return cursor
     ? tx<{ id: string; created_at: string }[]>`
         SELECT e.id, e.created_at::text AS created_at FROM outbox_event e
         WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
+          AND (${createdAtOrBefore}::text IS NULL OR e.created_at <= ${createdAtOrBefore}::text::timestamp)
           AND e.created_at >= ${cursor.createdAt}::text::timestamp
           AND (e.created_at, e.id) > (${cursor.createdAt}::text::timestamp, ${cursor.id})
         ORDER BY e.created_at, e.id LIMIT ${VERIFY_BATCH_SIZE}
@@ -228,6 +249,7 @@ function readOwnerClaimIds(tx: TransactionSql, cursor: { createdAt: string; id: 
     : tx<{ id: string; created_at: string }[]>`
         SELECT e.id, e.created_at::text AS created_at FROM outbox_event e
         WHERE e.event_type = ${ENTERPRISE_OWNER_CLAIM_EVENT_TYPE}
+          AND (${createdAtOrBefore}::text IS NULL OR e.created_at <= ${createdAtOrBefore}::text::timestamp)
         ORDER BY e.created_at, e.id LIMIT ${VERIFY_BATCH_SIZE}
       `
 }
@@ -240,6 +262,6 @@ function readOwnerClaimIds(tx: TransactionSql, cursor: { createdAt: string; id: 
 export const backfillIssuedSubscriptionOffersMigration: ScriptMigration = {
   name: '0038_backfill_issued_subscription_offers',
   async up(sql) {
-    await backfillIssuedSubscriptionOffers(sql)
+    await backfillIssuedSubscriptionOffers(sql, { verifyOnlyClaimsBeforeStart: true })
   },
 }
