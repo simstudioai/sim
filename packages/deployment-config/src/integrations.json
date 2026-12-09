@@ -14906,7 +14906,7 @@
       "type": "jira",
       "slug": "jira",
       "name": "Jira",
-      "description": "Manage Jira issues, comments, attachments, and worklogs",
+      "description": "Manage Jira issues, comments, attachments, worklogs, and sprints",
       "longDescription": "Read, write, and update issues. Trigger workflows based on Jira webhook events.",
       "bgColor": "#FFFFFF",
       "iconName": "JiraIcon",
@@ -15022,7 +15022,7 @@
         },
         {
           "name": "Get Project",
-          "description": "Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions."
+          "description": "Get the details of a single Jira project by its ID or key, including its type, lead, and issue types."
         },
         {
           "name": "Get Transitions",
@@ -15035,9 +15035,85 @@
         {
           "name": "Get Fields",
           "description": "Get all system and custom fields defined in the Jira instance. Useful for discovering custom field IDs (e.g., customfield_10001) to use when writing or updating issues."
+        },
+        {
+          "name": "Get Changelog",
+          "description": "Get the change history of a Jira issue, oldest first: who changed which field, when, and the old and new values"
+        },
+        {
+          "name": "Get Remote Links",
+          "description": "List the web links (remote issue links) on a Jira issue, such as linked pages, pull requests, or support tickets"
+        },
+        {
+          "name": "Add Remote Link",
+          "description": "Add a web link to a Jira issue. With a global ID that already exists on the issue, that link is updated instead"
+        },
+        {
+          "name": "Delete Remote Link",
+          "description": "Delete a web link (remote issue link) from a Jira issue"
+        },
+        {
+          "name": "Bulk Create Issues",
+          "description": "Create up to 50 issues in a Jira project with one call. Valid issues are created even when others are refused; the refused ones are listed in errors"
+        },
+        {
+          "name": "List Versions",
+          "description": "List the versions (releases) of a Jira project with their release status and issue counts"
+        },
+        {
+          "name": "Get Version",
+          "description": "Get a Jira project version (release) with its dates, release status, and issue counts by status category"
+        },
+        {
+          "name": "List Components",
+          "description": "List the components of a Jira project with their leads and issue counts"
+        },
+        {
+          "name": "List Link Types",
+          "description": "List the issue link types on the Jira site (e.g., Blocks, Duplicate) with their inward and outward descriptions"
+        },
+        {
+          "name": "Get Project Statuses",
+          "description": "List the valid statuses of a Jira project, grouped by issue type"
+        },
+        {
+          "name": "Get Create Fields",
+          "description": "List the fields available when creating an issue of a given type in a Jira project, including which are required and their allowed values"
+        },
+        {
+          "name": "Count Issues",
+          "description": "Get an estimated count of the Jira issues that match a JQL query. Very recent updates may not be counted yet"
+        },
+        {
+          "name": "Get Comment",
+          "description": "Get a single comment from a Jira issue"
+        },
+        {
+          "name": "List Labels",
+          "description": "List the labels in use on the Jira site"
+        },
+        {
+          "name": "Find Assignable Users",
+          "description": "Find users who can be assigned to a Jira issue, or to new issues in a project"
+        },
+        {
+          "name": "Get Current User",
+          "description": "Get the Jira user the connected account belongs to"
+        },
+        {
+          "name": "List Filters",
+          "description": "List saved Jira filters visible to the connected account, with the JQL of each"
+        },
+        {
+          "name": "Update Sprint",
+          "description": "Update, start, or complete a Jira Software sprint. Fields left out keep their value"
+        },
+        {
+          "name": "Move Issues to Sprint",
+          "description": "Move up to 50 Jira issues into an open or active sprint"
         }
       ],
-      "operationCount": 31,
+      "operationCount": 50,
       "triggers": [
         {
           "id": "jira_issue_created",
@@ -15121,7 +15197,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-10-28"
+      "updatedAt": "2026-12-09"
     },
     {
       "type": "jira_service_management",

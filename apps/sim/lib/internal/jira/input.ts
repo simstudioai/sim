@@ -29,6 +29,28 @@ export const jiraWriteInputSchema = z.object({
   customFields: z.record(z.string(), z.unknown()).optional(),
 })
 
+export const jiraBulkCreateIssuesInputSchema = z.object({
+  domain: z.string().min(1, 'Domain is required'),
+  accessToken: z.string().min(1, 'Access token is required'),
+  cloudId: z.string().optional(),
+  projectId: z.string().min(1, 'Project ID is required'),
+  issues: z
+    .array(
+      jiraWriteInputSchema
+        .omit({
+          domain: true,
+          accessToken: true,
+          cloudId: true,
+          projectId: true,
+          customFieldId: true,
+          customFieldValue: true,
+        })
+        .strict()
+    )
+    .min(1, 'Provide at least one issue')
+    .max(50, 'At most 50 issues can be created at once'),
+})
+
 export const jiraUpdateInputSchema = z.object({
   domain: z.string().min(1, 'Domain is required'),
   accessToken: z.string().min(1, 'Access token is required'),
@@ -59,6 +81,7 @@ export const jiraAddAttachmentInputSchema = z.object({
 })
 
 export type JiraWriteInput = z.output<typeof jiraWriteInputSchema>
+export type JiraBulkCreateIssuesInput = z.output<typeof jiraBulkCreateIssuesInputSchema>
 export type JiraUpdateInput = z.output<typeof jiraUpdateInputSchema>
 export type JiraAddAttachmentInput = z.output<typeof jiraAddAttachmentInputSchema>
 
@@ -66,6 +89,7 @@ export const jiraCreateSprintInputSchema = z
   .object({
     accessToken: z.string().min(1),
     domain: z.string().min(1),
+    cloudId: z.string().optional(),
     originBoardId: z.number().int().positive(),
     name: z.string().trim().min(1),
     goal: z.string().optional(),

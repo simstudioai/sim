@@ -119,7 +119,10 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
       if (pageData.total != null) total = pageData.total
       collected = collected.concat(issues)
 
-      if (pageData.isLast || !pageData.nextPageToken || issues.length === 0) break
+      if (pageData.isLast || !pageData.nextPageToken || issues.length === 0) {
+        nextPageToken = undefined
+        break
+      }
       nextPageToken = pageData.nextPageToken
     }
 

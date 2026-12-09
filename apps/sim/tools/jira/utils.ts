@@ -6,6 +6,7 @@ import {
   AttachmentDownloadBudget,
   rethrowAttachmentDownloadError,
 } from '@/lib/uploads/utils/attachment-download-budget'
+import type { JiraRawVersion, JiraVersion } from '@/tools/jira/types'
 
 const logger = createLogger('JiraUtils')
 
@@ -178,6 +179,31 @@ export function transformUser(user: any): {
     avatarUrl: user.avatarUrls?.['48x48'] ?? null,
     accountType: user.accountType ?? null,
     timeZone: user.timeZone ?? null,
+  }
+}
+
+/** Transforms a raw Jira project version (requested with the `issuesstatus` expansion). */
+export function transformVersion(version: JiraRawVersion): JiraVersion {
+  const counts = version.issuesStatusForFixVersion
+  return {
+    id: version.id ?? '',
+    name: version.name ?? '',
+    description: version.description ?? null,
+    projectId: version.projectId ?? null,
+    archived: version.archived ?? false,
+    released: version.released ?? false,
+    overdue: version.overdue ?? null,
+    startDate: version.startDate ?? null,
+    releaseDate: version.releaseDate ?? null,
+    issueCounts: counts
+      ? {
+          toDo: counts.toDo ?? 0,
+          inProgress: counts.inProgress ?? 0,
+          done: counts.done ?? 0,
+          unmapped: counts.unmapped ?? 0,
+        }
+      : null,
+    self: version.self ?? '',
   }
 }
 
