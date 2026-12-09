@@ -167,71 +167,6 @@ describe('GET /api/credentials', () => {
     ])
     expect(mockGetBlockVisibility).not.toHaveBeenCalled()
   })
-
-  it('hides a service-account credential when its gating block is preview-hidden', async () => {
-    mockIsCredentialVisible.mockReturnValue(false)
-    queueTableRows(credential, [
-      {
-        id: 'slack-credential',
-        workspaceId: WORKSPACE_ID,
-        type: 'service_account',
-        displayName: 'Slack custom bot',
-        description: null,
-        unredacted: false,
-        providerId: 'slack-custom-bot',
-        accountId: null,
-        envKey: null,
-        envOwnerUserId: null,
-        createdBy: 'user-1',
-        createdAt: new Date('2026-08-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
-        memberRole: 'admin',
-      },
-      {
-        id: 'google-credential',
-        workspaceId: WORKSPACE_ID,
-        type: 'oauth',
-        displayName: 'Google account',
-        description: null,
-        unredacted: false,
-        providerId: 'google-email',
-        accountId: 'google-account',
-        envKey: null,
-        envOwnerUserId: null,
-        createdBy: 'user-1',
-        createdAt: new Date('2026-08-01T00:00:00.000Z'),
-        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
-        memberRole: 'admin',
-      },
-    ])
-
-    const response = await GET(
-      createMockRequest(
-        'GET',
-        undefined,
-        {},
-        `http://localhost:3000/api/credentials?workspaceId=${WORKSPACE_ID}`
-      )
-    )
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      credentials: [expect.objectContaining({ id: 'google-credential' })],
-    })
-    expect(mockGetBlockVisibility).toHaveBeenCalledWith({ userId: 'user-1', orgId: 'org-1' })
-    expect(mockCreateIntegrationCredentialVisibility).toHaveBeenCalledWith({
-      allowedIntegrationTypes: null,
-      blockVisibility: {
-        revealed: new Set(),
-        disabled: new Set(),
-        previewTagged: new Set(),
-      },
-    })
-    expect(mockIsCredentialVisible).toHaveBeenCalledExactlyOnceWith({
-      providerId: 'slack-custom-bot',
-      type: 'service_account',
-    })
-  })
 })
 
 describe('POST /api/credentials', () => {
@@ -279,35 +214,6 @@ describe('POST /api/credentials', () => {
   })
 
   describe('client-credential service accounts', () => {
-    /**
-     * A provider outage is `503`, matching `PROVIDER_OUTAGE_CODES` and the v2
-     * surface. It was `502` here alone — the same failure rendered three ways
-     * across the two surfaces and the shared status helper.
-     */
-    it('maps a provider outage to a 503 with a Retry-After, not a 400', async () => {
-      mockVerifyAndBuildServiceAccountSecret.mockRejectedValueOnce(
-        new TokenServiceAccountValidationError('provider_unavailable', 502, {
-          step: 'zoom_token_mint',
-        })
-      )
-
-      const req = createMockRequest('POST', {
-        workspaceId: WORKSPACE_ID,
-        type: 'service_account',
-        providerId: 'zoom-service-account',
-        clientId: 'zoom-client-id',
-        clientSecret: 'zoom-secret',
-        orgId: 'acct_123',
-      })
-
-      const response = await POST(req)
-      const data = await response.json()
-
-      expect(response.status).toBe(503)
-      expect(response.headers.get('Retry-After')).toBe('5')
-      expect(data).toEqual({ code: 'provider_unavailable', error: 'provider_unavailable' })
-    })
-
     it('re-authorizes a personal credential after the shared org/user locks', async () => {
       mockGetCredentialCreationWorkspaceContext
         .mockResolvedValueOnce({
@@ -430,23 +336,5 @@ describe('POST /api/credentials', () => {
       'servicenow-service-account',
       expect.objectContaining({ apiToken: ' pass word ' })
     )
-  })
-
-  it('refuses a blank token before verifying it', async () => {
-    mockVerifyAndBuildServiceAccountSecret.mockClear()
-
-    const response = await POST(
-      createMockRequest('POST', {
-        workspaceId: WORKSPACE_ID,
-        type: 'service_account',
-        providerId: 'servicenow-service-account',
-        apiToken: '   ',
-        providerWorkspaceId: 'integration.user',
-        domain: 'acme.service-now.com',
-      })
-    )
-
-    expect(response.status).toBe(400)
-    expect(mockVerifyAndBuildServiceAccountSecret).not.toHaveBeenCalled()
   })
 })

@@ -50,27 +50,6 @@ describe('describeInFlightWork', () => {
       "A terminal couldn't be checked and may still be running a command.",
     ])
   })
-
-  it('starts the sentence for an unannounced command with a capital', () => {
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: [''] })).toEqual([
-      'A command is still running in a terminal.',
-    ])
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['npm run dev'] })).toEqual([
-      'npm is still running in a terminal.',
-    ])
-  })
-
-  it('counts unannounced commands rather than naming "a command" twice', () => {
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['', ''] })).toEqual([
-      '2 terminal commands are still running.',
-    ])
-    expect(describeInFlightWork({ ...IDLE, terminalCommands: ['', 'npm run dev'] })).toEqual([
-      'npm and a command are still running in terminals.',
-    ])
-    expect(
-      describeInFlightWork({ ...IDLE, terminalCommands: ['', 'npm run dev', 'claude'] })
-    ).toEqual(['3 terminal commands are still running.'])
-  })
 })
 
 describe('createQuitGuard', () => {

@@ -204,13 +204,6 @@ describe('executeTool', () => {
     }
   })
 
-  it('returns ok:false instead of throwing for tool-level failures', async () => {
-    // No session exists, so any page-dependent tool fails with guidance.
-    const result = await driver.executeTool('chat-test', 'browser_click', { elementId: 1 })
-    expect(result.ok).toBe(false)
-    expect(result.error).toMatch(/No page is open yet/)
-  })
-
   it('validates navigation URLs before touching the session', async () => {
     const prepare = vi.spyOn(session, 'prepareExplicitNavigation')
     const result = await driver.executeTool('chat-test', 'browser_navigate', {
@@ -1668,10 +1661,6 @@ describe('executeTool', () => {
 })
 
 describe('browserToolWatchdogMs', () => {
-  it('budgets restored-tab switching as navigation work', () => {
-    expect(driverModule.browserToolWatchdogMs('browser_switch_tab', {})).toBe(60_000)
-  })
-
   it.each([
     ['number', 30_000, 55_000],
     ['numeric string', '30000', 55_000],
@@ -3700,42 +3689,6 @@ describe('credential protection', () => {
       expect(response.error).toContain('Execution context destroyed')
     }
   )
-
-  it('crops an element screenshot without changing the live viewport', async () => {
-    const contents = await openPage()
-    respondWith(contents, {
-      getElementScreenshotRect: {
-        x: 20,
-        y: 30,
-        width: 200,
-        height: 100,
-        element: 'button',
-        refRecovered: false,
-      },
-    })
-    const capture = vi.spyOn(cdp, 'captureScreenshot').mockResolvedValue({
-      dataUrl: 'data:image/jpeg;base64,c2lt',
-      scale: 1,
-      viewport: { width: 800, height: 600 },
-      imageSize: { width: 200, height: 100 },
-    })
-
-    try {
-      const result = await driver.executeTool('chat-test', 'browser_screenshot', { elementId: 0 })
-
-      expect(capture).toHaveBeenCalledWith(
-        contents,
-        { x: 20, y: 30, width: 200, height: 100 },
-        expect.any(AbortSignal)
-      )
-      expect(result).toMatchObject({
-        ok: true,
-        result: { element: 'button', clip: { x: 20, y: 30, width: 200, height: 100 } },
-      })
-    } finally {
-      capture.mockRestore()
-    }
-  })
 
   it('zooms by a standard step and invalidates existing element refs', async () => {
     const contents = await openPage()

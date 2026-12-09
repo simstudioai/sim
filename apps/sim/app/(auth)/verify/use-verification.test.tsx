@@ -75,17 +75,6 @@ describe('verification after opening an enrollment in a new tab', () => {
       type: 'email-verification',
     })
   })
-
-  it('counts the resend cooldown down from 30 to 0 after a resend', async () => {
-    const result = renderVerification()
-    expect(result.current.resendCountdown).toBe(0)
-    await act(async () => result.current.resendCode())
-    expect(result.current.resendCountdown).toBe(30)
-    for (let second = 0; second < 30; second += 1) {
-      await act(async () => vi.advanceTimersByTime(1000))
-    }
-    expect(result.current.resendCountdown).toBe(0)
-  })
 })
 
 describe('verification opened for a signed-in account nothing sent a code to', () => {

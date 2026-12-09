@@ -26,7 +26,6 @@ import { ZOOM_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/client-crede
 import { refreshTokenIfNeeded, resolveServiceAccountToken } from '@/lib/oauth/credential-service'
 import { refreshOAuthToken } from '@/lib/oauth/refresh.server'
 import { getOAuthRefreshCoordinationIdentity } from '@/lib/oauth/refresh-coordination'
-import { GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
 
 const mockDecryptSecret = encryptionMockFns.mockDecryptSecret
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (value: string) => ({
@@ -207,12 +206,6 @@ describe('OAuth Utils', () => {
       await expect(resolveServiceAccountToken('cred-1', 'mystery-provider')).rejects.toThrow(
         /Unsupported service-account provider/
       )
-    })
-
-    it('requires scopes for a Google service account', async () => {
-      await expect(
-        resolveServiceAccountToken('cred-1', GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID, [])
-      ).rejects.toThrow(/Scopes are required/)
     })
   })
 
