@@ -1,4 +1,4 @@
-import { subscription, subscriptionSponsorship } from '@sim/db/schema'
+import { member, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { and, eq, isNull, notInArray, or } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import {
@@ -109,4 +109,27 @@ export async function getStripeCustomerBillingPolicy(
     )
     .limit(1)
   return billingPolicy(row?.subscription ?? null, row?.sponsorship ?? null)
+}
+
+/**
+ * The policy for changes a user makes through their own Stripe customer: refused while an
+ * organization they own holds a sponsorship, including one still being issued, whose subscription
+ * row has no Stripe customer yet for {@link getStripeCustomerBillingPolicy} to find.
+ */
+export async function getUserCustomerBillingPolicy(
+  executor: DbOrTx,
+  userId: string,
+  stripeCustomerId: string | null
+): Promise<BillingPolicy> {
+  const owned = await executor
+    .select({ organizationId: member.organizationId })
+    .from(member)
+    .where(and(eq(member.userId, userId), eq(member.role, 'owner')))
+  for (const { organizationId } of owned) {
+    const { policy } = await getOrganizationBillingPolicy(executor, organizationId)
+    if (policy.sponsorship) return policy
+  }
+  return stripeCustomerId
+    ? getStripeCustomerBillingPolicy(executor, stripeCustomerId)
+    : billingPolicy(null, null)
 }

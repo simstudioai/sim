@@ -1704,6 +1704,36 @@ describe('billing actions that would rewrite how a sponsorship ends', () => {
     expect(response.status).toBe(403)
   })
 
+  it("refuses the owner's personal billing portal while a sponsorship is still being issued", async () => {
+    const ownerId = await createUser()
+    const issued = await issueSponsoredTeam({
+      ownerUserId: ownerId,
+      organizationName: 'Issuing Team',
+      tier: 'pro',
+      seats: 2,
+      endsAt: inDays(30),
+      requestedByEmail: 'admin-api',
+      requestedByUserId: null,
+    })
+    organizationIds.push(issued.organizationId)
+    // The owner already has a customer of their own; the issue has not run, so the sponsored row
+    // names none.
+    await db
+      .update(user)
+      .set({ stripeCustomerId: `cus_${generateId()}` })
+      .where(eq(user.id, ownerId))
+    authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: ownerId } })
+    const response = await billingPortalRoute(
+      new NextRequest('http://localhost/api/billing/portal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ context: 'user' }),
+      }),
+      createRouteContext({})
+    )
+    expect(response.status).toBe(403)
+  })
+
   it("refuses the owner's personal billing portal, whose customer holds the sponsorship", async () => {
     const team = await activeSponsoredTeam()
     authMockFns.mockGetSession.mockResolvedValueOnce({ user: { id: team.ownerId } })

@@ -8,6 +8,7 @@ import { getSession } from '@/lib/auth'
 import {
   getOrganizationBillingPolicy,
   getStripeCustomerBillingPolicy,
+  getUserCustomerBillingPolicy,
 } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
@@ -75,11 +76,15 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     }
 
     // The owner's personal customer can be the one behind the organization's sponsorship, so the
-    // customer's own policy is checked whichever context opened the portal.
-    if (
-      stripeCustomerId &&
-      !(await getStripeCustomerBillingPolicy(db, stripeCustomerId)).changes.portal
-    ) {
+    // customer's own policy is checked whichever context opened the portal, and a personal
+    // session also by the organizations the user owns, including a sponsorship still being issued.
+    const customerPolicy =
+      context === 'organization'
+        ? stripeCustomerId
+          ? await getStripeCustomerBillingPolicy(db, stripeCustomerId)
+          : null
+        : await getUserCustomerBillingPolicy(db, session.user.id, stripeCustomerId)
+    if (customerPolicy && !customerPolicy.changes.portal) {
       return NextResponse.json(
         { error: 'This account has a sponsored plan. Manage it from the billing page.' },
         { status: 403 }
