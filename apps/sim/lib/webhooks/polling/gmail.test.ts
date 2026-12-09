@@ -114,9 +114,12 @@ function mailboxWithExpiredHistory(state: MailboxState) {
       return jsonResponse({ historyId: state.profileHistoryId })
     }
     if (url.pathname.endsWith('/users/me/messages')) {
+      const limit = Number(url.searchParams.get('maxResults') ?? 100)
       return jsonResponse(
         state.inboxMessages.length
-          ? { messages: state.inboxMessages.map(({ id }) => ({ id, threadId: id })) }
+          ? {
+              messages: state.inboxMessages.slice(0, limit).map(({ id }) => ({ id, threadId: id })),
+            }
           : { resultSizeEstimate: 0 }
       )
     }
@@ -392,6 +395,26 @@ describe('gmailPollingHandler backlog', () => {
       historyId: '101',
       partialRecord: { historyId: '101', deliveredIds: ['m-a', 'm-b'] },
     })
+  })
+
+  it('recovers new mail even when the search lists delivered emails first', async () => {
+    mailboxWithExpiredHistory({
+      profileHistoryId: '40100',
+      inboxMessages: [
+        { id: 'm-delivered', historyId: '40050' },
+        { id: 'm-refused', historyId: '40060' },
+      ],
+    })
+
+    await gmailPollingHandler.pollWebhook(
+      context({
+        historyId: EXPIRED_HISTORY_ID,
+        maxEmailsPerPoll: 1,
+        partialRecord: { historyId: EXPIRED_HISTORY_ID, deliveredIds: ['m-delivered'] },
+      })
+    )
+
+    expect(deliveredMessageIds()).toEqual(['m-refused'])
   })
 
   it('keeps its place when Gmail fails to list history', async () => {

@@ -369,7 +369,9 @@ async function searchEmails(
     }
 
     const query = `${baseQuery}${timeConstraint}`
-    const searchUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${config.maxEmailsPerPoll || 25}`
+    // A resync also lists the emails it will skip, so they can't take the place of new ones.
+    const maxResults = (config.maxEmailsPerPoll || 25) + (resync?.skipIds.size ?? 0)
+    const searchUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`
 
     const searchResponse = await outboundFetch(searchUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
