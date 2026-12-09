@@ -136,6 +136,13 @@ const ENTERPRISE_ISSUED_SUBSCRIPTION: IssuedSubscriptionKind = {
   label: 'Enterprise',
 }
 const MAX_ENTERPRISE_PROVISIONING_LOOKUP_ORGANIZATIONS = 250
+
+/**
+ * Attempts for a sponsored issue: workers from a release before payload version 3 spend one
+ * attempt per hourly deferral, so this outlasts about 72 hours of them (12 ramping up to the
+ * 1h backoff cap, then 72 at it, plus margin).
+ */
+const SPONSORED_ENTERPRISE_PROVISION_MAX_ATTEMPTS = 96
 const ENTERPRISE_MEMBER_RECONCILIATION_BATCH_SIZE = 50
 const MAX_ENTERPRISE_FOLLOW_UP_FAILURE_DETAILS = 100
 
@@ -1378,7 +1385,14 @@ export async function startEnterpriseProvisioning(
     retryRevision: 0,
     stripeProgress: {},
   }
-  const operationId = await enqueueOutboxEvent(tx, ENTERPRISE_PROVISION_EVENT_TYPE, payload)
+  const operationId = await enqueueOutboxEvent(
+    tx,
+    ENTERPRISE_PROVISION_EVENT_TYPE,
+    payload,
+    sponsorshipEndsAt !== undefined
+      ? { maxAttempts: SPONSORED_ENTERPRISE_PROVISION_MAX_ATTEMPTS }
+      : undefined
+  )
   return { operationId, created: true, organizationId, workspaceCount: workspaceIds.length }
 }
 
