@@ -2254,7 +2254,9 @@ describe('admin billing edits on a sponsorship', () => {
     await runIssueOperation(result.operationId)
     const [created] = stripeFake.state.subscriptions
     if (!created) throw new Error('no Stripe subscription')
-    created.items.data[0].quantity = 1
+    const [item] = (created.items as { data: Array<{ quantity: number }> }).data
+    if (!item) throw new Error('no Stripe subscription item')
+    item.quantity = 1
     await db
       .update(subscription)
       .set({ seats: 9 })
