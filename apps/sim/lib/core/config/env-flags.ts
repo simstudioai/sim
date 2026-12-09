@@ -14,13 +14,14 @@ import {
   type RegistrationMode,
   resolveRegistrationMode,
 } from '@sim/deployment-config/registration'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { resolveCostMultiplier } from './cost-multiplier'
 import {
   readProjectedBoolean,
   readProjectedEnterpriseFeatures,
   readProjectedRegistrationMode,
 } from './deployment-projection'
-import { env, envBoolean, envNumber, getEnv, isTruthy } from './env'
+import { env, envBoolean, envNumber, getEnv } from './env'
 
 /**
  * Is the application running in production mode
@@ -60,7 +61,7 @@ try {
  * production builds, so a self-hosted deployment can never claim to be Sim's
  * hosted environment.
  */
-const forceHosted = !isProd && isTruthy(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
+const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 
 export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
 
@@ -79,14 +80,14 @@ export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.e
  * Read at module scope or inline during render only. Resolving it through
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
-export const isChatEnabled = !isTruthy(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
+export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
 
 /**
  * Forces the sidebar service-status notice into its critical preview state.
  * This is an explicit testing override; when unset, hosted deployments read
  * the live status page and other deployments do not mount the notice.
  */
-export const isStatusNoticePreviewEnabled = isTruthy(getEnv('NEXT_PUBLIC_STATUS_NOTICE_PREVIEW'))
+export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STATUS_NOTICE_PREVIEW'))
 
 /**
  * Holds tools the catalog marks `requiresApproval` — shell commands, workflow
@@ -106,10 +107,10 @@ export const isStatusNoticePreviewEnabled = isTruthy(getEnv('NEXT_PUBLIC_STATUS_
  * `toolRequiresApprovalLane`. Any new execution lane has to answer the same
  * question before this flag is turned on.
  */
-export const isCopilotToolPermissionsEnabled = isTruthy(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
+export const isCopilotToolPermissionsEnabled = isTruthyEnv(env.COPILOT_TOOL_PERMISSIONS_ENABLED)
 
 /** Deployment-only opt-in; authenticated resource permissions still apply. */
-export const isMothershipBenchmarkEnabled = isTruthy(env.MOTHERSHIP_BENCHMARK_ENABLED)
+export const isMothershipBenchmarkEnabled = isTruthyEnv(env.MOTHERSHIP_BENCHMARK_ENABLED)
 
 /**
  * Present Sim's Client ID Metadata Document URL as its `client_id` to MCP authorization servers
@@ -125,12 +126,9 @@ export const isMcpOauthClientMetadataDocumentEnabled =
  * sees server variables, the server's answer from the deployment-shape projection
  * on `<html>` (`./deployment-projection`), off on a document without one.
  */
-function resolveServerSwitch(
-  serverValue: Parameters<typeof isTruthy>[0],
-  projectedKey: string
-): boolean {
+function resolveServerSwitch(serverValue: unknown, projectedKey: string): boolean {
   return typeof window === 'undefined'
-    ? isTruthy(serverValue)
+    ? isTruthyEnv(serverValue)
     : (readProjectedBoolean(projectedKey) ?? false)
 }
 
@@ -142,15 +140,15 @@ export const isBillingEnabled = resolveServerSwitch(env.BILLING_ENABLED, 'billin
 /**
  * Is email verification enabled
  */
-export const isEmailVerificationEnabled = isTruthy(env.EMAIL_VERIFICATION_ENABLED)
+export const isEmailVerificationEnabled = isTruthyEnv(env.EMAIL_VERIFICATION_ENABLED)
 
 /**
  * Is authentication disabled (for self-hosted deployments behind private networks)
  * This flag is blocked when isHosted is true.
  */
-export const isAuthDisabled = isTruthy(env.DISABLE_AUTH) && !isHosted
+export const isAuthDisabled = isTruthyEnv(env.DISABLE_AUTH) && !isHosted
 
-if (isTruthy(env.DISABLE_AUTH)) {
+if (isTruthyEnv(env.DISABLE_AUTH)) {
   import('@sim/logger')
     .then(({ createLogger }) => {
       const logger = createLogger('EnvFlags')
@@ -187,7 +185,7 @@ export function getEgressAllowedIpRanges(): string | undefined {
   return isHosted ? undefined : env.EGRESS_ALLOWED_IP_RANGES
 }
 
-if (isTruthy(env.ALLOW_PRIVATE_DATABASE_HOSTS)) {
+if (isTruthyEnv(env.ALLOW_PRIVATE_DATABASE_HOSTS)) {
   import('@sim/logger')
     .then(({ createLogger }) => {
       createLogger('EnvFlags').error(
@@ -281,7 +279,7 @@ export const isEmailPasswordAuthEnabled = registrationPolicy.emailPasswordAuthEn
  * mail backends). Opt-in to avoid adding a DNS dependency or blocking legitimate signups on
  * self-hosted deployments with non-standard mail setups; enable on abuse-targeted deployments.
  */
-export const isSignupMxValidationEnabled = isTruthy(env.SIGNUP_MX_VALIDATION_ENABLED)
+export const isSignupMxValidationEnabled = isTruthyEnv(env.SIGNUP_MX_VALIDATION_ENABLED)
 
 /**
  * Is AWS AppConfig the source of truth for the signup/login gating lists.
@@ -315,7 +313,7 @@ export const isSlackExtendedScopesEnabled = resolveServerSwitch(
 /**
  * Is Trigger.dev enabled for async job processing
  */
-export const isTriggerDevEnabled = isTruthy(env.TRIGGER_DEV_ENABLED)
+export const isTriggerDevEnabled = isTruthyEnv(env.TRIGGER_DEV_ENABLED)
 
 /**
  * Every enterprise feature, resolved once for this runtime.
@@ -339,7 +337,7 @@ const enterpriseFeatures: EnterpriseFeatureState =
         readFlag: (envVar) => envBoolean(getEnv(envVar)),
         billingEnabled: isBillingEnabled,
         hosted: isHosted,
-        masterEnabled: isTruthy(getEnv(ENTERPRISE_MASTER_ENV_VAR)),
+        masterEnabled: isTruthyEnv(getEnv(ENTERPRISE_MASTER_ENV_VAR)),
       })
     : resolveBrowserEnterpriseFeatures()
 
@@ -514,7 +512,7 @@ export const isOllamaConfigured = Boolean(env.OLLAMA_URL)
  * When true, the endpoint, API key, and API version fields are hidden in the Agent block UI.
  * Set NEXT_PUBLIC_AZURE_CONFIGURED=true in self-hosted deployments on Azure.
  */
-export const isAzureConfigured = isTruthy(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED'))
+export const isAzureConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED'))
 
 /**
  * Whether a Cohere API key is pre-configured server-side for the Knowledge block reranker
@@ -522,7 +520,7 @@ export const isAzureConfigured = isTruthy(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED')
  * in the Knowledge block UI.
  * Set NEXT_PUBLIC_COHERE_CONFIGURED=true in self-hosted deployments that ship a Cohere key.
  */
-export const isCohereConfigured = isTruthy(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED'))
+export const isCohereConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED'))
 
 /**
  * Are workspace invitations disabled for every user (`DISABLE_INVITATIONS`).
@@ -548,31 +546,31 @@ export const isPiCloudEnabled = resolveServerSwitch(isSandboxKindAvailable(env, 
  * Is Google OAuth login disabled
  * When true, the Google OAuth login button is hidden even when credentials are configured
  */
-export const isGoogleAuthDisabled = isTruthy(env.DISABLE_GOOGLE_AUTH)
+export const isGoogleAuthDisabled = isTruthyEnv(env.DISABLE_GOOGLE_AUTH)
 
 /**
  * Is GitHub OAuth login disabled
  * When true, the GitHub OAuth login button is hidden even when credentials are configured
  */
-export const isGithubAuthDisabled = isTruthy(env.DISABLE_GITHUB_AUTH)
+export const isGithubAuthDisabled = isTruthyEnv(env.DISABLE_GITHUB_AUTH)
 
 /**
  * Is Microsoft OAuth login disabled
  * When true, the Microsoft OAuth login button is hidden even when credentials are configured
  */
-export const isMicrosoftAuthDisabled = isTruthy(env.DISABLE_MICROSOFT_AUTH)
+export const isMicrosoftAuthDisabled = isTruthyEnv(env.DISABLE_MICROSOFT_AUTH)
 
 /**
  * Is React Grab enabled for UI element debugging
  * When true and in development mode, enables React Grab for copying UI element context to clipboard
  */
-export const isReactGrabEnabled = isDev && isTruthy(env.REACT_GRAB_ENABLED)
+export const isReactGrabEnabled = isDev && isTruthyEnv(env.REACT_GRAB_ENABLED)
 
 /**
  * Is React Scan enabled for performance debugging
  * When true and in development mode, enables React Scan for detecting render performance issues
  */
-export const isReactScanEnabled = isDev && isTruthy(env.REACT_SCAN_ENABLED)
+export const isReactScanEnabled = isDev && isTruthyEnv(env.REACT_SCAN_ENABLED)
 
 /**
  * Returns the parsed allowlist of integration block types from the environment variable.

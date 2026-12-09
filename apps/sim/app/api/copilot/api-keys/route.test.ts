@@ -14,7 +14,6 @@ const { mockFetch } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/mothership/constants', () => ({
-  SIM_AGENT_API_URL_DEFAULT: 'https://agent.sim.example.com',
   SIM_AGENT_API_URL: 'https://agent.sim.example.com',
   COPILOT_MODES: ['ask', 'build', 'plan'] as const,
   COPILOT_REQUEST_MODES: ['ask', 'build', 'plan', 'agent'] as const,

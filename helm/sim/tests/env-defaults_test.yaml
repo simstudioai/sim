@@ -4,8 +4,8 @@ release:
   namespace: sim
 defaults: &defaults
   app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  app.env.ENCRYPTION_KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-  app.env.INTERNAL_API_SECRET: x
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   app.env.CRON_SECRET: x
   postgresql.auth.password: xxxxxxxx
 tests:
@@ -171,9 +171,10 @@ tests:
       app.envDefaults.IVM_POOL_SIZE: "8"
       app.envDefaults.NEXT_PUBLIC_BRAND_NAME: Sim
     asserts:
+      # DATABASE_URL, SOCKET_SERVER_URL and PII_URL; OLLAMA_URL only when Ollama is configured.
       - lengthEqual:
           path: spec.template.spec.containers[0].env
-          count: 4
+          count: 3
 
   - it: existingSecret mode inlines no realtime envDefaults, even changed ones
     template: deployment-realtime.yaml
@@ -303,3 +304,24 @@ tests:
           content:
             name: NEXT_PUBLIC_APP_URL
           any: true
+
+  # OLLAMA_URL is emitted only when Ollama is configured, by the chart or by the operator.
+  - it: points OLLAMA_URL at the bundled Ollama
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      ollama.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: OLLAMA_URL, value: "http://t-sim-ollama:11434" }
+
+  - it: passes an operator OLLAMA_URL through
+    template: deployment-app.yaml
+    set:
+      <<: *defaults
+      app.env.OLLAMA_URL: http://ollama.example:11434
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: OLLAMA_URL, value: "http://ollama.example:11434" }

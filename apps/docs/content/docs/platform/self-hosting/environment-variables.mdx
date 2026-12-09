@@ -15,7 +15,7 @@ Trigger.dev is a hosted-only job backend; leave the `TRIGGER_*` variables unset.
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
 | `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters: `openssl rand -hex 32`. **Must be identical on the app and realtime services** |
-| `ENCRYPTION_KEY` | Encryption key, exactly 64 hex characters (32 bytes): `openssl rand -hex 32`. A key in any other format leaves [account token sealing](/platform/self-hosting/security#account-token-sealing) off |
+| `ENCRYPTION_KEY` | Encryption key, exactly 64 hex characters (32 bytes): `openssl rand -hex 32`. A key in any other format fails every encryption, and the Helm chart refuses to render it |
 | `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters: `openssl rand -hex 32` |
 | `NEXT_PUBLIC_APP_URL` | Your public app URL — the real origin users visit, not `localhost`. Auth and the realtime server use it too |
 | `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. [Required](/platform/self-hosting/redis) |

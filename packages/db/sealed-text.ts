@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
 import { toRecord } from '@sim/utils/object'
 import { type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
@@ -15,7 +15,7 @@ let reportedSealing = false
 
 function readEncryptionKeyOrNull(): Buffer | null {
   const hex = process.env.ENCRYPTION_KEY
-  return hex && /^[0-9a-f]{64}$/i.test(hex) ? Buffer.from(hex, 'hex') : null
+  return isHexEncryptionKey(hex) ? Buffer.from(hex, 'hex') : null
 }
 
 /** The deployment's `ENCRYPTION_KEY`; throws when it is not a 64-character hex string. */

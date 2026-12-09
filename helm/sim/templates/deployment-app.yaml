@@ -117,8 +117,10 @@ spec:
               value: {{ include "sim.databaseUrl" . | quote }}
             - name: SOCKET_SERVER_URL
               value: {{ include "sim.socketServerUrl" . | quote }}
+            {{- with include "sim.ollamaUrl" . }}
             - name: OLLAMA_URL
-              value: {{ include "sim.ollamaUrl" . | quote }}
+              value: {{ . | quote }}
+            {{- end }}
             - name: PII_URL
               value: {{ include "sim.piiUrl" . | quote }}
             {{- if .Values.telemetry.enabled }}

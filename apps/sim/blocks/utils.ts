@@ -1,8 +1,9 @@
 import type { ComponentType } from 'react'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv, isTruthy } from '@/lib/core/config/env'
+import { getEnv } from '@/lib/core/config/env'
 import { isOllamaConfigured } from '@/lib/core/config/env-flags'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
@@ -642,7 +643,7 @@ export function requiresProviderFamilyCredentials(model: string): boolean {
  */
 export function providerRequiresFamilyCredentials(provider: string | null | undefined): boolean {
   if (provider === 'vertex') return true
-  if (provider === 'bedrock') return !isTruthy(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
+  if (provider === 'bedrock') return !isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
   if (provider === 'azure-openai' || provider === 'azure-anthropic') {
     return !getDeploymentShape().azureConfigured
   }

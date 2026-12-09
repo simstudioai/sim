@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+
 import {
   ASYNC_JOBS_CAPABILITY,
   type CapabilityDefinition,
@@ -20,6 +21,7 @@ import {
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
 } from '@sim/deployment-config/env-capabilities'
+import { isTruthyEnv } from '@sim/utils/coerce'
 
 /** Where the configuration being written runs: a source checkout, Compose, or a cluster. */
 export type SetupDeployment = 'development' | 'compose' | 'kubernetes'
@@ -1291,11 +1293,11 @@ export function matchesSetupCondition(
 ): boolean {
   if (condition.kind === 'present') return hasEnvCapabilityValue(values, condition.key)
   if (condition.kind === 'truthy') {
-    const value =
+    return isTruthyEnv(
       values instanceof Map
         ? values.get(condition.key)
         : (values as Readonly<Record<string, unknown>>)[condition.key]
-    return value === true || value === 1 || String(value).toLowerCase() === 'true'
+    )
   }
   if (condition.kind === 'equals') {
     const value =

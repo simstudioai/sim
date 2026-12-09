@@ -83,5 +83,11 @@ export function checkRealtime(): Promise<SelfCheckResult> {
 
 /** The Mothership listens only after its license validates and its migrations apply. */
 export function checkMothership(): Promise<SelfCheckResult> {
+  if (!/^https?:\/\//.test(SIM_AGENT_API_URL)) {
+    return timed('mothership', async () => ({
+      status: 'fail',
+      detail: 'SIM_AGENT_API_URL must start with http:// or https://',
+    }))
+  }
   return checkHealth('mothership', SIM_AGENT_API_URL, '/healthz')
 }

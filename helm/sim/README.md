@@ -338,9 +338,13 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## Upgrading to 1.25.0
+## Upgrading to 1.25.1
 
-Nothing to change: every value from 1.24.2 keeps working. You can delete the ones this release made redundant.
+Covers 1.25.0–1.25.1; 1.24.2 is the previous published chart. Check the first two items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+
+* **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
+* **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
+* **`OLLAMA_URL` is no longer set to `http://localhost:11434` when you leave it empty.** Nothing answers there inside the pod; it only made the app treat unknown model names as Ollama models. `ollama.enabled` and an explicit `app.env.OLLAMA_URL` are unchanged.
 
 * **Storage needs two buckets.** Knowledge base, deployed chat, Chat attachment, and profile picture files now use `S3_BUCKET_NAME` or `AZURE_STORAGE_CONTAINER_NAME` when their own bucket is unset, instead of failing to store. Only execution files still need their own (`S3_EXECUTION_FILES_BUCKET_NAME`). Buckets you already set keep being used. The fallback is in the app release this chart installs: if you pin an older app image, keep its per-type bucket settings.
 * **`BETTER_AUTH_URL` is no longer read, and realtime's `ALLOWED_ORIGINS` is redundant.** Auth and realtime use `NEXT_PUBLIC_APP_URL`, and realtime trusts `app.env.TRUSTED_ORIGINS` like the app. `ALLOWED_ORIGINS` is still read. If you pin a realtime image older than this chart with `app.secrets.existingSecret`, keep `BETTER_AUTH_URL` in that Secret: older realtime images refuse to start without it, and the chart sets it only when it manages the Secret.

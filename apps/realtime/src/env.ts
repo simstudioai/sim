@@ -1,3 +1,5 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 
 const EnvSchema = z.object({
@@ -18,10 +20,7 @@ const EnvSchema = z.object({
   ALLOWED_ORIGINS: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(3002),
   SIM_DB_ROLE: z.enum(['web', 'trigger', 'realtime']).optional(),
-  DISABLE_AUTH: z
-    .string()
-    .optional()
-    .transform((value) => value === 'true' || value === '1'),
+  DISABLE_AUTH: z.string().optional().transform(isTruthyEnv),
 })
 
 function parseEnv() {
@@ -45,6 +44,7 @@ const isHosted = appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
 
 export const isAuthDisabled = env.DISABLE_AUTH === true && !isHosted
 
+/** `NEXT_PUBLIC_APP_URL` without trailing slashes, the form the app uses and browsers send as `Origin`. */
 export function getBaseUrl(): string {
-  return env.NEXT_PUBLIC_APP_URL
+  return stripTrailingSlashes(env.NEXT_PUBLIC_APP_URL.trim())
 }

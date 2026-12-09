@@ -118,8 +118,13 @@
             },
             "ENCRYPTION_KEY": {
               "type": "string",
-              "anyOf": [{ "minLength": 32 }, { "const": "" }],
-              "description": "Encryption key (minimum 32 characters required when not using existingSecret; leave empty when the value comes from existingSecret/ESO instead)"
+              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
+              "description": "Encryption key: exactly 64 hex characters (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
+            },
+            "API_ENCRYPTION_KEY": {
+              "type": "string",
+              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
+              "description": "API key encryption key: exactly 64 hex characters (openssl rand -hex 32), or empty"
             },
             "NEXT_PUBLIC_APP_URL": {
               "type": "string",

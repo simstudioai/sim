@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -207,11 +208,7 @@ function hasValue(values: EnvCapabilityValues, key: string): boolean {
 }
 
 function isTruthyValue(values: EnvCapabilityValues, key: string): boolean {
-  const value = readValue(values, key)
-  if (value === true || value === 1) return true
-  if (typeof value !== 'string') return false
-  const normalized = value.toLowerCase()
-  return normalized === 'true' || normalized === '1'
+  return isTruthyEnv(readValue(values, key))
 }
 
 /** Returns whether an environment field contains a usable configuration value. */
@@ -1289,7 +1286,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
             kind: 'pattern',
-            // The values `isTruthy` accepts, which the provider's own settings parse with.
+            // The values `isTruthyEnv` accepts, which the provider's own settings parse with.
             pattern: /^(?:true|1)$/i,
             message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
           },
