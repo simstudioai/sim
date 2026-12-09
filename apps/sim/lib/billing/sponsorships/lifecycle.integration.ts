@@ -1872,6 +1872,54 @@ describe('the paid phase starting', () => {
     })
   })
 
+  it('spends credit on a sponsored period Stripe renewed past an earlier end that never reached it', async () => {
+    const team = await activeSponsoredTeam(3, 60)
+    await grantDashboardOrganizationBalance(team.organizationId, 100, 'prize', generateId(), admin)
+    // An admin moved the end earlier; its sync never landed, so Stripe kept billing on the coupon
+    // and renewed a period that starts after that end.
+    await extendSponsorship({
+      organizationId: team.organizationId,
+      endsAt: inDays(2),
+      actor: admin,
+    })
+    await db
+      .update(subscriptionSponsorship)
+      .set({ endsAt: new Date(Date.now() - 20 * DAY_MS) })
+      .where(eq(subscriptionSponsorship.subscriptionId, team.subscriptionId))
+
+    const closedStart = new Date(Date.now() - 15 * DAY_MS)
+    const renewedStart = new Date(Date.now() - DAY_MS)
+    await db
+      .update(subscription)
+      .set({ periodStart: renewedStart, lastClosedPeriodStart: closedStart })
+      .where(eq(subscription.id, team.subscriptionId))
+    const row = await readRow(team.subscriptionId)
+    const allowance = getOrgIncludedUsageDollars(row)
+    const weekOfRefresh = getPlanWeeklyRefreshDollars(row.plan) * (row.seats ?? 1)
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: team.ownerId,
+      category: 'model',
+      source: 'workflow',
+      description: 'usage in a period Stripe still billed on the coupon',
+      cost: String(allowance + weekOfRefresh + 50),
+      billingEntityType: 'organization',
+      billingEntityId: team.organizationId,
+      billingPeriodStart: closedStart,
+      billingPeriodEnd: renewedStart,
+      createdAt: new Date(closedStart.getTime() + DAY_MS),
+    })
+
+    const closed = await closeElapsedBillingPeriod(row, { bypassSettlementGrace: true })
+
+    expect(closed.status).toBe('closed')
+    const [org] = await db
+      .select({ creditBalance: organization.creditBalance })
+      .from(organization)
+      .where(eq(organization.id, team.organizationId))
+    expect(Number(org?.creditBalance)).toBeCloseTo(50, 6)
+  })
+
   it('closes the first paid period as paid when an extension never reached Stripe', async () => {
     const team = await activeSponsoredTeam(3)
     await continueOnCard(team.ownerId, team.organizationId)

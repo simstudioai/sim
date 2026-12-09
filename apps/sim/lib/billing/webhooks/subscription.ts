@@ -13,7 +13,7 @@ import {
 } from '@/lib/billing/cycle-close'
 import { restoreUserProSubscription } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isPaid, isPro, isTeam } from '@/lib/billing/plan-helpers'
-import { selectSponsorship } from '@/lib/billing/sponsorships/records'
+import { selectSponsorship, sponsoredTeamPeriod } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { getPaymentMethodId } from '@/lib/billing/stripe-payment-method'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
@@ -522,8 +522,10 @@ export async function handleSubscriptionDeleted(
         // spends prepaid credit exactly as a closed period's does; otherwise the credit outlives
         // the sponsorship and buys the same usage again.
         const sponsorship = await selectSponsorship(db, subscription.id)
-        const creditFunded =
-          billingPolicy({ plan: subscription.plan, metadata }, sponsorship).overage === 'credit'
+        // The same rule as cycle close decides whether the final period was sponsored.
+        const creditFunded = settlementPeriod.periodEnd
+          ? sponsoredTeamPeriod(sponsorship, settlementPeriod.periodEnd)
+          : billingPolicy({ plan: subscription.plan, metadata }, sponsorship).overage === 'credit'
         const totalOverage = await calculateSubscriptionOverage(
           { ...subscription, ...settlementPeriod, metadata, sponsorship },
           { measureCreditFunded: creditFunded }

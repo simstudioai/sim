@@ -25,6 +25,23 @@ export function sponsorshipKind(sponsorship: { kind: string }): SponsorshipKind 
 }
 
 /**
+ * Whether a Team's billing period ending at `periodEnd` was sponsored, so its usage past the
+ * allowance is paid from prepaid credit, never invoiced. Follows Stripe's actual boundary: until
+ * the paid phase is recorded every period is sponsored, since Stripe still bills on the coupon
+ * whatever end date is pending; after it, only a period ending by the paid phase's start (the
+ * recorded end) is. The single answer for cycle close and the deletion settlement.
+ */
+export function sponsoredTeamPeriod(
+  sponsorship: Pick<SubscriptionSponsorship, 'kind' | 'continuedAt' | 'endsAt'> | null,
+  periodEnd: Date
+): boolean {
+  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
+  if (!sponsorship.continuedAt) return true
+  // Stripe periods start and end on whole seconds.
+  return Math.floor(periodEnd.getTime() / 1000) <= Math.floor(sponsorship.endsAt.getTime() / 1000)
+}
+
+/**
  * The organization's live sponsorship: one whose paid phase has not started, on a subscription
  * whose status is not terminal. `forUpdate` row-locks the sponsorship and its subscription;
  * `includeUnrecordedStatus` also counts a subscription whose status was never recorded, since an

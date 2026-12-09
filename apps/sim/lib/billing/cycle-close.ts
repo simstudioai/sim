@@ -25,7 +25,11 @@ import {
 } from '@/lib/billing/core/usage-log'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { isEnterprise, isFree } from '@/lib/billing/plan-helpers'
-import { type SubscriptionSponsorship, sponsorshipKind } from '@/lib/billing/sponsorships/records'
+import {
+  type SubscriptionSponsorship,
+  sponsoredTeamPeriod,
+  sponsorshipKind,
+} from '@/lib/billing/sponsorships/records'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   getOrgIncludedUsageDollars,
@@ -476,17 +480,9 @@ export async function measureUnclosedOrgOverage(
   }
 }
 
-/**
- * Whether the period ending at `periodEnd` was a sponsored Team: it ended by the sponsored phase's
- * end. Once Stripe started a paid phase, that end is when the paid phase actually began
- * (`handleSponsorshipContinuationStarted` records it), so the last sponsored period spends credit
- * even when closed afterwards, and the first paid period never closes as sponsored.
- */
+/** Whether the period ending at `periodEnd` was a sponsored Team ({@link sponsoredTeamPeriod}). */
 function closedPeriodWasSponsoredTeam(sub: SubscriptionRow, periodEnd: Date): boolean {
-  const { sponsorship } = sub
-  if (!sponsorship || sponsorshipKind(sponsorship) !== 'team') return false
-  // Stripe periods start and end on whole seconds.
-  return Math.floor(periodEnd.getTime() / 1000) <= Math.floor(sponsorship.endsAt.getTime() / 1000)
+  return sponsoredTeamPeriod(sub.sponsorship, periodEnd)
 }
 
 /**
