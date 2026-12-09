@@ -25,6 +25,10 @@ import {
 } from '@/lib/api/contracts/v1/admin'
 import { parseRequest } from '@/lib/api/server'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
+import {
+  getLiveSponsorshipKind,
+  SPONSORED_TEAM_LIMIT_EDIT_REFUSAL,
+} from '@/lib/billing/sponsorships/live'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withAdminAuthParams } from '@/app/api/v1/admin/middleware'
@@ -175,13 +179,24 @@ export const PATCH = withRouteHandler(
           newLimit = orgUsageLimit.toFixed(2)
         }
 
-        await db
-          .update(organization)
-          .set({
-            orgUsageLimit: newLimit,
-            updatedAt: new Date(),
-          })
-          .where(eq(organization.id, organizationId))
+        const updated = await db.transaction(async (tx) => {
+          // A sponsored Team's limit follows its allowance and credit; a direct write would let
+          // it spend past what the credit funds.
+          if ((await getLiveSponsorshipKind(tx, organizationId)) === 'team') return false
+          await tx
+            .update(organization)
+            .set({
+              orgUsageLimit: newLimit,
+              updatedAt: new Date(),
+            })
+            .where(eq(organization.id, organizationId))
+          return true
+        })
+        if (!updated) {
+          return adminBadRequestResponse(
+            `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
+          )
+        }
 
         logger.info(`Admin API: Updated usage limit for organization ${organizationId}`, {
           newLimit,

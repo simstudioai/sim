@@ -66,7 +66,10 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORSHIP_LIFECYCLE_METADATA_KEY } from '@/lib/billing/sponsorships/lifecycle-metadata'
-import { getLiveSponsorshipKind } from '@/lib/billing/sponsorships/live'
+import {
+  getLiveSponsorshipKind,
+  SPONSORED_TEAM_LIMIT_EDIT_REFUSAL,
+} from '@/lib/billing/sponsorships/live'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -1398,9 +1401,7 @@ export async function updateDashboardOrganizationLimits(
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
     if ((await getLiveSponsorshipKind(tx, organizationId)) !== null) {
-      throw new Error(
-        "A sponsored Team's usage limit is its allowance plus prepaid credit; grant credit to raise it"
-      )
+      throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
     }
     const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
