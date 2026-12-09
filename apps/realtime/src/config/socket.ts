@@ -26,9 +26,13 @@ function getAllowedOrigins(): string[] {
     getBaseUrl(),
     'http://localhost:3000',
     'http://localhost:3001',
-    ...parseOriginList(
-      [env.TRUSTED_ORIGINS, env.ALLOWED_ORIGINS].filter(Boolean).join(','),
-      (value) => logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
+    ...parseOriginList(env.TRUSTED_ORIGINS, (value) =>
+      logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
+    ),
+    ...parseOriginList(env.ALLOWED_ORIGINS, (value) =>
+      logger.warn('Ignoring invalid entry in ALLOWED_ORIGINS (deprecated; use TRUSTED_ORIGINS)', {
+        value,
+      })
     ),
   ].filter(Boolean)
 
