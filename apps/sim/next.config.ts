@@ -532,7 +532,7 @@ const nextConfig: NextConfig = {
        */
       fallback: [
         {
-          source: '/:path((?!api(?:/|$)|_next/).*)',
+          source: '/:path((?!(?:api|_next)(?:/|$)).*)',
           has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)*sim\\.ai' }],
           destination: '/website-not-found',
         },
