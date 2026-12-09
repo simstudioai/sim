@@ -6,6 +6,7 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { ENV_REF_PATTERN, remapSubBlocks } from '@/lib/workflows/references/remap-references'
 import { isSyntheticToolSubBlockId } from '@/lib/workflows/tool-input/synthetic-subblocks'
+import { getBlock } from '@/blocks/registry'
 
 const logger = createLogger('SecretReferenceScan')
 
@@ -85,6 +86,11 @@ interface SecretReferenceBlock {
    * block is the unit the reader acts on; the field is there to locate it inside the block.
    */
   field: string
+  /**
+   * The field's label in the block's config — "Tools", "API Key" — which is what a reader
+   * looks for on the canvas. The raw `field` when the block or field is not registered.
+   */
+  fieldLabel: string
 }
 
 interface SecretReferenceWorkflow {
@@ -347,6 +353,9 @@ export async function scanSecretReferences({
       blockName: row.blockName,
       blockType: row.blockType,
       field,
+      fieldLabel:
+        getBlock(row.blockType)?.subBlocks.find((subBlock) => subBlock.id === field)?.title ??
+        field,
     })
     reported += 1
   }

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn, pageHeadingClassName, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
@@ -32,14 +32,9 @@ import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-
 import { PermissionAccessBoundary } from '@/ee/access-requests/components/permission-access-boundary'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
+import { usePostHog } from '@/hooks/use-posthog'
 import type { ChatContext } from '@/stores/panel'
-import {
-  ChatSurfaceProvider,
-  CreditsChip,
-  MothershipChat,
-  UserInput,
-  type UserInputHandle,
-} from './components'
+import { ChatSurfaceProvider, CreditsChip, UserInput, type UserInputHandle } from './components'
 import { getMothershipUseChatOptions, useChat } from './hooks'
 import type {
   FileAttachmentForApi,
@@ -49,6 +44,20 @@ import type {
 } from './types'
 
 const logger = createLogger('Home')
+
+/**
+ * The conversation view renders every message's markdown, code and diagrams, none of which a
+ * new chat's empty state shows, so it loads on demand. Focusing or hovering the composer starts
+ * the download before the first message is sent.
+ */
+const loadMothershipChat = () =>
+  import('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat')
+const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.MothershipChat), {
+  loading: () => null,
+})
+const prefetchMothershipChat = () => {
+  loadMothershipChat().catch(() => {})
+}
 
 interface HomeProps {
   chatId?: string
@@ -392,7 +401,12 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
                 What should we get done{firstName ? `, ${firstName}` : ''}?
               </h1>
               <ChatPlanNotice />
-              <div ref={initialViewInputRef} className='relative w-full max-w-chat'>
+              <div
+                ref={initialViewInputRef}
+                className='relative w-full max-w-chat'
+                onFocus={prefetchMothershipChat}
+                onPointerEnter={prefetchMothershipChat}
+              >
                 <ChatSurfaceProvider
                   userId={userId}
                   onContextAdd={handleContextAdd}

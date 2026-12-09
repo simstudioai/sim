@@ -15,8 +15,8 @@ import {
 } from '@/lib/integrations/credential-display'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
 import type { ServiceAccountProviderId } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/connect-service-account-modal'
-import { getBlock } from '@/blocks'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
+import { getBlockDisplay } from '@/blocks/display'
 import { isHiddenUnder, overlayVisibility } from '@/blocks/visibility/context'
 
 /**
@@ -59,7 +59,7 @@ interface UseServiceAccountConnectTargetArgs {
 export function isServiceAccountSetupHidden(providerId: string | undefined): boolean {
   const gatingBlockType = providerId ? getServiceAccountGatingBlockType(providerId) : null
   if (!gatingBlockType) return false
-  const gatingBlock = getBlock(gatingBlockType)
+  const gatingBlock = getBlockDisplay(gatingBlockType)
   return !gatingBlock || isHiddenUnder(overlayVisibility(), gatingBlock)
 }
 

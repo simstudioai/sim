@@ -82,13 +82,7 @@ import type {
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { ResourceNotFound } from '@/app/workspace/[workspaceId]/components/resource/resource-not-found'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
-/**
- * Deep import on purpose: the `[documentId]/components` barrel also exports `ChunkEditor`,
- * which needs exact token counts and therefore `js-tiktoken` (~2.5 MB gzip of BPE rank
- * tables). Importing the modal through the barrel shipped the tokenizer to the document
- * LIST route, which never edits chunks.
- */
-import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/document-tags-modal'
+import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
   ActionBar,
   AddConnectorModal,

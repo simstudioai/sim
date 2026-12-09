@@ -1,10 +1,13 @@
 import { useCallback, useMemo } from 'react'
+import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { useCreateWorkflow, useWorkflowMap } from '@/hooks/queries/workflows'
-import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
+import { clearPendingWorkflowDiff } from '@/stores/workflow-diff/clear-pending'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { generateCreativeWorkflowName } from '@/stores/workflows/registry/utils'
+
+const logger = createLogger('useWorkflowOperations')
 
 interface UseWorkflowOperationsProps {
   workspaceId: string
@@ -28,8 +31,9 @@ export function useWorkflowOperations({ workspaceId }: UseWorkflowOperationsProp
   const createWorkflowMutate = createWorkflowMutation.mutate
 
   const handleCreateWorkflow = useCallback((): Promise<string | null> => {
-    const { clearDiff } = useWorkflowDiffStore.getState()
-    clearDiff()
+    clearPendingWorkflowDiff().catch((error) =>
+      logger.error('Failed to clear the pending diff', { error })
+    )
 
     const name = generateCreativeWorkflowName()
     const id = generateId()

@@ -37,7 +37,7 @@ import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming
 import type { ContentBlock } from '@/app/workspace/[workspaceId]/home/types'
 import { ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
-import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import { getCanvasBlockName } from '@/stores/workflows/workflow/block-names'
 
 export const FILE_SUBAGENT_ID = 'file'
 
@@ -130,7 +130,7 @@ function resolveTargetWorkflowName(
 function resolveBlockNameForDisplay(blockId: unknown): string | undefined {
   const id = stringParam(blockId)
   if (!id) return undefined
-  return useWorkflowStore.getState().blocks[id]?.name
+  return getCanvasBlockName(id)
 }
 
 function resolveWorkspaceFileDisplayTitle(

@@ -795,6 +795,28 @@ export interface BlockConfig {
   }
 }
 
+/**
+ * The {@link BlockConfig} fields that surfaces showing or listing a block read: its
+ * identity, icon, colors and visibility flags. `scripts/generate-block-display.ts` emits
+ * exactly these for every registered block into `blocks/generated/display.ts`.
+ */
+export const BLOCK_DISPLAY_FIELDS = [
+  'type',
+  'name',
+  'category',
+  'bgColor',
+  'iconColor',
+  'icon',
+  'hideFromToolbar',
+  'preview',
+] as const
+
+/**
+ * A block's display data, read through `@/blocks/display` so those surfaces never import
+ * the executable registry. Custom blocks satisfy it structurally.
+ */
+export type BlockDisplay = Pick<BlockConfig, (typeof BLOCK_DISPLAY_FIELDS)[number]>
+
 /** The params a block's `tools.config.params` builder receives. */
 export type BlockToolParams = Parameters<
   NonNullable<NonNullable<BlockConfig['tools']['config']>['params']>

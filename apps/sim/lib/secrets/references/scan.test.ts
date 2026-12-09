@@ -1,6 +1,8 @@
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { scanSecretReferences } from '@/lib/secrets/references/scan'
+import { getBlock } from '@/blocks/registry'
+import type { BlockConfig } from '@/blocks/types'
 
 /** A stored block row as the scan reads it, with one short-input sub-block. */
 function blockRow(overrides: {
@@ -28,6 +30,9 @@ describe('scanSecretReferences', () => {
   })
 
   it('groups referencing blocks under their workflow', async () => {
+    vi.mocked(getBlock).mockReturnValue({
+      subBlocks: [{ id: 'apiKey', title: 'API Key', type: 'short-input' }],
+    } as unknown as BlockConfig)
     queueTableRows(schemaMock.workflowBlocks, [
       blockRow({
         blockId: 'block-1',
@@ -59,14 +64,34 @@ describe('scanSecretReferences', () => {
         workflowId: 'workflow-1',
         workflowName: 'Nightly sync',
         blocks: [
-          { blockId: 'block-1', blockName: 'Fetch orders', blockType: 'agent', field: 'apiKey' },
-          { blockId: 'block-2', blockName: 'Post results', blockType: 'agent', field: 'headers' },
+          {
+            blockId: 'block-1',
+            blockName: 'Fetch orders',
+            blockType: 'agent',
+            field: 'apiKey',
+            fieldLabel: 'API Key',
+          },
+          {
+            blockId: 'block-2',
+            blockName: 'Post results',
+            blockType: 'agent',
+            field: 'headers',
+            fieldLabel: 'headers',
+          },
         ],
       },
       {
         workflowId: 'workflow-2',
         workflowName: 'Alerting',
-        blocks: [{ blockId: 'block-3', blockName: 'Notify', blockType: 'agent', field: 'token' }],
+        blocks: [
+          {
+            blockId: 'block-3',
+            blockName: 'Notify',
+            blockType: 'agent',
+            field: 'token',
+            fieldLabel: 'token',
+          },
+        ],
       },
     ])
     expect(scan.truncated).toBe(false)

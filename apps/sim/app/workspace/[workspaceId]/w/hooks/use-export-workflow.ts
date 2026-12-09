@@ -1,15 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { usePostHog } from 'posthog-js/react'
 import { captureEvent } from '@/lib/posthog/client'
-import {
-  downloadFile,
-  exportWorkflowsToZip,
-  exportWorkflowToJson,
-  fetchWorkflowForExport,
-  sanitizePathSegment,
-} from '@/lib/workflows/operations/import-export'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
 
 const logger = createLogger('useExportWorkflow')
@@ -66,6 +60,13 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
         })
 
         if (!workspaceIdRef.current) return
+        const {
+          downloadFile,
+          exportWorkflowsToZip,
+          exportWorkflowToJson,
+          fetchWorkflowForExport,
+          sanitizePathSegment,
+        } = await loadImportExport()
         const workflowMap = new Map(getWorkflows(workspaceIdRef.current).map((w) => [w.id, w]))
         const exportedWorkflows = []
 

@@ -60,13 +60,8 @@ import { compareStrings, stripVersionSuffix } from '@sim/utils/string'
 import ts from '@typescript/typescript6'
 import { SUBBLOCK_ID_MIGRATIONS } from '@/lib/workflows/migrations/subblock-migrations'
 import { MODEL_PROVIDER_ACCESS_IDS } from '@/blocks/model-provider-access'
-import {
-  getAllBlockMeta,
-  getAllBlocks,
-  getBlock,
-  getBlockMeta,
-  getBlockRegistry,
-} from '@/blocks/registry'
+import { getAllBlocks, getBlock, getBlockMeta, getBlockRegistry } from '@/blocks/registry'
+import { BLOCK_META_REGISTRY } from '@/blocks/registry-maps'
 import type { BlockConfig } from '@/blocks/types'
 import { readBlockRegistryAtRef } from '@/scripts/block-registry-snapshot'
 import { operationIds, savedCredentialContractErrors } from '@/scripts/saved-credential-contract'
@@ -198,7 +193,7 @@ function checkCanonicalIdContract(): CheckResult {
 /**
  * Every catalog-visible integration block must expose a `BlockMeta` entry in
  * `BLOCK_META_REGISTRY`. The integration detail pages
- * (`getTemplatesForBlock`/`getSuggestedSkillsForBlock`) read metas by block
+ * read its generated templates and skills (`@/blocks/templates`, `@/blocks/skills`) by block
  * type; a `tools`-category block that ships in the toolbar
  * without a meta renders an empty detail page (no templates, no skills).
  *
@@ -309,7 +304,7 @@ function compareRegistryKeys(a: string, b: string): number {
 
 function checkRegistryOrder(): CheckResult {
   const errors: string[] = []
-  const registries = { BLOCK_REGISTRY: getBlockRegistry(), BLOCK_META_REGISTRY: getAllBlockMeta() }
+  const registries = { BLOCK_REGISTRY: getBlockRegistry(), BLOCK_META_REGISTRY }
 
   for (const [name, registry] of Object.entries(registries)) {
     const keys = Object.keys(registry)

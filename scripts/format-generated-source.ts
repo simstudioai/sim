@@ -4,7 +4,18 @@ import { localBin } from './local-bin'
 
 const MAX_FORMATTED_SOURCE_BYTES = 16 * 1024 * 1024
 
-export function formatGeneratedSource(source: string, stdinFilePath: string, cwd: string): string {
+/**
+ * Formats generated source with biome. Pass `organizeImports` for an artifact that imports
+ * other modules: the pre-commit hook runs `biome check --write` on staged files, which also
+ * sorts imports, so a source that was only formatted would be rewritten on commit and then
+ * fail its own `--check` in CI.
+ */
+export function formatGeneratedSource(
+  source: string,
+  stdinFilePath: string,
+  cwd: string,
+  { organizeImports = false }: { organizeImports?: boolean } = {}
+): string {
   // biome.json excludes the generated output dirs, and biome refuses to format a
   // stdin whose declared path is excluded — so declare a neutral path instead;
   // formatting rules do not vary by location, only ignores do. The caller's
@@ -17,7 +28,13 @@ export function formatGeneratedSource(source: string, stdinFilePath: string, cwd
   )
   const result = spawnSync(
     localBin('biome'),
-    ['format', '--stdin-file-path', neutralPath, `--files-max-size=${MAX_FORMATTED_SOURCE_BYTES}`],
+    [
+      organizeImports ? 'check' : 'format',
+      ...(organizeImports ? ['--write'] : []),
+      '--stdin-file-path',
+      neutralPath,
+      `--files-max-size=${MAX_FORMATTED_SOURCE_BYTES}`,
+    ],
     {
       cwd,
       encoding: 'utf8',

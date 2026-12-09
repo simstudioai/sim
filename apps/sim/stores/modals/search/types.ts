@@ -1,6 +1,4 @@
 import type { ComponentType } from 'react'
-import type { IsToolAllowed } from '@/lib/permission-groups/operation-access'
-import type { BlockConfig } from '@/blocks/types'
 
 /**
  * Represents a block item in the search results.
@@ -11,7 +9,8 @@ export interface SearchBlockItem {
   icon: ComponentType<{ className?: string }>
   bgColor: string
   type: string
-  config?: BlockConfig
+  /** Triggers only: whether adding it should switch the block into trigger mode. */
+  triggerCapable?: boolean
   searchValue?: string
   /** Custom blocks only: bound source workflow id — hidden on that workflow's canvas. */
   sourceWorkflowId?: string
@@ -78,12 +77,9 @@ export interface SearchModalState {
   /** Convenience method to close the modal. */
   close: () => void
 
-  /**
-   * Initialize search data. Re-runs whenever the caller's permission config
-   * resolves or changes, since both predicates are derived from it.
-   */
-  initializeData: (
-    filterBlocks: <T extends { type: string }>(blocks: T[]) => T[],
-    isToolAllowed: IsToolAllowed
-  ) => void
+  /** Replaces the index; built by `useSearchData` in the surfaces that read it. */
+  setData: (data: SearchData) => void
+
+  /** Drops an index built for other inputs, so nothing renders another viewer's results. */
+  resetData: () => void
 }

@@ -1,1 +1,5 @@
-export { type WorkflowConfig, WorkflowSidebar } from './workflow-sidebar'
+export {
+  prefetchWorkflowSidebarBody,
+  type WorkflowConfig,
+  WorkflowSidebar,
+} from './workflow-sidebar'

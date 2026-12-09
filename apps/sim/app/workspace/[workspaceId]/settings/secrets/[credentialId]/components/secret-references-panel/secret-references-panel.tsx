@@ -15,7 +15,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { focusBlockParam } from '@/app/workspace/[workspaceId]/w/[workflowId]/search-params'
-import { getBlock } from '@/blocks/registry'
+import { getBlockDisplay } from '@/blocks/display'
 import { useSecretReferences } from '@/hooks/queries/credentials'
 
 interface SecretReferencesPanelProps {
@@ -41,18 +41,6 @@ const TRUNCATED_NOTE = 'This secret is referenced in more places than can be lis
 /** A custom tool and an MCP server can each carry the key more than once, so `id` alone is not a key. */
 function resourceKey(resource: SecretReferenceResourcePayload): string {
   return `${resource.kind}:${resource.id}:${resource.field}`
-}
-
-/**
- * The field's own label from the block's config — "Tools", "API Key" — rather than the storage
- * id the scanner reports. The id is how the value is keyed, not what the block calls it, and a
- * reader looking for the field on the canvas is looking for the label.
- *
- * Falls back to the raw id when the block or field is unregistered, which is honest: an id the
- * config cannot name is still better than naming nothing.
- */
-function fieldLabel(blockType: string, field: string): string {
-  return getBlock(blockType)?.subBlocks?.find((subBlock) => subBlock.id === field)?.title ?? field
 }
 
 /**
@@ -123,7 +111,7 @@ export function SecretReferencesPanel({
         <DetailSection key={workflow.workflowId} title={workflow.workflowName}>
           <div className={RESOURCE_LIST_STACK}>
             {workflow.blocks.map((block) => {
-              const BlockIcon = getBlock(block.blockType)?.icon
+              const BlockIcon = getBlockDisplay(block.blockType)?.icon
               return (
                 <SettingsResourceRow
                   key={block.blockId}
@@ -141,7 +129,7 @@ export function SecretReferencesPanel({
                     ) : undefined
                   }
                   title={block.blockName}
-                  description={fieldLabel(block.blockType, block.field)}
+                  description={block.fieldLabel}
                   href={blockHref(workspaceId, workflow.workflowId, block.blockId)}
                   clickLabel={`Open ${block.blockName} in ${workflow.workflowName}`}
                   navigable

@@ -9,14 +9,9 @@ import {
   type SelectorContextKey,
   selectorContextKeys,
 } from '@/lib/selectors/types'
-import {
-  buildSubBlockValues,
-  resolveActiveCanonicalValue,
-} from '@/lib/workflows/subblocks/visibility'
-import { getBlock } from '@/blocks'
+import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
 import type { SubBlockConfig } from '@/blocks/types'
 import { isReference } from '@/executor/constants'
-import type { SubBlockState } from '@/stores/workflows/workflow/types'
 
 export const SELECTOR_CONTEXT_FIELDS = new Set<SelectorContextKey>(selectorContextKeys)
 const EXPLICIT_SELECTOR_HINT_FIELDS = ['impersonateUserEmail'] as const
@@ -77,16 +72,6 @@ export function projectSelectorContext(
     if (normalized !== undefined) context[field as SelectorContextKey] = normalized
   }
   return context
-}
-
-export interface BuildSelectorRawContextInput {
-  selectorKey: SelectorKey
-  blockType: string
-  subBlocks: Record<string, SubBlockState | { value?: unknown }>
-  dependsOn?: readonly string[]
-  canonicalModes?: CanonicalModeOverrides
-  triggerMode?: boolean
-  staticContext?: Readonly<Record<string, unknown>>
 }
 
 export interface BuildSelectorContextFromValuesInput {
@@ -168,24 +153,4 @@ export function buildSelectorContextFromValues(
   }
 
   return projectSelectorContext(input.selectorKey, candidate)
-}
-
-export function buildSelectorRawContext(input: BuildSelectorRawContextInput): SelectorContext {
-  const blockConfig = getBlock(input.blockType)
-  if (!blockConfig) return projectSelectorContext(input.selectorKey, input.staticContext ?? {})
-
-  const values = buildSubBlockValues(input.subBlocks)
-  const contextConfigs = getSelectorContextSubBlocks(
-    blockConfig.subBlocks,
-    values,
-    input.triggerMode
-  )
-  return buildSelectorContextFromValues({
-    selectorKey: input.selectorKey,
-    contextConfigs,
-    values,
-    dependsOn: input.dependsOn,
-    canonicalModes: input.canonicalModes,
-    staticContext: input.staticContext,
-  })
 }

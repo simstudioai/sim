@@ -34,8 +34,14 @@
  * still read "✓ 41 entry graphs within their module-count baseline". Whatever
  * the summary counts is what is actually enforced.
  *
+ * A second rule guards initial JavaScript rather than the whole graph: no workspace page
+ * other than the workflow editor may reach the block registry (`blocks/registry-maps`)
+ * through edges that load with the page — static imports and `require`, from its
+ * `'use client'` modules. Lazy `import()` edges are how surfaces load it on demand, so
+ * they are allowed there; see {@link INITIAL_JS_FORBIDDEN}.
+ *
  * Usage:
- *   bun run scripts/check-tool-registry-boundary.ts            # registry gate only
+ *   bun run scripts/check-tool-registry-boundary.ts            # registry gates only
  *   bun run scripts/check-tool-registry-boundary.ts --check    # + graph-weight ratchet
  *   bun run scripts/check-tool-registry-boundary.ts --verbose  # print counts
  *   bun run scripts/check-tool-registry-boundary.ts --update-baseline
@@ -50,6 +56,17 @@ const APP = join(ROOT, 'apps/sim')
 
 /** Module no client-reachable entry may reach. */
 const FORBIDDEN = join(APP, 'tools/registry.ts')
+
+/**
+ * Module no workspace page outside the workflow editor may load with the page. The block
+ * registry is ~2.8 MB gzip; pages read block names, icons and visibility from
+ * `@/blocks/display`, and surfaces that need full configs (the search index, import and
+ * export, the canvas stores) load it with `import()` when used.
+ */
+const INITIAL_JS_FORBIDDEN = join(APP, 'blocks/registry-maps.ts')
+
+/** The workflow editor routes, which render the canvas and need the registry up front. */
+const EDITOR_ENTRY_PREFIX = 'app/workspace/[workspaceId]/w/'
 
 interface EntrySource {
   /** Directory under `apps/sim` the entries are discovered in. */
@@ -238,22 +255,37 @@ const NO_DEPS: readonly string[] = []
  * below — the whole check got faster, not slower.
  */
 const depsCache = new Map<string, readonly string[]>()
+const staticDepsCache = new Map<string, readonly string[]>()
 
+/** Every value edge out of a file, lazy `import()` included. */
 function depsOf(file: string): readonly string[] {
-  const cached = depsCache.get(file)
+  return scanDeps(file, [IMPORT_RE, REEXPORT_RE, DYNAMIC_IMPORT_RE, REQUIRE_RE], depsCache)
+}
+
+/** The edges that load with the importer: everything but lazy `import()`. */
+function staticDepsOf(file: string): readonly string[] {
+  return scanDeps(file, [IMPORT_RE, REEXPORT_RE, REQUIRE_RE], staticDepsCache)
+}
+
+function scanDeps(
+  file: string,
+  patterns: readonly RegExp[],
+  cache: Map<string, readonly string[]>
+): readonly string[] {
+  const cached = cache.get(file)
   if (cached) return cached
 
   let source: string
   try {
     source = readFileSync(file, 'utf8')
   } catch {
-    depsCache.set(file, NO_DEPS)
+    cache.set(file, NO_DEPS)
     return NO_DEPS
   }
 
   const deps: string[] = []
   const seen = new Set<string>()
-  for (const pattern of [IMPORT_RE, REEXPORT_RE, DYNAMIC_IMPORT_RE, REQUIRE_RE]) {
+  for (const pattern of patterns) {
     pattern.lastIndex = 0
     let match = pattern.exec(source)
     while (match !== null) {
@@ -265,7 +297,7 @@ function depsOf(file: string): readonly string[] {
       match = pattern.exec(source)
     }
   }
-  depsCache.set(file, deps)
+  cache.set(file, deps)
   return deps
 }
 
@@ -280,14 +312,18 @@ interface Walk {
  * a depth-first parent chain reports whatever winding route the stack happened
  * to take, which reads as noise in a failure message.
  */
-function walk(entry: string): Walk {
-  const reachable = new Set<string>([entry])
+function walk(
+  entry: string,
+  roots: readonly string[] = [entry],
+  edges: (file: string) => readonly string[] = depsOf
+): Walk {
+  const reachable = new Set<string>(roots)
   const importedBy = new Map<string, string>()
-  const queue = [entry]
+  const queue = [...roots]
 
   for (let head = 0; head < queue.length; head++) {
     const file = queue[head]
-    for (const resolved of depsOf(file)) {
+    for (const resolved of edges(file)) {
       if (reachable.has(resolved)) continue
       reachable.add(resolved)
       importedBy.set(resolved, file)
@@ -296,6 +332,37 @@ function walk(entry: string): Walk {
   }
 
   return { entry, reachable, importedBy }
+}
+
+const USE_CLIENT_RE = /^(?:\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/))*\s*['"]use client['"]/
+
+/**
+ * The page's initial client JavaScript: the `'use client'` modules its server graph
+ * renders (found through static edges, stopping at each one), and everything they load
+ * statically. Server modules are walked only to find those boundaries — a server page
+ * reading the registry ships nothing to the browser.
+ */
+function walkInitialClientJs(entry: string): Walk {
+  const clientRoots: string[] = []
+  const seen = new Set<string>([entry])
+  const queue = [entry]
+  for (let head = 0; head < queue.length; head++) {
+    const file = queue[head]
+    let source = ''
+    try {
+      source = readFileSync(file, 'utf8')
+    } catch {}
+    if (USE_CLIENT_RE.test(source)) {
+      clientRoots.push(file)
+      continue
+    }
+    for (const dep of staticDepsOf(file)) {
+      if (seen.has(dep)) continue
+      seen.add(dep)
+      queue.push(dep)
+    }
+  }
+  return walk(entry, clientRoots, staticDepsOf)
 }
 
 /** Walks parent links back to the entry so the offending edge is obvious. */
@@ -647,6 +714,27 @@ function main() {
     }
   }
 
+  const initialJsFailures: string[] = []
+  for (const entry of entries) {
+    if (!entry.startsWith('app/workspace/') || entry.startsWith(EDITOR_ENTRY_PREFIX)) continue
+    const result = walkInitialClientJs(join(APP, entry))
+    if (!result.reachable.has(INITIAL_JS_FORBIDDEN)) continue
+    initialJsFailures.push(entry)
+    console.error(`\n❌ ${entry} loads the block registry with the page via:`)
+    for (const step of explainChain(result, INITIAL_JS_FORBIDDEN)) {
+      console.error(`     ${step}`)
+    }
+  }
+  if (initialJsFailures.length > 0) {
+    console.error(
+      `\n${initialJsFailures.length} workspace page(s) ship the block registry (~2.8 MB gzip) in their initial JavaScript.`
+    )
+    console.error(
+      'Read block names, icons and visibility from `@/blocks/display`, or load what needs full'
+    )
+    console.error('block configs with `import()` when it is used.')
+  }
+
   if (update) {
     const baseline: Baseline = {
       generatedFrom: `module graphs of every entry under: ${ENTRY_SOURCES.map((source) => source.root).join(', ')}`,
@@ -664,7 +752,7 @@ function main() {
     console.log(
       `✓ Baseline written for ${entries.length} entries: ${relative(ROOT, BASELINE_PATH)}`
     )
-    process.exit(failures.length > 0 ? 1 : 0)
+    process.exit(failures.length > 0 || initialJsFailures.length > 0 ? 1 : 0)
   }
 
   if (check) {
@@ -740,9 +828,12 @@ function main() {
     console.error('may import `getTool`. See .agents/skills/tool-registry-boundary/SKILL.md.')
   }
 
-  if (failures.length > 0 || ratchetFailures > 0) process.exit(1)
+  if (failures.length > 0 || initialJsFailures.length > 0 || ratchetFailures > 0) process.exit(1)
 
   console.log(`✓ tool registry stays out of ${entries.length} guarded entry graphs`)
+  console.log(
+    '✓ block registry stays out of the initial JavaScript of every non-editor workspace page'
+  )
   if (check) console.log(`✓ ${ratchetedEntries} entry graphs within their module-count baseline`)
 }
 
