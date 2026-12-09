@@ -910,7 +910,11 @@ export const PROJECT_COMPONENT_PROPERTIES = {
     properties: USER_OUTPUT_PROPERTIES,
     optional: true,
   },
-  self: { type: 'string', description: 'REST API URL of the component', optional: true },
+  self: {
+    type: 'string',
+    description: 'REST API URL of the issue count for the component',
+    optional: true,
+  },
 } as const satisfies Record<string, OutputProperty>
 
 /** One issue link type. */

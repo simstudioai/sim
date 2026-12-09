@@ -1,14 +1,17 @@
+import { selectAtlassianCloudId } from '@/lib/atlassian/discovery'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import type { JiraConnectionParams, JiraPage, JiraPageOutput } from '@/tools/jira/types'
-import { getJiraCloudId, parseAtlassianErrorMessage } from '@/tools/jira/utils'
+import { parseAtlassianErrorMessage } from '@/tools/jira/utils'
 import type { HttpMethod, ToolConfig, ToolResponseContext } from '@/tools/types'
 
 export interface JiraCall {
   /** Path on the Jira site, starting with `/rest/`. Dynamic segments must already be encoded. */
   path: string
   method?: HttpMethod
+  /** Set on a POST that changes nothing, such as a search. */
+  readOnly?: true
   /** Blank and undefined values are left out. */
   query?: Record<string, string | number | undefined>
   body?: Record<string, unknown>
@@ -52,6 +55,22 @@ export function jiraRequest<P extends JiraConnectionParams>(
   }
 }
 
+function readJiraText(response: Response, context?: ToolResponseContext): Promise<string> {
+  return readResponseTextWithLimit(response, {
+    maxBytes: MAX_JSON_API_RESPONSE_BYTES,
+    label: 'Jira response',
+    signal: context?.signal,
+  })
+}
+
+function parseJiraJson(text: string, failureMessage: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(failureMessage)
+  }
+}
+
 /** Reads the JSON result of a {@link jiraRequest} call; `undefined` when Jira returns no body. */
 export async function readJiraResponse<T, P extends JiraConnectionParams>(
   response: Response,
@@ -61,10 +80,14 @@ export async function readJiraResponse<T, P extends JiraConnectionParams>(
 ): Promise<T | undefined> {
   if (!params) throw new Error('Jira request parameters are missing')
 
+  const call = build(params)
   let result = response
   if (!params.cloudId) {
-    const call = build(params)
-    const cloudId = await getJiraCloudId(params.domain, params.accessToken)
+    const sites = parseJiraJson(
+      await readJiraText(response, context),
+      'Jira returned an unreadable list of accessible sites'
+    )
+    const cloudId = selectAtlassianCloudId(sites, params.domain, 'Jira')
     context?.signal?.throwIfAborted()
     result = await outboundFetch(jiraCallUrl(cloudId, call), {
       method: call.method ?? 'GET',
@@ -74,15 +97,17 @@ export async function readJiraResponse<T, P extends JiraConnectionParams>(
     })
   }
 
-  const text = await readResponseTextWithLimit(result, {
-    maxBytes: MAX_JSON_API_RESPONSE_BYTES,
-    label: 'Jira response',
-    signal: context?.signal,
-  })
+  const text = await readJiraText(result, context)
   if (!result.ok) {
     throw new Error(parseAtlassianErrorMessage(result.status, result.statusText, text))
   }
-  return text ? (JSON.parse(text) as T) : undefined
+  if (!text) return undefined
+  return parseJiraJson(
+    text,
+    call.readOnly || !call.method || call.method === 'GET'
+      ? 'Jira returned an unreadable response'
+      : 'Jira returned an unreadable response, so the outcome of this change is unknown. Check Jira before trying again'
+  ) as T
 }
 
 export function jiraPageOutput(page: JiraPage<unknown> | undefined): JiraPageOutput {

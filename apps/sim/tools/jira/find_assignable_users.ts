@@ -8,15 +8,17 @@ import { transformUser } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
 
 function findAssignableUsersCall(params: JiraFindAssignableUsersParams) {
-  const issueKey = String(params.issueKey ?? '').trim()
+  const issue = String(params.issueKey ?? '').trim()
   const project = String(params.projectId ?? '').trim()
-  if (!issueKey && !project) throw new Error('Provide an issue key or a project')
+  if (!issue && !project) throw new Error('Provide an issue key or a project')
+  const isIssueId = /^\d+$/.test(issue)
   return {
     path: '/rest/api/3/user/assignable/search',
     query: {
       query: params.query,
-      issueKey: issueKey || undefined,
-      project: issueKey ? undefined : project,
+      issueKey: isIssueId ? undefined : issue,
+      issueId: isIssueId ? issue : undefined,
+      project: issue ? undefined : project,
       startAt: params.startAt,
       maxResults: params.maxResults,
     },
@@ -63,7 +65,7 @@ export const jiraFindAssignableUsersTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Issue key to find assignees for (e.g., PROJ-123). Takes precedence over projectId',
+        'Issue key or ID to find assignees for (e.g., PROJ-123). Takes precedence over projectId',
     },
     projectId: {
       type: 'string',

@@ -14906,7 +14906,7 @@
         },
         {
           "name": "Get Project",
-          "description": "Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions."
+          "description": "Get the details of a single Jira project by its ID or key, including its type, lead, and issue types."
         },
         {
           "name": "Get Transitions",

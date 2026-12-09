@@ -4,7 +4,16 @@ import type { JiraRetrieveBulkParams, JiraRetrieveResponseBulk } from '@/tools/j
 import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { extractAdfText } from '@/tools/jira/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
+
+/**
+ * First request for a credential that supplies its cloudId, since a service-account token may not
+ * be able to list accessible sites. It only needs the search access every bulk read needs, so it
+ * cannot refuse a read that would work; its result is not used.
+ */
+function buildSearchProbeUrl(cloudId: string): string {
+  const query = new URLSearchParams({ jql: 'created >= -1d', fields: 'id', maxResults: '1' })
+  return `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/search/jql?${query.toString()}`
+}
 
 export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrieveResponseBulk> = {
   id: 'jira_bulk_read',
@@ -49,7 +58,7 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
   request: {
     url: (params: JiraRetrieveBulkParams) =>
       params.cloudId
-        ? `https://api.atlassian.com/ex/jira/${params.cloudId}/rest/api/3/project/${safeUrlPathSegment(params.projectId, 'projectId')}`
+        ? buildSearchProbeUrl(params.cloudId)
         : 'https://api.atlassian.com/oauth/token/accessible-resources',
     method: 'GET',
     headers: (params: JiraRetrieveBulkParams) => ({
@@ -75,15 +84,12 @@ export const jiraBulkRetrieveTool: ToolConfig<JiraRetrieveBulkParams, JiraRetrie
       return project?.key || refTrimmed
     }
 
-    // The dispatcher's configured request is the project lookup when the credential
-    // supplies a cloudId, else the discovery call. It only reaches here on a 2xx, so
-    // read that payload rather than issuing the same request again.
-    const firstResult = await response.json()
+    // Without a cloudId, the dispatcher's configured request IS the discovery call, and
+    // it only reaches here on a 2xx — so match against that payload rather than issuing
+    // the same request again through the cached resolver.
     const cloudId =
-      params?.cloudId || selectAtlassianCloudId(firstResult, params?.domain ?? '', 'Jira')
-    const projectKey = params?.cloudId
-      ? (firstResult?.key ?? '')
-      : await resolveProjectKey(cloudId, params!.accessToken, params!.projectId)
+      params?.cloudId || selectAtlassianCloudId(await response.json(), params?.domain ?? '', 'Jira')
+    const projectKey = await resolveProjectKey(cloudId, params!.accessToken, params!.projectId)
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(projectKey)) {
       throw new Error(
         `Invalid Jira project key "${projectKey}". Expected an alphanumeric project key (e.g., PROJ).`

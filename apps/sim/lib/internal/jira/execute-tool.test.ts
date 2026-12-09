@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   addAttachment: vi.fn(),
+  bulkCreate: vi.fn(),
   update: vi.fn(),
   write: vi.fn(),
 }))
 
 vi.mock('@/lib/internal/jira/operations', () => ({
   executeJiraAddAttachment: mocks.addAttachment,
+  executeJiraBulkCreateIssues: mocks.bulkCreate,
   executeJiraUpdate: mocks.update,
   executeJiraWrite: mocks.write,
 }))
@@ -89,5 +91,24 @@ describe('executeJiraTool', () => {
     )
     expect(oversized.status).toBe(413)
     expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('refuses a bulk create with an unknown key instead of dropping it, naming the issue', async () => {
+    const response = await executeJiraTool({
+      ...request('jira_write'),
+      toolId: 'jira_bulk_create_issues',
+      input: {
+        accessToken: 'token',
+        domain: 'example.atlassian.net',
+        projectId: 'PROJ',
+        issues: [{ summary: 'a' }, { summary: 'b', issuetype: 'Bug' }, { labels: 'x' }],
+      },
+    })
+    expect(response.status).toBe(400)
+    const { error } = await response.json()
+    expect(error).toMatch(/Issue 2: [^;]*issuetype/)
+    expect(error).toMatch(/Issue 3: summary/)
+    expect(error).toMatch(/Issue 3: labels/)
+    expect(mocks.bulkCreate).not.toHaveBeenCalled()
   })
 })

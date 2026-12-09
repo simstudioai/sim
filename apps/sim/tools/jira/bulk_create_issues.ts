@@ -14,9 +14,19 @@ function parseIssues(value: JiraBulkCreateIssuesParams['issues']): unknown[] {
     }
   }
   if (!Array.isArray(issues)) throw new Error('Issues must be a JSON array of issue objects')
-  return issues.map((issue) =>
-    isRecordLike(issue) ? { ...issue, customFields: parseJiraFieldMap(issue.customFields) } : issue
-  )
+  return issues.map((issue, index) => {
+    if (!isRecordLike(issue)) return issue
+    const setFields = Object.fromEntries(
+      Object.entries(issue).filter(([, field]) => field !== null)
+    )
+    try {
+      return { ...setFields, customFields: parseJiraFieldMap(issue.customFields) }
+    } catch {
+      throw new Error(
+        `Issue ${index + 1}: customFields must be a JSON object mapping field IDs to values`
+      )
+    }
+  })
 }
 
 export const jiraBulkCreateIssuesTool: InternalToolConfig<
@@ -59,7 +69,7 @@ export const jiraBulkCreateIssuesTool: InternalToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Issues to create (max: 50). Each needs summary, and can set issueType (name, default: Task), description (text or ADF), assignee and reporter (account IDs), priority (ID or name), parent (issue key), duedate (YYYY-MM-DD), environment, labels, components and fixVersions (arrays of names), and customFields (object of field IDs to Jira values)',
+        'Issues to create (max: 50). Each needs summary, and can set issueType (name, default: Task), description (text or ADF), assignee and reporter (account IDs), priority (ID or name), parent (issue key), duedate (YYYY-MM-DD), environment, labels, components and fixVersions (arrays of names), and customFields (object of field IDs to Jira values). Any other key is refused',
       items: {
         type: 'object',
         properties: {

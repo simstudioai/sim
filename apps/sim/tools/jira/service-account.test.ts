@@ -18,10 +18,12 @@ describe('Jira tools with a service-account credential', () => {
     expect(request.body).toBe('"5b10ac8d82e05b22cc7d4ef5"')
   })
 
+  it('starts a bulk read with a search, not with discovery or the best-effort project lookup', () => {
+    const { url } = prepareToolRequest(jiraBulkRetrieveTool, { ...connection, projectId: 'PROJ' })
+    expect(new URL(url).pathname).toBe('/ex/jira/cloud-1/rest/api/3/search/jql')
+  })
+
   it('never starts with site discovery', () => {
-    expect(prepareToolRequest(jiraBulkRetrieveTool, { ...connection, projectId: 'PROJ' }).url).toBe(
-      'https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/project/PROJ'
-    )
     expect(prepareToolRequest(jiraCreateIssueLinkTool, connection).url).toBe(
       'https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issueLinkType'
     )

@@ -804,7 +804,7 @@ Update an existing comment on a Jira issue
 | `issueKey` | string | Yes | Jira issue key containing the comment \(e.g., PROJ-123\) |
 | `commentId` | string | Yes | ID of the comment to update |
 | `body` | string | Yes | Updated comment text |
-| `visibility` | json | No | Restrict comment visibility. Object with "type" \("role" or "group"\) and "value" \(role/group name\). |
+| `visibility` | json | No | Restrict comment visibility. Object with "type" \("role" or "group"\) and "value" \(role/group name\). Not allowed on a child comment, which inherits visibility from its parent. |
 
 #### Output
 
@@ -1329,7 +1329,7 @@ List Jira projects visible to the user, with optional name/key filtering and pag
 
 ### Jira Get Project
 
-Get the details of a single Jira project by its ID or key, including its type, lead, components, issue types, and versions.
+Get the details of a single Jira project by its ID or key, including its type, lead, and issue types.
 
 <ReferenceDetails>
 
@@ -1601,7 +1601,7 @@ Create up to 50 issues in a Jira project with one call. Valid issues are created
 | --------- | ---- | -------- | ----------- |
 | `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
 | `projectId` | string | Yes | ID or key of the project to create the issues in |
-| `issues` | array | Yes | Issues to create \(max: 50\). Each needs summary, and can set issueType \(name, default: Task\), description \(text or ADF\), assignee and reporter \(account IDs\), priority \(ID or name\), parent \(issue key\), duedate \(YYYY-MM-DD\), environment, labels, components and fixVersions \(arrays of names\), and customFields \(object of field IDs to Jira values\) |
+| `issues` | array | Yes | Issues to create \(max: 50\). Each needs summary, and can set issueType \(name, default: Task\), description \(text or ADF\), assignee and reporter \(account IDs\), priority \(ID or name\), parent \(issue key\), duedate \(YYYY-MM-DD\), environment, labels, components and fixVersions \(arrays of names\), and customFields \(object of field IDs to Jira values\). Any other key is refused |
 
 #### Output
 
@@ -1740,7 +1740,7 @@ List the components of a Jira project with their leads and issue counts
 |     ↳ `accountType` | string | Type of account \(e.g., atlassian, app, customer\) |
 |     ↳ `avatarUrl` | string | URL to the user avatar \(48x48\) |
 |     ↳ `timeZone` | string | User timezone |
-|   ↳ `self` | string | REST API URL of the component |
+|   ↳ `self` | string | REST API URL of the issue count for the component |
 | `total` | number | Total number of matching items |
 | `startAt` | number | Pagination start index |
 | `maxResults` | number | Maximum results per page |
@@ -1955,7 +1955,7 @@ Find users who can be assigned to a Jira issue, or to new issues in a project
 | --------- | ---- | -------- | ----------- |
 | `domain` | string | Yes | Your Jira domain \(e.g., yourcompany.atlassian.net\) |
 | `query` | string | Yes | Text matched against the start of user attributes such as display name and email address |
-| `issueKey` | string | No | Issue key to find assignees for \(e.g., PROJ-123\). Takes precedence over projectId |
+| `issueKey` | string | No | Issue key or ID to find assignees for \(e.g., PROJ-123\). Takes precedence over projectId |
 | `projectId` | string | No | Project ID or key \(case sensitive\) to find assignees for new issues. Required when issueKey is not set |
 | `startAt` | number | No | Index of the first item to return \(default: 0\) |
 | `maxResults` | number | No | Maximum number of users to check \(default: 50\). Fewer may be returned even when more are available |

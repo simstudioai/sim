@@ -4,7 +4,12 @@ import { TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import type { ToolConfig } from '@/tools/types'
 
 function countIssuesCall(params: JiraCountIssuesParams): JiraCall {
-  return { path: '/rest/api/3/search/approximate-count', method: 'POST', body: { jql: params.jql } }
+  return {
+    path: '/rest/api/3/search/approximate-count',
+    method: 'POST',
+    readOnly: true,
+    body: { jql: params.jql },
+  }
 }
 
 export const jiraCountIssuesTool: ToolConfig<JiraCountIssuesParams, JiraCountIssuesResponse> = {

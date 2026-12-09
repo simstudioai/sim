@@ -36,14 +36,16 @@ export const jiraBulkCreateIssuesInputSchema = z.object({
   projectId: z.string().min(1, 'Project ID is required'),
   issues: z
     .array(
-      jiraWriteInputSchema.omit({
-        domain: true,
-        accessToken: true,
-        cloudId: true,
-        projectId: true,
-        customFieldId: true,
-        customFieldValue: true,
-      })
+      jiraWriteInputSchema
+        .omit({
+          domain: true,
+          accessToken: true,
+          cloudId: true,
+          projectId: true,
+          customFieldId: true,
+          customFieldValue: true,
+        })
+        .strict()
     )
     .min(1, 'Provide at least one issue')
     .max(50, 'At most 50 issues can be created at once'),
