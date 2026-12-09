@@ -1239,7 +1239,17 @@ jobs:
           fi
           kubectl set env --namespace "$RELEASE_NAMESPACE" deployment/sim-app SANDBOX_K8S_NETWORK_GATE=off
           kubectl rollout status --namespace "$RELEASE_NAMESPACE" deployment/sim-app --timeout 5m
+          # pkill only signals: the old forward can still hold port 3000, and a new one started
+          # before it exits fails to bind. Wait until it is gone.
           pkill -f 'kubectl port-forward' || true
+          for _ in $(seq 1 30); do
+            pgrep -f 'kubectl port-forward' > /dev/null || break
+            sleep 1
+          done
+          if pgrep -f 'kubectl port-forward' > /dev/null; then
+            echo "::error::The previous port-forward did not exit, so port 3000 is still taken"
+            exit 1
+          fi
           nohup kubectl port-forward --namespace "$RELEASE_NAMESPACE" svc/sim-app 3000:3000 \
             > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           for _ in $(seq 1 60); do
