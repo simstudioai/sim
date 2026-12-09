@@ -24,6 +24,7 @@ const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   'already-in-organization':
     'This account already belongs to an organization, so it cannot own a new one.',
   'already-claimed': 'This offer has already been claimed.',
+  'email-mismatch': 'This offer was sent to a different email address.',
   'insufficient-seats': 'The plan does not have enough seats for the workspaces you chose.',
   'invalid-workspace-selection': 'Some of the workspaces you chose are no longer yours to bring.',
   revoked: 'This offer has been revoked.',
