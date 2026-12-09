@@ -110,7 +110,7 @@ app:
     # Authentication and encryption secrets (REQUIRED for production)
     # Generate secure 32-character secrets using: openssl rand -hex 32
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
-    ENCRYPTION_KEY: ""      # REQUIRED - set via --set flag or external secret manager
+    ENCRYPTION_KEY: ""      # REQUIRED - exactly 64 hex characters (openssl rand -hex 32); set via --set flag or external secret manager
     # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, and the migrations init
     # container seals the ones stored before. To opt out, set ENCRYPT_ACCOUNT_TOKENS to "false"
     # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the

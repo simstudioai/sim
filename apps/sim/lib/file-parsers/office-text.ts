@@ -30,7 +30,11 @@ export const NOTES_MARKER = '[Notes]'
  */
 export const MAX_OFFICE_XML_PART_BYTES = 16 * 1024 * 1024
 
-function declaredUncompressedSize(entry: JSZipObject): number | undefined {
+/**
+ * The central directory records each entry's declared uncompressed size, so
+ * `JSZip.loadAsync` exposes it without inflating anything.
+ */
+export function declaredUncompressedSize(entry: JSZipObject): number | undefined {
   const data = (entry as JSZipObject & { _data?: { uncompressedSize?: number } })._data
   const size = data?.uncompressedSize
   return typeof size === 'number' && Number.isFinite(size) ? size : undefined

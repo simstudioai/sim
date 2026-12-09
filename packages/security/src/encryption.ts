@@ -103,6 +103,15 @@ function deriveSealingKeys(key: Buffer): SealingKeys {
   return cachedSealingKeys
 }
 
+/**
+ * Whether `value` is a 32-byte AES key written as 64 hex characters, the only format
+ * `ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` work in: decoding anything else as hex yields a
+ * shorter key, which AES-256 rejects.
+ */
+export function isHexEncryptionKey(value: string | undefined): value is string {
+  return value !== undefined && /^[0-9a-f]{64}$/i.test(value)
+}
+
 /** The non-secret id that envelopes sealed under `key` carry; safe to log. */
 export function sealingKeyId(key: Buffer): string {
   return deriveSealingKeys(key).keyId

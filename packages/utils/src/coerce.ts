@@ -5,6 +5,12 @@
  * malformed field reads as absent rather than throwing at the read site.
  */
 
+/** Whether an environment flag is on: `true` in any case, or `1`. */
+export function isTruthyEnv(value: unknown): boolean {
+  if (typeof value === 'string') return value.toLowerCase() === 'true' || value === '1'
+  return value === true || value === 1
+}
+
 /** Returns {@link value} when it is a string, `null` otherwise. */
 export function toStringOrNull(value: unknown): string | null {
   return typeof value === 'string' ? value : null

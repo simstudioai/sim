@@ -1,4 +1,4 @@
-import { normalizeEmail } from '@sim/utils/string'
+import { compareStrings, normalizeEmail } from '@sim/utils/string'
 import {
   CONFLUENCE_SPACE_GROUP_PREFIX,
   isConfluenceSpaceGroupId,
@@ -208,6 +208,6 @@ export function groupToken(group: GroupIdentity): string | null {
  */
 export function sortAccessTokens(tokens: Iterable<string>): string[] {
   const unique = [...new Set(tokens)]
-  unique.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+  unique.sort(compareStrings)
   return unique
 }

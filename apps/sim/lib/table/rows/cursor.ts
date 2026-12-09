@@ -1,3 +1,4 @@
+import { compareStrings } from '@sim/utils/string'
 /**
  * Opaque pagination cursor for the v2 table-query surface.
  *
@@ -85,7 +86,7 @@ function canonicalPredicateNode(node: unknown): string {
   const setValuedOperand = record.op === 'in' || record.op === 'nin'
   const entries = Object.entries(record)
     .filter(([, entry]) => entry !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareStrings(a, b))
   return `{${entries
     .map(([key, entry]) => {
       if (Array.isArray(entry) && (key === 'all' || key === 'any')) {

@@ -6,6 +6,7 @@ import {
   requireBinaryRouteDefinition,
 } from '@/lib/api/server/routes/definition'
 import {
+  createJsonErrorResponse,
   type InternalErrorPolicy,
   type InternalRateLimitPolicy,
   InternalUnauthenticatedError,
@@ -13,11 +14,10 @@ import {
   type internalSessionAuth,
   projectInternalError,
 } from '@/lib/api/server/routes/internal-json-route'
-import { responseWithRequestId, withRequestId } from '@/lib/api/server/routes/request-id'
+import { responseWithRequestId } from '@/lib/api/server/routes/request-id'
 import type {
   BinaryApiRouteContract,
   BinaryResponseDescriptor,
-  JsonErrorResponseDescriptor,
   JsonNextRouteHandler,
   JsonRouteContext,
   NoContentResponseDescriptor,
@@ -162,11 +162,4 @@ export function defineInternalBinaryRoute<
     }
     return response
   }
-}
-
-function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
-  return NextResponse.json(withRequestId(descriptor.body), {
-    status: descriptor.status,
-    headers: descriptor.headers,
-  })
 }

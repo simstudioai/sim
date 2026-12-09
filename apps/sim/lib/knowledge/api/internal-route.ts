@@ -23,6 +23,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { PlatformEvents } from '@/lib/core/telemetry'
+import { resolveKnowledgeWriteSecretProvenance } from '@/lib/knowledge/api/secret-provenance'
 import type {
   CreateKnowledgeBaseInput,
   InternalKnowledgeBaseResult,
@@ -56,6 +57,28 @@ export function internalKnowledgeProvenanceUserId(
 
 export function internalKnowledgeAuthType(principal: Principal): AuthTypeValue {
   return principal.kind === 'delegated' ? AuthType.INTERNAL_JWT : AuthType.SESSION
+}
+
+/** Resolves the secret provenance of a chunk write, selecting `chunk-content` when the body carries it. */
+export function resolveInternalChunkContentProvenance(
+  request: NextRequest,
+  principal: Principal,
+  payload: unknown,
+  workspaceId: string | undefined,
+  includeContent: boolean
+) {
+  const resolved = resolveKnowledgeWriteSecretProvenance({
+    headers: request.headers,
+    payload,
+    authType: internalKnowledgeAuthType(principal),
+    userId: internalKnowledgeProvenanceUserId(request.headers, principal, workspaceId),
+    ...(workspaceId ? { workspaceId } : {}),
+    selectionKeys: includeContent ? ['chunk-content'] : [],
+  })
+  if (!resolved.success) {
+    throw new OrchestrationError('validation', 'Invalid knowledge secret provenance')
+  }
+  return resolved.provenances?.[0]
 }
 
 export async function resolveInternalKnowledgeBillingAttribution(

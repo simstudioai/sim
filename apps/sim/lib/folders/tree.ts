@@ -101,3 +101,35 @@ export function getFolderPathNames(
   const names = getFolderPath(folders, folderId).map((folder) => folder.name)
   return names.length > 0 ? names : undefined
 }
+
+export interface CollectedWorkflow {
+  id: string
+  folderId: string | null
+}
+
+/**
+ * Recursively collects all workflows within a folder and its subfolders, in workflow order then
+ * subfolder order.
+ */
+export function collectWorkflowsInFolder(
+  folderId: string,
+  workflows: ReadonlyArray<{ id: string; folderId?: string | null }>,
+  folders: ReadonlyArray<{ id: string; parentId: string | null }>
+): CollectedWorkflow[] {
+  const collectedWorkflows: CollectedWorkflow[] = []
+
+  for (const workflow of workflows) {
+    if (workflow.folderId === folderId) {
+      collectedWorkflows.push({ id: workflow.id, folderId: workflow.folderId ?? null })
+    }
+  }
+
+  for (const folder of folders) {
+    if (folder.parentId === folderId) {
+      const childWorkflows = collectWorkflowsInFolder(folder.id, workflows, folders)
+      collectedWorkflows.push(...childWorkflows)
+    }
+  }
+
+  return collectedWorkflows
+}

@@ -4,6 +4,7 @@ import {
   ENTERPRISE_MASTER_ENV_VAR,
 } from '@sim/deployment-config/enterprise-features'
 import { createEgressPolicy } from '@sim/security/egress'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { KNOWLEDGE_EMBEDDINGS_SETUP, type SetupDeployment } from './capability-config'
 import {
@@ -18,7 +19,6 @@ import {
   type EnvFile,
   generateSecret,
   isPlaceholder,
-  isTruthy,
   isUsableSecret,
   SECRET_KEYS,
   secretRequirement,
@@ -274,7 +274,7 @@ export async function promptSecurity(vars: Map<string, string>): Promise<Securit
 
   const disableAuth = await p.confirm({
     message: 'Disable auth entirely? (anonymous access — ONLY for a private network)',
-    initialValue: isTruthy(vars.get('DISABLE_AUTH')),
+    initialValue: isTruthyEnv(vars.get('DISABLE_AUTH')),
   })
   if (disableAuth) {
     p.log.warn('Anyone who can reach this instance has full access. Never expose it publicly.')
@@ -331,7 +331,7 @@ export async function promptUnlocks(vars: Map<string, string>): Promise<Record<s
       label: unlock.label,
       hint: unlock.hint,
     })),
-    initialValues: SELF_HOST_UNLOCKS.filter((u) => isTruthy(vars.get(u.server))).map(
+    initialValues: SELF_HOST_UNLOCKS.filter((u) => isTruthyEnv(vars.get(u.server))).map(
       (u) => u.server
     ),
   })

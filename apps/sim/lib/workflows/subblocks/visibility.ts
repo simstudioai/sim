@@ -1,3 +1,4 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { isRecordLike, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
@@ -12,7 +13,7 @@ import {
 } from '@sim/workflow-code/catalog/canonical-index'
 import { isEqual } from 'es-toolkit'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv, isTruthy } from '@/lib/core/config/env'
+import { getEnv } from '@/lib/core/config/env'
 import type { SubBlockConfig } from '@/blocks/types'
 
 interface TriggerVisibilityBlockConfig {
@@ -432,7 +433,7 @@ export function isToolInputOnlySubBlock(subBlock: Pick<SubBlockConfig, 'context'
  * interpret their value differently.
  */
 function anyEnvSet(spec: string): boolean {
-  return spec.split(',').some((name) => isTruthy(getEnv(name.trim())))
+  return spec.split(',').some((name) => isTruthyEnv(getEnv(name.trim())))
 }
 
 /**

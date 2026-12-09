@@ -1,12 +1,9 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type {
   GoogleDocsToolParams,
   GoogleDocsUpdateTextStyleResponse,
 } from '@/tools/google_docs/types'
-import {
-  buildBatchUpdateMetadata,
-  parseOptionalBoolean,
-  resolveDocumentId,
-} from '@/tools/google_docs/utils'
+import { buildBatchUpdateMetadata, resolveDocumentId } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const updateTextStyleTool: ToolConfig<
@@ -102,17 +99,17 @@ export const updateTextStyleTool: ToolConfig<
       const textStyle: Record<string, unknown> = {}
       const fields: string[] = []
 
-      const bold = parseOptionalBoolean(params.bold)
+      const bold = toBooleanFromInput(params.bold)
       if (bold !== undefined) {
         textStyle.bold = bold
         fields.push('bold')
       }
-      const italic = parseOptionalBoolean(params.italic)
+      const italic = toBooleanFromInput(params.italic)
       if (italic !== undefined) {
         textStyle.italic = italic
         fields.push('italic')
       }
-      const underline = parseOptionalBoolean(params.underline)
+      const underline = toBooleanFromInput(params.underline)
       if (underline !== undefined) {
         textStyle.underline = underline
         fields.push('underline')

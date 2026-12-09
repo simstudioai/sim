@@ -1,5 +1,12 @@
 import { filterUndefined } from '@sim/utils/object'
 import Decimal from 'decimal.js'
+import {
+  assertAllowedKeys,
+  assertObject,
+  optionalStringValue,
+  parseJsonArray,
+  requiredStringValue,
+} from '@/tools/quickbooks/params'
 import type {
   QuickBooksCreateDepositParams,
   QuickBooksCreateJournalEntryParams,
@@ -42,36 +49,6 @@ const JOURNAL_ENTRY_GLOBAL_TAX_CALCULATIONS: readonly QuickBooksGlobalTaxCalcula
   'TaxInclusive',
 ]
 
-function parseJsonArray(value: unknown, fieldName: string): unknown[] | undefined {
-  if (value == null || value === '') return undefined
-  let parsed = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw new Error(`${fieldName} must be valid JSON`)
-    }
-  }
-  if (!Array.isArray(parsed)) throw new Error(`${fieldName} must be a JSON array`)
-  return parsed
-}
-
-function requireObject(value: unknown, fieldName: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${fieldName} must be a JSON object`)
-  }
-  return value as Record<string, unknown>
-}
-
-function rejectUnknownKeys(
-  value: Record<string, unknown>,
-  allowed: Set<string>,
-  fieldName: string
-): void {
-  const unknownKey = Object.keys(value).find((key) => !allowed.has(key))
-  if (unknownKey) throw new Error(`${fieldName} contains unsupported field "${unknownKey}"`)
-}
-
 /**
  * Line amounts may be negative — QuickBooks expresses discounts, returns, and credits that way —
  * so only zero and non-numeric input are rejected.
@@ -111,17 +88,6 @@ function quickBooksLineAmount(
   return { cents: BigInt(centsNumber), number }
 }
 
-function stringValue(value: unknown, fieldName: string): string {
-  if (typeof value !== 'string') throw new Error(`${fieldName} must be a string`)
-  return requiredQuickBooksString(value, fieldName)
-}
-
-function optionalStringValue(value: unknown, fieldName: string): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== 'string') throw new Error(`${fieldName} must be a string`)
-  return optionalQuickBooksString(value)
-}
-
 function validateLineCount(lines: unknown[], fieldName: string, minimum: number): void {
   if (lines.length < minimum) {
     throw new Error(
@@ -144,8 +110,8 @@ export function parseQuickBooksJournalLines(
   const centAmounts: bigint[] = []
   const lines = parsed.map((rawLine, index) => {
     const itemName = `${fieldName}[${index}]`
-    const line = requireObject(rawLine, itemName)
-    rejectUnknownKeys(line, JOURNAL_LINE_KEYS, itemName)
+    const line = assertObject(rawLine, itemName)
+    assertAllowedKeys(line, JOURNAL_LINE_KEYS, itemName)
     if (line.postingType !== 'debit' && line.postingType !== 'credit') {
       throw new Error(`${itemName}.postingType must be debit or credit`)
     }
@@ -167,13 +133,13 @@ export function parseQuickBooksJournalLines(
     return {
       postingType,
       amount: amount.number,
-      accountId: stringValue(line.accountId, `${itemName}.accountId`),
+      accountId: requiredStringValue(line.accountId, `${itemName}.accountId`),
       description: optionalStringValue(line.description, `${itemName}.description`),
       entityType,
       entityId:
         line.entityId === undefined
           ? undefined
-          : stringValue(line.entityId, `${itemName}.entityId`),
+          : requiredStringValue(line.entityId, `${itemName}.entityId`),
     }
   })
 
@@ -228,11 +194,11 @@ export function parseQuickBooksDepositLines(
   validateLineCount(parsed, fieldName, 1)
   return parsed.map((rawLine, index) => {
     const itemName = `${fieldName}[${index}]`
-    const line = requireObject(rawLine, itemName)
-    rejectUnknownKeys(line, DEPOSIT_LINE_KEYS, itemName)
+    const line = assertObject(rawLine, itemName)
+    assertAllowedKeys(line, DEPOSIT_LINE_KEYS, itemName)
     return {
       amount: quickBooksLineAmount(line.amount, `${itemName}.amount`).number,
-      accountId: stringValue(line.accountId, `${itemName}.accountId`),
+      accountId: requiredStringValue(line.accountId, `${itemName}.accountId`),
       description: optionalStringValue(line.description, `${itemName}.description`),
     }
   })

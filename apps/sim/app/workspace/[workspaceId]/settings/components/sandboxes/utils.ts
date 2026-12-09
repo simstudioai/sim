@@ -6,8 +6,8 @@ import type {
 } from '@/lib/api/contracts/sandboxes'
 import {
   SANDBOX_CLI_TOOL_CATEGORIES,
+  SANDBOX_CLI_TOOL_IDS,
   SANDBOX_CLI_TOOLS,
-  SANDBOX_SELECTABLE_CLI_TOOL_IDS,
 } from '@/lib/execution/remote-sandbox/cli-tools'
 
 export type SandboxLanguage = Sandbox['language']
@@ -39,13 +39,13 @@ export const LANGUAGE_OPTIONS = [
 
 export const CLI_TOOL_GROUPS = SANDBOX_CLI_TOOL_CATEGORIES.map((category) => ({
   section: category,
-  items: SANDBOX_SELECTABLE_CLI_TOOL_IDS.filter(
-    (id) => SANDBOX_CLI_TOOLS[id].category === category
-  ).map((id) => ({
-    value: id,
-    label: SANDBOX_CLI_TOOLS[id].label,
-    searchTerms: SANDBOX_CLI_TOOLS[id].searchTerms,
-  })),
+  items: SANDBOX_CLI_TOOL_IDS.filter((id) => SANDBOX_CLI_TOOLS[id].category === category).map(
+    (id) => ({
+      value: id,
+      label: SANDBOX_CLI_TOOLS[id].label,
+      searchTerms: SANDBOX_CLI_TOOLS[id].searchTerms,
+    })
+  ),
 })).filter((group) => group.items.length > 0)
 
 /**

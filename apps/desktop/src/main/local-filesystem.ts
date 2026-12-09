@@ -11,7 +11,6 @@ import type {
 import {
   DEFAULT_GREP_CONTEXT,
   DEFAULT_GREP_RESULTS,
-  DEFAULT_READ_LINES,
   MAX_GREP_CONTEXT,
   MAX_GREP_RESULTS,
   MAX_READ_LINES,
@@ -672,7 +671,7 @@ export class LocalFilesystemService {
         const limit =
           typeof args.limit === 'number' && Number.isFinite(args.limit)
             ? Math.min(MAX_READ_LINES, Math.max(1, Math.trunc(args.limit)))
-            : DEFAULT_READ_LINES
+            : MAX_READ_LINES
         return (
           expectedUri !== null &&
           request.uri === expectedUri &&
@@ -1515,7 +1514,7 @@ export class LocalFilesystemService {
     const lineCount = parsePositiveInteger(
       rawLineCount,
       'lineCount',
-      DEFAULT_READ_LINES,
+      MAX_READ_LINES,
       MAX_READ_LINES
     )
     const resolvedPath = await this.resolveUri(uri)

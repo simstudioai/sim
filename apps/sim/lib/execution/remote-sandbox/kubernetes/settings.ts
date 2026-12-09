@@ -5,8 +5,9 @@ import {
   KUBERNETES_RUNTIME_CLASS_PATTERN,
   kubernetesQuantityValue,
 } from '@sim/deployment-config/env-capabilities'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { z } from 'zod'
-import { type env, isTruthy } from '@/lib/core/config/env'
+import type { env } from '@/lib/core/config/env'
 import { KubernetesSandboxConfigError } from '@/lib/execution/remote-sandbox/kubernetes/errors'
 import publishedImages from '@/lib/execution/remote-sandbox/kubernetes/images.generated.json'
 import type { SandboxKind } from '@/lib/execution/remote-sandbox/types'
@@ -186,7 +187,7 @@ function readIsolation(values: KubernetesSandboxEnv): KubernetesSandboxIsolation
       `SANDBOX_K8S_RUNTIME_CLASS must be a DNS-1123 subdomain (lowercase letters, digits, hyphens, and dots), not "${runtimeClassName}".`
     )
   }
-  if (isTruthy(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
+  if (isTruthyEnv(values.SANDBOX_K8S_ALLOW_UNISOLATED)) {
     return { allowUnisolated: true, ...(runtimeClassName ? { runtimeClassName } : {}) }
   }
   if (!runtimeClassName) {

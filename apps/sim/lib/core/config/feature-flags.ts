@@ -1,7 +1,8 @@
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { fetchAppConfigProfile } from '@/lib/core/config/appconfig'
 import type { AppConfigGateContext, AppConfigGateRule } from '@/lib/core/config/appconfig-rules'
 import { matchesRule, parseGateConfig } from '@/lib/core/config/appconfig-rules'
-import { env, isTruthy } from '@/lib/core/config/env'
+import { env } from '@/lib/core/config/env'
 import { isAppConfigEnabled } from '@/lib/core/config/env-flags'
 
 /**
@@ -172,7 +173,7 @@ function fallbackFlags(): FeatureFlagsConfig {
   for (const [name, def] of Object.entries(FEATURE_FLAGS) as Array<
     [string, FeatureFlagDefinition]
   >) {
-    flags[name] = { enabled: def.fallback !== null && isTruthy(env[def.fallback]) }
+    flags[name] = { enabled: def.fallback !== null && isTruthyEnv(env[def.fallback]) }
   }
   return flags
 }
