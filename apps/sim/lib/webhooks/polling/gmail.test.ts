@@ -137,11 +137,12 @@ function mailboxWithExpiredHistory(state: MailboxState) {
 }
 
 /**
- * A Gmail mailbox with one added message per history record, oldest first. `history.list` returns
- * the records after `startHistoryId`, in pages of two, as the Gmail API documents.
+ * A Gmail mailbox whose history records each add one message, or several, oldest first.
+ * `history.list` returns the records after `startHistoryId`, in pages of two, as the Gmail API
+ * documents.
  */
 function mailboxWithHistory(
-  records: { id: string; messageId: string }[],
+  records: { id: string; messageId: string | string[] }[],
   intercept: (url: URL) => Response | undefined = () => undefined
 ) {
   vi.stubGlobal(
@@ -158,7 +159,7 @@ function mailboxWithHistory(
           historyId: '900',
           history: pending.slice(start, start + 2).map(({ id, messageId }) => ({
             id,
-            messagesAdded: [{ message: { id: messageId } }],
+            messagesAdded: [messageId].flat().map((added) => ({ message: { id: added } })),
           })),
           ...(start + 2 < pending.length ? { nextPageToken: String(start + 2) } : {}),
         })
@@ -285,6 +286,59 @@ describe('gmailPollingHandler backlog', () => {
     expect(deliveredMessageIds()).toEqual(['m-e', 'm-d', 'm-c'])
     expect(persistedHistoryIds()).toEqual(['102'])
     expect(mockMarkWebhookFailed).not.toHaveBeenCalled()
+  })
+
+  it('never runs an email again when a usage limit refuses a later email in the same history record', async () => {
+    mailboxWithHistory([{ id: '101', messageId: ['m-a', 'm-b'] }])
+    mockProcessEvent.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
+      success: false,
+      statusCode: 402,
+      code: 'USAGE_LIMIT_EXCEEDED',
+      error: 'Usage limit reached.',
+    })
+    const lastCheckedTimestamp = new Date(Date.now() - 60_000).toISOString()
+
+    await expect(
+      gmailPollingHandler.pollWebhook(context({ historyId: '100', lastCheckedTimestamp }))
+    ).resolves.toBe('skipped')
+    const [, held] = mockUpdateConfig.mock.calls[0]
+    expect(held).toEqual({
+      historyId: '100',
+      partialRecord: { historyId: '100', deliveredIds: ['m-a'] },
+    })
+
+    await expect(
+      gmailPollingHandler.pollWebhook(context({ ...(held as object), lastCheckedTimestamp }))
+    ).resolves.toBe('success')
+
+    expect(deliveredMessageIds()).toEqual(['m-a', 'm-b', 'm-b'])
+    const [, resumed] = mockUpdateConfig.mock.calls[1]
+    expect(resumed).toMatchObject({ historyId: '900', partialRecord: undefined })
+  })
+
+  it('keeps every delivered email when usage limits refuse the same history record twice', async () => {
+    mailboxWithHistory([{ id: '101', messageId: ['m-a', 'm-b', 'm-c'] }])
+    const refusal = {
+      success: false,
+      statusCode: 402,
+      code: 'USAGE_LIMIT_EXCEEDED',
+      error: 'Usage limit reached.',
+    }
+    mockProcessEvent
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce(refusal)
+
+    await gmailPollingHandler.pollWebhook(context({ historyId: '100' }))
+    const [, first] = mockUpdateConfig.mock.calls[0]
+    await gmailPollingHandler.pollWebhook(context(first as Record<string, unknown>))
+
+    const [, second] = mockUpdateConfig.mock.calls[1]
+    expect(second).toEqual({
+      historyId: '100',
+      partialRecord: { historyId: '100', deliveredIds: ['m-a', 'm-b'] },
+    })
   })
 
   it('keeps its place when Gmail fails to list history', async () => {

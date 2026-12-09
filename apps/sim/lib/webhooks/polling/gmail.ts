@@ -35,6 +35,12 @@ interface GmailWebhookConfig {
   maxEmailsPerPoll?: number
   lastCheckedTimestamp?: string
   historyId?: string
+  /**
+   * Emails already delivered from the history record after `historyId`, saved when a usage-limit
+   * refusal stopped a poll partway through that record. The next poll starts at the same cursor and
+   * skips them; any later cursor save clears it.
+   */
+  partialRecord?: { historyId: string; deliveredIds: string[] }
   includeAttachments?: boolean
   includeRawEmail?: boolean
 }
@@ -107,6 +113,7 @@ export const gmailPollingHandler: PollingProviderHandler = {
         lastCheckedTimestamp: now.toISOString(),
         // Omit unless this poll held a cursor, so it can't clear one an overlapping poll stored.
         ...(config.historyId || latestHistoryId ? { historyId: latestHistoryId } : {}),
+        ...(config.partialRecord ? { partialRecord: undefined } : {}),
       }
 
       if (!emails.length) {
@@ -118,7 +125,7 @@ export const gmailPollingHandler: PollingProviderHandler = {
 
       logger.info(`Found ${emails.length} new emails for webhook ${webhookId}`)
 
-      const { processedCount, failedCount, refusedAt } = await processEmails(
+      const { processedCount, failedCount, refused } = await processEmails(
         emails,
         resumeFrom,
         webhookData,
@@ -129,8 +136,24 @@ export const gmailPollingHandler: PollingProviderHandler = {
         logger
       )
 
-      if (refusedAt !== undefined) {
-        await updateWebhookProviderConfig(webhookId, { ...pollState, historyId: refusedAt }, logger)
+      if (refused) {
+        // Keeps `lastCheckedTimestamp`, so a search resync after the history expires still reaches
+        // the refused email.
+        const carried =
+          config.partialRecord?.historyId === refused.historyId
+            ? config.partialRecord.deliveredIds
+            : []
+        await updateWebhookProviderConfig(
+          webhookId,
+          {
+            historyId: refused.historyId,
+            partialRecord: {
+              historyId: refused.historyId,
+              deliveredIds: [...carried, ...refused.deliveredIds],
+            },
+          },
+          logger
+        )
         await markWebhookSuccess(webhookId, logger)
         logger.info('Execution admission refused the webhook; left its items for a later poll', {
           webhookId,
@@ -181,6 +204,10 @@ async function fetchNewEmails(
       const maxEmails = config.maxEmailsPerPoll || 25
       let latestHistoryId = config.historyId
       const resumeFrom = new Map<string, string>()
+      const delivered =
+        config.partialRecord?.historyId === config.historyId
+          ? new Set(config.partialRecord.deliveredIds)
+          : undefined
       let cursor = config.historyId
       let pageToken: string | undefined
 
@@ -229,7 +256,9 @@ async function fetchNewEmails(
 
         for (const record of historyData.history ?? []) {
           for (const { message } of record.messagesAdded ?? []) {
-            if (!resumeFrom.has(message.id)) resumeFrom.set(message.id, cursor)
+            if (!resumeFrom.has(message.id) && !delivered?.has(message.id)) {
+              resumeFrom.set(message.id, cursor)
+            }
           }
           cursor = record.id
           if (resumeFrom.size >= maxEmails) {
@@ -484,9 +513,15 @@ async function processEmails(
   accessToken: string,
   requestId: string,
   logger: Logger
-): Promise<{ processedCount: number; failedCount: number; refusedAt?: string }> {
+): Promise<{
+  processedCount: number
+  failedCount: number
+  /** Where a usage-limit refusal stopped the batch, and what this poll delivered from that record. */
+  refused?: { historyId: string; deliveredIds: string[] }
+}> {
   let processedCount = 0
   let failedCount = 0
+  const deliveredIds: string[] = []
 
   for (const email of emails) {
     try {
@@ -607,12 +642,22 @@ async function processEmails(
 
       logger.info(`Successfully processed email ${email.id} for webhook ${webhookData.id}`)
       processedCount++
+      deliveredIds.push(email.id)
     } catch (error) {
       if (holdsCursorPastCompletedItems(error)) throw error
       if (isUncountedPollFailure(error)) {
         if (processedCount === 0) throw error
-        const refusedAt = resumeFrom?.get(email.id)
-        if (refusedAt !== undefined) return { processedCount, failedCount, refusedAt }
+        const historyId = resumeFrom?.get(email.id)
+        if (historyId !== undefined) {
+          return {
+            processedCount,
+            failedCount,
+            refused: {
+              historyId,
+              deliveredIds: deliveredIds.filter((id) => resumeFrom?.get(id) === historyId),
+            },
+          }
+        }
       }
       const errorMessage = getErrorMessage(error, 'Unknown error')
       logger.error(`Error processing email ${email.id}:`, errorMessage)
