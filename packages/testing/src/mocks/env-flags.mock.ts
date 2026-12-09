@@ -29,7 +29,6 @@ interface EnvFlagsMockState {
   isSignupMxValidationEnabled: boolean
   isAppConfigEnabled: boolean
   isSlackExtendedScopesEnabled: boolean
-  isJiraSoftwareReadScopesEnabled: boolean
   isTriggerDevEnabled: boolean
   isSsoEnabled: boolean
   isUsageMonitoringEnabled: boolean
@@ -81,7 +80,6 @@ const defaultEnvFlagsState: EnvFlagsMockState = {
   isSignupMxValidationEnabled: false,
   isAppConfigEnabled: false,
   isSlackExtendedScopesEnabled: false,
-  isJiraSoftwareReadScopesEnabled: false,
   isTriggerDevEnabled: false,
   isSsoEnabled: false,
   isUsageMonitoringEnabled: false,
