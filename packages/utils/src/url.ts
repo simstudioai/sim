@@ -16,8 +16,14 @@ export function parseOriginList(
   for (const candidate of raw.split(',')) {
     const trimmed = candidate.trim()
     if (!trimmed) continue
-    const url = URL.parse(trimmed)
-    if (url?.protocol !== 'http:' && url?.protocol !== 'https:') {
+    let url: URL
+    try {
+      url = new URL(trimmed)
+    } catch {
+      onInvalid?.(trimmed)
+      continue
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       onInvalid?.(trimmed)
       continue
     }
