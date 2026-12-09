@@ -426,6 +426,24 @@ describe('Enterprise webhook issuance correlation', () => {
     )
   })
 
+  it('prices a pilot that continued on paid as its contract, counting its prepaid credit', async () => {
+    const subscription = stripeSubscription({})
+    mocks.subscriptionsRetrieve.mockResolvedValue(subscription)
+    queueSuccessfulExistingSubscriptionReconciliation({
+      creditBalance: '500',
+      sponsorship: { kind: 'enterprise', continuedAt: new Date('2026-12-01T00:00:00.000Z') },
+    })
+
+    await expect(
+      handleManualEnterpriseSubscription(eventFor(subscription))
+    ).resolves.toBeUndefined()
+
+    // 24,000 configured credits at 200 credits per dollar, plus the $500 balance.
+    expect(dbChainMockFns.set).toHaveBeenCalledWith(
+      expect.objectContaining({ orgUsageLimit: '620' })
+    )
+  })
+
   it("leaves a pilot's recorded seats alone when a webhook carries older contract seats", async () => {
     const subscription = stripeSubscription({ seats: 12 })
     subscription.metadata.sponsored = 'true'

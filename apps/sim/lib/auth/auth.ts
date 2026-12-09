@@ -1832,10 +1832,10 @@ export const auth = betterAuth({
                   }
                   case 'customer.subscription.created':
                   case 'customer.subscription.updated': {
-                    await handleManualEnterpriseSubscription(event)
-                    await reconcileSubscriptionSyncFromStripe(event)
-                    // A sponsorship write in progress defers the paid-phase step to Stripe's
-                    // redelivery; the steps after it still run now and are idempotent on it.
+                    // The paid-phase step runs first, so the reconcilers below price a pilot that
+                    // just continued as its contract, not its sponsorship. A sponsorship write in
+                    // progress defers it to Stripe's redelivery; the steps after it still run now
+                    // and are idempotent on it.
                     const continuationBusy = await handleSponsorshipContinuationStarted(event).then(
                       () => null,
                       (error: unknown) => {
@@ -1843,6 +1843,8 @@ export const auth = betterAuth({
                         throw error
                       }
                     )
+                    await handleManualEnterpriseSubscription(event)
+                    await reconcileSubscriptionSyncFromStripe(event)
                     await handleSubscriptionUsageUpdate(event)
                     await chargeConvertedTrial(event)
                     if (continuationBusy) throw continuationBusy
