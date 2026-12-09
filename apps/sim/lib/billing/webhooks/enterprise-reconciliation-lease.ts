@@ -97,6 +97,7 @@ function databaseLeaseStore(prefix: string): EnterpriseReconciliationLeaseStore 
 }
 
 const enterpriseLeaseStore = databaseLeaseStore(LEASE_PREFIX)
+const sponsorshipLeaseStore = databaseLeaseStore(SPONSORSHIP_LEASE_PREFIX)
 
 interface WithLeaseOptions {
   store?: EnterpriseReconciliationLeaseStore
@@ -149,17 +150,41 @@ export async function assertEnterpriseReconciliationLeaseHeld(
   await enterpriseLeaseStore.assertHeld(tx, lease)
 }
 
+/** Another write of a sponsorship's Stripe terms holds the lease; the caller retries later. */
+export class SponsorshipStripeBusyError extends Error {
+  constructor(stripeSubscriptionId: string) {
+    super(`Another write of the sponsorship terms of ${stripeSubscriptionId} is in progress`)
+    this.name = 'SponsorshipStripeBusyError'
+  }
+}
+
 /**
  * Serializes every write of a sponsorship's terms to one Stripe subscription: the lifecycle sync,
  * the paid-phase start and an end now. The same durable lease as the Enterprise reconciler, so no
- * transaction is held across Stripe calls; a caller that cannot take it within the wait throws,
- * and its outbox event or webhook retries rather than writing.
+ * transaction is held across Stripe calls. It never waits: a caller that finds the lease held
+ * throws {@link SponsorshipStripeBusyError} and retries later (the outbox defers, Stripe redelivers
+ * the webhook), so no worker or webhook request sits blocked behind a slow Stripe write.
  */
 export async function withSponsorshipStripeLease<T>(
   stripeSubscriptionId: string,
-  operation: () => Promise<T>
+  operation: (lease: EnterpriseReconciliationLease) => Promise<T>
 ): Promise<T> {
-  return withEnterpriseReconciliationLease(stripeSubscriptionId, () => operation(), {
-    store: databaseLeaseStore(SPONSORSHIP_LEASE_PREFIX),
-  })
+  const lease = await sponsorshipLeaseStore.tryAcquire(stripeSubscriptionId)
+  if (!lease) throw new SponsorshipStripeBusyError(stripeSubscriptionId)
+  try {
+    return await operation(lease)
+  } finally {
+    await sponsorshipLeaseStore.release(lease)
+  }
+}
+
+/**
+ * Fences a recording transaction to the sponsorship lease it ran under, so a holder that outlived
+ * the lease's TTL, and may have been overtaken, cannot record what it applied.
+ */
+export async function assertSponsorshipStripeLeaseHeld(
+  tx: DbOrTx,
+  lease: EnterpriseReconciliationLease
+): Promise<void> {
+  await sponsorshipLeaseStore.assertHeld(tx, lease)
 }

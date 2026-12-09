@@ -37,7 +37,6 @@ import {
   userStats,
   workspace,
 } from '@sim/db/schema'
-import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, getTableColumns, gte, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -562,29 +561,9 @@ function stripeSchedule(subscriptionId: string) {
   return stripeFake.state.schedules.find((schedule) => schedule.subscription === subscriptionId)
 }
 
-/** Waits until `work` settles or another session is waiting on an advisory lock. */
-async function untilSettledOrWaitingOnLock(work: Promise<unknown>) {
-  let settled = false
-  work.then(
-    () => {
-      settled = true
-    },
-    () => {
-      settled = true
-    }
-  )
-  while (!settled) {
-    const [waiting] = await db.execute<{ count: number }>(
-      sql`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`
-    )
-    if ((waiting?.count ?? 0) > 0) return
-    await sleep(10)
-  }
-}
-
 /** Runs the pending sync for a subscription as the outbox worker would. */
 async function runSync(subscriptionId: string) {
-  await syncSponsorshipInStripe(
+  return syncSponsorshipInStripe(
     { subscriptionId },
     {
       eventId: `sync-${generateId()}`,
@@ -1183,10 +1162,11 @@ describe('the sponsorship sync', () => {
       const olderSync = runSync(team.subscriptionId)
       await olderWriteEntered.promise
       await extendSponsorship({ organizationId: team.organizationId, endsAt: later, actor: admin })
-      const newerSync = runSync(team.subscriptionId)
-      await untilSettledOrWaitingOnLock(newerSync)
+      // The newer sync does not interleave with the older one's write: it defers, writing nothing.
+      expect(await runSync(team.subscriptionId)).toMatchObject({ outcome: 'deferred' })
       releaseOlderWrite.resolve()
-      await Promise.all([olderSync, newerSync])
+      // The older sync finds the revision moved after its write and applies the latest one.
+      await olderSync
     } finally {
       stripeFake.subscriptions.update.mockImplementation(original)
     }
@@ -1483,7 +1463,7 @@ describe('the paid phase starting', () => {
     )
   })
 
-  it('lets the paid phase start only after a sync already writing Stripe finishes', async () => {
+  it('records the paid phase only after a sync already writing Stripe finishes', async () => {
     const team = await activeSponsoredTeam()
     await continueOnCard(team.ownerId, team.organizationId)
     await runSync(team.subscriptionId)
@@ -1504,13 +1484,17 @@ describe('the paid phase starting', () => {
     })
     const sync = runSync(team.subscriptionId)
     await writeEntered.promise
-    // The paid phase starts while the sync, past its checks, is writing the schedule.
-    const continuation = handleSponsorshipContinuationStarted(
-      startPaidPhase(team.stripeSubscriptionId)
-    )
-    await sleep(300)
+    // The paid phase starts while the sync, past its checks, is writing the schedule: the webhook
+    // fails fast so Stripe redelivers it, and writes nothing meanwhile.
+    const paidPhaseStarted = startPaidPhase(team.stripeSubscriptionId)
+    await expect(handleSponsorshipContinuationStarted(paidPhaseStarted)).rejects.toMatchObject({
+      name: 'SponsorshipStripeBusyError',
+    })
+    expect(await isSponsored(team.subscriptionId)).toBe(true)
     releaseWrite.resolve()
-    await Promise.all([sync, continuation])
+    await sync
+    // Stripe redelivers the webhook once the sync has finished.
+    await handleSponsorshipContinuationStarted(paidPhaseStarted)
 
     const sub = stripeSubscription(team.stripeSubscriptionId)
     expect(sub.schedule).toBeNull()

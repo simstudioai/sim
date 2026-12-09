@@ -34,9 +34,14 @@ import {
 } from '@/lib/billing/sponsorships/records'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
-import { withSponsorshipStripeLease } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
+import {
+  assertSponsorshipStripeLeaseHeld,
+  SponsorshipStripeBusyError,
+  withSponsorshipStripeLease,
+} from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
+  deferOutboxHandler,
   enqueueOrReschedulePendingOutboxEvent,
   type OutboxHandler,
 } from '@/lib/core/outbox/service'
@@ -46,6 +51,8 @@ const logger = createLogger('SponsorshipLifecycle')
 
 /** How many times one sync run re-applies when the lifecycle keeps changing underneath it. */
 const MAX_SYNC_PASSES = 5
+/** How long a sync waits before retrying when another write of the same terms is under way. */
+const SYNC_BUSY_BACKOFF_MS = 5_000
 
 export type SponsorshipContinuation = SponsorshipContinuationRecord
 type SubscriptionRow = typeof subscription.$inferSelect
@@ -310,9 +317,18 @@ export async function endSponsorship(input: {
   })
   const stripeSubscriptionId = row.stripeSubscriptionId
   if (!stripeSubscriptionId) throw new Error('Sponsored subscription lost its Stripe id')
-  await withSponsorshipStripeLease(stripeSubscriptionId, () =>
-    cancelSponsoredStripeSubscription(requireStripeClient(), stripeSubscriptionId)
-  )
+  try {
+    await withSponsorshipStripeLease(stripeSubscriptionId, () =>
+      cancelSponsoredStripeSubscription(requireStripeClient(), stripeSubscriptionId)
+    )
+  } catch (error) {
+    if (!(error instanceof SponsorshipStripeBusyError)) throw error
+    // The end is recorded; ending again once the other write finishes cancels in Stripe.
+    throw new SponsorshipLifecycleError(
+      'conflict',
+      'The sponsorship is being updated in Stripe; end it again in a moment'
+    )
+  }
   recordLifecycleAudit(
     input.actor,
     AuditAction.SPONSORSHIP_ENDED,
@@ -532,60 +548,69 @@ export const syncSponsorshipInStripe: OutboxHandler<unknown> = async (rawPayload
 
   for (let pass = 0; pass < MAX_SYNC_PASSES; pass++) {
     // Every write of a sponsorship's Stripe terms holds this lease, so the paid phase starting or
-    // an end now cannot land between the checks below and the write.
-    const result = await withSponsorshipStripeLease(stripeSubscriptionId, async () => {
-      const read = await readSyncState(subscriptionId)
-      if (
-        !read ||
-        read.row.stripeSubscriptionId !== stripeSubscriptionId ||
-        !isNonterminalSubscriptionStatus(read.row.status) ||
-        read.sponsorship.endRequestedAt ||
-        read.sponsorship.continuedAt
-      ) {
-        logger.info('Sponsorship sync has nothing to apply', { subscriptionId })
-        return 'skipped' as const
-      }
-      const { row, sponsorship } = read
-      // Once the end date passed, or the coupon is gone, the paid phase owns the subscription: a
-      // rewritten schedule would put it back on the sponsorship coupon.
-      if (sponsorship.endsAt.getTime() <= Date.now()) {
-        logger.info('Sponsorship sync skipped past the end date', { subscriptionId })
-        return 'skipped' as const
-      }
-      const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
-        expand: ['discounts'],
-      })
-      if (!carriesSponsorshipCoupon(live)) {
-        logger.info('Sponsorship sync skipped a subscription off the sponsorship coupon', {
-          subscriptionId,
+    // an end now cannot land between the checks below and the write. While another writer holds
+    // it, the event is deferred: that writer re-reads the latest revision before it finishes.
+    let result: 'skipped' | 'recorded' | 'changed'
+    try {
+      result = await withSponsorshipStripeLease(stripeSubscriptionId, async (lease) => {
+        const read = await readSyncState(subscriptionId)
+        if (
+          !read ||
+          read.row.stripeSubscriptionId !== stripeSubscriptionId ||
+          !isNonterminalSubscriptionStatus(read.row.status) ||
+          read.sponsorship.endRequestedAt ||
+          read.sponsorship.continuedAt
+        ) {
+          logger.info('Sponsorship sync has nothing to apply', { subscriptionId })
+          return 'skipped' as const
+        }
+        const { row, sponsorship } = read
+        // Once the end date passed, or the coupon is gone, the paid phase owns the subscription: a
+        // rewritten schedule would put it back on the sponsorship coupon.
+        if (sponsorship.endsAt.getTime() <= Date.now()) {
+          logger.info('Sponsorship sync skipped past the end date', { subscriptionId })
+          return 'skipped' as const
+        }
+        const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
+          expand: ['discounts'],
         })
-        return 'skipped' as const
-      }
-      const outcome = await applySponsorshipStripeTarget(
-        stripe,
-        stripeSubscriptionId,
-        buildStripeTarget(row, sponsorship)
-      )
+        if (!carriesSponsorshipCoupon(live)) {
+          logger.info('Sponsorship sync skipped a subscription off the sponsorship coupon', {
+            subscriptionId,
+          })
+          return 'skipped' as const
+        }
+        const outcome = await applySponsorshipStripeTarget(
+          stripe,
+          stripeSubscriptionId,
+          buildStripeTarget(row, sponsorship)
+        )
 
-      const recorded = await db.transaction(async (tx) => {
-        await acquireOrganizationMutationLock(tx, row.referenceId)
-        const current = await selectSponsorship(tx, subscriptionId, { forUpdate: true })
-        if (current?.revision !== sponsorship.revision) return false
-        await tx
-          .update(subscriptionSponsorship)
-          .set({ appliedRevision: sponsorship.revision, updatedAt: new Date() })
-          .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
-        return true
+        const recorded = await db.transaction(async (tx) => {
+          await acquireOrganizationMutationLock(tx, row.referenceId)
+          await assertSponsorshipStripeLeaseHeld(tx, lease)
+          const current = await selectSponsorship(tx, subscriptionId, { forUpdate: true })
+          if (current?.revision !== sponsorship.revision) return false
+          await tx
+            .update(subscriptionSponsorship)
+            .set({ appliedRevision: sponsorship.revision, updatedAt: new Date() })
+            .where(eq(subscriptionSponsorship.subscriptionId, subscriptionId))
+          return true
+        })
+        logger.info('Applied sponsorship lifecycle to Stripe', {
+          subscriptionId,
+          eventId: context.eventId,
+          revision: sponsorship.revision,
+          outcome,
+          recorded,
+        })
+        return recorded ? ('recorded' as const) : ('changed' as const)
       })
-      logger.info('Applied sponsorship lifecycle to Stripe', {
-        subscriptionId,
-        eventId: context.eventId,
-        revision: sponsorship.revision,
-        outcome,
-        recorded,
-      })
-      return recorded ? ('recorded' as const) : ('changed' as const)
-    })
+    } catch (error) {
+      if (!(error instanceof SponsorshipStripeBusyError)) throw error
+      logger.info('Sponsorship sync deferred behind another Stripe write', { subscriptionId })
+      return deferOutboxHandler(error.message, SYNC_BUSY_BACKOFF_MS)
+    }
     if (result !== 'changed') return
   }
   throw new Error('Sponsorship lifecycle kept changing during sync; retrying')
@@ -613,7 +638,11 @@ export const sponsorshipLifecycleOutboxHandlers = {
  */
 export async function handleSponsorshipContinuationStarted(event: Stripe.Event): Promise<void> {
   if (event.type !== 'customer.subscription.updated') return
-  const stripeSubscriptionId = (event.data.object as Stripe.Subscription).id
+  const eventSubscription = event.data.object as Stripe.Subscription
+  // Still sponsored in Stripe: the paid phase has not started, so there is nothing to record and
+  // no reason to contend for the lease (the sync's own writes send these events).
+  if (eventSubscription.metadata?.sponsored === 'true') return
+  const stripeSubscriptionId = eventSubscription.id
   const [row] = await db
     .select({
       id: subscription.id,
@@ -630,7 +659,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
   if (!row || !sponsorship?.continuation || sponsorship.continuedAt) return
 
   const stripe = requireStripeClient()
-  const continued = await withSponsorshipStripeLease(stripeSubscriptionId, async () => {
+  const continued = await withSponsorshipStripeLease(stripeSubscriptionId, async (lease) => {
     const live = await stripe.subscriptions.retrieve(stripeSubscriptionId, {
       expand: ['discounts'],
     })
@@ -640,6 +669,7 @@ export async function handleSponsorshipContinuationStarted(event: Stripe.Event):
 
     const changed = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, row.referenceId)
+      await assertSponsorshipStripeLeaseHeld(tx, lease)
       const current = await selectSponsorship(tx, row.id, { forUpdate: true })
       if (!current?.continuation || current.continuedAt) return false
       // A Team's limit needs no change: its sponsorship already held it at the allowance plus

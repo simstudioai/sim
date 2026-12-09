@@ -128,6 +128,7 @@ import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
 import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
 import { handleEnterpriseAutoPaySetup } from '@/lib/billing/webhooks/enterprise-auto-pay'
+import { SponsorshipStripeBusyError } from '@/lib/billing/webhooks/enterprise-reconciliation-lease'
 import {
   handleInvoicePaymentFailed,
   handleInvoicePaymentSucceeded,
@@ -1833,9 +1834,18 @@ export const auth = betterAuth({
                   case 'customer.subscription.updated': {
                     await handleManualEnterpriseSubscription(event)
                     await reconcileSubscriptionSyncFromStripe(event)
-                    await handleSponsorshipContinuationStarted(event)
+                    // A sponsorship write in progress defers the paid-phase step to Stripe's
+                    // redelivery; the steps after it still run now and are idempotent on it.
+                    const continuationBusy = await handleSponsorshipContinuationStarted(event).then(
+                      () => null,
+                      (error: unknown) => {
+                        if (error instanceof SponsorshipStripeBusyError) return error
+                        throw error
+                      }
+                    )
                     await handleSubscriptionUsageUpdate(event)
                     await chargeConvertedTrial(event)
+                    if (continuationBusy) throw continuationBusy
                     break
                   }
                   case 'checkout.session.completed': {
