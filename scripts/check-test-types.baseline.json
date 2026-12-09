@@ -1241,11 +1241,6 @@
   "apps/sim/lib/execution/remote-sandbox/conformance.test.ts": {
     "TS2741": 2
   },
-  "apps/sim/lib/execution/remote-sandbox/fellows-digest.test.ts": {
-    "TS2550": 1,
-    "TS2739": 1,
-    "TS7006": 1
-  },
   "apps/sim/lib/execution/remote-sandbox/resolve.test.ts": {
     "TS2345": 3,
     "TS2739": 8

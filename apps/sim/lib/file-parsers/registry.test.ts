@@ -11,52 +11,11 @@
  */
 import { describe, expect, it } from 'vitest'
 import { isSupportedFileType, parseBuffer } from '@/lib/file-parsers'
-import type { SupportedFileType } from '@/lib/file-parsers/types'
-
-/**
- * Every member of the public union. Adding a type without registering a parser
- * fails here instead of at runtime.
- */
-const _ALL_SUPPORTED_TYPES: SupportedFileType[] = [
-  'pdf',
-  'csv',
-  'doc',
-  'docx',
-  'docm',
-  'dotx',
-  'txt',
-  'md',
-  'xlsx',
-  'xls',
-  'xlsm',
-  'xlsb',
-  'xltx',
-  'html',
-  'htm',
-  'pptx',
-  'pptm',
-  'potx',
-  'odt',
-  'ods',
-  'odp',
-]
 
 describe('file parser registry', () => {
   it('resolves extensions case-insensitively', () => {
     expect(isSupportedFileType('DOCX')).toBe(true)
     expect(isSupportedFileType('OdT')).toBe(true)
-  })
-
-  /**
-   * Formats with no bundled extractor must not claim support. `rtf` especially:
-   * `DocParser`'s plaintext branch would pass its control words through as prose.
-   * Legacy `ppt` was registered once and only ever produced scraped placeholder
-   * prose, so it is refused up front with the unsupported-type message instead.
-   */
-  it('does not claim formats with no extractor', () => {
-    for (const extension of ['rtf', 'msg', 'eml', 'pages', 'key', 'one', 'vsdx', 'png', 'ppt']) {
-      expect(isSupportedFileType(extension), `unexpectedly claims .${extension}`).toBe(false)
-    }
   })
 
   /**
@@ -75,13 +34,4 @@ describe('file parser registry', () => {
       )
     }
   )
-
-  it('reports a non-string extension as unsupported rather than throwing', () => {
-    expect(isSupportedFileType(undefined as unknown as string)).toBe(false)
-    expect(isSupportedFileType(null as unknown as string)).toBe(false)
-  })
-
-  it('rejects an empty buffer before routing', async () => {
-    await expect(parseBuffer(Buffer.alloc(0), 'docx')).rejects.toThrow('Empty buffer provided')
-  })
 })

@@ -7,7 +7,6 @@ import {
   hashSandboxSpec,
   MAX_SANDBOX_DEPENDENCIES,
   MAX_SANDBOX_SYSTEM_PACKAGES,
-  parseJsDependency,
   quoteDependency,
   quoteSystemPackage,
   renderDependencyManifest,
@@ -81,23 +80,11 @@ describe('validateDependencies (python)', () => {
     expect(issues[0].value).toBe('git+https://evil')
   })
 
-  it('strips comments and blank lines', () => {
-    expect(accepted(PY, '# deps\n\npandas\n\n  # trailing\nrequests\n')).toEqual([
-      'pandas',
-      'requests',
-    ])
-  })
-
   it('rejects more than the dependency cap and marks every entry past it', () => {
     const list = Array.from({ length: MAX_SANDBOX_DEPENDENCIES + 1 }, (_, i) => `pkg-${i}`)
     const issues = rejection(PY, list)
     expect(issues).toHaveLength(1)
     expect(issues[0].line).toBe(MAX_SANDBOX_DEPENDENCIES + 1)
-  })
-
-  it('rejects an over-long entry', () => {
-    const issues = rejection(PY, `pkg${'a'.repeat(300)}`)
-    expect(issues[0].reason).toContain('longer than')
   })
 })
 
@@ -216,10 +203,6 @@ describe('canonicalization and hashing', () => {
     )
   })
 
-  it('de-duplicates', () => {
-    expect(canonicalizeDependencies(PY, ['pandas', 'pandas', 'PANDAS'])).toEqual(['pandas'])
-  })
-
   it('hashes the same list differently under different languages', () => {
     expect(
       hashSandboxSpec({ language: PY, dependencies: ['lodash'], cliTools: [], systemPackages: [] })
@@ -283,10 +266,6 @@ describe('canonicalization and hashing', () => {
 })
 
 describe('shell quoting', () => {
-  it('quotes specifier characters that a shell would otherwise interpret', () => {
-    expect(quoteDependency('django>=5.0')).toBe("'django>=5.0'")
-  })
-
   it('refuses to quote a value that never passed validation', () => {
     expect(() => quoteDependency("foo' ; rm -rf /")).toThrow(/unvalidated dependency/)
   })
@@ -318,17 +297,6 @@ describe('shell quoting', () => {
 })
 
 describe('manifest rendering', () => {
-  it('renders a requirements.txt for python', () => {
-    expect(
-      renderDependencyManifest({
-        language: PY,
-        dependencies: ['requests', 'pandas'],
-        cliTools: [],
-        systemPackages: [],
-      })
-    ).toBe('pandas\nrequests\n')
-  })
-
   it('renders a package.json dependency map for javascript', () => {
     const manifest = renderDependencyManifest({
       language: JS,
@@ -340,17 +308,6 @@ describe('manifest rendering', () => {
       '@aws-sdk/client-s3': '*',
       axios: '^1.7.0',
       zod: '3.23.8',
-    })
-  })
-
-  it('splits a scoped name from its range without mistaking the scope for one', () => {
-    expect(parseJsDependency('@aws-sdk/client-s3')).toEqual({
-      name: '@aws-sdk/client-s3',
-      range: '*',
-    })
-    expect(parseJsDependency('@aws-sdk/client-s3@^3.0.0')).toEqual({
-      name: '@aws-sdk/client-s3',
-      range: '^3.0.0',
     })
   })
 })

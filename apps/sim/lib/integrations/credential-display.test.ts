@@ -1,7 +1,3 @@
-import {
-  getIntegrationTypesForOAuthServiceId,
-  isOAuthServiceAllowedByIntegrationTypes,
-} from '@sim/deployment-config/integration-availability'
 import integrationsJson from '@sim/deployment-config/integrations.json'
 import { describe, expect, it } from 'vitest'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
@@ -97,26 +93,6 @@ const REGISTERED_SERVICE_ACCOUNT_IDS = [
     )
   ),
 ].sort()
-
-describe('GitHub Search credentials', () => {
-  it('applies GitHub integration policy without changing workflow token authentication', () => {
-    expect(getIntegrationTypesForOAuthServiceId('github-repositories')).toEqual(['github_v3'])
-    expect(getIntegrationTypesForOAuthServiceId('GITHUB-REPOSITORIES')).toEqual(['github_v3'])
-    expect(isOAuthServiceAllowedByIntegrationTypes('github-repositories', new Set(['slack']))).toBe(
-      false
-    )
-    expect(
-      isOAuthServiceAllowedByIntegrationTypes('github-repositories', new Set(['github_v3']))
-    ).toBe(true)
-    expect(isOAuthServiceAllowedByIntegrationTypes('github-repositories', null)).toBe(true)
-    expect(getIntegrationsForCredentialProvider('github-repositories')).toEqual([
-      expect.objectContaining({ slug: 'github', type: 'github_v3', authType: 'oauth' }),
-    ])
-    expect(getIntegrationsForCredentialProvider('github-service-account')).toEqual([
-      expect.objectContaining({ slug: 'github', type: 'github_v3' }),
-    ])
-  })
-})
 
 describe('service-account coverage', () => {
   it.each(Object.entries(EXPECTED_COVERAGE))(

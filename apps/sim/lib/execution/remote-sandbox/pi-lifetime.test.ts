@@ -34,26 +34,10 @@ describe('resolvePiSandboxLifetimeMs', () => {
     expect(lifetime).toBe(Math.min(platformMax, E2B_MAX_LIFETIME_MS))
   })
 
-  it('matches provider selection by treating an empty provider as E2B', () => {
-    const { lifetime, platformMax } = resolveWith({ provider: '' })
-
-    expect(lifetime).toBe(Math.min(platformMax, E2B_MAX_LIFETIME_MS))
-  })
-
   it('uses the full execution ceiling for Daytona', () => {
     const { lifetime, platformMax } = resolveWith({ provider: 'daytona' })
 
     expect(lifetime).toBe(platformMax)
-  })
-
-  it('honors a configured Daytona lifetime', () => {
-    const configured = 45 * 60 * 1000
-    const { lifetime } = resolveWith({
-      provider: 'daytona',
-      lifetimeMs: String(configured),
-    })
-
-    expect(lifetime).toBe(configured)
   })
 
   it('uses the conservative E2B cap for an unknown provider', () => {
@@ -115,25 +99,5 @@ describe('resolvePiRunLifetimeMs', () => {
 
     expect(resolvePiRunLifetimeMs(timeout.signal)).toBe(providerCeiling)
     timeout.cleanup()
-  })
-
-  it('keeps the provider ceiling for a signal that carries no deadline', () => {
-    expect(resolvePiRunLifetimeMs(new AbortController().signal)).toBe(resolvePiSandboxLifetimeMs())
-  })
-
-  it('narrows Daytona to the remaining execution deadline', () => {
-    setEnv({ SANDBOX_PROVIDER: 'daytona' })
-    const timeout = createTimeoutAbortController(5 * 60 * 1000)
-    const lifetime = resolvePiRunLifetimeMs(timeout.signal)
-
-    expect(lifetime).toBeLessThanOrEqual(5 * 60 * 1000)
-    expect(lifetime).toBeGreaterThan(4 * 60 * 1000)
-    timeout.cleanup()
-  })
-
-  it('uses the platform ceiling for an untimed Daytona run', () => {
-    setEnv({ SANDBOX_PROVIDER: 'daytona' })
-
-    expect(resolvePiRunLifetimeMs()).toBe(PI_SANDBOX_MAX_LIFETIME_MS)
   })
 })

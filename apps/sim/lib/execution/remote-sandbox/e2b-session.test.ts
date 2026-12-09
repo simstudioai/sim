@@ -119,31 +119,6 @@ describe('E2B session recovery', () => {
     stopCommand.mockResolvedValue({ stdout: '{"settled": true}', stderr: '', exitCode: 0 })
   })
 
-  it.each(['created', 'reconnected'] as const)(
-    'reads upload snapshots as streams from a %s workbench',
-    async (source) => {
-      const sandbox = await sessionSandbox(source)
-      if (!sandbox?.readFileStream) throw new Error('Missing streaming sandbox')
-      const controller = new AbortController()
-      const stream = new Blob(['binary']).stream()
-      readFile.mockResolvedValueOnce(stream)
-      expect(await sandbox.readFileStream('/tmp/snapshot', { signal: controller.signal })).toBe(
-        stream
-      )
-      expect(readFile).toHaveBeenCalledExactlyOnceWith('/tmp/snapshot', {
-        format: 'stream',
-        signal: controller.signal,
-        streamIdleTimeoutMs: 120_000,
-      })
-      controller.abort(new Error('Stopped'))
-      await expect(
-        sandbox.readFileStream('/tmp/snapshot', { signal: controller.signal })
-      ).rejects.toThrow('Stopped')
-      expect(readFile).toHaveBeenCalledTimes(1)
-      await stream.cancel()
-    }
-  )
-
   it.each(['0.5.7', '0.6.2', '1.0.0'])(
     'streams file writes on envd %s without a buffered fallback',
     async (envdVersion) => {

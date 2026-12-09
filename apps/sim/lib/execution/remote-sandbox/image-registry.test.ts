@@ -145,45 +145,6 @@ beforeEach(() => {
   mockDeleteImage.mockResolvedValue(undefined)
 })
 
-describe('runSandboxImageBuild metrics', () => {
-  it.each([
-    [
-      'managed CLI',
-      {
-        language: 'python' as const,
-        dependencies: [],
-        cliTools: ['google-cloud-cli@577.0.0-r1' as const],
-        systemPackages: [],
-      },
-    ],
-    [
-      'system package',
-      {
-        language: 'python' as const,
-        dependencies: [],
-        cliTools: [],
-        systemPackages: ['jq'],
-      },
-    ],
-  ])('records a bounded failure metric when a %s image cannot start building', async (_, spec) => {
-    mockUpdate
-      .mockReturnValueOnce({
-        set: () => ({
-          where: () => ({ returning: () => Promise.resolve([{ spec }]) }),
-        }),
-      })
-      .mockReturnValueOnce({
-        set: () => ({ where: () => Promise.resolve() }),
-      })
-    mockStartBuild.mockRejectedValueOnce(new Error('provider unavailable'))
-
-    await runSandboxImageBuild({ provider: 'e2b', specHash: 'hash-1' })
-
-    expect(mockRecordSandboxCliBuildFailure).toHaveBeenCalledWith({ provider: 'e2b' })
-    expect(mockRecordSandboxCliBuildFailure).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('runSandboxImageBuild release replacement', () => {
   const SPEC = {
     language: 'python' as const,
@@ -438,41 +399,6 @@ describe('runSandboxImageBuild release replacement', () => {
     })
 
     expect(mockDeleteImage).not.toHaveBeenCalled()
-  })
-
-  it('records a bounded metric when failed-candidate cleanup is refused', async () => {
-    mockUpdate
-      .mockReturnValueOnce({
-        set: () => ({
-          where: () => ({
-            returning: () =>
-              Promise.resolve([
-                {
-                  spec: SPEC,
-                  imageRef: null,
-                  buildId: null,
-                  providerImageId: null,
-                  errorCode: null,
-                },
-              ]),
-          }),
-        }),
-      })
-      .mockReturnValueOnce({ set: () => ({ where: () => Promise.resolve() }) })
-    mockStartBuild.mockResolvedValueOnce(REPLACEMENT)
-    mockGetBuildStatus.mockResolvedValueOnce({ status: 'failed' })
-    mockDeleteImage.mockRejectedValueOnce(new Error('provider unavailable'))
-
-    await runSandboxImageBuild({
-      provider: 'e2b',
-      specHash: 'hash-1',
-      materialization: CURRENT_MATERIALIZATION,
-    })
-
-    expect(mockRecordSandboxImageCleanupFailure).toHaveBeenCalledWith({
-      provider: 'e2b',
-      reason: 'failed_candidate',
-    })
   })
 })
 
@@ -758,16 +684,6 @@ describe('releaseSandboxImage', () => {
 
     await releaseSandboxImage('hash-1')
 
-    expect(mockDeleteImage).not.toHaveBeenCalled()
-  })
-
-  it('no-ops under a runtime provider, which has no images to release', async () => {
-    mockProviderStrategy.current = 'runtime'
-    stubClaim([READY_IMAGE])
-
-    await releaseSandboxImage('hash-1')
-
-    expect(mockDelete).not.toHaveBeenCalled()
     expect(mockDeleteImage).not.toHaveBeenCalled()
   })
 

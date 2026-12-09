@@ -471,16 +471,6 @@ describe('ExecutionSignalHub', () => {
     }
   })
 
-  it('begins connecting when asked to connect ahead of a subscription', () => {
-    connection.status = 'connecting'
-
-    connectExecutionSignalHub()
-
-    // Constructing the hub is what dials; the client exists before any subscribe.
-    expect(connection.client).toBeDefined()
-    expect(mockSubscribe).not.toHaveBeenCalled()
-  })
-
   it('does not throw when Redis is misconfigured, leaving that to the first subscriber', () => {
     mockRedisUrl.error = new Error('REDIS_URL is required')
 

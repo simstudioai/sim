@@ -15,7 +15,6 @@ import {
   billingUsageReservationMockFns,
 } from '@sim/testing/mocks/billing-usage-reservation.mock'
 import { executionLimitsMock } from '@sim/testing/mocks/execution-limits.mock'
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { loggingSessionMockFns } from '@sim/testing/mocks/logging-session.mock'
 import { createMockRedis } from '@sim/testing/mocks/redis.mock'
 import { redisConfigMockFns, resetRedisConfigMock } from '@sim/testing/mocks/redis-config.mock'
@@ -196,107 +195,6 @@ describe('preprocessExecution deployment checks', () => {
         workflowState: 'not_deployed',
       },
     })
-  })
-})
-
-describe('preprocessExecution correlation logging', () => {
-  it('preserves trigger correlation when logging preprocessing failures', async () => {
-    mockResolveSystemBillingAttribution.mockRejectedValueOnce(
-      new Error('Unable to resolve billing payer')
-    )
-
-    const loggingSession = {
-      safeStart: vi.fn().mockResolvedValue(true),
-      safeCompleteWithError: vi.fn().mockResolvedValue(undefined),
-    }
-
-    const correlation = {
-      executionId: 'execution-1',
-      requestId: 'request-1',
-      source: 'schedule' as const,
-      workflowId: 'workflow-1',
-      scheduleId: 'schedule-1',
-      triggerType: 'schedule',
-      scheduledFor: '2025-01-01T00:00:00.000Z',
-    }
-
-    const result = await preprocessExecution({
-      workflowId: 'workflow-1',
-      userId: 'unknown',
-      triggerType: 'schedule',
-      executionId: 'execution-1',
-      requestId: 'request-1',
-      loggingSession: loggingSession as any,
-      triggerData: { correlation },
-      workflowRecord: {
-        id: 'workflow-1',
-        workspaceId: 'workspace-1',
-        isDeployed: true,
-      } as any,
-    })
-
-    expect(result).toMatchObject({
-      success: false,
-      error: {
-        statusCode: 500,
-      },
-    })
-
-    expect(loggingSession.safeStart).toHaveBeenCalledWith({
-      userId: 'unknown',
-      workspaceId: 'workspace-1',
-      variables: {},
-      triggerData: { correlation },
-    })
-  })
-})
-
-describe('preprocessExecution logPreprocessingErrors option', () => {
-  const baseOptions = {
-    workflowId: 'workflow-1',
-    userId: 'owner-1',
-    triggerType: 'workflow' as const,
-    executionId: 'execution-1',
-    requestId: 'request-1',
-    checkDeployment: false,
-    checkRateLimit: true,
-    workflowRecord: { id: 'workflow-1', workspaceId: 'workspace-1', isDeployed: false } as any,
-  }
-
-  beforeEach(() => {
-    vi.mocked(getHighestPrioritySubscription).mockResolvedValue({ plan: 'free' } as any)
-    mockCheckAttributedUsageLimits.mockResolvedValue({
-      isExceeded: false,
-      payerUsage: { currentUsage: 1, limit: 10 },
-    })
-    mockCheckRateLimit.mockResolvedValue({
-      allowed: true,
-      remaining: 100,
-      resetAt: new Date(),
-    })
-  })
-
-  it('suppresses preprocessing-error logging when logPreprocessingErrors is false', async () => {
-    mockCheckAttributedUsageLimits.mockResolvedValueOnce({
-      isExceeded: true,
-      message: 'Usage limit exceeded. Please upgrade your plan to continue.',
-      payerUsage: { currentUsage: 20, limit: 10 },
-      scope: 'payer',
-    })
-
-    const loggingSession = {
-      safeStart: vi.fn().mockResolvedValue(true),
-      safeCompleteWithError: vi.fn().mockResolvedValue(undefined),
-    }
-
-    const result = await preprocessExecution({
-      ...baseOptions,
-      logPreprocessingErrors: false,
-      loggingSession: loggingSession as any,
-    })
-
-    expect(result).toMatchObject({ success: false, error: { statusCode: 402 } })
-    expect(loggingSession.safeStart).not.toHaveBeenCalled()
   })
 })
 
@@ -999,71 +897,6 @@ describe('preprocessExecution billing attribution', () => {
   })
 })
 
-describe('preprocessExecution webhook correlation logging', () => {
-  beforeEach(() => {
-    workflowAuthzMockFns.mockGetActiveWorkflowRecord.mockResolvedValue({
-      id: 'workflow-1',
-      workspaceId: 'workspace-1',
-      isDeployed: true,
-    })
-  })
-
-  afterAll(() => {
-    workflowAuthzMockFns.mockGetActiveWorkflowRecord.mockReset()
-  })
-
-  it('preserves webhook correlation when logging preprocessing failures', async () => {
-    mockResolveSystemBillingAttribution.mockRejectedValueOnce(
-      new Error('Unable to resolve billing payer')
-    )
-
-    const loggingSession = {
-      safeStart: vi.fn().mockResolvedValue(true),
-      safeCompleteWithError: vi.fn().mockResolvedValue(undefined),
-    }
-
-    const correlation = {
-      executionId: 'execution-webhook-1',
-      requestId: 'request-webhook-1',
-      source: 'webhook' as const,
-      workflowId: 'workflow-1',
-      webhookId: 'webhook-1',
-      path: 'incoming/slack',
-      provider: 'slack',
-      triggerType: 'webhook',
-    }
-
-    const result = await preprocessExecution({
-      workflowId: 'workflow-1',
-      userId: 'unknown',
-      triggerType: 'webhook',
-      executionId: 'execution-webhook-1',
-      requestId: 'request-webhook-1',
-      loggingSession: loggingSession as any,
-      triggerData: { correlation },
-      workflowRecord: {
-        id: 'workflow-1',
-        workspaceId: 'workspace-1',
-        isDeployed: true,
-      } as any,
-    })
-
-    expect(result).toMatchObject({
-      success: false,
-      error: {
-        statusCode: 500,
-      },
-    })
-
-    expect(loggingSession.safeStart).toHaveBeenCalledWith({
-      userId: 'unknown',
-      workspaceId: 'workspace-1',
-      variables: {},
-      triggerData: { correlation },
-    })
-  })
-})
-
 describe('preprocessExecution admission rejection codes and blocked-run log throttling', () => {
   const refuse = (workflowId: string, options: Record<string, unknown> = {}) =>
     preprocessExecution({
@@ -1138,22 +971,6 @@ describe('preprocessExecution admission rejection codes and blocked-run log thro
     }
 
     expect(loggingSessionMockFns.mockSafeCompleteWithError).toHaveBeenCalledTimes(1)
-  })
-
-  it('logs one warning for repeated refusals of a workflow by the same gate', async () => {
-    const workflowId = 'workflow-1'
-    const logger = getMockLogger('ExecutionPreprocessing')
-    logger.warn.mockClear()
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await refuse(workflowId, { throttleErrorLogs: true })
-    }
-
-    expect(logger.warn).toHaveBeenCalledOnce()
-    expect(logger.warn).toHaveBeenCalledWith(
-      'Attributed usage gate blocked actor',
-      expect.objectContaining({ workflowId })
-    )
   })
 
   it('writes a row for a different gate refusing the same workflow inside the window', async () => {

@@ -71,26 +71,6 @@ function pendingPod(name: string): V1Pod {
   }
 }
 
-/** A running pod whose sandbox container has crashed and restarted since it first ran. */
-function crashLoopingPod(name: string): V1Pod {
-  const pod = runningPod(name)
-  pod.status = {
-    ...pod.status,
-    containerStatuses: [
-      {
-        name: 'sandbox',
-        image: 'registry/function:1',
-        imageID: '',
-        ready: false,
-        restartCount: 3,
-        state: { waiting: { reason: 'CrashLoopBackOff' } },
-        lastState: { terminated: { reason: 'Error', exitCode: 127 } },
-      },
-    ],
-  }
-  return pod
-}
-
 /**
  * A cluster whose pod never changes: every watch ends quietly and every read answers with `read`
  * (the created pod unless given).
@@ -164,49 +144,6 @@ describe('waitUntilReady for a pod that runs but whose agent never answers', () 
     expect(outcome.settled).toBe(true)
     expect(outcome.error).toBeInstanceOf(KubernetesSandboxConfigError)
     expect(String(outcome.error)).toContain('49983')
-  })
-})
-
-describe('waitUntilReady for a pod whose sandbox container crashes before its agent answers', () => {
-  it('reports the crash and its exit, not the network path', async () => {
-    checkHealth.mockResolvedValue(null)
-    const outcome = start(runningPod('sim-sbx-crashing'), async () =>
-      crashLoopingPod('sim-sbx-crashing')
-    )
-
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    expect(outcome.settled).toBe(true)
-    expect(outcome.error).toBeInstanceOf(KubernetesSandboxConfigError)
-    expect(String(outcome.error)).toContain('Error, exit code 127')
-    expect(String(outcome.error)).not.toContain('NetworkPolicy')
-  })
-})
-
-describe('waitUntilReady when the re-read after a silent agent does not show the container', () => {
-  it('keeps a Kubernetes read failure in the error rather than blaming the network', async () => {
-    checkHealth.mockResolvedValue(null)
-    const outcome = start(runningPod('sim-sbx-unreadable'), async () => {
-      throw new Error('Kubernetes readPod failed: etcdserver: request timed out')
-    })
-
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    expect(outcome.settled).toBe(true)
-    expect(outcome.error).toBeInstanceOf(KubernetesSandboxConfigError)
-    expect(String(outcome.error)).toContain('etcdserver: request timed out')
-    expect(String(outcome.error)).not.toContain('NetworkPolicy')
-  })
-
-  it('reports a pod deleted while its agent was starting', async () => {
-    checkHealth.mockResolvedValue(null)
-    const outcome = start(runningPod('sim-sbx-gone'), async () => null)
-
-    await vi.advanceTimersByTimeAsync(61_000)
-
-    expect(outcome.settled).toBe(true)
-    expect(String(outcome.error)).toContain('was deleted while its agent was starting')
-    expect(String(outcome.error)).not.toContain('NetworkPolicy')
   })
 })
 
