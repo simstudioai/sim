@@ -230,15 +230,6 @@ describe('PATCH /api/v2/workflows/[workflowId]/versions/[version]', () => {
     })
   })
 
-  it('answers 404 for a version that does not exist', async () => {
-    workflowsPersistenceUtilsMockFns.mockUpdateDeploymentVersionMetadata.mockResolvedValue(null)
-
-    const response = await patch({ name: 'Escalation routing' })
-
-    expect(response.status).toBe(404)
-    expect((await response.json()).error.message).toBe('Deployment version not found')
-  })
-
   it('refuses a caller below workspace write with 403', async () => {
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
 

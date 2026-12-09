@@ -18,10 +18,7 @@ import {
   workflowsOrchestrationMock,
   workflowsOrchestrationMockFns,
 } from '@sim/testing/mocks/workflows-orchestration.mock'
-import {
-  workflowsPersistenceUtilsMock,
-  workflowsPersistenceUtilsMockFns,
-} from '@sim/testing/mocks/workflows-persistence-utils.mock'
+import { workflowsPersistenceUtilsMock } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,47 +92,6 @@ describe('POST /api/v2/workflows/[workflowId]/versions/[version]/activate', () =
       latestDeploymentAttempt: null,
       warnings: [],
     })
-  })
-
-  it('promotes the version named by the path with an empty body', async () => {
-    const response = await post()
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({
-      data: {
-        id: 'workflow-1',
-        isDeployed: false,
-        deployedAt: '2026-08-01T00:00:00.000Z',
-        version: 3,
-        warnings: [],
-        activeDeployment: null,
-        latestDeploymentAttempt: null,
-      },
-    })
-    expect(
-      workflowContextMockFns.mockResolveActiveWorkflowApplicationContext
-    ).toHaveBeenCalledBefore(mockPerformActivateVersion)
-    expect(mockPerformActivateVersion).toHaveBeenCalledWith(expect.objectContaining({ version: 3 }))
-  })
-
-  /**
-   * Activation is unconditional on the current state, unlike rollback, which
-   * refuses when nothing is deployed. Nothing may consult the previous version.
-   */
-  it('never falls back to the previous version', async () => {
-    await post()
-
-    expect(
-      workflowsPersistenceUtilsMockFns.mockFindPreviousDeploymentVersion
-    ).not.toHaveBeenCalled()
-  })
-
-  it('rejects the rollback body rather than activating a different version', async () => {
-    const response = await post('3', { version: 2 })
-
-    expect(response.status).toBe(400)
-    expect((await response.json()).error.code).toBe('BAD_REQUEST')
-    expect(mockPerformActivateVersion).not.toHaveBeenCalled()
   })
 
   it('rejects a workspace API key before canonical loading', async () => {

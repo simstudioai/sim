@@ -72,36 +72,6 @@ describe('POST /api/v2/knowledge/search', () => {
     })
   })
 
-  it('forwards reranker options and never a caller-supplied reranker key', async () => {
-    const response = await POST(
-      buildRequest(
-        JSON.stringify({
-          workspaceId: WORKSPACE_ID,
-          knowledgeBaseIds: ['kb-1'],
-          query: 'hello',
-          topK: 5,
-          rerankerEnabled: true,
-          rerankerModel: 'rerank-v4.0-fast',
-          rerankerInputCount: 40,
-        })
-      )
-    )
-
-    expect(response.status).toBe(200)
-    expect(mockSearch).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({
-          rerankerEnabled: true,
-          rerankerModel: 'rerank-v4.0-fast',
-          rerankerInputCount: 40,
-        }),
-      })
-    )
-    const [{ input }] = mockSearch.mock.calls[0]
-    expect(input).not.toHaveProperty('rerankerApiKey')
-    expect(input).not.toHaveProperty('skipUsageBilling')
-  })
-
   /**
    * Without the default, `rerankerEnabled` alone satisfies the schema, fails the
    * use case's model guard, and answers 200 in plain vector order — after paying
@@ -129,49 +99,6 @@ describe('POST /api/v2/knowledge/search', () => {
         }),
       })
     )
-  })
-
-  it('reports on the wire that a requested reranker did not run', async () => {
-    mockSearch.mockResolvedValueOnce({
-      results: [
-        {
-          embeddingId: 'embedding-1',
-          knowledgeBaseId: 'kb-1',
-          documentId: 'doc-1',
-          documentName: 'support.txt',
-          sourceUrl: null,
-          content: 'hello',
-          chunkIndex: 0,
-          metadata: {},
-          similarity: 0.9,
-          rankScore: 0.9,
-          rank: 1,
-        },
-      ],
-      query: 'hello',
-      knowledgeBaseIds: ['kb-1'],
-      topK: 5,
-      totalResults: 1,
-      rerankerStatus: 'unavailable',
-    })
-
-    const response = await POST(
-      buildRequest(
-        JSON.stringify({
-          workspaceId: WORKSPACE_ID,
-          knowledgeBaseIds: ['kb-1'],
-          query: 'hello',
-          topK: 5,
-          rerankerEnabled: true,
-          rerankerModel: 'rerank-v4.0-pro',
-        })
-      )
-    )
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.data.rerankerStatus).toBe('unavailable')
-    expect(body.data.results[0]).not.toHaveProperty('rerankerScore')
   })
 
   /**

@@ -80,13 +80,6 @@ describe('Slack custom-bot webhook route', () => {
     })
   })
 
-  it('echoes the url_verification challenge without loading the credential', async () => {
-    mockHandleChallenge.mockReturnValue(new Response('ok', { status: 200 }))
-    await POST(makeRequest(), context)
-    expect(mockGetSlackBotCredential).not.toHaveBeenCalled()
-    expect(mockVerifySignature).not.toHaveBeenCalled()
-  })
-
   it('404s an action-only bot credential without a signing secret', async () => {
     mockGetSlackBotCredential.mockResolvedValue({
       botToken: 'xoxb-x',

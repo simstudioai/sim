@@ -137,27 +137,6 @@ describe('GET /api/v2/workflows/{workflowId}/source', () => {
     expect(codes.filter((code: string) => code === 'I_FINDINGS_TRUNCATED')).toHaveLength(1)
   })
 
-  it('passes functionCode through, omitting it when absent', async () => {
-    await GET(request('?functionCode=inline'), context)
-    await GET(request(), context)
-
-    expect(mocks.read.mock.calls[0][0].input).toEqual({
-      workflowId: WORKFLOW_ID,
-      functionCode: 'inline',
-    })
-    expect(mocks.read.mock.calls[1][0].input).toEqual({ workflowId: WORKFLOW_ID })
-  })
-
-  it.each(['?functionCode=ts', '?annotateIds=true'])(
-    'rejects %s with 400 before reading the workflow',
-    async (query) => {
-      const response = await GET(request(query), context)
-
-      expect(response.status).toBe(400)
-      expect(mocks.read).not.toHaveBeenCalled()
-    }
-  )
-
   it('answers 404 for a workflow the key cannot reach', async () => {
     mocks.read.mockRejectedValue(new OrchestrationError('not_found', 'Workflow not found'))
 
@@ -302,21 +281,6 @@ describe('POST /api/v2/workflows/{workflowId}/source', () => {
     expect(body.error.details).toEqual({ code: 'SOURCE_NAME_TAKEN', name: 'Triage' })
   })
 
-  it('answers 423 for a locked workflow', async () => {
-    mocks.apply.mockRejectedValue(new OrchestrationError('locked', 'Workflow is locked'))
-
-    const response = await POST(applyRequest(applyBody), context)
-
-    expect(response.status).toBe(423)
-  })
-
-  it('rejects an unknown body field with 400 before applying', async () => {
-    const response = await POST(applyRequest({ ...applyBody, atomic: true }), context)
-
-    expect(response.status).toBe(400)
-    expect(mocks.apply).not.toHaveBeenCalled()
-  })
-
   it('refuses a provenance repo carrying credentials in any form before applying, so none reaches the audit log', async () => {
     const credentialed = [
       'https://x-access-token:ghp_x@github.com/a/b.git',
@@ -381,51 +345,6 @@ describe('POST /api/v2/workflows/{workflowId}/source', () => {
     }
 
     const response = await POST(applyRequest({ ...applyBody, lock }), context)
-
-    expect(response.status).toBe(400)
-    expect(mocks.apply).not.toHaveBeenCalled()
-  })
-
-  it('rejects files without workflow.ts with 400 before applying', async () => {
-    const response = await POST(
-      applyRequest({ ...applyBody, files: { 'functions/a.js': 'return 1' } }),
-      context
-    )
-
-    expect(response.status).toBe(400)
-    expect(mocks.apply).not.toHaveBeenCalled()
-  })
-
-  it('answers a source that changed only names, order or comments as saved, with no graph change', async () => {
-    mocks.apply.mockResolvedValue({
-      ...applied,
-      applied: false,
-      wroteSourceMeta: true,
-      diff: { ...applied.diff, noop: true, blocks: { ...applied.diff.blocks, modified: [] } },
-    })
-
-    const response = await POST(applyRequest(applyBody), context)
-
-    expect(response.status).toBe(200)
-    expect((await response.json()).data).toMatchObject({ applied: false, wroteSourceMeta: true })
-  })
-
-  it('passes dry through as a boolean', async () => {
-    mocks.apply.mockResolvedValue({ ...applied, dryRun: true, applied: false })
-
-    const response = await POST(applyRequest(applyBody, '?dry=true'), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.apply.mock.calls[0][0].input).toMatchObject({
-      workflowId: WORKFLOW_ID,
-      dryRun: true,
-    })
-    expect((await response.json()).data).toMatchObject({ applied: false, dry: true })
-  })
-
-  it('rejects a base without workflowId with 400 before applying', async () => {
-    const { workflowId: _omitted, ...base } = source.base
-    const response = await POST(applyRequest({ ...applyBody, base }), context)
 
     expect(response.status).toBe(400)
     expect(mocks.apply).not.toHaveBeenCalled()

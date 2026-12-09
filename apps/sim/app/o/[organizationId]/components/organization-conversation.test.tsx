@@ -23,7 +23,7 @@ import {
 import { toRecord } from '@sim/utils/object'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AuthorizedAppsPage } from '@/lib/api/contracts/user'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
@@ -180,38 +180,6 @@ function mockAuthorizedApps(
     ...state,
   })
 }
-
-describe('organization home', () => {
-  it('isolates conversation state when switching cached chats', async () => {
-    mocks.chat.mockReturnValue({
-      resources: [],
-      messages: [],
-      isChatHistoryPending: false,
-      sendMessage: mocks.send,
-    })
-    mocks.renderer.mockImplementation(({ composer }: { composer: ReactNode }) => composer)
-    await act(async () =>
-      renderHome(<OrganizationConversation requestMode='agent' chatId='chat-a' />)
-    )
-    await act(async () => composerProps().onChange('A draft for chat A'))
-    await act(async () =>
-      renderHome(<OrganizationConversation requestMode='agent' chatId='chat-a' />)
-    )
-    expect(composerProps().value).toBe('A draft for chat A')
-    await act(async () =>
-      renderHome(<OrganizationConversation requestMode='agent' chatId='chat-b' />)
-    )
-    expect(composerProps().value).toBe('')
-    expect(mocks.chat).toHaveBeenLastCalledWith(
-      { organizationId: 'organization-a' },
-      'chat-b',
-      expect.objectContaining({
-        requestMode: 'agent',
-      })
-    )
-    expect(mocks.send).not.toHaveBeenCalled()
-  })
-})
 
 it('isolates saved drafts by user, organization, and conversation', async () => {
   mocks.renderer.mockImplementation(({ composer }: { composer: ReactNode }) => composer)

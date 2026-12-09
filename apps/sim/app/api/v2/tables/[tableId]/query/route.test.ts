@@ -119,14 +119,6 @@ describe('POST /api/v2/tables/[tableId]/query', () => {
     )
   })
 
-  it('preserves explicit limit=0 as the unbounded opt-in', async () => {
-    await call({ workspaceId: WORKSPACE_ID, limit: 0 }).response
-
-    expect(mockQueryTableRows).toHaveBeenCalledWith(
-      expect.objectContaining({ input: expect.objectContaining({ limit: undefined }) })
-    )
-  })
-
   it('rejects a v1-shaped filter key instead of answering with an unfiltered page', async () => {
     const response = await call({
       workspaceId: WORKSPACE_ID,

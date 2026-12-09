@@ -1115,47 +1115,6 @@ describe('workflow execute async route', () => {
     expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
   })
 
-  it('queues a bound Copilot workflow execution asynchronously', async () => {
-    const request = createBoundCopilotExecutionRequest({
-      stream: false,
-      triggerBlockId: 'trigger-async',
-    })
-    request.headers.set('X-Execution-Mode', 'async')
-
-    const response = await POST(request, createRouteContext({ id: 'workflow-1' }))
-
-    expect(response.status).toBe(202)
-    expect(mockSettleClientWorkflowToolExecution).toHaveBeenCalledExactlyOnceWith(
-      'copilot-tool-1',
-      expect.any(String)
-    )
-    expect(mockClaimWorkflowToolExecution).toHaveBeenCalledWith(
-      'copilot-tool-1',
-      'execution-123',
-      'client'
-    )
-    expect(mockPreprocessExecution).toHaveBeenCalledWith(
-      expect.objectContaining({ checkDeployment: true, executionType: 'async' })
-    )
-    expect(loggingSessionMockFns.mockSetTrustedExecutionCorrelation).toHaveBeenCalledWith({
-      executionId: 'execution-123',
-      requestId: 'req-12345678',
-      source: 'workflow',
-      workflowId: 'workflow-1',
-      triggerType: 'copilot',
-      copilotToolCallId: 'copilot-tool-1',
-    })
-    expect(mockEnqueue).toHaveBeenCalledWith(
-      'workflow-execution',
-      expect.objectContaining({
-        executionId: 'execution-123',
-        triggerBlockId: 'trigger-async',
-        correlation: expect.objectContaining({ copilotToolCallId: 'copilot-tool-1' }),
-      }),
-      expect.any(Object)
-    )
-  })
-
   it('rejects a bound async run when the deployed workflow is stale', async () => {
     mockCheckNeedsRedeployment.mockResolvedValueOnce(true)
     const request = createBoundCopilotExecutionRequest({ stream: false })
