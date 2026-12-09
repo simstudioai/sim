@@ -187,7 +187,8 @@ try {
       env: environment,
     }
   )
-  if (!scale && testFilters.length === 0) {
+  // The other workspaces would re-clone the worker database a retained benchmark wrote to.
+  if (!scale && !keepDatabase && testFilters.length === 0) {
     run('bun', ['run', 'test', '--mode', 'integration'], {
       cwd: path.join(root, 'packages/db'),
       env: environment,
