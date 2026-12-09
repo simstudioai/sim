@@ -15,6 +15,7 @@ export {
 } from './metadata'
 export {
   assertInvitationEligibility,
+  assertIssuanceSelection,
   assertIssuanceStillHolds,
   assertOwnedWorkspaceSelection,
   computeIssuanceRequiredSeats,
@@ -23,6 +24,7 @@ export {
   type IssuanceInvitationSource,
   type IssuanceInvitationSpec,
   type IssuanceSeatRequirement,
+  issuanceInvitationSchema,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   normalizeIssuanceSelection,
 } from './organization-setup'

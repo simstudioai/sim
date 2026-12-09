@@ -8,6 +8,7 @@ import {
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
+import { z } from 'zod'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
@@ -29,11 +30,14 @@ import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-wo
 export const MAX_ISSUANCE_WORKSPACE_SELECTION = 1_000
 const MAX_MIGRATED_INVITATION_EMAILS = 10_000
 
-export interface IssuanceInvitationSpec {
-  email: string
-  role: 'admin' | 'member'
-  permission: 'admin' | 'write' | 'read'
-}
+/** An invitation an issue sends: who, with which organization role and workspace permission. */
+export const issuanceInvitationSchema = z.object({
+  email: z.string().min(1),
+  role: z.enum(['admin', 'member']),
+  permission: z.enum(['admin', 'write', 'read']),
+})
+
+export type IssuanceInvitationSpec = z.output<typeof issuanceInvitationSchema>
 
 export interface IssuanceSelection {
   /** Sorted and unique; the order the moves run in. */
@@ -146,6 +150,43 @@ export async function assertOwnedWorkspaceSelection({
       'One or more selected workspaces are no longer owned personal workspaces'
     )
   }
+}
+
+/**
+ * Checks an issue's selection: every invitation can go out, the workspaces are the owner's own
+ * personal ones, and, when `seats` is given, the issued seats cover what the organization will
+ * need. Returns that need.
+ */
+export async function assertIssuanceSelection({
+  executor,
+  ownerUserId,
+  organizationId,
+  workspaceIds,
+  invitationEmails,
+  existingSeatEmails,
+  seats,
+}: {
+  executor: DbOrTx
+  ownerUserId: string
+  organizationId: string | null
+  workspaceIds: string[]
+  invitationEmails: string[]
+  existingSeatEmails?: string[]
+  seats?: { issued: number; shortfallMessage: (requiredSeats: number) => string }
+}): Promise<IssuanceSeatRequirement> {
+  await assertInvitationEligibility({ executor, organizationId, invitationEmails })
+  await assertOwnedWorkspaceSelection({ executor, ownerUserId, workspaceIds })
+  const requirement = await getIssuanceSeatRequirement({
+    executor,
+    organizationId,
+    workspaceIds,
+    invitationEmails,
+    existingSeatEmails,
+  })
+  if (seats && seats.issued < requirement.requiredSeats) {
+    throw new IssuedSubscriptionError(seats.shortfallMessage(requirement.requiredSeats))
+  }
+  return requirement
 }
 
 /**

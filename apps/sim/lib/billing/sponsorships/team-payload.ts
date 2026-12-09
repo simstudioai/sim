@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { MAX_ISSUANCE_WORKSPACE_SELECTION } from '@/lib/billing/issued-subscriptions'
+import {
+  issuanceInvitationSchema,
+  MAX_ISSUANCE_WORKSPACE_SELECTION,
+} from '@/lib/billing/issued-subscriptions'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 
 /**
@@ -19,13 +22,7 @@ const sponsoredTeamIssuePayloadSchema = z.object({
   /** Owner's personal workspaces the admin chose to move into the organization, sorted. */
   workspaceIds: z.array(z.string().min(1)).max(MAX_ISSUANCE_WORKSPACE_SELECTION).default([]),
   invitations: z
-    .array(
-      z.object({
-        email: z.string().email(),
-        role: z.enum(['admin', 'member']),
-        permission: z.enum(['admin', 'write', 'read']),
-      })
-    )
+    .array(issuanceInvitationSchema.extend({ email: z.string().email() }))
     .max(MAX_INVITE_EMAILS)
     .default([]),
   requestedBy: z.object({

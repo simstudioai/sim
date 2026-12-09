@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { adminDashboardInvitationSpecSchema } from '@/lib/api/contracts/v1/admin/dashboard'
 import {
   adminV1IdParamsSchema,
   adminV1QueryStringSchema,
@@ -13,16 +14,10 @@ import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 /** Most offers one issue call may carry. */
 const MAX_SUBSCRIPTION_OFFERS_PER_ISSUE = 500
 
-const offerInvitationSchema = z.object({
-  email: z.string().trim().email(),
-  role: z.enum(['admin', 'member']).default('member'),
-  permission: z.enum(['admin', 'write', 'read']).default('write'),
-})
-
 const offerBaseShape = {
   email: z.string().trim().email().max(320),
   organizationName: z.string().trim().min(1).max(120).optional(),
-  invitations: z.array(offerInvitationSchema).max(MAX_INVITE_EMAILS).default([]),
+  invitations: z.array(adminDashboardInvitationSpecSchema).max(MAX_INVITE_EMAILS).default([]),
   /** Caller-chosen key; reissuing the same key returns the offer it created instead of a new one. */
   issuanceKey: z.string().trim().min(1).max(200).optional(),
 }

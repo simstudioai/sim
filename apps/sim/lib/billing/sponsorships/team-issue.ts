@@ -9,14 +9,12 @@ import { INVOICE_DAYS_UNTIL_DUE, MAX_CREDIT_TIER, PRO_CREDIT_TIER } from '@/lib/
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_MEMBER_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import {
-  assertInvitationEligibility,
+  assertIssuanceSelection,
   assertIssuanceStillHolds,
-  assertOwnedWorkspaceSelection,
   enqueueIssuanceSetup,
   ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
   findStripeIssuedSubscription,
-  getIssuanceSeatRequirement,
   type IssuanceInvitationSpec,
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
@@ -149,31 +147,21 @@ export async function startSponsoredTeamIssue(
     throw new IssuedSubscriptionError('Organization already has a subscription')
   }
 
-  const invitationEmails = invitationSpecs.map((invite) => invite.email)
-  await assertInvitationEligibility({
-    executor: tx,
-    organizationId: resolved.organizationId,
-    invitationEmails,
-  })
-  await assertOwnedWorkspaceSelection({
-    executor: tx,
-    ownerUserId: input.ownerUserId,
-    workspaceIds,
-  })
   // Sponsored seats never follow membership, so they must already cover everyone in the
   // organization, every invitation that can still become a member, and the people the
   // selected workspaces and new invitations bring.
-  const { requiredSeats } = await getIssuanceSeatRequirement({
+  await assertIssuanceSelection({
     executor: tx,
+    ownerUserId: input.ownerUserId,
     organizationId: resolved.organizationId,
     workspaceIds,
-    invitationEmails,
+    invitationEmails: invitationSpecs.map((invite) => invite.email),
+    seats: {
+      issued: input.seats,
+      shortfallMessage: (requiredSeats) =>
+        `The organization needs ${requiredSeats} seats for its members, pending invitations and the selected workspaces and invitations; sponsor at least ${requiredSeats} seats`,
+    },
   })
-  if (input.seats < requiredSeats) {
-    throw new IssuedSubscriptionError(
-      `The organization needs ${requiredSeats} seats for its members, pending invitations and the selected workspaces and invitations; sponsor at least ${requiredSeats} seats`
-    )
-  }
 
   await tx.insert(subscription).values({
     id: subscriptionId,

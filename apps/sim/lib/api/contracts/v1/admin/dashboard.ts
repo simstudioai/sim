@@ -68,7 +68,7 @@ const adminDashboardWorkspaceMoveProgressSchema = z.object({
     z.object({ eventId: z.string(), workspaceId: z.string(), error: z.string().nullable() })
   ),
 })
-const adminDashboardInvitationSpecSchema = z.object({
+export const adminDashboardInvitationSpecSchema = z.object({
   email: z.string().trim().email(),
   role: z.enum(['admin', 'member']).default('member'),
   permission: z.enum(['admin', 'write', 'read']).default('write'),

@@ -70,9 +70,8 @@ import {
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 import {
-  assertInvitationEligibility,
+  assertIssuanceSelection,
   assertIssuanceStillHolds,
-  assertOwnedWorkspaceSelection,
   deferUntilWebhookAcknowledged,
   ensureSponsorshipCoupon,
   findLocalIssuedSubscription,
@@ -595,22 +594,12 @@ export async function reviewEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('Enterprise billing terms could not be previewed')
   }
 
-  await assertOwnedWorkspaceSelection({
+  const seatRequirement = await assertIssuanceSelection({
     executor: db,
     ownerUserId: input.ownerUserId,
-    workspaceIds,
-  })
-  const invitationEmails = invitationSpecs.map((invite) => invite.email)
-  await assertInvitationEligibility({
-    executor: db,
-    organizationId: preflight.organization?.id ?? null,
-    invitationEmails,
-  })
-  const seatRequirement = await getIssuanceSeatRequirement({
-    executor: db,
     organizationId: preflight.organization?.id ?? null,
     workspaceIds,
-    invitationEmails,
+    invitationEmails: invitationSpecs.map((invite) => invite.email),
     existingSeatEmails: preflight.organization ? [] : [preflight.owner.email],
   })
 
@@ -1277,28 +1266,18 @@ export async function startEnterpriseProvisioning(
     throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
   }
 
-  await assertInvitationEligibility({
-    executor: tx,
-    organizationId,
-    invitationEmails: invitationSpecs.map((invite) => invite.email),
-  })
-
-  await assertOwnedWorkspaceSelection({
+  await assertIssuanceSelection({
     executor: tx,
     ownerUserId: input.ownerUserId,
-    workspaceIds,
-  })
-  const seatRequirement = await getIssuanceSeatRequirement({
-    executor: tx,
     organizationId,
     workspaceIds,
     invitationEmails: invitationSpecs.map((invite) => invite.email),
+    seats: {
+      issued: input.seats,
+      shortfallMessage: (requiredSeats) =>
+        `Enterprise seat capacity cannot be below the ${requiredSeats} seats occupied or reserved by current members, invitations, and the selected workspace sweep`,
+    },
   })
-  if (input.seats < seatRequirement.requiredSeats) {
-    throw new EnterpriseProvisioningError(
-      `Enterprise seat capacity cannot be below the ${seatRequirement.requiredSeats} seats occupied or reserved by current members, invitations, and the selected workspace sweep`
-    )
-  }
 
   const operationRows = await tx
     .select()

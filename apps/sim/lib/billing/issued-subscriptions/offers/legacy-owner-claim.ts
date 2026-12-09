@@ -15,7 +15,10 @@ import {
   issueEnterpriseProvisioning,
   retryEnterpriseProvisioning,
 } from '@/lib/billing/enterprise-provisioning'
-import { IssuedSubscriptionError } from '@/lib/billing/issued-subscriptions'
+import {
+  IssuedSubscriptionError,
+  issuanceInvitationSchema,
+} from '@/lib/billing/issued-subscriptions'
 import {
   getSubscriptionOfferView,
   issueSubscriptionOffers,
@@ -56,13 +59,7 @@ const legacyClaimPayloadSchema = z.object({
     requestedByName: z.string().min(1),
     invoiceAmountCents: z.number().int().positive(),
     billingInterval: z.enum(['month', 'year']),
-    invitations: z.array(
-      z.object({
-        email: z.string().min(1),
-        role: z.enum(['admin', 'member']),
-        permission: z.enum(['admin', 'write', 'read']),
-      })
-    ),
+    invitations: z.array(issuanceInvitationSchema),
     usageLimitCredits: z.number().int().nonnegative(),
     seats: z.number().int().positive(),
     concurrencyLimit: z.number().int().positive().optional(),

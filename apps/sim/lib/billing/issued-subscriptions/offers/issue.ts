@@ -20,6 +20,7 @@ import {
   assertInvitationEligibility,
   type IssuanceInvitationSpec,
   IssuedSubscriptionError,
+  issuanceInvitationSchema,
   parseSponsorshipEnd,
 } from '@/lib/billing/issued-subscriptions'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
@@ -65,13 +66,7 @@ export class SubscriptionOfferNotFoundError extends IssuedSubscriptionError {
   }
 }
 
-const storedInvitationsSchema = z.array(
-  z.object({
-    email: z.string().min(1),
-    role: z.enum(['admin', 'member']),
-    permission: z.enum(['admin', 'write', 'read']),
-  })
-)
+const storedInvitationsSchema = z.array(issuanceInvitationSchema)
 
 const storedActorSchema = z.object({
   id: z.string().nullable(),
