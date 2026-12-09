@@ -96,17 +96,6 @@ const workflowScheduleRowSchema = z.object({
 
 export type WorkflowScheduleRow = z.output<typeof workflowScheduleRowSchema>
 
-/**
- * Workspace-scope listing extends the row with synthesized join fields.
- * Workflow-backed rows carry the workflow name from `workflow` (NOT NULL
- * column); job-backed rows synthesize `null` server-side.
- */
-const workspaceScheduleRowSchema = workflowScheduleRowSchema.extend({
-  workflowName: z.string().nullable(),
-})
-
-export type WorkspaceScheduleRow = z.output<typeof workspaceScheduleRowSchema>
-
 const reactivateScheduleBodySchema = z.object({
   action: z.literal('reactivate'),
 })
@@ -143,20 +132,6 @@ export const getScheduleContract = defineRouteContract({
       isDisabled: z.boolean().optional(),
       hasFailures: z.boolean().optional(),
       canBeReactivated: z.boolean().optional(),
-    }),
-  },
-})
-
-export const listWorkspaceSchedulesContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/schedules',
-  query: z.object({
-    workspaceId: z.string().min(1),
-  }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      schedules: z.array(workspaceScheduleRowSchema),
     }),
   },
 })

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import { lastQueryValue } from '@/lib/api/contracts/v1/admin/shared'
 
 const optionalIdQuerySchema = z.preprocess(lastQueryValue, z.string().trim().min(1).optional())

@@ -1,6 +1,5 @@
 import {
   type BatchExecutionResult,
-  type BatchTerminalFailure,
   requireBoundedResourceSelection,
   rethrowBatchTerminalFailure,
 } from '@/lib/core/application/batch-policy'

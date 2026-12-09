@@ -4,11 +4,7 @@ import {
   sqsConnectionFields,
   sqsQueueNameField,
 } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetQueueUrlSchema = z.object({

@@ -3,7 +3,7 @@ import {
   updateOrganizationDataRetentionBodySchema,
   updateOrganizationSessionPolicyBodySchema,
 } from '@/lib/api/contracts/organization'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1BooleanQuerySchema,
   adminV1IdParamsSchema,

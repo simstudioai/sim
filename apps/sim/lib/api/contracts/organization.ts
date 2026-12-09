@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import {
   organizationRoleSchema,
-  type PiiRedactionSettings,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
   workspaceIdSchema,

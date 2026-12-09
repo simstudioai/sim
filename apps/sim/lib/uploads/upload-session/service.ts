@@ -93,7 +93,7 @@ const TERMINAL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 export type { UploadSessionPurpose, UploadSessionStatus }
 
-export type UploadSessionTransfer =
+type UploadSessionTransfer =
   | { method: 'put'; url: string; headers: Record<string, string>; expiresAt: string }
   | { method: 'multipart'; partSize: number; partCount: number }
 

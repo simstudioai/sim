@@ -3,7 +3,6 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
-  type BYOKKey,
   type BYOKKeysResponse,
   deleteByokKeyContract,
   deleteOrganizationByokKeyContract,

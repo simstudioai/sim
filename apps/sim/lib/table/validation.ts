@@ -12,7 +12,6 @@ import {
   rowCellErrors,
   scanBatchUniqueValues,
 } from '@sim/table-cells/rows'
-import { resolveSelectOptionId, splitMultiSelectInput } from '@sim/table-cells/select'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'

@@ -4,7 +4,6 @@ import {
   ENTERPRISE_MASTER_ENV_VAR,
   type EnterpriseFeature,
 } from '@sim/deployment-config/enterprise-features'
-import { EMAIL_CAPABILITY, inspectCapability } from '@sim/deployment-config/env-capabilities'
 
 /**
  * The features that had a `NEXT_PUBLIC_*` twin before the browser read the

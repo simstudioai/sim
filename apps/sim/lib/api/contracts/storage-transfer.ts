@@ -1,12 +1,6 @@
 import { z } from 'zod'
 import { workspaceFileIdSchema } from '@/lib/api/contracts/primitives'
-import {
-  type ContractBodyInput,
-  type ContractJsonResponse,
-  type ContractParamsInput,
-  type ContractQueryInput,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractBodyInput, defineRouteContract } from '@/lib/api/contracts/types'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
 
 const jsonResponseSchema = z.unknown()

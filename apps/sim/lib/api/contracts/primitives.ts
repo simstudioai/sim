@@ -558,8 +558,6 @@ export const piiRedactionSettingsSchema = z.object({
     ),
 })
 
-export type PiiRedactionSettings = z.output<typeof piiRedactionSettingsSchema>
-
 /** Retention hours bound: 1 day to ~5 years, in hours. */
 const retentionOverrideHoursSchema = z.number().int().min(24).max(43800).nullable().optional()
 

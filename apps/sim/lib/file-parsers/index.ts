@@ -1,5 +1,3 @@
-import { existsSync } from 'fs'
-import path from 'path'
 import { createLogger } from '@sim/logger'
 import { CsvParser } from '@/lib/file-parsers/csv-parser'
 import { DocParser } from '@/lib/file-parsers/doc-parser'

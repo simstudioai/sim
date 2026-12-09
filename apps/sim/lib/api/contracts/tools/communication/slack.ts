@@ -3,7 +3,7 @@ import {
   defineCommunicationToolContract,
   slackBlocksSchema,
 } from '@/lib/api/contracts/tools/communication/shared'
-import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
+import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
 
 const slackSendMessageBodySchema = z

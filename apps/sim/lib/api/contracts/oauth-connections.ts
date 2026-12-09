@@ -1,10 +1,5 @@
 import { z } from 'zod'
 import { MAX_OAUTH_CODE_LENGTH, workspaceIdSchema } from '@/lib/api/contracts/primitives'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const oauthAccountSummarySchema = z.object({
@@ -47,7 +42,6 @@ const connectedAccountSchema = z.object({
   providerId: z.string(),
   displayName: z.string(),
 })
-export type ConnectedAccount = z.output<typeof connectedAccountSchema>
 
 const trelloTokenBodySchema = z.object({
   token: z.string().min(1),

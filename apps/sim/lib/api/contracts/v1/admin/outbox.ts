@@ -2,9 +2,6 @@ import { z } from 'zod'
 import {
   type ContractBody,
   type ContractJsonResponse,
-  type ContractParams,
-  type ContractQuery,
-  type ContractQueryInput,
   defineRouteContract,
 } from '@/lib/api/contracts/types'
 import {
