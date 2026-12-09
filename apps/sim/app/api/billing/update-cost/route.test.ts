@@ -1256,6 +1256,21 @@ describe('POST /api/billing/update-cost — mid-run usage gate', () => {
     })
   })
 
+  it('pauses a sponsored run whose standing cannot be read with the limit card, not an upgrade', async () => {
+    mockRequireBillingAttributionHeader.mockReturnValue({
+      ...CURRENT_ATTRIBUTION,
+      payerSubscription: { ...PAID_SUBSCRIPTION, capEnforcement: 'strict' },
+    })
+    mockCheckAttributedUsageLimits.mockRejectedValue(new Error('ledger read timed out'))
+
+    const res = await POST(attributedCallback(), {})
+
+    await expect(res.json()).resolves.toMatchObject({
+      usageExceeded: true,
+      usageUpgrade: { action: 'increase_limit' },
+    })
+  })
+
   it('does not pause a free run for a blocked account', async () => {
     mockCheckAttributedUsageLimits.mockResolvedValue({
       isExceeded: true,

@@ -69,10 +69,20 @@ export async function resolveUsageUpgradePayload(
   if (!orgScoped && isTrialingSubscription(subscription)) {
     return { reason: 'usage_limit', action: 'upgrade_plan', message: TRIAL_ALLOWANCE_MESSAGE }
   }
-  // Paid plans get `increase_limit`; the copy says who can raise it when the user cannot.
+  return paidPayerUsageUpgrade(orgScoped, isEnterprise(plan))
+}
+
+/**
+ * The card for a paid payer over its limit, `increase_limit`, with copy saying who can raise it
+ * when the user cannot.
+ */
+export function paidPayerUsageUpgrade(
+  orgScoped: boolean,
+  enterprise: boolean
+): UsageUpgradePayload {
   const message = !orgScoped
     ? "You've reached your usage limit for this billing period. Please increase your usage limit from billing settings to continue."
-    : isEnterprise(plan)
+    : enterprise
       ? "You've reached your organization's usage limit for this billing period. Only an organization admin or Sim support can raise an enterprise limit — reach out to them to continue."
       : "You've reached your organization's usage limit for this billing period. Only an organization owner or admin can raise the limit — please ask them to update it from the team billing settings."
   return { reason: 'usage_limit', action: 'increase_limit', message }

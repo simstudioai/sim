@@ -40,7 +40,7 @@ import {
   checkAndBillPayerOverageThreshold,
   ThresholdSettlementError,
 } from '@/lib/billing/threshold-billing'
-import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
+import { paidPayerUsageUpgrade, resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -130,12 +130,19 @@ async function readUsageStanding(
   // A blocked account is refused at the run's next continuation or re-check, with
   // blocked-account copy rather than the upgrade card.
   if (verdict.status !== 'unknown' || !cappedPayer) return { usageExceeded: false }
+  // The card follows what admission recorded about the payer, so it needs no read: an attributed
+  // run carries its payer's subscription, and a direct run whether its payer is on a paid plan
+  // outside its trial (a sponsorship, among strict payers).
   return {
     usageExceeded: true,
-    usageUpgrade: await resolveUsageUpgradePayload(userId, {
-      billingEntity: payer.billingEntity,
-      payerSubscription: null,
-    }),
+    usageUpgrade: billingAttribution
+      ? await resolveUsageUpgradePayload(userId, billingAttribution)
+      : accountDecision?.payerBillsOverage
+        ? paidPayerUsageUpgrade(accountDecision.billingEntity.type === 'organization', false)
+        : await resolveUsageUpgradePayload(userId, {
+            billingEntity: payer.billingEntity,
+            payerSubscription: null,
+          }),
   }
 }
 
