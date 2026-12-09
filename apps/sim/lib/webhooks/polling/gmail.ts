@@ -27,6 +27,9 @@ import { processPolledWebhookEvent } from '@/lib/webhooks/processor'
 import type { GmailAttachment } from '@/tools/gmail/types'
 import { downloadAttachments, extractAttachmentInfo } from '@/tools/gmail/utils'
 
+/** Overlap a time-bounded search keeps before the last poll, so mail indexed late isn't missed. */
+const SEARCH_CUTOFF_BUFFER_MS = 180_000
+
 interface GmailWebhookConfig {
   labelIds: string[]
   labelFilterBehavior: 'INCLUDE' | 'EXCLUDE'
@@ -36,9 +39,9 @@ interface GmailWebhookConfig {
   lastCheckedTimestamp?: string
   historyId?: string
   /**
-   * Emails already delivered from the history record after `historyId`, saved when a usage-limit
-   * refusal stopped a poll partway through that record. The next poll starts at the same cursor and
-   * skips them; any later cursor save clears it.
+   * Emails a poll delivered before a usage-limit refusal stopped it, saved with the cursor it held
+   * at. Later polls from that cursor, or a search resync once Gmail expires it, skip them; any later
+   * cursor save clears it.
    */
   partialRecord?: { historyId: string; deliveredIds: string[] }
   includeAttachments?: boolean
@@ -331,19 +334,28 @@ function buildGmailSearchQuery(config: {
   return baseQuery
 }
 
-async function searchEmails(accessToken: string, config: GmailWebhookConfig, logger: Logger) {
+async function searchEmails(
+  accessToken: string,
+  config: GmailWebhookConfig,
+  logger: Logger,
+  resync?: { skipIds: ReadonlySet<string> }
+) {
   try {
     const baseQuery = buildGmailSearchQuery(config)
     let timeConstraint = ''
 
-    if (config.lastCheckedTimestamp) {
+    if (resync && config.lastCheckedTimestamp) {
+      // A resync reads exactly what arrived since the last poll, however long ago, so it neither
+      // skips mail outside a rounded window nor reruns mail that was delivered before it.
+      const cutoff = Date.parse(config.lastCheckedTimestamp) - SEARCH_CUTOFF_BUFFER_MS
+      timeConstraint = ` after:${Math.floor(cutoff / 1000)}`
+    } else if (config.lastCheckedTimestamp) {
       const lastCheckedTime = new Date(config.lastCheckedTimestamp)
       const now = new Date()
       const minutesSinceLastCheck = (now.getTime() - lastCheckedTime.getTime()) / (60 * 1000)
 
       if (minutesSinceLastCheck < 60) {
-        const bufferSeconds = Math.max(1 * 60 * 2, 180)
-        const cutoffTime = new Date(lastCheckedTime.getTime() - bufferSeconds * 1000)
+        const cutoffTime = new Date(lastCheckedTime.getTime() - SEARCH_CUTOFF_BUFFER_MS)
         const timestamp = Math.floor(cutoffTime.getTime() / 1000)
         timeConstraint = ` after:${timestamp}`
       } else if (minutesSinceLastCheck < 24 * 60) {
@@ -386,7 +398,9 @@ async function searchEmails(accessToken: string, config: GmailWebhookConfig, log
       return { emails: [], latestHistoryId: config.historyId }
     }
 
-    const idsToFetch = searchData.messages.slice(0, config.maxEmailsPerPoll || 25)
+    const idsToFetch = searchData.messages
+      .filter((message: { id: string }) => !resync?.skipIds.has(message.id))
+      .slice(0, config.maxEmailsPerPoll || 25)
     let latestHistoryId = config.historyId
 
     logger.info(
@@ -420,7 +434,9 @@ async function resyncAfterExpiredHistory(
   config: GmailWebhookConfig,
   logger: Logger
 ) {
-  const searchResult = await searchEmails(accessToken, config, logger)
+  const searchResult = await searchEmails(accessToken, config, logger, {
+    skipIds: new Set(config.partialRecord?.deliveredIds),
+  })
   const candidate =
     searchResult.latestHistoryId !== config.historyId
       ? searchResult.latestHistoryId
@@ -516,7 +532,7 @@ async function processEmails(
 ): Promise<{
   processedCount: number
   failedCount: number
-  /** Where a usage-limit refusal stopped the batch, and what this poll delivered from that record. */
+  /** Where a usage-limit refusal stopped the batch, and what this poll delivered before it. */
   refused?: { historyId: string; deliveredIds: string[] }
 }> {
   let processedCount = 0
@@ -649,14 +665,7 @@ async function processEmails(
         if (processedCount === 0) throw error
         const historyId = resumeFrom?.get(email.id)
         if (historyId !== undefined) {
-          return {
-            processedCount,
-            failedCount,
-            refused: {
-              historyId,
-              deliveredIds: deliveredIds.filter((id) => resumeFrom?.get(id) === historyId),
-            },
-          }
+          return { processedCount, failedCount, refused: { historyId, deliveredIds } }
         }
       }
       const errorMessage = getErrorMessage(error, 'Unknown error')

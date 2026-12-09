@@ -341,6 +341,32 @@ describe('gmailPollingHandler backlog', () => {
     })
   })
 
+  it('recovers a held backlog after the history expires without rerunning delivered emails', async () => {
+    const fetchMock = mailboxWithExpiredHistory({
+      profileHistoryId: '40100',
+      inboxMessages: [
+        { id: 'm-refused', historyId: '40060' },
+        { id: 'm-delivered', historyId: '40050' },
+      ],
+    })
+    const lastCheckedTimestamp = new Date(Date.now() - 10 * 24 * 60 * 60_000).toISOString()
+
+    await gmailPollingHandler.pollWebhook(
+      context({
+        historyId: EXPIRED_HISTORY_ID,
+        lastCheckedTimestamp,
+        partialRecord: { historyId: EXPIRED_HISTORY_ID, deliveredIds: ['m-delivered'] },
+      })
+    )
+
+    expect(deliveredMessageIds()).toEqual(['m-refused'])
+    const search = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .find((url) => url.pathname.endsWith('/users/me/messages'))
+    const cutoff = Math.floor((Date.parse(lastCheckedTimestamp) - 180_000) / 1000)
+    expect(search?.searchParams.get('q')).toContain(`after:${cutoff}`)
+  })
+
   it('keeps its place when Gmail fails to list history', async () => {
     mailboxWithHistory(BACKLOG, (url) =>
       url.pathname.endsWith('/users/me/history') ? jsonResponse({}, 503) : undefined
