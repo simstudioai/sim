@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { collectWorkflowsInFolder } from '@/lib/folders/tree'
+import { type CollectedWorkflow, collectWorkflowsInFolder } from '@/lib/folders/tree'
 import {
   downloadFile,
   exportWorkflowsToZip,

@@ -146,7 +146,7 @@ function sameAccess(
     JSON.stringify(
       access
         .filter((entry) => entry.connectorIds.length > 0)
-        .map((entry) => [entry.credentialGroupOptionId, [...entry.connectorIds].sort()])
+        .map((entry) => [entry.credentialGroupOptionId, [...entry.connectorIds].sort()] as const)
         .sort(([a], [b]) => compareStrings(a, b))
     )
   return normalise(left) === normalise(right)

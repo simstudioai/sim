@@ -103,7 +103,7 @@ export function getFolderPathNames(
   return names.length > 0 ? names : undefined
 }
 
-interface CollectedWorkflow {
+export interface CollectedWorkflow {
   id: string
   folderId: string | null
 }
