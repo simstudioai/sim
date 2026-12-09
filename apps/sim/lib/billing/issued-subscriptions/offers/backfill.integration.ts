@@ -481,7 +481,7 @@ describe('the old release serving after the first pass', () => {
       .select({ status: outboxEvent.status, attempts: outboxEvent.attempts })
       .from(outboxEvent)
       .where(eq(outboxEvent.id, activationEventId))
-    expect(activation?.status).not.toBe('dead_letter')
+    expect(activation?.status).toBe('completed')
   })
 })
 

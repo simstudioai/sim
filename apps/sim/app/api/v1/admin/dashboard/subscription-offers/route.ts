@@ -9,7 +9,10 @@ import {
   listSubscriptionOffersUseCase,
 } from '@/lib/billing/issued-subscriptions/offers/application'
 import { adminSubscriptionOfferErrorPolicy } from '@/app/api/v1/admin/dashboard/subscription-offers/error-policy'
-import { adminValidationErrorResponse } from '@/app/api/v1/admin/responses'
+import {
+  adminInvalidJsonResponse,
+  adminValidationErrorResponse,
+} from '@/app/api/v1/admin/responses'
 
 export const GET = defineInternalJsonRoute({
   contract: adminListSubscriptionOffersContract,
@@ -30,7 +33,10 @@ export const POST = defineInternalJsonRoute({
   useCase: issueSubscriptionOffersUseCase,
   rateLimit: adminApiRateLimit,
   errorPolicy: adminSubscriptionOfferErrorPolicy,
-  parseOptions: { validationErrorResponse: adminValidationErrorResponse },
+  parseOptions: {
+    validationErrorResponse: adminValidationErrorResponse,
+    invalidJsonResponse: adminInvalidJsonResponse,
+  },
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
   mapInput: ({ body }) => ({ offers: body.offers }),
   present: (result) => ({ data: result }),

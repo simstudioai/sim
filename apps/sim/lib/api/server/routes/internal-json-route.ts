@@ -299,7 +299,11 @@ export interface InternalJsonResponseFinalization {
 
 type InternalJsonParseOptions = Pick<
   ParseRequestOptions,
-  'maxBodyBytes' | 'bypassesProxy' | 'validationErrorResponse' | 'optionalJsonBody'
+  | 'maxBodyBytes'
+  | 'bypassesProxy'
+  | 'validationErrorResponse'
+  | 'invalidJsonResponse'
+  | 'optionalJsonBody'
 >
 
 /**

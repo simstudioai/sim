@@ -470,10 +470,7 @@ export async function issueSubscriptionOffers(params: {
           actorId: params.actor.id,
           actorName: params.actor.name,
           actorEmail: params.actor.email,
-          action:
-            offer.kind === 'paid'
-              ? AuditAction.ENTERPRISE_SUBSCRIPTION_PROVISIONED
-              : AuditAction.SPONSORED_SUBSCRIPTION_ISSUED,
+          action: AuditAction.SUBSCRIPTION_OFFERED,
           resourceType: AuditResourceType.SUBSCRIPTION,
           resourceId: offer.id,
           description: `Admin offered ${offerPlanName(offer.plan)} to ${offer.recipientEmail}`,
