@@ -53,6 +53,7 @@ interface FakeInvoice {
   subscription: string
   status: 'draft' | 'open' | 'paid' | 'void'
   total: number
+  auto_advance?: boolean
   lines: { data: Array<{ period: { start: number; end: number } }> }
 }
 
@@ -357,15 +358,30 @@ const { stripeFake, restoreEnvironment } = vi.hoisted(() => {
       list: vi.fn(async (params: { subscription: string }) =>
         page(state.invoices.filter((invoice) => invoice.subscription === params.subscription))
       ),
+      retrieve: vi.fn(async (id: string) => {
+        const invoice = state.invoices.find((candidate) => candidate.id === id)
+        if (!invoice) throw stripeError(`No such invoice: ${id}`, 'resource_missing')
+        return invoice
+      }),
+      finalizeInvoice: vi.fn(async (id: string, params?: { auto_advance?: boolean }) => {
+        const invoice = state.invoices.find((candidate) => candidate.id === id)
+        if (!invoice || invoice.status !== 'draft') throw stripeError('Only a draft finalizes')
+        invoice.status = invoice.total > 0 ? 'open' : 'paid'
+        invoice.auto_advance = params?.auto_advance ?? true
+        return invoice
+      }),
       voidInvoice: vi.fn(async (id: string) => {
         const invoice = state.invoices.find((candidate) => candidate.id === id)
         if (!invoice || invoice.status !== 'open') throw stripeError('Only an open invoice voids')
         invoice.status = 'void'
         return invoice
       }),
+      // Stripe deletes only one-off drafts: a subscription's invoice must be voided.
       del: vi.fn(async (id: string) => {
         const invoice = state.invoices.find((candidate) => candidate.id === id)
-        if (!invoice || invoice.status !== 'draft') throw stripeError('Only a draft deletes')
+        if (!invoice || invoice.status !== 'draft' || invoice.subscription) {
+          throw stripeError('Only a one-off draft deletes')
+        }
         state.invoices = state.invoices.filter((candidate) => candidate.id !== id)
         return { id, deleted: true }
       }),
@@ -1850,6 +1866,28 @@ describe('the paid phase starting', () => {
     expect(stripeFake.state.invoices[0]?.status).toBe('void')
     expect((await readLifecycle(team.subscriptionId)).continuedAt).toBeNull()
     await runEnd(team.subscriptionId)
+    expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
+  })
+
+  it("voids the paid phase's draft invoice, which Stripe would otherwise finalize and charge", async () => {
+    const team = await activeSponsoredTeam()
+    await continueOnCard(team.ownerId, team.organizationId)
+    await runSync(team.subscriptionId)
+    await endSponsorship({ organizationId: team.organizationId, actor: admin })
+    const paidPhaseStarted = startPaidPhase(team.stripeSubscriptionId)
+    const paidStart = toSeconds(team.endsAt)
+    stripeFake.state.invoices.push({
+      id: `in_${generateId()}`,
+      subscription: team.stripeSubscriptionId,
+      status: 'draft',
+      total: 12_000,
+      lines: { data: [{ period: { start: paidStart, end: paidStart + 30 * 86_400 } }] },
+    })
+
+    await handleSponsorshipContinuationStarted(paidPhaseStarted)
+    await runEnd(team.subscriptionId)
+
+    expect(stripeFake.state.invoices[0]).toMatchObject({ status: 'void', auto_advance: false })
     expect(stripeSubscription(team.stripeSubscriptionId).status).toBe('canceled')
   })
 

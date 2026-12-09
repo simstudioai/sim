@@ -733,9 +733,10 @@ function endedEarlier(actualEnd: Date | null, endsAt: Date): actualEnd is Date {
 
 /**
  * Voids what Stripe invoiced for the paid phase of a sponsorship that is ending: an invoice
- * for a period starting at or after the sponsored phase's end. A draft is deleted (Stripe voids
- * only finalized invoices) and an open one voided; a paid one is logged for a manual refund
- * review, never refunded here. Reads Stripe first, so repeating it changes nothing.
+ * for a period starting at or after the sponsored phase's end. Stripe deletes only one-off
+ * drafts and voids only finalized invoices, so a subscription's draft is finalized without
+ * automatic collection, then voided; an open one is voided; a paid one is logged for a manual
+ * refund review, never refunded here. Reads Stripe first, so repeating it changes nothing.
  */
 async function voidPaidPhaseInvoices(
   stripe: Stripe,
@@ -749,11 +750,8 @@ async function voidPaidPhaseInvoices(
   for (const invoice of invoices.data) {
     const paidPeriod = invoice.lines.data.some((line) => line.period.start >= until)
     if (!paidPeriod || !invoice.id) continue
-    if (invoice.status === 'draft') {
-      await stripe.invoices.del(invoice.id)
-    } else if (invoice.status === 'open') {
-      await stripe.invoices.voidInvoice(invoice.id)
-    } else if (invoice.status === 'paid' && invoice.total > 0) {
+    const settled = await voidPaidPhaseInvoice(stripe, invoice.id, invoice)
+    if (settled.status === 'paid' && settled.total > 0) {
       logger.error('Paid phase charged after the sponsorship was ended; review for a refund', {
         subscriptionId: params.subscriptionId,
         stripeSubscriptionId: params.stripeSubscriptionId,
@@ -761,6 +759,37 @@ async function voidPaidPhaseInvoices(
       })
     }
   }
+}
+
+/**
+ * Takes one invoice to void from whatever state it is in: a draft is finalized with
+ * `auto_advance: false` (so Stripe neither charges nor sends it), then voided. A finalize or void
+ * that fails because another writer moved the invoice first converges on its state as read
+ * again. Returns the invoice as it ended up; a paid one is left as it is.
+ */
+async function voidPaidPhaseInvoice(
+  stripe: Stripe,
+  invoiceId: string,
+  invoice: Stripe.Invoice
+): Promise<Stripe.Invoice> {
+  let current = invoice
+  if (current.status === 'draft') {
+    try {
+      current = await stripe.invoices.finalizeInvoice(invoiceId, { auto_advance: false })
+    } catch (error) {
+      current = await stripe.invoices.retrieve(invoiceId)
+      if (current.status === 'draft') throw error
+    }
+  }
+  if (current.status === 'open' || current.status === 'uncollectible') {
+    try {
+      current = await stripe.invoices.voidInvoice(invoiceId)
+    } catch (error) {
+      current = await stripe.invoices.retrieve(invoiceId)
+      if (current.status === 'open' || current.status === 'uncollectible') throw error
+    }
+  }
+  return current
 }
 
 /**
