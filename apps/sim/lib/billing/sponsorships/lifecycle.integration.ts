@@ -460,6 +460,7 @@ import { NextRequest } from 'next/server'
 import type Stripe from 'stripe'
 import { grantDashboardOrganizationBalance } from '@/lib/admin/dashboard'
 import { requestDashboardSubscriptionCancellation } from '@/lib/admin/subscription-lifecycle'
+import { SPONSORSHIP_SETUP_RETURN_PARAM } from '@/lib/api/contracts/sponsorship'
 import {
   continueSponsorship,
   getOrganizationSponsorship,
@@ -1057,6 +1058,22 @@ describe('an owner continuing on paid', () => {
         },
       })
     ).rejects.toMatchObject({ code: 'conflict' })
+  })
+
+  it('returns to a URL with a fragment with the setup marker in its query', async () => {
+    const team = await activeSponsoredTeam()
+    await startSponsorshipContinuation.execute({
+      principal: asOwner(team.ownerId),
+      input: {
+        organizationId: team.organizationId,
+        returnUrl: `${getBaseUrl()}/workspace/w/settings/billing?tab=plan#sponsorship`,
+      },
+    })
+
+    const [params] = stripeFake.checkout.sessions.create.mock.calls.at(-1) ?? []
+    expect((params as { success_url?: string } | undefined)?.success_url).toBe(
+      `${getBaseUrl()}/workspace/w/settings/billing?tab=plan&${SPONSORSHIP_SETUP_RETURN_PARAM}={CHECKOUT_SESSION_ID}`
+    )
   })
 
   it('refuses a return URL on another site', async () => {

@@ -71,6 +71,8 @@ function assertOwnerCanChange(sponsorship: { kind: string }): void {
 function withSetupReturnMarker(returnUrl: string): string {
   const url = new URL(returnUrl)
   url.searchParams.delete(SPONSORSHIP_SETUP_RETURN_PARAM)
+  // Appended after a fragment, the marker would never reach the server.
+  url.hash = ''
   const separator = url.search ? '&' : '?'
   // Stripe fills the placeholder in; it must reach Stripe unencoded.
   return `${url.toString()}${separator}${SPONSORSHIP_SETUP_RETURN_PARAM}={CHECKOUT_SESSION_ID}`
