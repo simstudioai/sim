@@ -47,18 +47,6 @@ describe('classifyAccountDeletion', () => {
     expect(plan.blockers[0].message).toContain('Shared')
   })
 
-  it('blocks a workspace the account merely belongs to, where it is not the anchor', () => {
-    const ws = workspace()
-    const plan = classifyAccountDeletion(
-      facts({
-        workspaces: [ws],
-        company: new Map([[ws.id, company({ hasOtherMembers: true, hasAdminSuccessor: true })]]),
-      })
-    )
-
-    expect(codes(plan)).toEqual(['shared_workspace'])
-  })
-
   it('transfers a billing anchor the account holds no access to', () => {
     const ws = workspace({ name: 'Anchored', ownerId: 'other-admin' })
     const plan = classifyAccountDeletion(

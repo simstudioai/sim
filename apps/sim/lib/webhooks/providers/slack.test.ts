@@ -10,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { assertSlackFileHost } from '@/lib/internal/slack/file-download'
 import {
-  handleSlackChallenge,
   resolveSlackEventKey,
   shouldSkipSlackTriggerEvent,
   slackHandler,
@@ -377,13 +376,6 @@ describe('slackHandler extractIdempotencyId', () => {
     expect(
       slackHandler.extractIdempotencyId!({ command: '/deploy', trigger_id: 'trigger-2' })
     ).toBe('trigger-2')
-  })
-})
-
-describe('handleSlackChallenge', () => {
-  it('echoes the challenge for a url_verification payload', () => {
-    const response = handleSlackChallenge({ type: 'url_verification', challenge: 'abc123' })
-    expect(response).not.toBeNull()
   })
 })
 

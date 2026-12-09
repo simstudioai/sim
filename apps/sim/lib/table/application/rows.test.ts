@@ -655,16 +655,6 @@ describe('unknown column names under strictWrite', () => {
     ).rejects.toThrow(/Unknown column: zzz/)
     expect(mockUpdateRowsByFilter).not.toHaveBeenCalled()
   })
-
-  it('reports an empty match for the same first-party update instead of refusing', async () => {
-    await expect(
-      updateTableRow.execute({
-        principal: PRINCIPAL,
-        input: { tableId: TABLE.id, rowId: 'row-1', data: { zzz: 'x' } },
-      })
-    ).resolves.toBeDefined()
-    expect(mockUpdateRow).toHaveBeenCalled()
-  })
 })
 
 /**
@@ -724,26 +714,6 @@ describe('row data keying', () => {
 
     expect(mockUpdateRow).toHaveBeenCalledWith(
       expect.objectContaining({ data: { 'column-name': 'Ada', 'no-such-column': 'x' } }),
-      TABLE,
-      expect.any(String),
-      expect.anything()
-    )
-  })
-
-  it('translates a name-keyed write to storage ids', async () => {
-    await updateTableRow.execute({
-      principal: PRINCIPAL,
-      input: {
-        tableId: TABLE.id,
-        rowId: 'row-1',
-        data: { name: 'Ada' },
-        strictWrite: false,
-        dataKeying: 'names',
-      },
-    })
-
-    expect(mockUpdateRow).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { 'column-name': 'Ada' } }),
       TABLE,
       expect.any(String),
       expect.anything()

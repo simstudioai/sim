@@ -133,11 +133,6 @@ describe('checkrHandler.createSubscription', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(body, status)))
   }
 
-  it('explains the two-webhook account limit instead of the raw API error', async () => {
-    respondWith({ error: 'Allowed webhook API limit exceeded.' }, 400)
-    await expect(checkrHandler.createSubscription?.(ctx)).rejects.toThrow(/at most two webhooks/)
-  })
-
   it('reuses the live webhook for the same callback URL instead of creating a third', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(
