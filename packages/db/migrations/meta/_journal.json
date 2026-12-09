@@ -3442,15 +3442,8 @@
     {
       "idx": 492,
       "version": "7",
-      "when": 1796773501241,
-      "tag": "0492_subscription_rollover_settlement",
-      "breakpoints": true
-    },
-    {
-      "idx": 493,
-      "version": "7",
-      "when": 1796774581072,
-      "tag": "0493_issued_subscription_offer",
+      "when": 1796787978550,
+      "tag": "0492_issued_subscriptions",
       "breakpoints": true
     }
   ]

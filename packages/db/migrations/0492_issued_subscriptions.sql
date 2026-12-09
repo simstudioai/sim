@@ -1,9 +1,13 @@
--- Offers of an issued subscription (sponsored Team, sponsored Enterprise, paid Enterprise) to an
--- email address, claimed through an emailed link. Replaces the Enterprise owner claim's outbox
--- payloads as the claim store; script migration 0038 copies those claims in. A new, empty table:
--- its foreign keys take a brief SHARE ROW EXCLUSIVE on "organization" and "user", and its indexes
--- are built on no rows, so none needs CONCURRENTLY. Every statement is idempotent so a replay
--- re-runs cleanly. An older release ignores the table.
+-- Issued subscriptions (sponsored Team, sponsored Enterprise, paid Enterprise).
+-- "subscription" gains two nullable rollover-settlement columns, so cycle close spends a sponsored
+-- Team's prepaid credit once per period; an older release ignores them.
+-- "issued_subscription_offer" holds offers of an issued subscription to an email address, claimed
+-- through an emailed link. It replaces the Enterprise owner claim's outbox payloads as the claim
+-- store; script migration 0038 copies those claims in. The table is new and empty: its foreign keys
+-- take a brief SHARE ROW EXCLUSIVE on "organization" and "user", and its indexes are built on no
+-- rows, so none needs CONCURRENTLY. Every statement is idempotent so a replay re-runs cleanly.
+ALTER TABLE "subscription" ADD COLUMN IF NOT EXISTS "rollover_settled_period_start" timestamp;--> statement-breakpoint
+ALTER TABLE "subscription" ADD COLUMN IF NOT EXISTS "rollover_settled_amount" numeric;--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "issued_subscription_offer" (
 	"id" text PRIMARY KEY NOT NULL,
 	"recipient_email" text NOT NULL,
