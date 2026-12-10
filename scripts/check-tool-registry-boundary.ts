@@ -337,7 +337,13 @@ function walk(
   return { entry, reachable, importedBy }
 }
 
-const USE_CLIENT_RE = /^(?:\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/))*\s*['"]use client['"]/
+/**
+ * Leading whitespace and comments, then the directive. Each piece matches one way only (a line
+ * comment runs to its line terminator, a block comment cannot contain `*\/`), so it never
+ * backtracks.
+ */
+const USE_CLIENT_RE =
+  /^(?:\s|\/\/[^\n\r\u2028\u2029]*(?=[\n\r\u2028\u2029]|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*['"]use client['"]/
 
 /**
  * The page's initial client JavaScript: the `'use client'` modules its server graph
