@@ -14,7 +14,7 @@ import {
 import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isLegacyPlan, isPro } from '@/lib/billing/plan-helpers'
 import { resolvePlanFromStripeSubscription } from '@/lib/billing/plans'
-import { enforceOneTrialPerCard } from '@/lib/billing/trial'
+import { enforceTrialCardEligibility } from '@/lib/billing/trial'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { handleSubscriptionCreated } from '@/lib/billing/webhooks/subscription'
 
@@ -77,14 +77,14 @@ export async function activateSubscription({
 
   // The plugin swallows this hook's errors, so a failed check must not skip the rest of
   // it; `onEvent` runs the check again on the retried checkout webhook.
-  const keptTrial = await enforceOneTrialPerCard(stripeSubscription, subscription).catch(
+  const trialVerdict = await enforceTrialCardEligibility(stripeSubscription, subscription).catch(
     (error: unknown) => {
       logger.error('Trial card check failed; retrying via onEvent', {
         subscriptionId: subscription.id,
         error: toError(error).message,
       })
       // Unconfirmed until the retry settles it, so the welcome email promises no trial.
-      return false
+      return null
     }
   )
 
@@ -164,9 +164,10 @@ export async function activateSubscription({
     async () => {
       await sendPlanWelcomeEmail(resolvedSubscription, {
         trialEnd:
-          keptTrial && stripeSubscription.trial_end
+          trialVerdict?.status === 'kept' && stripeSubscription.trial_end
             ? new Date(stripeSubscription.trial_end * 1000)
             : null,
+        trialRefusal: trialVerdict?.status === 'refused' ? trialVerdict.refusal : undefined,
       })
     }
   )

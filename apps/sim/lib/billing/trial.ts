@@ -25,7 +25,8 @@ type TrialCheckoutParams = Pick<
 /**
  * Whether an account may start a Pro free trial: it has never trialed or held a subscription and
  * still holds its free allowance (an account reusing a deleted one's identity does not). Abandoned
- * checkouts do not count. The card check runs later, at checkout ({@link enforceOneTrialPerCard}).
+ * checkouts do not count. The card check runs later, at checkout
+ * ({@link enforceTrialCardEligibility}).
  */
 export async function isProTrialEligible(
   userId: string,
@@ -57,9 +58,9 @@ export async function isProTrialEligible(
 /**
  * The Checkout parameters that start a new subscriber's Pro free trial, or none when the checkout
  * does not qualify. Only a personal checkout of the Pro tier qualifies, for an account
- * {@link isProTrialEligible} admits. The card is collected up front and must be a card, so its
- * fingerprint can hold it to one trial ({@link enforceOneTrialPerCard}); a trial left without a
- * payment method cancels instead of invoicing.
+ * {@link isProTrialEligible} admits. The card is collected up front and must be a card, so
+ * {@link enforceTrialCardEligibility} can check it; a trial left without a payment method cancels
+ * instead of invoicing.
  */
 export async function getProTrialCheckoutParams(params: {
   userId: string
@@ -80,33 +81,55 @@ export async function getProTrialCheckoutParams(params: {
   }
 }
 
+/** Why the trial card check refused a trial. */
+export type TrialRefusal =
+  | 'card-unidentified'
+  | 'card-prepaid'
+  | 'card-already-trialed'
+  | 'account-already-trialed'
+
 /**
- * Holds each card, and each account, to one Pro trial. Runs when a checkout completes: a trial
- * whose card already started another trial, whose account already has an earlier trial (two
- * checkouts racing), or whose card cannot be identified ends at once, so Stripe charges the card
- * for the first period as for any paid checkout. Only a Pro checkout trial is judged; any other
- * trialing subscription is left alone.
+ * What the trial card check decided for a checkout: the trial is `kept`, or `refused` and ended at
+ * once, so Stripe charges the card for the first period as for any paid checkout. `not-a-trial`
+ * is any subscription other than a Pro checkout trial, which the check leaves alone.
+ */
+type TrialCardVerdict =
+  | { status: 'kept' }
+  | { status: 'refused'; refusal: TrialRefusal }
+  | { status: 'not-a-trial' }
+
+/**
+ * Holds each Pro trial to an eligible card: a credit or debit card that has not started another
+ * trial, on an account with no earlier trial. Runs when a checkout completes: a trial whose card is
+ * prepaid, already started another trial, or cannot be identified, or whose account already has an
+ * earlier trial (two checkouts racing), ends at once. Only a Pro checkout trial is judged; any
+ * other trialing subscription is left alone.
  *
- * Every trial records a claim on its card, and the first claim wins: a card's winner is whichever
- * subscription claimed it, and an account's winner is its earliest claim. Claims for one account
- * are made one at a time under a lock and stamped with the clock at that moment, so racing
- * checkouts agree on the order. The verdict reads only the claims, so a redelivered webhook
- * reaches the same verdict, and a check that failed partway is safe to run again.
+ * A card whose funding Stripe reports as `unknown` is allowed: Stripe returns it when the issuer
+ * does not say, which covers ordinary cards too, and the one-trial-per-card rule still holds it.
+ *
+ * Every trial on an eligible card records a claim on it, and the first claim wins: a card's winner
+ * is whichever subscription claimed it, and an account's winner is its earliest claim. Claims for
+ * one account are made one at a time under a lock and stamped with the clock at that moment, so
+ * racing checkouts agree on the order. The verdict reads only the card and the claims, so a
+ * redelivered webhook reaches the same verdict, and a check that failed partway is safe to run
+ * again.
  *
  * @param subscription - the plan and payer (`referenceId`, the user for a personal plan) Sim
  *   recorded for this checkout
- * @returns whether the subscription is still in its trial
  */
-export async function enforceOneTrialPerCard(
+export async function enforceTrialCardEligibility(
   stripeSubscription: Stripe.Subscription,
   subscription: { plan: string; referenceId: string }
-): Promise<boolean> {
-  if (stripeSubscription.status !== 'trialing' || subscription.plan !== TRIAL_PLAN) return false
+): Promise<TrialCardVerdict> {
+  if (stripeSubscription.status !== 'trialing' || subscription.plan !== TRIAL_PLAN) {
+    return { status: 'not-a-trial' }
+  }
 
   const stripe = requireStripeClient()
   const userId = subscription.referenceId
-  const reason = await findTrialIneligibility(stripe, stripeSubscription, userId)
-  if (!reason) return true
+  const refusal = await findTrialRefusal(stripe, stripeSubscription, userId)
+  if (!refusal) return { status: 'kept' }
 
   await stripe.subscriptions.update(
     stripeSubscription.id,
@@ -116,18 +139,18 @@ export async function enforceOneTrialPerCard(
   logger.info('Ended an ineligible trial; the card is charged now', {
     userId,
     stripeSubscriptionId: stripeSubscription.id,
-    reason,
+    refusal,
   })
-  return false
+  return { status: 'refused', refusal }
 }
 
 /**
- * Enforces {@link enforceOneTrialPerCard} for a completed checkout, from the webhook path that
+ * Enforces {@link enforceTrialCardEligibility} for a completed checkout, from the webhook path that
  * Stripe retries on failure, so a check that failed in the plugin's completion hook still runs.
  * A trial whose subscription Sim has not recorded yet fails, so the retried webhook records it
  * first.
  */
-export async function enforceOneTrialPerCardForCheckout(
+export async function enforceTrialCardEligibilityForCheckout(
   session: Stripe.Checkout.Session
 ): Promise<void> {
   if (session.mode !== 'subscription' || !session.subscription) return
@@ -145,7 +168,7 @@ export async function enforceOneTrialPerCardForCheckout(
   if (!recorded) {
     throw new Error(`Trialing subscription ${stripeSubscriptionId} is not recorded yet`)
   }
-  await enforceOneTrialPerCard(stripeSubscription, recorded)
+  await enforceTrialCardEligibility(stripeSubscription, recorded)
 }
 
 /**
@@ -210,13 +233,15 @@ export async function chargeConvertedTrial(event: Stripe.Event): Promise<void> {
   }
 }
 
-async function findTrialIneligibility(
+async function findTrialRefusal(
   stripe: Stripe,
   stripeSubscription: Stripe.Subscription,
   userId: string
-): Promise<'card-unidentified' | 'card-already-trialed' | 'account-already-trialed' | null> {
-  const fingerprint = await getCardFingerprint(stripe, stripeSubscription.default_payment_method)
+): Promise<TrialRefusal | null> {
+  const card = await getCard(stripe, stripeSubscription.default_payment_method)
+  const fingerprint = card?.fingerprint
   if (!fingerprint) return 'card-unidentified'
+  if (card.funding === 'prepaid') return 'card-prepaid'
 
   const claims = await db.transaction(async (tx) => {
     await acquireAdvisoryXactLock(tx, 'trial_card_claim', `trial-card:${userId}`)
@@ -249,14 +274,14 @@ async function findTrialIneligibility(
   return null
 }
 
-async function getCardFingerprint(
+async function getCard(
   stripe: Stripe,
   paymentMethod: string | Stripe.PaymentMethod | null
-): Promise<string | null> {
+): Promise<Stripe.PaymentMethod.Card | null> {
   if (!paymentMethod) return null
   const resolved =
     typeof paymentMethod === 'string'
       ? await stripe.paymentMethods.retrieve(paymentMethod)
       : paymentMethod
-  return resolved.card?.fingerprint ?? null
+  return resolved.card ?? null
 }

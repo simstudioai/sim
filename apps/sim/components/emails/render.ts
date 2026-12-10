@@ -39,6 +39,7 @@ import {
   TriggerDisabledEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import type { UpgradeReason } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { WebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
@@ -253,6 +254,7 @@ export async function renderPlanWelcomeEmail(params: {
   userName?: string
   loginLink?: string
   trial?: { endsOn: string; credits: string }
+  trialRefusal?: TrialRefusal
 }): Promise<string> {
   return await render(PlanWelcomeEmail(params))
 }

@@ -28,6 +28,7 @@ import {
   hasUsableSubscriptionAccess,
   USABLE_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import { env } from '@/lib/core/config/env'
 import {
   isAccessControlEnabled,
@@ -811,7 +812,7 @@ export async function hasWorkspaceSandboxRetentionAccess(
  */
 export async function sendPlanWelcomeEmail(
   subscription: any,
-  options: { trialEnd?: Date | null } = {}
+  options: { trialEnd?: Date | null; trialRefusal?: TrialRefusal } = {}
 ): Promise<void> {
   try {
     const subPlan = subscription.plan
@@ -845,6 +846,7 @@ export async function sendPlanWelcomeEmail(
           userName: users[0].name || undefined,
           loginLink: `${baseUrl}/login`,
           trial,
+          trialRefusal: options.trialRefusal,
         })
 
         await sendEmail({

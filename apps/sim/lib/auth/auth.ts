@@ -118,7 +118,10 @@ import {
   activateSubscription,
   logUnresolvedStripePlan,
 } from '@/lib/billing/subscriptions/activation'
-import { enforceOneTrialPerCardForCheckout, getProTrialCheckoutParams } from '@/lib/billing/trial'
+import {
+  enforceTrialCardEligibilityForCheckout,
+  getProTrialCheckoutParams,
+} from '@/lib/billing/trial'
 import { syncSeatsFromStripeQuantity } from '@/lib/billing/validation/seat-management'
 import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
@@ -1842,7 +1845,7 @@ export const auth = betterAuth({
                     break
                   }
                   case 'checkout.session.completed': {
-                    await enforceOneTrialPerCardForCheckout(event.data.object)
+                    await enforceTrialCardEligibilityForCheckout(event.data.object)
                     await handleEnterpriseAutoPaySetup(event.data.object)
                     break
                   }
