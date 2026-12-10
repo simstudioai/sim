@@ -1275,12 +1275,9 @@ export class AgentBlockHandler implements BlockHandler {
   }
 
   /**
-   * Fetches a custom tool definition from the database by ID
-   */
-  /**
    * Reads every referenced custom tool in one authorized call, so an agent with many attached
    * tools costs the same as one. A tool that is missing or unreadable is absent from the map and
-   * falls back to its inline schema, as a failed single read did.
+   * falls back to its inline schema.
    */
   private async fetchCustomToolsById(
     ctx: ExecutionContext,

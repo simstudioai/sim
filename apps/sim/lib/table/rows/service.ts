@@ -1989,12 +1989,10 @@ async function updateRowContents(
     patchByRow.set(rowId, patch)
   }
   const rows = JSON.stringify(Array.from(patchByRow, ([id, patch]) => ({ id, patch })))
-  const merged = sql`${userTableRows.data} || target.patch`
+  const content = rowContentUpdate(sql`${userTableRows.data} || target.patch`, now)
   const updated = await trx.execute<{ id: string }>(sql`
     UPDATE ${userTableRows}
-    SET data = ${merged},
-      updated_at = CASE WHEN ${userTableRows.data} IS DISTINCT FROM ${merged}
-        THEN ${now.toISOString()}::timestamp ELSE ${userTableRows.updatedAt} END
+    SET data = ${content.data}, updated_at = ${content.updatedAt}
     FROM jsonb_to_recordset(${rows}::jsonb) AS target(id text, patch jsonb)
     WHERE ${userTableRows.id} = target.id
       AND ${userTableRows.tableId} = ${tableId}
@@ -3027,7 +3025,6 @@ export async function batchUpdateRowsWithTx(
         for (let i = 0; i < mergedUpdates.length; i += TABLE_LIMITS.UPDATE_BATCH_SIZE) {
           const batch = mergedUpdates.slice(i, i + TABLE_LIMITS.UPDATE_BATCH_SIZE)
           const updated = await updateRowContents(trx, data.tableId, data.workspaceId, batch, now)
-          // One entry per update, as the statement-per-update loop returned them.
           affectedRowIds.push(
             ...batch.filter(({ rowId }) => updated.has(rowId)).map((u) => u.rowId)
           )

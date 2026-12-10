@@ -159,8 +159,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
           }
         }
 
-        // One row per folder, merged in request order, so a repeated id ends as the old
-        // statement-per-update loop left it.
+        // One row per folder, merged in request order: a repeated id keeps its last sort order and
+        // its last given parent.
         const merged = new Map<string, { sortOrder: number; parentId: string | null | undefined }>()
         for (const update of validUpdates) {
           merged.set(update.id, {
@@ -182,8 +182,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         const now = new Date()
         // A savepoint around the single statement: it applies the batch in plan order, which can
         // hit the active-name unique index where request order would not (a folder leaving a
-        // parent before a same-named one arrives). On that conflict, replay in request order as
-        // the statement-per-update loop did.
+        // parent before a same-named one arrives). On that conflict, replay one update per folder in
+        // request order.
         try {
           await tx.transaction((savepoint) =>
             savepoint.execute(sql`

@@ -45,6 +45,24 @@ interface GetOrganizationSubscriptionOptions {
   forUpdate?: boolean
 }
 
+/** Each listed organization's entitled subscriptions with their sponsorship, newest first. */
+function selectEntitledOrganizationSubscriptions(
+  executor: DbClient | DbOrTx,
+  organizationIds: string[]
+) {
+  return executor
+    .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
+    .from(subscription)
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(
+      and(
+        inArray(subscription.referenceId, organizationIds),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+    .orderBy(desc(subscription.periodStart), desc(subscription.id))
+}
+
 /**
  * Get the organization's subscription row when its status is one of
  * `ENTITLED_SUBSCRIPTION_STATUSES` (includes `past_due`). Use this
@@ -65,21 +83,7 @@ export async function getOrganizationSubscription(
 ) {
   const { onError = 'return-null', executor = db, forUpdate = false } = options
   try {
-    const query = executor
-      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
-      .from(subscription)
-      .leftJoin(
-        subscriptionSponsorship,
-        eq(subscriptionSponsorship.subscriptionId, subscription.id)
-      )
-      .where(
-        and(
-          eq(subscription.referenceId, organizationId),
-          inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-        )
-      )
-      .orderBy(desc(subscription.periodStart), desc(subscription.id))
-      .limit(1)
+    const query = selectEntitledOrganizationSubscriptions(executor, [organizationId]).limit(1)
     const orgSubs = forUpdate ? await query.for('update', { of: subscription }) : await query
 
     return orgSubs.length > 0 ? orgSubs[0] : null
@@ -99,9 +103,9 @@ type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganiz
 
 /**
  * {@link getOrganizationSubscription} for many organizations, one statement per
- * {@link ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE}, keyed by
- * organization id: each one's newest entitled subscription, or `null`. Every organization maps to
- * `null` when the read fails under the default `onError`.
+ * {@link ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE}, keyed by organization id: each one's newest
+ * entitled subscription, or `null`. Every organization maps to `null` when the read fails under
+ * the default `onError`.
  */
 export async function getOrganizationSubscriptionsByIds(
   organizationIds: readonly string[],
@@ -115,20 +119,7 @@ export async function getOrganizationSubscriptionsByIds(
   const ids = [...byOrganization.keys()]
   try {
     for (const chunk of chunkArray(ids, ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE)) {
-      const rows = await executor
-        .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
-        .from(subscription)
-        .leftJoin(
-          subscriptionSponsorship,
-          eq(subscriptionSponsorship.subscriptionId, subscription.id)
-        )
-        .where(
-          and(
-            inArray(subscription.referenceId, chunk),
-            inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-          )
-        )
-        .orderBy(desc(subscription.periodStart), desc(subscription.id))
+      const rows = await selectEntitledOrganizationSubscriptions(executor, chunk)
       for (const row of rows) {
         if (!byOrganization.get(row.referenceId)) byOrganization.set(row.referenceId, row)
       }

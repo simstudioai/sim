@@ -28,10 +28,10 @@ import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
 
 const logger = createLogger('WorkflowLifecycle')
 
-/** Workflows archived per statement batch inside the archive transaction. */
-const WORKFLOW_ARCHIVE_BATCH_SIZE = 1_000
+/** Workflows archived per statement batch inside an archive transaction. */
+export const WORKFLOW_ARCHIVE_BATCH_SIZE = 1_000
 /** Archived workflows announced at once: socket, webhook-provider and MCP calls. */
-const ARCHIVE_NOTIFICATION_CONCURRENCY = 8
+export const ARCHIVE_NOTIFICATION_CONCURRENCY = 8
 
 interface ArchiveWorkflowOptions {
   requestId: string
@@ -287,23 +287,14 @@ async function archiveWorkflows(
         .from(workflow)
         .where(and(inArray(workflow.id, batch), isNull(workflow.archivedAt)))
       if (active.length === 0) continue
-      const activeIds = active.map((row) => row.id)
-      const tools = await tx
-        .select({ workflowId: workflowMcpTool.workflowId, serverId: workflowMcpTool.serverId })
-        .from(workflowMcpTool)
-        .where(
-          and(inArray(workflowMcpTool.workflowId, activeIds), isNull(workflowMcpTool.archivedAt))
-        )
-      const serverIdsByWorkflow = new Map<string, string[]>()
-      for (const tool of tools) {
-        const serverIds = serverIdsByWorkflow.get(tool.workflowId)
-        if (serverIds) serverIds.push(tool.serverId)
-        else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
-      }
-      const archivedIds = await archiveWorkflowsInTransaction(tx, activeIds, now)
-      for (const row of active) {
-        if (!archivedIds.has(row.id)) continue
-        rows.push({ ...row, serverIds: serverIdsByWorkflow.get(row.id) ?? [] })
+      const workspaceIdById = new Map(active.map((row) => [row.id, row.workspaceId]))
+      const archived = await archiveWorkflowBatchInTransaction(
+        tx,
+        active.map((row) => row.id),
+        now
+      )
+      for (const row of archived) {
+        rows.push({ ...row, workspaceId: workspaceIdById.get(row.id) ?? null })
       }
     }
     return rows
@@ -481,6 +472,35 @@ export async function disableUserResources(userId: string): Promise<void> {
     `Disabled resources for user ${userId}: archived ${ownedWorkspaces.length} workspaces, deleted API keys, ${stopFailed ? 'failed to stop some of their runs' : 'stopped their runs'}`,
     { requestId }
   )
+}
+
+/**
+ * Archives one batch (at most {@link WORKFLOW_ARCHIVE_BATCH_SIZE}) of active workflows in the
+ * caller's transaction. Returns each workflow this call archived with the deployed MCP servers
+ * it was a tool on, for {@link finishWorkflowArchive} after commit.
+ */
+export async function archiveWorkflowBatchInTransaction(
+  tx: DbTransaction,
+  workflowIds: readonly string[],
+  now: Date
+): Promise<Array<{ id: string; serverIds: string[] }>> {
+  if (workflowIds.length === 0) return []
+  const tools = await tx
+    .select({ workflowId: workflowMcpTool.workflowId, serverId: workflowMcpTool.serverId })
+    .from(workflowMcpTool)
+    .where(
+      and(inArray(workflowMcpTool.workflowId, [...workflowIds]), isNull(workflowMcpTool.archivedAt))
+    )
+  const serverIdsByWorkflow = new Map<string, string[]>()
+  for (const tool of tools) {
+    const serverIds = serverIdsByWorkflow.get(tool.workflowId)
+    if (serverIds) serverIds.push(tool.serverId)
+    else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
+  }
+  const archivedIds = await archiveWorkflowsInTransaction(tx, workflowIds, now)
+  return workflowIds
+    .filter((id) => archivedIds.has(id))
+    .map((id) => ({ id, serverIds: serverIdsByWorkflow.get(id) ?? [] }))
 }
 
 /**

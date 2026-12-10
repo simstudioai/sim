@@ -157,4 +157,45 @@ describe('PUT /api/workflows/reorder in PostgreSQL', () => {
       .where(eq(workflow.id, open))
     expect(moved.folderId).toBeNull()
   })
+
+  it('answers a real name collision with 409 and lets a same-named handover through', async () => {
+    const now = new Date()
+    const name = `Workflow reorder name fixture ${generateId()}`
+    const [inFolder, atRoot] = [generateId(), generateId()]
+    // The arriving workflow is stored first, so the single UPDATE meets it before the one
+    // leaving: only the request-order replay lets the handover through.
+    for (const row of [
+      { id: atRoot, folderId: null },
+      { id: inFolder, folderId: deepFolderIds[0] },
+    ]) {
+      await db.insert(workflow).values({
+        ...row,
+        userId,
+        workspaceId,
+        name,
+        lastSynced: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+    }
+
+    const collision = await reorder([{ id: atRoot, sortOrder: 0, folderId: deepFolderIds[0] }])
+    expect(collision.status).toBe(409)
+
+    const handover = await reorder([
+      { id: inFolder, sortOrder: 0, folderId: deepFolderIds[1] },
+      { id: atRoot, sortOrder: 1, folderId: deepFolderIds[0] },
+    ])
+    expect(handover.status).toBe(200)
+    const rows = await db
+      .select({ id: workflow.id, folderId: workflow.folderId })
+      .from(workflow)
+      .where(inArray(workflow.id, [inFolder, atRoot]))
+    expect(new Map(rows.map((row) => [row.id, row.folderId]))).toEqual(
+      new Map([
+        [inFolder, deepFolderIds[1]],
+        [atRoot, deepFolderIds[0]],
+      ])
+    )
+  })
 })

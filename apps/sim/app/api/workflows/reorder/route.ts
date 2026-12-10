@@ -73,8 +73,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         }
       }
 
-      // One row per workflow, merged in request order, so a repeated id ends as the old
-      // statement-per-update loop left it.
+      // One row per workflow, merged in request order: a repeated id keeps its last sort order and
+      // its last given folder.
       const merged = new Map<string, { sortOrder: number; folderId: string | null | undefined }>()
       for (const update of validUpdates) {
         merged.set(update.id, {
@@ -94,8 +94,8 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       const now = new Date()
       // A savepoint around the single statement: it applies the batch in plan order, which can
       // hit the active-name unique index where request order would not (a workflow leaving a
-      // folder before a same-named one arrives). On that conflict, replay in request order as
-      // the statement-per-update loop did.
+      // folder before a same-named one arrives). On that conflict, replay one update per workflow in
+      // request order.
       try {
         await tx.transaction((savepoint) =>
           savepoint.execute(sql`
@@ -135,6 +135,15 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       error instanceof FolderNotFoundError
     ) {
       return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+
+    // Moving a workflow into a folder that already holds an active workflow with its name hits
+    // the active-name unique index even in request order: a conflict the user can fix.
+    if (getPostgresErrorCode(error) === '23505') {
+      return NextResponse.json(
+        { error: 'A workflow with this name already exists in this folder' },
+        { status: 409 }
+      )
     }
 
     logger.error('Error reordering workflows', error)

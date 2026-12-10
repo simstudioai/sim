@@ -146,25 +146,11 @@ const MCP_SERVER_ROWS = [
   },
 ]
 
-const mockReadAvailableCustomToolByIdOrTitleAsExecutor = vi.fn()
+const mockReadAvailableCustomToolsByIdsAsExecutor = vi.fn()
 
 vi.mock('@/lib/internal/custom-tools/read-available-by-id-or-title', () => ({
-  readAvailableCustomToolByIdOrTitleAsExecutor: (...args: unknown[]) =>
-    mockReadAvailableCustomToolByIdOrTitleAsExecutor(...args),
-  readAvailableCustomToolsByIdsAsExecutor: async ({
-    context,
-    toolIds,
-  }: {
-    context: unknown
-    toolIds: string[]
-  }) =>
-    (
-      await Promise.all(
-        toolIds.map((identifier) =>
-          mockReadAvailableCustomToolByIdOrTitleAsExecutor({ context, identifier, lookup: 'id' })
-        )
-      )
-    ).filter(Boolean),
+  readAvailableCustomToolsByIdsAsExecutor: (...args: unknown[]) =>
+    mockReadAvailableCustomToolsByIdsAsExecutor(...args),
 }))
 
 const mockGetAllBlocks = getAllBlocks as Mock
@@ -2240,7 +2226,7 @@ describe('AgentBlockHandler', () => {
       )
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       expect(mockTransformBlockTool).not.toHaveBeenCalled()
-      expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).not.toHaveBeenCalled()
+      expect(mockReadAvailableCustomToolsByIdsAsExecutor).not.toHaveBeenCalled()
       expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
     })
 
@@ -3452,21 +3438,16 @@ describe('AgentBlockHandler', () => {
       const dbCode = 'return { title, content, format };'
 
       function mockDBForCustomTool(toolId: string) {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockImplementation(
-          ({ identifier }: { identifier: string }) => {
-            if (identifier !== toolId) return Promise.resolve(null)
-            return Promise.resolve({
-              id: toolId,
-              title: 'formatReport',
-              schema: dbSchema,
-              code: dbCode,
-            })
-          }
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockImplementation(
+          async ({ toolIds }: { toolIds: string[] }) =>
+            toolIds.includes(toolId)
+              ? [{ id: toolId, title: 'formatReport', schema: dbSchema, code: dbCode }]
+              : []
         )
       }
 
       function mockDBFailure() {
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockRejectedValue(
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockRejectedValue(
           new Error('DB connection failed')
         )
       }
@@ -3477,7 +3458,7 @@ describe('AgentBlockHandler', () => {
           writable: true,
           configurable: true,
         })
-        mockReadAvailableCustomToolByIdOrTitleAsExecutor.mockReset()
+        mockReadAvailableCustomToolsByIdsAsExecutor.mockReset()
         mockContext.userId = 'test-user'
       })
 
@@ -3544,8 +3525,8 @@ describe('AgentBlockHandler', () => {
 
         await handler.execute(mockContext, mockBlock, inputs)
 
-        expect(mockReadAvailableCustomToolByIdOrTitleAsExecutor).toHaveBeenCalledWith(
-          expect.objectContaining({ context: mockContext, identifier: toolId, lookup: 'id' })
+        expect(mockReadAvailableCustomToolsByIdsAsExecutor).toHaveBeenCalledWith(
+          expect.objectContaining({ context: mockContext, toolIds: [toolId] })
         )
         const providerRequest = mockExecuteProviderRequest.mock.calls[0][1]
         expect(providerRequest.tools).toHaveLength(1)

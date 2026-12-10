@@ -577,25 +577,25 @@ export async function cancelWorkflowGroupRuns(
   // when there's no active dispatch (nothing to outrun).
   const aheadOfCursorTombstones: Array<{ rowId: string; groupId: string; workflowId: string }> = []
   if (scopedRowIds) {
-    const activeDispatches = await listActiveDispatches(tableId)
+    const activeDispatches = (await listActiveDispatches(tableId)).flatMap((d) => {
+      // Intersection of targeted groups with this dispatch's scope — only these groups are at
+      // risk of being re-fired by an in-progress dispatch.
+      const atRisk = d.scope.groupIds.filter((gid) => groupIds.has(gid))
+      if (atRisk.length === 0) return []
+      return [{ rowIds: d.scope.rowIds ? new Set(d.scope.rowIds) : null, atRisk }]
+    })
+    const workflowIdByGroup = new Map(allGroups.map((g) => [g.id, g.workflowId]))
     for (const scopedRowId of scopedRowIds) {
-      const relevant = activeDispatches.filter((d) => {
-        if (d.scope.rowIds && !d.scope.rowIds.includes(scopedRowId)) return false
-        return d.scope.groupIds.some((gid) => groupIds.has(gid))
-      })
-      // Intersection of targeted groups with active-dispatch scopes — only
-      // these groups are at risk of being re-fired by an in-progress dispatch.
       const atRisk = new Set<string>()
-      for (const d of relevant) {
-        for (const gid of d.scope.groupIds) {
-          if (groupIds.has(gid)) atRisk.add(gid)
-        }
+      for (const d of activeDispatches) {
+        if (d.rowIds && !d.rowIds.has(scopedRowId)) continue
+        for (const gid of d.atRisk) atRisk.add(gid)
       }
       for (const gid of atRisk) {
         aheadOfCursorTombstones.push({
           rowId: scopedRowId,
           groupId: gid,
-          workflowId: allGroups.find((g) => g.id === gid)?.workflowId ?? '',
+          workflowId: workflowIdByGroup.get(gid) ?? '',
         })
       }
     }
@@ -654,7 +654,7 @@ export async function cancelWorkflowGroupRuns(
     jobIds: string[]
     cancelledCount: number
   }
-  // One sweep per row: each lists that row's tagged runs, as the per-row form always has.
+  // One sweep per row: each lists that row's tagged runs, as the per-row form does.
   const tagSweepPromise = !isTriggerDevEnabled
     ? Promise.resolve()
     : scopedRowIds
@@ -777,7 +777,7 @@ export async function cancelWorkflowGroupRuns(
     )
 
     // One transaction writes the whole page's cancellations. If it fails, every row's jobs were
-    // still cancelled above, so each row gets its own write as before, every row attempted even
+    // still cancelled above, so each row gets its own write, every row attempted even
     // when one fails; otherwise rows after the failure would stay "running" with no job behind them.
     try {
       await writeRowExecutionsPatches({

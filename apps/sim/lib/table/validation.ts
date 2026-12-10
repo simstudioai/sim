@@ -565,14 +565,17 @@ export async function findBatchUpdateUniqueConflict(
   writersByColumn: ReadonlyMap<string, ReadonlySet<string>>,
   executor: UniqueCheckExecutor
 ): Promise<{ rowId: string; message: string } | null> {
-  const valuesByColumn = new Map<string, { column: ColumnDefinition; values: JsonValue[] }>()
+  const valuesByColumn = new Map<
+    string,
+    { column: ColumnDefinition; values: Map<string, JsonValue> }
+  >()
   for (const { mergedData, columns } of checks) {
     for (const column of columns) {
       const columnId = getColumnId(column)
       const value = cellOf(mergedData, columnId)
       if (value === null || value === undefined) continue
-      const entry = valuesByColumn.get(columnId) ?? { column, values: [] }
-      entry.values.push(value)
+      const entry = valuesByColumn.get(columnId) ?? { column, values: new Map() }
+      entry.values.set(uniqueValueKey(value, column), value)
       valuesByColumn.set(columnId, entry)
     }
   }
@@ -583,7 +586,10 @@ export async function findBatchUpdateUniqueConflict(
     for (const [columnId, { column, values }] of valuesByColumn) {
       const writers = writersByColumn.get(columnId)
       const holders = new Map<string, { position: number }>()
-      for (const row of await selectUniqueValueMatches(executor, tableId, column, values)) {
+      const matches = await selectUniqueValueMatches(executor, tableId, column, [
+        ...values.values(),
+      ])
+      for (const row of matches) {
         if (writers?.has(row.id)) continue
         const stored = cellOf(row.data, columnId)
         if (stored === null || stored === undefined) continue

@@ -85,26 +85,13 @@ export async function getHighestPrioritySubscription(
 ) {
   const { onError = 'return-null', executor = db } = options
   try {
-    const entitled = inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-    const [personalRows, orgSubs] = await Promise.all([
-      executor
-        .select()
-        .from(subscription)
-        .where(and(eq(subscription.referenceId, userId), entitled)),
-      // The `organization` join keeps orphaned memberships from contributing a subscription.
-      executor
-        .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
-        .from(member)
-        .innerJoin(organization, eq(organization.id, member.organizationId))
-        .innerJoin(subscription, eq(subscription.referenceId, organization.id))
-        .leftJoin(
-          subscriptionSponsorship,
-          eq(subscriptionSponsorship.subscriptionId, subscription.id)
-        )
-        .where(and(eq(member.userId, userId), entitled)),
+    const [personalRows, orgRows] = await Promise.all([
+      selectPersonalSubscriptions(executor, [userId]),
+      selectMemberOrganizationSubscriptions(executor, [userId]),
     ])
     // Only an organization is ever sponsored.
     const personalSubs = personalRows.map((row) => ({ ...row, sponsorship: null }))
+    const orgSubs = orgRows.map(({ memberUserId, ...orgSub }) => orgSub)
 
     return pickUserSubscription(orgSubs, personalSubs)
   } catch (error) {
