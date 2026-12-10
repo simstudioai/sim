@@ -50,7 +50,8 @@
     "update_contact": "updateContact",
     "update_deal": "updateDeal",
     "update_line_item": "updateLineItem",
-    "update_ticket": "updateTicket"
+    "update_ticket": "updateTicket",
+    "upsert_contacts": "upsertContacts"
   },
   "triggers": {
     "hubspot_poller": "poller"

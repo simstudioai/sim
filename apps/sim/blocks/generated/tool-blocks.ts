@@ -2504,6 +2504,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   hubspot_update_deal: 'hubspot',
   hubspot_update_line_item: 'hubspot',
   hubspot_update_ticket: 'hubspot',
+  hubspot_upsert_contacts: 'hubspot',
   huggingface_chat: 'huggingface',
   hunter_companies_find: 'hunter',
   hunter_discover: 'hunter',
