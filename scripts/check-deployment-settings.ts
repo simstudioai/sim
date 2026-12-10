@@ -83,6 +83,7 @@ function composeServiceBlock(contents: string, service: string): string[] {
 export function composeRequiredKeys(contents: string, service: string): Set<string> {
   const keys = new Set<string>()
   for (const line of composeServiceBlock(contents, service)) {
+    if (line.trimStart().startsWith('#')) continue
     for (const match of line.matchAll(/\$\{([A-Z][A-Z0-9_]*):\?/g)) {
       if (!COMPOSE_INPUTS.has(match[1])) keys.add(match[1])
     }
@@ -138,15 +139,27 @@ export function helmAppEnvKeys(valuesYaml: string): Set<string> {
 }
 
 interface SchemaProperty {
+  type?: string
   format?: string
   pattern?: string
+  const?: unknown
   anyOf?: SchemaProperty[]
 }
 
-/** Whether a schema property, or one of its `anyOf` branches, carries `field: value`. */
-function schemaHas(property: SchemaProperty, field: 'format' | 'pattern', value: string): boolean {
+/**
+ * Whether a schema property enforces `field: value`: on itself, or on every `anyOf` branch except
+ * the empty string the chart accepts when an existing Secret or ESO supplies the value.
+ */
+function schemaEnforces(
+  property: SchemaProperty,
+  field: 'format' | 'pattern',
+  value: string
+): boolean {
+  if (property[field] === value) return true
+  const branches = property.anyOf ?? []
   return (
-    property[field] === value || (property.anyOf ?? []).some((branch) => branch[field] === value)
+    branches.some((branch) => branch[field] === value) &&
+    branches.every((branch) => branch[field] === value || branch.const === '')
   )
 }
 
@@ -160,10 +173,11 @@ export function helmSchemaProblems(
     const property = schemaProperties[setting.key]
     const where = `helm/sim/values.schema.json app.env.${setting.key}`
     if (!property) return [`${where} is missing`]
-    if (setting.kind === 'hexKey' && !schemaHas(property, 'pattern', HEX_KEY_PATTERN)) {
+    if (property.type !== 'string') return [`${where} must be of type string`]
+    if (setting.kind === 'hexKey' && !schemaEnforces(property, 'pattern', HEX_KEY_PATTERN)) {
       return [`${where} must use the pattern ${HEX_KEY_PATTERN}`]
     }
-    if (setting.kind === 'url' && !schemaHas(property, 'format', 'uri')) {
+    if (setting.kind === 'url' && !schemaEnforces(property, 'format', 'uri')) {
       return [`${where} must use format uri`]
     }
     return []

@@ -56,6 +56,20 @@ describe('production Compose', () => {
     ])
   })
 
+  it('does not count a commented-out entry as required', () => {
+    expect(
+      composeProblems(
+        compose(
+          [entry('AUTH_SECRET', ':?x'), `      # ${entry('DATA_KEY', ':?x').trim()}`],
+          [entry('AUTH_SECRET', ':?x')]
+        ),
+        SETTINGS
+      )
+    ).toEqual([
+      `docker-compose.prod.yml: simstudio does not require DATA_KEY (use $\{DATA_KEY:?…})`,
+    ])
+  })
+
   it('reports a required variable that is not a required secret, ignoring the database password', () => {
     expect(
       composeProblems(
@@ -88,14 +102,31 @@ describe('Helm schema', () => {
       helmSchemaProblems(
         helmAppEnvKeys(values),
         {
-          APP_URL: { anyOf: [{ format: 'uri' }, {}] },
-          DATA_KEY: { anyOf: [{ format: 'uri' }, {}] },
+          APP_URL: { type: 'string', anyOf: [{ format: 'uri' }, { const: '' }] },
+          DATA_KEY: { type: 'string', anyOf: [{ format: 'uri' }, { const: '' }] },
         },
         SETTINGS
       )
     ).toEqual([
       'helm/sim/values.schema.json app.env.AUTH_SECRET is missing',
       'helm/sim/values.schema.json app.env.DATA_KEY must use the pattern ^[0-9a-fA-F]{64}$',
+    ])
+  })
+  it('rejects a constraint another anyOf branch lets anything past', () => {
+    expect(
+      helmSchemaProblems(
+        new Set(['DATA_KEY']),
+        { DATA_KEY: { type: 'string', anyOf: [{ pattern: '^[0-9a-fA-F]{64}$' }, {}] } },
+        SETTINGS
+      )
+    ).toEqual([
+      'helm/sim/values.schema.json app.env.DATA_KEY must use the pattern ^[0-9a-fA-F]{64}$',
+    ])
+  })
+
+  it('reports an entry that is not typed as a string', () => {
+    expect(helmSchemaProblems(new Set(['AUTH_SECRET']), { AUTH_SECRET: {} }, SETTINGS)).toEqual([
+      'helm/sim/values.schema.json app.env.AUTH_SECRET must be of type string',
     ])
   })
 })
