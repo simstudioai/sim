@@ -1,0 +1,179 @@
+import {
+  AUTODESK_ACCESS_TOKEN_PARAM,
+  AUTODESK_REGION_PARAM,
+  AUTODESK_USER_OAUTH,
+} from '@/tools/autodesk/shared'
+import {
+  ISSUE_PROPERTIES,
+  NEXT_OFFSET_OUTPUT,
+  PAGINATION_OUTPUT,
+} from '@/tools/autodesk_forma/outputs'
+import { FORMA_OFFSET_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import type {
+  AutodeskFormaListIssuesParams,
+  AutodeskFormaListIssuesResponse,
+} from '@/tools/autodesk_forma/types'
+import {
+  formaProjectUrl,
+  issuesHeaders,
+  joinList,
+  mapIssue,
+  mapPagination,
+  nextOffset,
+  optionalBoolean,
+  optionalNumber,
+  pageResults,
+  withQuery,
+} from '@/tools/autodesk_forma/utils'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import type { ToolConfig } from '@/tools/types'
+
+export const autodeskFormaListIssuesTool: ToolConfig<
+  AutodeskFormaListIssuesParams,
+  AutodeskFormaListIssuesResponse
+> = {
+  id: 'autodesk_forma_list_issues',
+  name: 'Autodesk Forma List Issues',
+  description:
+    'List issues in an Autodesk Construction Cloud project, with filters, sorting, and offset paging.',
+  version: '1.0.0',
+  effect: 'read',
+  oauth: AUTODESK_USER_OAUTH,
+  errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
+
+  params: {
+    accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
+    region: AUTODESK_REGION_PARAM,
+    ...FORMA_PROJECT_PARAMS,
+    status: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated statuses: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, closed',
+    },
+    issueTypeId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated issue type IDs (categories in the ACC UI)',
+    },
+    issueSubtypeId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated issue subtype IDs (types in the ACC UI)',
+    },
+    assignedTo: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated Autodesk IDs of assigned users, companies, or roles',
+    },
+    rootCauseId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated root cause IDs',
+    },
+    locationId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated LBS location IDs (exact location match)',
+    },
+    search: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Text matched against the issue title and display ID',
+    },
+    displayId: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Sequential issue number shown in ACC',
+    },
+    dueDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Due date filter (YYYY-MM-DD)',
+    },
+    createdAt: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Created date filter (YYYY-MM-DD or YYYY-MM-DDThh:mm:ss.sz)',
+    },
+    updatedAt: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Updated date filter (YYYY-MM-DD or YYYY-MM-DDThh:mm:ss.sz)',
+    },
+    deleted: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Return only deleted issues instead of active ones (default false)',
+    },
+    sortBy: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated sort fields, "-" prefix for descending (e.g., "-updatedAt", "dueDate,displayId"). Fields include createdAt, updatedAt, displayId, title, status, assignedTo, dueDate, startDate, closedAt, issueType, issueSubType',
+    },
+    limit: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Maximum issues to return, 1-100 (default 100)',
+    },
+    ...FORMA_OFFSET_PARAMS,
+  },
+
+  request: {
+    url: (params) =>
+      withQuery(formaProjectUrl('/construction/issues/v1', params.projectId, '/issues'), {
+        'filter[status]': joinList(params.status),
+        'filter[issueTypeId]': joinList(params.issueTypeId),
+        'filter[issueSubtypeId]': joinList(params.issueSubtypeId),
+        'filter[assignedTo]': joinList(params.assignedTo),
+        'filter[rootCauseId]': joinList(params.rootCauseId),
+        'filter[locationId]': joinList(params.locationId),
+        'filter[search]': params.search,
+        'filter[displayId]': optionalNumber(params.displayId, 'Display ID'),
+        'filter[dueDate]': params.dueDate,
+        'filter[createdAt]': params.createdAt,
+        'filter[updatedAt]': params.updatedAt,
+        'filter[deleted]': optionalBoolean(params.deleted),
+        sortBy: params.sortBy,
+        limit: optionalNumber(params.limit, 'Limit'),
+        offset: optionalNumber(params.offset, 'Offset'),
+      }),
+    method: 'GET',
+    headers: (params) => issuesHeaders(params),
+  },
+
+  transformResponse: async (response) => {
+    const data = await response.json()
+    const issues = pageResults(data).map(mapIssue)
+    const pagination = mapPagination(data)
+    return {
+      success: true,
+      output: { issues, pagination, nextOffset: nextOffset(pagination, issues.length) },
+    }
+  },
+
+  outputs: {
+    issues: {
+      type: 'array',
+      description: 'Issues on this page',
+      items: { type: 'object', properties: ISSUE_PROPERTIES },
+    },
+    pagination: PAGINATION_OUTPUT,
+    nextOffset: NEXT_OFFSET_OUTPUT,
+  },
+}
