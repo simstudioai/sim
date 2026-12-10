@@ -1439,6 +1439,7 @@ export const GoogleCalendarV2Block: BlockConfig = {
   integrationType: IntegrationType.Productivity,
   canvasPresentation: {
     ...GoogleCalendarBlock.canvasPresentation,
+    defaultTitle: 'Google Calendar',
     sentences: {
       byOperation: {
         ...GoogleCalendarBlock.canvasPresentation?.sentences?.byOperation,
