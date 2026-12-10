@@ -44,27 +44,46 @@ import type {
 } from '@/lib/mothership/request/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+/** Organization that owns the fixture credential group, chat, and run. */
 export const organizationId = generateId()
+/** Second organization with no members, for cross-tenant isolation checks. */
 export const otherOrganizationId = generateId()
+/** User who owns the chat and run and is a member of `organizationId`. */
 export const ownerId = generateId()
 const otherUserId = generateId()
+/** Owner's primary Gmail account; the default credential `prepare` passes. */
 export const credentialId = generateId()
+/** Owner's second Gmail account in the same credential group. */
 export const secondCredentialId = generateId()
+/** Gmail account enrolled by the other member, never usable by the owner. */
 export const otherCredentialId = generateId()
+/**
+ * Owner's Jira account with the provider's current required scopes; scopes are reset before each
+ * test.
+ */
 export const jiraCredentialId = generateId()
+/** Owner's Google Docs account with the provider's current required scopes. */
 export const docsCredentialId = generateId()
+/** Owner's Salesforce account whose token set includes a refresh token. */
 export const salesforceCredentialId = generateId()
+/** Credential group holding the Gmail, second Gmail, Jira, Docs, and Salesforce options. */
 export const groupId = generateId()
+/** Owner's completed enrollment in the fixture credential group. */
 export const enrollmentId = generateId()
 const otherEnrollmentId = generateId()
+/** Assistant-mode chat that the delegated principal's resource scope is bound to. */
 export const chatId = generateId()
+/** Active run on `chatId`; its async tool calls are cleared before each test. */
 export const runId = generateId()
+/** Stream id the chat's `conversationId` is reset to before each test. */
 export const streamId = generateId()
+/** Session principal for the owner, used for review, decisions, and permission changes. */
 export const principal: SessionPrincipal = {
   kind: 'session',
   userId: ownerId,
   sessionId: generateId(),
 }
+/** Permission read/update input scoped to the owner's primary Gmail account. */
 export const input = { organizationId, credentialId }
 const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
@@ -77,6 +96,10 @@ const delegated: OrganizationDelegatedPrincipal = {
   expiresAt: new Date(Date.now() + 600_000),
   resourceScope: { chatId },
 }
+/**
+ * Prepares an assistant action as the Copilot delegate and records its async tool call; returns the
+ * invocation plus a fresh owner token.
+ */
 export const prepare = async (
   toolId = 'gmail_list_labels_v2',
   args: Record<string, unknown> = { credential: credentialId }
@@ -101,10 +124,15 @@ export const prepare = async (
   })
   return { ...invocation, ownerToken: generateId() }
 }
+/** Claims a prepared call as the Copilot delegate. */
 export const claim = (call: Awaited<ReturnType<typeof prepare>>) =>
   claimOrganizationAssistantAction.execute({ principal: delegated, input: call })
+/** Lists the chat's pending assistant actions as the owner. */
 export const review = () =>
   listOrganizationAssistantActions.execute({ principal, input: { organizationId, chatId } })
+/**
+ * Allows or skips a pending action at `proposalVersion` as the owner, with optional argument edits.
+ */
 export const decide = (
   toolCallId: string,
   proposalVersion: string,
@@ -115,7 +143,9 @@ export const decide = (
     principal,
     input: { organizationId, chatId, runId, toolCallId, proposalVersion, decision, edits },
   })
+/** Reads the owner's tool permissions for the primary Gmail account. */
 export const read = () => readOrganizationToolPermissions.execute({ principal, input })
+/** Sets the `gmail_list_labels_v2` policy at `revision` for the primary Gmail account. */
 export const change = (revision: number, policy: 'allow' | 'ask' | 'block') =>
   updateOrganizationToolPermissions.execute({
     principal,
@@ -384,6 +414,7 @@ export function registerToolPermissionsFixture() {
   })
 }
 
+/** Assistant-mode Copilot execution context for the owner's chat and run. */
 export function assistantExecutionContext(): ExecutionContext {
   return {
     userId: ownerId,
@@ -398,6 +429,10 @@ export function assistantExecutionContext(): ExecutionContext {
   }
 }
 
+/**
+ * Runs a prepared call through the Mothership tool executor on a fresh streaming context, as the
+ * real orchestrator would.
+ */
 export function deliver(call: Awaited<ReturnType<typeof prepare>>, options?: OrchestratorOptions) {
   const toolCall: ToolCallState = {
     id: call.toolCallId,

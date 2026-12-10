@@ -13,14 +13,18 @@ import {
   sourceWorkspaces,
 } from '@/lib/workspace-source/application/workspace-source.test-helpers'
 
+/** Fixture user who owns every workspace the suite creates. */
 export const ownerId = generateId()
 
+/** Fixture user with read-only access to every workspace the suite creates. */
 export const readerId = generateId()
 
+/** Session principal for the owner. */
 export const owner = createSessionPrincipal({ userId: ownerId, sessionId: generateId() })
 
 const workspaces = sourceWorkspaces()
 
+/** Source of a `leads` table with a required email and a `new`/`won` status select. */
 export const LEADS = `// @sim-sdk 1
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
 
@@ -33,6 +37,7 @@ export default defineTable({
 })
 `
 
+/** Source of an `Ingest` workflow whose Start trigger inserts the email into `leads`. */
 export const INGEST = `// @sim-sdk 1
 import { table, trigger, workflow } from '@sim/workflow-sdk'
 
@@ -53,6 +58,7 @@ export const STARTER: Record<string, string> = {
   'workflows/ingest/workflow.ts': INGEST,
 }
 
+/** Creates a workspace the owner owns and the reader can read; cleaned up on teardown. */
 export async function newWorkspace(): Promise<string> {
   return workspaces.create({
     name: 'Workspace source',
@@ -67,6 +73,10 @@ type ApplyOptions = Partial<Omit<ApplyWorkspaceSourceInput, 'workspaceId' | 'fil
 
 const runner = sourceRunner(['table', 'workflow'], owner)
 
+/**
+ * Applies `files` as the owner (or `options.principal`) for the table and workflow kinds, staging
+ * any blobs first.
+ */
 export function apply(
   workspaceId: string,
   files: Record<string, string>,
@@ -75,10 +85,12 @@ export function apply(
   return runner.apply(workspaceId, { files, ...options })
 }
 
+/** Reads the workspace's table and workflow source as the owner. */
 export function get(workspaceId: string) {
   return runner.get(workspaceId)
 }
 
+/** The workspace's unarchived table definitions, ordered by id. */
 export async function tables(workspaceId: string) {
   return db
     .select()
@@ -92,6 +104,7 @@ export async function tables(workspaceId: string) {
     .orderBy(userTableDefinitions.id)
 }
 
+/** The workspace's unarchived workflows with their name and update time. */
 export async function workflows(workspaceId: string) {
   return db
     .select({ id: workflow.id, name: workflow.name, updatedAt: workflow.updatedAt })
@@ -166,6 +179,7 @@ export async function taggedLeads(workspaceId: string) {
   return get(workspaceId)
 }
 
+/** Applies `STARTER`, asserts nothing failed, and returns the resulting source. */
 export async function setUp(workspaceId: string) {
   const created = await apply(workspaceId, STARTER)
   expect(created.failed).toBeUndefined()

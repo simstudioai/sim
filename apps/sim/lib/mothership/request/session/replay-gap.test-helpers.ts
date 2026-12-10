@@ -26,10 +26,14 @@ interface ReplayWorker {
   server: Server
 }
 
+/** Fixture user who owns the workspace and chat and is the signed-in session. */
 export const userId = generateId()
+/** Fixture workspace the user administers. */
 export const workspaceId = generateId()
+/** Chat every fixture run is in; teardown deletes its runs. */
 export const chatId = generateId()
 
+/** Parses the JSON payload of every `data:` frame in an SSE body. */
 export function dataFrames(body: string) {
   return body
     .split('\n\n')
@@ -49,6 +53,7 @@ export function workerFrame(streamId: string, seq: number, type: string, payload
   }
 }
 
+/** Appends one assistant text event to the stream's Redis ring at the next cursor. */
 export async function appendText(streamId: string, value: string): Promise<void> {
   const { seq, cursor } = await allocateCursor(streamId)
   await appendEvents([
@@ -79,6 +84,10 @@ export async function liveRunWithTrimmedRing(): Promise<{ streamId: string; runI
   return { streamId, runId }
 }
 
+/**
+ * Calls the reconnect route for `streamId` after cursor `after`, optionally in batch mode; `extra`
+ * is appended to the query string verbatim.
+ */
 export function reconnect(streamId: string, after: string, batch = false, extra = '') {
   return streamGET(
     new NextRequest(
@@ -88,6 +97,10 @@ export function reconnect(streamId: string, after: string, batch = false, extra 
   )
 }
 
+/**
+ * The worker frames for the complete ten-part answer the trimmed-ring run streamed, ending in
+ * `complete`.
+ */
 export function fullResponse(streamId: string) {
   return [
     workerFrame(streamId, 1, 'session', { kind: 'start' }),

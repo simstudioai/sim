@@ -25,19 +25,29 @@ import type { UserFile } from '@/executor/types'
 
 const fixtures: ReturnType<typeof createKnowledgeAclFixtureIds>[] = []
 
+/** Outbox event ids a test created; teardown deletes them. */
 export const trackedEventIds: string[] = []
 
 const fixtureAuditCounts = new Map<string, number>()
 
 let restoreAuditObservation: (() => void) | undefined
 
+/** Text in the archived report, used to find it in search and extraction results. */
 export const REPORT_TEXT =
   'Orion archive import retains verified source bytes through every durable surface.'
 
+/** The CSV packed into the default archive; its description cell is `REPORT_TEXT`. */
 export const REPORT_CSV = `name,description\nOrion,${REPORT_TEXT}\n`
 
+/**
+ * Non-live secret value a test encrypts as a resolved secret to check provenance carries through.
+ */
 export const FIXTURE_SECRET = 'fixture-resolved-secret-not-a-live-key'
 
+/**
+ * Seeds a knowledge ACL fixture tracked for teardown; returns its ids plus a fresh workflow and
+ * execution id.
+ */
 export async function seed() {
   const ids = createKnowledgeAclFixtureIds()
   fixtures.push(ids)
@@ -46,8 +56,13 @@ export async function seed() {
   return { ...ids, workflowId: generateId(), executionId: generateId() }
 }
 
+/** Ids of one seeded fixture. */
 export type Fixture = Awaited<ReturnType<typeof seed>>
 
+/**
+ * Uploads a ZIP holding `report.csv` with `content` as Alice's execution file, optionally with
+ * secret provenance.
+ */
 export async function uploadArchive(
   ids: Fixture,
   provenance?: WorkspaceFileSecretProvenance,
@@ -65,6 +80,7 @@ export async function uploadArchive(
   )
 }
 
+/** Decompresses `archive` into the workspace as the executor acting for Alice in `executionId`. */
 export async function decompress(ids: Fixture, archive: UserFile, executionId = ids.executionId) {
   return executeFileManageOperation(
     fileManageDecompressBodySchema.parse({

@@ -18,11 +18,14 @@ import {
 import * as memberAccess from '@/lib/knowledge/connectors/member-access'
 import { type LeaseTransaction, stillHoldsSyncLock } from '@/lib/knowledge/connectors/sync-lock'
 
+/** ACL assignments a single connector-lease transaction may write. */
 export const PAGE = 25
+/** Documents `seedDocuments` creates by default: more than two pages. */
 export const DOCUMENTS = 60
 
 /** Reassigned before every test by {@link useLeasePageFixture}; importers read the live binding. */
 export let ids: ReturnType<typeof createKnowledgeAclFixtureIds>
+/** The fixture's member-sync seed, reassigned before every test like {@link ids}. */
 export let members: Awaited<ReturnType<typeof seedKnowledgeMemberFixture>>
 
 /** Installs the ACL write-logging triggers and seeds a fresh admin and members connector per test. */
@@ -105,6 +108,10 @@ export function useLeasePageFixture() {
   })
 }
 
+/**
+ * Inserts `count` completed documents on `connectorId` sharing `acl`, ten chunks each; returns the
+ * rows.
+ */
 export const seedDocuments = async (connectorId: string, acl: string[], count = DOCUMENTS) => {
   const rows = Array.from({ length: count }, (_unused, index) => ({
     id: generateId(),
@@ -125,6 +132,7 @@ export const seedDocuments = async (connectorId: string, acl: string[], count = 
   return rows
 }
 
+/** The stored ACL of every document on `connectorId`. */
 export const storedAcls = async (connectorId: string) =>
   (
     await db
@@ -164,9 +172,13 @@ export const losingAfter = (
   return lossy
 }
 
+/**
+ * A lease probe that holds while the admin connector's sync lock still carries the fixture's token.
+ */
 export const adminLease = () => ({
   stillHeld: () => stillHoldsSyncLock(ids.connectorId, ids.lockId),
 })
+/** Overwrites the admin connector's lock token, as another worker reclaiming the lease would. */
 export const reclaimAdmin = () =>
   db
     .update(knowledgeConnector)

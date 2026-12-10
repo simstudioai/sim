@@ -8,6 +8,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, type Mock } from 'vitest'
 
+/** One node of a PostgreSQL `EXPLAIN (FORMAT JSON, BUFFERS)` plan. */
 export interface QueryPlan {
   'Node Type': string
   'Relation Name'?: string
@@ -18,14 +19,20 @@ export interface QueryPlan {
   Plans?: QueryPlan[]
 }
 
+/** Every node of the plan tree, the root first, depth-first. */
 export function planNodes(plan: QueryPlan): QueryPlan[] {
   return [plan, ...(plan.Plans ?? []).flatMap(planNodes)]
 }
 
+/** Private schema the suites create, search first, and drop on teardown. */
 export const schemaName = `dispatch_test_${generateId().replaceAll('-', '')}`
 const databaseUrl = readTestDatabaseUrl()
 /** Every statement the dispatcher issues, so a test can EXPLAIN the exact SQL it ran. */
 export const statements: { query: string; params: readonly unknown[] }[] = []
+/**
+ * Connection that searches the private schema before `public` and logs each statement into
+ * `statements`.
+ */
 export const connection = postgres(
   databaseUrl,
   withUtcTimestamps({
@@ -57,6 +64,10 @@ const migration = [
   .join('\n--> statement-breakpoint\n')
   .replaceAll('"public".', `"${schemaName}".`)
 
+/**
+ * Applies the owner-scope search migrations (0426, 0428, and 0468's current trigger) to the private
+ * schema in one transaction.
+ */
 export async function migrateOwnerSearch() {
   const session = await connection.reserve()
   try {
@@ -147,6 +158,10 @@ export function useDispatchSchema(
   })
 }
 
+/**
+ * Marks the backfill complete and enqueues the owner with `queued` pending revisions plus `active`
+ * already dispatched ones, as workspace or project files.
+ */
 export async function seedQueue(
   workspaceId: string,
   queued: number,

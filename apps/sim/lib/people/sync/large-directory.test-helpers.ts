@@ -8,10 +8,15 @@ import { and, eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { configureDirectorySync, disconnectDirectorySync } from '@/lib/people/sync/service'
 
+/** The mocked validated fetch every directory page request goes through; reset after each test. */
 export const fetchPage = inputValidationMockFns.mockSecureFetchWithValidation
+/** Organization every directory sync runs for. */
 export const organizationId = generateId()
+/** Owner of `organizationId`, who configures the sync. */
 export const ownerId = generateId()
+/** Session principal for the owner. */
 export const principal = createSessionPrincipal({ userId: ownerId })
+/** Okta sync configuration with a placeholder token. */
 export const config = {
   source: 'okta',
   domain: 'resume.okta.com',
@@ -53,6 +58,10 @@ export function registerDirectoryFixture() {
   })
 }
 
+/**
+ * An active Okta user with `id` as login, name, and email local part, optionally reporting to
+ * `managerId`.
+ */
 export function person(id: string, title = 'Engineer', managerId?: string) {
   return {
     id,
@@ -61,6 +70,10 @@ export function person(id: string, title = 'Engineer', managerId?: string) {
   }
 }
 
+/**
+ * Configures the sync against a one-person directory and returns the published entry id of its
+ * `director`.
+ */
 export async function publishBaseline() {
   fetchPage.mockResolvedValueOnce(jsonResponse([person('director', 'Founder')]))
   await configureDirectorySync(organizationId, config, ownerId)

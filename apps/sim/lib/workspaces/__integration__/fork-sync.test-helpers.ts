@@ -18,15 +18,20 @@ import {
 } from '@/ee/workspace-forking/application/create-and-sync'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
+/** Fixture user who administers the source workspace and owns every fork. */
 export const userId = generateId()
+/** Workspace every fork starts from; it allows personal API keys. */
 export const sourceWorkspaceId = generateId()
+/** The source workspace's workflow, deployed at version 1 with a Start-to-Function graph. */
 export const sourceWorkflowId = generateId()
+/** Write-access personal API key principal for the fixture user. */
 export const principal = {
   kind: 'personal_api_key' as const,
   userId,
   keyId: generateId(),
   access: 'write' as const,
 }
+/** Workspaces the suite forked; teardown deletes them with the source. */
 export const createdWorkspaceIds: string[] = []
 const graph: WorkflowState = {
   blocks: {
@@ -66,6 +71,10 @@ const graph: WorkflowState = {
   variables: {},
 }
 
+/**
+ * Previews and forks `parentWorkspaceId` as the API key principal, tracking the new workspace for
+ * teardown; returns its id.
+ */
 export async function createChild(parentWorkspaceId = sourceWorkspaceId) {
   const input = { workspaceId: parentWorkspaceId, name: `Edge ${generateId()}` }
   const preview = await previewWorkspaceFork.execute({ principal, input })

@@ -37,7 +37,9 @@ interface WorkerRequests {
 
 let workerRequests: WorkerRequests['requests'] = []
 
+/** Fixture user who owns the workspace and every job. */
 export const userId = generateId()
+/** Fixture workspace every job and chat belongs to. */
 export const workspaceId = generateId()
 
 /** The fixture user's billing attribution, which the caller of an unattended turn resolves. */
@@ -45,6 +47,7 @@ export const payer = () => resolveBillingAttribution({ actorUserId: userId, work
 const chatIds: string[] = []
 const scheduleIds: string[] = []
 
+/** Polls `condition` every 50 ms; throws naming `what` after `timeoutMs`. */
 export async function waitFor(condition: () => Promise<boolean>, what: string, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -62,6 +65,10 @@ interface JobFixture {
   lifecycle?: 'persistent' | 'until_complete'
 }
 
+/**
+ * Inserts a job schedule with its own chat, due one second ago unless `dueAt` is given; returns its
+ * ids and occurrence id.
+ */
 export async function seedJob(options: JobFixture = {}) {
   const chatId = generateId()
   chatIds.push(chatId)
@@ -92,6 +99,7 @@ export async function seedJob(options: JobFixture = {}) {
   return { chatId, scheduleId, occurrenceId: jobOccurrenceId(scheduleId, dueAt), dueAt }
 }
 
+/** The schedule's status, next run, run and failure counts, and disabled reason. */
 export async function schedule(scheduleId: string) {
   const [row] = await db
     .select({
@@ -106,6 +114,10 @@ export async function schedule(scheduleId: string) {
   return row
 }
 
+/**
+ * The job execution log rows for a schedule, with the dispatch failure count read from execution
+ * data.
+ */
 export async function runsOf(scheduleId: string) {
   return db
     .select({
@@ -138,6 +150,7 @@ export async function dueAgain(scheduleId: string) {
   return jobOccurrenceId(scheduleId, dueAt)
 }
 
+/** The worker requests that were legs of the turn streaming to `streamId`. */
 export function legsFor(streamId: string) {
   return workerRequests.filter(
     (request) => request.path === '/api/mothership' && request.body.messageId === streamId

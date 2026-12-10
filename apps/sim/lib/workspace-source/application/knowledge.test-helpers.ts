@@ -44,16 +44,23 @@ import {
 /** Local object storage the suite's uploads land in, under a temp directory. */
 let storageRoot = ''
 
+/** Fixture user who owns every workspace and the organization. */
 export const ownerId = generateId()
 
+/** Fixture user with write access to every workspace and member role in the organization. */
 export const memberId = generateId()
 
+/** Organization the owner owns and the member belongs to; workspaces join it only when asked. */
 export const organizationId = generateId()
 
+/** Session principal for the owner. */
 export const owner = createSessionPrincipal({ userId: ownerId, sessionId: generateId() })
 
 const workspaces = sourceWorkspaces()
 
+/**
+ * Source of a knowledge base named `name`; `extra` is spliced in after the name as more properties.
+ */
 export function declaration(name: string, extra = ''): string {
   return `// @sim-sdk 1
 import { defineKnowledgeBase } from '@sim/workflow-sdk/workspace'
@@ -70,6 +77,7 @@ export interface Directory {
   docs: Record<string, Buffer>
 }
 
+/** The `Policies` knowledge base with a Markdown and a text document. */
 export const POLICIES: Directory = {
   files: { 'knowledge/policies/knowledge.ts': declaration('Policies') },
   docs: {
@@ -134,6 +142,7 @@ export async function indexed(workspaceId: string) {
   )
 }
 
+/** Reads the workspace's knowledge base source as the owner. */
 export function get(workspaceId: string) {
   return runner.get(workspaceId)
 }
@@ -143,10 +152,12 @@ export function reprinted(dir: Directory, result: ApplyWorkspaceSourceResult): D
   return { files: { ...dir.files, ...result.files }, docs: dir.docs }
 }
 
+/** The plan's (or applied list's) entries as `action kind:key` strings. */
 export function actions(result: ApplyWorkspaceSourceResult, list: 'plan' | 'applied' = 'plan') {
   return result[list].map(({ kind, key, action }) => `${action} ${kind}:${key}`)
 }
 
+/** The workspace's live knowledge bases, ordered by id. */
 export async function knowledgeBases(workspaceId: string) {
   return db
     .select()
@@ -155,6 +166,7 @@ export async function knowledgeBases(workspaceId: string) {
     .orderBy(knowledgeBase.id)
 }
 
+/** The workspace's live knowledge base named `name`; throws when none exists. */
 export async function knowledgeBaseNamed(workspaceId: string, name: string) {
   const found = (await knowledgeBases(workspaceId)).find((row) => row.name === name)
   if (!found) throw new Error(`No knowledge base named ${name}`)
@@ -181,8 +193,10 @@ export function withDoc(dir: Directory, path: string, text: string): Directory {
   return { ...dir, docs: { ...dir.docs, [path]: Buffer.from(text) } }
 }
 
+/** Path of the `Policies` declaration file. */
 export const POLICIES_FILE = 'knowledge/policies/knowledge.ts'
 
+/** Path of the `Policies` refunds document. */
 export const REFUNDS = 'knowledge/policies/docs/refunds.md'
 
 /** Makes the `failOn`-th call of `uploadKnowledgeDocument` fail, as storage might. */
@@ -196,10 +210,12 @@ export function failUpload(failOn: number) {
   })
 }
 
+/** Filenames of the knowledge base's live documents, sorted. */
 export async function filenames(knowledgeBaseId: string) {
   return (await docs(knowledgeBaseId)).map((doc) => doc.filename)
 }
 
+/** Every live knowledge base's settings and documents: what "nothing was written" compares. */
 export async function snapshot(workspaceId: string) {
   const rows = await knowledgeBases(workspaceId)
   return Promise.all(
@@ -218,6 +234,10 @@ export async function forgetFileHash(documentId: string) {
   await db.update(document).set({ fileSha256: null }).where(eq(document.id, documentId))
 }
 
+/**
+ * Creates a workspace the owner owns and the member can write to, inside the organization when
+ * `organizationId` is given; cleaned up on teardown.
+ */
 export async function newWorkspace(options: { organizationId?: string } = {}): Promise<string> {
   return workspaces.create({
     name: 'Knowledge source',

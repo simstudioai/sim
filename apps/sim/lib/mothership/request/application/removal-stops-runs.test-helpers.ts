@@ -48,8 +48,10 @@ let workerStops: string[] = []
 
 const userIds: string[] = []
 const workspaceIds: string[] = []
+/** Organizations teardown deletes; tests push any organization they create themselves. */
 export const organizationIds: string[] = []
 
+/** A seeded run's ids and the workspace or organization scope its chat is in. */
 export interface SeededRun {
   userId: string
   chatId: string
@@ -59,6 +61,10 @@ export interface SeededRun {
   organizationId?: string
 }
 
+/**
+ * Inserts a user that teardown deletes, with their runs, chats, permissions, and memberships;
+ * returns the id.
+ */
 export async function seedUser() {
   const id = generateId()
   userIds.push(id)
@@ -118,6 +124,7 @@ export async function seedOrganization(ownerId: string) {
   return { organizationId, workspaceId }
 }
 
+/** Grants `userId` write access to the workspace. */
 export async function grantWrite(userId: string, workspaceId: string) {
   await db.insert(permissions).values({
     id: generateId(),
@@ -185,6 +192,7 @@ export async function admitHeadlessRun(userId: string, chatId: string, workspace
   return { run, seeded: { userId, chatId, streamId, runId: run.id, workspaceId } }
 }
 
+/** When the run stopped admitting tool calls, or null while it still admits them. */
 export async function toolAdmissionClosedAt(run: SeededRun) {
   const [row] = await db
     .select({ closedAt: copilotRuns.toolAdmissionClosedAt })
@@ -209,6 +217,10 @@ export async function runControl(run: SeededRun) {
   return { status: result.status, body: JSON.parse(result.body) }
 }
 
+/**
+ * Whether a Stop row exists for the run's stream, in the organization or user stop table by the
+ * run's scope.
+ */
 export async function hasStop(run: SeededRun) {
   const table = run.organizationId ? copilotOrganizationRequestStops : copilotRequestStops
   const rows = await db
@@ -343,7 +355,9 @@ export async function seedDirectoryMember(connectionId: string, organizationId: 
   return { userId, scimUserId: id }
 }
 
+/** The run-control answer for a stopped run. */
 export const STOPPED = { status: 200, body: { stopped: true } }
+/** The run-control answer for a run still allowed to continue. */
 export const LIVE = { status: 200, body: { stopped: false } }
 
 /** Registers the suite's per-test reset and its cleanup; call inside the suite's `describe`. */

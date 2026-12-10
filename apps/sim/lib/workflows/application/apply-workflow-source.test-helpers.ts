@@ -33,12 +33,16 @@ import { readWorkflowSource } from '@/lib/workflows/application/read-workflow-so
 import { WorkflowSourceRejectedError } from '@/lib/workflows/application/source-error'
 import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 
+/** Fixture user who owns the workspace and every seeded workflow. */
 export const ownerId = generateId()
+/** Fixture workspace the owner administers. */
 export const workspaceId = generateId()
+/** Session principal for the owner. */
 export const principal = createSessionPrincipal({ userId: ownerId, sessionId: generateId() })
 
 const checks: { name: string; status: string; durationMs: number; error?: string }[] = []
 
+/** Registers a test that records its name, outcome, and duration in this piece's check report. */
 export function check(name: string, run: () => Promise<void>) {
   it(name, async () => {
     const started = performance.now()
@@ -65,8 +69,13 @@ interface Seeded {
   variableId: string
 }
 
+/** Code of the seeded `Score` function block. */
 export const SCORE_CODE = 'return 41 + 1'
 
+/**
+ * Seeds a workflow with a Start trigger wired to a `Score` function block and one `threshold`
+ * variable; returns their ids.
+ */
 export async function seedWorkflow(): Promise<Seeded> {
   const workflowId = generateId()
   const startId = generateId()
@@ -115,14 +124,17 @@ export async function seedWorkflow(): Promise<Seeded> {
   return { workflowId, startId, scoreId, edgeId, variableId }
 }
 
+/** What `readWorkflowSource` returns: the source files, lock, and base. */
 export type ReadWorkflowSourceResult = Awaited<ReturnType<typeof readWorkflowSource.execute>>
 
+/** Reads the workflow's source as the owner. */
 export function getSource(workflowId: string): Promise<ReadWorkflowSourceResult> {
   return withPermissionGroupScope(() =>
     readWorkflowSource.execute({ principal, input: { workflowId } })
   )
 }
 
+/** Applies edited `files` as the owner against the lock and base `source` was read with. */
 export function apply(
   source: Pick<ReadWorkflowSourceResult, 'workflowId' | 'lock' | 'base'>,
   files: Record<string, string>,
@@ -168,6 +180,10 @@ interface StoredSnapshot {
   variables: unknown
 }
 
+/**
+ * The workflow's stored `updated_at` in milliseconds, variables, and normalized state, for
+ * byte-for-byte comparison.
+ */
 export async function snapshot(workflowId: string): Promise<StoredSnapshot> {
   const [row] = await db
     .select({ updatedAt: workflow.updatedAt, variables: workflow.variables })
@@ -198,12 +214,17 @@ export async function settledAuditRows(workflowId: string, expected: number) {
   return applySourceAuditRows(workflowId)
 }
 
+/** How many times the realtime notifier was told `workflowId` changed. */
 export function notifiedFor(workflowId: string): number {
   return realtimeNotifyMockFns.mockNotifyWorkflowUpdated.mock.calls.filter(
     ([id]) => id === workflowId
   ).length
 }
 
+/**
+ * Asserts the promise rejects with a `WorkflowSourceRejectedError` carrying a `code` diagnostic,
+ * and returns that error.
+ */
 export async function expectRejected(promise: Promise<unknown>, code: string) {
   const error = await promise.then(
     () => null,
@@ -306,6 +327,9 @@ export function waitForBlocked(holderPid: number, settled: () => boolean): Promi
 
 type SubBlockSeed = Record<string, [type: string, value: unknown]>
 
+/**
+ * A block state of `type` at the origin with a fresh id, built from `[type, value]` subblock seeds.
+ */
 export function seedBlock(type: string, name: string, subBlocks: SubBlockSeed = {}): BlockState {
   return {
     id: generateId(),
@@ -371,6 +395,7 @@ export function withExtraBlock(source: ReadWorkflowSourceResult, lockId: string)
   return { files, lock }
 }
 
+/** The workflow's stored name. */
 export async function storedName(workflowId: string): Promise<string> {
   const [row] = await db
     .select({ name: workflow.name })
@@ -438,6 +463,7 @@ function waitForQueued(holderPid: number, count: number, settled: () => boolean)
   })
 }
 
+/** The rejection reason of a settled outcome, or null when it fulfilled or is missing. */
 export function rejection(outcome: PromiseSettledResult<unknown> | undefined): unknown {
   return outcome?.status === 'rejected' ? outcome.reason : null
 }

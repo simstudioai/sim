@@ -51,6 +51,10 @@ export function useFileVersionFixtures(fixtureStorage: FixtureStorage) {
   })
 }
 
+/**
+ * Seeds a knowledge ACL fixture and uploads `content` as Alice's workspace file; returns the
+ * fixture ids, the file id, and its first storage key.
+ */
 export async function seedFile(content: string, extension = 'txt') {
   const ids = createKnowledgeAclFixtureIds()
   fixtures.push(ids)
@@ -66,6 +70,7 @@ export async function seedFile(content: string, extension = 'txt') {
   return { ...ids, fileId: uploaded.id, firstKey: uploaded.key }
 }
 
+/** The file's version rows, oldest first. */
 export function versionRows(fileId: string) {
   return db
     .select()
@@ -74,6 +79,7 @@ export function versionRows(fileId: string) {
     .orderBy(asc(workspaceFileVersion.version))
 }
 
+/** Whether `key` exists in the suite's local object storage. */
 export async function objectExists(key: string) {
   try {
     await access(path.join(storage.root, key))
@@ -83,12 +89,17 @@ export async function objectExists(key: string) {
   }
 }
 
+/** Reads, as text, the bytes stored under `key` for the file (capped at 1 KiB). */
 export async function readVersionBytes(workspaceId: string, fileId: string, key: string) {
   const file = await getWorkspaceFile(workspaceId, fileId)
   if (!file) throw new Error('file missing')
   return (await fetchWorkspaceFileBuffer({ ...file, key }, { maxBytes: 1024 })).toString()
 }
 
+/**
+ * Holds the file row locked while each operation starts and queues behind the lock, in order, then
+ * releases it; asserts none of them rejected.
+ */
 export async function runContendedFileOperations(
   fileId: string,
   operations: (() => Promise<unknown>)[]

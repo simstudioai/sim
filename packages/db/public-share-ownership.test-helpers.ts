@@ -8,6 +8,7 @@ import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeAll, beforeEach, it } from 'vitest'
 
+/** Test database the isolated schema is created in. */
 export const databaseUrl = readTestDatabaseUrl()
 const migrations = [
   '0358_workspace_file_content_version_precision.sql',
@@ -17,6 +18,7 @@ const migrations = [
 ].map((name) => readFileSync(new URL(`./migrations/${name}`, import.meta.url), 'utf8'))
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []
+/** Registers a test that records its name, outcome, and duration in the check report. */
 export function check(name: string, run: () => Promise<void>, timeout = 10_000) {
   it(
     name,
@@ -41,6 +43,7 @@ export function check(name: string, run: () => Promise<void>, timeout = 10_000) 
 
 /** Isolated schema owned by the importing test file; `sql` is assigned once its `beforeAll` runs. */
 export const schemaName = `public_share_owner_${generateId().replaceAll('-', '')}`
+/** Connection pinned to the isolated schema in UTC; assigned in `beforeAll`. */
 export let sql: Sql
 let admin: Sql
 
@@ -50,6 +53,10 @@ async function applyMigration(migration: string) {
   }
 }
 
+/**
+ * Polls until backend `pid` is blocked by `writerPid`; returns false if it never is within about a
+ * second.
+ */
 export async function waitForDatabaseLock(pid: number, writerPid: number) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const [state] = await sql<{ waiting: boolean }[]>`SELECT EXISTS (
@@ -164,6 +171,7 @@ export function registerPublicShareSchema(reportPathEnv: string) {
   })
 }
 
+/** Inserts a file named `id` uploaded by `user-a`, owned by a project or workspace. */
 export async function file(
   id = 'file',
   owner = 'project-a',
@@ -173,6 +181,10 @@ export async function file(
     VALUES (${id}, ${kind}, 'user-a', ${kind === 'workspace' ? owner : null}, ${kind === 'project' ? owner : null}, ${id})`
 }
 
+/**
+ * Seeds 1,001 legacy workspace files, most soft-deleted, each with a file share (every other one
+ * active) inserted with the entity-binding trigger off.
+ */
 export async function seedLegacyFileShares() {
   await sql`INSERT INTO workspace_files (id, context, user_id, workspace_id, original_name, deleted_at)
     SELECT 'file-' || lpad(n::text, 4, '0'), 'workspace', 'user-a', 'workspace-a',
@@ -188,6 +200,10 @@ export async function seedLegacyFileShares() {
   }
 }
 
+/**
+ * MD5 digests of the seeded shares (minus their entity columns) and files, to prove a backfill
+ * changed nothing else.
+ */
 export async function retainedFileShareState() {
   return sql`SELECT
     (SELECT md5(string_agg((to_jsonb(s) - 'entity_type' - 'entity_id')::text, '' ORDER BY id))
@@ -196,6 +212,7 @@ export async function retainedFileShareState() {
       FROM workspace_files f WHERE id LIKE 'file-%') AS files`
 }
 
+/** How many shares are bound to their own workspace as the owning entity. */
 export async function committedShareCount() {
   const [row] = await sql<{ count: number }[]>`SELECT count(*)::integer AS count
     FROM public_share WHERE entity_type = 'workspace' AND entity_id = workspace_id`

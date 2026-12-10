@@ -20,19 +20,32 @@ import { afterAll, beforeAll } from 'vitest'
 
 const admin = postgres(readTestDatabaseUrl(), { max: 1 })
 const name = `project_repair_test_${generateId().replaceAll('-', '')}`
+/** URL of the throwaway database the fixture creates and drops. */
 export const url = new URL(readTestDatabaseUrl())
 url.pathname = `/${name}`
+/** Single connection to the throwaway database. */
 export const client = postgres(url.toString(), { max: 1, onnotice: () => {} })
+/** Temporary directory holding the manifest, report, and migration copy; set in `beforeAll`. */
 export let directory: string
 let manifest: string
+/** Path of the operator report the default `run` writes; set in `beforeAll`. */
 export let report: string
 const redisUrl = readTestRedisUrl()
+/** Redis client for reading and seeding the MCP tool cache; set in `beforeAll`. */
 export let cache: Redis
 let subscriber: Redis
+/** MCP server whose workspace tool cache entry is `cacheKey`. */
 export const mcpServerId = generateId()
+/** Redis key of the MCP server's cached workspace tools; teardown deletes it. */
 export const cacheKey = `mcp:tools:workspace:env:server:${mcpServerId}`
+/** Every message published on `mcp:workflow_tools_changed`, parsed, in arrival order. */
 export const published: unknown[] = []
+/**
+ * Holds the realtime server's reply to `slow-` workflow notifications until resolved; teardown
+ * resolves it.
+ */
 export const releaseNotifications = createDeferred<void>()
+/** Whether the realtime server was notified for the workflow named `tail`. */
 export let tailNotified = false
 const realtime = createServer(async (request, response) => {
   const chunks: Buffer[] = []
@@ -42,6 +55,10 @@ const realtime = createServer(async (request, response) => {
   if (workflowId.startsWith('slow-')) await releaseNotifications.promise
   response.writeHead(200, { 'content-type': 'application/json' }).end('{}')
 })
+/**
+ * Environment the operator script runs with: the throwaway database, test Redis, and local realtime
+ * server.
+ */
 export const environment = {
   ...process.env,
   DATABASE_URL: url.toString(),
@@ -49,7 +66,12 @@ export const environment = {
   REDIS_URL: redisUrl,
   SOCKET_SERVER_URL: process.env.SOCKET_SERVER_URL,
 }
+/** Promisified `execFile`. */
 export const execute = promisify(execFile)
+/**
+ * Runs the backfill operator script's `command` against the fixture; every command but `plan` also
+ * writes the report and acknowledges a drained release.
+ */
 export const run = (command: string, artifacts = { manifest, report }) =>
   execute(
     'bun',

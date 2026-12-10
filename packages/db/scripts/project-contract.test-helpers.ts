@@ -14,16 +14,23 @@ import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { vi } from 'vitest'
 
+/** SQL of the project membership contract migration (`maintenance/project-membership.sql`). */
 export const migration = await readFile(
   new URL('../maintenance/project-membership.sql', import.meta.url),
   'utf8'
 )
 
+/** SQL of the 0406 migration that adds the workspace project column. */
 export const expansion = await readFile(
   new URL('../migrations/0406_workspace_project_column.sql', import.meta.url),
   'utf8'
 )
 
+/**
+ * Runs `run` against a throwaway database holding minimal user, organization, workspace, and
+ * workflow tables, the project foundation, and the 0406 expansion in the column phase; drops it
+ * afterwards.
+ */
 export async function database(run: (sql: Sql, url: string) => Promise<void>) {
   const admin = postgres(readTestDatabaseUrl(), { max: 1 })
   const name = `project_contract_test_${generateId().replaceAll('-', '')}`
@@ -55,6 +62,10 @@ export async function database(run: (sql: Sql, url: string) => Promise<void>) {
   }
 }
 
+/**
+ * Runs a migration's statements in order on one reserved connection, rolling back on failure and
+ * always releasing the backfill operator advisory lock.
+ */
 export async function applyMigration(sql: Sql, source: string) {
   const reserved = await sql.reserve()
   try {
@@ -74,6 +85,10 @@ export async function applyMigration(sql: Sql, source: string) {
   }
 }
 
+/**
+ * Discovers and assigns every project backfill family; throws with code `54000` (oversized) or
+ * `55000` on the first conflict.
+ */
 export async function prepare(sql: Sql) {
   const manifest = await discoverProjectBackfill(sql, 'fixture')
   for (const family of manifest.families) await assignProjectBackfillBatch(sql, [family])
@@ -83,11 +98,16 @@ export async function prepare(sql: Sql) {
     })
 }
 
+/** Runs the backfill, then applies the membership contract migration. */
 export async function prepareAndEnforce(sql: Sql) {
   await prepare(sql)
   await applyMigration(sql, migration)
 }
 
+/**
+ * Runs only the registered `0032_project_membership` script migration against `url`, with `reviews`
+ * written as the review manifest when given; restores the env it changed.
+ */
 export async function runRegisteredProjectMigration(
   url: string,
   reviews?: ProjectGroupingReview[],
@@ -123,6 +143,9 @@ export async function runRegisteredProjectMigration(
   }
 }
 
+/**
+ * Seeds a root workspace, its fork, and a root workflow, then backfills and enforces the contract.
+ */
 export async function seed(sql: Sql) {
   await sql`INSERT INTO workspace (id, name, owner_id) VALUES ('root', 'Production', 'owner')`
   await sql`INSERT INTO workspace (id, name, owner_id, forked_from_workspace_id) VALUES ('child', 'Staging', 'owner', 'root')`
@@ -130,4 +153,5 @@ export async function seed(sql: Sql) {
   await prepareAndEnforce(sql)
 }
 
+/** Whether the error is a PostgreSQL foreign key violation (`23503`). */
 export const constraintFailure = (error: unknown) => getPostgresErrorCode(error) === '23503'

@@ -54,13 +54,21 @@ interface WorkspacePermissionProbe {
 let worker: TakeoverWorker = { requests: [], replies: new Map() }
 
 const ownerId = generateId()
+/** The run's user: a workspace writer, not an organization member until a test adds them. */
 export const userId = generateId()
+/** Workspace owned by a separate owner; every fixture chat is in it. */
 export const workspaceId = generateId()
+/** Organization whose only member is the workspace owner. */
 export const organizationId = generateId()
+/**
+ * Chats teardown deletes with their messages and runs; tests push any chat they create themselves.
+ */
 export const chatIds: string[] = []
+/** The Sim tool the abandoned run was executing. */
 export const TOOL_NAME = 'get_credentials'
 const TOOL_ARGS = {}
 
+/** Builds worker SSE frames for one stream: `(seq, type, payload) => frame`. */
 export function frameFor(streamId: string, chatId: string) {
   return (seq: number, type: string, payload: unknown) => ({
     v: 1,
@@ -183,6 +191,7 @@ export async function runAbandonedMidTool(
   return { chatId, streamId, runId, toolCallId }
 }
 
+/** The run's status, error, and request context, or undefined when the row is gone. */
 export async function storedRun(runId: string) {
   const [run] = await db
     .select({
@@ -195,6 +204,7 @@ export async function storedRun(runId: string) {
   return run
 }
 
+/** The tool call's status, attempts, owner token, error, and deadline. */
 export async function storedTool(toolCallId: string) {
   const [tool] = await db
     .select({
@@ -209,6 +219,9 @@ export async function storedTool(toolCallId: string) {
   return tool
 }
 
+/**
+ * Polls the run every 100 ms for up to 20 s; returns its terminal status, or the last status seen.
+ */
 export async function waitForTerminal(runId: string) {
   let status: string | undefined
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -219,6 +232,7 @@ export async function waitForTerminal(runId: string) {
   return status
 }
 
+/** Worker requests to `path` for the stream, matched by `messageId` or `streamId`. */
 export function requestsFor(streamId: string, path: string) {
   return worker.requests.filter(
     (request) =>
@@ -226,6 +240,10 @@ export function requestsFor(streamId: string, path: string) {
   )
 }
 
+/**
+ * Asserts the stream got exactly one tool resume carrying exactly the `sim-call` result, and
+ * returns that result.
+ */
 export function resumedResult(streamId: string) {
   const resumes = requestsFor(streamId, '/api/tools/resume')
   expect(resumes).toHaveLength(1)
@@ -235,6 +253,7 @@ export function resumedResult(streamId: string) {
   return results[0]
 }
 
+/** Asserts the stream's single resumed `sim-call` result reports success. */
 export function expectResumedSuccess(streamId: string) {
   const result = resumedResult(streamId)
   expect(result.success, JSON.stringify(result.data)).toBe(true)

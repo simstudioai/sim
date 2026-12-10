@@ -10,17 +10,22 @@ import { decryptSecret } from '@/lib/core/security/encryption'
 import type { CoordinatedClientTokenInput } from '@/lib/credentials/coordinated-client-token'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 
+/** Per-run key namespace, so token rows never collide with other runs. */
 export const NAMESPACE = `fixture${generateId().replaceAll('-', '')}`
+/** Key prefixes whose rows teardown deletes; tests add any extra namespace they write under. */
 export const ownedKeyPrefixes = new Set<string>([`${NAMESPACE}:`])
 
+/** Hex SHA-256 of the value's JSON encoding, as the store hashes application identities. */
 export function sha256Json(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex')
 }
 
+/** The stored row key prefix for an application: `namespace:sha256(application)`. */
 export function applicationKey(namespace: string, application: readonly string[]): string {
   return `${namespace}:${sha256Json(application)}`
 }
 
+/** Reads a token row by id with its secret decrypted into `decrypted`; throws when absent. */
 export async function readStoredRow(id: string) {
   const [row] = await db
     .select()
@@ -45,6 +50,7 @@ export function provider(application: string) {
   return { exchange }
 }
 
+/** Token input for `application` under this file's namespace, minting with `clientSecret`. */
 export function input(
   application: string,
   exchange: CoordinatedClientTokenInput['exchange'],
@@ -53,12 +59,17 @@ export function input(
   return { namespace: NAMESPACE, application: [application], clientSecret, step: 'mint', exchange }
 }
 
+/** An exchange that always fails with a 401 `invalid_credentials` error. */
 export function rejecting() {
   return vi.fn(async () => {
     throw new TokenServiceAccountValidationError('invalid_credentials', 401, { step: 'mint' })
   })
 }
 
+/**
+ * An exchange that always fails with `provider_unavailable` at `status`, optionally carrying a
+ * retry-after hint.
+ */
 export function failing(status: number, retryAfterMs?: number) {
   return vi.fn(async (): Promise<{ accessToken: string; expiresAt: Date }> => {
     throw new TokenServiceAccountValidationError(
@@ -72,6 +83,10 @@ export function failing(status: number, retryAfterMs?: number) {
   })
 }
 
+/**
+ * Reads, decrypted, the single failure row stored for `application`; throws unless exactly one
+ * exists.
+ */
 export async function failureRowOf(application: string) {
   const rows = await db
     .select()

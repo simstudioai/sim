@@ -31,6 +31,11 @@ import { chatStreamLockKey } from '@/lib/mothership/request/session/controller-l
 import { createEvent } from '@/lib/mothership/request/session/event'
 import { GET as streamGET } from '@/app/api/mothership/chat/stream/route'
 
+/**
+ * How the stand-in worker answers a run's requests: stream `frames`, return a 500, or drop after
+ * the first frame; `posts` records each request, `append` injects a fault into frame persistence,
+ * and `recoveryRead` marks a pending recovery read.
+ */
 export interface RunFixture {
   mode: 'frames' | 'json500' | 'drop'
   frames: unknown[]

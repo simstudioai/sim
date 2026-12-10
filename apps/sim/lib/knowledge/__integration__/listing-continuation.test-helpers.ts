@@ -23,8 +23,10 @@ interface ListingFixture {
 
 let source: ListingFixture
 
+/** Content every fixture source document carries. */
 export const body =
   'Durable source pagination preserves the checkpoint, indexes each document once, and applies access revocation only after an authoritative complete listing.'
+/** A plain-text source document with `body` as content and a hash derived from `externalId`. */
 export function sourceDoc(externalId: string): ExternalDocument {
   return {
     externalId,
@@ -34,6 +36,7 @@ export function sourceDoc(externalId: string): ExternalDocument {
     contentHash: `hash-${externalId}`,
   }
 }
+/** A sync result with every counter at zero. */
 export function result(): SyncResult {
   return {
     docsAdded: 0,
@@ -85,6 +88,10 @@ export function useListingContinuationFixture(
   })
 }
 
+/**
+ * Makes the suite's `list` mock serve 26 pages: `first` on page 0, `last` on page 25, empty pages
+ * between.
+ */
 export function pagedSource() {
   source.list.mockImplementation(async (_token, _source, cursor) => {
     const page = Number(cursor ?? 0)

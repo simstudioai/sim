@@ -22,12 +22,15 @@ import { acquirePendingChatStream } from '@/lib/mothership/request/session/abort
 import { chatStreamLockKey } from '@/lib/mothership/request/session/controller-lease'
 import type { StreamEvent } from '@/lib/mothership/request/session/types'
 
+/** One mebibyte in bytes. */
 export const MB = 1024 * 1024
 
+/** The raw members of the stream's Redis event ring, oldest first. */
 export async function storedMembers(streamId: string): Promise<string[]> {
   return getRedisClient().zrange(`mothership_stream:${streamId}:events`, 0, -1)
 }
 
+/** A worker `tool` call event for an async call run by `executor` (Sim by default). */
 export function toolCall(
   toolCallId: string,
   toolName: string,
@@ -40,6 +43,7 @@ export function toolCall(
   }
 }
 
+/** Parses the JSON payload of every `data:` frame in an SSE body. */
 export function dataFrames(body: string) {
   return body
     .split('\n\n')
@@ -47,6 +51,7 @@ export function dataFrames(body: string) {
     .map((frame) => JSON.parse(frame.slice('data: '.length)))
 }
 
+/** An assistant `text` event carrying `value`. */
 export function text(value: string): StreamEvent {
   return { type: 'text', payload: { channel: 'assistant', text: value } }
 }

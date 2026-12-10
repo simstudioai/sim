@@ -5,6 +5,10 @@ import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, beforeAll, expect } from 'vitest'
 
+/**
+ * The error `db:push` prints when an existing Project database has not finished script migration
+ * 0032.
+ */
 export const REFUSAL =
   'Existing Project databases must complete the Project script migration 0032_project_membership before schema push'
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -35,6 +39,10 @@ export function runPush(url: string, devPush: boolean) {
   return { status: result.status, output: result.stdout + result.stderr }
 }
 
+/**
+ * Whether the `project`, `project_workspace`, and `project_membership_rollout` tables exist and
+ * `workspace.project_id` is NOT NULL.
+ */
 export async function projectSchema(sql: Sql) {
   const [state] = await sql`SELECT
     to_regclass('public.project') IS NOT NULL AS project,
@@ -110,6 +118,11 @@ export async function preProjectDatabase(run: (sql: Sql, url: string) => Promise
   }
 }
 
+/**
+ * Asserts the bootstrap gave every workspace a project (forks share their parent's, archived
+ * workspaces an archived one), installed the validated constraints, and recorded script migration
+ * 0032.
+ */
 export async function expectBootstrapped(sql: Sql) {
   expect(await projectSchema(sql)).toEqual({
     project: true,

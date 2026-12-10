@@ -51,6 +51,7 @@ export const TURN_WAIT_MS = 60_000
 /** One durable poll of the waiter (5 s), plus slack for a loaded machine. */
 export const POLL_SETTLES_MS = 8_000
 
+/** Calls a route handler with a JSON POST to `path` on the local app origin. */
 export function post(
   handler: typeof authorizePOST,
   path: string,
@@ -68,6 +69,7 @@ export function post(
   )
 }
 
+/** Polls `read` every 50 ms until `done` holds and returns that value; throws after `timeoutMs`. */
 export async function until<T>(
   read: () => Promise<T>,
   done: (value: T) => boolean,
@@ -82,6 +84,7 @@ export async function until<T>(
   }
 }
 
+/** The stored async tool call row for `toolCallId`, or undefined when none exists. */
 export async function storedCall(toolCallId: string) {
   const [row] = await db
     .select()
@@ -90,7 +93,9 @@ export async function storedCall(toolCallId: string) {
   return row
 }
 
+/** Fixture user who owns the workspace, every chat, and every desktop. */
 export const userId = generateId()
+/** Fixture workspace the user administers; every bound run is in it. */
 export const workspaceId = generateId()
 const chatIds: string[] = []
 const deviceIds: string[] = []

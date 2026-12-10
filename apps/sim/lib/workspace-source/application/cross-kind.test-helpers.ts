@@ -40,12 +40,15 @@ import {
 /** Local object storage the suite's uploads land in, under a temp directory. */
 let storageRoot = ''
 
+/** Fixture user who owns every workspace the suite creates. */
 export const ownerId = generateId()
 
+/** Session principal for the owner. */
 export const owner = createSessionPrincipal({ userId: ownerId, sessionId: generateId() })
 
 const workspaces = sourceWorkspaces()
 
+/** Every workspace kind, applied and read together. */
 export const KINDS: WorkspaceKind[] = [
   'table',
   'custom-tool',
@@ -55,6 +58,10 @@ export const KINDS: WorkspaceKind[] = [
   'workflow',
 ]
 
+/**
+ * Text source for one resource of each text kind: a table, two workflows, a custom tool with its
+ * code file, a skill, and a knowledge base.
+ */
 export const TEXT: Record<string, string> = {
   'tables/leads.ts': `// @sim-sdk 1
 import { column, defineTable } from '@sim/workflow-sdk/workspace'
@@ -110,11 +117,13 @@ export default defineKnowledgeBase({
 `,
 }
 
+/** Binary files: a workspace file and a document in the `Policies` knowledge base. */
 export const BLOBS: Record<string, Buffer> = {
   'files/notes.txt': Buffer.from('first notes'),
   'knowledge/policies/docs/refunds.md': Buffer.from('# Refunds\nWithin 30 days.\n'),
 }
 
+/** A workspace source directory: text files plus binary blobs by path. */
 export interface Directory {
   files: Record<string, string>
   blobs: Record<string, Buffer>
@@ -126,6 +135,10 @@ type ApplyOptions = Partial<Omit<ApplyWorkspaceSourceInput, 'workspaceId' | 'fil
 
 const runner = sourceRunner(KINDS, owner)
 
+/**
+ * Applies `dir` as the owner for every kind; blob bytes are staged and sent unless `carry` is
+ * false, which sends only their hashes.
+ */
 export function apply(workspaceId: string, dir: Directory, options: ApplyOptions = {}) {
   const { carry = true, ...input } = options
   return runner.apply(workspaceId, {
@@ -135,10 +148,12 @@ export function apply(workspaceId: string, dir: Directory, options: ApplyOptions
   })
 }
 
+/** Reads the workspace's source for every kind as the owner. */
 export function get(workspaceId: string) {
   return runner.get(workspaceId)
 }
 
+/** The diagnostics at `severity` as sorted `code kind:key` strings. */
 export function findings(
   diagnostics: ReadonlyArray<{ code: string; severity: string; kind?: string; key?: string }>,
   severity: string
@@ -211,6 +226,7 @@ export async function snapshot(workspaceId: string) {
   return { tables, workflows, tools, skills, files, bases, documents }
 }
 
+/** Creates a workspace owned by the fixture owner; cleaned up on teardown. */
 export async function newWorkspace(): Promise<string> {
   return workspaces.create({ name: 'Workspace source across kinds', ownerId })
 }

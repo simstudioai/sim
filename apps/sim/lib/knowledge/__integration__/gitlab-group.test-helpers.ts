@@ -24,6 +24,7 @@ import { replaceSearchSourcePermissions } from '@/lib/knowledge/application/sour
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+/** Ids of the seeded organization, workspace, users, and knowledge base. */
 export type GitlabGroupIds = Awaited<ReturnType<typeof seedKnowledgeAclFixture>>
 
 /** The suite's mutable provider state: each piece backs it with its own `let` bindings. */

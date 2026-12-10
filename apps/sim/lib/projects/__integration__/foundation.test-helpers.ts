@@ -20,12 +20,14 @@ import type { Sql } from 'postgres'
 import { afterAll, beforeEach, expect, it } from 'vitest'
 import { createProjectRecord } from '@/lib/projects/membership'
 
+/** Mocks feature flags so only `projects` is on, or every flag is off. */
 export function setProjectsEnabled(enabled: boolean) {
   featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
     async (flag) => enabled && flag === 'projects'
   )
 }
 
+/** Request metadata passed to project use cases. */
 export const request = { requestId: 'project-foundation-integration', headers: new Headers() }
 const checks: {
   name: string
@@ -71,6 +73,10 @@ export function discoveryPrincipal(
   }
 }
 
+/**
+ * Seeds owner, teammate, and outsider users, an optional organization, and a project with `count`
+ * chained fork workspaces the owner administers; the teammate administers only the first.
+ */
 export async function fixture(org = true, count = 2) {
   const ownerId = generateId()
   const teammateId = generateId()
@@ -158,6 +164,7 @@ export async function waitUntilBlockedBy(blockerPid: number, waitingIn: string) 
     .toBeGreaterThan(0)
 }
 
+/** Adds a second project with one workspace to the organization, owned by `ownerId`. */
 export async function addOrganizationProject(organizationId: string, ownerId: string) {
   const workspaceId = generateId()
   const projectId = await db.transaction(async (tx) => {
@@ -180,6 +187,7 @@ export async function addOrganizationProject(organizationId: string, ownerId: st
   return { workspaceId, projectId }
 }
 
+/** Inserts a deployed, public-API workflow in the workspace; returns its id. */
 export async function addWorkflow(workspaceId: string, userId: string) {
   const id = generateId()
   const now = new Date()

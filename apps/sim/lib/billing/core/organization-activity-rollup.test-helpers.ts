@@ -33,6 +33,10 @@ import {
 
 const databaseUrl = readTestDatabaseUrl()
 const schemaName = `activity_rollup_${generateId().replaceAll('-', '')}`
+/**
+ * Connection pinned to this file's private schema, with a non-UTC session timezone so a read that
+ * leans on it fails.
+ */
 export const connection = postgres(databaseUrl, {
   max: 4,
   prepare: false,
@@ -40,14 +44,22 @@ export const connection = postgres(databaseUrl, {
   connection: { search_path: schemaName, timezone: 'Pacific/Auckland' },
   onnotice: () => undefined,
 })
+/** Drizzle client over `connection`, so its queries resolve to the private schema. */
 export const database = drizzle(connection, { schema })
 
+/** One hour in milliseconds. */
 export const HOUR = 60 * 60 * 1000
+/** One day in milliseconds. */
 export const DAY = 24 * HOUR
 /** Real time: the pass and the marks compare against the database clock. */
 export const NOW = new Date()
+/** Start of the hour containing `NOW`, in epoch milliseconds. */
 export const NOW_HOUR = Math.floor(NOW.getTime() / HOUR) * HOUR
 
+/**
+ * Zones the rollup is compared in, covering half-hour, quarter-hour, and southern-hemisphere
+ * offsets.
+ */
 export const TIMEZONES = [
   'UTC',
   'America/Los_Angeles',
@@ -150,6 +162,7 @@ function seedLogs() {
   return rows
 }
 
+/** Bulk-inserts raw execution log rows into the private schema's `workflow_execution_logs`. */
 export async function insertLogs(rows: object[]) {
   await connection.unsafe(
     `INSERT INTO workflow_execution_logs (id, workspace_id, workflow_id, execution_id,
@@ -175,6 +188,7 @@ const PASS_OPTIONS: ActivityRollupPassOptions = {
   backfillMinGapMs: 0,
 }
 
+/** Runs one rollup pass at `now` with no late-end margin and an unthrottled backfill. */
 export function runPass(now = NOW, options: Partial<ActivityRollupPassOptions> = {}) {
   return runActivityRollupPass({ ...PASS_OPTIONS, ...options, now: () => now })
 }
@@ -245,6 +259,10 @@ export function longWindow(): Case {
   return testCase
 }
 
+/**
+ * The activity scope a case reads: its organization (default `org-a`), optional workspace, and
+ * window bounds.
+ */
 export function scopeOf(testCase: Case): ActivityScope {
   return {
     organizationId: testCase.organizationId ?? 'org-a',
@@ -253,7 +271,6 @@ export function scopeOf(testCase: Case): ActivityScope {
   }
 }
 
-/** The rollup read, or the legacy read the use case falls back to when the rollup cannot serve. */
 /**
  * Whether every compared read must come from the rollup. Off only in the cases that make the
  * rollup unusable on purpose, where the use case's fallback to the legacy read is what is checked.
@@ -262,6 +279,10 @@ interface Expectation {
   served?: boolean
 }
 
+/**
+ * The rollup read, or the legacy read the use case falls back to when the rollup cannot serve;
+ * asserts it was served unless `served` is false.
+ */
 export async function servedSummary(
   testCase: Case,
   timezone: string,
@@ -276,6 +297,7 @@ export async function servedSummary(
   return summarizeActivityDays(days, timestamps, bucket)
 }
 
+/** The summary computed from the legacy raw-log read alone. */
 export async function legacySummary(testCase: Case, timezone: string) {
   const scope = scopeOf(testCase)
   const bucket = resolveUsageBucket(testCase.window)
@@ -283,6 +305,7 @@ export async function legacySummary(testCase: Case, timezone: string) {
   return summarizeActivityDays(await readActivityDays(scope, timezone), timestamps, bucket)
 }
 
+/** Asserts the served summary equals the legacy summary for every case in each zone. */
 export async function expectSummariesMatch(timezones: string[], expectation: Expectation = {}) {
   for (const timezone of timezones) {
     for (const testCase of cases(timezone)) {
@@ -294,6 +317,10 @@ export async function expectSummariesMatch(timezones: string[], expectation: Exp
   }
 }
 
+/**
+ * Asserts every breakdown page, for each dimension and sort, matches the legacy read for every case
+ * in each zone.
+ */
 export async function expectBreakdownsMatch(
   timezones: string[],
   { served: mustServe = true }: Expectation = {}
@@ -321,6 +348,7 @@ export async function expectBreakdownsMatch(
   }
 }
 
+/** Asserts both summaries and breakdowns match the legacy reads. */
 export async function expectEquivalent(
   timezones = ['UTC', 'Asia/Kathmandu'],
   expectation: Expectation = {}
@@ -387,6 +415,7 @@ export async function blockedAttempts(hour: string): Promise<number | null> {
   return row?.attempts ?? null
 }
 
+/** Removes the view and function {@link gateHour} installed and restores the base table. */
 export async function ungateHour(): Promise<void> {
   await connection.unsafe(`
     DROP VIEW workflow_execution_logs;
