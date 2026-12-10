@@ -51,6 +51,7 @@ type AttachmentProvider =
   | 'thinkingmachines'
   | 'minimax'
   | 'alibaba'
+  | 'bf16'
 
 export interface PreparedProviderAttachment {
   file: UserFile
@@ -195,6 +196,7 @@ const PROVIDER_SUPPORTED_LABELS: Record<AttachmentProvider, string> = {
   thinkingmachines: 'no file attachments in the current API adapter',
   minimax: 'images through image_url message parts',
   alibaba: 'images through image_url message parts on multimodal models',
+  bf16: 'images through image_url message parts on multimodal models',
 }
 
 function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvider | null {
@@ -224,6 +226,7 @@ function getAttachmentProvider(providerId: ProviderId | string): AttachmentProvi
   if (providerId === 'thinkingmachines') return 'thinkingmachines'
   if (providerId === 'minimax') return 'minimax'
   if (providerId === 'alibaba') return 'alibaba'
+  if (providerId === 'bf16') return 'bf16'
   return null
 }
 
@@ -436,6 +439,7 @@ function isMimeTypeSupportedByProvider(
     case 'kimi':
     case 'minimax':
     case 'alibaba':
+    case 'bf16':
       return isImageMimeType(mimeType)
     case 'deepseek':
     case 'cerebras':

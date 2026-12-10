@@ -44,6 +44,7 @@ import {
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { BF16Icon } from '@/components/icons/bf16'
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
@@ -79,6 +80,7 @@ const PROVIDER_ICONS: Readonly<Record<string, ComponentType<{ className?: string
   anthropic: AnthropicIcon,
   baseten: BasetenIcon,
   bedrock: BedrockIcon,
+  bf16: BF16Icon,
   cerebras: CerebrasIcon,
   deepseek: DeepseekIcon,
   fireworks: FireworksIcon,

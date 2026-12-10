@@ -9,6 +9,7 @@ export const BYOK_ONLY_PROVIDERS = {
   thinkingmachines: 'Thinking Machines',
   minimax: 'MiniMax',
   alibaba: 'Alibaba Cloud',
+  bf16: 'BF16',
   'ollama-cloud': 'Ollama Cloud',
   kie: 'Kie',
   'vercel-ai-gateway': 'Vercel AI Gateway',

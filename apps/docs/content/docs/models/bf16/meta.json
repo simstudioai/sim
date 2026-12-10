@@ -1,0 +1,19 @@
+{
+  "title": "BF16",
+  "pages": [
+    "deepseek-deepseek-v4-1-flash-uncensored",
+    "deepseek-deepseek-v4-1-flash-uncensored-fast",
+    "qwen-qwen4-35b-a3b-uncensored",
+    "zai-org-glm-5-3-flash-uncensored",
+    "zai-org-glm-5-3-uncensored",
+    "moonshotai-kimi-k3-1-pro-uncensored"
+  ],
+  "labels": {
+    "deepseek-deepseek-v4-1-flash-uncensored": "DeepSeek V4.1 Flash Uncensored",
+    "deepseek-deepseek-v4-1-flash-uncensored-fast": "DeepSeek V4.1 Flash Uncensored Fast",
+    "qwen-qwen4-35b-a3b-uncensored": "Qwen 4 35B A3B Uncensored",
+    "zai-org-glm-5-3-flash-uncensored": "Zai Org GLM 5.3 Flash Uncensored",
+    "zai-org-glm-5-3-uncensored": "Zai Org GLM 5.3 Uncensored",
+    "moonshotai-kimi-k3-1-pro-uncensored": "Moonshot AI Kimi K3.1 Pro Uncensored"
+  }
+}

@@ -22,6 +22,7 @@ export const byokProviderIdSchema = z.enum([
   'thinkingmachines',
   'minimax',
   'alibaba',
+  'bf16',
   'falai',
   'firecrawl',
   'exa',

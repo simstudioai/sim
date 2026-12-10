@@ -174,6 +174,7 @@ const providers: Record<ProviderId, ProviderMetadata> = {
   thinkingmachines: buildProviderMetadata('thinkingmachines'),
   minimax: buildProviderMetadata('minimax'),
   alibaba: buildProviderMetadata('alibaba'),
+  bf16: buildProviderMetadata('bf16'),
   'vercel-ai-gateway': buildProviderMetadata('vercel-ai-gateway'),
 }
 

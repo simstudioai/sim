@@ -597,6 +597,7 @@ describe.each([
   { provider: 'thinkingmachines', model: 'thinkingmachines/inkling', name: 'Thinking Machines' },
   { provider: 'minimax', model: 'minimax/minimax-m3', name: 'MiniMax' },
   { provider: 'alibaba', model: 'qwen4-max', name: 'Alibaba Cloud' },
+  { provider: 'bf16', model: 'bf16/deepseek/deepseek-v4.1-flash-uncensored', name: 'BF16' },
   { provider: 'ollama-cloud', model: 'ollama-cloud/glm-5.3', name: 'Ollama Cloud' },
   { provider: 'kie', model: 'kie/custom', name: 'Kie' },
   {

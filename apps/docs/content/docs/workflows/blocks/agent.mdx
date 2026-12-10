@@ -78,6 +78,12 @@ Select `qwen4-max`, `qwen3.7-plus`, `qwen3.8-flash`, or the open-weight `qwen3.8
 
 Bring your own Model Studio API key from the Singapore (International) region; keys from other regions don't work with this endpoint. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → Alibaba Cloud**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Forcing a tool turns thinking off for that request, because Qwen can't force a tool while thinking. Structured outputs are requested through the prompt. Images are sent to multimodal models.
 
+#### BF16
+
+Select a model beginning with `bf16/` to run 1M-context open-weight coding models through [bf16.ai](https://bf16.ai)'s OpenAI-compatible API, including `bf16/deepseek/deepseek-v4.1-flash-uncensored`, `bf16/qwen/qwen4-35b-a3b-uncensored`, `bf16/zai-org/glm-5.3-flash-uncensored`, `bf16/zai-org/glm-5.3-uncensored`, and `bf16/moonshotai/kimi-k3.1-pro-uncensored`.
+
+Bring your own BF16 API key. On Sim Cloud, a workspace admin can add it under **Workspace settings → BYOK → BF16**. On self-hosted Sim, provide the key in the Agent block's **API Key** field, using a [secret reference](/platform/credentials). Multimodal models accept image attachments via `image_url`.
+
 #### Jev evaluation models
 
 Select `jev-latest` from TypeSafe in the Agent model selector. Hosted Sim supplies a key and bills model usage through the normal credit system; workspace or organization BYOK keys override the hosted key without model charges. Self-hosted users enter their TypeSafe key in the block. Use `jev-1.13.0` to pin a version or `jev-preview` to follow preview releases. These models use **State** and **Questions** in place of conversational messages. State accepts text or a reference to a JSON object or array. Questions is a JSON object keyed by the answer names you want:

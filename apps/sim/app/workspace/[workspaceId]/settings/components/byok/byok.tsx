@@ -48,6 +48,7 @@ import {
   ZaiIcon,
   ZeroBounceIcon,
 } from '@/components/icons'
+import { BF16Icon } from '@/components/icons/bf16'
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
@@ -222,6 +223,13 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
     icon: QwenIcon,
     description: 'LLM calls',
     placeholder: 'Enter your Model Studio (Singapore) API key',
+  },
+  {
+    id: 'bf16',
+    name: 'BF16',
+    icon: BF16Icon,
+    description: 'LLM calls',
+    placeholder: 'Enter your BF16 API key',
   },
   {
     id: 'falai',
@@ -429,6 +437,7 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
       'thinkingmachines',
       'minimax',
       'alibaba',
+      'bf16',
       'falai',
     ],
   },
