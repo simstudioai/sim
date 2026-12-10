@@ -18,13 +18,11 @@
  * `--changed` diffs `<base>...HEAD` and ignores git's exit status, so that lookup failing would
  * check nothing and pass; here a failed git call fails the run. Files staging gained since the
  * branch point are in the diff too, which only checks more. Untracked files count as changed.
- * Given a head, only the committed range `<base>..<head>` counts and untracked files do not.
  *
  * CI runs this for pull requests into staging. Pushes, merge groups, and pull requests into main
- * check the whole tree (`bun run lint:check`); the pre-push hook passes `HEAD`.
+ * check the whole tree (`bun run lint:check`).
  *
- * Usage: `bun run lint:changed [base] [head]` (base defaults to `origin/staging`; without a head the
- * working tree and its untracked files are compared).
+ * Usage: `bun run lint:changed [base]` (base defaults to `origin/staging`).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -91,15 +89,12 @@ function biomeCheck(paths: string[]): number {
 }
 
 const base = process.argv[2] ?? 'origin/staging'
-const head = process.argv[3]
 // Deletions count toward the fallback (removing an `.editorconfig` changes every file under it);
 // only files that still exist are passed to Biome.
-const touched = head
-  ? git(['diff', '--name-only', '-z', '--no-renames', base, head, '--'])
-  : [
-      ...git(['diff', '--name-only', '-z', '--no-renames', base, '--']),
-      ...git(['ls-files', '--others', '--exclude-standard', '-z']),
-    ]
+const touched = [
+  ...git(['diff', '--name-only', '-z', '--no-renames', base, '--']),
+  ...git(['ls-files', '--others', '--exclude-standard', '-z']),
+]
 const changed = touched.filter(
   (file) => existsSync(path.join(ROOT, file)) && !inIgnoredFolder(file)
 )

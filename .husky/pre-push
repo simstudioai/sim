@@ -39,11 +39,12 @@ done
 
 # Lint and type-check read the working tree, so they judge the pushed commit only when nothing they
 # read differs from it: no uncommitted change to a tracked file and no untracked file the type-check
-# could read (TypeScript, JavaScript under `allowJs`, JSON under `resolveJsonModule`), and no
-# untracked `.editorconfig`, which biome's formatter reads. Otherwise they could fail a sound
-# commit or pass a broken one.
+# could read (TypeScript, JavaScript under `allowJs`, JSON under `resolveJsonModule`) or biome
+# checks (CSS, GraphQL, JSONC, and the `.editorconfig` its formatter reads; a whole-tree lint walks
+# the working tree). Otherwise they could fail a sound commit or pass a broken one.
 if ! git diff --quiet HEAD || [ -n "$(git ls-files --others --exclude-standard -- \
-  '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json' '*.editorconfig')" ]; then
+  '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json' '*.jsonc' '*.css' \
+  '*.graphql' '*.gql' '*.editorconfig')" ]; then
   echo "pre-push: uncommitted changes or untracked source files; leaving lint, type-check and generated artifacts to CI"
   exit 0
 fi
@@ -61,7 +62,7 @@ fi
 # reads files that exist.
 changed=$(git diff --name-only "$base" HEAD)
 [ -z "$changed" ] && exit 0
-bun run lint:changed "$base" HEAD
+bun run lint:changed "$base"
 
 if printf '%s\n' "$changed" | grep -qE '^scripts/'; then
   bun run type-check:scripts:esm
