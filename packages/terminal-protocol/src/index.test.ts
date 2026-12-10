@@ -32,6 +32,11 @@ describe('describeRunningCommand', () => {
     expect(describeRunningCommand('& "C:\\Git\\bin\\git.EXE" status', 'pwsh')).toBe('git')
   })
 
+  it('keeps an escaped space inside the program path', () => {
+    expect(describeRunningCommand('/Applications/My\\ Tool/bin/x --flag')).toBe('x')
+    expect(describeRunningCommand('& C:\\My` Tools\\node.exe x', 'pwsh')).toBe('node')
+  })
+
   it('keeps a quoted program path with spaces whole', () => {
     expect(describeRunningCommand('& "C:\\Program Files\\Git\\bin\\git.exe" status', 'pwsh')).toBe(
       'git'

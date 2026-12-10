@@ -18,7 +18,6 @@ import type { EventRecorder } from '@/main/observability'
 import {
   createMainWindow,
   guardVisibilityListenersAfterDestroy,
-  handleSecondInstance,
   resolvePermission,
   setupPermissionHandlers,
 } from '@/main/window'
@@ -249,33 +248,6 @@ describe('createMainWindow', () => {
       reportTheme('darwin')('dark', 'dark')
       expect(nativeTheme.themeSource).toBe('system')
     })
-  })
-})
-
-describe('handleSecondInstance', () => {
-  function deps(platform: NodeJS.Platform) {
-    const existing = new BrowserWindow()
-    return {
-      existing,
-      ensureMainWindow: vi.fn(() => Promise.resolve(existing)),
-      createWindow: vi.fn(() => Promise.resolve(new BrowserWindow())),
-      showWindow: vi.fn(),
-      platform,
-    }
-  }
-
-  it('surfaces the running window on Windows instead of opening another', async () => {
-    const d = deps('win32')
-    await handleSecondInstance(d)
-    expect(d.createWindow).not.toHaveBeenCalled()
-    expect(d.showWindow).toHaveBeenCalledWith(d.existing)
-  })
-
-  it('still opens another window for an explicit extra launch on macOS', async () => {
-    const d = deps('darwin')
-    await handleSecondInstance(d)
-    expect(d.createWindow).toHaveBeenCalledOnce()
-    expect(d.showWindow).not.toHaveBeenCalled()
   })
 })
 

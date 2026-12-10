@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { type BuildOptions, build } from 'esbuild'
 import postcss from 'postcss'
 import loadPostcssConfig from 'postcss-load-config'
@@ -166,6 +165,6 @@ async function run(): Promise<void> {
 }
 
 run().catch((error) => {
-  logger.error('Desktop build failed', { error: getErrorMessage(error) })
+  logger.error('Desktop build failed', { error })
   process.exit(1)
 })

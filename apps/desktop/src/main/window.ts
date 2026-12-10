@@ -510,27 +510,3 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
 
   return win
 }
-
-export interface SecondInstanceDeps {
-  /** The existing full Sim window, creating one only when none is open. */
-  ensureMainWindow: () => Promise<BrowserWindow>
-  createWindow: () => Promise<BrowserWindow>
-  showWindow: (win: BrowserWindow) => void
-  /** Injectable for platform-specific lifecycle tests. */
-  platform?: NodeJS.Platform
-}
-
-/**
- * Answers a second OS launch forwarded by the single-instance lock. On
- * Windows every Start-menu, taskbar, or shortcut launch while Sim runs
- * arrives here, so it must surface the window the user already has rather
- * than stack a new one per click. macOS only sees this for an explicit extra
- * launch (`open -n`), which keeps meaning "another window".
- */
-export async function handleSecondInstance(deps: SecondInstanceDeps): Promise<void> {
-  if ((deps.platform ?? process.platform) === 'darwin') {
-    await deps.createWindow()
-    return
-  }
-  deps.showWindow(await deps.ensureMainWindow())
-}

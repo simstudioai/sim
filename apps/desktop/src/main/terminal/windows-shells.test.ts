@@ -33,6 +33,11 @@ interface ShellUnderTest {
   fail: string
   /** A cmdlet that fails, which sets no exit code of its own. */
   failingCmdlet?: string
+  /**
+   * Swaps in a prompt that writes `sim-prompt-noise` to the host itself, as a profile's custom
+   * prompt might. It replaces the prompt the integration wrapped, which a profile would have set.
+   */
+  hostWritingPrompt?: string
   /** A Windows path as a quoted argument this shell reads. */
   quote(path: string): string
   cd: string
@@ -46,6 +51,7 @@ const POWERSHELL: Omit<ShellUnderTest, 'name' | 'path'> = {
   succeed: (n) => `Write-Output sim-ok-${n}`,
   fail: 'cmd /c exit 3',
   failingCmdlet: 'Get-Item -LiteralPath C:\\sim-does-not-exist',
+  hostWritingPrompt: "$Global:__SimPrompt = { Write-Host 'sim-prompt-noise'; 'PS> ' }",
   quote: (path) => `'${path}'`,
   cd: 'Set-Location -LiteralPath',
   call: '&',
@@ -179,6 +185,21 @@ describe.runIf(process.platform === 'win32')('the agent terminal on Windows', ()
         expect(after.output).toContain('code-3')
         // The same failing code again is still the program's, not a stale one.
         expect(await run(terminal, 'call-native-again', shell.fail)).toMatchObject({ exitCode: 3 })
+      },
+      SHELL_TEST_TIMEOUT_MS
+    )
+
+    it.runIf(installed && shell.hostWritingPrompt !== undefined)(
+      "keeps what the user's prompt writes out of command results",
+      async () => {
+        const terminal = open(shell)
+        const installing = await run(terminal, 'call-prompt', shell.hostWritingPrompt ?? '')
+        const result = await run(terminal, 'call-after-prompt', shell.succeed(1))
+
+        expect(installing.output).not.toContain('sim-prompt-noise')
+        expect(result).toMatchObject({ status: 'completed', exitCode: 0 })
+        expect(result.output).toContain('sim-ok-1')
+        expect(result.output).not.toContain('sim-prompt-noise')
       },
       SHELL_TEST_TIMEOUT_MS
     )

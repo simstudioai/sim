@@ -20,7 +20,7 @@
  * the source of truth for how those calls travel to the desktop main process.
  */
 
-import { truncate } from '@sim/utils/string'
+import { escapeRegExp, truncate } from '@sim/utils/string'
 
 /** The single tool the model calls; what it does is in `operation`. */
 export const TERMINAL_TOOL_NAME = 'terminal'
@@ -381,10 +381,14 @@ function lastCommandSegment(command: string, syntax: ShellSyntax): string {
   return command.slice(start).trim()
 }
 
-/** A segment's words, each quoted run kept whole so `"C:\Program Files\x.exe"` is one word. */
+/**
+ * A segment's words, each quoted run and escaped character kept inside its word, so
+ * `"C:\Program Files\x.exe"` and `/My\ Tool/x` are one word each.
+ */
 function shellWords(segment: string, syntax: ShellSyntax): string[] {
   const quoted = [...syntax.quotes].map((quote) => `${quote}[^${quote}]*${quote}`)
-  return segment.match(new RegExp(`(?:${[...quoted, '\\S'].join('|')})+`, 'g')) ?? []
+  const escaped = `${escapeRegExp(syntax.escape)}.`
+  return segment.match(new RegExp(`(?:${[...quoted, escaped, '\\S'].join('|')})+`, 'g')) ?? []
 }
 
 /**

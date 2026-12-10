@@ -129,7 +129,6 @@ import { showShellDialogOver } from '@/main/visible-dialog'
 import {
   createMainWindow,
   guardVisibilityListenersAfterDestroy,
-  handleSecondInstance,
   setupPermissionHandlers,
 } from '@/main/window'
 import { attachWindowOpenPolicy, isPopupContents, type WindowPolicyDeps } from '@/main/windows'
@@ -1004,14 +1003,14 @@ function main(): void {
     return committedRelaunchPending || quitGuard.isInterruptionConfirmed()
   }
 
+  // Windows forwards every Start menu, taskbar or shortcut launch while Sim runs, so it surfaces
+  // the window the user already has instead of stacking a new one per click. macOS forwards only
+  // an explicit extra launch (`open -n`), which keeps meaning "another window".
   app.on('second-instance', () => {
-    void (startupReady ?? app.whenReady()).then(() =>
-      handleSecondInstance({
-        ensureMainWindow,
-        createWindow: () => createAndLoadAppWindow(),
-        showWindow: showMainWindow,
-      })
-    )
+    void (startupReady ?? app.whenReady()).then(async () => {
+      if (process.platform === 'darwin') await createAndLoadAppWindow()
+      else showMainWindow(await ensureMainWindow())
+    })
   })
 
   app.on('window-all-closed', () => {

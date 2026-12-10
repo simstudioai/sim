@@ -153,7 +153,7 @@ describe('installTray', () => {
     }
     vi.mocked(nativeImage.createFromPath).mockReturnValueOnce({
       isEmpty: () => false,
-      resize: () => resized,
+      crop: () => ({ resize: () => resized }),
     } as never)
     vi.mocked(session.fromPartition).mockReturnValue({
       fetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ chats: [] }) })),

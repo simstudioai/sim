@@ -481,10 +481,13 @@ if (Test-Path -Path Function:\PSConsoleHostReadLine) {
       $markers += (__Sim-Osc "D;$exitCode")
     }
     $markers += (__Sim-Osc 'A')
+    # Written before the user's prompt runs, so anything it writes itself (Write-Host,
+    # [Console]::Write) lands after the finish marker instead of in the command's output.
+    [Console]::Write($markers)
     # Hands the user's prompt the $? it would have seen, for prompts that show the last result.
     if (-not $succeeded) { Write-Error 'failure' -ErrorAction Ignore }
     $userPrompt = (& $Global:__SimPrompt) -join ''
-    $markers + $userPrompt + (__Sim-Osc 'B')
+    $userPrompt + (__Sim-Osc 'B')
   }
 }
 `

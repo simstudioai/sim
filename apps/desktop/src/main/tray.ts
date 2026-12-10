@@ -414,6 +414,13 @@ function macTrayIcon(channel: DesktopChannel): NativeImage | null {
 }
 
 /**
+ * The part of the 512px dock icon the tray shows: its squircle fills 412px inside a 50px
+ * transparent margin, so this keeps the squircle plus the 4% padding the `.ico` frames from
+ * `scripts/generate-windows-icons.ts` give it, and the tray matches the taskbar icon.
+ */
+const WINDOWS_TRAY_ICON_CROP = { x: 32, y: 32, width: 448, height: 448 }
+
+/**
  * Full-colour app icon for the Windows notification area, which never tints
  * template images (a black glyph vanishes on a dark taskbar). The per-channel
  * app icon already marks its environment, so no subscript is drawn. Each
@@ -428,7 +435,9 @@ function windowsTrayIcon(channel: DesktopChannel): NativeImage | null {
   }
   const sized = (scale: number) => {
     const edge = Math.round(WINDOWS_TRAY_ICON_SIZE * scale)
-    return source.resize({ width: edge, height: edge, quality: 'best' })
+    return source
+      .crop(WINDOWS_TRAY_ICON_CROP)
+      .resize({ width: edge, height: edge, quality: 'best' })
   }
   const icon = sized(1)
   for (const scaleFactor of WINDOWS_TRAY_SCALE_FACTORS) {
