@@ -1039,6 +1039,7 @@ export const STORAGE_CAPABILITY = defineCapability({
       requires: allOf(envField('AWS_REGION'), envField('S3_BUCKET_NAME')),
       pairedFields: [['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']],
       optionalFields: [
+        envField('S3_EXECUTION_FILES_BUCKET_NAME'),
         envField('S3_ENDPOINT', {
           validation: {
             kind: 'url',
