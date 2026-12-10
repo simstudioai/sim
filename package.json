@@ -64,6 +64,7 @@
     "check:trigger-block-cycle": "bun run scripts/check-trigger-block-cycle.ts",
     "check:import-specifiers": "bun run scripts/check-import-specifiers.ts",
     "check:sql-date-binding": "bun run scripts/check-sql-date-binding.ts",
+    "check:deployment-settings": "bun run scripts/check-deployment-settings.ts",
     "check:env-numbers": "bun run scripts/check-env-numbers.ts",
     "check:pending-drop-tables": "bun run scripts/check-pending-drop-tables.ts",
     "check:zustand-v5": "bun run scripts/check-zustand-v5-selectors.ts",

@@ -2,10 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { loadEnvConfig } from '@next/env'
-import {
-  CORE_CONFIGURATION_KEYS,
-  DEPLOYMENT_CONFIGURATION_KEYS,
-} from '@sim/deployment-config/env-capabilities'
+import { requiredDeploymentSettingKeys } from '@sim/deployment-config/deployment-settings'
+import { DEPLOYMENT_CONFIGURATION_KEYS } from '@sim/deployment-config/env-capabilities'
 import { toRecordOrNull } from '@sim/utils/object'
 import { parseComposeProjects } from './compose-project'
 import { isPlaceholder, parseEnv, ROOT, SHARED_KEYS } from './env-files'
@@ -90,16 +88,10 @@ const DEVELOPMENT_ENV_FILES = [
 const DISCOVERY_COMMAND_TIMEOUT_MS = 10_000
 const DEPLOYMENT_CONFIGURATION_KEY_SET = new Set(DEPLOYMENT_CONFIGURATION_KEYS)
 const SPLIT_REQUIRED_KEYS = {
-  sim: CORE_CONFIGURATION_KEYS,
-  realtime: [
-    'DATABASE_URL',
-    'BETTER_AUTH_SECRET',
-    'INTERNAL_API_SECRET',
-    'NEXT_PUBLIC_APP_URL',
-    'REDIS_URL',
-  ],
-  db: ['DATABASE_URL'],
-} as const
+  sim: requiredDeploymentSettingKeys('app'),
+  realtime: requiredDeploymentSettingKeys('realtime'),
+  db: requiredDeploymentSettingKeys('db'),
+}
 
 function defaultRunner(
   command: string,

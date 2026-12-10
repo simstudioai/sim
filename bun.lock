@@ -196,6 +196,7 @@
         "zod": "4.3.6",
       },
       "devDependencies": {
+        "@sim/deployment-config": "workspace:*",
         "@sim/testing": "workspace:*",
         "@sim/tsconfig": "workspace:*",
         "@types/node": "24.19.2",

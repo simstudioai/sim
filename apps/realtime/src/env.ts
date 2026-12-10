@@ -1,12 +1,11 @@
+import type { DeploymentSettingKeyFor } from '@sim/deployment-config/deployment-settings'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
 
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+/** Every deployment setting realtime reads; the type fails when the registry gains or drops one. */
+const deploymentSettings = {
   DATABASE_URL: z.string().url(),
-  DATABASE_URL_REALTIME: z.string().url().optional(),
-  DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
   REDIS_URL: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string({ error: 'REDIS_URL is required' }).url()
@@ -16,6 +15,13 @@ const EnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
+} satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>
+
+const EnvSchema = z.object({
+  ...deploymentSettings,
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL_REALTIME: z.string().url().optional(),
+  DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
   /** Deprecated name for TRUSTED_ORIGINS; both are read. */
   ALLOWED_ORIGINS: z.string().optional(),
   PORT: z.coerce.number().int().positive().default(3002),
