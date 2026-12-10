@@ -383,13 +383,18 @@ export async function getApiKeyWithBYOK(
     return { apiKey: 'empty', isBYOK: false }
   }
 
+  /**
+   * The self-hosted providers' deployment keys (`VLLM_API_KEY`, `LITELLM_API_KEY`) are never
+   * resolved here: only the provider client knows whether the request goes to the deployment's
+   * own base URL, and it adds the key for that URL alone. An empty key means "none from the caller".
+   */
   if (provider === 'vllm') {
-    return { apiKey: userProvidedKey || env.VLLM_API_KEY || 'empty', isBYOK: false }
+    return { apiKey: userProvidedKey || '', isBYOK: false }
   }
 
   /**
    * A workspace (or inherited organization) LiteLLM entry names its own server and takes
-   * precedence over the deployment's `LITELLM_*` env. The env key is never sent to it.
+   * precedence over the deployment's `LITELLM_*` env.
    */
   if (provider === 'litellm') {
     const byokResult = await getBYOKKey(workspaceId, 'litellm', { signal })
@@ -401,7 +406,7 @@ export async function getApiKeyWithBYOK(
       })
       return { ...byokResult, apiKey: byokResult.apiKey || 'empty' }
     }
-    return { apiKey: userProvidedKey || env.LITELLM_API_KEY || 'empty', isBYOK: false }
+    return { apiKey: userProvidedKey || '', isBYOK: false }
   }
 
   if (provider === 'fireworks') {
