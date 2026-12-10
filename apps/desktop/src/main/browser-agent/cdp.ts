@@ -52,6 +52,8 @@ export interface CdpCallbacks {
 /** Per-tab callbacks, so a background tab's events reach ITS driver, not the
  * most-recently-instrumented tab's. */
 const callbacksByContents = new WeakMap<WebContents, CdpCallbacks>()
+/** Pages whose current dialog was answered before Electron opened its native sheet for it. */
+const answeredBeforeSheet = new WeakSet<WebContents>()
 /** Contents already instrumented (attach survives for the tab's lifetime). */
 const instrumented = new WeakSet<WebContents>()
 /** Tracks trusted input currently being dispatched by the agent itself. */
@@ -122,6 +124,11 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
         params as Record<string, unknown>,
         typeof sessionId === 'string' ? sessionId : undefined
       )
+    })
+    // Electron's own `-run-dialog` listener opens the sheet synchronously and was added first.
+    const electronEvents: NodeJS.EventEmitter = contents
+    electronEvents.on('-run-dialog', () => {
+      if (answeredBeforeSheet.delete(contents)) closeAnsweredNativeDialogs(contents)
     })
   }
 
@@ -198,10 +205,12 @@ function handleDebuggerEvent(
   const callbacks = callbacksByContents.get(contents)
   if (method === 'Page.javascriptDialogClosed') {
     closeAnsweredNativeDialogs(contents)
+    answeredBeforeSheet.add(contents)
     callbacks?.onDialogClosed()
     return
   }
   if (method === 'Page.javascriptDialogOpening') {
+    answeredBeforeSheet.delete(contents)
     const type = String(params.type ?? 'dialog')
     const rawMessage = String(params.message ?? '')
     const message = truncateAtCodePoint(rawMessage, 500, '')
@@ -229,7 +238,8 @@ function handleDebuggerEvent(
  * the page's call without closing it: the sheet stayed on the Sim window, holding its keyboard
  * focus, until the page navigated. This closes it the way Electron does on navigation. Chromium
  * reports the close inside the answer, before the page runs again, so every sheet still open on
- * this page belongs to an answered dialog.
+ * this page belongs to an answered dialog. Chromium tells CDP about a dialog before Electron opens
+ * its sheet, so an answer given right away lands first; `-run-dialog` then closes that sheet.
  */
 function closeAnsweredNativeDialogs(contents: WebContents): void {
   if (contents.isDestroyed() || contents.emit('-cancel-dialogs')) return
