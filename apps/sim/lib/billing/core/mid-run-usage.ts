@@ -14,6 +14,7 @@ import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
+import { reserveSpendHold, type SpendHoldRequest } from '@/lib/billing/core/spend-holds'
 import {
   checkExecutionUsageLimits,
   USAGE_GATE_SETTLE_TIMEOUT_MS,
@@ -61,6 +62,8 @@ interface MidRunUsageReadOptions {
    * keeps the cached admission.
    */
   uncachedForCappedPayer?: boolean
+  /** The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). */
+  hold?: SpendHoldRequest
 }
 
 /**
@@ -156,10 +159,11 @@ async function readGateVerdict(
   unrecordedCost: number,
   options: MidRunUsageReadOptions
 ): Promise<MidRunUsageVerdict> {
+  const capped = runCapEnforcement(attribution) === 'strict'
   let usage: AttributedUsageLimitsResult
   try {
     usage =
-      options.uncachedForCappedPayer && runCapEnforcement(attribution) === 'strict'
+      options.uncachedForCappedPayer && capped
         ? await withinDeadline(
             () => checkAttributedUsageLimits(attribution),
             Date.now() + USAGE_GATE_SETTLE_TIMEOUT_MS
@@ -173,7 +177,20 @@ async function readGateVerdict(
   }
   if (!usage.isExceeded) {
     const scope = limitReachedWith(usage, unrecordedCost)
-    return scope ? { status: 'exceeded', scope } : { status: 'within' }
+    if (scope) return { status: 'exceeded', scope }
+    if (!options.hold || !capped || !usage.payerUsage) return { status: 'within' }
+    const { currentUsage, limit } = usage.payerUsage
+    try {
+      const held = await reserveSpendHold(
+        attribution.billingEntity,
+        options.hold,
+        limit - currentUsage
+      )
+      return held ? { status: 'within' } : { status: 'exceeded', scope: 'payer' }
+    } catch (error) {
+      logger.warn('Spend hold could not be reserved', { error: getErrorMessage(error) })
+      return { status: 'unknown' }
+    }
   }
   if (usage.reason === 'billing_blocked') {
     return { status: 'blocked', ...(usage.message ? { message: usage.message } : {}) }

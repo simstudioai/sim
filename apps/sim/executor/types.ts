@@ -726,6 +726,11 @@ export interface ExecutionContext {
 /** A run's running model spend, and when its usage limit may next be read after a read failed. */
 export interface UnrecordedModelCost {
   total: number
+  /**
+   * The spend hold this spend is held under for a capped payer: the id of the run whose log
+   * records it, which releases the hold.
+   */
+  spendHoldId?: string
   readDeferredUntil?: number
   /** Agent turns whose journaled spend `total` already holds. */
   countedTurnIds?: Set<string>

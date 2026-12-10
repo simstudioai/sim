@@ -20,7 +20,9 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { markFinishedRunsDirty } from '@/lib/billing/activity-rollup/marks'
 import { checkUsageStatus as checkResolvedUsageStatus } from '@/lib/billing/calculations/usage-monitor'
 import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing/core/attribution'
+import { runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
 import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
+import { releaseSpendHold } from '@/lib/billing/core/spend-holds'
 import {
   getHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription,
@@ -36,7 +38,7 @@ import {
 import { resolveEffectivePiiRedaction } from '@/lib/billing/retention'
 import { isTrialingSubscription } from '@/lib/billing/subscriptions/utils'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
-import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { FOREIGN_KEY_VIOLATION } from '@/lib/core/errors/database-query-error'
 import {
   type ExecutionScope,
@@ -1302,6 +1304,19 @@ export class ExecutionLogger {
         status !== 'pending',
         existingLog.workspaceId
       )
+      // The run's spend is in the ledger now, so the hold it ran under is no longer needed.
+      if (
+        isHosted &&
+        isBillingEnabled &&
+        billingAttribution &&
+        runCapEnforcement(billingAttribution) === 'strict'
+      ) {
+        await releaseSpendHold(billingAttribution.billingEntity, executionId).catch((error) =>
+          execLog.warn('Spend hold release failed; it expires on its own', {
+            error: getErrorMessage(error),
+          })
+        )
+      }
     }
 
     const { updatedLog, completionPersisted } = await execDb.transaction(async (tx) => {

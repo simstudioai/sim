@@ -21,6 +21,7 @@ import {
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
 import { getConversationModelLimits } from '@/providers/conversation-model'
+import { priceModelUsage, resolveModelCostPolicy } from '@/providers/cost-policy'
 import { assertRunWithinUsageLimit, RunUsageLimitError } from '@/providers/run-usage-limit'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { Message, ProviderRequest } from '@/providers/types'
@@ -271,6 +272,19 @@ function outputTokens(request: ProviderRequest, payload: Record<string, unknown>
   return getConversationModelLimits(request.model).outputTokens
 }
 
+/**
+ * The most a generation can bill: its whole payload as input and its full output allowance, each
+ * capped at the model's own limit.
+ */
+function worstCaseGenerationCost(request: ProviderRequest, payload: unknown): number {
+  const policy = resolveModelCostPolicy(request.model, request.isBYOK)
+  if (!policy.billable) return 0
+  const limits = getConversationModelLimits(request.model)
+  const input = Math.min(tokenCount(payload, request.model), limits.contextWindow)
+  const output = Math.min(outputTokens(request, toRecord(payload)), limits.outputTokens)
+  return priceModelUsage(request.model, { input, output }, policy).total
+}
+
 function nativeSummaryMessage(summary: Message, protocol: ConversationProtocol): unknown {
   const text = summary.content ?? ''
   if (protocol === 'gemini') return { role: 'user', parts: [{ text }] }
@@ -291,7 +305,9 @@ export async function prepareConversationGeneration<T>(
   payload: T
 ): Promise<T> {
   const runtime = getConversationRequestContext(request)
-  await assertRunWithinUsageLimit(runtime)
+  let worstCase: number | undefined
+  const nextCallCost = () => (worstCase ??= worstCaseGenerationCost(request, payload))
+  await assertRunWithinUsageLimit(runtime, nextCallCost)
   if (!runtime?.agentConversation) return payload
   request.abortSignal?.throwIfAborted()
   if (!isRecordLike(payload))
@@ -411,7 +427,7 @@ export async function prepareConversationGeneration<T>(
       logger.warn('Agent context compaction unavailable; retaining bounded history')
     }
     // Summary calls spend too, and the compactor keeps going when one is stopped.
-    await assertRunWithinUsageLimit(runtime)
+    await assertRunWithinUsageLimit(runtime, nextCallCost)
   }
   let selectedLength = 0
   for (const group of selected) {

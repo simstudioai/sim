@@ -68,15 +68,19 @@ export function recordModelStepCost(
  * overshoot is billed as overage or covered by its contract, so its runs are left to admission
  * and never read here.
  *
- * Reads nothing until the run has spent, then the payer's ledger. A gate that cannot answer stops
- * the run as if the limit were spent. A blocked account lets the run continue and
- * is not read again for {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}: the next admission refuses it with
- * blocked-account copy rather than the upgrade card. The stop is not retried,
+ * That spend is invisible to the payer's other runs, so the run also holds it plus `nextCallCost`,
+ * the worst case of the call about to start (`reserveSpendHold`).
+ *
+ * Reads nothing until the run has spent or is about to, then the payer's ledger. A gate that
+ * cannot answer stops the run as if the limit were spent. A blocked account lets the run continue
+ * and is not read again for {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}: the next admission refuses it
+ * with blocked-account copy rather than the upgrade card. The stop is not retried,
  * it carries the cost of the request's settled steps and tool calls so the stopped block is
  * billed for them, and it is attributed to the user so it logs at info, not error.
  */
 export async function assertRunWithinUsageLimit(
-  runtime: ProviderRuntimeContext | undefined
+  runtime: ProviderRuntimeContext | undefined,
+  nextCallCost?: () => number
 ): Promise<void> {
   const executionContext = runtime?.executionContext
   if (!runtime || !executionContext) return
@@ -85,16 +89,20 @@ export async function assertRunWithinUsageLimit(
   if (
     !attribution ||
     !unrecorded ||
-    unrecorded.total <= 0 ||
     runCapEnforcement(attribution) === 'none' ||
     executionContext.abortSignal?.aborted ||
     Date.now() < (unrecorded.readDeferredUntil ?? 0)
   ) {
     return
   }
+  const { spendHoldId } = unrecorded
+  const amount = unrecorded.total + (spendHoldId ? (nextCallCost?.() ?? 0) : 0)
+  if (amount <= 0) return
+  const hold = spendHoldId ? { holderId: spendHoldId, amount } : undefined
 
   const verdict = await readMidRunUsageVerdict(attribution, unrecorded.total, {
     uncachedForCappedPayer: true,
+    hold,
   })
   // A run cancelled during the read keeps its cancellation; the provider call then aborts.
   if (verdict.status === 'within' || executionContext.abortSignal?.aborted) return
