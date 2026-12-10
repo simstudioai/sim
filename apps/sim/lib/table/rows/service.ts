@@ -1929,6 +1929,48 @@ function rowContentUpdate(data: SQL, now: Date) {
 }
 
 /**
+ * What {@link updateRow} does for an executions-only patch (no cell values), for many rows in
+ * one transaction: lock the rows that still exist, then write every row's patch without a guard.
+ * Rows that no longer exist are skipped, as the single write's not-found is. Fires nothing, as
+ * the single write fires nothing for an executions-only patch.
+ */
+export async function writeRowExecutionsPatches(params: {
+  tableId: string
+  workspaceId: string
+  patches: ReadonlyArray<{
+    rowId: string
+    executionsPatch: Record<string, RowExecutionMetadata | null>
+  }>
+}): Promise<void> {
+  if (params.patches.length === 0) return
+  await db.transaction(async (trx) => {
+    const existing = await trx
+      .select({ id: userTableRows.id })
+      .from(userTableRows)
+      .where(
+        and(
+          inArray(
+            userTableRows.id,
+            params.patches.map((patch) => patch.rowId)
+          ),
+          eq(userTableRows.tableId, params.tableId),
+          eq(userTableRows.workspaceId, params.workspaceId)
+        )
+      )
+      .orderBy(asc(userTableRows.id))
+      .for('update')
+    const existingIds = new Set(existing.map((row) => row.id))
+    await writeExecutionsPatches(
+      trx,
+      params.tableId,
+      params.patches
+        .filter((patch) => existingIds.has(patch.rowId))
+        .map((patch) => ({ rowId: patch.rowId, patch: patch.executionsPatch }))
+    )
+  })
+}
+
+/**
  * {@link rowContentUpdate} of {@link jsonbMergePatch} for many rows in one statement, each row
  * merging only its own changed cells. Updates of one row merge in order, as consecutive
  * statements would. Returns the ids it updated.

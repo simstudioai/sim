@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { organization, subscription, subscriptionSponsorship, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/subscription'
@@ -91,10 +92,14 @@ export async function getOrganizationSubscription(
   }
 }
 
+/** Organizations one batched lookup reads per statement: bounds its bind parameters. */
+const ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE = 1_000
+
 type OrganizationSubscription = NonNullable<Awaited<ReturnType<typeof getOrganizationSubscription>>>
 
 /**
- * {@link getOrganizationSubscription} for many organizations in one statement, keyed by
+ * {@link getOrganizationSubscription} for many organizations, one statement per
+ * {@link ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE}, keyed by
  * organization id: each one's newest entitled subscription, or `null`. Every organization maps to
  * `null` when the read fails under the default `onError`.
  */
@@ -109,22 +114,24 @@ export async function getOrganizationSubscriptionsByIds(
   if (byOrganization.size === 0) return byOrganization
   const ids = [...byOrganization.keys()]
   try {
-    const rows = await executor
-      .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
-      .from(subscription)
-      .leftJoin(
-        subscriptionSponsorship,
-        eq(subscriptionSponsorship.subscriptionId, subscription.id)
-      )
-      .where(
-        and(
-          inArray(subscription.referenceId, ids),
-          inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+    for (const chunk of chunkArray(ids, ORGANIZATION_SUBSCRIPTION_CHUNK_SIZE)) {
+      const rows = await executor
+        .select({ ...getTableColumns(subscription), sponsorship: subscriptionSponsorship })
+        .from(subscription)
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscription.id)
         )
-      )
-      .orderBy(desc(subscription.periodStart), desc(subscription.id))
-    for (const row of rows) {
-      if (!byOrganization.get(row.referenceId)) byOrganization.set(row.referenceId, row)
+        .where(
+          and(
+            inArray(subscription.referenceId, chunk),
+            inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+          )
+        )
+        .orderBy(desc(subscription.periodStart), desc(subscription.id))
+      for (const row of rows) {
+        if (!byOrganization.get(row.referenceId)) byOrganization.set(row.referenceId, row)
+      }
     }
     return byOrganization
   } catch (error) {

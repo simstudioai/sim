@@ -135,6 +135,43 @@ describe('PUT /api/folders/reorder in PostgreSQL', () => {
     expect(await reorderStatementCount(20)).toBe(await reorderStatementCount(2))
   })
 
+  it('moves a same-named folder into a parent another one leaves in the same request', async () => {
+    const base = { resourceType: 'workflow' as const, userId, workspaceId }
+    const [leaving, arriving, elsewhere, shared] = [
+      generateId(),
+      generateId(),
+      generateId(),
+      generateId(),
+    ]
+    await db.insert(folder).values([
+      { ...base, id: shared, name: `Shared ${shared}` },
+      { ...base, id: elsewhere, name: `Elsewhere ${elsewhere}` },
+    ])
+    await db.insert(folder).values([
+      { ...base, id: leaving, name: 'Same name', parentId: shared },
+      { ...base, id: arriving, name: 'Same name', parentId: elsewhere },
+    ])
+
+    // In request order the first folder leaves before the second arrives, so the active-name
+    // unique index never sees both in `shared`, whatever order one statement would update them.
+    const response = await reorder([
+      { id: leaving, sortOrder: 0, parentId: destinationId },
+      { id: arriving, sortOrder: 0, parentId: shared },
+    ])
+
+    expect(response.status).toBe(200)
+    const rows = await db
+      .select({ id: folder.id, parentId: folder.parentId })
+      .from(folder)
+      .where(inArray(folder.id, [leaving, arriving]))
+    expect(new Map(rows.map((row) => [row.id, row.parentId]))).toEqual(
+      new Map([
+        [leaving, destinationId],
+        [arriving, shared],
+      ])
+    )
+  })
+
   it('refuses to move a folder into a locked destination', async () => {
     const response = await reorder([{ id: destinationId, sortOrder: 0, parentId: lockedRootId }])
 

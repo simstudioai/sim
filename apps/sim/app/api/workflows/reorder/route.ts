@@ -9,7 +9,8 @@ import {
   loadFolderLockTree,
   WorkflowLockedError,
 } from '@sim/platform-authz/workflow'
-import { inArray, sql } from 'drizzle-orm'
+import { getPostgresErrorCode } from '@sim/utils/errors'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { reorderWorkflowsContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
@@ -90,15 +91,36 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
           folder_id: update.folderId ?? null,
         }))
       )
-      await tx.execute(sql`
-        UPDATE ${workflow}
-        SET sort_order = target.sort_order,
-          folder_id = CASE WHEN target.moves THEN target.folder_id ELSE ${workflow.folderId} END,
-          updated_at = ${sql.param(new Date(), workflow.updatedAt)}
-        FROM jsonb_to_recordset(${rows}::jsonb)
-          AS target(id text, sort_order integer, moves boolean, folder_id text)
-        WHERE ${workflow.id} = target.id
-      `)
+      const now = new Date()
+      // A savepoint around the single statement: it applies the batch in plan order, which can
+      // hit the active-name unique index where request order would not (a workflow leaving a
+      // folder before a same-named one arrives). On that conflict, replay in request order as
+      // the statement-per-update loop did.
+      try {
+        await tx.transaction((savepoint) =>
+          savepoint.execute(sql`
+            UPDATE ${workflow}
+            SET sort_order = target.sort_order,
+              folder_id = CASE WHEN target.moves THEN target.folder_id ELSE ${workflow.folderId} END,
+              updated_at = ${sql.param(now, workflow.updatedAt)}
+            FROM jsonb_to_recordset(${rows}::jsonb)
+              AS target(id text, sort_order integer, moves boolean, folder_id text)
+            WHERE ${workflow.id} = target.id
+          `)
+        )
+      } catch (error) {
+        if (getPostgresErrorCode(error) !== '23505') throw error
+        for (const [id, update] of merged) {
+          await tx
+            .update(workflow)
+            .set({
+              sortOrder: update.sortOrder,
+              updatedAt: now,
+              ...(update.folderId !== undefined ? { folderId: update.folderId } : {}),
+            })
+            .where(eq(workflow.id, id))
+        }
+      }
     })
 
     logger.info(`Reordered ${validUpdates.length} workflows in workspace ${workspaceId}`)

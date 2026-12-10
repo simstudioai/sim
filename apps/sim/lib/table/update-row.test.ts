@@ -2,6 +2,7 @@ import { tableRowExecutions, userTableRows } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
 import { tableRowsLiveSchemaMock } from '@sim/testing/mocks/table-rows-live-schema.mock'
+import { sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { batchUpdateRows, replaceTableRows, updateRow, upsertRow } from '@/lib/table/rows/service'
 import type { TableDefinition } from '@/lib/table/types'
@@ -244,15 +245,12 @@ describe('batchUpdateRows — per-row partial merge', () => {
 
     // The batch writes `data || patch` per row, each patch carrying ONLY that row's changed cells —
     // so a batch edit can't clobber a concurrent edit to another cell of the same row.
-    type Fragment = { strings?: readonly string[]; values?: unknown[] }
-    const statement = dbChainMockFns.execute.mock.calls
-      .map(([arg]) => arg as Fragment)
-      .find((fragment) => fragment?.strings?.join('').includes('jsonb_to_recordset'))
-    const merge = statement?.values?.find((value): value is Fragment =>
-      Array.isArray((value as Fragment)?.strings)
-    )
-    expect(merge?.strings?.join('')).toContain(' || target.patch')
-    const rows = statement?.values?.find(
+    const fragments = vi
+      .mocked(sql)
+      .mock.calls.map(([strings, ...values]) => ({ text: strings.join('?'), values }))
+    expect(fragments.some((fragment) => fragment.text.includes(' || target.patch'))).toBe(true)
+    const statement = fragments.find((fragment) => fragment.text.includes('jsonb_to_recordset'))
+    const rows = statement?.values.find(
       (value): value is string => typeof value === 'string' && value.startsWith('[')
     )
     expect(JSON.parse(rows ?? 'null')).toEqual([

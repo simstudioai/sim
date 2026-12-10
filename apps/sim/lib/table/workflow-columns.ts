@@ -515,17 +515,10 @@ export async function cancelWorkflowGroupRuns(
     rowIds?: string[]
   }
 ): Promise<number> {
-  if (!rowId && options?.rowIds && options.rowIds.length > ROW_SET_CANCEL_CHUNK_SIZE) {
-    let cancelled = 0
-    for (const rowIds of chunkArray(options.rowIds, ROW_SET_CANCEL_CHUNK_SIZE)) {
-      cancelled += await cancelWorkflowGroupRuns(tableId, undefined, { ...options, rowIds })
-    }
-    return cancelled
-  }
   const scopedRowIds = rowId ? [rowId] : options?.rowIds
   if (scopedRowIds?.length === 0) return 0
   const { getTableById } = await import('@/lib/table/service')
-  const { updateRow } = await import('@/lib/table/rows/service')
+  const { updateRow, writeRowExecutionsPatches } = await import('@/lib/table/rows/service')
   const { getJobQueue } = await import('@/lib/core/async-jobs/config')
   const { listActiveDispatches, markActiveDispatchesCancelled } = await import(
     '@/lib/table/dispatcher'
@@ -558,6 +551,23 @@ export async function cancelWorkflowGroupRuns(
     ? new Set(allGroups.filter((g) => options.groupIds?.includes(g.id)).map((g) => g.id))
     : new Set(allGroups.map((g) => g.id))
   if (groupIds.size === 0) return 0
+
+  // A row holds at most one in-flight cell per targeted group, and the scan below fully cancels
+  // (jobs, paused runs) at most TABLE_CANCELLATION_MAX_ROWS cells. Size row-set chunks so none
+  // can pass that cap, as no single-row call could.
+  if (!rowId && scopedRowIds && scopedRowIds.length > 1) {
+    const rowsPerCall = Math.min(
+      ROW_SET_CANCEL_CHUNK_SIZE,
+      Math.max(1, Math.floor(TABLE_CANCELLATION_MAX_ROWS / groupIds.size))
+    )
+    if (scopedRowIds.length > rowsPerCall) {
+      let cancelled = 0
+      for (const rowIds of chunkArray(scopedRowIds, rowsPerCall)) {
+        cancelled += await cancelWorkflowGroupRuns(tableId, undefined, { ...options, rowIds })
+      }
+      return cancelled
+    }
+  }
 
   // Per-row Stop on a row the dispatcher hasn't reached yet has no sidecar
   // entry to cancel — the dispatcher would later walk to that row, see no
@@ -766,35 +776,51 @@ export async function cancelWorkflowGroupRuns(
       }
     )
 
-    // Every row's jobs were cancelled above, so every row gets its cancellation write even when
-    // one fails; otherwise rows after the failure would stay "running" with no job behind them.
-    await mapEachWithConcurrency(mutations, TABLE_CANCELLATION_CONCURRENCY, async (mutation) => {
-      try {
-        const updated = await updateRow(
-          {
-            tableId,
-            rowId: mutation.rowId,
-            data: {},
-            /** No cell values are written, so there is nothing to stamp. */
-            secretProvenance: undefined,
-            workspaceId: table.workspaceId,
-            executionsPatch: mutation.executionsPatch,
-            /** A cancellation stamp writes no cell values and fires no enrichment. */
-            capabilityGovernedUserId: null,
-          },
-          table,
-          `wfgrp-cancel-${mutation.rowId}`
-        )
-        if (!updated) throw new Error('Authoritative cancellation write was rejected')
-      } catch (error) {
-        const rowNotFound = findCause(
-          error,
-          (cause): cause is TableRowNotFoundError => cause instanceof TableRowNotFoundError
-        )
-        if (rowNotFound) return
-        throw error
-      }
-    })
+    // One transaction writes the whole page's cancellations. If it fails, every row's jobs were
+    // still cancelled above, so each row gets its own write as before, every row attempted even
+    // when one fails; otherwise rows after the failure would stay "running" with no job behind them.
+    try {
+      await writeRowExecutionsPatches({
+        tableId,
+        workspaceId: table.workspaceId,
+        patches: mutations.map(({ rowId: mutatedRowId, executionsPatch }) => ({
+          rowId: mutatedRowId,
+          executionsPatch,
+        })),
+      })
+    } catch (batchError) {
+      logger.warn('Batched cancellation write failed; writing each row on its own', {
+        tableId,
+        error: toError(batchError).message,
+      })
+      await mapEachWithConcurrency(mutations, TABLE_CANCELLATION_CONCURRENCY, async (mutation) => {
+        try {
+          const updated = await updateRow(
+            {
+              tableId,
+              rowId: mutation.rowId,
+              data: {},
+              /** No cell values are written, so there is nothing to stamp. */
+              secretProvenance: undefined,
+              workspaceId: table.workspaceId,
+              executionsPatch: mutation.executionsPatch,
+              /** A cancellation stamp writes no cell values and fires no enrichment. */
+              capabilityGovernedUserId: null,
+            },
+            table,
+            `wfgrp-cancel-${mutation.rowId}`
+          )
+          if (!updated) throw new Error('Authoritative cancellation write was rejected')
+        } catch (error) {
+          const rowNotFound = findCause(
+            error,
+            (cause): cause is TableRowNotFoundError => cause instanceof TableRowNotFoundError
+          )
+          if (rowNotFound) return
+          throw error
+        }
+      })
+    }
     cancelledCount += mutations.reduce((total, mutation) => total + mutation.cancelledCount, 0)
 
     if (inFlightRows.length < pageSize) {

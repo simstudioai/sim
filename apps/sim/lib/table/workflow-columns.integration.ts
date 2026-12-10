@@ -21,7 +21,7 @@ import {
 import { captureStatements } from '@sim/db/testing/statements'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { TableSchema } from '@/lib/table/types'
 import { cancelWorkflowGroupRuns } from '@/lib/table/workflow-columns'
 
@@ -109,20 +109,37 @@ describe('cancelling workflow-group runs on selected rows in PostgreSQL', () => 
     await db.delete(user).where(eq(user.id, userId))
   })
 
-  it('tombstones 20 rows ahead of a running dispatch with the same statements as 2', async () => {
+  it('cancels 20 rows, half of them running, with the same statements as 2', async () => {
     async function cancelStatementCount(count: number) {
       const { tableId, rowIds } = await seedTable(count)
       const dispatchId = await seedActiveDispatch(tableId)
-      const statements = await captureStatements(db, () =>
-        cancelWorkflowGroupRuns(tableId, undefined, { groupIds: [GROUP_ID], rowIds })
+      // Every other row has a running cell to cancel; the rest are ahead of the dispatch and
+      // get a tombstone.
+      await db.insert(tableRowExecutions).values(
+        rowIds
+          .filter((_, index) => index % 2 === 0)
+          .map((rowId) => ({
+            tableId,
+            rowId,
+            groupId: GROUP_ID,
+            status: 'running',
+            workflowId: 'workflow-1',
+          }))
       )
-      const tombstones = await db
-        .select({ rowId: tableRowExecutions.rowId })
+      let cancelled = 0
+      const statements = await captureStatements(db, async () => {
+        cancelled = await cancelWorkflowGroupRuns(tableId, undefined, {
+          groupIds: [GROUP_ID],
+          rowIds,
+        })
+      })
+      expect(cancelled).toBe(count / 2)
+      const states = await db
+        .select({ rowId: tableRowExecutions.rowId, status: tableRowExecutions.status })
         .from(tableRowExecutions)
-        .where(
-          and(eq(tableRowExecutions.tableId, tableId), eq(tableRowExecutions.status, 'cancelled'))
-        )
-      expect(tombstones.map((row) => row.rowId).sort()).toEqual([...rowIds].sort())
+        .where(eq(tableRowExecutions.tableId, tableId))
+      expect(states.map((row) => row.rowId).sort()).toEqual([...rowIds].sort())
+      expect(new Set(states.map((row) => row.status))).toEqual(new Set(['cancelled']))
       expect(await dispatchStatus(dispatchId)).toBe('dispatching')
       return statements.length
     }

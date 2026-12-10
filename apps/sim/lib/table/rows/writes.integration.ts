@@ -30,6 +30,7 @@ import { selectExportRowPage } from '@/lib/table/jobs/service'
 import type { DbTransaction } from '@/lib/table/planner'
 import { readCurrentRowsVersion } from '@/lib/table/row-changes'
 import { decodeCursor } from '@/lib/table/rows/cursor'
+import { writeExecutionsPatches } from '@/lib/table/rows/executions'
 import { writeKeyedRowsWithTx } from '@/lib/table/rows/keyed-write'
 import { lockLiveTableSchema } from '@/lib/table/rows/live-schema'
 import { loadTableRowSecretProvenance } from '@/lib/table/rows/secret-provenance'
@@ -785,6 +786,56 @@ describe('table row writes against real PostgreSQL', () => {
       }
 
       expect(await updateStatementCount(20)).toBe(await updateStatementCount(2))
+    })
+
+    it('folds repeated run-state writes to one cell as consecutive writes leave it', async () => {
+      const table = await createTable(uniqueColumns)
+      const [clearedRow, stickyRow] = [`${table.id}-cleared`, `${table.id}-sticky`]
+      await seedRows(table.id, [
+        { id: clearedRow, data: {}, orderKey: 'a0' },
+        { id: stickyRow, data: {}, orderKey: 'a1' },
+      ])
+      const details = (matchedProvider: string) => ({
+        startedAt: '2026-12-01T00:00:00.000Z',
+        completedAt: '2026-12-01T00:00:01.000Z',
+        durationMs: 1000,
+        totalCost: 0,
+        matchedProvider,
+        aborted: false,
+        providers: [],
+      })
+      await control`INSERT INTO table_row_executions
+        (table_id, row_id, group_id, status, workflow_id, enrichment_details)
+        VALUES (${table.id}, ${clearedRow}, 'group', 'completed', 'workflow-1',
+          ${control.json(details('stored'))})`
+      const run = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+
+      // Batch updates refuse a repeated row, so this drives the writer directly, as a future
+      // caller with repeated cells would.
+      await db.transaction((trx) =>
+        writeExecutionsPatches(trx, table.id, [
+          // Cleared, then rewritten without details: the stored details must not survive.
+          { rowId: clearedRow, patch: { group: null } },
+          { rowId: clearedRow, patch: { group: run } },
+          // Written with details, then without: the earlier details stick.
+          { rowId: stickyRow, patch: { group: { ...run, enrichmentDetails: details('first') } } },
+          { rowId: stickyRow, patch: { group: run } },
+        ])
+      )
+
+      const stored = await control<{ row_id: string; provider: string | null }[]>`
+        SELECT row_id, enrichment_details->>'matchedProvider' AS provider
+        FROM table_row_executions WHERE table_id = ${table.id} ORDER BY row_id`
+      expect(stored).toEqual([
+        { row_id: clearedRow, provider: null },
+        { row_id: stickyRow, provider: 'first' },
+      ])
     })
 
     it("swaps two rows' values in one batch update", async () => {

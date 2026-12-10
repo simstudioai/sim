@@ -306,8 +306,9 @@ const EXECUTIONS_WRITE_CHUNK_SIZE = 1_000
 
 /**
  * {@link writeExecutionsPatch} without a guard, for many rows: one delete and one upsert per
- * {@link EXECUTIONS_WRITE_CHUNK_SIZE} cells however many rows there are. Patches apply in order,
- * so where two touch the same cell the later one wins, as consecutive single writes leave it.
+ * {@link EXECUTIONS_WRITE_CHUNK_SIZE} cells however many rows there are. Patches that touch the
+ * same cell fold to what consecutive single writes leave: a clear deletes the stored entry even
+ * when a later write recreates it, and `enrichmentDetails` stays sticky across writes.
  */
 export async function writeExecutionsPatches(
   trx: DbOrTx,
@@ -317,21 +318,35 @@ export async function writeExecutionsPatches(
     patch: Record<string, RowExecutionMetadata | null> | undefined
   }>
 ): Promise<void> {
-  const latest = new Map<
+  const folded = new Map<
     string,
-    { rowId: string; groupId: string; value: RowExecutionMetadata | null }
+    { rowId: string; groupId: string; cleared: boolean; value: RowExecutionMetadata | null }
   >()
   for (const { rowId, patch } of patches) {
     for (const [groupId, value] of Object.entries(patch ?? {})) {
-      latest.set(`${rowId}\u0000${groupId}`, { rowId, groupId, value })
+      const key = `${rowId}\u0000${groupId}`
+      const previous = folded.get(key)
+      folded.set(key, {
+        rowId,
+        groupId,
+        cleared: value === null || previous?.cleared === true,
+        value:
+          value === null
+            ? null
+            : {
+                ...value,
+                enrichmentDetails:
+                  value.enrichmentDetails ?? previous?.value?.enrichmentDetails ?? null,
+              },
+      })
     }
   }
   const cleared: Array<{ row_id: string; group_id: string }> = []
   const written: Array<ReturnType<typeof executionInsertValues>> = []
   const now = new Date()
-  for (const { rowId, groupId, value } of latest.values()) {
-    if (value === null) cleared.push({ row_id: rowId, group_id: groupId })
-    else written.push(executionInsertValues(tableId, rowId, groupId, value, now))
+  for (const { rowId, groupId, cleared: wasCleared, value } of folded.values()) {
+    if (wasCleared) cleared.push({ row_id: rowId, group_id: groupId })
+    if (value !== null) written.push(executionInsertValues(tableId, rowId, groupId, value, now))
   }
 
   for (const chunk of chunkArray(cleared, EXECUTIONS_WRITE_CHUNK_SIZE)) {

@@ -14,7 +14,7 @@ import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -267,7 +267,7 @@ export async function restoreWorkflow(
 /**
  * Archives the still-active workflows among `workflowIds` in one transaction, a fixed number of
  * statements per batch, then announces each archive after commit. Returns how many it archived:
- * a workflow archived concurrently is locked out of the batch rather than counted twice.
+ * a workflow another archive got to first is neither counted nor announced twice.
  */
 async function archiveWorkflows(
   workflowIds: string[],
@@ -280,12 +280,12 @@ async function archiveWorkflows(
   const archived = await db.transaction(async (tx) => {
     const rows: Array<{ id: string; workspaceId: string | null; serverIds: string[] }> = []
     for (const batch of chunkArray(uniqueWorkflowIds, WORKFLOW_ARCHIVE_BATCH_SIZE)) {
+      // No row lock here: the archive takes its locks in the order every other archive path
+      // does (dependents, then the workflow row), and its final update reports what it archived.
       const active = await tx
         .select({ id: workflow.id, workspaceId: workflow.workspaceId })
         .from(workflow)
         .where(and(inArray(workflow.id, batch), isNull(workflow.archivedAt)))
-        .orderBy(asc(workflow.id))
-        .for('update')
       if (active.length === 0) continue
       const activeIds = active.map((row) => row.id)
       const tools = await tx
@@ -300,8 +300,9 @@ async function archiveWorkflows(
         if (serverIds) serverIds.push(tool.serverId)
         else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
       }
-      await archiveWorkflowsInTransaction(tx, activeIds, now)
+      const archivedIds = await archiveWorkflowsInTransaction(tx, activeIds, now)
       for (const row of active) {
+        if (!archivedIds.has(row.id)) continue
         rows.push({ ...row, serverIds: serverIdsByWorkflow.get(row.id) ?? [] })
       }
     }
@@ -484,14 +485,15 @@ export async function disableUserResources(userId: string): Promise<void> {
 
 /**
  * Durable archive state shared by single-workflow and compound Project archival. Each
- * statement covers the whole batch, so the round trips do not grow with its size.
+ * statement covers the whole batch, so the round trips do not grow with its size. Returns the
+ * workflows this call archived, leaving out any already archived.
  */
 export async function archiveWorkflowsInTransaction(
   tx: DbTransaction,
   workflowIds: readonly string[],
   now: Date
-): Promise<void> {
-  if (workflowIds.length === 0) return
+): Promise<Set<string>> {
+  if (workflowIds.length === 0) return new Set()
   await supersedeInFlightDeploymentOperations(tx, workflowIds)
   await releaseWebhookPathClaims(tx, workflowIds)
 
@@ -548,7 +550,7 @@ export async function archiveWorkflowsInTransaction(
       )
     )
 
-  await tx
+  const archived = await tx
     .update(workflow)
     .set({
       archivedAt: now,
@@ -557,6 +559,8 @@ export async function archiveWorkflowsInTransaction(
       isPublicApi: false,
     })
     .where(and(inArray(workflow.id, workflowIds), isNull(workflow.archivedAt)))
+    .returning({ id: workflow.id })
+  return new Set(archived.map((row) => row.id))
 }
 
 /** Best-effort external notifications run only after durable archive state commits. */

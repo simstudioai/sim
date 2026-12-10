@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { member, organization, subscription, subscriptionSponsorship } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, getTableColumns, inArray } from 'drizzle-orm'
 import {
   checkEnterprisePlan,
@@ -127,10 +128,55 @@ function pickUserSubscription<TSubscription>(
   )
 }
 
+/** Users one batched lookup reads per statement: keeps its bind parameters far under the limit. */
+const SUBSCRIPTION_LOOKUP_CHUNK_SIZE = 1_000
+
+function selectPersonalSubscriptions(executor: DbClient | DbOrTx, userIds: string[]) {
+  return executor
+    .select()
+    .from(subscription)
+    .where(
+      and(
+        inArray(subscription.referenceId, userIds),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+}
+
+/** The `organization` join keeps orphaned memberships from contributing a subscription. */
+function selectMemberOrganizationSubscriptions(executor: DbClient | DbOrTx, userIds: string[]) {
+  return executor
+    .select({
+      ...getTableColumns(subscription),
+      sponsorship: subscriptionSponsorship,
+      memberUserId: member.userId,
+    })
+    .from(member)
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .innerJoin(subscription, eq(subscription.referenceId, organization.id))
+    .leftJoin(subscriptionSponsorship, eq(subscriptionSponsorship.subscriptionId, subscription.id))
+    .where(
+      and(
+        inArray(member.userId, userIds),
+        inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+}
+
+function groupBy<TRow>(rows: TRow[], keyOf: (row: TRow) => string, into: Map<string, TRow[]>) {
+  for (const row of rows) {
+    const key = keyOf(row)
+    const group = into.get(key)
+    if (group) group.push(row)
+    else into.set(key, [row])
+  }
+}
+
 /**
- * {@link getHighestPrioritySubscription} for many users in two statements, keyed by user id. A
- * user with no entitled subscription maps to `null`, and so does every user when the read fails
- * under the default `onError`.
+ * {@link getHighestPrioritySubscription} for many users, two statements per
+ * {@link SUBSCRIPTION_LOOKUP_CHUNK_SIZE} users, keyed by user id. A user with no entitled
+ * subscription maps to `null`, and so does every user when the read fails under the default
+ * `onError`.
  */
 export async function getHighestPrioritySubscriptionsByUser(
   userIds: readonly string[],
@@ -141,34 +187,29 @@ export async function getHighestPrioritySubscriptionsByUser(
   if (byUser.size === 0) return byUser
   const ids = [...byUser.keys()]
   try {
-    const entitled = inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
-    const [personalRows, orgRows] = await Promise.all([
-      executor
-        .select()
-        .from(subscription)
-        .where(and(inArray(subscription.referenceId, ids), entitled)),
-      executor
-        .select({
-          ...getTableColumns(subscription),
-          sponsorship: subscriptionSponsorship,
-          memberUserId: member.userId,
-        })
-        .from(member)
-        .innerJoin(organization, eq(organization.id, member.organizationId))
-        .innerJoin(subscription, eq(subscription.referenceId, organization.id))
-        .leftJoin(
-          subscriptionSponsorship,
-          eq(subscriptionSponsorship.subscriptionId, subscription.id)
-        )
-        .where(and(inArray(member.userId, ids), entitled)),
-    ])
+    const personalByUser = new Map<
+      string,
+      Awaited<ReturnType<typeof selectPersonalSubscriptions>>
+    >()
+    const orgByUser = new Map<
+      string,
+      Awaited<ReturnType<typeof selectMemberOrganizationSubscriptions>>
+    >()
+    for (const chunk of chunkArray(ids, SUBSCRIPTION_LOOKUP_CHUNK_SIZE)) {
+      const [personalRows, orgRows] = await Promise.all([
+        selectPersonalSubscriptions(executor, chunk),
+        selectMemberOrganizationSubscriptions(executor, chunk),
+      ])
+      groupBy(personalRows, (row) => row.referenceId, personalByUser)
+      groupBy(orgRows, (row) => row.memberUserId, orgByUser)
+    }
     for (const userId of ids) {
-      const personalSubs = personalRows
-        .filter((row) => row.referenceId === userId)
-        .map((row) => ({ ...row, sponsorship: null }))
-      const orgSubs = orgRows
-        .filter((row) => row.memberUserId === userId)
-        .map(({ memberUserId, ...orgSub }) => orgSub)
+      // Only an organization is ever sponsored.
+      const personalSubs = (personalByUser.get(userId) ?? []).map((row) => ({
+        ...row,
+        sponsorship: null,
+      }))
+      const orgSubs = (orgByUser.get(userId) ?? []).map(({ memberUserId, ...orgSub }) => orgSub)
       byUser.set(userId, pickUserSubscription(orgSubs, personalSubs))
     }
     return byUser

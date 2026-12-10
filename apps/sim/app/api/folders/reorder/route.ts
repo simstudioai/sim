@@ -179,17 +179,44 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
             parent_id: update.parentId ?? null,
           }))
         )
-        await tx.execute(sql`
-          UPDATE ${folderTable}
-          SET sort_order = target.sort_order,
-            parent_id = CASE WHEN target.moves THEN target.parent_id ELSE ${folderTable.parentId} END,
-            updated_at = ${sql.param(new Date(), folderTable.updatedAt)}
-          FROM jsonb_to_recordset(${rows}::jsonb)
-            AS target(id text, sort_order integer, moves boolean, parent_id text)
-          WHERE ${folderTable.id} = target.id
-            AND ${folderTable.resourceType} = ${resourceType}
-            AND ${folderTable.deletedAt} IS NULL
-        `)
+        const now = new Date()
+        // A savepoint around the single statement: it applies the batch in plan order, which can
+        // hit the active-name unique index where request order would not (a folder leaving a
+        // parent before a same-named one arrives). On that conflict, replay in request order as
+        // the statement-per-update loop did.
+        try {
+          await tx.transaction((savepoint) =>
+            savepoint.execute(sql`
+              UPDATE ${folderTable}
+              SET sort_order = target.sort_order,
+                parent_id = CASE WHEN target.moves THEN target.parent_id ELSE ${folderTable.parentId} END,
+                updated_at = ${sql.param(now, folderTable.updatedAt)}
+              FROM jsonb_to_recordset(${rows}::jsonb)
+                AS target(id text, sort_order integer, moves boolean, parent_id text)
+              WHERE ${folderTable.id} = target.id
+                AND ${folderTable.resourceType} = ${resourceType}
+                AND ${folderTable.deletedAt} IS NULL
+            `)
+          )
+        } catch (error) {
+          if (getPostgresErrorCode(error) !== '23505') throw error
+          for (const [id, update] of merged) {
+            await tx
+              .update(folderTable)
+              .set({
+                sortOrder: update.sortOrder,
+                updatedAt: now,
+                ...(update.parentId !== undefined ? { parentId: update.parentId } : {}),
+              })
+              .where(
+                and(
+                  eq(folderTable.id, id),
+                  eq(folderTable.resourceType, resourceType),
+                  isNull(folderTable.deletedAt)
+                )
+              )
+          }
+        }
 
         logger.info(
           `Reordered ${validUpdates.length} ${resourceType} folders in workspace ${workspaceId}`

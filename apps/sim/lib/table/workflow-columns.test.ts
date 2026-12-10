@@ -79,6 +79,7 @@ import {
 
 const { mockRunsCancel, mockRunsList } = triggerSdkMockFns
 const mockUpdateRow = tableRowsServiceMockFns.mockUpdateRow
+const mockWriteRowExecutionsPatches = tableRowsServiceMockFns.mockWriteRowExecutionsPatches
 
 const mockResolveBillingAttribution = billingAttributionMockFns.mockResolveBillingAttribution
 const mockResolveSystemBillingAttribution =
@@ -291,6 +292,7 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
 
   it('ignores a row deleted after its in-flight execution was selected', async () => {
     queueTableRows(schemaMock.tableRowExecutions, [inFlightExecution])
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
     mockUpdateRow.mockRejectedValueOnce(new TableRowNotFoundError())
 
     await expect(cancelWorkflowGroupRuns(table.id)).resolves.toBe(1)
@@ -300,12 +302,13 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
   it('rethrows unrelated cancellation write failures', async () => {
     const error = new Error('database unavailable')
     queueTableRows(schemaMock.tableRowExecutions, [inFlightExecution])
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
     mockUpdateRow.mockRejectedValueOnce(error)
 
     await expect(cancelWorkflowGroupRuns(table.id)).rejects.toBe(error)
   })
 
-  it('still marks every other in-flight row cancelled when one row write fails', async () => {
+  it('still marks every other in-flight row cancelled when the batch and one row write fail', async () => {
     const error = new Error('database unavailable')
     const executions = Array.from({ length: 12 }, (_, index) => ({
       ...inFlightExecution,
@@ -313,6 +316,7 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
       executionId: `execution-${index + 1}`,
     }))
     queueTableRows(schemaMock.tableRowExecutions, executions)
+    mockWriteRowExecutionsPatches.mockRejectedValueOnce(new Error('batch write failed'))
     mockUpdateRow.mockRejectedValueOnce(error)
 
     await expect(cancelWorkflowGroupRuns(table.id)).rejects.toBe(error)
