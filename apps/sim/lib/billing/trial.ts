@@ -24,6 +24,9 @@ const TRIAL_PLAN = buildPlanName('pro', PRO_CREDIT_TIER.credits)
 /** The refusal that cancels a trial instead of charging for it. */
 const PREPAID_REFUSAL = 'card-prepaid'
 
+/** The refusal the card check marks a subscription with, read from its stored metadata. */
+const TRIAL_REFUSAL = sql`(${subscription.metadata}->>'trialRefusal')`
+
 type TrialCheckoutParams = Pick<
   Stripe.Checkout.SessionCreateParams,
   'payment_method_types' | 'payment_method_collection' | 'subscription_data'
@@ -55,12 +58,25 @@ export async function isProTrialEligible(
             isNotNull(subscription.trialStart),
             notInArray(subscription.status, NEVER_STARTED_STATUSES)
           ),
-          sql`(${subscription.metadata}->>'trialRefusal') is distinct from ${PREPAID_REFUSAL}`
+          sql`${TRIAL_REFUSAL} is distinct from ${PREPAID_REFUSAL}`
         )
       )
       .limit(1),
   ])
   return Boolean(stats?.freeTierEligible) && !earlierSubscription
+}
+
+/** Whether an account has had a Pro trial canceled for a prepaid card. */
+export async function hasPrepaidTrialRefusal(
+  userId: string,
+  executor: DbClient = db
+): Promise<boolean> {
+  const [refused] = await executor
+    .select({ id: subscription.id })
+    .from(subscription)
+    .where(and(eq(subscription.referenceId, userId), sql`${TRIAL_REFUSAL} = ${PREPAID_REFUSAL}`))
+    .limit(1)
+  return Boolean(refused)
 }
 
 /**
@@ -69,15 +85,20 @@ export async function isProTrialEligible(
  * {@link isProTrialEligible} admits. The card is collected up front and must be a card, so
  * {@link enforceTrialCardEligibility} can check it; a trial left without a payment method cancels
  * instead of invoicing.
+ *
+ * `skipTrial` turns the checkout into a plain paid one, but only for an account
+ * {@link hasPrepaidTrialRefusal} reports, since a prepaid card's trial always cancels.
  */
 export async function getProTrialCheckoutParams(params: {
   userId: string
   referenceId: string
   planName: string
+  skipTrial?: boolean
 }): Promise<TrialCheckoutParams | null> {
   if (params.referenceId !== params.userId) return null
   if (params.planName !== TRIAL_PLAN) return null
   if (!(await isProTrialEligible(params.userId))) return null
+  if (params.skipTrial && (await hasPrepaidTrialRefusal(params.userId))) return null
 
   return {
     payment_method_types: ['card'],
