@@ -1,5 +1,9 @@
+import { Readable } from 'node:stream'
 import { fileUtilsMock, fileUtilsMockFns } from '@sim/testing/mocks/file-utils.mock'
-import { fileUtilsServerMock } from '@sim/testing/mocks/file-utils-server.mock'
+import {
+  fileUtilsServerMock,
+  fileUtilsServerMockFns,
+} from '@sim/testing/mocks/file-utils-server.mock'
 import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
@@ -8,6 +12,7 @@ import {
   inputValidationMock,
   inputValidationMockFns,
 } from '@sim/testing/mocks/input-validation.mock'
+import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isInternalToolFileResult,
@@ -30,7 +35,11 @@ vi.mock('@/lib/uploads/utils/file', () => fileUtilsMock)
 
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 
-import { downloadOneDriveFile } from '@/lib/internal/onedrive/operations'
+vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
+
+import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { OneDriveOperationError } from '@/lib/internal/onedrive/errors'
+import { downloadOneDriveFile, uploadOneDriveFile } from '@/lib/internal/onedrive/operations'
 
 const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockGetExtensionFromMimeType } = fileUtilsMockFns
@@ -80,5 +89,128 @@ describe('downloadOneDriveFile', () => {
       context: 'execution',
     }
     expect(result.present([storedFile])).toEqual({ success: true, output: { file: storedFile } })
+  })
+})
+
+const MiB = 1024 * 1024
+const FRAGMENT_UNIT = 320 * 1024
+const UPLOAD_URL = 'https://contoso-my.sharepoint.com/upload/session-1'
+
+/** A stored file streamed in odd-sized chunks, so fragment boundaries never line up with reads. */
+function storedBytes(total: number): Readable {
+  let sent = 0
+  return Readable.from(
+    (function* () {
+      while (sent < total) {
+        const size = Math.min(3 * MiB + 7, total - sent)
+        sent += size
+        yield Buffer.alloc(size, 1)
+      }
+    })()
+  )
+}
+
+describe('uploadOneDriveFile over the simple-upload limit', () => {
+  const total = 260 * MiB + 12_345
+  const largeFile = { id: 'f', key: 'execution/w/x/y/big.bin', name: 'big.bin', size: total }
+  const { mockDownloadFileStream } = storageServiceMockFns
+  const { mockSecureFetchWithValidation } = inputValidationMockFns
+
+  beforeEach(() => {
+    mockAssertToolFileAccess.mockResolvedValue(null)
+    mocks.validateMicrosoftGraphId.mockReturnValue({ isValid: true })
+    mockDownloadFileStream.mockImplementation(async () => storedBytes(total))
+  })
+
+  function graphAnswers(onFragment: (range: string) => Response) {
+    mockSecureFetchWithValidation.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/createUploadSession')) return Response.json({ uploadUrl: UPLOAD_URL })
+      if (init.method === 'DELETE') return new Response(null, { status: 204 })
+      return onFragment(new Headers(init.headers).get('content-range') ?? '')
+    })
+  }
+
+  const upload = () =>
+    uploadOneDriveFile(
+      { accessToken: 'token', fileName: 'big.bin', file: largeFile, conflictBehavior: null },
+      { userId: 'user-1' }
+    )
+
+  it('streams fragments Graph accepts and returns the created item', async () => {
+    graphAnswers((range) =>
+      range.endsWith(`-${total - 1}/${total}`)
+        ? Response.json({ id: 'item-1', name: 'big.bin', size: total }, { status: 201 })
+        : Response.json({ nextExpectedRanges: [] }, { status: 202 })
+    )
+
+    const result = await upload()
+
+    expect(result.output.file).toMatchObject({ id: 'item-1', size: total })
+    const calls = mockSecureFetchWithValidation.mock.calls
+    const [, sessionInit] = calls[0]
+    expect(JSON.parse(sessionInit.body)).toEqual({
+      item: { '@microsoft.graph.conflictBehavior': 'replace' },
+    })
+
+    const fragments = calls.slice(1)
+    let expectedStart = 0
+    fragments.forEach(([url, init], index) => {
+      expect(url).toBe(UPLOAD_URL)
+      const headers = new Headers(init.headers)
+      expect(headers.has('authorization')).toBe(false)
+      const [, start, end, size] =
+        /^bytes (\d+)-(\d+)\/(\d+)$/.exec(headers.get('content-range') ?? '') ?? []
+      expect(Number(start)).toBe(expectedStart)
+      expect(Number(size)).toBe(total)
+      const length = Number(end) - Number(start) + 1
+      expect(init.body.length).toBe(length)
+      expect(length).toBeLessThan(60 * MiB)
+      if (index < fragments.length - 1) expect(length % FRAGMENT_UNIT).toBe(0)
+      expectedStart = Number(end) + 1
+    })
+    expect(expectedStart).toBe(total)
+  })
+
+  it('cancels the session and reports Graph’s status when a fragment is rejected', async () => {
+    graphAnswers(() => new Response('{"error":{"message":"quota"}}', { status: 507 }))
+
+    await expect(upload()).rejects.toMatchObject({ status: 507 })
+    const last = mockSecureFetchWithValidation.mock.calls.at(-1)
+    expect(last?.[0]).toBe(UPLOAD_URL)
+    expect(last?.[1].method).toBe('DELETE')
+  })
+
+  it('fails instead of finishing when storage holds fewer bytes than its recorded size', async () => {
+    mockDownloadFileStream.mockImplementation(async () => storedBytes(total - FRAGMENT_UNIT))
+    graphAnswers(() => Response.json({}, { status: 202 }))
+
+    await expect(upload()).rejects.toBeInstanceOf(OneDriveOperationError)
+    expect(mockSecureFetchWithValidation.mock.calls.at(-1)?.[1].method).toBe('DELETE')
+  })
+
+  it('keeps generated documents on the simple-upload limit instead of streaming their source', async () => {
+    fileUtilsServerMockFns.mockDownloadServableFileFromStorage.mockRejectedValueOnce(
+      new PayloadSizeLimitError({
+        label: 'storage file download',
+        maxBytes: 250 * MiB,
+        observedBytes: total,
+      })
+    )
+    await expect(
+      uploadOneDriveFile(
+        {
+          accessToken: 'token',
+          fileName: 'report.pdf',
+          file: {
+            ...largeFile,
+            name: 'report.pdf',
+            key: 'execution/w/x/y/report.pdf',
+            type: 'text/x-pdflibjs',
+          },
+        },
+        { userId: 'user-1' }
+      )
+    ).rejects.toMatchObject({ status: 400 })
+    expect(mockDownloadFileStream).not.toHaveBeenCalled()
   })
 })

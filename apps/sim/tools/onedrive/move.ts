@@ -1,12 +1,14 @@
 import { createLogger } from '@sim/logger'
 import type { OneDriveMoveResponse, OneDriveToolParams } from '@/tools/onedrive/types'
 import {
+  DRIVE_ID_PARAM,
   driveItemDetails,
+  driveItemUrl,
   ONEDRIVE_FILE_OUTPUT_PROPERTIES,
+  requireItemId,
   toParentReference,
 } from '@/tools/onedrive/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('OneDriveMoveTool')
 
@@ -29,6 +31,7 @@ export const moveTool: ToolConfig<OneDriveToolParams, OneDriveMoveResponse> = {
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     fileId: {
       type: 'string',
       required: true,
@@ -50,8 +53,7 @@ export const moveTool: ToolConfig<OneDriveToolParams, OneDriveMoveResponse> = {
   },
 
   request: {
-    url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(params.fileId ?? '', 'fileId')}`,
+    url: (params) => driveItemUrl(params.driveId, requireItemId(params.fileId)),
     method: 'PATCH',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,

@@ -3,9 +3,63 @@ import type {
   MicrosoftGraphIdentitySet,
   OneDriveIdentity,
   OneDriveParentReference,
+  OneDrivePermission,
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
-import type { OutputProperty } from '@/tools/types'
+import type { OutputProperty, ParameterVisibility } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
+
+const GRAPH_V1 = 'https://graph.microsoft.com/v1.0'
+
+/**
+ * Base URL of the drive a tool acts on: `/drives/{driveId}` when the caller names a drive (a
+ * shared folder's drive or a SharePoint library), otherwise the signed-in user's `/me/drive`.
+ *
+ * Reaching a drive the user does not own needs `Files.Read.All` or `Files.ReadWrite.All`, which
+ * OneDrive requests as optional scopes; connections made before those scopes were added get a 403
+ * from Graph and must reconnect.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/resources/drive
+ */
+export function driveBaseUrl(driveId: string | undefined): string {
+  const trimmed = driveId?.trim()
+  return trimmed
+    ? `${GRAPH_V1}/drives/${safeUrlPathSegment(trimmed, 'driveId')}`
+    : `${GRAPH_V1}/me/drive`
+}
+
+/** URL of one driveItem, or of the drive root when `itemId` is empty. */
+export function driveItemUrl(
+  driveId: string | undefined,
+  itemId: string | undefined,
+  paramName = 'fileId'
+): string {
+  const trimmed = itemId?.trim()
+  return trimmed
+    ? `${driveBaseUrl(driveId)}/items/${safeUrlPathSegment(trimmed, paramName)}`
+    : `${driveBaseUrl(driveId)}/root`
+}
+
+/** Returns an item ID the operation cannot do without, so an empty one never falls back to the root. */
+export function requireItemId(itemId: string | undefined): string {
+  const trimmed = itemId?.trim()
+  if (!trimmed) throw new Error('fileId is required')
+  return trimmed
+}
+
+/** The optional `driveId` param every item tool accepts. */
+export const DRIVE_ID_PARAM: {
+  type: 'string'
+  required: false
+  visibility: ParameterVisibility
+  description: string
+} = {
+  type: 'string',
+  required: false,
+  visibility: 'user-or-llm',
+  description:
+    "ID of the drive to use (a shared folder's drive or a SharePoint document library). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All",
+}
 
 /**
  * driveItem properties requested by the list, search, and get-item tools.
@@ -134,9 +188,9 @@ export const ONEDRIVE_FILE_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
 }
 
 /**
- * Escapes a value for embedding in an OData string literal (e.g. search(q='...'),
- * $filter startswith(name,'...')). OData V4 escapes a literal single quote by doubling
- * it — encodeURIComponent does not touch `'`, so this must run before URL-encoding.
+ * Escapes a value for embedding in an OData string literal (e.g. search(q='...')). OData V4
+ * escapes a literal single quote by doubling it — encodeURIComponent does not touch `'`, so this
+ * must run before URL-encoding.
  */
 export function escapeODataStringLiteral(value: string): string {
   return value.replace(/'/g, "''")
@@ -188,4 +242,105 @@ export function normalizeExcelValuesForToolParams(
 ): OneDriveToolParams['values'] | undefined {
   const normalized = normalizeExcelValues(values)
   return normalized as OneDriveToolParams['values'] | undefined
+}
+
+/** Graph `identitySet` on a permission, whose user identities may also carry an email. */
+interface MicrosoftGraphSharingIdentitySet {
+  user?: { id?: string; displayName?: string; email?: string }
+  siteUser?: { id?: string; displayName?: string; email?: string }
+  application?: { id?: string; displayName?: string }
+  device?: { id?: string; displayName?: string }
+}
+
+/** Graph `permission` resource fields the permission tools read. */
+interface MicrosoftGraphPermission {
+  id?: string
+  roles?: string[]
+  link?: { type?: string; scope?: string; webUrl?: string }
+  grantedToV2?: MicrosoftGraphSharingIdentitySet
+  grantedTo?: MicrosoftGraphSharingIdentitySet
+  invitation?: { email?: string }
+  inheritedFrom?: { id?: string }
+  expirationDateTime?: string
+  hasPassword?: boolean
+  error?: { message?: string }
+}
+
+/**
+ * Projects a Graph `permission` (a sharing link, a direct grant, or an invitation). `invite`
+ * answers 207 Multi-Status when some recipients fail, and each failed entry carries `error`.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/resources/permission
+ */
+export function toOneDrivePermission(raw: MicrosoftGraphPermission): OneDrivePermission {
+  const granted = raw.grantedToV2 ?? raw.grantedTo
+  return {
+    id: raw.id ?? '',
+    roles: Array.isArray(raw.roles) ? raw.roles : [],
+    linkType: raw.link?.type ?? null,
+    linkScope: raw.link?.scope ?? null,
+    linkWebUrl: raw.link?.webUrl ?? null,
+    grantedTo: toIdentity(
+      granted ? { ...granted, user: granted.user ?? granted.siteUser } : undefined
+    ),
+    grantedToEmail: granted?.user?.email ?? granted?.siteUser?.email ?? null,
+    invitationEmail: raw.invitation?.email ?? null,
+    inheritedFromId: raw.inheritedFrom?.id ?? null,
+    expirationDateTime: raw.expirationDateTime ?? null,
+    hasPassword: raw.hasPassword ?? null,
+    error: raw.error?.message ?? null,
+  }
+}
+
+/** Tool output properties for a permission returned by {@link toOneDrivePermission}. */
+export const ONEDRIVE_PERMISSION_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
+  id: { type: 'string', description: 'Permission ID (use it with Remove Permission)' },
+  roles: { type: 'array', description: 'Granted roles (e.g., read, write, owner)' },
+  linkType: {
+    type: 'string',
+    description: 'Sharing link type, for link permissions',
+    nullable: true,
+  },
+  linkScope: {
+    type: 'string',
+    description: 'Sharing link scope (anonymous, organization, users)',
+    nullable: true,
+  },
+  linkWebUrl: { type: 'string', description: 'Sharing link URL', nullable: true },
+  grantedTo: {
+    type: 'object',
+    description: 'Identity the permission is granted to (id, displayName)',
+    nullable: true,
+  },
+  grantedToEmail: {
+    type: 'string',
+    description: 'Email of the user the permission is granted to',
+    nullable: true,
+  },
+  invitationEmail: {
+    type: 'string',
+    description: 'Email the sharing invitation was sent to',
+    nullable: true,
+  },
+  inheritedFromId: {
+    type: 'string',
+    description:
+      'ID of the ancestor the permission is inherited from; inherited permissions cannot be removed',
+    nullable: true,
+  },
+  expirationDateTime: {
+    type: 'string',
+    description: 'When the permission expires',
+    nullable: true,
+  },
+  hasPassword: {
+    type: 'boolean',
+    description: 'Whether the sharing link has a password',
+    nullable: true,
+  },
+  error: {
+    type: 'string',
+    description: 'Why this recipient could not be invited, when an invitation partly failed',
+    nullable: true,
+  },
 }

@@ -1,5 +1,5 @@
 import { MicrosoftOneDriveIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
@@ -26,14 +26,27 @@ const COPY_DESTINATION_FIELD = [
 ] as const
 const SHARE_FILE_FIELD = ['shareLinkFileSelector', 'shareLinkManualFileId'] as const
 const DELETE_FILE_FIELD = ['deleteFileSelector', 'deleteManualFileId'] as const
+const ITEM_FILE_FIELD = ['itemFileSelector', 'itemManualFileId'] as const
+
+/** Operations that act on one existing item picked with the shared item selector. */
+const ITEM_OPERATIONS = [
+  'list_versions',
+  'restore_version',
+  'list_permissions',
+  'invite',
+  'remove_permission',
+  'checkout',
+  'checkin',
+]
 
 export const OneDriveBlock: BlockConfig = {
   type: 'onedrive',
   name: 'OneDrive',
-  description: 'Create, upload, download, search, move, copy, share, and delete files',
+  description:
+    'Create, upload, download, search, move, copy, share, version, and track changes to files',
   authMode: AuthMode.OAuth,
   longDescription:
-    'Create text and Excel files, upload files, download files, list and search files, move or rename files, copy files, create sharing links, and delete files or folders.',
+    'Create text and Excel files, upload files (including files over 250 MB), download files, list and search files, track changes, move or rename files, copy files and check copy progress, create sharing links, share with people and manage access, list and restore versions, check files out and in, and delete files or folders. Works on your own OneDrive, or on a shared drive or SharePoint library by drive ID.',
   docsLink: 'https://docs.sim.ai/integrations/onedrive',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -88,6 +101,24 @@ export const OneDriveBlock: BlockConfig = {
           { text: 'with a link set to', field: 'linkType' },
         ],
         delete: [{ text: 'Delete', field: DELETE_FILE_FIELD, core: true }],
+        list_changes: ['List changes', { text: 'since', field: 'changeToken' }],
+        get_copy_status: [{ text: 'Check copy progress for', field: 'monitorUrl', core: true }],
+        list_versions: [{ text: 'List versions of', field: ITEM_FILE_FIELD, core: true }],
+        restore_version: [
+          { text: 'Restore version', field: 'versionId', core: true },
+          { text: 'of', field: ITEM_FILE_FIELD },
+        ],
+        list_permissions: [{ text: 'List who can access', field: ITEM_FILE_FIELD, core: true }],
+        invite: [
+          { text: 'Share', field: ITEM_FILE_FIELD, core: true },
+          { text: 'with', field: 'recipients' },
+        ],
+        remove_permission: [
+          { text: 'Remove permission', field: 'permissionId', core: true },
+          { text: 'from', field: ITEM_FILE_FIELD },
+        ],
+        checkout: [{ text: 'Check out', field: ITEM_FILE_FIELD, core: true }],
+        checkin: [{ text: 'Check in', field: ITEM_FILE_FIELD, core: true }],
       },
     },
   },
@@ -110,6 +141,15 @@ export const OneDriveBlock: BlockConfig = {
         { label: 'Copy File', id: 'copy' },
         { label: 'Create Sharing Link', id: 'create_share_link' },
         { label: 'Delete File', id: 'delete' },
+        { label: 'List Changes', id: 'list_changes' },
+        { label: 'Get Copy Status', id: 'get_copy_status' },
+        { label: 'List Versions', id: 'list_versions' },
+        { label: 'Restore Version', id: 'restore_version' },
+        { label: 'List Permissions', id: 'list_permissions' },
+        { label: 'Share with People', id: 'invite' },
+        { label: 'Remove Permission', id: 'remove_permission' },
+        { label: 'Check Out File', id: 'checkout' },
+        { label: 'Check In File', id: 'checkin' },
       ],
       value: () => 'list',
     },
@@ -121,7 +161,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'onedrive',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select Microsoft account',
     },
     {
@@ -131,6 +171,16 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'advanced',
       placeholder: 'Enter credential ID',
+    },
+    {
+      id: 'driveId',
+      title: 'Drive ID',
+      type: 'short-input',
+      placeholder: 'Leave empty for your own OneDrive',
+      description:
+        'A shared drive or SharePoint library. Accounts connected before shared drives were supported must reconnect',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'get_copy_status', not: true },
     },
     // Create File Fields
     {
@@ -229,7 +279,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'uploadFolderId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.folders',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a parent folder',
       dependsOn: ['credential'],
@@ -274,7 +324,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'createFolderParentId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.folders',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a parent folder',
       dependsOn: ['credential'],
@@ -300,7 +350,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'listFolderId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.folders',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a folder to list files from',
       dependsOn: ['credential'],
@@ -322,7 +372,7 @@ export const OneDriveBlock: BlockConfig = {
       id: 'query',
       title: 'Search Query',
       type: 'short-input',
-      placeholder: 'Search for specific files (e.g., name contains "report")',
+      placeholder: 'Search for specific files (in List Files: name starts with)',
       condition: { field: 'operation', value: ['list', 'search'] },
     },
     {
@@ -330,7 +380,7 @@ export const OneDriveBlock: BlockConfig = {
       title: 'Results Per Page',
       type: 'short-input',
       placeholder: 'Number of results per page (Graph default: 200)',
-      condition: { field: 'operation', value: ['list', 'search'] },
+      condition: { field: 'operation', value: ['list', 'search', 'list_changes'] },
     },
     {
       id: 'orderBy',
@@ -346,7 +396,10 @@ export const OneDriveBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Continuation URL from a previous response (nextPageToken)',
       mode: 'advanced',
-      condition: { field: 'operation', value: ['list', 'search'] },
+      condition: {
+        field: 'operation',
+        value: ['list', 'search', 'list_versions', 'list_permissions'],
+      },
     },
     // Get Item Info Fields - File Selector (basic mode)
     {
@@ -356,7 +409,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'getItemFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder (leave empty for the drive root)',
       mode: 'basic',
       dependsOn: ['credential'],
@@ -379,7 +432,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'downloadFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'file', // Exclude folders, show only files
       placeholder: 'Select a file to download',
       mode: 'basic',
@@ -414,7 +467,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'moveFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to move or rename',
       mode: 'basic',
       dependsOn: ['credential'],
@@ -438,7 +491,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'moveDestinationFolderId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.folders',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a destination folder (leave empty to only rename)',
       dependsOn: ['credential'],
@@ -471,7 +524,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'copyFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to copy',
       mode: 'basic',
       dependsOn: ['credential'],
@@ -495,7 +548,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'copyDestinationFolderId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.folders',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a destination folder',
       dependsOn: ['credential'],
@@ -521,6 +574,14 @@ export const OneDriveBlock: BlockConfig = {
       placeholder: 'Optional name for the copy (defaults to the original name)',
       condition: { field: 'operation', value: 'copy' },
     },
+    {
+      id: 'destinationDriveId',
+      title: 'Destination Drive ID',
+      type: 'short-input',
+      placeholder: 'Leave empty to copy within the same drive',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'copy' },
+    },
     // Create Sharing Link Fields - File Selector (basic mode)
     {
       id: 'shareLinkFileSelector',
@@ -530,7 +591,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'shareLinkFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to share',
       mode: 'basic',
       dependsOn: ['credential'],
@@ -554,7 +615,7 @@ export const OneDriveBlock: BlockConfig = {
       options: [
         { label: 'View (read-only)', id: 'view' },
         { label: 'Edit (read-write)', id: 'edit' },
-        { label: 'Embed', id: 'embed' },
+        { label: 'Embed (OneDrive personal only)', id: 'embed' },
       ],
       placeholder: 'Select link type',
       condition: { field: 'operation', value: 'create_share_link' },
@@ -567,7 +628,7 @@ export const OneDriveBlock: BlockConfig = {
       type: 'dropdown',
       options: [
         { label: 'Anyone with the link', id: 'anonymous' },
-        { label: 'People in my organization', id: 'organization' },
+        { label: 'People in my organization (work or school only)', id: 'organization' },
         { label: 'Specific people', id: 'users' },
       ],
       placeholder: 'Select who can use the link',
@@ -579,7 +640,7 @@ export const OneDriveBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-12-31T23:59:59Z (leave empty for no expiration)',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'create_share_link' },
+      condition: { field: 'operation', value: ['create_share_link', 'invite'] },
       wandConfig: {
         enabled: true,
         prompt:
@@ -597,7 +658,7 @@ export const OneDriveBlock: BlockConfig = {
       canonicalParamId: 'deleteFileId',
       serviceId: 'onedrive',
       selectorKey: 'onedrive.files',
-      requiredScopes: getScopesForService('onedrive'),
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'file', // Exclude folders, show only files
       placeholder: 'Select a file to delete',
       mode: 'basic',
@@ -616,6 +677,122 @@ export const OneDriveBlock: BlockConfig = {
       condition: { field: 'operation', value: 'delete' },
       required: true,
     },
+    {
+      id: 'itemFileSelector',
+      title: 'Select File or Folder',
+      canvasNoun: 'a file or folder',
+      type: 'file-selector',
+      canonicalParamId: 'itemFileId',
+      serviceId: 'onedrive',
+      selectorKey: 'onedrive.files',
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
+      placeholder: 'Select a file or folder',
+      mode: 'basic',
+      dependsOn: ['credential'],
+      condition: { field: 'operation', value: ITEM_OPERATIONS },
+      required: true,
+    },
+    {
+      id: 'itemManualFileId',
+      title: 'File or Folder ID',
+      type: 'short-input',
+      canonicalParamId: 'itemFileId',
+      placeholder: 'Enter file or folder ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: ITEM_OPERATIONS },
+      required: true,
+    },
+    {
+      id: 'changeToken',
+      title: 'Change Token',
+      type: 'short-input',
+      placeholder: 'deltaLink from the last run, "latest", or empty for everything',
+      condition: { field: 'operation', value: 'list_changes' },
+    },
+    {
+      id: 'monitorUrl',
+      title: 'Monitor URL',
+      type: 'short-input',
+      placeholder: 'monitorUrl from Copy File (e.g., {{onedrive_1.monitorUrl}})',
+      condition: { field: 'operation', value: 'get_copy_status' },
+      required: true,
+    },
+    {
+      id: 'versionId',
+      title: 'Version ID',
+      type: 'short-input',
+      placeholder: 'Version ID from List Versions',
+      condition: { field: 'operation', value: 'restore_version' },
+      required: true,
+    },
+    {
+      id: 'recipients',
+      title: 'Recipients',
+      type: 'short-input',
+      placeholder: 'Email addresses, separated by commas',
+      condition: { field: 'operation', value: 'invite' },
+      required: true,
+    },
+    {
+      id: 'roles',
+      title: 'Access',
+      type: 'dropdown',
+      options: [
+        { label: 'Can view', id: 'read' },
+        { label: 'Can edit', id: 'write' },
+      ],
+      value: () => 'read',
+      condition: { field: 'operation', value: 'invite' },
+    },
+    {
+      id: 'sendInvitation',
+      title: 'Email an Invitation',
+      type: 'switch',
+      defaultValue: true,
+      condition: { field: 'operation', value: 'invite' },
+    },
+    {
+      id: 'requireSignIn',
+      title: 'Require Sign-In',
+      type: 'switch',
+      defaultValue: true,
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'invite' },
+    },
+    {
+      id: 'message',
+      title: 'Message',
+      type: 'long-input',
+      placeholder: 'Optional message for the invitation',
+      condition: { field: 'operation', value: 'invite' },
+    },
+    {
+      id: 'permissionId',
+      title: 'Permission ID',
+      type: 'short-input',
+      placeholder: 'Permission ID from List Permissions',
+      condition: { field: 'operation', value: 'remove_permission' },
+      required: true,
+    },
+    {
+      id: 'comment',
+      title: 'Check-in Comment',
+      type: 'short-input',
+      placeholder: 'Optional comment saved with the version',
+      condition: { field: 'operation', value: 'checkin' },
+    },
+    {
+      id: 'checkInAs',
+      title: 'Check In As',
+      type: 'dropdown',
+      options: [
+        { label: 'Default', id: '' },
+        { label: 'Published', id: 'published' },
+      ],
+      value: () => '',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'checkin' },
+    },
   ],
   tools: {
     access: [
@@ -630,6 +807,15 @@ export const OneDriveBlock: BlockConfig = {
       'onedrive_copy',
       'onedrive_create_share_link',
       'onedrive_delete',
+      'onedrive_list_changes',
+      'onedrive_get_copy_status',
+      'onedrive_list_versions',
+      'onedrive_restore_version',
+      'onedrive_list_permissions',
+      'onedrive_invite',
+      'onedrive_remove_permission',
+      'onedrive_checkout',
+      'onedrive_checkin',
     ],
     config: {
       tool: (params) => {
@@ -657,6 +843,16 @@ export const OneDriveBlock: BlockConfig = {
             return 'onedrive_create_share_link'
           case 'delete':
             return 'onedrive_delete'
+          case 'list_changes':
+          case 'get_copy_status':
+          case 'list_versions':
+          case 'restore_version':
+          case 'list_permissions':
+          case 'invite':
+          case 'remove_permission':
+          case 'checkout':
+          case 'checkin':
+            return `onedrive_${params.operation}`
           default:
             throw new Error(`Invalid OneDrive operation: ${params.operation}`)
         }
@@ -678,6 +874,7 @@ export const OneDriveBlock: BlockConfig = {
           copyFileId,
           shareLinkFileId,
           getItemFileId,
+          itemFileId,
           mimeType,
           values,
           downloadFileName,
@@ -729,6 +926,10 @@ export const OneDriveBlock: BlockConfig = {
           case 'get_item':
             resolvedFileId = getItemFileId?.trim() || undefined
             break
+          default:
+            if (ITEM_OPERATIONS.includes(operation)) {
+              resolvedFileId = itemFileId?.trim() || undefined
+            }
         }
 
         // Resolve destinationFolderId based on operation
@@ -756,6 +957,8 @@ export const OneDriveBlock: BlockConfig = {
           conflictBehavior: rest.conflictBehavior || undefined,
           orderBy: rest.orderBy?.trim() || undefined,
           expirationDateTime: rest.expirationDateTime?.trim() || undefined,
+          driveId: rest.driveId?.trim() || undefined,
+          destinationDriveId: rest.destinationDriveId?.trim() || undefined,
           ...(downloadFileName && { fileName: downloadFileName }),
         }
       },
@@ -815,11 +1018,41 @@ export const OneDriveBlock: BlockConfig = {
       type: 'string',
       description: 'File or folder to retrieve metadata for (empty for drive root)',
     },
+    driveId: {
+      type: 'string',
+      description: 'Drive to use (shared drive or SharePoint library); empty for your own OneDrive',
+    },
+    destinationDriveId: {
+      type: 'string',
+      description: 'Drive holding the copy destination folder, when different',
+    },
+    itemFileId: {
+      type: 'string',
+      description: 'File or folder for versions, permissions, sharing, check-out, and check-in',
+    },
+    changeToken: {
+      type: 'string',
+      description: 'deltaLink or nextPageToken from a previous List Changes run, or "latest"',
+    },
+    monitorUrl: { type: 'string', description: 'monitorUrl returned by Copy File' },
+    versionId: { type: 'string', description: 'Version to restore' },
+    recipients: { type: 'string', description: 'Comma-separated emails to share with' },
+    roles: { type: 'string', description: 'Access to grant: read or write' },
+    sendInvitation: { type: 'boolean', description: 'Whether to email an invitation' },
+    requireSignIn: { type: 'boolean', description: 'Whether recipients must sign in' },
+    message: { type: 'string', description: 'Invitation message' },
+    permissionId: { type: 'string', description: 'Permission to remove' },
+    comment: { type: 'string', description: 'Check-in comment' },
+    checkInAs: { type: 'string', description: 'Set to published to publish on check-in' },
   },
   outputs: {
     success: { type: 'boolean', description: 'Whether the operation was successful' },
     deleted: { type: 'boolean', description: 'Whether the file was deleted' },
-    fileId: { type: 'string', description: 'The ID of the deleted file' },
+    fileId: {
+      type: 'string',
+      description:
+        'The ID of the item that was deleted, restored, checked out or in, or had a permission removed',
+    },
     file: {
       type: 'file',
       description:
@@ -861,6 +1094,33 @@ export const OneDriveBlock: BlockConfig = {
     quota: {
       type: 'json',
       description: 'Drive storage quota information (total, used, remaining, deleted, state)',
+    },
+    items: {
+      type: 'json',
+      description:
+        'Changed items from List Changes (file objects plus deleted: true for removed items)',
+    },
+    deltaLink: {
+      type: 'string',
+      description: 'Token to pass as the change token on the next List Changes run',
+    },
+    versions: {
+      type: 'json',
+      description:
+        'File versions, newest first ([{id, lastModifiedDateTime, size, lastModifiedBy}])',
+    },
+    permissions: {
+      type: 'json',
+      description:
+        'Permissions ([{id, roles, linkType, linkScope, linkWebUrl, grantedTo, grantedToEmail, invitationEmail, inheritedFromId, expirationDateTime, hasPassword, error}])',
+    },
+    status: { type: 'string', description: 'Copy status (inProgress, completed, failed, ...)' },
+    percentageComplete: { type: 'number', description: 'Copy progress, 0-100' },
+    resourceId: { type: 'string', description: 'ID of the new copy, once completed' },
+    failureReason: { type: 'string', description: 'Why the copy failed, if it did' },
+    done: {
+      type: 'boolean',
+      description: 'Whether a restore, permission removal, check-out, or check-in succeeded',
     },
   },
 }

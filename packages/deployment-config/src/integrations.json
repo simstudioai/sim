@@ -20085,8 +20085,8 @@
       "type": "onedrive",
       "slug": "onedrive",
       "name": "OneDrive",
-      "description": "Create, upload, download, search, move, copy, share, and delete files",
-      "longDescription": "Create text and Excel files, upload files, download files, list and search files, move or rename files, copy files, create sharing links, and delete files or folders.",
+      "description": "Create, upload, download, search, move, copy, share, version, and track changes to files",
+      "longDescription": "Create text and Excel files, upload files (including files over 250 MB), download files, list and search files, track changes, move or rename files, copy files and check copy progress, create sharing links, share with people and manage access, list and restore versions, check files out and in, and delete files or folders. Works on your own OneDrive, or on a shared drive or SharePoint library by drive ID.",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftOneDriveIcon",
       "docsUrl": "https://docs.sim.ai/integrations/onedrive",
@@ -20097,11 +20097,11 @@
         },
         {
           "name": "Create File",
-          "description": "Upload a file to OneDrive"
+          "description": "Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session"
         },
         {
           "name": "Upload File",
-          "description": "Upload a file to OneDrive"
+          "description": "Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session"
         },
         {
           "name": "Download File",
@@ -20138,9 +20138,45 @@
         {
           "name": "Delete File",
           "description": "Delete a file or folder from OneDrive"
+        },
+        {
+          "name": "List Changes",
+          "description": "List files and folders created, changed, or deleted in OneDrive since a previous run (delta)"
+        },
+        {
+          "name": "Get Copy Status",
+          "description": "Check the progress of a OneDrive copy started with Copy File"
+        },
+        {
+          "name": "List Versions",
+          "description": "List the previous versions of a OneDrive file, newest first"
+        },
+        {
+          "name": "Restore Version",
+          "description": "Restore a previous version of a OneDrive file as the current version (existing versions are kept)"
+        },
+        {
+          "name": "List Permissions",
+          "description": "List who has access to a OneDrive file or folder, including sharing links"
+        },
+        {
+          "name": "Share with People",
+          "description": "Give specific people read or write access to a OneDrive file or folder, optionally emailing them an invitation"
+        },
+        {
+          "name": "Remove Permission",
+          "description": "Remove a sharing link or a person’s access from a OneDrive file or folder (inherited permissions cannot be removed)"
+        },
+        {
+          "name": "Check Out File",
+          "description": "Check out a file so others cannot edit it until it is checked in (OneDrive for work or school and SharePoint)"
+        },
+        {
+          "name": "Check In File",
+          "description": "Check in a checked-out file so others can see your changes and edit it (OneDrive for work or school and SharePoint)"
         }
       ],
-      "operationCount": 12,
+      "operationCount": 21,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -20148,7 +20184,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "cloud", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "oracledb",

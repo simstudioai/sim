@@ -1256,7 +1256,7 @@ const SAILPOINT_TOOL_IDS = [
 
 const LATEX_TOOL_IDS = ['latex_compile'] as const
 
-const ONEDRIVE_TOOL_IDS = ['onedrive_download', 'onedrive_upload'] as const
+const ONEDRIVE_TOOL_IDS = ['onedrive_copy', 'onedrive_download', 'onedrive_upload'] as const
 
 const VANTA_TOOL_IDS = [
   'vanta_download_document_file',

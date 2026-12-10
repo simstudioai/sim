@@ -4,7 +4,11 @@ import { getValidationErrorMessage } from '@/lib/api/server'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { OneDriveOperationError } from '@/lib/internal/onedrive/errors'
-import { downloadOneDriveFile, uploadOneDriveFile } from '@/lib/internal/onedrive/operations'
+import {
+  copyOneDriveItem,
+  downloadOneDriveFile,
+  uploadOneDriveFile,
+} from '@/lib/internal/onedrive/operations'
 import { oneDriveUploadInputSchema } from '@/lib/internal/onedrive/schema'
 import type {
   InternalToolOperationHandler,
@@ -13,8 +17,18 @@ import type {
 
 const downloadInputSchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
+  driveId: z.string().optional().nullable(),
   fileId: z.string().min(1, 'File ID is required'),
   fileName: z.string().optional().nullable(),
+})
+
+const copyInputSchema = z.object({
+  accessToken: z.string().min(1, 'Access token is required'),
+  driveId: z.string().optional().nullable(),
+  fileId: z.string().trim().min(1, 'File ID is required'),
+  destinationFolderId: z.string().trim().min(1, 'Destination folder ID is required'),
+  destinationDriveId: z.string().optional().nullable(),
+  destinationFileName: z.string().optional().nullable(),
 })
 
 function inputSizeError(input: unknown): Response | null {
@@ -45,7 +59,11 @@ export const executeOneDriveTool: InternalToolOperationHandler<
         const parsed = downloadInputSchema.safeParse(request.input)
         if (!parsed.success) return validationErrorResponse(parsed.error)
         return await downloadOneDriveFile(
-          { ...parsed.data, fileName: parsed.data.fileName ?? undefined },
+          {
+            ...parsed.data,
+            driveId: parsed.data.driveId ?? undefined,
+            fileName: parsed.data.fileName ?? undefined,
+          },
           { signal: request.signal }
         )
       }
@@ -58,6 +76,21 @@ export const executeOneDriveTool: InternalToolOperationHandler<
             signal: request.signal,
             userId: request.context.userId,
           })
+        )
+      }
+      case 'onedrive_copy': {
+        const parsed = copyInputSchema.safeParse(request.input)
+        if (!parsed.success) return validationErrorResponse(parsed.error)
+        return Response.json(
+          await copyOneDriveItem(
+            {
+              ...parsed.data,
+              driveId: parsed.data.driveId ?? undefined,
+              destinationDriveId: parsed.data.destinationDriveId ?? undefined,
+              destinationFileName: parsed.data.destinationFileName ?? undefined,
+            },
+            { requestId: request.requestId, signal: request.signal }
+          )
         )
       }
       default:

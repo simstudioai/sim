@@ -1,9 +1,12 @@
+import type { Readable } from 'node:stream'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import * as XLSX from 'xlsx'
 import { validateMicrosoftGraphId } from '@/lib/core/security/input-validation'
 import {
+  createPinnedConnectionPool,
+  type PinnedConnectionPool,
   type SecureFetchResponse,
   secureFetchWithPinnedIP,
   secureFetchWithValidation,
@@ -21,20 +24,29 @@ import {
   createInternalToolFileResult,
   type InternalToolFileResult,
 } from '@/lib/internal/tool-operations/file-result'
+import { downloadFileStream } from '@/lib/uploads/core/storage-service'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
-import { getExtensionFromMimeType, processSingleFileToUserFile } from '@/lib/uploads/utils/file'
+import {
+  getExtensionFromMimeType,
+  processSingleFileToUserFile,
+  resolveTrustedFileContext,
+} from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
+import { servesStoredBytes } from '@/lib/workspace-files/stored-bytes'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import type { UserFile } from '@/executor/types'
 import type {
   MicrosoftGraphDriveItem,
   MicrosoftGraphIdentitySet,
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
-import { driveItemDetails, normalizeExcelValues } from '@/tools/onedrive/utils'
+import { driveBaseUrl, driveItemDetails, normalizeExcelValues } from '@/tools/onedrive/utils'
 
 const MAX_GRAPH_JSON_BYTES = 2 * 1024 * 1024
 const MAX_SIMPLE_UPLOAD_BYTES = 250 * 1024 * 1024
+/** 32 × 320 KiB: inside Graph's recommended 5-10 MiB fragment size. */
+const UPLOAD_FRAGMENT_BYTES = 32 * 320 * 1024
 const MAX_EXCEL_CELLS = 1_000_000
 const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -51,7 +63,7 @@ interface DriveItemMetadata {
   file?: { mimeType?: string }
 }
 
-type OneDriveDownloadInput = Pick<OneDriveToolParams, 'accessToken' | 'fileName'> & {
+type OneDriveDownloadInput = Pick<OneDriveToolParams, 'accessToken' | 'fileName' | 'driveId'> & {
   fileId: string
 }
 
@@ -96,9 +108,18 @@ function oneDriveFileData(value: unknown): OneDriveFileData {
 function fileTooLargeError(observedBytes: number): OneDriveOperationError {
   const sizeMB = (observedBytes / (1024 * 1024)).toFixed(2)
   return new OneDriveOperationError(
-    `File size (${sizeMB}MB) exceeds OneDrive's limit of 250MB for simple uploads. Use chunked upload for larger files.`,
+    `File size (${sizeMB}MB) exceeds the 250MB limit for generated documents and pages uploaded to OneDrive.`,
     400
   )
+}
+
+/** The drive base URL, with an invalid drive ID reported as a bad request. */
+function oneDriveBaseUrl(driveId: string | null | undefined): string {
+  try {
+    return driveBaseUrl(driveId ?? undefined)
+  } catch (error) {
+    throw new OneDriveOperationError(getErrorMessage(error, 'Invalid driveId'), 400)
+  }
 }
 
 async function readGraphJson(
@@ -116,12 +137,13 @@ async function graphRequest(
   url: string,
   init: Omit<Parameters<typeof secureFetchWithValidation>[1], 'profile'>,
   label: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  profile: 'configuredEndpoint' | 'contentFetch' = 'configuredEndpoint'
 ): Promise<SecureFetchResponse> {
   signal?.throwIfAborted()
   return secureFetchWithValidation(
     url,
-    { ...init, profile: 'configuredEndpoint', maxResponseBytes: MAX_GRAPH_JSON_BYTES, signal },
+    { ...init, profile, maxResponseBytes: MAX_GRAPH_JSON_BYTES, signal },
     label
   )
 }
@@ -174,16 +196,18 @@ function rectangularExcelValues(values: ReturnType<typeof normalizeExcelValues>)
 }
 
 async function writeExcelValues(
+  driveBase: string,
   fileId: string,
   accessToken: string,
   values: ReturnType<typeof normalizeExcelValues>,
   context: OneDriveOperationContext
 ): Promise<ExcelWriteResult | undefined> {
   if (!values?.length) return undefined
+  const itemBase = `${driveBase}/items/${encodeURIComponent(fileId)}`
   let sessionId: string | undefined
   try {
     const sessionResponse = await graphRequest(
-      `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/workbook/createSession`,
+      `${itemBase}/workbook/createSession`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -202,7 +226,7 @@ async function writeExcelValues(
     let sheetName = 'Sheet1'
     try {
       const listResponse = await graphRequest(
-        `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/workbook/worksheets?$select=name&$orderby=position&$top=1`,
+        `${itemBase}/workbook/worksheets?$select=name&$orderby=position&$top=1`,
         {
           method: 'GET',
           headers: {
@@ -239,7 +263,7 @@ async function writeExcelValues(
     const columnCount = processedValues[0]?.length || 0
     const range = `A1:${columnCount > 0 ? excelColumnName(columnCount) : 'A'}${rowCount || 1}`
     const rangeUrl = new URL(
-      `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/workbook/worksheets('${encodeURIComponent(sheetName)}')/range(address='${encodeURIComponent(range)}')`
+      `${itemBase}/workbook/worksheets('${encodeURIComponent(sheetName)}')/range(address='${encodeURIComponent(range)}')`
     )
     const writeResponse = await graphRequest(
       rangeUrl.toString(),
@@ -290,7 +314,7 @@ async function writeExcelValues(
     if (sessionId && !context.signal?.aborted) {
       try {
         const response = await graphRequest(
-          `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/workbook/closeSession`,
+          `${itemBase}/workbook/closeSession`,
           {
             method: 'POST',
             headers: {
@@ -321,7 +345,8 @@ export async function uploadOneDriveFile(
   const excelValues = normalizeExcelValues(input.values)
   const isExcelCreation = input.mimeType === EXCEL_MIME_TYPE && !input.file
   const isStoredFileMode = Boolean(input.file || isExcelCreation)
-  let fileBuffer: Buffer | string
+  let fileBuffer: Buffer | string | undefined
+  let largeFile: UserFile | undefined
   let mimeType: string
   let fileName = input.fileName
 
@@ -338,7 +363,7 @@ export async function uploadOneDriveFile(
     if (!input.file) throw new OneDriveOperationError('No file provided', 400)
     if (!context.userId) throw new OneDriveOperationError('Authentication required', 401)
     const requestId = context.requestId || 'onedrive-operation'
-    let userFile
+    let userFile: UserFile
     try {
       userFile = processSingleFileToUserFile(input.file, requestId, logger)
     } catch (error) {
@@ -347,27 +372,36 @@ export async function uploadOneDriveFile(
     const denied = await assertToolFileAccess(userFile.key, context.userId, requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) throw new OneDriveOperationError('File not found', denied.status)
-    try {
-      const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
-        maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
-        signal: context.signal,
-      })
-      fileBuffer = downloaded.buffer
-      mimeType = downloaded.contentType || userFile.type || 'application/octet-stream'
-    } catch (error) {
-      context.signal?.throwIfAborted()
-      if (isDocNotReadyError(error)) throw new OneDriveOperationError(docNotReadyMessage(), 409)
-      if (isPayloadSizeLimitError(error)) {
-        throw fileTooLargeError(error.observedBytes ?? userFile.size)
+    mimeType = userFile.type || 'application/octet-stream'
+    // Sim pages and generated documents upload their rendered bytes, which only the buffered
+    // servable download produces, so only files served byte-for-byte can stream.
+    const streamable = servesStoredBytes(userFile.type, userFile.name)
+    if (userFile.size > MAX_SIMPLE_UPLOAD_BYTES && streamable) {
+      largeFile = userFile
+    } else {
+      try {
+        const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+          maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
+          signal: context.signal,
+        })
+        fileBuffer = downloaded.buffer
+        mimeType = downloaded.contentType || mimeType
+      } catch (error) {
+        context.signal?.throwIfAborted()
+        if (isDocNotReadyError(error)) throw new OneDriveOperationError(docNotReadyMessage(), 409)
+        if (!isPayloadSizeLimitError(error)) {
+          throw new OneDriveOperationError(
+            `Failed to download file: ${getErrorMessage(error, 'Unknown error')}`,
+            500
+          )
+        }
+        if (!streamable) throw fileTooLargeError(error.observedBytes ?? userFile.size)
+        largeFile = userFile
       }
-      throw new OneDriveOperationError(
-        `Failed to download file: ${getErrorMessage(error, 'Unknown error')}`,
-        500
-      )
     }
   }
 
-  if (Buffer.byteLength(fileBuffer) > MAX_SIMPLE_UPLOAD_BYTES) {
+  if (fileBuffer !== undefined && Buffer.byteLength(fileBuffer) > MAX_SIMPLE_UPLOAD_BYTES) {
     throw fileTooLargeError(Buffer.byteLength(fileBuffer))
   }
   const hasExtension = fileName.includes('.') && fileName.lastIndexOf('.') > 0
@@ -385,42 +419,35 @@ export async function uploadOneDriveFile(
       throw new OneDriveOperationError(validation.error || 'Invalid folderId', 400)
     }
   }
-  const encodedName = encodeURIComponent(fileName)
-  let uploadUrl = folderId
-    ? `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(folderId)}:/${encodedName}:/content`
-    : `https://graph.microsoft.com/v1.0/me/drive/root:/${encodedName}:/content`
-  if (input.conflictBehavior) {
-    uploadUrl += `?@microsoft.graph.conflictBehavior=${input.conflictBehavior}`
-  }
-  const uploadResponse = await graphRequest(
-    uploadUrl,
-    {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': mimeType },
-      body: fileBuffer,
-    },
-    'uploadUrl',
-    context.signal
-  )
-  if (!uploadResponse.ok) {
-    const details = await readResponseTextWithLimit(uploadResponse, {
-      maxBytes: MAX_GRAPH_JSON_BYTES,
-      label: 'OneDrive upload error',
-      signal: context.signal,
-    })
-    throw new OneDriveOperationError(
-      `OneDrive upload failed: ${uploadResponse.statusText}`,
-      uploadResponse.status,
+  const driveBase = oneDriveBaseUrl(input.driveId)
+  const parentPath = folderId
+    ? `${driveBase}/items/${encodeURIComponent(folderId)}`
+    : `${driveBase}/root`
+  const itemPath = `${parentPath}:/${encodeURIComponent(fileName)}:`
+
+  let fileData: OneDriveFileData
+  if (largeFile) {
+    fileData = await uploadInSession(largeFile, itemPath, input, context)
+  } else {
+    let uploadUrl = `${itemPath}/content`
+    if (input.conflictBehavior) {
+      uploadUrl += `?@microsoft.graph.conflictBehavior=${input.conflictBehavior}`
+    }
+    const uploadResponse = await graphRequest(
+      uploadUrl,
       {
-        success: false,
-        error: `OneDrive upload failed: ${uploadResponse.statusText}`,
-        details,
-      }
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': mimeType },
+        body: fileBuffer ?? '',
+      },
+      'uploadUrl',
+      context.signal
     )
+    if (!uploadResponse.ok) throw await uploadFailure(uploadResponse, context.signal)
+    fileData = oneDriveFileData(await readGraphJson(uploadResponse, context.signal))
   }
-  const fileData = oneDriveFileData(await readGraphJson(uploadResponse, context.signal))
   const excelWriteResult = isExcelCreation
-    ? await writeExcelValues(fileData.id, input.accessToken, excelValues, context)
+    ? await writeExcelValues(driveBase, fileData.id, input.accessToken, excelValues, context)
     : undefined
   return {
     success: true as const,
@@ -428,6 +455,154 @@ export async function uploadOneDriveFile(
       file: uploadedFileOutput(fileData, mimeType),
       ...(excelWriteResult ? { excelWriteResult } : {}),
     },
+  }
+}
+
+async function uploadFailure(
+  response: SecureFetchResponse,
+  signal?: AbortSignal
+): Promise<OneDriveOperationError> {
+  const details = await readResponseTextWithLimit(response, {
+    maxBytes: MAX_GRAPH_JSON_BYTES,
+    label: 'OneDrive upload error',
+    signal,
+  })
+  const error = `OneDrive upload failed: ${response.statusText}`
+  return new OneDriveOperationError(error, response.status, { success: false, error, details })
+}
+
+/**
+ * Uploads a stored file through a Graph upload session, streaming it from storage one fragment
+ * at a time so a multi-GB file is never held in memory.
+ *
+ * Graph requires each fragment except the last to be a multiple of 320 KiB, under 60 MiB, sent in
+ * order, with the same total size in every `Content-Range`, and without an `Authorization` header
+ * (the session URL is pre-authenticated). Simple upload replaces an existing file by default while
+ * an upload session fails, so an unset conflict behavior is sent as `replace` to keep both paths
+ * the same.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
+ */
+async function uploadInSession(
+  userFile: UserFile,
+  itemPath: string,
+  input: OneDriveUploadInput,
+  context: OneDriveOperationContext
+): Promise<OneDriveFileData> {
+  const totalBytes = userFile.size
+  const sessionResponse = await graphRequest(
+    `${itemPath}/createUploadSession`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        item: { '@microsoft.graph.conflictBehavior': input.conflictBehavior || 'replace' },
+      }),
+    },
+    'createUploadSessionUrl',
+    context.signal
+  )
+  if (!sessionResponse.ok) throw await uploadFailure(sessionResponse, context.signal)
+  const session = toRecord(await readGraphJson(sessionResponse, context.signal))
+  if (typeof session.uploadUrl !== 'string') {
+    throw new OneDriveOperationError('Microsoft Graph returned no upload session URL', 502)
+  }
+  const uploadUrl = session.uploadUrl
+
+  // One keep-alive connection for every fragment instead of a TLS handshake per 10 MiB.
+  const connectionPool = createPinnedConnectionPool()
+  try {
+    const stream = await downloadFileStream({
+      key: userFile.key,
+      context: resolveTrustedFileContext(userFile.key, userFile.context),
+    })
+    try {
+      let offset = 0
+      for await (const fragment of fragmentsOf(stream, UPLOAD_FRAGMENT_BYTES)) {
+        const end = offset + fragment.length - 1
+        if (end >= totalBytes) {
+          throw new OneDriveOperationError('Stored file is larger than its recorded size', 500)
+        }
+        const response = await uploadSessionRequest(
+          uploadUrl,
+          {
+            method: 'PUT',
+            headers: { 'Content-Range': `bytes ${offset}-${end}/${totalBytes}` },
+            body: fragment,
+            connectionPool,
+          },
+          context.signal
+        )
+        offset = end + 1
+        if (response.status === 202) {
+          await response.body?.cancel()
+          continue
+        }
+        if (!response.ok) throw await uploadFailure(response, context.signal)
+        if (offset !== totalBytes) {
+          await response.body?.cancel()
+          throw new OneDriveOperationError('OneDrive finished the upload before the last byte', 502)
+        }
+        return oneDriveFileData(await readGraphJson(response, context.signal))
+      }
+      throw new OneDriveOperationError('Stored file is smaller than its recorded size', 500)
+    } finally {
+      stream.destroy()
+    }
+  } catch (error) {
+    if (!context.signal?.aborted) await cancelUploadSession(uploadUrl, connectionPool, context)
+    throw error
+  } finally {
+    connectionPool.destroy()
+  }
+}
+
+/**
+ * A request to a session's upload URL. The URL comes out of a Graph response rather than from
+ * configuration and is pre-authenticated, so it is judged as content and carries no token.
+ */
+function uploadSessionRequest(
+  uploadUrl: string,
+  init: Omit<Parameters<typeof secureFetchWithValidation>[1], 'profile'>,
+  signal?: AbortSignal
+): Promise<SecureFetchResponse> {
+  return graphRequest(uploadUrl, init, 'uploadSessionUrl', signal, 'contentFetch')
+}
+
+/** Splits a byte stream into fragments of exactly `size` bytes, plus a shorter final one. */
+async function* fragmentsOf(stream: Readable, size: number): AsyncGenerator<Buffer> {
+  let fragment = Buffer.allocUnsafe(size)
+  let filled = 0
+  for await (const chunk of stream) {
+    const data: Buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    let read = 0
+    while (read < data.length) {
+      const copied = data.copy(fragment, filled, read)
+      filled += copied
+      read += copied
+      if (filled === size) {
+        yield fragment
+        fragment = Buffer.allocUnsafe(size)
+        filled = 0
+      }
+    }
+  }
+  if (filled > 0) yield fragment.subarray(0, filled)
+}
+
+async function cancelUploadSession(
+  uploadUrl: string,
+  connectionPool: PinnedConnectionPool,
+  context: OneDriveOperationContext
+) {
+  try {
+    const response = await uploadSessionRequest(uploadUrl, { method: 'DELETE', connectionPool })
+    await response.body?.cancel()
+  } catch (error) {
+    logger.warn('Failed to cancel OneDrive upload session', {
+      error: getErrorMessage(error),
+      requestId: context.requestId,
+    })
   }
 }
 
@@ -465,9 +640,9 @@ export async function downloadOneDriveFile(
   context: OneDriveOperationContext
 ): Promise<InternalToolFileResult> {
   context.signal?.throwIfAborted()
-  const fileId = encodeURIComponent(input.fileId)
+  const itemUrl = `${oneDriveBaseUrl(input.driveId)}/items/${encodeURIComponent(input.fileId)}`
   const metadataResponse = await fetchGraph(
-    `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}`,
+    itemUrl,
     'metadataUrl',
     input.accessToken,
     MAX_GRAPH_JSON_BYTES,
@@ -492,7 +667,7 @@ export async function downloadOneDriveFile(
   }
 
   const downloadResponse = await fetchGraph(
-    `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/content`,
+    `${itemUrl}/content`,
     'downloadUrl',
     input.accessToken,
     MAX_FILE_SIZE,
@@ -517,4 +692,78 @@ export async function downloadOneDriveFile(
     },
     (file) => ({ success: true, output: { file } })
   )
+}
+
+type OneDriveCopyInput = Pick<
+  OneDriveToolParams,
+  'accessToken' | 'driveId' | 'destinationDriveId' | 'destinationFileName'
+> & { fileId: string; destinationFolderId: string }
+
+/**
+ * Starts an asynchronous driveItem copy. Graph says `parentReference` should carry both the
+ * destination folder's `id` and its `driveId`, so when the caller names no drive the signed-in
+ * user's drive ID is looked up first.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-copy
+ */
+export async function copyOneDriveItem(
+  input: OneDriveCopyInput,
+  context: OneDriveOperationContext
+) {
+  context.signal?.throwIfAborted()
+  const sourceBase = oneDriveBaseUrl(input.driveId)
+  let destinationDriveId = input.destinationDriveId?.trim() || input.driveId?.trim()
+  if (!destinationDriveId) {
+    const driveResponse = await graphRequest(
+      `${sourceBase}?$select=id`,
+      { method: 'GET', headers: { Authorization: `Bearer ${input.accessToken}` } },
+      'driveUrl',
+      context.signal
+    )
+    if (!driveResponse.ok) {
+      throw new OneDriveOperationError(
+        await graphError(driveResponse, 'Failed to read the OneDrive drive', context.signal),
+        driveResponse.status
+      )
+    }
+    const drive = toRecord(await readGraphJson(driveResponse, context.signal))
+    if (typeof drive.id !== 'string' || !drive.id) {
+      throw new OneDriveOperationError('Microsoft Graph returned no drive ID', 502)
+    }
+    destinationDriveId = drive.id
+  }
+
+  const response = await graphRequest(
+    `${sourceBase}/items/${encodeURIComponent(input.fileId)}/copy`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        parentReference: { driveId: destinationDriveId, id: input.destinationFolderId },
+        ...(input.destinationFileName ? { name: input.destinationFileName } : {}),
+      }),
+    },
+    'copyUrl',
+    context.signal
+  )
+  if (response.status !== 202) {
+    throw new OneDriveOperationError(
+      await graphError(response, 'Failed to start OneDrive copy', context.signal),
+      response.ok ? 502 : response.status
+    )
+  }
+  await response.body?.cancel()
+  const monitorUrl = response.headers.get('location') || undefined
+  logger.info('OneDrive copy accepted for async processing', {
+    fileId: input.fileId,
+    requestId: context.requestId,
+  })
+  return {
+    success: true as const,
+    output: {
+      sourceFileId: input.fileId,
+      name: input.destinationFileName,
+      monitorUrl,
+    },
+  }
 }

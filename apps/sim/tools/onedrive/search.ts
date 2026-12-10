@@ -4,7 +4,9 @@ import type {
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
 import {
+  DRIVE_ID_PARAM,
   DRIVE_ITEM_SELECT,
+  driveBaseUrl,
   escapeODataStringLiteral,
   ONEDRIVE_FILE_OUTPUT_PROPERTIES,
   toOneDriveFile,
@@ -32,6 +34,7 @@ export const searchTool: ToolConfig<OneDriveToolParams, OneDriveSearchResponse> 
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     query: {
       type: 'string',
       required: false,
@@ -74,7 +77,7 @@ export const searchTool: ToolConfig<OneDriveToolParams, OneDriveSearchResponse> 
       }
 
       const url = new URL(
-        `https://graph.microsoft.com/v1.0/me/drive/root/search(q='${encodeURIComponent(escapeODataStringLiteral(query))}')`
+        `${driveBaseUrl(params.driveId)}/root/search(q='${encodeURIComponent(escapeODataStringLiteral(query))}')`
       )
       url.searchParams.append('$select', DRIVE_ITEM_SELECT)
       const orderBy = params.orderBy?.trim()

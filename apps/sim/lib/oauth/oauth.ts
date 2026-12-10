@@ -215,6 +215,22 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
 
+const ONEDRIVE_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Files.Read',
+  'Files.ReadWrite',
+  'offline_access',
+]
+
+/**
+ * Reach drives the user does not own (shared folders, SharePoint libraries) by drive ID. Delegated,
+ * no admin consent, and available to personal accounts; optional so connections made before they
+ * were requested stay valid.
+ */
+const ONEDRIVE_SHARED_DRIVE_SCOPES = ['Files.Read.All', 'Files.ReadWrite.All']
+
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
  * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
@@ -868,7 +884,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'onedrive',
         icon: MicrosoftOneDriveIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: ['openid', 'profile', 'email', 'Files.Read', 'Files.ReadWrite', 'offline_access'],
+        scopes: [...ONEDRIVE_DEFAULT_TOOL_SCOPES, ...ONEDRIVE_SHARED_DRIVE_SCOPES],
+        defaultToolScopes: ONEDRIVE_DEFAULT_TOOL_SCOPES,
+        optionalScopes: ONEDRIVE_SHARED_DRIVE_SCOPES,
       },
       sharepoint: {
         name: 'SharePoint',
