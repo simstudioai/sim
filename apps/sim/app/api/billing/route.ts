@@ -21,7 +21,7 @@ import {
 import { getCreditBalanceForEntity } from '@/lib/billing/credits/balance'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import { resolveBillingInterval } from '@/lib/billing/subscriptions/utils'
-import { isProTrialEligible } from '@/lib/billing/trial'
+import { hasPrepaidTrialRefusal, isProTrialEligible } from '@/lib/billing/trial'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 
 const logger = createLogger('UnifiedBillingAPI')
@@ -60,11 +60,13 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     }
 
     if (context === 'user') {
-      const [personalBilling, upgradeWorkspaceId, proTrialEligible] = await Promise.all([
-        getPersonalBillingSummary(session.user.id, dbReplica),
-        getUpgradeWorkspaceId({ type: 'user', id: session.user.id }),
-        isProTrialEligible(session.user.id, dbReplica),
-      ])
+      const [personalBilling, upgradeWorkspaceId, proTrialEligible, prepaidTrialRefused] =
+        await Promise.all([
+          getPersonalBillingSummary(session.user.id, dbReplica),
+          getUpgradeWorkspaceId({ type: 'user', id: session.user.id }),
+          isProTrialEligible(session.user.id, dbReplica),
+          hasPrepaidTrialRefusal(session.user.id, dbReplica),
+        ])
       let organizationMembership: { id: string; role: 'owner' | 'admin' | 'member' } | undefined
 
       if (includeOrg) {
@@ -92,6 +94,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           ...personalBilling,
           upgradeWorkspaceId,
           proTrialEligible,
+          proTrialSkippable: proTrialEligible && prepaidTrialRefused,
           ...(organizationMembership ? { organization: organizationMembership } : {}),
         },
       })

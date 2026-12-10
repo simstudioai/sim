@@ -18353,7 +18353,7 @@
       "slug": "microsoft-intune",
       "name": "Microsoft Intune",
       "description": "Manage devices, application inventory, and compliance with Microsoft Intune",
-      "longDescription": "Read managed device and detected application inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, or retirement. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.",
+      "longDescription": "Read managed device, detected application, and managed app inventories, inspect compliance policy status and device configuration metadata, and request device sync, restart, remote lock, retirement, or a factory reset wipe. Uses Microsoft Graph v1.0 with a work or school account, or a Microsoft app credential with application permissions, and an active Intune tenant license. Remote actions depend on device platform and on the connected administrator’s Intune permissions or the app’s application permissions.",
       "bgColor": "#FFFFFF",
       "iconName": "IntuneIcon",
       "docsUrl": "https://docs.sim.ai/integrations/intune",
@@ -18377,6 +18377,10 @@
         {
           "name": "List App Devices",
           "description": "Read one page of managed devices that have a detected application installed"
+        },
+        {
+          "name": "List Managed Apps",
+          "description": "Read one page of the apps an organization manages and deploys through Microsoft Intune"
         },
         {
           "name": "List Compliance Policies",
@@ -18413,9 +18417,13 @@
         {
           "name": "Retire Device",
           "description": "Retire a device after explicit confirmation, removing company data and management"
+        },
+        {
+          "name": "Wipe Device",
+          "description": "Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone"
         }
       ],
-      "operationCount": 14,
+      "operationCount": 16,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -18423,7 +18431,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["microsoft-365", "monitoring", "automation"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "microsoft_planner",

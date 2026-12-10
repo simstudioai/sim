@@ -63,6 +63,22 @@ export interface IntuneDetectedApp {
   platform: string | null
 }
 
+export interface IntuneMobileApp {
+  id: string
+  displayName: string | null
+  description: string | null
+  publisher: string | null
+  developer: string | null
+  owner: string | null
+  isFeatured: boolean | null
+  publishingState: string | null
+  createdDateTime: string | null
+  lastModifiedDateTime: string | null
+  informationUrl: string | null
+  privacyInformationUrl: string | null
+  odataType: string | null
+}
+
 export interface IntunePolicy {
   id: string
   displayName: string | null
@@ -241,6 +257,45 @@ export interface IntuneRetireDeviceResponse extends ToolResponse {
   }
 }
 
+/** Graph v1.0 obliterationBehavior members; `unknownFutureValue` is documented as "Do not use". */
+export const INTUNE_OBLITERATION_BEHAVIORS = [
+  'default',
+  'doNotObliterate',
+  'obliterateWithWarning',
+  'always',
+] as const
+
+type IntuneObliterationBehavior = (typeof INTUNE_OBLITERATION_BEHAVIORS)[number]
+
+export interface IntuneWipeOptions {
+  keepEnrollmentData?: boolean
+  keepUserData?: boolean
+  persistEsimDataPlan?: boolean
+  macOsUnlockCode?: string
+  obliterationBehavior?: IntuneObliterationBehavior
+}
+
+export interface IntuneWipeDeviceParams extends IntuneWipeOptions {
+  accessToken: string
+  managedDeviceId: string
+  confirmAction: boolean
+}
+
+export interface IntuneWipeDeviceResponse extends ToolResponse {
+  output: {
+    accepted: boolean
+  }
+}
+
+export interface IntuneListManagedAppsParams extends IntunePageParams {}
+
+export interface IntuneListManagedAppsResponse extends ToolResponse {
+  output: {
+    managedApps: IntuneMobileApp[]
+    nextLink: string | null
+  }
+}
+
 export const INTUNE_MANAGED_DEVICE_PROPERTIES = {
   id: { type: 'string', description: 'Intune managed device ID' },
   deviceName: { type: 'string', description: 'Device name', nullable: true },
@@ -404,6 +459,35 @@ export const INTUNE_DETECTED_APP_PROPERTIES = {
   },
   publisher: { type: 'string', description: 'Application publisher', nullable: true },
   platform: { type: 'string', description: 'Application platform', nullable: true },
+} as const satisfies Record<string, ToolOutputProperty>
+
+export const INTUNE_MOBILE_APP_PROPERTIES = {
+  id: { type: 'string', description: 'Intune app ID' },
+  displayName: { type: 'string', description: 'App name set by the administrator', nullable: true },
+  description: { type: 'string', description: 'App description', nullable: true },
+  publisher: { type: 'string', description: 'App publisher', nullable: true },
+  developer: { type: 'string', description: 'App developer', nullable: true },
+  owner: { type: 'string', description: 'App owner', nullable: true },
+  isFeatured: {
+    type: 'boolean',
+    description: 'Whether an administrator marked the app as featured',
+    nullable: true,
+  },
+  publishingState: {
+    type: 'string',
+    description: 'notPublished, processing, or published; only published apps can be assigned',
+    nullable: true,
+  },
+  createdDateTime: { type: 'string', description: 'Creation time', nullable: true },
+  lastModifiedDateTime: { type: 'string', description: 'Last modification time', nullable: true },
+  informationUrl: { type: 'string', description: 'More information URL', nullable: true },
+  privacyInformationUrl: { type: 'string', description: 'Privacy statement URL', nullable: true },
+  odataType: {
+    type: 'string',
+    description:
+      'Graph @odata.type naming the app type, such as #microsoft.graph.win32LobApp or #microsoft.graph.iosStoreApp',
+    nullable: true,
+  },
 } as const satisfies Record<string, ToolOutputProperty>
 
 export const INTUNE_POLICY_PROPERTIES = {

@@ -6,12 +6,15 @@ import type {
   IntuneDeviceActionResult,
   IntuneDeviceStatus,
   IntuneManagedDevice,
+  IntuneMobileApp,
   IntunePageParams,
   IntunePolicy,
+  IntuneWipeOptions,
 } from '@/tools/intune/types'
+import { INTUNE_OBLITERATION_BEHAVIORS } from '@/tools/intune/types'
 import type { ToolResponseContext } from '@/tools/types'
 
-const INTUNE_BASE_URL = 'https://graph.microsoft.com/v1.0/deviceManagement/'
+const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0/'
 const MAX_PAGE_SIZE = 1000
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
@@ -51,11 +54,12 @@ export function buildIntuneResourcePath(collection: string, id: string, child?: 
 /** Binds a continuation to the exact Graph collection before attaching OAuth credentials. */
 export function buildIntuneCollectionUrl(
   path: string,
-  params: Pick<IntunePageParams, 'top' | 'nextLink'> & { filter?: string }
+  params: Pick<IntunePageParams, 'top' | 'nextLink'>,
+  filter?: string
 ): string {
   if (params.nextLink?.trim()) {
     const next = new URL(params.nextLink.trim())
-    const expected = new URL(path, INTUNE_BASE_URL)
+    const expected = new URL(path, GRAPH_BASE_URL)
     if (
       next.origin !== expected.origin ||
       next.username ||
@@ -71,11 +75,9 @@ export function buildIntuneCollectionUrl(
     if (nextTop !== null) validatePageSize(Number(nextTop))
     return next.toString()
   }
-  const url = new URL(path, INTUNE_BASE_URL)
+  const url = new URL(path, GRAPH_BASE_URL)
   url.searchParams.set('$top', String(validatePageSize(params.top ?? 100)))
-  if (path === 'managedDevices' && params.filter?.trim()) {
-    url.searchParams.set('$filter', params.filter.trim())
-  }
+  if (filter?.trim()) url.searchParams.set('$filter', filter.trim())
   return url.toString()
 }
 
@@ -88,19 +90,50 @@ function validatePageSize(top: number): number {
 
 /** Builds a fixed Microsoft Graph v1.0 URL for a single Intune resource. */
 export function buildIntuneResourceUrl(path: string): string {
-  return new URL(path, INTUNE_BASE_URL).toString()
+  return new URL(path, GRAPH_BASE_URL).toString()
 }
 
-/** Requires user-owned confirmation before an action that interrupts or retires a device. */
+/** Requires user-owned confirmation before an action that interrupts, retires, or erases a device. */
 export function buildIntuneActionUrl(
   managedDeviceId: string,
-  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire',
+  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire' | 'wipe',
   confirmAction?: unknown
 ): string {
   if (action !== 'syncDevice' && confirmAction !== true) {
-    throw new Error('Confirm the device action before rebooting, locking, or retiring a device')
+    throw new Error(
+      'Confirm the device action before rebooting, locking, retiring, or wiping a device'
+    )
   }
-  return buildIntuneResourceUrl(buildIntuneResourcePath('managedDevices', managedDeviceId, action))
+  return buildIntuneResourceUrl(
+    buildIntuneResourcePath('deviceManagement/managedDevices', managedDeviceId, action)
+  )
+}
+
+/**
+ * Builds the documented Graph v1.0 wipe body, sending only the options the caller turned on so Intune
+ * applies its own defaults (a full factory reset) to everything else.
+ */
+export function buildIntuneWipeBody(params: IntuneWipeOptions): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  for (const flag of ['keepEnrollmentData', 'keepUserData', 'persistEsimDataPlan'] as const) {
+    if (params[flag]) body[flag] = true
+  }
+  const unlockCode = params.macOsUnlockCode?.trim()
+  if (unlockCode) {
+    if (!/^\d{6}$/.test(unlockCode)) {
+      throw new Error('The macOS recovery PIN must be exactly six digits')
+    }
+    body.macOsUnlockCode = unlockCode
+  }
+  if (params.obliterationBehavior) {
+    if (!INTUNE_OBLITERATION_BEHAVIORS.includes(params.obliterationBehavior)) {
+      throw new Error(
+        `Mac fallback erase behavior must be one of: ${INTUNE_OBLITERATION_BEHAVIORS.join(', ')}`
+      )
+    }
+    body.obliterationBehavior = params.obliterationBehavior
+  }
+  return body
 }
 
 /** Builds the Microsoft Graph JSON request headers. */
@@ -254,6 +287,26 @@ export function mapIntuneDetectedApp(value: unknown): IntuneDetectedApp {
     deviceCount: toNumberOrNull(data.deviceCount),
     publisher: toStringOrNull(data.publisher),
     platform: toStringOrNull(data.platform),
+  }
+}
+
+/** Projects documented mobileApp base fields without exposing unrelated provider properties. */
+export function mapIntuneMobileApp(value: unknown): IntuneMobileApp {
+  const data = toRecord(value)
+  return {
+    id: requireResourceId(data.id),
+    displayName: toStringOrNull(data.displayName),
+    description: toStringOrNull(data.description),
+    publisher: toStringOrNull(data.publisher),
+    developer: toStringOrNull(data.developer),
+    owner: toStringOrNull(data.owner),
+    isFeatured: toBooleanOrNull(data.isFeatured),
+    publishingState: toStringOrNull(data.publishingState),
+    createdDateTime: toStringOrNull(data.createdDateTime),
+    lastModifiedDateTime: toStringOrNull(data.lastModifiedDateTime),
+    informationUrl: toStringOrNull(data.informationUrl),
+    privacyInformationUrl: toStringOrNull(data.privacyInformationUrl),
+    odataType: toStringOrNull(data['@odata.type']),
   }
 }
 

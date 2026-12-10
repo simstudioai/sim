@@ -35,7 +35,10 @@ export const intuneGetCompliancePolicyTool: ToolConfig<
   request: {
     url: (params) =>
       buildIntuneResourceUrl(
-        buildIntuneResourcePath('deviceCompliancePolicies', params.compliancePolicyId)
+        buildIntuneResourcePath(
+          'deviceManagement/deviceCompliancePolicies',
+          params.compliancePolicyId
+        )
       ),
     method: 'GET',
     headers: intuneHeaders,

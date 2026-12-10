@@ -5,7 +5,7 @@ import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseOriginList } from '@sim/utils/url'
 import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
 import {
@@ -100,6 +100,7 @@ import {
   releaseCheckoutAdmission,
   resolveCheckoutReferenceId,
 } from '@/lib/billing/checkout-admission'
+import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
 import {
   getOrganizationIdForSubscriptionReference,
@@ -1649,7 +1650,8 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async ({ user, plan, subscription }) => {
+              getCheckoutSessionParams: async ({ user, plan, subscription }, _request, ctx) => {
+                const checkoutMetadata: unknown = ctx.body?.metadata
                 return {
                   params: {
                     allow_promotion_codes: true,
@@ -1657,6 +1659,7 @@ export const auth = betterAuth({
                       userId: user.id,
                       referenceId: subscription.referenceId,
                       planName: plan.name,
+                      skipTrial: toRecord(checkoutMetadata)[SKIP_PRO_TRIAL_METADATA_KEY] === 'true',
                     })),
                   },
                 }
