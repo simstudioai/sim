@@ -13,12 +13,14 @@ import type { Expression, File, Node, Statement } from '@babel/types'
 import { boundNames, childNodes, childSlots, literalText, memberSegment } from '../babel'
 import { isTemplateTag, SDK_MODULE } from '../sdk'
 
-/** Whether `node` reads an output by a path a stored reference can spell: `name` or `name.path[0]`. */
-function isReference(node: Node): boolean {
-  if (node.type === 'Identifier') return true
-  return (
-    node.type === 'MemberExpression' && memberSegment(node) !== null && isReference(node.object)
-  )
+/**
+ * The name a reference reads from, for a path a stored reference can spell (`name` or
+ * `name.path[0]`); `null` for anything else.
+ */
+function referenceRoot(node: Node): string | null {
+  if (node.type === 'Identifier') return node.name
+  if (node.type !== 'MemberExpression' || memberSegment(node) === null) return null
+  return referenceRoot(node.object)
 }
 
 /** What an inlinable value may hold besides literals. */
@@ -27,12 +29,25 @@ interface Allowed {
   tags: ReadonlySet<string>
   /** Whether a template's `${}` may read outputs: only in a body, where the blocks are in scope. */
   references: boolean
+  /**
+   * How often each name is bound in the file. A template is copied to its reads, where its tag and
+   * every name its `${}` reads resolve again, so each must be bound exactly once to mean the same
+   * binding there (a loop param named `start` would otherwise turn `start.x` into `<loop.x>`).
+   * Absent, binding counts are not checked.
+   */
+  counts?: ReadonlyMap<string, number>
+}
+
+/** Whether `name` resolves to the same binding wherever it is read. */
+function bindsOnce(name: string, allowed: Allowed): boolean {
+  return allowed.counts === undefined || allowed.counts.get(name) === 1
 }
 
 /**
  * Whether `node` is a value a param can hold as written: a literal, or arrays and objects of
  * them. With `references`, an SDK template (`` t`Hi ${start.name}` ``) whose `${}` only read
- * outputs counts too: written in a body, its references read the same blocks at every use.
+ * outputs counts too: written in a body, with each name it reads bound once, its references read
+ * the same blocks at every use.
  */
 function isInlinable(node: Node | null | undefined, allowed: Allowed): node is Expression {
   if (!node) return false
@@ -48,8 +63,13 @@ function isInlinable(node: Node | null | undefined, allowed: Allowed): node is E
       return (
         node.tag.type === 'Identifier' &&
         allowed.tags.has(node.tag.name) &&
+        bindsOnce(node.tag.name, allowed) &&
         (node.quasi.expressions.length === 0 ||
-          (allowed.references && node.quasi.expressions.every(isReference)))
+          (allowed.references &&
+            node.quasi.expressions.every((expression) => {
+              const root = referenceRoot(expression)
+              return root !== null && bindsOnce(root, allowed)
+            })))
       )
     case 'UnaryExpression':
       return node.operator === '-' && node.argument.type === 'NumericLiteral'
@@ -190,7 +210,7 @@ export function inlineLiteralConsts(ast: File, maxBytes: number): Node | null {
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
       if (declarator.id.type !== 'Identifier' || declarator.id.typeAnnotation) return null
-      if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, { tags, references }))
+      if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, { tags, references, counts }))
         return null
       values.set(declarator.id.name, init)
     }

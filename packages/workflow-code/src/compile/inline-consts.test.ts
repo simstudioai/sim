@@ -3,7 +3,7 @@ import { TEST_CATALOG } from './catalog.test-helpers'
 import { type CompileResult, compileWorkflow } from './index'
 
 const IMPORTS =
-  "import { agent, api, credential, ref, t, trigger, workflow } from '@sim/workflow-sdk'"
+  "import { agent, api, credential, loop, ref, t, trigger, workflow } from '@sim/workflow-sdk'"
 
 function compile(top: string, body: string): CompileResult {
   return compileWorkflow({
@@ -77,6 +77,50 @@ describe('literal consts', () => {
     const written = compile('', `${START}\n${inlined}`)
     expect(withConst.diagnostics.filter((d) => d.code.startsWith('E_'))).toEqual([])
     expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it.each([
+    [
+      'a loop param that shadows the block it reads',
+      [
+        'const MSG = t`${start.input}`',
+        "const l = loop.forEach('L', { collection: [1, 2] }, (start) => {",
+        "  const b = api('B', { url: MSG })",
+        '  start.to(b)',
+        '})',
+      ],
+    ],
+    [
+      'a block const in a loop that shadows the block it reads',
+      [
+        "const a = api('A', { url: 'u' })",
+        'const P = t`${a.status}`',
+        "const l = loop.for('L', { count: 2 }, (p) => {",
+        "  const a = api('A2', { url: 'u' })",
+        "  const c = api('C', { url: P })",
+        '  p.to(a)',
+        '  a.to(c)',
+        '})',
+      ],
+    ],
+    [
+      'a loop param that shadows its tag',
+      [
+        'const MSG = t`hello`',
+        "const l = loop.forEach('L', { collection: [1, 2] }, (t) => {",
+        "  const b = api('B', { url: MSG })",
+        '  t.to(b)',
+        '})',
+      ],
+    ],
+  ])('keeps refusing a template whose reads resolve elsewhere at a use: %s', (_, body) => {
+    const result = compile('', [START, ...body].join('\n'))
+    const name = body[body.findIndex((line) => line.includes('= t`'))].split(' ')[1]
+    expect(result.workflow).toBeNull()
+    expect(result.diagnostics.map((d) => d.message)).toContain(
+      `${name} holds a value, not a block.`
+    )
+    expect(result.diagnostics.map((d) => d.code)).not.toContain('E_UNKNOWN_SUBFLOW_PROPERTY')
   })
 
   it('refuses a top-level template reading an output, which the top level cannot see', () => {
