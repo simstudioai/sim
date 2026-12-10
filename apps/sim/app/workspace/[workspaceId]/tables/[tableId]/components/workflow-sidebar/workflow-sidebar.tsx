@@ -1,6 +1,7 @@
 'use client'
 
-import { cn, Loader } from '@sim/emcn'
+import { cn } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
