@@ -22,6 +22,7 @@ import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-i
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import { performCreateWorkflowTransition } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
+import '@/app/api/v2/workspaces/[workspaceId]/fork/push/preview/route'
 import {
   createChild,
   createdWorkspaceIds,
