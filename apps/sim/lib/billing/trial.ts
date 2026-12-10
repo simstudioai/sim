@@ -1,11 +1,13 @@
 import { db } from '@sim/db'
 import { subscription, trialCard, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, eq, isNotNull, notInArray, or, sql } from 'drizzle-orm'
 import Stripe from 'stripe'
 import { PRO_CREDIT_TIER, PRO_TRIAL_DAYS } from '@/lib/billing/constants'
 import { buildPlanName, isPro } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
+import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbClient } from '@/lib/db/types'
 
@@ -106,7 +108,10 @@ export async function enforceOneTrialPerCard(
   const stripe = requireStripeClient()
   const userId = subscription.referenceId
   const reason = await findTrialIneligibility(stripe, stripeSubscription, userId)
-  if (!reason) return true
+  if (!reason) {
+    await logTrialStarted(stripeSubscription.id, userId)
+    return true
+  }
 
   await stripe.subscriptions.update(
     stripeSubscription.id,
@@ -119,6 +124,24 @@ export async function enforceOneTrialPerCard(
     reason,
   })
   return false
+}
+
+/**
+ * Logs `Pro trial started` once per kept trial; production alerting counts the line to catch a
+ * spike in trial starts. Activation and the checkout webhook's retry can both keep the same trial,
+ * so the line is claimed per subscription, and a failed claim never changes the trial's verdict.
+ */
+async function logTrialStarted(stripeSubscriptionId: string, userId: string): Promise<void> {
+  await stripeWebhookIdempotency
+    .executeOrSkipInProgress('pro-trial-started', stripeSubscriptionId, async () => {
+      logger.info('Pro trial started', { userId, stripeSubscriptionId })
+    })
+    .catch((error: unknown) => {
+      logger.warn('Could not record a trial start', {
+        stripeSubscriptionId,
+        error: getErrorMessage(error),
+      })
+    })
 }
 
 /**
