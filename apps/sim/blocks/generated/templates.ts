@@ -266,6 +266,7 @@ import {
   SshTerminalIcon,
   STSIcon,
   StagehandIcon,
+  StaticBoxIcon,
   StripeIcon,
   SupabaseIcon,
   TailscaleIcon,
@@ -18009,6 +18010,71 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['files', 'agent', 'workflows'],
       category: 'operations',
       tags: ['automation', 'research', 'agentic'],
+    },
+  ],
+  staticbox: [
+    {
+      icon: StaticBoxIcon,
+      title: 'Gate a staging deployment',
+      prompt:
+        'After a deployment webhook, use StaticBox to check that our staging release page displays the deployed commit SHA before continuing.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['deployment', 'testing'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Verify a pull request preview',
+      prompt:
+        'Use StaticBox to check a preview page on our approved staging hostname for a visible build label supplied by our CI job.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['preview', 'testing'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Check an authenticated staging page',
+      prompt:
+        'Use a dedicated StaticBox already signed in to our staging app to verify that its release page shows the expected version.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['staging', 'testing'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Verify a staging rollback',
+      prompt:
+        'When our rollback job finishes, use StaticBox to verify that the staging release page displays the restored version.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['rollback', 'testing'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Check a nightly staging build',
+      prompt:
+        'Schedule a StaticBox check that verifies the nightly build label on our staging release page and returns the successful HTTP status.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['schedule', 'staging'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Confirm a canary release',
+      prompt:
+        'Use StaticBox to verify the version label on our restricted canary staging page before making the next rollout step available.',
+      modules: ['workflows'],
+      category: 'engineering',
+      tags: ['canary', 'deployment'],
+    },
+    {
+      icon: StaticBoxIcon,
+      title: 'Verify a configured staging release',
+      prompt:
+        'Give a release agent the StaticBox staging check so it can confirm a visible version label on our approved staging hostname.',
+      modules: ['agent', 'workflows'],
+      category: 'engineering',
+      tags: ['agent', 'staging'],
     },
   ],
   stripe: [

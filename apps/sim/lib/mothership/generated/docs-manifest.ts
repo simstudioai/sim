@@ -345,6 +345,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/ssh.mdx',
   'integrations/ssm.mdx',
   'integrations/stagehand.mdx',
+  'integrations/staticbox.mdx',
   'integrations/stripe.mdx',
   'integrations/sts.mdx',
   'integrations/supabase.mdx',

@@ -165,6 +165,7 @@ import {
   SportmonksIcon,
   SpotifyIcon,
   SquareIcon,
+  StaticBoxIcon,
   StripeIcon,
   SupabaseIcon,
   TailscaleIcon,
@@ -3328,6 +3329,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'sentry',
+  },
+  staticbox: {
+    name: 'StaticBox',
+    icon: StaticBoxIcon,
+    services: {
+      staticbox: {
+        name: 'StaticBox',
+        description: 'Verify a staging release in hosted Chrome.',
+        providerId: 'staticbox',
+        serviceAccountProviderId: 'staticbox-service-account',
+        icon: StaticBoxIcon,
+        baseProviderIcon: StaticBoxIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'staticbox',
   },
   stripe: {
     name: 'Stripe',

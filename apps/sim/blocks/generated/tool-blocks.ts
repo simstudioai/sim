@@ -5724,6 +5724,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   ssm_stop_automation_execution: 'ssm',
   stagehand_agent: 'stagehand',
   stagehand_extract: 'stagehand',
+  staticbox_check_page: 'staticbox',
   stripe_cancel_payment_intent: 'stripe',
   stripe_cancel_subscription: 'stripe',
   stripe_capture_charge: 'stripe',

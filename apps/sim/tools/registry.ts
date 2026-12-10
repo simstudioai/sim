@@ -6128,6 +6128,7 @@ import {
   ssmStopAutomationExecutionTool,
 } from '@/tools/ssm'
 import { stagehandAgentTool, stagehandExtractTool } from '@/tools/stagehand'
+import { staticBoxCheckPageTool } from '@/tools/staticbox'
 import {
   stripeCancelPaymentIntentTool,
   stripeCancelSubscriptionTool,
@@ -11442,6 +11443,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   tinyfish_list_vault_items: tinyfishListVaultItemsTool,
   tinyfish_list_profiles: tinyfishListProfilesTool,
   stagehand_extract: stagehandExtractTool,
+  staticbox_check_page: staticBoxCheckPageTool,
   stagehand_agent: stagehandAgentTool,
   mcp_list_operations: mcpListOperationsTool,
   mcp_run_operation: mcpRunOperationTool,
