@@ -717,6 +717,12 @@ function main() {
     }
   }
 
+  if (!existsSync(join(APP, ROOT_LAYOUT_ENTRY))) {
+    console.error(
+      `❌ ${ROOT_LAYOUT_ENTRY} no longer exists — it is the initial-JS root every page loads. Update ROOT_LAYOUT_ENTRY.`
+    )
+    process.exit(1)
+  }
   const initialJsFailures: string[] = []
   const initialJsEntries = entries.filter((entry) => {
     // Entries are OS-relative paths; compare them in POSIX form so the rule holds on Windows.
