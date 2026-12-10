@@ -63,3 +63,26 @@ tests:
       - equal:
           path: 'metadata.annotations["karpenter.sh/do-not-disrupt"]'
           value: "true"
+
+  - it: test pods fall back to the global pull secrets, like every other pod
+    template: tests/test-connection.yaml
+    set:
+      <<: *defaults
+      global.imagePullSecrets[0].name: org-registry
+    asserts:
+      - equal:
+          path: spec.imagePullSecrets
+          value:
+            - name: org-registry
+
+  - it: test pods prefer their own pull secrets when set
+    template: tests/test-connection.yaml
+    set:
+      <<: *defaults
+      global.imagePullSecrets[0].name: org-registry
+      tests.image.pullSecrets[0].name: test-registry
+    asserts:
+      - equal:
+          path: spec.imagePullSecrets
+          value:
+            - name: test-registry

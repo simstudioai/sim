@@ -1553,3 +1553,48 @@ from:
   {{- toYaml $peers | nindent 2 }}
 {{- end -}}
 {{- end }}
+
+{{/*
+The bundled PostgreSQL ConfigMap's data. The pod template hashes it, so a change rolls the pod.
+*/}}
+{{- define "sim.postgresql.configData" -}}
+postgresql.conf: |
+  hba_file = '/etc/postgresql/pg_hba.conf'
+  listen_addresses = '0.0.0.0'
+  max_connections = {{ .Values.postgresql.config.maxConnections }}
+  tcp_keepalives_idle = 60
+  tcp_keepalives_interval = 5
+  tcp_keepalives_count = 3
+  authentication_timeout = 1min
+  password_encryption = scram-sha-256
+  {{- if .Values.postgresql.tls.enabled }}
+  ssl = on
+  ssl_cert_file = '/etc/postgresql/tls/tls.crt'
+  ssl_key_file = '/etc/postgresql/tls/tls.key'
+  {{- else }}
+  ssl = off
+  {{- end }}
+  shared_buffers = {{ .Values.postgresql.config.sharedBuffers }}
+  dynamic_shared_memory_type = posix
+  max_wal_size = {{ .Values.postgresql.config.maxWalSize }}
+  min_wal_size = {{ .Values.postgresql.config.minWalSize }}
+  log_timezone = 'Etc/UTC'
+  idle_in_transaction_session_timeout = 50000000
+  datestyle = 'iso, mdy'
+  timezone = 'Etc/UTC'
+  lc_messages = 'en_US.utf8'
+  lc_monetary = 'en_US.utf8'
+  lc_numeric = 'en_US.utf8'
+  lc_time = 'en_US.utf8'
+  default_text_search_config = 'pg_catalog.english'
+pg_hba.conf: |
+  # Secure authentication for all connections
+  local all         all               scram-sha-256
+  host  all         all 127.0.0.1/32  scram-sha-256
+  host  all         all ::1/128       scram-sha-256
+  host  all         all all           scram-sha-256
+  # Replication connections also require authentication
+  local replication all               scram-sha-256
+  host  replication all 127.0.0.1/32  scram-sha-256
+  host  replication all ::1/128       scram-sha-256
+{{- end }}

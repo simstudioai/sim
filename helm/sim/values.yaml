@@ -1113,7 +1113,7 @@ autoscaling:
 
 # Pod disruption budget
 # Note: PDBs only protect against voluntary disruptions (node drains, autoscaler).
-# They do NOT affect rolling updates — use deployment.strategy.rollingUpdate for that.
+# They do NOT affect rolling updates, which use the Deployment's default RollingUpdate strategy.
 #
 # Tri-state activation:
 #   enabled: true   → force PDB on (any replicaCount)
@@ -1860,10 +1860,11 @@ cronjobs:
   podSecurityContext:
     fsGroup: 1001
 
-  # Container security context
+  # Container security context. The jobs only run curl, so the root filesystem stays read-only.
   securityContext:
     runAsNonRoot: true
     runAsUser: 1001
+    readOnlyRootFilesystem: true
 
 # Observability and telemetry configuration
 telemetry:
