@@ -129,6 +129,9 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
       await userInput(app, form, '#draft', text)
       await expect.poll(() => draft()).toBe(before + text)
     }
+    /** False while a native sheet, rather than the Sim window, holds keyboard focus. */
+    const simWindowFocused = () =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFocused())
     /** The URL of the one tab on the fixture site, whichever page it is showing. */
     const pageUrl = () =>
       app.evaluate(
@@ -151,6 +154,7 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
       await userInput(app, form, '#delete')
       await expect.poll(formTitle).toBe('confirm:false')
       expect(await pageDialog()).toBeNull()
+      await expect.poll(simWindowFocused).toBe(true)
     })
 
     await act({ action: 'enable-page-dialogs' })
@@ -167,6 +171,7 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
       await expect(shell.getByRole('dialog')).toHaveCount(0)
       await dialog.accept()
       await expect.poll(formTitle).toBe('confirm:true')
+      await expect.poll(simWindowFocused).toBe(true)
     })
 
     await test.step('a user sees the complete decision text beyond the diagnostic limit', async () => {
@@ -221,12 +226,8 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
       expect(JSON.stringify(accepted)).toContain('accepted as requested')
       await expect.poll(formTitle).toBe('confirm:true')
       expect(await pageDialog()).toBeNull()
+      await expect.poll(simWindowFocused).toBe(true)
     })
-
-    // CDP answers the JavaScript call but Electron owns its native sheet. Reload
-    // ends the native dialogs before testing the renderer's leave-site modal.
-    await act({ action: 'reload' })
-    await expect.poll(formTitle).toBe('form')
 
     await test.step('clean reloads and navigation never ask to discard changes', async () => {
       await inPage(app, form, "document.documentElement.dataset.reloadProbe = 'before'")
@@ -294,8 +295,8 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
 
     await test.step('Escape keeps the draft and returns typing to the page', async () => {
       await userInput(app, form, '#draft')
-      // The click is queued input: reloading before the page takes focus lets that focus land
-      // after the modal's, leaving the Sim window without keyboard focus.
+      // Stay hands focus back to the page once its view shows again; reloading before that lands
+      // lets it land after the new modal's.
       await expect.poll(() => focusedPageUrl(app)).toBe(form)
       await act({ action: 'reload' })
       await expect(shell.getByRole('button', { name: 'Stay', exact: true })).toBeFocused()
@@ -386,6 +387,7 @@ createRoot(document.getElementById('root')).render(createElement(Fixture));`,
       await confirmFromPage(`${site}/agent`)
       await expect.poll(() => titleAt(app, `${site}/agent`)).toBe('confirm:false')
       expect(await pageDialog()).toBeNull()
+      await expect.poll(simWindowFocused).toBe(true)
     })
 
     await test.step('a dialog while the browser is off screen stays automatic', async () => {
