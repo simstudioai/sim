@@ -212,7 +212,7 @@ export async function sendCheckoutEmailAfterRetry(
  * for a prepaid card gets a notice that nothing was charged; anything else gets the welcome email,
  * which says whether the trial started or why it was refused.
  */
-export async function sendCheckoutEmailOnce(
+async function sendCheckoutEmailOnce(
   idempotencyKey: string,
   subscription: { id: string; plan: string | null; referenceId: string },
   stripeSubscription: Stripe.Subscription,
