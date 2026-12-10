@@ -1,7 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { GoogleDriveRevision } from '@/tools/google_drive/types'
+import type { GoogleDriveCommentReply, GoogleDriveRevision } from '@/tools/google_drive/types'
 import type { OutputProperty } from '@/tools/types'
+import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('GoogleDriveToolUtils')
 
@@ -352,6 +353,35 @@ export const REPLY_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
     description: 'Action the reply performed on its comment (resolve or reopen)',
     optional: true,
   },
+}
+
+/**
+ * Request and response handling shared by the tools that post a reply to a comment
+ * (`replies.create`); each tool supplies its own body.
+ */
+export const COMMENT_REPLY_REQUEST = {
+  url: (params: { fileId: string; commentId: string }) => {
+    const url = new URL(
+      `https://www.googleapis.com/drive/v3/files/${safeUrlPathSegment(params.fileId, 'fileId')}/comments/${safeUrlPathSegment(params.commentId, 'commentId')}/replies`
+    )
+    url.searchParams.append('fields', ALL_REPLY_FIELDS)
+    return url.toString()
+  },
+  method: 'POST' as const,
+  headers: (params: { accessToken: string }) => ({
+    Authorization: `Bearer ${params.accessToken}`,
+    'Content-Type': 'application/json',
+  }),
+}
+
+export async function transformCommentReplyResponse(response: Response) {
+  const data = (await response.json()) as GoogleDriveCommentReply
+  return {
+    success: true,
+    output: {
+      reply: data,
+    },
+  }
 }
 
 export const SHARED_DRIVE_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {

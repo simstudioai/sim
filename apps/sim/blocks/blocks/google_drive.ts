@@ -1,4 +1,5 @@
 import { BookOpen } from '@sim/emcn/icons'
+import { omit } from '@sim/utils/object'
 import { GoogleDriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
@@ -9,6 +10,7 @@ import {
   mapperOperation,
   normalizeFileInput,
   parseOptionalBooleanInput,
+  parseOptionalNumberInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
 } from '@/blocks/utils'
@@ -23,6 +25,58 @@ const UPLOAD_FOLDER_FIELD = ['uploadFolderSelector', 'uploadManualFolderId'] as 
 
 /** The folder the poller watches — the trigger's own canonical pair. */
 const TRIGGER_FOLDER_FIELD = ['folderId', 'manualFolderId'] as const
+
+/** Per-operation subBlock holding the file id; the mapper forwards it as the tool's `fileId`. */
+const FILE_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  download: 'downloadFileId',
+  get_file: 'getFileId',
+  get_content: 'getContentFileId',
+  copy: 'copyFileId',
+  move: 'moveFileId',
+  update: 'updateFileId',
+  trash: 'trashFileId',
+  untrash: 'untrashFileId',
+  delete: 'deleteFileId',
+  share: 'shareFileId',
+  unshare: 'unshareFileId',
+  list_permissions: 'listPermissionsFileId',
+  export: 'exportFileId',
+  list_revisions: 'listRevisionsFileId',
+  get_revision: 'getRevisionFileId',
+  list_comments: 'listCommentsFileId',
+  create_comment: 'createCommentFileId',
+  delete_comment: 'deleteCommentFileId',
+  reply_comment: 'replyCommentFileId',
+  resolve_comment: 'resolveCommentFileId',
+  update_permission: 'updatePermissionFileId',
+  list_access_proposals: 'listAccessProposalsFileId',
+  resolve_access_proposal: 'resolveAccessProposalFileId',
+  list_labels: 'listLabelsFileId',
+  modify_labels: 'modifyLabelsFileId',
+}
+
+/** Per-operation subBlock holding the parent folder id, forwarded as `folderId`. */
+const FOLDER_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  create_file: 'uploadFolderId',
+  upload: 'uploadFolderId',
+  create_folder: 'createFolderParentId',
+  list: 'listFolderId',
+}
+
+/** Per-operation subBlock holding the destination folder id, forwarded as `destinationFolderId`. */
+const DESTINATION_FOLDER_ID_FIELD_BY_OPERATION: Record<string, string> = {
+  copy: 'copyDestFolderId',
+  move: 'moveDestFolderId',
+}
+
+/** Every per-operation id subBlock, none of which may reach the tool under its own id. */
+const OPERATION_ID_FIELDS = [
+  ...new Set([
+    ...Object.values(FILE_ID_FIELD_BY_OPERATION),
+    ...Object.values(FOLDER_ID_FIELD_BY_OPERATION),
+    ...Object.values(DESTINATION_FOLDER_ID_FIELD_BY_OPERATION),
+  ]),
+]
 
 export const GoogleDriveBlock: BlockConfig = {
   type: 'google_drive',
@@ -2054,36 +2108,6 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
       params: (params, context) => {
         const {
           oauthCredential,
-          uploadFolderId,
-          createFolderParentId,
-          listFolderId,
-          copyDestFolderId,
-          moveDestFolderId,
-          downloadFileId,
-          getFileId,
-          getContentFileId,
-          copyFileId,
-          moveFileId,
-          updateFileId,
-          trashFileId,
-          untrashFileId,
-          deleteFileId,
-          shareFileId,
-          unshareFileId,
-          listPermissionsFileId,
-          exportFileId,
-          listRevisionsFileId,
-          getRevisionFileId,
-          listCommentsFileId,
-          createCommentFileId,
-          deleteCommentFileId,
-          replyCommentFileId,
-          resolveCommentFileId,
-          updatePermissionFileId,
-          listAccessProposalsFileId,
-          resolveAccessProposalFileId,
-          listLabelsFileId,
-          modifyLabelsFileId,
           replyCommentId,
           replyContent,
           resolveCommentId,
@@ -2138,111 +2162,23 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           fileId,
           folderId,
           destinationFolderId,
-          ...rest
+          ...restWithIdFields
         } = params
+        const rest: Record<string, unknown> = omit(restWithIdFields, OPERATION_ID_FIELDS)
 
         const operation = mapperOperation(params, context)
         const normalizedFile = normalizeFileInput(file, { single: true })
 
-        let effectiveFolderId: string | undefined
-        switch (operation) {
-          case 'create_file':
-          case 'upload':
-            effectiveFolderId = uploadFolderId?.trim() || undefined
-            break
-          case 'create_folder':
-            effectiveFolderId = createFolderParentId?.trim() || undefined
-            break
-          case 'list':
-            effectiveFolderId = listFolderId?.trim() || undefined
-            break
+        /** The trimmed id the current operation's own subBlock holds, if it has one. */
+        const operationField = (fieldByOperation: Record<string, string>): string | undefined => {
+          const field = fieldByOperation[operation]
+          return field ? params[field]?.trim() || undefined : undefined
         }
-
-        let effectiveFileId: string | undefined
-        switch (operation) {
-          case 'download':
-            effectiveFileId = downloadFileId?.trim() || undefined
-            break
-          case 'get_file':
-            effectiveFileId = getFileId?.trim() || undefined
-            break
-          case 'get_content':
-            effectiveFileId = getContentFileId?.trim() || undefined
-            break
-          case 'copy':
-            effectiveFileId = copyFileId?.trim() || undefined
-            break
-          case 'move':
-            effectiveFileId = moveFileId?.trim() || undefined
-            break
-          case 'update':
-            effectiveFileId = updateFileId?.trim() || undefined
-            break
-          case 'trash':
-            effectiveFileId = trashFileId?.trim() || undefined
-            break
-          case 'untrash':
-            effectiveFileId = untrashFileId?.trim() || undefined
-            break
-          case 'delete':
-            effectiveFileId = deleteFileId?.trim() || undefined
-            break
-          case 'share':
-            effectiveFileId = shareFileId?.trim() || undefined
-            break
-          case 'unshare':
-            effectiveFileId = unshareFileId?.trim() || undefined
-            break
-          case 'list_permissions':
-            effectiveFileId = listPermissionsFileId?.trim() || undefined
-            break
-          case 'export':
-            effectiveFileId = exportFileId?.trim() || undefined
-            break
-          case 'list_revisions':
-            effectiveFileId = listRevisionsFileId?.trim() || undefined
-            break
-          case 'get_revision':
-            effectiveFileId = getRevisionFileId?.trim() || undefined
-            break
-          case 'list_comments':
-            effectiveFileId = listCommentsFileId?.trim() || undefined
-            break
-          case 'create_comment':
-            effectiveFileId = createCommentFileId?.trim() || undefined
-            break
-          case 'delete_comment':
-            effectiveFileId = deleteCommentFileId?.trim() || undefined
-            break
-          case 'reply_comment':
-            effectiveFileId = replyCommentFileId?.trim() || undefined
-            break
-          case 'resolve_comment':
-            effectiveFileId = resolveCommentFileId?.trim() || undefined
-            break
-          case 'update_permission':
-            effectiveFileId = updatePermissionFileId?.trim() || undefined
-            break
-          case 'list_access_proposals':
-            effectiveFileId = listAccessProposalsFileId?.trim() || undefined
-            break
-          case 'resolve_access_proposal':
-            effectiveFileId = resolveAccessProposalFileId?.trim() || undefined
-            break
-          case 'list_labels':
-            effectiveFileId = listLabelsFileId?.trim() || undefined
-            break
-          case 'modify_labels':
-            effectiveFileId = modifyLabelsFileId?.trim() || undefined
-            break
-        }
-
-        let effectiveDestinationFolderId: string | undefined
-        if (operation === 'copy') {
-          effectiveDestinationFolderId = copyDestFolderId?.trim() || undefined
-        } else if (operation === 'move') {
-          effectiveDestinationFolderId = moveDestFolderId?.trim() || undefined
-        }
+        const effectiveFolderId = operationField(FOLDER_ID_FIELD_BY_OPERATION)
+        const effectiveFileId = operationField(FILE_ID_FIELD_BY_OPERATION)
+        const effectiveDestinationFolderId = operationField(
+          DESTINATION_FOLDER_ID_FIELD_BY_OPERATION
+        )
 
         const starredValue = parseOptionalBooleanInput(starred)
         const sendNotificationValue = parseOptionalBooleanInput(sendNotification)
@@ -2307,12 +2243,14 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
               ? exportMimeType || toolCallArg(context, mimeType)
               : mimeType
 
-        const pageSizeOf = (value: unknown) =>
-          value === undefined || value === null || value === ''
-            ? undefined
-            : Number.parseInt(String(value), 10)
+        const pageSizeOf = (value: unknown, label = 'Page size') =>
+          parseOptionalNumberInput(value, label, { integer: true, min: 1 })
         const trimmedOf = (value: unknown) =>
           typeof value === 'string' ? value.trim() || undefined : undefined
+        const effectiveRole =
+          operation === 'update_permission'
+            ? trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
+            : rest.role
 
         let operationParams: Record<string, unknown> = {}
         switch (operation) {
@@ -2328,13 +2266,12 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
               content: blockFieldOrToolArg(context, resolveContent, rest.content),
             }
             break
-          case 'update_permission': {
-            const role = trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
+          case 'update_permission':
             operationParams = {
               permissionId: trimmedOf(
                 blockFieldOrToolArg(context, updatePermissionId, rest.permissionId)
               ),
-              role,
+              role: effectiveRole,
               expirationTime: trimmedOf(
                 blockFieldOrToolArg(context, updatePermissionExpirationTime, rest.expirationTime)
               ),
@@ -2345,10 +2282,8 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
                   rest.removeExpiration
                 )
               ),
-              transferOwnership: role === 'owner' ? true : undefined,
             }
             break
-          }
           case 'list_access_proposals':
             operationParams = {
               pageSize: pageSizeOf(blockFieldOrToolArg(context, accessProposalsPageSize, pageSize)),
@@ -2357,26 +2292,20 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
               ),
             }
             break
-          case 'resolve_access_proposal': {
-            const action = trimmedOf(
-              blockFieldOrToolArg(context, proposalAction, rest.action)
-            )?.toUpperCase()
+          case 'resolve_access_proposal':
             operationParams = {
-              action,
-              roles:
-                action === 'ACCEPT'
-                  ? blockFieldOrToolArg(context, proposalRole, rest.roles)
-                  : undefined,
+              action: blockFieldOrToolArg(context, proposalAction, rest.action),
+              roles: blockFieldOrToolArg(context, proposalRole, rest.roles),
               sendNotification: parseOptionalBooleanInput(
                 blockFieldOrToolArg(context, proposalSendNotification, sendNotification)
               ),
             }
             break
-          }
           case 'list_labels':
             operationParams = {
               maxResults: pageSizeOf(
-                blockFieldOrToolArg(context, labelsMaxResults, rest.maxResults)
+                blockFieldOrToolArg(context, labelsMaxResults, rest.maxResults),
+                'Max results'
               ),
               pageToken: trimmedOf(blockFieldOrToolArg(context, labelsPageToken, pageToken)),
             }
@@ -2417,7 +2346,7 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           removeFromCurrent: removeFromCurrentValue,
           includeRevisions: includeRevisionsValue,
           includeDeleted: includeDeletedValue,
-          transferOwnership: rest.role === 'owner' ? true : undefined,
+          transferOwnership: effectiveRole === 'owner' ? true : undefined,
           orderBy: effectiveOrderBy?.trim() || undefined,
           driveId: effectiveDriveId?.trim() || undefined,
           startModifiedTime:

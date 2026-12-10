@@ -392,12 +392,12 @@ async function uploadTextContent(
   const uploadMimeType = GOOGLE_WORKSPACE_MIME_TYPES.includes(requestedMimeType)
     ? SOURCE_MIME_TYPES[requestedMimeType] || 'text/plain'
     : requestedMimeType
-  const textContent = prepareTextContent(input, requestedMimeType)
+  const content = Buffer.from(prepareTextContent(input, requestedMimeType), 'utf-8')
   const contentResponse =
-    Buffer.byteLength(textContent, 'utf-8') > RESUMABLE_UPLOAD_THRESHOLD_BYTES
+    content.length > RESUMABLE_UPLOAD_THRESHOLD_BYTES
       ? await uploadGoogleDriveResumable({
           accessToken: input.accessToken,
-          content: Buffer.from(textContent, 'utf-8'),
+          content,
           contentType: uploadMimeType,
           initMethod: 'PATCH',
           initUrl: `${DRIVE_UPLOAD_URL}/${encodeURIComponent(fileId)}?uploadType=resumable&supportsAllDrives=true`,
@@ -406,7 +406,7 @@ async function uploadTextContent(
         })
       : await requestGoogleDrive({
           accessToken: input.accessToken,
-          body: textContent,
+          body: content,
           headers: { 'Content-Type': uploadMimeType },
           label: 'uploadContentUrl',
           method: 'PATCH',

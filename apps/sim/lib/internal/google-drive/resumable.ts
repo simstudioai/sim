@@ -8,6 +8,7 @@ import {
 } from '@/lib/core/security/input-validation.server'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import {
+  type GoogleDriveRequestOptions,
   googleApiErrorMessage,
   requestGoogleDrive,
   responseErrorObject,
@@ -36,10 +37,6 @@ interface GoogleDriveResumableUploadOptions {
   content: Buffer
   contentType: string
   signal?: AbortSignal
-}
-
-function isRetryableStatus(status: number): boolean {
-  return status === 429 || status >= 500
 }
 
 /** The first byte Google has not yet stored, read from a 308 `Range: bytes=0-N` header. */
@@ -101,6 +98,14 @@ export async function uploadGoogleDriveResumable(
   const { accessToken, content, signal } = options
   const total = content.length
   const sessionUri = await startSession(options)
+  const sessionRequest: GoogleDriveRequestOptions = {
+    accessToken,
+    label: 'resumableSessionUrl',
+    maxResponseBytes: MAX_JSON_API_RESPONSE_BYTES,
+    method: 'PUT',
+    signal,
+    url: sessionUri,
+  }
 
   let offset = 0
   /** Highest offset Google has confirmed; only advancing past it resets `failures`. */
@@ -116,26 +121,16 @@ export async function uploadGoogleDriveResumable(
       response = await requestGoogleDrive(
         queryStatus
           ? {
-              accessToken,
+              ...sessionRequest,
               headers: { 'Content-Length': '0', 'Content-Range': `bytes */${total}` },
-              label: 'resumableSessionUrl',
-              maxResponseBytes: MAX_JSON_API_RESPONSE_BYTES,
-              method: 'PUT',
-              signal,
-              url: sessionUri,
             }
           : {
-              accessToken,
+              ...sessionRequest,
               body: content.subarray(offset, end),
               headers: {
                 'Content-Length': String(end - offset),
                 'Content-Range': `bytes ${offset}-${end - 1}/${total}`,
               },
-              label: 'resumableSessionUrl',
-              maxResponseBytes: MAX_JSON_API_RESPONSE_BYTES,
-              method: 'PUT',
-              signal,
-              url: sessionUri,
             }
       )
     } catch (error) {
@@ -147,7 +142,7 @@ export async function uploadGoogleDriveResumable(
       })
     }
 
-    if (response && (response.status === 200 || response.status === 201)) return response
+    if (response?.status === 200 || response?.status === 201) return response
 
     if (response?.status === 308) {
       await response.text()
@@ -167,30 +162,32 @@ export async function uploadGoogleDriveResumable(
         // A status query only locates the resume point; the failed PUT was already counted.
         if (wasStatusQuery) continue
       }
-    } else if (response && response.status === 404) {
+    } else if (response?.status === 404) {
       await failWithProviderError(
         response,
         'Google Drive upload session expired; run the upload again',
         signal
       )
-    } else if (response && !isRetryableStatus(response.status)) {
+    } else if (response && response.status !== 429 && response.status < 500) {
       await failWithProviderError(response, 'Failed to upload file to Google Drive', signal)
     } else {
       queryStatus = true
     }
 
     failures++
+    // A 308 body was already read above; any other response still holds its body.
+    const unreadResponse = response?.status === 308 ? null : response
     if (failures > MAX_CONSECUTIVE_FAILURES) {
-      if (response && response.status !== 308) {
-        await failWithProviderError(response, 'Failed to upload file to Google Drive', signal)
+      if (unreadResponse) {
+        await failWithProviderError(unreadResponse, 'Failed to upload file to Google Drive', signal)
       }
       throw new GoogleDriveOperationError(502, {
         success: false,
         error: 'Google Drive upload did not make progress after repeated attempts',
       })
     }
-    const retryAfterMs = response ? parseRetryAfter(response.headers.get('retry-after')) : null
-    if (response && response.status !== 308) await response.text().catch(() => '')
+    const retryAfterMs = parseRetryAfter(response?.headers.get('retry-after') ?? null)
+    await unreadResponse?.text().catch(() => '')
     await interruptibleSleep(backoffWithJitter(failures, retryAfterMs), signal)
   }
 }
