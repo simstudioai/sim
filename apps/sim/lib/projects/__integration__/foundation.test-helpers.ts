@@ -36,7 +36,7 @@ const checks: {
   error?: string
 }[] = []
 
-/** Exercises durable auth and lifecycle invariants against real Postgres, including concurrent writers. */
+/** Registers `run` as a test and records its name, outcome and duration in the suite's report. */
 export function check(name: string, run: () => Promise<void>) {
   it(name, async () => {
     const started = performance.now()
@@ -55,7 +55,10 @@ export function check(name: string, run: () => Promise<void>) {
   })
 }
 
-/** Failure modes: foreign workspace discovery, expired/wrong-audience authority, and CRUD escalation. */
+/**
+ * Builds the Copilot resource-delegated principal discovery runs as for `userId` in `workspaceId`,
+ * with the `sim:projects:discovery` audience and a 30-second expiry.
+ */
 export function discoveryPrincipal(
   userId: string,
   workspaceId: string
