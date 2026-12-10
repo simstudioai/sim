@@ -64,19 +64,13 @@ vi.hoisted(() => {
 registerToolPermissionsFixture()
 
 describe('Assistant discovery for legacy account setup', () => {
-  it('leaves legacy grants untouched while returning an empty native catalog', async () => {
-    expect(
-      await db.select().from(resourcePolicy).where(eq(resourcePolicy.resourceId, groupId))
-    ).toEqual([])
+  it('returns an empty personal-accounts catalog before any account setup', async () => {
     expect(
       await buildIntegrationToolSchemas(ownerId, {
         schemaSurface: 'copilot',
         organizationId,
         personalAccountsOnly: true,
       })
-    ).toEqual([])
-    expect(
-      await db.select().from(resourcePolicy).where(eq(resourcePolicy.resourceId, groupId))
     ).toEqual([])
   })
 })

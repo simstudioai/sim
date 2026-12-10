@@ -240,7 +240,7 @@ export default workflow('Notes', {}, () => {
         kinds: ['workflow'],
         allowDelete: true,
         dryRun: true,
-      }).catch(() => undefined)
+      })
 
       expect(await tableKeys()).toEqual([])
       expect(

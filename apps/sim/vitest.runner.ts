@@ -85,6 +85,33 @@ function restoreGlobals() {
   }
 }
 
+const ENV_BASELINE = Symbol.for('vitest-runner.env-baseline')
+
+type ProcessWithEnvBaseline = NodeJS.Process & {
+  [ENV_BASELINE]?: { env: NodeJS.ProcessEnv; values: NodeJS.ProcessEnv }
+}
+
+/**
+ * Hands each file the worker's `process.env` as it was before its first file. `vi.unstubAllEnvs`
+ * only reverts `vi.stubEnv`, so this undoes direct writes, deletes, and `process.env = {...}`
+ * swaps a previous file made.
+ */
+function restoreEnv() {
+  const scope = process as ProcessWithEnvBaseline
+  const baseline = scope[ENV_BASELINE]
+  if (!baseline) {
+    scope[ENV_BASELINE] = { env: process.env, values: { ...process.env } }
+    return
+  }
+  process.env = baseline.env
+  for (const key of Object.keys(process.env)) {
+    if (!Object.hasOwn(baseline.values, key)) delete process.env[key]
+  }
+  for (const [key, value] of Object.entries(baseline.values)) {
+    if (process.env[key] !== value) process.env[key] = value
+  }
+}
+
 /**
  * Unit-test runner for `isolate: false`: workers are reused across test files, modules and app
  * globals are not.
@@ -96,15 +123,16 @@ function restoreGlobals() {
  * between files, so a module imported under one file's `vi.mock` factories would leak into the
  * next file.
  *
- * Before each file is collected this removes the globals earlier files added and resets the
- * module registry, so every source module, the setup file, and every `vi.mock` factory is
- * evaluated again for each file, exactly as in a fresh worker. Vitest already resets the mock
- * registry and restores spies after each file; `vitest.setup.ts` hands back real timers and undoes
- * stubs left by a file's last test.
+ * Before each file is collected this removes the globals earlier files added, restores
+ * `process.env`, and resets the module registry, so every source module, the setup file, and
+ * every `vi.mock` factory is evaluated again for each file, exactly as in a fresh worker. Vitest
+ * already resets the mock registry and restores spies after each file; `vitest.setup.ts` hands
+ * back real timers and undoes stubs left by a file's last test.
  */
 export default class ModuleIsolatingRunner extends TestRunner {
   onBeforeCollect() {
     restoreGlobals()
+    restoreEnv()
     vi.resetModules()
   }
 }

@@ -276,17 +276,12 @@ describe('Assistant streamed refusals', () => {
         })
         await Promise.all(context.pendingToolPromises.values())
         expect(context.accumulatedContent).toBe('The action was refused.')
-        expect(forwarded).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              type: 'tool',
-              payload: expect.objectContaining({
-                phase: 'result',
-                status: 'error',
-              }),
-            }),
-          ])
+        const results = forwarded.filter(
+          (event) =>
+            event.type === 'tool' && 'phase' in event.payload && event.payload.phase === 'result'
         )
+        expect(results).toHaveLength(1)
+        expect(results[0]?.payload).toMatchObject({ phase: 'result', status: 'error' })
       }
       const receipts = await db
         .select()
