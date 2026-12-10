@@ -20,6 +20,7 @@ import {
   PlanEndedEmail,
   PlanWelcomeEmail,
   TrialEndingEmail,
+  TrialNotStartedEmail,
   UsageLimitReachedEmail,
   UsageThresholdEmail,
 } from '@/components/emails/billing'
@@ -275,6 +276,14 @@ export async function renderPlanEndedEmail(params: {
   upgradeLink: string
 }): Promise<string> {
   return await render(PlanEndedEmail(params))
+}
+
+export async function renderTrialNotStartedEmail(params: {
+  planName: string
+  userName?: string
+  upgradeLink: string
+}): Promise<string> {
+  return await render(TrialNotStartedEmail(params))
 }
 
 export async function renderWelcomeEmail(userName?: string): Promise<string> {

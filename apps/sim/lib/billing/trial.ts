@@ -2,9 +2,11 @@ import { db } from '@sim/db'
 import { subscription, trialCard, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { toRecord } from '@sim/utils/object'
 import { and, asc, eq, isNotNull, notInArray, or, sql } from 'drizzle-orm'
 import Stripe from 'stripe'
 import { PRO_CREDIT_TIER, PRO_TRIAL_DAYS } from '@/lib/billing/constants'
+import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { buildPlanName, isPro } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
@@ -19,6 +21,9 @@ const NEVER_STARTED_STATUSES = ['incomplete', 'incomplete_expired']
 /** The only plan a checkout trial is offered on: personal Pro. */
 const TRIAL_PLAN = buildPlanName('pro', PRO_CREDIT_TIER.credits)
 
+/** The refusal that cancels a trial instead of charging for it. */
+const PREPAID_REFUSAL = 'card-prepaid'
+
 type TrialCheckoutParams = Pick<
   Stripe.Checkout.SessionCreateParams,
   'payment_method_types' | 'payment_method_collection' | 'subscription_data'
@@ -27,8 +32,8 @@ type TrialCheckoutParams = Pick<
 /**
  * Whether an account may start a Pro free trial: it has never trialed or held a subscription and
  * still holds its free allowance (an account reusing a deleted one's identity does not). Abandoned
- * checkouts do not count. The card check runs later, at checkout
- * ({@link enforceTrialCardEligibility}).
+ * checkouts and trials canceled for a prepaid card do not count. The card check runs later, at
+ * checkout ({@link enforceTrialCardEligibility}).
  */
 export async function isProTrialEligible(
   userId: string,
@@ -49,7 +54,8 @@ export async function isProTrialEligible(
           or(
             isNotNull(subscription.trialStart),
             notInArray(subscription.status, NEVER_STARTED_STATUSES)
-          )
+          ),
+          sql`(${subscription.metadata}->>'trialRefusal') is distinct from ${PREPAID_REFUSAL}`
         )
       )
       .limit(1),
@@ -83,29 +89,37 @@ export async function getProTrialCheckoutParams(params: {
   }
 }
 
-/** Why the trial card check refused a trial. */
-export type TrialRefusal =
-  | 'card-unidentified'
-  | 'card-prepaid'
-  | 'card-already-trialed'
-  | 'account-already-trialed'
+/** Why the trial card check ended a trial and charged the card at once. */
+export type TrialRefusal = 'card-unidentified' | 'card-already-trialed' | 'account-already-trialed'
 
 /**
- * What the trial card check decided for a checkout: the trial is `kept`, or `refused` and ended at
- * once, so Stripe charges the card for the first period as for any paid checkout. `not-a-trial`
- * is any subscription other than a running Pro checkout trial, which the check leaves alone.
+ * What the trial card check decided for a checkout: the trial is `kept`; `refused` and ended at
+ * once, so Stripe charges the card for the first period as for any paid checkout; or `canceled`
+ * with nothing charged, because the card is prepaid. `not-a-trial` is any subscription other than a
+ * running Pro checkout trial, which the check leaves alone.
  */
 export type TrialCardVerdict =
   | { status: 'kept' }
   | { status: 'refused'; refusal: TrialRefusal }
+  | { status: 'canceled' }
   | { status: 'not-a-trial' }
 
 /**
+ * Whether a subscription's stored metadata marks a trial the card check canceled for a prepaid
+ * card. Such a subscription never counted as a plan, so its ending sends no plan-ended notice.
+ */
+export function isCanceledPrepaidTrial(metadata: unknown): boolean {
+  return toRecord(metadata).trialRefusal === PREPAID_REFUSAL
+}
+
+/**
  * Holds each Pro trial to an eligible card: a credit or debit card that has not started another
- * trial, on an account with no earlier trial. Runs when a checkout completes: a trial whose card is
- * prepaid, already started another trial, or cannot be identified, or whose account already has an
- * earlier trial (two checkouts racing), ends at once. Only a Pro checkout trial is judged; any
- * other trialing subscription is left alone.
+ * trial, on an account with no earlier trial. Runs when a checkout completes. A trial whose card is
+ * prepaid is canceled with nothing charged, and is marked so it does not count against the
+ * account's trial ({@link isProTrialEligible}). A trial whose card already started another trial
+ * or cannot be identified, or whose account already has an earlier trial (two checkouts racing),
+ * ends at once and is charged. Only a Pro checkout trial is judged; any other trialing subscription
+ * is left alone.
  *
  * A card whose funding Stripe reports as `unknown` is allowed: Stripe returns it when the issuer
  * does not say, which covers ordinary cards too, and the one-trial-per-card rule still holds it.
@@ -137,6 +151,10 @@ export async function enforceTrialCardEligibility(
     await logTrialStarted(stripeSubscription.id, userId)
     return { status: 'kept' }
   }
+  if (refusal === PREPAID_REFUSAL) {
+    await cancelPrepaidTrial(stripe, stripeSubscription, userId)
+    return { status: 'canceled' }
+  }
   // A retry can find the trial already ended by an earlier run whose response was lost.
   if (!trialing) return { status: 'refused', refusal }
 
@@ -151,6 +169,38 @@ export async function enforceTrialCardEligibility(
     refusal,
   })
   return { status: 'refused', refusal }
+}
+
+/**
+ * Cancels a prepaid card's trial with no invoice and no proration, so nothing is charged. The local
+ * row is marked and closed first, so the plan grants nothing even before Stripe's deletion webhook
+ * arrives, and a retry after a partial failure finishes the cancel. Every step is idempotent.
+ */
+async function cancelPrepaidTrial(
+  stripe: Stripe,
+  stripeSubscription: Stripe.Subscription,
+  userId: string
+): Promise<void> {
+  await db
+    .update(subscription)
+    .set({
+      status: 'canceled',
+      metadata: sql`(coalesce(${subscription.metadata}::jsonb, '{}'::jsonb) || jsonb_build_object('trialRefusal', ${PREPAID_REFUSAL}::text))::json`,
+    })
+    .where(eq(subscription.stripeSubscriptionId, stripeSubscription.id))
+  // Takes back a trial allowance an earlier step may have granted before this check settled.
+  await syncUsageLimitsFromSubscription(userId)
+  if (stripeSubscription.status !== 'canceled') {
+    await stripe.subscriptions.cancel(
+      stripeSubscription.id,
+      { invoice_now: false, prorate: false },
+      { idempotencyKey: `cancel-prepaid-trial:${stripeSubscription.id}` }
+    )
+  }
+  logger.info('Canceled a prepaid card trial; nothing is charged', {
+    userId,
+    stripeSubscriptionId: stripeSubscription.id,
+  })
 }
 
 /**
@@ -271,11 +321,11 @@ async function findTrialRefusal(
   stripe: Stripe,
   stripeSubscription: Stripe.Subscription,
   userId: string
-): Promise<TrialRefusal | null> {
+): Promise<TrialRefusal | typeof PREPAID_REFUSAL | null> {
   const card = await getCard(stripe, stripeSubscription.default_payment_method)
   const fingerprint = card?.fingerprint
   if (!fingerprint) return 'card-unidentified'
-  if (card.funding === 'prepaid') return 'card-prepaid'
+  if (card.funding === 'prepaid') return PREPAID_REFUSAL
 
   const claims = await db.transaction(async (tx) => {
     await acquireAdvisoryXactLock(tx, 'trial_card_claim', `trial-card:${userId}`)

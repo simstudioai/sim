@@ -16,6 +16,7 @@ import { isEnterprise, isLegacyPlan, isPro } from '@/lib/billing/plan-helpers'
 import { resolvePlanFromStripeSubscription } from '@/lib/billing/plans'
 import { enforceTrialCardEligibility, type TrialCardVerdict } from '@/lib/billing/trial'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
+import { sendTrialNotStartedEmail } from '@/lib/billing/webhooks/plan-notices'
 import { handleSubscriptionCreated } from '@/lib/billing/webhooks/subscription'
 
 const logger = createLogger('SubscriptionActivation')
@@ -87,6 +88,11 @@ export async function activateSubscription({
       return null
     }
   )
+  // A trial canceled for a prepaid card never becomes a plan: nothing to activate.
+  if (trialVerdict?.status === 'canceled') {
+    await sendCheckoutEmailOnce(idempotencyKey, subscription, stripeSubscription, trialVerdict)
+    return
+  }
 
   if (!planFromStripe) {
     logUnresolvedStripePlan(
@@ -157,7 +163,7 @@ export async function activateSubscription({
   await syncSubscriptionUsageLimits({ ...resolvedSubscription, billingInterval })
 
   if (trialVerdict) {
-    await sendPlanWelcomeEmailOnce(
+    await sendCheckoutEmailOnce(
       idempotencyKey,
       resolvedSubscription,
       stripeSubscription,
@@ -167,12 +173,13 @@ export async function activateSubscription({
 }
 
 /**
- * Sends a new subscription's welcome email once per activation, so the completion hook and the
- * retried checkout webhook (which runs the trial card check again) send it only once between them,
- * and a sponsorship's issue operation can run activation again after a later step fails. The email
- * says whether the trial started or why it was refused.
+ * Sends a new subscription's email once per activation, so the completion hook and the retried
+ * checkout webhook (which runs the trial card check again) send it only once between them, and a
+ * sponsorship's issue operation can run activation again after a later step fails. A trial canceled
+ * for a prepaid card gets a notice that nothing was charged; anything else gets the welcome email,
+ * which says whether the trial started or why it was refused.
  */
-export async function sendPlanWelcomeEmailOnce(
+export async function sendCheckoutEmailOnce(
   idempotencyKey: string,
   subscription: { id: string; plan: string | null; referenceId: string },
   stripeSubscription: Stripe.Subscription,
@@ -182,6 +189,10 @@ export async function sendPlanWelcomeEmailOnce(
     'plan-welcome-email',
     idempotencyKey,
     async () => {
+      if (trialVerdict.status === 'canceled') {
+        await sendTrialNotStartedEmail(subscription)
+        return
+      }
       await sendPlanWelcomeEmail(subscription, {
         trialEnd:
           trialVerdict.status === 'kept' && stripeSubscription.trial_end

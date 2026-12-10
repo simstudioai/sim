@@ -19,7 +19,6 @@ interface PlanWelcomeEmailProps {
 }
 
 const TRIAL_REFUSAL_REASONS: Record<TrialRefusal, string> = {
-  'card-prepaid': "Prepaid cards can't start a free trial",
   'card-unidentified': "Your card couldn't be checked for a free trial",
   'card-already-trialed': 'Your card has already started a free trial',
   'account-already-trialed': 'Your account has already started a free trial',
