@@ -165,6 +165,7 @@ import { useUndoRedoStore } from '@/stores/undo-redo'
 import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
 import { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
 import { prepareBlockState } from '@/stores/workflows/prepare-block-state'
+import { copyBlocks, preparePasteData } from '@/stores/workflows/registry/clipboard'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { getUniqueBlockName } from '@/stores/workflows/utils'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -384,8 +385,6 @@ const WorkflowContent = React.memo(
       activeWorkflowId,
       hydration,
       setActiveWorkflow,
-      copyBlocks,
-      preparePasteData,
       hasClipboard,
       clipboard,
       pendingSelection,
@@ -396,8 +395,6 @@ const WorkflowContent = React.memo(
         activeWorkflowId: state.activeWorkflowId,
         hydration: state.hydration,
         setActiveWorkflow: state.setActiveWorkflow,
-        copyBlocks: state.copyBlocks,
-        preparePasteData: state.preparePasteData,
         hasClipboard: state.hasClipboard,
         clipboard: state.clipboard,
         pendingSelection: state.pendingSelection,
@@ -1125,7 +1122,7 @@ const WorkflowContent = React.memo(
     const handleContextCopy = useCallback(() => {
       const blockIds = contextMenuBlocks.map((b) => b.id)
       copyBlocks(blockIds)
-    }, [contextMenuBlocks, copyBlocks])
+    }, [contextMenuBlocks])
 
     const notifyProtectedBlockRemoval = useCallback(
       (protectedIds: string[], allProtected: boolean) => {
@@ -1170,7 +1167,7 @@ const WorkflowContent = React.memo(
           collaborativeBatchRemoveBlocks(deletableIds)
         }
       },
-      [blocks, collaborativeBatchRemoveBlocks, copyBlocks, notifyProtectedBlockRemoval]
+      [blocks, collaborativeBatchRemoveBlocks, notifyProtectedBlockRemoval]
     )
 
     /**
@@ -1243,7 +1240,11 @@ const WorkflowContent = React.memo(
             return
           }
 
+          // Only the pasted roots move into the target; descendants keep their copied parents.
+          const pastedIds = new Set(pastedBlocksArray.map((b) => b.id))
           pastedBlocksArray = pastedBlocksArray.map((block) => {
+            const parentId = block.data?.parentId
+            if (parentId && pastedIds.has(parentId)) return block
             // For blocks already nested (have parentId), positions are already relative - use as-is
             // For top-level blocks, convert absolute position to relative by subtracting container position
             const wasNested = Boolean(block.data?.parentId)
@@ -1317,14 +1318,7 @@ const WorkflowContent = React.memo(
           resizeLoopNodesWrapper()
         }
       },
-      [
-        preparePasteData,
-        blocks,
-        clipboard,
-        collaborativeBatchAddBlocks,
-        setPendingSelection,
-        resizeLoopNodesWrapper,
-      ]
+      [blocks, clipboard, collaborativeBatchAddBlocks, setPendingSelection, resizeLoopNodesWrapper]
     )
 
     const handleContextPaste = useCallback(() => {
@@ -1352,7 +1346,7 @@ const WorkflowContent = React.memo(
     const handleContextDuplicate = useCallback(() => {
       copyBlocks(contextMenuBlocks.map((b) => b.id))
       executePasteOperation('duplicate', DEFAULT_PASTE_OFFSET)
-    }, [contextMenuBlocks, copyBlocks, executePasteOperation])
+    }, [contextMenuBlocks, executePasteOperation])
 
     const handleContextCut = useCallback(() => {
       cutBlocksWithProtection(contextMenuBlocks.map((b) => b.id))
@@ -1656,7 +1650,6 @@ const WorkflowContent = React.memo(
       undo,
       redo,
       getNodes,
-      copyBlocks,
       cutBlocksWithProtection,
       hasClipboard,
       effectivePermissions.canEdit,

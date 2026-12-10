@@ -1,14 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { collectWorkflowsInFolder, getFolderById } from '@/lib/folders/tree'
-import {
-  downloadFile,
-  exportFolderToZip,
-  type FolderExportData,
-  fetchWorkflowForExport,
-  sanitizePathSegment,
-  type WorkflowExportData,
-} from '@/lib/workflows/operations/import-export'
+import type { FolderExportData, WorkflowExportData } from '@/lib/workflows/operations/import-export'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useFolderStore } from '@/stores/folders/store'
@@ -82,6 +76,8 @@ export function useExportFolder({ workspaceId, folderId, onSuccess }: UseExportF
 
     setIsExporting(true)
     try {
+      const { downloadFile, exportFolderToZip, fetchWorkflowForExport, sanitizePathSegment } =
+        await loadImportExport()
       const folder = getFolderById(folders, folderId)
 
       if (!folder) {

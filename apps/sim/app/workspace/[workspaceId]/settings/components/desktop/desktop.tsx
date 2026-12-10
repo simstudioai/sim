@@ -8,7 +8,7 @@ import type {
 } from '@sim/desktop-bridge'
 import { Label, Switch, toast } from '@sim/emcn'
 import { usePathname, useRouter } from 'next/navigation'
-import { getDesktopBridge, getDesktopShellVersion } from '@/lib/desktop'
+import { getDesktopBridge, getDesktopPlatform, getDesktopShellVersion } from '@/lib/desktop'
 import { ComputerUseSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/computer-use'
 import { QuickChatShortcutSelect } from '@/app/workspace/[workspaceId]/settings/components/desktop/quick-chat-shortcut-select'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -139,7 +139,11 @@ export function Desktop() {
           )}
           <PreferenceRow
             id='desktop-tray-enabled'
-            label='Show Sim in Control Center'
+            label={
+              getDesktopPlatform() === 'win32'
+                ? 'Show Sim in the system tray'
+                : 'Show Sim in Control Center'
+            }
             checked={preferences.trayEnabled}
             disabled={pendingPreference !== null}
             onCheckedChange={(checked) => void updatePreference('trayEnabled', checked)}

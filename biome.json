@@ -31,6 +31,7 @@
       "!**/public/worker-*.js",
       "!**/public/fallback-*.js",
       "!**/apps/sim/tools/generated",
+      "!**/apps/sim/blocks/generated",
       "!**/apps/sim/lib/mothership/generated/**",
       "!**/apps/sim/blocks/sdk-names.generated.ts",
       "!**/packages/desktop-bridge/src/computer-use.generated.ts",

@@ -1,11 +1,12 @@
-import { describe, expect, it, type vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+const { mockGetBlockDisplay } = vi.hoisted(() => ({ mockGetBlockDisplay: vi.fn() }))
+vi.mock('@/blocks/display', () => ({ getBlockDisplay: mockGetBlockDisplay }))
+
 import {
   isAccessControlAllowlistRow,
   isBlockTypeAccessControlExempt,
 } from '@/lib/permission-groups/block-access'
-import { getBlock } from '@/blocks/registry'
-
-const mockGetBlock = getBlock as unknown as ReturnType<typeof vi.fn>
 
 interface FakeBlock {
   hideFromToolbar?: boolean
@@ -18,7 +19,7 @@ interface FakeBlock {
  * successor the assertion depends on.
  */
 function registry(blocks: Record<string, FakeBlock>) {
-  mockGetBlock.mockImplementation((type: string) => blocks[type])
+  mockGetBlockDisplay.mockImplementation((type: string) => blocks[type])
 }
 
 describe('isBlockTypeAccessControlExempt', () => {

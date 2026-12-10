@@ -1,4 +1,5 @@
-import { lstat, realpath, stat } from 'node:fs/promises'
+import type { BigIntStats } from 'node:fs'
+import { lstat, stat } from 'node:fs/promises'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import type {
   DesktopLocalFileEntry,
@@ -11,14 +12,15 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { PDFDocument } from 'pdf-lib'
+import { sameFileIdentity } from '@/main/file-identity'
 import {
   accessDeniedMessage,
   detectTextEncoding,
-  isWithinRoot,
   type LocalFileAccess,
   TEXT_ENCODING_SAMPLE_BYTES,
 } from '@/main/local-filesystem'
-import { readNativeDirectory } from '@/main/native-directory'
+import { localRealpath } from '@/main/local-realpath'
+import { isWithinRoot } from '@/main/path-containment'
 
 const CHUNK_BYTES = 8 * 1024 * 1024
 const MAX_ENTRIES = 1000
@@ -43,8 +45,9 @@ export interface LocalFileAuthorization {
   args: Record<string, unknown>
 }
 
-function revision(info: Awaited<ReturnType<typeof stat>>): string {
-  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeMs}`
+/** Bigint fields, since NTFS file IDs exceed 2^53 and would collide as numbers. */
+function revision(info: BigIntStats): string {
+  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`
 }
 
 function boundedInteger(value: unknown, fallback: number, max: number): number {
@@ -163,11 +166,11 @@ export function localFileErrorMessage(error: unknown): string {
 async function readApprovedDirectory(path: string, access: LocalFileAccess) {
   const handle = await access.open(path, true)
   try {
-    const listing = await readNativeDirectory(handle.fd, MAX_ENTRIES)
+    const listing = await handle.readDirectory(MAX_ENTRIES)
     const canonical = await access.resolve(path)
-    const current = await lstat(canonical)
-    const opened = await handle.stat()
-    if (canonical !== path || current.dev !== opened.dev || current.ino !== opened.ino)
+    const current = await lstat(canonical, { bigint: true })
+    const opened = await handle.statBigint()
+    if (canonical !== path || !sameFileIdentity(current, opened))
       throw new Error('The local directory changed while it was being read. Try again.')
     listing.entries.sort((left, right) => compareStrings(left.name, right.name))
     return listing
@@ -299,18 +302,22 @@ async function manifest(
   let skipped = 0
   async function walk(current: string, ancestors: ReadonlySet<string>): Promise<void> {
     if (current !== path) {
-      if (isSkippedImportName(basename(current)) || !isWithinRoot(root, await realpath(current))) {
+      if (
+        isSkippedImportName(basename(current)) ||
+        !isWithinRoot(root, await localRealpath(current))
+      ) {
         skipped++
         return
       }
     }
     const canonical = await access.resolve(current)
     assertImportPath(root, canonical)
-    const info = await stat(canonical)
+    const info = await stat(canonical, { bigint: true })
+    const size = Number(info.size)
     if (!info.isDirectory() && !info.isFile())
       throw new Error(`Cannot import special filesystem entry: ${current}`)
     if (ancestors.has(canonical)) throw new Error(`Directory link cycle: ${current}`)
-    if (info.isFile() && info.size > MAX_DESKTOP_IMPORT_FILE_BYTES)
+    if (info.isFile() && size > MAX_DESKTOP_IMPORT_FILE_BYTES)
       throw new Error(
         'Desktop imports support files up to 64 MB. Use the file uploader for larger files.'
       )
@@ -325,7 +332,7 @@ async function manifest(
     entries.push({
       relativePath: relative(path, current).split(sep).join('/'),
       kind: info.isDirectory() ? 'directory' : 'file',
-      size: info.size,
+      size,
       revision: revision(info),
     })
     if (info.isDirectory()) {
@@ -384,15 +391,16 @@ export async function executeLocalFileRequest(
     const offset = boundedInteger(request.offset, 0, Number.MAX_SAFE_INTEGER)
     const file = await access.open(canonical)
     try {
-      const info = await file.stat()
+      const info = await file.statBigint()
+      const size = Number(info.size)
       if (!info.isFile() || revision(info) !== request.revision)
         throw new Error(
           'The source file changed during import. Inspect the partial result before retrying.'
         )
-      if (offset > info.size) throw new Error('The requested offset is outside the file.')
-      const buffer = Buffer.alloc(Math.min(CHUNK_BYTES, info.size - offset))
+      if (offset > size) throw new Error('The requested offset is outside the file.')
+      const buffer = Buffer.alloc(Math.min(CHUNK_BYTES, size - offset))
       const { bytesRead } = await file.read(buffer, 0, buffer.length, offset)
-      if (revision(await file.stat()) !== request.revision)
+      if (revision(await file.statBigint()) !== request.revision)
         throw new Error('The source file changed during import.')
       await access.resolve(child)
       return {
@@ -400,7 +408,7 @@ export async function executeLocalFileRequest(
         data: {
           kind: 'chunk',
           bytes: new Uint8Array(buffer.subarray(0, bytesRead)),
-          eof: offset + bytesRead >= info.size,
+          eof: offset + bytesRead >= size,
         },
       }
     } finally {

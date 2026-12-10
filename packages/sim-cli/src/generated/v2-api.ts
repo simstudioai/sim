@@ -20259,6 +20259,7 @@ export type UpdateWorkflowGroupBody = {
     columnName: string
     blockId: string
     path: string
+    newName?: string
   }>
   inputMappings?: Array<{
     inputName: string

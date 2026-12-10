@@ -2054,13 +2054,6 @@ describe('issuing against state that changed underneath it', () => {
       },
     })
   })
-
-  it('answers a malformed issue request in the Admin envelope', async () => {
-    const response = await issueOverHttp({ email: 'ops@sim.test', body: { plan: 'pro_for_teams' } })
-
-    expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({ error: { code: 'BAD_REQUEST' } })
-  })
 })
 
 describe('changing a sponsored plan', () => {

@@ -48,7 +48,6 @@
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   storageClass: "gp3"  # gp3 is the recommended EBS type (cheaper + faster than gp2). Requires a gp3 StorageClass — create one if your cluster only ships gp2.
 
 # Main application
@@ -154,7 +153,6 @@ postgresql:
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -172,17 +170,11 @@ postgresql:
     enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
     size: 50Gi
-    accessModes:
-      - ReadWriteOnce
-  
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-    certificatesSecret: postgres-tls-secret
-  
   # PostgreSQL performance tuning for AWS infrastructure
   config:
-    maxConnections: 1000
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
@@ -191,8 +183,6 @@ postgresql:
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
   enabled: false
-  replicaCount: 1
-
   # GPU node targeting - uncomment and customize for GPU instances
   # Recommended: g4dn.xlarge or p3.2xlarge instances
   # nodeSelector:
@@ -207,8 +197,6 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-    count: 1
-  
   resources:
     limits:
       memory: "16Gi"
@@ -222,10 +210,6 @@ ollama:
   persistence:
     enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
-    size: 100Gi
-    accessModes:
-      - ReadWriteOnce
-  
   env:
     NVIDIA_DRIVER_CAPABILITIES: "all"
     OLLAMA_LOAD_TIMEOUT: "-1"
@@ -247,10 +231,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
-  
   # Realtime service
   realtime:
     host: simstudio-ws.acme.com
@@ -266,7 +246,6 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 # Network policies

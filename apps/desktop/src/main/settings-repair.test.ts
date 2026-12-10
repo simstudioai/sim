@@ -35,27 +35,31 @@ describe('offerSettingsRepair', () => {
     dialog.mockReset()
   })
 
-  it('only reports a file it could not read, and never resets it', async () => {
-    const { filePath, config } = storeWith('{ "origin": "https://sim.example.com" }')
-    chmodSync(filePath, 0o000)
-    const reread = createConfigStore(filePath, {})
-    dialog.mockResolvedValue({ response: 0, checkboxChecked: false })
-    const setOrigin = vi.fn()
+  // chmod cannot revoke read access on Windows.
+  it.skipIf(process.platform === 'win32')(
+    'only reports a file it could not read, and never resets it',
+    async () => {
+      const { filePath, config } = storeWith('{ "origin": "https://sim.example.com" }')
+      chmodSync(filePath, 0o000)
+      const reread = createConfigStore(filePath, {})
+      dialog.mockResolvedValue({ response: 0, checkboxChecked: false })
+      const setOrigin = vi.fn()
 
-    await offerSettingsRepair({
-      config: reread,
-      getWindow: () => null,
-      setOrigin,
-      defaultOrigin: DEFAULT_ORIGIN,
-    })
+      await offerSettingsRepair({
+        config: reread,
+        getWindow: () => null,
+        setOrigin,
+        defaultOrigin: DEFAULT_ORIGIN,
+      })
 
-    expect(optionsOf(0).buttons).not.toContain('Reset Settings')
-    expect(setOrigin).not.toHaveBeenCalled()
-    expect(reread.setOrigin(DEFAULT_ORIGIN).ok).toBe(false)
-    chmodSync(filePath, 0o600)
-    expect(readFileSync(filePath, 'utf8')).toBe('{ "origin": "https://sim.example.com" }')
-    expect(config.getLoadProblem()).toBeNull()
-  })
+      expect(optionsOf(0).buttons).not.toContain('Reset Settings')
+      expect(setOrigin).not.toHaveBeenCalled()
+      expect(reread.setOrigin(DEFAULT_ORIGIN).ok).toBe(false)
+      chmodSync(filePath, 0o600)
+      expect(readFileSync(filePath, 'utf8')).toBe('{ "origin": "https://sim.example.com" }')
+      expect(config.getLoadProblem()).toBeNull()
+    }
+  )
 
   it('defaults to keeping the file and warns that a reset leaves a self-hosted server', async () => {
     const { config } = storeWith('{ "origin": "https://sim.example.com", }')

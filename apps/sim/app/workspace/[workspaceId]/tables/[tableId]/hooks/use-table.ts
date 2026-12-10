@@ -13,7 +13,7 @@ import { TABLE_LIMITS } from '@/lib/table/constants'
 import { prunePredicateForColumns } from '@/lib/table/query-builder/converters'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
 import type { FlattenOutputsBlockInput } from '@/lib/workflows/blocks/flatten-outputs'
-import { getBlock } from '@/blocks'
+import { getBlockDisplay } from '@/blocks/display'
 import {
   tableRowsInfiniteOptions,
   useInfiniteTableRows,
@@ -254,7 +254,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
       const isLiveMode = resolveWorkflowGroupDeploymentMode(group) === 'live'
       for (const out of group.outputs) {
         const block = blocks?.[out.blockId]
-        const blockConfig = block?.type ? getBlock(block.type) : undefined
+        const blockConfig = block?.type ? getBlockDisplay(block.type) : undefined
         const blockIconInfo: BlockIconInfo | undefined = blockConfig?.icon
           ? { icon: blockConfig.icon, color: blockConfig.bgColor || '#2F55FF' }
           : undefined

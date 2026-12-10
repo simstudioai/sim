@@ -19,6 +19,7 @@ import {
   getColumnId,
   remapGroupColumnRefs,
 } from '@/lib/table/column-keys'
+import { applyPendingRename } from '@/lib/table/columns/service'
 import { NAME_PATTERN, TABLE_LIMITS } from '@/lib/table/constants'
 import { assertColumnDestructive, assertSchemaMutable } from '@/lib/table/mutation-locks'
 import { stripGroupExecutions } from '@/lib/table/rows/executions'
@@ -502,6 +503,22 @@ export async function updateWorkflowGroup(
             ...orderedGroupCols,
             ...remaining.slice(anchorIdx),
           ]
+        }
+
+        const newNameById = new Map(mappingUpdatesNorm.map((u) => [u.columnName, u.newName]))
+        // Validate each name alone, then uniqueness against the final set, so a chain
+        // like `one → two`, `two → three` passes and two renames to one name fail.
+        nextColumns = nextColumns.map((c) => {
+          const newName = newNameById.get(getColumnId(c))
+          return newName === undefined ? c : applyPendingRename([c], 0, newName)
+        })
+        const seenNames = new Set<string>()
+        for (const c of nextColumns) {
+          const key = c.name.toLowerCase()
+          if (seenNames.has(key)) {
+            throw new OrchestrationError('validation', `Column "${c.name}" already exists`)
+          }
+          seenNames.add(key)
         }
 
         const updatedGroup: WorkflowGroup = {

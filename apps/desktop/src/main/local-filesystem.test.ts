@@ -446,6 +446,28 @@ describe('LocalFilesystemService', () => {
     }
   )
 
+  it.each([
+    ['an alternate data stream', 'README.md%3Ahidden'],
+    ['a reserved device name', 'CON'],
+    ['a reserved device name with an extension', 'src/nul.txt'],
+    ['a trailing dot Windows would strip', 'README.md.'],
+    ['a trailing space Windows would strip', 'README.md%20'],
+    ['a wildcard', 'src/%2A.ts'],
+    ['a pipe', 'a%7Cb'],
+    ['a quote', 'a%22b'],
+    ['an angle bracket', 'a%3Cb'],
+  ])('refuses %s in a URI on Windows', async (_label, path) => {
+    const windowsService = new LocalFilesystemService({
+      chooseDirectory: async () => root,
+      platform: 'win32',
+    })
+    const granted = await mount(windowsService)
+
+    expect(
+      await windowsService.handle({ operation: 'read', uri: `${granted.uri}${path}` })
+    ).toMatchObject({ ok: false, code: 'INVALID_URI' })
+  })
+
   it('rejects lexical traversal before URL normalization can reinterpret it', async () => {
     const granted = await mount(service)
     const traversal = await service.handle({
@@ -652,13 +674,18 @@ describe('LocalFilesystemService', () => {
     }))
     grantStore.grants = [stalled[0], ...grantStore.grants, stalled[1], stalled[2]]
     const realRealpath = vi.mocked(realpath).getMockImplementation()
-    if (!realRealpath) throw new Error('Missing real filesystem')
+    const realLstat = vi.mocked(lstat).getMockImplementation()
+    if (!realRealpath || !realLstat) throw new Error('Missing real filesystem')
     let checking = 0
-    vi.mocked(realpath).mockImplementation(((path: string, options?: never) => {
-      if (!shares.includes(path)) return realRealpath(path, options)
+    const hang = () => {
       checking++
       return new Promise(() => {})
-    }) as never)
+    }
+    vi.mocked(realpath).mockImplementation(((path: string, options?: never) =>
+      shares.includes(path) ? hang() : realRealpath(path, options)) as never)
+    // Windows walks each component with lstat before realpath, so a share hangs there first.
+    vi.mocked(lstat).mockImplementation(((path: string, options?: never) =>
+      shares.includes(path) ? hang() : realLstat(path, options)) as never)
 
     try {
       const restarted = new LocalFilesystemService({ grantStore })
@@ -671,6 +698,7 @@ describe('LocalFilesystemService', () => {
       expect(checking).toBe(2)
     } finally {
       vi.mocked(realpath).mockImplementation(realRealpath)
+      vi.mocked(lstat).mockImplementation(realLstat)
     }
   })
 
@@ -691,7 +719,8 @@ describe('LocalFilesystemService', () => {
     expect(grantStore.grants).toEqual([{ ...stored, bookmark: 'bookmark' }])
   })
 
-  it.skipIf(process.getuid?.() === 0)(
+  // chmod cannot revoke read access on Windows, and root reads through it anyway.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'reports file permissions separately from a macOS privacy refusal',
     async () => {
       await writeFile(join(root, 'locked.txt'), 'secret')

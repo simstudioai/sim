@@ -49,19 +49,10 @@ interface WorkflowRegistryActions {
   switchToWorkspace: (id: string) => void
   markWorkflowCreating: (workflowId: string) => void
   markWorkflowCreated: (workflowId: string | null) => void
-  copyBlocks: (blockIds: string[]) => void
-  preparePasteData: (positionOffset?: { x: number; y: number }) => {
-    blocks: Record<string, BlockState>
-    edges: Edge[]
-    loops: Record<string, Loop>
-    parallels: Record<string, Parallel>
-    subBlockValues: Record<string, Record<string, unknown>>
-  } | null
   hasClipboard: () => boolean
   clearClipboard: () => void
   setPendingSelection: (blockIds: string[]) => void
   clearPendingSelection: () => void
-  logout: () => void
 }
 
 export type WorkflowRegistry = WorkflowRegistryState & WorkflowRegistryActions

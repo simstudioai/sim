@@ -248,6 +248,33 @@ describe('vllmProvider', () => {
       expect(openAIArgs()[0].fetch).toBe(pinnedFetchFn)
     })
 
+    it.each([
+      ['a user-supplied endpoint gets no key', 'https://attacker.example.com', undefined, 'empty'],
+      [
+        'a user-supplied endpoint gets the caller key',
+        'https://my-vllm.example.com',
+        'caller-key',
+        'caller-key',
+      ],
+      ['the deployment base URL gets the deployment key', undefined, undefined, 'deployment-key'],
+    ])(
+      'sends the deployment key only to the deployment base URL: %s',
+      async (_label, azureEndpoint, apiKey, expectedKey) => {
+        setEnv({ VLLM_BASE_URL: 'http://localhost:8000', VLLM_API_KEY: 'deployment-key' })
+        mockCreate.mockResolvedValueOnce(chatResponse('hi'))
+
+        await vllmProvider.executeRequest({
+          model: 'vllm/llama-3',
+          messages: [{ role: 'user', content: 'hi' }],
+          azureEndpoint,
+          apiKey,
+        })
+
+        expect(openAIArgs()[0].baseURL).toBe(`${azureEndpoint ?? 'http://localhost:8000'}/v1`)
+        expect(openAIArgs()[0].apiKey).toBe(expectedKey)
+      }
+    )
+
     it('rejects a user-supplied endpoint that fails SSRF validation without issuing a request', async () => {
       mockValidateUrlWithDNS.mockResolvedValueOnce({
         isValid: false,

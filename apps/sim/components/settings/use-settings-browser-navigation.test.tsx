@@ -3,7 +3,7 @@
 import { act, useState } from 'react'
 import { nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { SettingsNavigationGuard } from '@/components/settings/settings-navigation-guard'
 import { useSettingsBrowserNavigation } from '@/components/settings/use-settings-browser-navigation'
@@ -101,6 +101,17 @@ afterEach(async () => {
   window.removeEventListener('popstate', handleRoute)
   container.remove()
   vi.useRealTimers()
+})
+
+/**
+ * The guard wraps the document's `history` once for its lifetime. Workers reuse the jsdom window
+ * across files, so drop the wrappers and the install marker to hand the next file the native
+ * `History.prototype` methods.
+ */
+afterAll(() => {
+  const history = window.history as unknown as Record<PropertyKey, unknown>
+  for (const key of ['pushState', 'replaceState', 'go', 'back', 'forward']) delete history[key]
+  delete history[Symbol.for('sim.settings.historyTracker')]
 })
 
 describe('native settings navigation', () => {

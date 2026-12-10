@@ -1023,9 +1023,9 @@ export interface UpdateWorkflowGroupData {
    * Per-column mapping swaps: keep the existing column, repoint it at a new
    * `(blockId, path)`. Applied before the `outputs` diff and clears the
    * affected columns' row data so the next run repopulates from the new
-   * source.
+   * source. `newName` renames the column in the same transaction.
    */
-  mappingUpdates?: Array<{ columnName: string; blockId: string; path: string }>
+  mappingUpdates?: Array<{ columnName: string; blockId: string; path: string; newName?: string }>
   /** Workflow-authorized column types for mapping updates. */
   resolvedMappingTypes?: {
     workflowId: string

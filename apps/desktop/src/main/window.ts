@@ -220,6 +220,20 @@ export function handleWillPreventUnload(
   }
 }
 
+/**
+ * Points the native caption (and Electron-drawn menus) at Sim's own theme
+ * choice on Windows. Only the user's app-wide *preference* (`sim-theme`) may
+ * drive this, never the resolved theme or a page's own theme: `themeSource` is
+ * process-wide and also pins `prefers-color-scheme`, so a forced-light page in
+ * one window would repaint every window, and pinning a resolved "light" would
+ * freeze a Sim set to follow the system. A sender that reports no preference
+ * leaves the OS default in place.
+ */
+function syncNativeThemeSource(preference: unknown): void {
+  if (preference !== 'system' && preference !== 'dark' && preference !== 'light') return
+  if (nativeTheme.themeSource !== preference) nativeTheme.themeSource = preference
+}
+
 export interface CreateMainWindowDeps {
   config: ConfigStore
   events: EventRecorder
@@ -247,6 +261,11 @@ export interface CreateMainWindowDeps {
   background?: 'hidden' | 'minimized'
   /** Injectable for platform-specific window behavior tests. */
   platform?: NodeJS.Platform
+  /**
+   * Window icon for Windows runs that have no packaged executable icon to
+   * inherit; packaged builds omit it.
+   */
+  icon?: string
 }
 
 /**
@@ -285,6 +304,11 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
           titleBarOverlay: true,
         }
       : {}),
+    // Windows keeps its native frame; the menu bar stays out of the page's
+    // space until Alt reveals it.
+    ...(platform === 'win32'
+      ? { autoHideMenuBar: true, ...(deps.icon ? { icon: deps.icon } : {}) }
+      : {}),
     show: false,
     backgroundColor: backgroundColorFor(
       deps.config.get('themeBackground'),
@@ -316,7 +340,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
   })
 
   attachShellTheme(win)
-  win.webContents.ipc.on('shell:app-theme', (event, theme: unknown) => {
+  win.webContents.ipc.on('shell:app-theme', (event, theme: unknown, preference: unknown) => {
     if (
       event.sender !== win.webContents ||
       event.senderFrame !== win.webContents.mainFrame ||
@@ -326,6 +350,7 @@ export function createMainWindow(deps: CreateMainWindowDeps): BrowserWindow {
       return
     deps.config.set('themeBackground', theme)
     setShellTheme(theme)
+    if (platform === 'win32') syncNativeThemeSource(preference)
   })
 
   let boundsTimer: NodeJS.Timeout | undefined

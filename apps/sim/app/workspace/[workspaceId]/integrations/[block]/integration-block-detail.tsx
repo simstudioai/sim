@@ -40,11 +40,8 @@ import {
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import { storeCuratedPrompt } from '@/blocks/integration-matcher'
-import {
-  getSuggestedSkillsForBlock,
-  getTemplatesForBlock,
-  type ScopedBlockTemplate,
-} from '@/blocks/registry'
+import { getSuggestedSkillsForBlock } from '@/blocks/skills'
+import { getTemplatesForBlock, type ScopedBlockTemplate } from '@/blocks/templates'
 import { useWorkspaceAccessRequestFeatures } from '@/ee/access-requests/components/permission-access-boundary'
 import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'

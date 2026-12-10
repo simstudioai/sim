@@ -56,11 +56,7 @@ copilot:
     imagePullSecrets:
       - name: sim-copilot-registry
     image:
-      registry: docker.io
-      repository: simstudioai/copilot
       tag: ""  # REQUIRED: the main-<commit> tag from the Mothership release notes (or set digest)
-      pullPolicy: IfNotPresent
-    
     replicaCount: 2
 
     # Keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)
@@ -107,9 +103,6 @@ copilot:
       name: ""
       annotations: {}
     
-    extraEnv: []
-    extraEnvFrom: []
-    
     service:
       type: ClusterIP
       port: 8080
@@ -119,16 +112,8 @@ copilot:
   postgresql:
     enabled: true
     
-    image:
-      repository: postgres
-      tag: 17-alpine
-      pullPolicy: IfNotPresent
-    
     auth:
-      username: copilot
       password: ""  # REQUIRED - set via --set copilot.postgresql.auth.password
-      database: copilot
-    
     nodeSelector: {}
     # nodeSelector:
     #   workload-type: copilot
@@ -143,12 +128,9 @@ copilot:
     
     persistence:
       enabled: true
-      size: 10Gi
-  
   # External database configuration (only used when postgresql.enabled=false)
   database:
     existingSecretName: ""
-    secretKey: DATABASE_URL
     url: ""
   
   # Migration job
@@ -184,4 +166,3 @@ copilot:
 # global:
 #   imagePullSecrets:
 #     - name: dockerhub-secret
-

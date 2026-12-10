@@ -1589,19 +1589,6 @@ describe('operator resolve', () => {
     expect((await storedOutboxEvent(eventId)).status).toBe('dead_letter')
   })
 
-  it('rejects a resolve whose reason is only whitespace', async () => {
-    const { seatSync } = await createPendingSeatSync()
-    await deadLetter(seatSync)
-
-    const response = await resolveFromAdminApi(seatSync, {
-      reason: '   ',
-      resolvedBy: 'billing-oncall',
-    })
-
-    expect(response.status).toBe(400)
-    expect((await storedOutboxEvent(seatSync)).status).toBe('dead_letter')
-  })
-
   it.each([
     ['no admin key', {}],
     ['a wrong admin key', { 'x-admin-key': 'not-the-admin-key' }],

@@ -50,6 +50,15 @@ describe('describeInFlightWork', () => {
       "A terminal couldn't be checked and may still be running a command.",
     ])
   })
+
+  it("names a Windows command by its program, read in its own shell's syntax", () => {
+    expect(
+      describeInFlightWork({
+        ...IDLE,
+        terminalCommands: [{ command: 'C:\\tools\\node.exe server.js', shell: 'pwsh' }],
+      })
+    ).toEqual(['node is still running in a terminal.'])
+  })
 })
 
 describe('createQuitGuard', () => {

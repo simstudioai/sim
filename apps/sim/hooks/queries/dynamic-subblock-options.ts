@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { buildSelectorRawContext } from '@/lib/selectors/context'
+import { buildSelectorRawContext } from '@/lib/selectors/raw-context'
 import type { SelectorScope } from '@/lib/selectors/types'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 import { summarizeNames } from '@/lib/workflows/subblocks/display'

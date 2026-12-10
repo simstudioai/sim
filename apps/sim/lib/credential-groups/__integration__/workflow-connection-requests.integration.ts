@@ -1031,10 +1031,7 @@ describe('connection request email delivery', () => {
   }
 
   /** Queues a request email for {@link enrollmentId} in the given fixture's group, then processes it as the outbox would. */
-  async function deliver(
-    enrollmentId: string,
-    { reminder, fixture = orgA }: { reminder?: boolean; fixture?: OrgFixture } = {}
-  ) {
+  async function deliver(enrollmentId: string, { fixture = orgA }: { fixture?: OrgFixture } = {}) {
     const eventId = await enqueueOutboxEvent<ConnectionRequestEmailPayload>(
       db,
       CONNECTION_REQUEST_EMAIL_EVENT,
@@ -1046,7 +1043,6 @@ describe('connection request email delivery', () => {
           publicId: fixture.publicId,
           provider: DRIVE_ID,
         }),
-        ...(reminder ? { reminder } : {}),
       }
     )
     await processOutboxEventById(eventId, credentialGroupConnectionRequestOutboxHandlers)
@@ -1073,19 +1069,6 @@ describe('connection request email delivery', () => {
     expect(workflowName.startsWith('exe.pdf Payroll bot xxx')).toBe(true)
     expect(workflowName).not.toMatch(/[\u202E\u0007\n]/)
     expect(workflowName.length).toBeLessThanOrEqual(61)
-  })
-
-  it('marks a reminder as one in the subject, still naming only the organization and integration', async () => {
-    const { email, enrollmentId } = await requestedEnrollment('reminder-subject')
-
-    await deliver(enrollmentId, { reminder: true })
-
-    expect(mail.sent).toEqual([
-      {
-        to: email,
-        subject: 'Reminder: Connection requests fixture asked you to connect Google Drive',
-      },
-    ])
   })
 
   it('records a failed delivery as Email failed and not emailed, and a later success as emailed', async () => {

@@ -6,8 +6,10 @@ services:
     build:
       context: .
       dockerfile: docker/app.Dockerfile
+    # Loopback only: every secret in this file has a well-known dev default. Set
+    # SIM_APP_PUBLISH=3000 in .env to reach this build from another machine. Keep port 3000; sim-setup probes it.
     ports:
-      - '3000:3000'
+      - '${SIM_APP_PUBLISH:-127.0.0.1:3000}:3000'
     deploy:
       resources:
         limits:
@@ -23,6 +25,7 @@ services:
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - API_ENCRYPTION_KEY=${API_ENCRYPTION_KEY:-}
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev-internal-api-secret-min-32-chars}
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - COPILOT_API_KEY=${COPILOT_API_KEY:-}
       - MSHIP_SYSPROMPT_OVERRIDE=${MSHIP_SYSPROMPT_OVERRIDE:-}
@@ -77,8 +80,9 @@ services:
       migrations:
         condition: service_completed_successfully
     restart: unless-stopped
+    # SIM_REALTIME_PUBLISH works like SIM_APP_PUBLISH; keep port 3002.
     ports:
-      - '3002:3002'
+      - '${SIM_REALTIME_PUBLISH:-127.0.0.1:3002}:3002'
     deploy:
       resources:
         limits:
@@ -121,6 +125,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # Runs the background jobs the production file's cron service runs; see docker/cron.Dockerfile.
+  cron:
+    build:
+      context: .
+      dockerfile: docker/cron.Dockerfile
+    restart: on-failure
+    environment:
+      - SIM_URL=http://simstudio:3000
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
+      - TZ=${TZ:-UTC}
+    depends_on:
+      simstudio:
+        condition: service_healthy
 
   # Not published to the host: the other services reach it over the Compose
   # network as db:5432. A host `ports:` mapping binds every interface, and the

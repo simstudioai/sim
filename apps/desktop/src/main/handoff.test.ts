@@ -1,6 +1,6 @@
 import { get as httpGet } from 'node:http'
-import type { BrowserWindow } from 'electron'
-import { describe, expect, it, vi } from 'vitest'
+import { BrowserWindow } from 'electron'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => import('@/test/electron-mock'))
 
@@ -184,30 +184,33 @@ describe('login handoff intent', () => {
 })
 
 describe('login handoff landing', () => {
-  it('lands on the page the sign-in started from', async () => {
-    const win = {
-      isDestroyed: () => false,
-      loadURL: vi.fn(async () => {}),
-      show: vi.fn(),
-      focus: vi.fn(),
-      webContents: {
-        getURL: () => 'https://sim.ai/login',
-        executeJavaScript: vi.fn(async () => 200),
-      },
-    }
-    const flow = createAuthFlow({
-      handoff: {
-        consumeLogin: () => ({ returnPath: '/invite/abc' }),
-      } as unknown as ReturnType<typeof createHandoffManager>,
-      origin: () => 'https://sim.ai',
-      events: makeEvents(),
-      ensureMainWindow: async () => win as unknown as BrowserWindow,
-    })
+  const realPlatform = process.platform
 
-    await flow.handleCallback({ token: VALID_TOKEN, state: _VALID_STATE })
-
-    expect(win.loadURL).toHaveBeenCalledExactlyOnceWith('https://sim.ai/invite/abc')
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true })
   })
+
+  it.each(['darwin', 'win32'] as const)(
+    'lands on the page the sign-in started from on %s',
+    async (platform) => {
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+      const win = new BrowserWindow()
+      vi.mocked(win.webContents.getURL).mockReturnValue('https://sim.ai/login')
+      vi.mocked(win.webContents.executeJavaScript).mockResolvedValue(200)
+      const flow = createAuthFlow({
+        handoff: {
+          consumeLogin: () => ({ returnPath: '/invite/abc' }),
+        } as unknown as ReturnType<typeof createHandoffManager>,
+        origin: () => 'https://sim.ai',
+        events: makeEvents(),
+        ensureMainWindow: async () => win,
+      })
+
+      await flow.handleCallback({ token: VALID_TOKEN, state: _VALID_STATE })
+
+      expect(win.loadURL).toHaveBeenCalledExactlyOnceWith('https://sim.ai/invite/abc')
+    }
+  )
 })
 
 describe('connect handoff account pinning', () => {

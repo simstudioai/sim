@@ -50,7 +50,7 @@ vi.mock('@/stores/workflow-diff/store', () => ({
   useWorkflowDiffStore: () => ({ hasActiveDiff: false, isShowingDiff: false }),
 }))
 
-import { buildSelectorRawContext } from '@/lib/selectors/context'
+import { buildSelectorRawContext } from '@/lib/selectors/raw-context'
 import { getSubBlocksDependingOnChange } from '@/lib/workflows/subblocks/dependencies'
 import { McpBlock } from '@/blocks/blocks/mcp'
 import { getBlock } from '@/blocks/registry'

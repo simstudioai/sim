@@ -24,9 +24,9 @@ import { Check, Download, Link, Send } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
+import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { usePostHog } from 'posthog-js/react'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
@@ -104,14 +104,13 @@ import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resourc
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
-import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import {
-  FileViewer,
   isCsvStreamOnly,
   isMarkdownFile,
   isPreviewable,
   isTextEditable,
-} from '@/app/workspace/[workspaceId]/files/components/file-viewer'
+  type PreviewMode,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
@@ -167,6 +166,7 @@ import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useResourceListPreferences } from '@/hooks/use-resource-list-preferences'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
@@ -179,6 +179,21 @@ type FileResourceItem =
   | { kind: 'folder'; id: string; folder: WorkspaceFileFolderApi }
 
 const logger = createLogger('Files')
+
+/**
+ * The viewer brings every renderer a file can open in (charts, PDF, Office documents, the code
+ * and rich-text editors), so the list loads it only when a file opens. Hovering a file row or
+ * the New file action starts the download first. Capability checks come from
+ * `file-capabilities`, not the `file-viewer` barrel, which would pull the viewer back in.
+ */
+const loadFileViewer = () =>
+  import('@/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer')
+const FileViewer = dynamic(() => loadFileViewer().then((m) => m.FileViewer), {
+  loading: () => null,
+})
+const prefetchFileViewer = () => {
+  loadFileViewer().catch(() => {})
+}
 
 /**
  * This list's private drag MIME, so a drag started on another list is never mistaken for one of
@@ -1718,6 +1733,10 @@ function FilesContent() {
   const headerRenameRef = useRef(headerRename)
   headerRenameRef.current = headerRename
 
+  const handleRowHover = useCallback((rowId: string) => {
+    if (parseFolderedRowId(rowId).kind !== 'folder') prefetchFileViewer()
+  }, [])
+
   const handleRowClick = useCallback(
     (rowId: string) => {
       if (listRenameRef.current.editingId !== rowId && !headerRenameRef.current.editingId) {
@@ -1811,6 +1830,7 @@ function FilesContent() {
         text: 'New file',
         icon: Plus,
         onSelect: handleCreateFile,
+        onPrefetch: prefetchFileViewer,
         disabled: uploading || creatingFile || !canEdit,
         variant: 'primary',
       },
@@ -2260,6 +2280,7 @@ function FilesContent() {
           selectable={selectableConfig}
           rowDragDrop={rowDragDropConfig}
           onRowClick={handleRowClick}
+          onRowHover={handleRowHover}
           onRowContextMenu={handleRowContextMenu}
           overlay={
             <>

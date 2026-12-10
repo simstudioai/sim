@@ -4,7 +4,6 @@ import { Suspense, useRef, useState } from 'react'
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile'
 import { createLogger } from '@sim/logger'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
 import { trackGoogleEvent } from '@/lib/analytics/google'
 import { client, useSession } from '@/lib/auth/client'
@@ -36,6 +35,7 @@ import {
 } from '@/app/(auth)/components'
 import SignupLoading from '@/app/(auth)/signup/loading'
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
+import { usePostHog } from '@/hooks/use-posthog'
 
 const logger = createLogger('SignupForm')
 

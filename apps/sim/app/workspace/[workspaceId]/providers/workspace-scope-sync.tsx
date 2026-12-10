@@ -2,8 +2,8 @@
 
 import { type ReactNode, useEffect } from 'react'
 import { useParams } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
 import { useWorkspacesWithMetadata } from '@/hooks/queries/workspace'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 /**

@@ -18,6 +18,7 @@ import {
   type ColumnTypeOption,
   columnTypeOptionsForTable,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/column-config-sidebar'
+import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import { LOCK_TOOLTIPS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 
 const CELL_HEADER =
@@ -39,14 +40,17 @@ interface ColumnDropdownProps {
 interface ColumnTypeMenuItemProps {
   option: ColumnTypeOption
   onSelect: () => void
+  /** Runs when the item is highlighted by pointer or keyboard, before it is picked. */
+  onHighlight?: () => void
 }
 
-function ColumnTypeMenuItem({ option, onSelect }: ColumnTypeMenuItemProps) {
+function ColumnTypeMenuItem({ option, onSelect, onHighlight }: ColumnTypeMenuItemProps) {
   const Icon = option.icon
   const item = (
     <DropdownMenuItem
       aria-disabled={option.disabledReason ? true : undefined}
       className={cn(option.disabledReason && 'cursor-not-allowed opacity-50 focus:bg-transparent')}
+      onFocus={option.disabledReason ? undefined : onHighlight}
       onSelect={(event) => {
         if (option.disabledReason) {
           event.preventDefault()
@@ -135,7 +139,14 @@ export function ColumnDropdown({
             option.type === 'workflow'
               ? onPickWorkflow
               : () => onPickType(option.type as ColumnDefinition['type'])
-          return <ColumnTypeMenuItem key={option.type} option={option} onSelect={onSelect} />
+          return (
+            <ColumnTypeMenuItem
+              key={option.type}
+              option={option}
+              onSelect={onSelect}
+              onHighlight={option.type === 'workflow' ? prefetchWorkflowSidebarBody : undefined}
+            />
+          )
         })}
         <DropdownMenuItem onSelect={onPickEnrichment}>
           <Sparkles className='size-[14px] text-[var(--text-icon)]' />
