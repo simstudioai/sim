@@ -1,8 +1,12 @@
 import { folder as folderTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { assertFolderMutable, FolderLockedError } from '@sim/platform-authz/workflow'
+import {
+  assertFolderMutableInTree,
+  buildFolderLockTree,
+  FolderLockedError,
+} from '@sim/platform-authz/workflow'
 import { getPostgresErrorCode } from '@sim/utils/errors'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { reorderFoldersContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
@@ -103,7 +107,12 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         }
 
         const workspaceFolders = await tx
-          .select({ id: folderTable.id, parentId: folderTable.parentId })
+          .select({
+            id: folderTable.id,
+            parentId: folderTable.parentId,
+            locked: folderTable.locked,
+            deletedAt: folderTable.deletedAt,
+          })
           .from(folderTable)
           .where(
             and(
@@ -138,33 +147,49 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
         }
 
         if (folderResourceSupportsLocking(resourceType)) {
+          // Locks resolve against the tree as stored, before this batch reparents anything.
+          const lockTree = buildFolderLockTree(
+            workspaceFolders.filter((folder) => !folder.deletedAt)
+          )
           for (const update of validUpdates) {
-            await assertFolderMutable(update.id, tx)
+            assertFolderMutableInTree(update.id, lockTree)
             if (update.parentId !== undefined) {
-              await assertFolderMutable(update.parentId, tx)
+              assertFolderMutableInTree(update.parentId, lockTree)
             }
           }
         }
 
+        // One row per folder, merged in request order, so a repeated id ends as the old
+        // statement-per-update loop left it.
+        const merged = new Map<string, { sortOrder: number; parentId: string | null | undefined }>()
         for (const update of validUpdates) {
-          const updateData: Partial<typeof folderTable.$inferInsert> = {
+          merged.set(update.id, {
             sortOrder: update.sortOrder,
-            updatedAt: new Date(),
-          }
-          if (update.parentId !== undefined) {
-            updateData.parentId = update.parentId || null
-          }
-          await tx
-            .update(folderTable)
-            .set(updateData)
-            .where(
-              and(
-                eq(folderTable.id, update.id),
-                eq(folderTable.resourceType, resourceType),
-                isNull(folderTable.deletedAt)
-              )
-            )
+            parentId:
+              update.parentId !== undefined
+                ? update.parentId || null
+                : merged.get(update.id)?.parentId,
+          })
         }
+        const rows = JSON.stringify(
+          Array.from(merged, ([id, update]) => ({
+            id,
+            sort_order: update.sortOrder,
+            moves: update.parentId !== undefined,
+            parent_id: update.parentId ?? null,
+          }))
+        )
+        await tx.execute(sql`
+          UPDATE ${folderTable}
+          SET sort_order = target.sort_order,
+            parent_id = CASE WHEN target.moves THEN target.parent_id ELSE ${folderTable.parentId} END,
+            updated_at = ${sql.param(new Date(), folderTable.updatedAt)}
+          FROM jsonb_to_recordset(${rows}::jsonb)
+            AS target(id text, sort_order integer, moves boolean, parent_id text)
+          WHERE ${folderTable.id} = target.id
+            AND ${folderTable.resourceType} = ${resourceType}
+            AND ${folderTable.deletedAt} IS NULL
+        `)
 
         logger.info(
           `Reordered ${validUpdates.length} ${resourceType} folders in workspace ${workspaceId}`
