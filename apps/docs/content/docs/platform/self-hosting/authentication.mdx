@@ -26,6 +26,8 @@ If the deployment serves additional origins, list them explicitly. The app and t
 TRUSTED_ORIGINS=https://www.example.com,https://app.example.com
 ```
 
+Each entry must be a full `http://` or `https://` origin; other entries are ignored with a warning.
+
 ## Email and password
 
 Email/password sign-in and signup are enabled by default. To require email verification:
@@ -177,6 +179,8 @@ Apply database migrations before a new app version. When upgrading from a versio
 ```bash
 DISABLE_AUTH=true
 ```
+
+`DISABLE_AUTH` accepts `true`, `TRUE`, or `1`.
 
 Requests use a shared anonymous session.
 

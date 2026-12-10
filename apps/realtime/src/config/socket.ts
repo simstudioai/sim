@@ -4,7 +4,7 @@ import { parseOriginList } from '@sim/utils/url'
 import { createAdapter } from '@socket.io/redis-adapter'
 import { createClient, type RedisClientType } from 'redis'
 import { Server } from 'socket.io'
-import { env, getBaseUrl, isProd } from '@/env'
+import { env, isProd } from '@/env'
 
 const logger = createLogger('SocketIOConfig')
 
@@ -23,7 +23,7 @@ let adapterSubClient: RedisClientType | null = null
 
 function getAllowedOrigins(): string[] {
   const allowedOrigins = [
-    getBaseUrl(),
+    ...parseOriginList(env.NEXT_PUBLIC_APP_URL),
     'http://localhost:3000',
     'http://localhost:3001',
     ...parseOriginList(env.TRUSTED_ORIGINS, (value) =>
@@ -34,7 +34,7 @@ function getAllowedOrigins(): string[] {
         value,
       })
     ),
-  ].filter(Boolean)
+  ]
 
   logger.info('Socket.IO CORS configuration:', { allowedOrigins })
 

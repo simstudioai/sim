@@ -42,7 +42,7 @@ app:
     # Example secrets for development (replace with secure values for production)
     # For production, generate using: openssl rand -hex 32
     BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
-    ENCRYPTION_KEY: "dev-32-char-encryption-key-not-secure"
+    ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"  # dev only; must be 64 hex characters
     INTERNAL_API_SECRET: "dev-32-char-internal-secret-not-secure"
     CRON_SECRET: "dev-32-char-cron-secret-not-for-prod"
 
