@@ -215,7 +215,10 @@ export function classifyScheduleExecutionResult(
 ): 'success' | 'cancelled' | 'failure' {
   if (persistedStatus === 'cancelled') return 'cancelled'
   if (executionResult.success) return 'success'
-  if (executionResult.status === 'cancelled' && !timedOut) return 'cancelled'
+  // A stop the log finalized as failed (memory guard) is a failure, not a user cancellation.
+  if (executionResult.status === 'cancelled' && !timedOut && persistedStatus !== 'failed') {
+    return 'cancelled'
+  }
   return 'failure'
 }
 

@@ -441,6 +441,7 @@ async function runResumeAndCellTerminal(
     const terminalResult = classifyWorkflowCellTerminalResult(result, {
       timedOut: timeoutController.isTimedOut(),
       timeoutMs: timeoutController.timeoutMs,
+      stopReason: timeoutController.signal.reason,
     })
     await writers.writeCellTerminal(terminalResult.status, terminalResult.error)
   }

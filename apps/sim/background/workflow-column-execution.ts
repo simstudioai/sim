@@ -1184,6 +1184,7 @@ async function runWorkflowAndWriteTerminal(
         const terminalResult = classifyWorkflowCellTerminalResult(result, {
           timedOut: timeoutController.isTimedOut(),
           timeoutMs: timeoutController.timeoutMs,
+          stopReason: timeoutController.signal.reason,
         })
         const terminalState =
           terminalResult.status === 'cancelled'
