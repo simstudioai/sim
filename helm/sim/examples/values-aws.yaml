@@ -48,12 +48,10 @@
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   storageClass: "gp3"  # gp3 is the recommended EBS type (cheaper + faster than gp2). Requires a gp3 StorageClass — create one if your cluster only ships gp2.
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
@@ -64,10 +62,8 @@ app:
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
   
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
@@ -107,7 +103,6 @@ app:
 
 # Realtime service
 realtime:
-  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -133,7 +128,6 @@ realtime:
 
 # Database migrations
 migrations:
-  enabled: true
   
   resources:
     limits:
@@ -145,7 +139,6 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
 
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized EC2 instances like r5.large):
@@ -154,7 +147,6 @@ postgresql:
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -169,20 +161,15 @@ postgresql:
   
   # Persistent storage using AWS EBS volumes
   persistence:
-    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
     size: 50Gi
-    accessModes:
-      - ReadWriteOnce
   
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-    certificatesSecret: postgres-tls-secret
   
   # PostgreSQL performance tuning for AWS infrastructure
   config:
-    maxConnections: 1000
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
@@ -190,8 +177,6 @@ postgresql:
 # Ollama AI models with GPU acceleration (AWS EC2 GPU instances)
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
-  enabled: false
-  replicaCount: 1
 
   # GPU node targeting - uncomment and customize for GPU instances
   # Recommended: g4dn.xlarge or p3.2xlarge instances
@@ -207,24 +192,18 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-    count: 1
   
   resources:
     limits:
       memory: "16Gi"
       cpu: "4000m"
-      nvidia.com/gpu: "1"
     requests:
       memory: "8Gi"
       cpu: "2000m"
   
   # High-performance storage for AI models
   persistence:
-    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
-    size: 100Gi
-    accessModes:
-      - ReadWriteOnce
   
   env:
     NVIDIA_DRIVER_CAPABILITIES: "all"
@@ -247,9 +226,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
   
   # Realtime service
   realtime:
@@ -266,7 +242,6 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 # Network policies
@@ -296,7 +271,6 @@ affinity:
 
 # Service Account with IAM roles for service account (IRSA) integration
 serviceAccount:
-  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/SimStudioServiceRole"
 # -----------------------------------------------------------------------------

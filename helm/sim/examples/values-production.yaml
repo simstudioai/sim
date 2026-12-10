@@ -25,7 +25,6 @@
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   # For production, use a StorageClass with reclaimPolicy: Retain
   # Set to YOUR cluster's StorageClass: gp3 (EKS), standard-rwo (GKE),
   # managed-csi-premium (AKS). Empty uses the cluster default.
@@ -33,16 +32,11 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   resources:
-    limits:
-      memory: "8Gi"
-      cpu: "2000m"
     requests:
       memory: "6Gi"
-      cpu: "1000m"
   
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
@@ -82,27 +76,17 @@ app:
 
 # Realtime service
 realtime:
-  enabled: true
   # Safe to scale: Socket.IO bridges events across pods through its Redis
   # adapter. Sim requires Redis — the chart bundles it (redis.enabled) unless
   # you supply REDIS_URL for a managed instance.
   replicaCount: 2
 
-  resources:
-    limits:
-      memory: "1Gi"
-      cpu: "500m"
-    requests:
-      memory: "512Mi"
-      cpu: "250m"
-  
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
     BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
 
 # Database migrations
 migrations:
-  enabled: true
   resources:
     limits:
       memory: "2Gi"
@@ -113,11 +97,9 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -132,7 +114,6 @@ postgresql:
   
   # Persistent storage configuration
   persistence:
-    enabled: true
     storageClass: ""  # your cluster's StorageClass (empty = cluster default)
     size: 50Gi
   
@@ -141,11 +122,9 @@ postgresql:
   # only exists when the chart creates its CA issuer.
   tls:
     enabled: true
-    certificatesSecret: postgres-tls-secret
   
   # PostgreSQL performance configuration for production
   config:
-    maxConnections: 1000
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
@@ -157,24 +136,18 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-  className: nginx
   
   annotations:
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
   # Main application. Realtime is routed on this host under /socket.io
   # (ingress.realtime defaults).
   app:
     host: sim.acme.ai
-    paths:
-      - path: /
-        pathType: Prefix
   
   # TLS configuration
   tls:
     enabled: true
-    secretName: sim-tls-secret
 
 # Chart-managed CA issuer — required for postgresql.tls above (issuerRef sim-ca-issuer)
 certManager:
@@ -190,7 +163,6 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 20
   targetCPUUtilizationPercentage: 70
-  targetMemoryUtilizationPercentage: 80
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 300
@@ -211,7 +183,6 @@ autoscaling:
 # Pod disruption budget (ensures minimum availability during cluster maintenance)
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 
@@ -225,14 +196,12 @@ telemetry:
   resources:
     limits:
       memory: "1Gi"
-      cpu: "500m"
     requests:
       memory: "512Mi"
       cpu: "200m"
   # Configure endpoints based on your observability infrastructure
   prometheus:
     enabled: true
-    endpoint: "http://prometheus-server/api/v1/write"
   jaeger:
     enabled: true
     # Jaeger's OTLP gRPC endpoint (the chart exports via otlp/jaeger;

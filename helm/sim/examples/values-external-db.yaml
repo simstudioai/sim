@@ -39,16 +39,13 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
   
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
@@ -80,7 +77,6 @@ app:
 
 # Realtime service
 realtime:
-  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -101,7 +97,6 @@ realtime:
 
 # Database migrations
 migrations:
-  enabled: true
   
   resources:
     limits:
@@ -121,7 +116,6 @@ externalDatabase:
   
   # Database connection details (REQUIRED - configure for your external database)
   host: "postgres.acme.com"   # REQUIRED - your database hostname (RDS/Cloud SQL/Azure endpoint or IP)
-  port: 5432
   username: "simstudio_user"  # REQUIRED - your database username
   password: ""                # Database password - set via --set flag or external secret
   database: ""                # Database name (e.g., "simstudio_production")
@@ -136,18 +130,13 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-  className: nginx
   
   annotations:
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
   # Realtime is routed on this host under /socket.io (ingress.realtime defaults).
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
   
   tls:
     enabled: true
@@ -163,11 +152,9 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 20
   targetCPUUtilizationPercentage: 70
-  targetMemoryUtilizationPercentage: 80
 
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 networkPolicy:

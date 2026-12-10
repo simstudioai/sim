@@ -21,7 +21,7 @@ npx sim-setup doctor
 | Schema | Required keys are set, not placeholders, and well-formed. `ENCRYPTION_KEY` must be 64 hex characters. Optional secrets, including `API_ENCRYPTION_KEY`, are not shape-checked. |
 | Consistency | Shared secrets agree between app and realtime, and the app and migrations use the same database. |
 | Coherence | Feature flags agree with their dependencies, and storage configuration is complete. |
-| Live | Database reachability, pgvector, applied migrations, Redis, and HTTP health, where configured. |
+| Live | Database reachability, pgvector, applied migrations, Redis, and HTTP health, where configured. With the app running and `CRON_SECRET` set, also the app's own self-check (the one `helm test` runs, without the sandbox check). |
 
 Doctor reads env files, not running containers. Compose sets `DATABASE_URL` and `REDIS_URL` on the services, so those probes can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you then apply by recreating the containers. Doctor does not inspect Helm releases.
 

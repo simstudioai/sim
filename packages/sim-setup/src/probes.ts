@@ -89,6 +89,25 @@ export function redisPing(url: string, timeoutMs = 2000): Promise<{ ok: boolean;
   })
 }
 
+/**
+ * The running app's self-check report (`GET /api/cron/self-check`, the one `helm test` runs) with
+ * realtime included, or `null` when the app does not answer.
+ */
+export async function selfCheckReport(
+  cronSecret: string,
+  timeoutMs = 30_000
+): Promise<{ status: number; body: unknown } | null> {
+  try {
+    const res = await fetch('http://localhost:3000/api/cron/self-check?realtime=1', {
+      headers: { authorization: `Bearer ${cronSecret}` },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    return { status: res.status, body: await res.json().catch(() => null) }
+  } catch {
+    return null
+  }
+}
+
 export async function httpHealth(url: string, timeoutMs = 3000): Promise<boolean> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })

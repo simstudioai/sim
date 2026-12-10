@@ -46,12 +46,10 @@
 
 # Global configuration
 global:
-  imageRegistry: "ghcr.io"
   storageClass: "standard-rwo"
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
@@ -62,10 +60,8 @@ app:
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
   
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
@@ -107,7 +103,6 @@ app:
 
 # Realtime service
 realtime:
-  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -133,7 +128,6 @@ realtime:
 
 # Database migrations
 migrations:
-  enabled: true
   
   resources:
     limits:
@@ -145,7 +139,6 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
 
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized machine types):
@@ -154,7 +147,6 @@ postgresql:
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
-    username: postgres
     password: ""  # Set via --set flag or external secret manager
     database: simstudio
   
@@ -169,20 +161,15 @@ postgresql:
   
   # Persistent storage using Google Cloud Persistent Disk
   persistence:
-    enabled: true
     storageClass: "standard-rwo"
     size: 50Gi
-    accessModes:
-      - ReadWriteOnce
   
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-    certificatesSecret: postgres-tls-secret
   
   # PostgreSQL performance tuning for GCP infrastructure
   config:
-    maxConnections: 1000
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
@@ -190,8 +177,6 @@ postgresql:
 # Ollama AI models with GPU acceleration (GCP GPU instances)
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
-  enabled: false
-  replicaCount: 1
 
   # GPU node targeting - uncomment and customize for GPU node pools
   # Recommended: T4 or V100 GPU instances
@@ -208,24 +193,18 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-    count: 1
   
   resources:
     limits:
       memory: "16Gi"
       cpu: "4000m"
-      nvidia.com/gpu: "1"
     requests:
       memory: "8Gi"
       cpu: "2000m"
   
   # High-performance SSD storage for AI models
   persistence:
-    enabled: true
     storageClass: "premium-rwo"
-    size: 100Gi
-    accessModes:
-      - ReadWriteOnce
   
   env:
     NVIDIA_DRIVER_CAPABILITIES: "all"
@@ -247,9 +226,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-    paths:
-      - path: /
-        pathType: Prefix
   
   # Realtime service
   realtime:
@@ -285,7 +261,6 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  minAvailable: null
   maxUnavailable: 1  
   unhealthyPodEvictionPolicy: AlwaysAllow 
 # Network policies
@@ -315,7 +290,6 @@ affinity:
 
 # Service Account with Workload Identity integration
 serviceAccount:
-  create: true
   annotations:
     iam.gke.io/gcp-service-account: "simstudio@your-project-id.iam.gserviceaccount.com"
 
