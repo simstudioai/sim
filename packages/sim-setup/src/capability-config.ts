@@ -1212,6 +1212,10 @@ const OAUTH_CLIENT_SETUP_FIELDS = {
     HELPSCOUT_CLIENT_ID: { input: 'text' },
     HELPSCOUT_CLIENT_SECRET: { input: 'secret' },
   },
+  autodesk: {
+    AUTODESK_CLIENT_ID: { input: 'text' },
+    AUTODESK_CLIENT_SECRET: { input: 'secret' },
+  },
   wealthbox: {
     WEALTHBOX_CLIENT_ID: { input: 'text' },
     WEALTHBOX_CLIENT_SECRET: { input: 'secret' },

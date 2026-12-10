@@ -10,6 +10,7 @@
  * lives in `@/lib/credentials/client-credential-accounts/server`.
  */
 
+import { AUTODESK_REGION_LABELS, AUTODESK_REGIONS } from '@/tools/autodesk/shared'
 import { CROWDSTRIKE_CLOUDS } from '@/tools/crowdstrike/types'
 import { DATADOG_SITE_LABELS, DATADOG_SITES } from '@/tools/datadog/types'
 
@@ -154,6 +155,45 @@ export const FOUNDRY_AUTH_METHODS = {
 export const SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID = 'sailpoint-service-account' as const
 export const ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID = 'zoominfo-service-account' as const
 export const ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID = 'zendesk-service-account' as const
+export const AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID = 'autodesk-service-account' as const
+
+/**
+ * Scopes an Autodesk app-only (2-legged) token can request. `user-profile:read`, `user:*`, and
+ * `openid` describe a signed-in user and are never valid here.
+ * @see https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/scopes/
+ */
+export const AUTODESK_APP_SCOPES: ReadonlySet<string> = new Set([
+  'data:read',
+  'data:write',
+  'data:create',
+  'data:search',
+  'bucket:create',
+  'bucket:read',
+  'bucket:update',
+  'bucket:delete',
+  'code:all',
+  'viewables:read',
+  'account:read',
+  'account:write',
+])
+
+/** Permission sets offered when connecting an Autodesk app; each value is the exact `scope` sent. */
+const AUTODESK_APP_SCOPE_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> = [
+  {
+    value: 'data:read data:search viewables:read account:read bucket:read',
+    label: 'Read only',
+  },
+  {
+    value:
+      'data:read data:write data:create data:search viewables:read account:read account:write bucket:create bucket:read bucket:update',
+    label: 'Read and write',
+  },
+  {
+    value:
+      'data:read data:write data:create data:search viewables:read account:read account:write bucket:create bucket:read bucket:update bucket:delete code:all',
+    label: 'Read, write, delete buckets, and run Design Automation',
+  },
+]
 
 /** Permissions requested when connecting a Manage Vanta application. */
 export const VANTA_PERMISSION_OPTIONS = [
@@ -187,6 +227,7 @@ export type ClientCredentialAccountProviderId =
   | typeof SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID
 
 /**
  * Exact account-specific SuiteTalk origin accepted by NetSuite's OAuth and
@@ -893,6 +934,47 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/greenhouse',
+  },
+  [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Autodesk',
+    connectNoun: 'app',
+    fields: [
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create a Server-to-Server app in the APS developer portal (aps.autodesk.com > Applications).',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+      {
+        id: 'scope',
+        label: 'Permissions',
+        placeholder: 'Select permissions',
+        secret: false,
+        options: AUTODESK_APP_SCOPE_OPTIONS,
+        hint: 'Workflows act as the app, not a person. For ACC and BIM 360 data, an account admin must add the client ID under Account Admin > Custom Integrations.',
+      },
+      {
+        id: 'dataCenter',
+        label: 'Default region',
+        placeholder: 'United States (US)',
+        secret: false,
+        optional: true,
+        options: AUTODESK_REGIONS.map((region) => ({
+          value: region,
+          label: `${AUTODESK_REGION_LABELS[region]} (${region})`,
+        })),
+        hint: 'The data center your Autodesk account stores projects in. A block can override it.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/autodesk',
   },
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,

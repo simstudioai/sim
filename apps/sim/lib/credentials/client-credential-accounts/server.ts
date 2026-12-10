@@ -1,4 +1,5 @@
 import {
+  AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID,
   BOX_SERVICE_ACCOUNT_PROVIDER_ID,
   CLIENT_CREDENTIAL_ACCOUNT_SECRET_TYPE,
   type ClientCredentialAccountProviderId,
@@ -26,6 +27,7 @@ import {
   ZOOM_SERVICE_ACCOUNT_PROVIDER_ID,
   ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
+import { mintAutodeskServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/autodesk'
 import { mintBoxServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/box'
 import { mintCrowdStrikeServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/crowdstrike'
 import { mintDatadogServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/datadog'
@@ -210,6 +212,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID]: mintSailPointServiceAccountToken,
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: mintZoomInfoServiceAccountToken,
   [ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintZendeskServiceAccountToken,
+  [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintAutodeskServiceAccountToken,
 }
 
 export function getClientCredentialAccountMinter(

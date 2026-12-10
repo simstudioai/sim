@@ -35,6 +35,7 @@ import type { QuickBooksOAuthClientConfig } from '@/lib/oauth/quickbooks-client-
 import { QUICKBOOKS_TOKEN_URL } from '@/lib/oauth/quickbooks-constants'
 import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
 import { SALESFORCE_LOGIN_HOSTS } from '@/lib/oauth/salesforce'
+import { AUTODESK_TOKEN_URL } from '@/tools/autodesk/shared'
 import { REDDIT_USER_AGENT } from '@/tools/reddit/constants'
 
 const logger = createLogger('OAuth')
@@ -415,6 +416,22 @@ function getProviderAuthConfig(
         clientId,
         clientSecret,
         useBasicAuth: false,
+        supportsRefreshTokenRotation: true,
+      }
+    }
+    case 'autodesk': {
+      const { clientId, clientSecret } = getConfiguredClientCredentials(
+        'autodesk',
+        'AUTODESK_CLIENT_ID',
+        'AUTODESK_CLIENT_SECRET'
+      )
+      // APS wants a confidential client's credentials in Basic auth only, and every refresh
+      // returns a new single-use refresh token (valid 15 days) that replaces the old one.
+      return {
+        tokenEndpoint: AUTODESK_TOKEN_URL,
+        clientId,
+        clientSecret,
+        useBasicAuth: true,
         supportsRefreshTokenRotation: true,
       }
     }

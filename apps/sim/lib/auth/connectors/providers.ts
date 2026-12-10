@@ -36,6 +36,11 @@ import {
 } from '@/lib/oauth/monday'
 import { SALESFORCE_LOGIN_HOSTS } from '@/lib/oauth/salesforce'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
+import {
+  AUTODESK_AUTHORIZE_URL,
+  AUTODESK_TOKEN_URL,
+  AUTODESK_USERINFO_URL,
+} from '@/tools/autodesk/shared'
 import { MONDAY_API_URL, MONDAY_API_VERSION } from '@/tools/monday/utils'
 import { REDDIT_USER_AGENT } from '@/tools/reddit/constants'
 import { deriveZohoDeskBaseFromApiDomain } from '@/tools/zoho_desk/host-allowlist'
@@ -2994,6 +2999,70 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
           }
         } catch (error) {
           logger.error('Failed to fetch Help Scout user info', { errorType: toError(error).name })
+          if (isUnavailableFailure(error)) throw error
+          return null
+        }
+      },
+    },
+
+    {
+      providerId: 'autodesk',
+      clientId: env.AUTODESK_CLIENT_ID as string,
+      clientSecret: env.AUTODESK_CLIENT_SECRET as string,
+      authorizationUrl: AUTODESK_AUTHORIZE_URL,
+      tokenUrl: AUTODESK_TOKEN_URL,
+      scopes: getCanonicalScopesForProvider('autodesk'),
+      responseType: 'code',
+      // APS asks confidential (web) apps to send their credentials in Basic auth only.
+      authentication: 'basic',
+      redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/autodesk`,
+      getUserInfo: async (tokens) => {
+        if (!tokens.accessToken) return null
+
+        try {
+          const signal = AbortSignal.timeout(15_000)
+          const response = await outboundFetch(AUTODESK_USERINFO_URL, {
+            headers: { Authorization: `Bearer ${tokens.accessToken}`, Accept: 'application/json' },
+            redirect: 'error',
+            signal,
+          })
+          if (!response.ok) {
+            await readResponseTextWithLimit(response, {
+              maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
+              label: 'Autodesk OAuth user error response',
+              signal,
+            }).catch(() => {})
+            logger.error('Failed to fetch Autodesk user info', { status: response.status })
+            return null
+          }
+
+          const user = await readResponseJsonWithLimit<unknown>(response, {
+            maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
+            label: 'Autodesk OAuth user response',
+            signal,
+          })
+          if (!isRecordLike(user) || typeof user.sub !== 'string' || !user.sub.trim()) return null
+
+          const userId = user.sub.trim()
+          const name =
+            (typeof user.name === 'string' && user.name.trim()) ||
+            [user.given_name, user.family_name]
+              .filter((part): part is string => typeof part === 'string' && part.trim() !== '')
+              .join(' ')
+          const now = new Date()
+          return {
+            id: `${userId}-${generateId()}`,
+            name: name || 'Autodesk User',
+            email:
+              typeof user.email === 'string' && user.email
+                ? user.email
+                : syntheticConnectorEmail('autodesk', userId),
+            emailVerified: false,
+            createdAt: now,
+            updatedAt: now,
+          }
+        } catch (error) {
+          logger.error('Failed to fetch Autodesk user info', { errorType: toError(error).name })
           if (isUnavailableFailure(error)) throw error
           return null
         }

@@ -202,6 +202,9 @@ import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
 
 const logger = createLogger('Auth')
 
+/** Providers whose token response omits `scope`; the account records the requested set instead. */
+const SCOPELESS_TOKEN_RESPONSE_PROVIDERS: ReadonlySet<string> = new Set(['box', 'autodesk'])
+
 function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | null): string {
   const callbackUrl =
     callbackLocation && validateCallbackUrl(callbackLocation) ? callbackLocation : APP_ENTRY_PATH
@@ -547,11 +550,11 @@ export const auth = betterAuth({
             modifiedAccount.refreshTokenExpiresAt = getMicrosoftRefreshTokenExpiry()
           }
 
-          // Box token response does not include a scope field, so Better Auth
+          // Box and Autodesk token responses include no scope field, so Better Auth
           // stores nothing. Populate it from the requested scopes so the
           // credential-selector can verify permissions.
-          if (account.providerId === 'box' && !account.scope) {
-            const requestedScopes = getCanonicalScopesForProvider('box')
+          if (SCOPELESS_TOKEN_RESPONSE_PROVIDERS.has(account.providerId) && !account.scope) {
+            const requestedScopes = getCanonicalScopesForProvider(account.providerId)
             if (requestedScopes.length > 0) {
               modifiedAccount.scope = requestedScopes.join(' ')
             }
