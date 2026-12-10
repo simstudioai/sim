@@ -37,6 +37,7 @@ interface CalendarListEntry {
   }
   primary?: boolean
   deleted?: boolean
+  dataOwner?: string
   conferenceProperties?: {
     allowedConferenceSolutionTypes: string[]
   }
@@ -204,6 +205,7 @@ interface GoogleCalendarListCalendarsV2Response {
       primary: boolean | null
       hidden: boolean | null
       selected: boolean | null
+      dataOwner: string | null
     }>
   }
 }
@@ -241,6 +243,7 @@ export const listCalendarsV2Tool: ToolConfig<
           primary: calendar.primary ?? null,
           hidden: calendar.hidden ?? null,
           selected: calendar.selected ?? null,
+          dataOwner: calendar.dataOwner ?? null,
         })),
       },
     }
@@ -274,6 +277,12 @@ export const listCalendarsV2Tool: ToolConfig<
           selected: {
             type: 'boolean',
             description: 'Whether the calendar is selected',
+            optional: true,
+          },
+          dataOwner: {
+            type: 'string',
+            description:
+              'Email of the data owner of a secondary calendar, the only person who can delete it',
             optional: true,
           },
         },

@@ -8,16 +8,20 @@ import {
   type GoogleCalendarEventRequestBody,
 } from '@/tools/google_calendar/types'
 import {
+  ATTACHMENTS_PARAM,
   applyEventOptions,
+  applyEventType,
   assertRecurringTimeZone,
   buildEventDateTime,
   buildEventDetails,
   buildGoogleMeetConferenceData,
   EVENT_DETAIL_OUTPUTS,
   EVENT_OPTION_PARAMS,
+  EVENT_TYPE_PARAMS,
   normalizeAttendees,
   normalizeOptionalAttendees,
   normalizeRecurrence,
+  parseAttachments,
 } from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -119,6 +123,8 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
     ...EVENT_OPTION_PARAMS,
+    ...ATTACHMENTS_PARAM,
+    ...EVENT_TYPE_PARAMS,
   },
 
   request: {
@@ -131,6 +137,9 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
       }
       if (params.addGoogleMeet) {
         queryParams.append('conferenceDataVersion', '1')
+      }
+      if (parseAttachments(params.attachments)) {
+        queryParams.append('supportsAttachments', 'true')
       }
 
       const queryString = queryParams.toString()
@@ -181,6 +190,12 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
       }
 
       applyEventOptions(eventData, params)
+      applyEventType(eventData, params)
+
+      const attachments = parseAttachments(params.attachments)
+      if (attachments) {
+        eventData.attachments = attachments
+      }
 
       return eventData
     },
@@ -241,6 +256,33 @@ interface GoogleCalendarCreateV2Response {
   }
 }
 
+/** Map an Event resource (from insert or import) to the flat v2 event output. */
+export async function transformEventV2Response(
+  response: Response
+): Promise<GoogleCalendarCreateV2Response> {
+  const data: GoogleCalendarApiEventResponse = await response.json()
+
+  return {
+    success: true,
+    output: {
+      ...buildEventDetails(data),
+      id: data.id,
+      htmlLink: data.htmlLink,
+      hangoutLink: data.hangoutLink ?? null,
+      status: data.status,
+      summary: data.summary ?? null,
+      description: data.description ?? null,
+      location: data.location ?? null,
+      recurrence: data.recurrence ?? null,
+      start: data.start,
+      end: data.end,
+      attendees: data.attendees ?? null,
+      creator: data.creator ?? null,
+      organizer: data.organizer ?? null,
+    },
+  }
+}
+
 export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCreateV2Response> =
   {
     id: 'google_calendar_create_v2',
@@ -251,29 +293,7 @@ export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendar
     oauth: createTool.oauth,
     params: createTool.params,
     request: createTool.request,
-    transformResponse: async (response: Response) => {
-      const data: GoogleCalendarApiEventResponse = await response.json()
-
-      return {
-        success: true,
-        output: {
-          ...buildEventDetails(data),
-          id: data.id,
-          htmlLink: data.htmlLink,
-          hangoutLink: data.hangoutLink ?? null,
-          status: data.status,
-          summary: data.summary ?? null,
-          description: data.description ?? null,
-          location: data.location ?? null,
-          recurrence: data.recurrence ?? null,
-          start: data.start,
-          end: data.end,
-          attendees: data.attendees ?? null,
-          creator: data.creator ?? null,
-          organizer: data.organizer ?? null,
-        },
-      }
-    },
+    transformResponse: transformEventV2Response,
     outputs: {
       ...EVENT_DETAIL_OUTPUTS,
       id: { type: 'string', description: 'Event ID' },

@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarApiEventResponse,
@@ -6,7 +7,12 @@ import {
   type GoogleCalendarListParams,
   type GoogleCalendarListResponse,
 } from '@/tools/google_calendar/types'
-import { buildEventDetails, EVENT_DETAIL_OUTPUTS } from '@/tools/google_calendar/utils'
+import {
+  assertSyncTokenCompatible,
+  buildEventDetails,
+  EVENT_DETAIL_OUTPUTS,
+  normalizeEventTypes,
+} from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -16,6 +22,7 @@ export const listTool: ToolConfig<GoogleCalendarListParams, GoogleCalendarListRe
   description: 'List events from Google Calendar',
   version: '1.0.0',
   effect: 'read',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_ERRORS,
 
   oauth: {
     required: true,
@@ -71,7 +78,7 @@ export const listTool: ToolConfig<GoogleCalendarListParams, GoogleCalendarListRe
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Order of events: startTime (chronological, the default) or updated (last-modified). startTime is always valid here because singleEvents is set.',
+        'Order of events: startTime (chronological, the default) or updated (last-modified). startTime is always valid here because singleEvents is set. Not allowed with a sync token.',
     },
     showDeleted: {
       type: 'boolean',
@@ -93,12 +100,28 @@ export const listTool: ToolConfig<GoogleCalendarListParams, GoogleCalendarListRe
       description:
         'Only return events modified at or after this time (RFC3339 timestamp, e.g., 2025-06-03T00:00:00Z). Events deleted since then are always included.',
     },
+    eventTypes: {
+      type: 'array',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Only return these event types: birthday, default, focusTime, fromGmail, outOfOffice, workingLocation (array or comma-separated). Empty returns every type.',
+    },
+    syncToken: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        "nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones (status cancelled). Can't be combined with timeMin, timeMax, q, orderBy, or updatedMin. If it has expired, run a full list without it.",
+    },
   },
 
   request: {
     url: (params: GoogleCalendarListParams) => {
       const calendarId = params.calendarId || 'primary'
       const queryParams = new URLSearchParams()
+      const syncToken = params.syncToken?.trim()
+      if (syncToken) assertSyncTokenCompatible(params)
 
       if (params.timeMin) queryParams.append('timeMin', params.timeMin)
       if (params.timeMax) queryParams.append('timeMax', params.timeMax)
@@ -106,11 +129,15 @@ export const listTool: ToolConfig<GoogleCalendarListParams, GoogleCalendarListRe
       if (params.maxResults) queryParams.append('maxResults', params.maxResults.toString())
       if (params.pageToken) queryParams.append('pageToken', params.pageToken)
       queryParams.append('singleEvents', 'true')
-      queryParams.append('orderBy', params.orderBy || 'startTime')
+      if (!syncToken) queryParams.append('orderBy', params.orderBy || 'startTime')
       if (params.showDeleted !== undefined)
         queryParams.append('showDeleted', params.showDeleted.toString())
       if (params.timeZone) queryParams.append('timeZone', params.timeZone)
       if (params.updatedMin) queryParams.append('updatedMin', params.updatedMin)
+      for (const eventType of normalizeEventTypes(params.eventTypes)) {
+        queryParams.append('eventTypes', eventType)
+      }
+      if (syncToken) queryParams.append('syncToken', syncToken)
 
       const queryString = queryParams.toString()
       return `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events${queryString ? `?${queryString}` : ''}`
@@ -193,6 +220,7 @@ export const listV2Tool: ToolConfig<GoogleCalendarListParams, GoogleCalendarList
   description: 'List events from Google Calendar.',
   version: '2.0.0',
   effect: 'read',
+  errorExtractor: listTool.errorExtractor,
   oauth: listTool.oauth,
   params: listTool.params,
   request: listTool.request,

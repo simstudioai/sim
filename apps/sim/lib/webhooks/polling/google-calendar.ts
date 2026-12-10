@@ -220,6 +220,8 @@ async function fetchChangedEvents(
       updatedMin: config.lastCheckedTimestamp!,
       singleEvents: 'true',
       showDeleted: 'true',
+      // Oldest change first, so a poll capped at maxEvents never skips past unseen changes
+      orderBy: 'updated',
       maxResults: String(Math.min(maxEvents, 250)),
     })
 
