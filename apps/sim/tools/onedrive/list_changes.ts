@@ -9,9 +9,25 @@ import {
   driveBaseUrl,
   ONEDRIVE_FILE_OUTPUT_PROPERTIES,
   toOneDriveFile,
+  toParentReference,
 } from '@/tools/onedrive/utils'
 import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
+
+/**
+ * Accepts only a drive delta continuation. A deltaLink ends in `delta(token='…')` and a nextLink in
+ * `delta?token=…`, so the last path segment is checked by prefix rather than exactly.
+ */
+function assertDeltaLink(link: string): string {
+  const url = new URL(assertGraphNextPageUrl(link))
+  const lastSegment = url.pathname.split('/').filter(Boolean).at(-1) ?? ''
+  if (!/^delta(\(|$)/i.test(decodeURIComponent(lastSegment))) {
+    throw new Error(
+      'Change token must be a deltaLink or nextPageToken from List Changes, "latest", or a timestamp'
+    )
+  }
+  return url.toString()
+}
 
 /**
  * Tracks what changed in a drive with `driveItem: delta`. Graph returns `@odata.nextLink` while
@@ -59,9 +75,7 @@ export const listChangesTool: ToolConfig<OneDriveToolParams, OneDriveChangesResp
   request: {
     url: (params) => {
       const changeToken = params.changeToken?.trim()
-      if (changeToken?.startsWith('https://')) {
-        return assertGraphNextPageUrl(changeToken)
-      }
+      if (changeToken?.startsWith('https://')) return assertDeltaLink(changeToken)
       const url = new URL(`${driveBaseUrl(params.driveId)}/root/delta`)
       if (changeToken) url.searchParams.append('token', changeToken)
       url.searchParams.append('$select', `${DRIVE_ITEM_SELECT},deleted`)
@@ -82,7 +96,16 @@ export const listChangesTool: ToolConfig<OneDriveToolParams, OneDriveChangesResp
     return {
       success: true,
       output: {
-        items: items.map((item) => ({ ...toOneDriveFile(item), deleted: Boolean(item.deleted) })),
+        items: items.map((item) =>
+          item.deleted
+            ? {
+                id: item.id,
+                name: item.name ?? null,
+                deleted: true as const,
+                parentReference: toParentReference(item.parentReference),
+              }
+            : { ...toOneDriveFile(item), deleted: false as const }
+        ),
         nextPageToken: getGraphNextPageUrl(data),
         deltaLink: typeof deltaLink === 'string' ? deltaLink : undefined,
       },
@@ -99,7 +122,21 @@ export const listChangesTool: ToolConfig<OneDriveToolParams, OneDriveChangesResp
         type: 'object',
         properties: {
           ...ONEDRIVE_FILE_OUTPUT_PROPERTIES,
-          deleted: { type: 'boolean', description: 'Whether the item was deleted' },
+          name: {
+            type: 'string',
+            description: 'The file or folder name (may be missing on deleted items)',
+            nullable: true,
+          },
+          mimeType: {
+            type: 'string',
+            description: 'The file MIME type (absent on deleted items)',
+            optional: true,
+          },
+          deleted: {
+            type: 'boolean',
+            description:
+              'Whether the item was deleted; deleted items carry only id, name, and parentReference',
+          },
         },
       },
     },

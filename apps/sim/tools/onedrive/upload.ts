@@ -6,7 +6,7 @@ export const uploadTool: InternalToolConfig<OneDriveToolParams, OneDriveUploadRe
   id: 'onedrive_upload',
   name: 'Upload to OneDrive',
   description:
-    'Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session',
+    'Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)',
   version: '1.0',
   effect: 'write',
 

@@ -4,6 +4,7 @@ import type {
   OneDriveIdentity,
   OneDriveParentReference,
   OneDrivePermission,
+  OneDrivePrincipal,
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
 import type { OutputProperty, ParameterVisibility } from '@/tools/types'
@@ -58,7 +59,7 @@ export const DRIVE_ID_PARAM: {
   required: false,
   visibility: 'user-or-llm',
   description:
-    "ID of the drive to use (a shared folder's drive or a SharePoint document library). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All",
+    "ID of the drive to use (a shared folder's drive or a SharePoint document library). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All (reads) or Files.ReadWrite.All (changes)",
 }
 
 /**
@@ -244,12 +245,24 @@ export function normalizeExcelValuesForToolParams(
   return normalized as OneDriveToolParams['values'] | undefined
 }
 
-/** Graph `identitySet` on a permission, whose user identities may also carry an email. */
+interface MicrosoftGraphSharingIdentity {
+  id?: string
+  displayName?: string
+  email?: string
+  loginName?: string
+}
+
+/**
+ * Graph `sharePointIdentitySet` on a permission: a user, group, SharePoint site user or site group,
+ * application, or device.
+ */
 interface MicrosoftGraphSharingIdentitySet {
-  user?: { id?: string; displayName?: string; email?: string }
-  siteUser?: { id?: string; displayName?: string; email?: string }
-  application?: { id?: string; displayName?: string }
-  device?: { id?: string; displayName?: string }
+  user?: MicrosoftGraphSharingIdentity
+  group?: MicrosoftGraphSharingIdentity
+  siteUser?: MicrosoftGraphSharingIdentity
+  siteGroup?: MicrosoftGraphSharingIdentity
+  application?: MicrosoftGraphSharingIdentity
+  device?: MicrosoftGraphSharingIdentity
 }
 
 /** Graph `permission` resource fields the permission tools read. */
@@ -259,6 +272,8 @@ interface MicrosoftGraphPermission {
   link?: { type?: string; scope?: string; webUrl?: string }
   grantedToV2?: MicrosoftGraphSharingIdentitySet
   grantedTo?: MicrosoftGraphSharingIdentitySet
+  grantedToIdentitiesV2?: MicrosoftGraphSharingIdentitySet[]
+  grantedToIdentities?: MicrosoftGraphSharingIdentitySet[]
   invitation?: { email?: string }
   inheritedFrom?: { id?: string }
   expirationDateTime?: string
@@ -266,24 +281,44 @@ interface MicrosoftGraphPermission {
   error?: { message?: string }
 }
 
+/** Projects an identity set onto its principal, preferring people over groups over apps. */
+function toPrincipal(set: MicrosoftGraphSharingIdentitySet | undefined): OneDrivePrincipal | null {
+  if (!set) return null
+  const kinds = ['user', 'siteUser', 'group', 'siteGroup', 'application', 'device'] as const
+  for (const kind of kinds) {
+    const identity = set[kind]
+    if (!identity) continue
+    return {
+      kind,
+      id: identity.id ?? null,
+      displayName: identity.displayName ?? null,
+      email: identity.email ?? null,
+    }
+  }
+  return null
+}
+
 /**
- * Projects a Graph `permission` (a sharing link, a direct grant, or an invitation). `invite`
- * answers 207 Multi-Status when some recipients fail, and each failed entry carries `error`.
+ * Projects a Graph `permission` (a sharing link, a direct grant, or an invitation). Link
+ * permissions list everyone they were shared with in `grantedToIdentitiesV2`. `invite` answers
+ * 207 Multi-Status when some recipients fail, and each failed entry carries `error`.
  *
  * @see https://learn.microsoft.com/en-us/graph/api/resources/permission
  */
 export function toOneDrivePermission(raw: MicrosoftGraphPermission): OneDrivePermission {
-  const granted = raw.grantedToV2 ?? raw.grantedTo
+  const grantedTo = toPrincipal(raw.grantedToV2 ?? raw.grantedTo)
+  const identities = raw.grantedToIdentitiesV2 ?? raw.grantedToIdentities ?? []
   return {
     id: raw.id ?? '',
     roles: Array.isArray(raw.roles) ? raw.roles : [],
     linkType: raw.link?.type ?? null,
     linkScope: raw.link?.scope ?? null,
     linkWebUrl: raw.link?.webUrl ?? null,
-    grantedTo: toIdentity(
-      granted ? { ...granted, user: granted.user ?? granted.siteUser } : undefined
-    ),
-    grantedToEmail: granted?.user?.email ?? granted?.siteUser?.email ?? null,
+    grantedTo,
+    grantedToEmail: grantedTo?.email ?? null,
+    grantedToIdentities: identities
+      .map(toPrincipal)
+      .filter((principal): principal is OneDrivePrincipal => principal !== null),
     invitationEmail: raw.invitation?.email ?? null,
     inheritedFromId: raw.inheritedFrom?.id ?? null,
     expirationDateTime: raw.expirationDateTime ?? null,
@@ -309,8 +344,14 @@ export const ONEDRIVE_PERMISSION_OUTPUT_PROPERTIES: Record<string, OutputPropert
   linkWebUrl: { type: 'string', description: 'Sharing link URL', nullable: true },
   grantedTo: {
     type: 'object',
-    description: 'Identity the permission is granted to (id, displayName)',
+    description:
+      'Principal the permission is granted to (kind: user, siteUser, group, siteGroup, application, or device; id, displayName, email)',
     nullable: true,
+  },
+  grantedToIdentities: {
+    type: 'array',
+    description:
+      'Everyone a sharing link was shared with, each {kind, id, displayName, email}; empty for direct grants',
   },
   grantedToEmail: {
     type: 'string',

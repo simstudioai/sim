@@ -172,9 +172,17 @@ export interface OneDriveGetDriveInfoResponse extends ToolResponse {
   }
 }
 
+/** A delta entry for a deleted item, which Graph returns without its full metadata. */
+interface OneDriveDeletedItem {
+  id: string
+  name: string | null
+  deleted: true
+  parentReference: OneDriveParentReference | null
+}
+
 export interface OneDriveChangesResponse extends ToolResponse {
   output: {
-    items: Array<OneDriveFile & { deleted: boolean }>
+    items: Array<(OneDriveFile & { deleted: false }) | OneDriveDeletedItem>
     nextPageToken?: string
     deltaLink?: string
   }
@@ -194,14 +202,22 @@ export interface OneDriveListVersionsResponse extends ToolResponse {
   }
 }
 
+export interface OneDrivePrincipal {
+  kind: 'user' | 'siteUser' | 'group' | 'siteGroup' | 'application' | 'device'
+  id: string | null
+  displayName: string | null
+  email: string | null
+}
+
 export interface OneDrivePermission {
   id: string
   roles: string[]
   linkType: string | null
   linkScope: string | null
   linkWebUrl: string | null
-  grantedTo: OneDriveIdentity | null
+  grantedTo: OneDrivePrincipal | null
   grantedToEmail: string | null
+  grantedToIdentities: OneDrivePrincipal[]
   invitationEmail: string | null
   inheritedFromId: string | null
   expirationDateTime: string | null

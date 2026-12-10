@@ -28,6 +28,9 @@ const SHARE_FILE_FIELD = ['shareLinkFileSelector', 'shareLinkManualFileId'] as c
 const DELETE_FILE_FIELD = ['deleteFileSelector', 'deleteManualFileId'] as const
 const ITEM_FILE_FIELD = ['itemFileSelector', 'itemManualFileId'] as const
 
+/** Selectors browse the drive named by Drive ID when one is set, and your own OneDrive otherwise. */
+const SELECTOR_DEPENDS_ON = { all: ['credential'], any: ['credential', 'driveId'] }
+
 /** Operations that act on one existing item picked with the shared item selector. */
 const ITEM_OPERATIONS = [
   'list_versions',
@@ -106,16 +109,16 @@ export const OneDriveBlock: BlockConfig = {
         list_versions: [{ text: 'List versions of', field: ITEM_FILE_FIELD, core: true }],
         restore_version: [
           { text: 'Restore version', field: 'versionId', core: true },
-          { text: 'of', field: ITEM_FILE_FIELD },
+          { text: 'of', field: ITEM_FILE_FIELD, core: true },
         ],
         list_permissions: [{ text: 'List who can access', field: ITEM_FILE_FIELD, core: true }],
         invite: [
           { text: 'Share', field: ITEM_FILE_FIELD, core: true },
-          { text: 'with', field: 'recipients' },
+          { text: 'with', field: 'recipients', core: true },
         ],
         remove_permission: [
           { text: 'Remove permission', field: 'permissionId', core: true },
-          { text: 'from', field: ITEM_FILE_FIELD },
+          { text: 'from', field: ITEM_FILE_FIELD, core: true },
         ],
         checkout: [{ text: 'Check out', field: ITEM_FILE_FIELD, core: true }],
         checkin: [{ text: 'Check in', field: ITEM_FILE_FIELD, core: true }],
@@ -282,7 +285,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a parent folder',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       mode: 'basic',
       condition: { field: 'operation', value: ['create_file', 'upload'] },
     },
@@ -327,7 +330,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a parent folder',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       mode: 'basic',
       condition: { field: 'operation', value: 'create_folder' },
     },
@@ -353,7 +356,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a folder to list files from',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       mode: 'basic',
       condition: { field: 'operation', value: 'list' },
     },
@@ -412,7 +415,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder (leave empty for the drive root)',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'get_item' },
     },
     {
@@ -436,7 +439,7 @@ export const OneDriveBlock: BlockConfig = {
       mimeType: 'file', // Exclude folders, show only files
       placeholder: 'Select a file to download',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'download' },
       required: true,
     },
@@ -470,7 +473,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to move or rename',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'move' },
       required: true,
     },
@@ -494,7 +497,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a destination folder (leave empty to only rename)',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       mode: 'basic',
       condition: { field: 'operation', value: 'move' },
     },
@@ -527,7 +530,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to copy',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'copy' },
       required: true,
     },
@@ -551,7 +554,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       mimeType: 'application/vnd.microsoft.graph.folder',
       placeholder: 'Select a destination folder',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       mode: 'basic',
       condition: { field: 'operation', value: 'copy' },
       required: true,
@@ -594,7 +597,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder to share',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'create_share_link' },
       required: true,
     },
@@ -662,7 +665,7 @@ export const OneDriveBlock: BlockConfig = {
       mimeType: 'file', // Exclude folders, show only files
       placeholder: 'Select a file to delete',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: 'delete' },
       required: true,
     },
@@ -688,7 +691,7 @@ export const OneDriveBlock: BlockConfig = {
       requiredScopes: getDefaultToolScopesForProvider('onedrive'),
       placeholder: 'Select a file or folder',
       mode: 'basic',
-      dependsOn: ['credential'],
+      dependsOn: SELECTOR_DEPENDS_ON,
       condition: { field: 'operation', value: ITEM_OPERATIONS },
       required: true,
     },
@@ -1112,7 +1115,7 @@ export const OneDriveBlock: BlockConfig = {
     permissions: {
       type: 'json',
       description:
-        'Permissions ([{id, roles, linkType, linkScope, linkWebUrl, grantedTo, grantedToEmail, invitationEmail, inheritedFromId, expirationDateTime, hasPassword, error}])',
+        'Permissions ([{id, roles, linkType, linkScope, linkWebUrl, grantedTo, grantedToEmail, grantedToIdentities, invitationEmail, inheritedFromId, expirationDateTime, hasPassword, error}])',
     },
     status: { type: 'string', description: 'Copy status (inProgress, completed, failed, ...)' },
     percentageComplete: { type: 'number', description: 'Copy progress, 0-100' },

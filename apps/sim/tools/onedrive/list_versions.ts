@@ -4,7 +4,7 @@ import type {
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
 import { DRIVE_ID_PARAM, driveItemUrl, requireItemId, toIdentity } from '@/tools/onedrive/utils'
-import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
+import { assertGraphNextPageUrlForCollection, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 interface MicrosoftGraphDriveItemVersion {
@@ -57,7 +57,7 @@ export const listVersionsTool: ToolConfig<OneDriveToolParams, OneDriveListVersio
   request: {
     url: (params) => {
       const pageToken = params.pageToken?.trim()
-      if (pageToken) return assertGraphNextPageUrl(pageToken)
+      if (pageToken) return assertGraphNextPageUrlForCollection(pageToken, ['versions'])
       return `${driveItemUrl(params.driveId, requireItemId(params.fileId))}/versions`
     },
     method: 'GET',

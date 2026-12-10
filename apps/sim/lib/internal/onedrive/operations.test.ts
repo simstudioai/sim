@@ -113,12 +113,13 @@ function storedBytes(total: number): Readable {
 describe('uploadOneDriveFile over the simple-upload limit', () => {
   const total = 260 * MiB + 12_345
   const largeFile = { id: 'f', key: 'execution/w/x/y/big.bin', name: 'big.bin', size: total }
-  const { mockDownloadFileStream } = storageServiceMockFns
+  const { mockDownloadFileStream, mockHeadObject } = storageServiceMockFns
   const { mockSecureFetchWithValidation } = inputValidationMockFns
 
   beforeEach(() => {
     mockAssertToolFileAccess.mockResolvedValue(null)
     mocks.validateMicrosoftGraphId.mockReturnValue({ isValid: true })
+    mockHeadObject.mockResolvedValue({ size: total })
     mockDownloadFileStream.mockImplementation(async () => storedBytes(total))
   })
 
@@ -186,6 +187,62 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
 
     await expect(upload()).rejects.toBeInstanceOf(OneDriveOperationError)
     expect(mockSecureFetchWithValidation.mock.calls.at(-1)?.[1].method).toBe('DELETE')
+  })
+
+  it('never commits a prefix when storage holds more bytes than the declared total', async () => {
+    const boundary = 26 * 32 * FRAGMENT_UNIT
+    mockHeadObject.mockResolvedValue({ size: boundary })
+    graphAnswers((range) =>
+      range.endsWith(`-${boundary - 1}/${boundary}`)
+        ? Response.json({ id: 'item-1' }, { status: 201 })
+        : Response.json({}, { status: 202 })
+    )
+
+    await expect(
+      uploadOneDriveFile(
+        { accessToken: 'token', fileName: 'big.bin', file: { ...largeFile, size: boundary } },
+        { userId: 'user-1' }
+      )
+    ).rejects.toBeInstanceOf(OneDriveOperationError)
+    const sentRanges = mockSecureFetchWithValidation.mock.calls
+      .map(([, init]) => new Headers(init.headers).get('content-range'))
+      .filter(Boolean)
+    expect(sentRanges.some((range) => range?.includes(`-${boundary - 1}/`))).toBe(false)
+    expect(mockSecureFetchWithValidation.mock.calls.at(-1)?.[1].method).toBe('DELETE')
+  })
+
+  it('still cancels the remote session when the run is cancelled mid-upload', async () => {
+    const controller = new AbortController()
+    graphAnswers(() => {
+      controller.abort()
+      return Response.json({}, { status: 202 })
+    })
+
+    await expect(
+      uploadOneDriveFile(
+        { accessToken: 'token', fileName: 'big.bin', file: largeFile },
+        { userId: 'user-1', signal: controller.signal }
+      )
+    ).rejects.toThrow()
+    const last = mockSecureFetchWithValidation.mock.calls.at(-1)
+    expect(last?.[0]).toBe(UPLOAD_URL)
+    expect(last?.[1].method).toBe('DELETE')
+  })
+
+  it('uses the simple upload when the stored object is under the limit despite a larger recorded size', async () => {
+    mockHeadObject.mockResolvedValue({ size: 3 })
+    fileUtilsServerMockFns.mockDownloadServableFileFromStorage.mockResolvedValueOnce({
+      buffer: Buffer.from([1, 2, 3]),
+      contentType: 'application/octet-stream',
+    })
+    mockSecureFetchWithValidation.mockResolvedValueOnce(
+      Response.json({ id: 'item-1', name: 'big.bin', size: 3 }, { status: 201 })
+    )
+
+    await upload()
+
+    expect(mockDownloadFileStream).not.toHaveBeenCalled()
+    expect(mockSecureFetchWithValidation.mock.calls[0][0]).toMatch(/:\/content$/)
   })
 
   it('keeps generated documents on the simple-upload limit instead of streaming their source', async () => {

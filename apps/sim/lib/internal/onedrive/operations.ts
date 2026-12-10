@@ -24,7 +24,7 @@ import {
   createInternalToolFileResult,
   type InternalToolFileResult,
 } from '@/lib/internal/tool-operations/file-result'
-import { downloadFileStream } from '@/lib/uploads/core/storage-service'
+import { downloadFileStream, headObject } from '@/lib/uploads/core/storage-service'
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import {
   getExtensionFromMimeType,
@@ -47,6 +47,7 @@ const MAX_GRAPH_JSON_BYTES = 2 * 1024 * 1024
 const MAX_SIMPLE_UPLOAD_BYTES = 250 * 1024 * 1024
 /** 32 × 320 KiB: inside Graph's recommended 5-10 MiB fragment size. */
 const UPLOAD_FRAGMENT_BYTES = 32 * 320 * 1024
+const SESSION_CANCEL_TIMEOUT_MS = 10_000
 const MAX_EXCEL_CELLS = 1_000_000
 const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -108,7 +109,7 @@ function oneDriveFileData(value: unknown): OneDriveFileData {
 function fileTooLargeError(observedBytes: number): OneDriveOperationError {
   const sizeMB = (observedBytes / (1024 * 1024)).toFixed(2)
   return new OneDriveOperationError(
-    `File size (${sizeMB}MB) exceeds the 250MB limit for generated documents and pages uploaded to OneDrive.`,
+    `File size (${sizeMB}MB) exceeds the 250MB limit for uploading this file to OneDrive in one request.`,
     400
   )
 }
@@ -346,7 +347,7 @@ export async function uploadOneDriveFile(
   const isExcelCreation = input.mimeType === EXCEL_MIME_TYPE && !input.file
   const isStoredFileMode = Boolean(input.file || isExcelCreation)
   let fileBuffer: Buffer | string | undefined
-  let largeFile: UserFile | undefined
+  let largeFile: { userFile: UserFile; totalBytes: number } | undefined
   let mimeType: string
   let fileName = input.fileName
 
@@ -374,10 +375,14 @@ export async function uploadOneDriveFile(
     if (denied) throw new OneDriveOperationError('File not found', denied.status)
     mimeType = userFile.type || 'application/octet-stream'
     // Sim pages and generated documents upload their rendered bytes, which only the buffered
-    // servable download produces, so only files served byte-for-byte can stream.
-    const streamable = servesStoredBytes(userFile.type, userFile.name)
-    if (userFile.size > MAX_SIMPLE_UPLOAD_BYTES && streamable) {
-      largeFile = userFile
+    // servable download produces, so only files served byte-for-byte can stream, and only when
+    // the stored object itself (not the caller's recorded size) is over the simple-upload limit.
+    const storedBytes =
+      userFile.size > MAX_SIMPLE_UPLOAD_BYTES && servesStoredBytes(userFile.type, userFile.name)
+        ? await storedObjectSize(userFile, context.signal)
+        : undefined
+    if (storedBytes !== undefined && storedBytes > MAX_SIMPLE_UPLOAD_BYTES) {
+      largeFile = { userFile, totalBytes: storedBytes }
     } else {
       try {
         const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
@@ -389,14 +394,13 @@ export async function uploadOneDriveFile(
       } catch (error) {
         context.signal?.throwIfAborted()
         if (isDocNotReadyError(error)) throw new OneDriveOperationError(docNotReadyMessage(), 409)
-        if (!isPayloadSizeLimitError(error)) {
-          throw new OneDriveOperationError(
-            `Failed to download file: ${getErrorMessage(error, 'Unknown error')}`,
-            500
-          )
+        if (isPayloadSizeLimitError(error)) {
+          throw fileTooLargeError(error.observedBytes ?? userFile.size)
         }
-        if (!streamable) throw fileTooLargeError(error.observedBytes ?? userFile.size)
-        largeFile = userFile
+        throw new OneDriveOperationError(
+          `Failed to download file: ${getErrorMessage(error, 'Unknown error')}`,
+          500
+        )
       }
     }
   }
@@ -427,7 +431,13 @@ export async function uploadOneDriveFile(
 
   let fileData: OneDriveFileData
   if (largeFile) {
-    fileData = await uploadInSession(largeFile, itemPath, input, context)
+    fileData = await uploadInSession(
+      largeFile.userFile,
+      largeFile.totalBytes,
+      itemPath,
+      input,
+      context
+    )
   } else {
     let uploadUrl = `${itemPath}/content`
     if (input.conflictBehavior) {
@@ -485,11 +495,11 @@ async function uploadFailure(
  */
 async function uploadInSession(
   userFile: UserFile,
+  totalBytes: number,
   itemPath: string,
   input: OneDriveUploadInput,
   context: OneDriveOperationContext
 ): Promise<OneDriveFileData> {
-  const totalBytes = userFile.size
   const sessionResponse = await graphRequest(
     `${itemPath}/createUploadSession`,
     {
@@ -517,10 +527,15 @@ async function uploadInSession(
       context: resolveTrustedFileContext(userFile.key, userFile.context),
     })
     try {
+      const fragments = fragmentsOf(stream, UPLOAD_FRAGMENT_BYTES)
       let offset = 0
-      for await (const fragment of fragmentsOf(stream, UPLOAD_FRAGMENT_BYTES)) {
+      for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
+        const fragment = next.value
         const end = offset + fragment.length - 1
-        if (end >= totalBytes) {
+        const isLast = end === totalBytes - 1
+        // Graph commits the file on the fragment that reaches the declared total, so confirm the
+        // stored object has nothing past it before sending that fragment.
+        if (end >= totalBytes || (isLast && !(await fragments.next()).done)) {
           throw new OneDriveOperationError('Stored file is larger than its recorded size', 500)
         }
         const response = await uploadSessionRequest(
@@ -534,14 +549,14 @@ async function uploadInSession(
           context.signal
         )
         offset = end + 1
-        if (response.status === 202) {
+        if (!response.ok) throw await uploadFailure(response, context.signal)
+        if (!isLast) {
           await response.body?.cancel()
           continue
         }
-        if (!response.ok) throw await uploadFailure(response, context.signal)
-        if (offset !== totalBytes) {
+        if (response.status === 202) {
           await response.body?.cancel()
-          throw new OneDriveOperationError('OneDrive finished the upload before the last byte', 502)
+          throw new OneDriveOperationError('OneDrive did not finish the upload', 502)
         }
         return oneDriveFileData(await readGraphJson(response, context.signal))
       }
@@ -550,11 +565,22 @@ async function uploadInSession(
       stream.destroy()
     }
   } catch (error) {
-    if (!context.signal?.aborted) await cancelUploadSession(uploadUrl, connectionPool, context)
+    await cancelUploadSession(uploadUrl, connectionPool, context)
     throw error
   } finally {
     connectionPool.destroy()
   }
+}
+
+/** Size of the stored object itself, which the upload session must declare exactly. */
+async function storedObjectSize(userFile: UserFile, signal?: AbortSignal): Promise<number> {
+  const stored = await headObject(
+    userFile.key,
+    resolveTrustedFileContext(userFile.key, userFile.context)
+  )
+  signal?.throwIfAborted()
+  if (!stored) throw new OneDriveOperationError('File not found', 404)
+  return stored.size
 }
 
 /**
@@ -596,7 +622,13 @@ async function cancelUploadSession(
   context: OneDriveOperationContext
 ) {
   try {
-    const response = await uploadSessionRequest(uploadUrl, { method: 'DELETE', connectionPool })
+    // Runs after a failure or a cancelled run, so it gets its own short deadline instead of the
+    // run's signal; otherwise the session and its fragments linger until Graph expires them.
+    const response = await uploadSessionRequest(
+      uploadUrl,
+      { method: 'DELETE', connectionPool },
+      AbortSignal.timeout(SESSION_CANCEL_TIMEOUT_MS)
+    )
     await response.body?.cancel()
   } catch (error) {
     logger.warn('Failed to cancel OneDrive upload session', {

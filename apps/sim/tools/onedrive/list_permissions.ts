@@ -6,7 +6,7 @@ import {
   requireItemId,
   toOneDrivePermission,
 } from '@/tools/onedrive/utils'
-import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
+import { assertGraphNextPageUrlForCollection, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 /**
@@ -52,7 +52,7 @@ export const listPermissionsTool: ToolConfig<OneDriveToolParams, OneDrivePermiss
   request: {
     url: (params) => {
       const pageToken = params.pageToken?.trim()
-      if (pageToken) return assertGraphNextPageUrl(pageToken)
+      if (pageToken) return assertGraphNextPageUrlForCollection(pageToken, ['permissions'])
       return `${driveItemUrl(params.driveId, requireItemId(params.fileId))}/permissions`
     },
     method: 'GET',

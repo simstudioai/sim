@@ -20097,11 +20097,11 @@
         },
         {
           "name": "Create File",
-          "description": "Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session"
+          "description": "Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)"
         },
         {
           "name": "Upload File",
-          "description": "Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session"
+          "description": "Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)"
         },
         {
           "name": "Download File",

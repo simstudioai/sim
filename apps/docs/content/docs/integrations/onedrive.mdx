@@ -41,7 +41,7 @@ Create text and Excel files, upload files (including files over 250 MB), downloa
 
 ### Upload to OneDrive
 
-Upload a file to OneDrive. Files over 250 MB are sent in fragments through an upload session
+Upload a file to OneDrive. Stored files over 250 MB are sent in fragments through an upload session (generated documents and pages stay limited to 250 MB)
 
 <ReferenceDetails>
 
@@ -49,7 +49,7 @@ Upload a file to OneDrive. Files over 250 MB are sent in fragments through an up
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileName` | string | Yes | The name of the file to upload \(e.g., "report.pdf", "data.xlsx"\) |
 | `file` | file | No | The file to upload \(binary\) |
 | `content` | string | No | The text content to upload \(if no file is provided\) |
@@ -76,7 +76,7 @@ Create a new folder in OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `folderName` | string | Yes | Name of the folder to create \(e.g., "My Documents", "Project Files"\) |
 | `folderId` | string | No | Parent folder ID to create the folder in \(e.g., "01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36M"\) |
 
@@ -99,7 +99,7 @@ Download a file from OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file to download \(e.g., "01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36M"\) |
 | `fileName` | string | No | Optional filename override \(e.g., "report.pdf", "data.xlsx"\) |
 
@@ -121,7 +121,7 @@ List files and folders in OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `folderId` | string | No | Folder ID to list files from \(e.g., "01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36M"\) |
 | `query` | string | No | Keep only items whose name starts with this text, case-insensitive \(e.g., "report", "invoice_2024"\). Filters each returned page; follow nextPageToken to check the rest of a large folder |
 | `orderBy` | string | No | OData $orderby expression to sort results \(e.g., "name", "lastModifiedDateTime desc", "size desc"\) |
@@ -148,7 +148,7 @@ Search for files and folders across OneDrive by name, metadata, or content (recu
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `query` | string | No | Search text matched against file name, metadata, and content. Not required when paginating with pageToken |
 | `orderBy` | string | No | OData $orderby expression to sort results \(e.g., "name", "lastModifiedDateTime desc"\) |
 | `pageSize` | number | No | Maximum number of results per page \(e.g., 10, 50, 100\) |
@@ -174,7 +174,7 @@ Get metadata for a specific OneDrive file or folder by ID, or the drive root
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | No | The ID of the file or folder to retrieve \(e.g., "01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36M"\). Leave empty to get the drive root folder |
 
 #### Output
@@ -196,7 +196,7 @@ Get information about the OneDrive drive, including storage quota
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 
 #### Output
 
@@ -221,7 +221,7 @@ Move a file or folder to a new parent folder, rename it, or both
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder to move or rename |
 | `destinationFolderId` | string | No | The ID of the destination parent folder \(omit to only rename in place\) |
 | `newName` | string | No | The new name for the file or folder \(omit to only move\) |
@@ -245,7 +245,7 @@ Copy a file or folder to another location within OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder to copy |
 | `destinationFolderId` | string | Yes | The ID of the destination parent folder |
 | `destinationDriveId` | string | No | ID of the drive that holds the destination folder, when it differs from the source drive |
@@ -272,7 +272,7 @@ Create a view or edit sharing link for a OneDrive file or folder
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder to share |
 | `linkType` | string | No | Type of link to create: "view" \(read-only\), "edit" \(read-write\), or "embed" \(embeddable; OneDrive personal only\) |
 | `linkScope` | string | No | Who can use the link: "anonymous" \(anyone, if the admin allows it\), "organization" \(people in your organization; OneDrive for work or school and SharePoint only\), or "users" \(specific people\). Omit to use the organization default |
@@ -305,7 +305,7 @@ Delete a file or folder from OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder to delete \(e.g., "01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36M"\) |
 
 #### Output
@@ -328,7 +328,7 @@ List files and folders created, changed, or deleted in OneDrive since a previous
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `changeToken` | string | No | Where to start: the deltaLink or nextPageToken from a previous run, "latest" to skip existing items and only get a new deltaLink, or a timestamp such as "2026-01-01T00:00:00Z" \(OneDrive for work or school only\). Leave empty to list every item |
 | `pageSize` | number | No | Maximum number of changes per page \(e.g., 50, 200\) |
 
@@ -339,8 +339,8 @@ List files and folders created, changed, or deleted in OneDrive since a previous
 | `success` | boolean | Whether the changes were listed |
 | `items` | array | Changed items. Deleted items have deleted: true and should be removed from your copy. The same item can appear more than once; use the last one |
 |   ↳ `id` | string | The drive item ID |
-|   ↳ `name` | string | The file or folder name |
-|   ↳ `mimeType` | string | The file MIME type \("application/folder" for folders\) |
+|   ↳ `name` | string | The file or folder name \(may be missing on deleted items\) |
+|   ↳ `mimeType` | string | The file MIME type \(absent on deleted items\) |
 |   ↳ `webViewLink` | string | Browser URL for the item |
 |   ↳ `webContentLink` | string | Short-lived pre-authenticated download URL \(files only\) |
 |   ↳ `size` | string | Size in bytes |
@@ -354,7 +354,7 @@ List files and folders created, changed, or deleted in OneDrive since a previous
 |   ↳ `parentReference` | object | Parent location \(id, driveId, driveType, name, path, siteId\) |
 |   ↳ `createdBy` | object | Identity that created the item \(id, displayName\) |
 |   ↳ `lastModifiedBy` | object | Identity that last modified the item \(id, displayName\) |
-|   ↳ `deleted` | boolean | Whether the item was deleted |
+|   ↳ `deleted` | boolean | Whether the item was deleted; deleted items carry only id, name, and parentReference |
 | `nextPageToken` | string | More changes remain: pass this as the change token to get the next page |
 | `deltaLink` | string | All changes have been returned: save this and pass it as the change token next run |
 
@@ -394,7 +394,7 @@ List the previous versions of a OneDrive file, newest first
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file whose versions to list |
 | `pageToken` | string | No | Continuation URL from a previous response's nextPageToken, used to fetch the next page |
 
@@ -422,7 +422,7 @@ Restore a previous version of a OneDrive file as the current version (existing v
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file to restore |
 | `versionId` | string | Yes | The ID of the version to restore, from List Versions |
 
@@ -446,7 +446,7 @@ List who has access to a OneDrive file or folder, including sharing links
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder |
 | `pageToken` | string | No | Continuation URL from a previous response's nextPageToken, used to fetch the next page |
 
@@ -470,7 +470,7 @@ Give specific people read or write access to a OneDrive file or folder, optional
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder to share |
 | `recipients` | string | Yes | Email addresses to share with, separated by commas |
 | `roles` | string | No | Access to grant: "read" \(default\) or "write" |
@@ -498,7 +498,7 @@ Remove a sharing link or a person’s access from a OneDrive file or folder (inh
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file or folder |
 | `permissionId` | string | Yes | The ID of the permission to remove, from List Permissions |
 
@@ -522,7 +522,7 @@ Check out a file so others cannot edit it until it is checked in (OneDrive for w
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file to check out |
 
 #### Output
@@ -545,7 +545,7 @@ Check in a checked-out file so others can see your changes and edit it (OneDrive
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.ReadWrite.All |
+| `driveId` | string | No | ID of the drive to use \(a shared folder's drive or a SharePoint document library\). Leave empty for your own OneDrive. Other people's drives need a connection that granted Files.Read.All \(reads\) or Files.ReadWrite.All \(changes\) |
 | `fileId` | string | Yes | The ID of the file to check in |
 | `comment` | string | No | Check-in comment saved with the version |
 | `checkInAs` | string | No | Set to "published" to publish the version; leave empty for the default |
