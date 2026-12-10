@@ -15,6 +15,11 @@ import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import {
+  readSpendHoldEpoch,
+  reserveSpendHold,
+  type SpendHoldRequest,
+} from '@/lib/billing/core/spend-holds'
+import {
   checkExecutionUsageLimits,
   USAGE_GATE_SETTLE_TIMEOUT_MS,
   USAGE_GATE_TTL_MS,
@@ -61,6 +66,8 @@ interface MidRunUsageReadOptions {
    * keeps the cached admission.
    */
   uncachedForCappedPayer?: boolean
+  /** The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). */
+  hold?: SpendHoldRequest
 }
 
 /**
@@ -154,12 +161,17 @@ function limitReachedWith(
 async function readGateVerdict(
   attribution: BillingAttributionSnapshot,
   unrecordedCost: number,
-  options: MidRunUsageReadOptions
+  options: MidRunUsageReadOptions,
+  retryStaleHold = true
 ): Promise<MidRunUsageVerdict> {
+  const capped = runCapEnforcement(attribution) === 'strict'
+  const hold = capped ? options.hold : undefined
+  let holdEpoch = '0'
   let usage: AttributedUsageLimitsResult
   try {
+    if (hold) holdEpoch = await readSpendHoldEpoch(attribution.billingEntity)
     usage =
-      options.uncachedForCappedPayer && runCapEnforcement(attribution) === 'strict'
+      options.uncachedForCappedPayer && capped
         ? await withinDeadline(
             () => checkAttributedUsageLimits(attribution),
             Date.now() + USAGE_GATE_SETTLE_TIMEOUT_MS
@@ -173,7 +185,28 @@ async function readGateVerdict(
   }
   if (!usage.isExceeded) {
     const scope = limitReachedWith(usage, unrecordedCost)
-    return scope ? { status: 'exceeded', scope } : { status: 'within' }
+    if (scope) return { status: 'exceeded', scope }
+    if (!hold || !usage.payerUsage) return { status: 'within' }
+    const { currentUsage, limit } = usage.payerUsage
+    let outcome: Awaited<ReturnType<typeof reserveSpendHold>>
+    try {
+      outcome = await reserveSpendHold(
+        attribution.billingEntity,
+        hold,
+        limit - currentUsage,
+        holdEpoch
+      )
+    } catch (error) {
+      logger.warn('Spend hold could not be reserved', { error: getErrorMessage(error) })
+      return { status: 'unknown' }
+    }
+    // Another run recorded its spend and released its hold after this read: read both again.
+    if (outcome === 'stale') {
+      return retryStaleHold
+        ? readGateVerdict(attribution, unrecordedCost, options, false)
+        : { status: 'unknown' }
+    }
+    return outcome === 'granted' ? { status: 'within' } : { status: 'exceeded', scope: 'payer' }
   }
   if (usage.reason === 'billing_blocked') {
     return { status: 'blocked', ...(usage.message ? { message: usage.message } : {}) }
