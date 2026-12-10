@@ -33,6 +33,7 @@ import {
   CumulativeUsageContextMismatchError,
   CumulativeUsageInFlightError,
   CumulativeUsagePeriodClosedError,
+  CumulativeUsagePeriodLimitError,
   recordCumulativeUsage,
 } from '@/lib/billing/core/usage-log'
 import {
@@ -586,7 +587,8 @@ async function updateCostInner(req: NextRequest, span: Span): Promise<NextRespon
     const pgConstraint = getPostgresConstraintName(error)
     const reconciliationOutcome =
       (error instanceof ThresholdSettlementError && !error.retryable) ||
-      error instanceof CumulativeUsagePeriodClosedError
+      error instanceof CumulativeUsagePeriodClosedError ||
+      error instanceof CumulativeUsagePeriodLimitError
         ? BILLING_CALLBACK_OUTCOME.billingPeriodElapsed
         : pgCode === '23503' && pgConstraint === 'usage_log_user_id_user_id_fk'
           ? BILLING_CALLBACK_OUTCOME.billingUserNotFound

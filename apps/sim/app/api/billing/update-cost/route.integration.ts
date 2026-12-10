@@ -1,9 +1,10 @@
 /**
  * Cost callbacks against real PostgreSQL: a direct-v1 run that outlives its admitted Stripe period
  * records its later spend in the payer's current period, so the closed period is never topped up
- * after its invoice, and spend after the payer's terminal settlement is refused. A free payer's
- * callback that takes it past its limit pauses the run even while an earlier admission is
- * cached, and a paid payer keeps the cached admission. Only the internal-key check is stubbed.
+ * after its invoice, and spend after the payer's terminal settlement, or past the request's period
+ * row limit, is refused for reconciliation. A free payer's callback that takes it past its limit
+ * pauses the run even while an earlier admission is cached, and a paid payer keeps the cached
+ * admission. Only the internal-key check is stubbed.
  */
 import { db } from '@sim/db'
 import { project, subscription, usageLog, user, userStats, workspace } from '@sim/db/schema'
@@ -242,6 +243,42 @@ describe('direct-v1 cost callbacks in PostgreSQL', () => {
     expect(late.status).toBe(409)
     expect(await late.json()).toMatchObject({ code: 'BILLING_PERIOD_ELAPSED', retryable: false })
     expect((await requestRows(requestKey)).map((row) => Number(row.cost))).toEqual([0.5])
+  })
+
+  it('refuses for reconciliation, not a retryable 500, a request past its period row limit', async () => {
+    // SIM-1023: a trial switched monthly/yearly restarted its period on each switch, so one long
+    // request filled all its period rows and every later callback failed with a retried 500.
+    const now = Date.now()
+    const end = new Date(now + 20 * DAY_MS)
+    const payer = await createPayer({ start: new Date(now - 10 * DAY_MS), end })
+    const requestKey = generateId()
+    const rollTo = async (hoursAgo: number) =>
+      db
+        .update(subscription)
+        .set({ periodStart: new Date(now - hoursAgo * 60 * 60 * 1000), periodEnd: end })
+        .where(eq(subscription.id, payer.subscriptionId))
+
+    expect((await POST(callback(payer, requestKey, 1), {})).status).toBe(200)
+    for (let roll = 1; roll < 12; roll++) {
+      await rollTo(24 - roll)
+      expect((await POST(callback(payer, requestKey, 1 + roll), {})).status).toBe(200)
+    }
+    await rollTo(1)
+    const refused = await POST(callback(payer, requestKey, 13), {})
+
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toMatchObject({ code: 'BILLING_PERIOD_ELAPSED', retryable: false })
+    const rows = await db
+      .select({ cost: usageLog.cost })
+      .from(usageLog)
+      .where(
+        inArray(usageLog.eventKey, [
+          `update-cost:${requestKey}`,
+          ...Array.from({ length: 12 }, (_, index) => `update-cost:${requestKey}@${index + 1}`),
+        ])
+      )
+    expect(rows).toHaveLength(12)
+    expect(rows.reduce((sum, row) => sum + Number(row.cost), 0)).toBeCloseTo(12)
   })
 })
 

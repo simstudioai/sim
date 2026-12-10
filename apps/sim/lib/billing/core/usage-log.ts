@@ -742,6 +742,18 @@ export class CumulativeUsagePeriodClosedError extends Error {
 }
 
 /**
+ * A cumulative charge that would roll its request into one billing period more than
+ * {@link MAX_CUMULATIVE_PERIOD_ROWS} allows. No retry can record it, so the callback is refused
+ * for reconciliation rather than retried.
+ */
+export class CumulativeUsagePeriodLimitError extends Error {
+  constructor(readonly eventKey: string) {
+    super(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+    this.name = 'CumulativeUsagePeriodLimitError'
+  }
+}
+
+/**
  * Another attempt of the same request holds its ledger lock, so this one cannot know whether that
  * attempt's charge will land. Waiting would only hold a connection for an answer the caller gets by
  * retrying later: the monotonic top-up applies whichever cumulative arrives once.
@@ -991,7 +1003,7 @@ export async function recordCumulativeUsage(
           ? { start: currentPeriod.start, end: currentPeriod.end }
           : null
       if (rolledPeriod && latest && chain.length >= MAX_CUMULATIVE_PERIOD_ROWS) {
-        throw new Error(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+        throw new CumulativeUsagePeriodLimitError(eventKey)
       }
       // A marker at or past the target period's end means that period is already settled — a
       // terminal settlement marks it whatever the subscription's bounds — so nothing would
