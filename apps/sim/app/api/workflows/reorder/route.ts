@@ -137,6 +137,15 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
 
+    // Moving a workflow into a folder brings it under the active-name unique index; when the
+    // conflict survives the request-order replay, the caller picked a taken name and location.
+    if (getPostgresErrorCode(error) === '23505') {
+      return NextResponse.json(
+        { error: 'A workflow with this name already exists in this folder' },
+        { status: 409 }
+      )
+    }
+
     logger.error('Error reordering workflows', error)
     return NextResponse.json({ error: 'Failed to reorder workflows' }, { status: 500 })
   }

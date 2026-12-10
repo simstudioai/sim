@@ -126,6 +126,27 @@ describe('PUT /api/workflows/reorder in PostgreSQL', () => {
     expect(await reorderStatementCount(20)).toBe(await reorderStatementCount(2))
   })
 
+  it('answers a move onto a taken workflow name with a conflict, changing nothing', async () => {
+    const [stays] = await seedWorkflows(1, deepFolderIds[0])
+    const [moves] = await seedWorkflows(1, deepFolderIds[1])
+    await db
+      .update(workflow)
+      .set({ name: 'Taken name' })
+      .where(inArray(workflow.id, [stays, moves]))
+
+    const response = await reorder([{ id: moves, sortOrder: 0, folderId: deepFolderIds[0] }])
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({
+      error: 'A workflow with this name already exists in this folder',
+    })
+    const [row] = await db
+      .select({ folderId: workflow.folderId })
+      .from(workflow)
+      .where(eq(workflow.id, moves))
+    expect(row.folderId).toBe(deepFolderIds[1])
+  })
+
   it('refuses locked workflows and destinations and keeps foreign folders out', async () => {
     const [inLockedChild] = await seedWorkflows(1, lockedChildId)
     const [open] = await seedWorkflows(1, deepFolderIds[0])
