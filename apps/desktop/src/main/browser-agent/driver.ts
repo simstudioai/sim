@@ -98,6 +98,7 @@ import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
+import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('BrowserAgentDriver')
 
@@ -918,8 +919,7 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
-    // The importer is macOS-only; elsewhere this would open a dead end.
-    ...(process.platform === 'darwin'
+    ...(desktopFeatures(process.platform).browserImport
       ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
       : []),
     { type: 'separator' },

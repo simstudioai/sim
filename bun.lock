@@ -40,8 +40,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@lydell/node-pty": "1.2.0-beta.12",
-        "@lydell/node-pty-darwin-arm64": "1.2.0-beta.12",
-        "@lydell/node-pty-darwin-x64": "1.2.0-beta.12",
         "@sim/auth-ui": "workspace:*",
         "@sim/browser-protocol": "workspace:*",
         "@sim/desktop-bridge": "workspace:*",
@@ -75,8 +73,15 @@
         "postgres": "^3.4.5",
         "react": "19.2.4",
         "react-dom": "19.2.4",
+        "sharp": "0.35.5",
         "typescript": "^7.0.2",
         "vitest": "^5.1.0",
+      },
+      "optionalDependencies": {
+        "@lydell/node-pty-darwin-arm64": "1.2.0-beta.12",
+        "@lydell/node-pty-darwin-x64": "1.2.0-beta.12",
+        "@lydell/node-pty-win32-arm64": "1.2.0-beta.12",
+        "@lydell/node-pty-win32-x64": "1.2.0-beta.12",
       },
     },
     "apps/docs": {

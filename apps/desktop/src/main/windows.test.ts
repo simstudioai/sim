@@ -34,7 +34,13 @@ describe('attachWindowOpenPolicy', () => {
     vi.mocked(shell.openExternal).mockClear()
   })
 
-  function setup({ allowHttpLocalhost = false } = {}) {
+  function setup({
+    allowHttpLocalhost = false,
+    platform = 'darwin',
+  }: {
+    allowHttpLocalhost?: boolean
+    platform?: NodeJS.Platform
+  } = {}) {
     const contents = makeContents()
     const openAppWindow = vi.fn()
     attachWindowOpenPolicy(contents as unknown as WebContents, {
@@ -42,19 +48,20 @@ describe('attachWindowOpenPolicy', () => {
       openAppWindow,
       allowHttpLocalhost,
       isExitCommitted: () => false,
+      platform,
     })
     return { contents, openAppWindow }
   }
 
-  it('allows the MCP OAuth popup', () => {
-    const { contents } = setup()
+  it.each(['darwin', 'win32'] as const)('allows the MCP OAuth popup isolated on %s', (platform) => {
+    const { contents } = setup({ platform })
     const result = contents.handler?.({
       url: 'https://mcp.example/authorize',
       frameName: 'mcp-oauth-s1',
     })
     expect(result).toEqual({
       action: 'allow',
-      overrideBrowserWindowOptions: {
+      overrideBrowserWindowOptions: expect.objectContaining({
         webPreferences: expect.objectContaining({
           preload: undefined,
           additionalArguments: [],
@@ -64,7 +71,7 @@ describe('attachWindowOpenPolicy', () => {
           webSecurity: true,
           webviewTag: false,
         }),
-      },
+      }),
     })
   })
 
