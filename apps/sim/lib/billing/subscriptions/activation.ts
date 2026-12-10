@@ -87,6 +87,13 @@ export async function activateSubscription({
       return false
     }
   )
+  if (keptTrial) {
+    // Production alerting counts this module and message to catch a spike in trial starts.
+    logger.info('Pro trial started', {
+      subscriptionId: subscription.id,
+      referenceId: subscription.referenceId,
+    })
+  }
 
   if (!planFromStripe) {
     logUnresolvedStripePlan(
