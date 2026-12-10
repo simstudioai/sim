@@ -1,8 +1,16 @@
+import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
+
 /**
- * Hosts only the member's own device answers. RFC 8252 §7.3 lets a native app
- * listen on any loopback port, so the port never distinguishes one app from another.
+ * Whether only the member's own device answers `hostname`: a `localhost` name
+ * (RFC 6761), any loopback address including IPv4-mapped ones, or the
+ * unspecified address. RFC 8252 §7.3 lets a native app listen on any loopback
+ * port, so the port never distinguishes one app from another.
  */
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+function isDeviceHost(hostname: string): boolean {
+  const host = unwrapIpv6Brackets(hostname.replace(/\.$/, ''))
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  return host === '0.0.0.0' || host === '::' || isLoopbackIp(host)
+}
 
 /**
  * Where an OAuth app receives its authorization code.
@@ -22,7 +30,7 @@ export function classifyOAuthRedirectUri(uri: string): OAuthRedirectTarget {
   if (!URL.canParse(uri)) return { kind: 'invalid' }
   const url = new URL(uri)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { kind: 'local' }
-  if (LOOPBACK_HOSTS.has(url.hostname)) return { kind: 'local' }
+  if (isDeviceHost(url.hostname)) return { kind: 'local' }
   return url.protocol === 'https:' ? { kind: 'web', origin: url.origin } : { kind: 'invalid' }
 }
 

@@ -29,6 +29,7 @@ function toOrigin(input: string): string | null {
 export function OAuthClientOrigins({ value, onChange, disabled }: OAuthClientOriginsProps) {
   const inputId = useId()
   const [error, setError] = useState<string | null>(null)
+  const [lastListed, setLastListed] = useState<string[]>(value ?? [])
 
   const addOrigins = (inputs: string[]) => {
     const origins = inputs.map(toOrigin).filter((origin) => origin !== null)
@@ -36,6 +37,7 @@ export function OAuthClientOrigins({ value, onChange, disabled }: OAuthClientOri
       setError('Enter an HTTPS address, such as https://claude.ai.')
       return false
     }
+    setError(null)
     onChange([...new Set([...(value ?? []), ...origins])])
     return true
   }
@@ -45,7 +47,14 @@ export function OAuthClientOrigins({ value, onChange, disabled }: OAuthClientOri
       <div className='w-[240px]'>
         <ChipSelect
           value={value === null ? 'any' : 'listed'}
-          onChange={(mode) => onChange(mode === 'any' ? null : (value ?? []))}
+          onChange={(mode) => {
+            if (mode === 'any') {
+              if (value !== null) setLastListed(value)
+              onChange(null)
+            } else if (value === null) {
+              onChange(lastListed)
+            }
+          }}
           options={[...MODES]}
           aria-label='Allowed web apps'
           disabled={disabled}

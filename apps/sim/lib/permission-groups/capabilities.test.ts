@@ -80,6 +80,19 @@ describe('OAuth app capability rule', () => {
     expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), loopback)).toBe(false)
   })
 
+  it('treats every address that reaches the member device as local', () => {
+    const withheld = configWith({ disableLocalOAuthClients: true })
+    for (const uri of [
+      'https://127.0.0.2/callback',
+      'https://127.1/callback',
+      'https://[::ffff:127.0.0.1]/callback',
+      'https://localhost./callback',
+      'http://app.localhost:3000/callback',
+      'http://0.0.0.0:3000/callback',
+    ])
+      expect(client.deniedBy(withheld, uri), uri).toBe(true)
+  })
+
   it('refuses an unreadable callback while any restriction is set', () => {
     expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, 'not a url')).toBe(false)
     expect(client.deniedBy(configWith({ disableLocalOAuthClients: true }), 'not a url')).toBe(true)
