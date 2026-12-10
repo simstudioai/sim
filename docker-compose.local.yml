@@ -6,8 +6,10 @@ services:
     build:
       context: .
       dockerfile: docker/app.Dockerfile
+    # Loopback only: every secret in this file has a well-known dev default. Set
+    # SIM_APP_PUBLISH=3000 in .env to reach this build from another machine. Keep port 3000; sim-setup probes it.
     ports:
-      - '3000:3000'
+      - '${SIM_APP_PUBLISH:-127.0.0.1:3000}:3000'
     deploy:
       resources:
         limits:
@@ -78,8 +80,9 @@ services:
       migrations:
         condition: service_completed_successfully
     restart: unless-stopped
+    # SIM_REALTIME_PUBLISH works like SIM_APP_PUBLISH; keep port 3002.
     ports:
-      - '3002:3002'
+      - '${SIM_REALTIME_PUBLISH:-127.0.0.1:3002}:3002'
     deploy:
       resources:
         limits:
