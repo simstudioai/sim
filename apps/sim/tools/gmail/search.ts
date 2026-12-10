@@ -2,8 +2,10 @@ import { createLogger } from '@sim/logger'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { GmailMessage, GmailSearchParams, GmailToolResponse } from '@/tools/gmail/types'
 import {
+  clampGmailMaxResults,
   createMessagesSummary,
   GMAIL_API_BASE,
+  parseGmailIdList,
   processMessageForSummary,
 } from '@/tools/gmail/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
@@ -13,6 +15,13 @@ const logger = createLogger('GmailSearchTool')
 
 /** Caps parallel messages.get calls so a 500-result page never fans out all at once. */
 const MESSAGE_FETCH_CONCURRENCY = 10
+
+/**
+ * Results only read headers, snippet, and internalDate, so each message is fetched in `metadata`
+ * format (20 quota units) instead of `full` (60). `metadataHeaders` is omitted so every header
+ * comes back and the header lookups match what `full` returned.
+ */
+const SEARCH_MESSAGE_FORMAT = 'metadata'
 
 export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> = {
   id: 'gmail_search',
@@ -44,7 +53,7 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Maximum number of results to return (e.g., 10, 25, 50; Gmail default: 100, max: 500)',
+        'Maximum number of results to return (e.g., 10, 25, 50; Gmail default: 100, max: 500). Each result costs one message fetch against the Gmail per-user quota.',
     },
     pageToken: {
       type: 'string',
@@ -52,17 +61,37 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
       visibility: 'user-or-llm',
       description: 'Page token from a previous search (nextPageToken) to fetch the next page',
     },
+    labelIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated label IDs; only messages carrying all of them are returned (e.g., INBOX,Label_123)',
+    },
+    includeSpamTrash: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Set to true to include messages from SPAM and TRASH in the results',
+    },
   },
 
   request: {
     url: (params: GmailSearchParams) => {
       const searchParams = new URLSearchParams()
       searchParams.append('q', params.query)
-      if (params.maxResults) {
-        searchParams.append('maxResults', Number(params.maxResults).toString())
+      const maxResults = clampGmailMaxResults(params.maxResults)
+      if (maxResults) {
+        searchParams.append('maxResults', maxResults.toString())
       }
       if (params.pageToken) {
         searchParams.append('pageToken', params.pageToken)
+      }
+      for (const labelId of parseGmailIdList(params.labelIds)) {
+        searchParams.append('labelIds', labelId)
+      }
+      if (String(params.includeSpamTrash) === 'true') {
+        searchParams.append('includeSpamTrash', 'true')
       }
       return `${GMAIL_API_BASE}/messages?${searchParams.toString()}`
     },
@@ -100,7 +129,7 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
         const batch = await Promise.all(
           listed.slice(i, i + MESSAGE_FETCH_CONCURRENCY).map(async (msg) => {
             const messageResponse = await outboundFetch(
-              `${GMAIL_API_BASE}/messages/${safeUrlPathSegment(msg.id, 'messageId')}?format=full`,
+              `${GMAIL_API_BASE}/messages/${safeUrlPathSegment(msg.id, 'messageId')}?format=${SEARCH_MESSAGE_FORMAT}`,
               {
                 headers: {
                   Authorization: `Bearer ${params?.accessToken || ''}`,

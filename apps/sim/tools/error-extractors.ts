@@ -683,6 +683,20 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'gmail-history-errors',
+    description:
+      'Gmail users.history.list: a 404 means startHistoryId is invalid or too old, and Google directs the caller to perform a full sync; other errors use the Google error.message',
+    examples: ['Gmail List History'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      if (errorInfo?.status === 404) {
+        return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: search or list messages, then call Get Profile and store its historyId as the new starting point.'
+      }
+      const message = errorInfo?.data?.error?.message
+      return typeof message === 'string' ? message : undefined
+    },
+  },
+  {
     id: 'palantir-foundry-errors',
     description:
       'Palantir Foundry API error envelope: {errorCode, errorName, errorInstanceId, parameters}. It has no message field, so the name and its parameters are the explanation',
@@ -771,6 +785,7 @@ export function extractErrorMessage(errorInfo?: ErrorInfo, extractorId?: string)
 
 export const ErrorExtractorId = {
   PALANTIR_FOUNDRY_ERRORS: 'palantir-foundry-errors',
+  GMAIL_HISTORY_ERRORS: 'gmail-history-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
   GRAPHQL_ERRORS: 'graphql-errors',

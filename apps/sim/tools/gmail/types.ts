@@ -34,6 +34,8 @@ export interface GmailSearchParams extends BaseGmailParams {
   query: string
   maxResults?: number
   pageToken?: string
+  labelIds?: string
+  includeSpamTrash?: boolean
 }
 
 // Move operation parameters

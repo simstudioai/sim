@@ -18,6 +18,30 @@ import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me'
 
+/** Gmail's documented `maxResults` ceiling for messages, threads, drafts, and history lists. */
+const GMAIL_MAX_LIST_RESULTS = 500
+
+/**
+ * Caps a `maxResults` input at Gmail's maximum of 500. Returns `undefined` for blank,
+ * non-numeric, or non-positive input so the request falls back to Gmail's default of 100.
+ */
+export function clampGmailMaxResults(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const parsed = Math.trunc(Number(value))
+  if (!Number.isFinite(parsed) || parsed < 1) return undefined
+  return Math.min(parsed, GMAIL_MAX_LIST_RESULTS)
+}
+
+/** Splits a comma-separated string (or an array) of Gmail IDs into trimmed, non-empty values. */
+export function parseGmailIdList(value: unknown): string[] {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
+  return items
+    .map((item) =>
+      typeof item === 'string' || typeof item === 'number' ? String(item).trim() : ''
+    )
+    .filter(Boolean)
+}
+
 /**
  * Fetch original message headers for threading
  * @param messageId Gmail message ID to fetch headers from
@@ -266,6 +290,31 @@ export function extractAttachmentInfo(
   return attachments
 }
 
+/**
+ * Decodes a `messages.attachments.get` body (`MessagePartBody` with base64url `data`) into bytes,
+ * bounded by the shared decoded-byte budget.
+ */
+export async function readGmailAttachmentBody(
+  response: Response,
+  budget: AttachmentDownloadBudget
+): Promise<Buffer> {
+  const attachmentData = await readAttachmentJson<{ data: string; size?: number }>(
+    response,
+    'Gmail attachment response',
+    budget.signal,
+    4 * Math.ceil(budget.remainingBytes / 3) + 64 * 1024
+  )
+  if (
+    typeof attachmentData.data !== 'string' ||
+    !/^[A-Za-z0-9_-]*={0,2}$/.test(attachmentData.data) ||
+    attachmentData.data.replace(/=+$/, '').length % 4 === 1
+  ) {
+    throw new Error('Gmail attachment contains invalid base64url data')
+  }
+  budget.assertSize(Buffer.byteLength(attachmentData.data, 'base64url'), 'Gmail attachments')
+  return budget.consume(Buffer.from(attachmentData.data, 'base64url'), 'Gmail attachments')
+}
+
 /** Download Gmail's base64url JSON attachment format within the shared decoded-byte budget. */
 export async function downloadAttachments(
   messageId: string,
@@ -289,24 +338,7 @@ export async function downloadAttachments(
         budget.signal?.throwIfAborted()
         continue
       }
-      const attachmentData = await readAttachmentJson<{ data: string; size?: number }>(
-        response,
-        'Gmail attachment response',
-        budget.signal,
-        4 * Math.ceil(budget.remainingBytes / 3) + 64 * 1024
-      )
-      if (
-        typeof attachmentData.data !== 'string' ||
-        !/^[A-Za-z0-9_-]*={0,2}$/.test(attachmentData.data) ||
-        attachmentData.data.replace(/=+$/, '').length % 4 === 1
-      ) {
-        throw new Error('Gmail attachment contains invalid base64url data')
-      }
-      budget.assertSize(Buffer.byteLength(attachmentData.data, 'base64url'), 'Gmail attachments')
-      const buffer = budget.consume(
-        Buffer.from(attachmentData.data, 'base64url'),
-        'Gmail attachments'
-      )
+      const buffer = await readGmailAttachmentBody(response, budget)
       downloadedAttachments.push({
         name: attachment.filename,
         data: buffer,
