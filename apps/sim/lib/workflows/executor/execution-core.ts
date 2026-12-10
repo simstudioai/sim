@@ -23,6 +23,10 @@ import {
   getTimeoutErrorMessage,
   isTimeoutAbortReason,
 } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { isOutboundRoutingEnabled } from '@/lib/core/network/config.server'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
@@ -396,12 +400,19 @@ async function finalizeExecutionOutcome(params: {
   )
   const endedAt = new Date().toISOString()
 
+  const stopReason = abortSignal?.reason
+  const stopErrorMessage = isTimeoutAbortReason(stopReason)
+    ? getTimeoutErrorMessage()
+    : isMemoryLimitAbortReason(stopReason)
+      ? EXECUTION_MEMORY_LIMIT_ERROR
+      : undefined
+
   try {
-    if (result.status === 'cancelled' && isTimeoutAbortReason(abortSignal?.reason)) {
+    if (result.status === 'cancelled' && stopErrorMessage) {
       await loggingSession.safeCompleteWithError({
         endedAt,
         totalDurationMs: totalDuration || 0,
-        error: { message: getTimeoutErrorMessage() },
+        error: { message: stopErrorMessage },
         traceSpans: traceSpans || [],
         workflowInput,
         executionState: result.executionState,

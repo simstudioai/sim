@@ -30,6 +30,7 @@ import {
   getExecutionDeadlineAt,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { DbOrTx } from '@/lib/db/types'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
@@ -214,7 +215,10 @@ export function classifyScheduleExecutionResult(
 ): 'success' | 'cancelled' | 'failure' {
   if (persistedStatus === 'cancelled') return 'cancelled'
   if (executionResult.success) return 'success'
-  if (executionResult.status === 'cancelled' && !timedOut) return 'cancelled'
+  // A stop the log finalized as failed (memory guard) is a failure, not a user cancellation.
+  if (executionResult.status === 'cancelled' && !timedOut && persistedStatus !== 'failed') {
+    return 'cancelled'
+  }
   return 'failure'
 }
 
@@ -1343,8 +1347,9 @@ export const scheduleExecutionTaskOptions = {
     name: SCHEDULE_EXECUTION_QUEUE_NAME,
     concurrencyLimit: SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: ScheduleExecutionPayload, { signal }: { signal: AbortSignal }) =>
-    executeScheduleJob(payload, signal),
+  run: guardExecutionMemory((payload: ScheduleExecutionPayload, signal: AbortSignal) =>
+    executeScheduleJob(payload, signal)
+  ),
 }
 
 export const scheduleExecution = task(scheduleExecutionTaskOptions)
