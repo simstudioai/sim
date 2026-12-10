@@ -242,20 +242,23 @@ describe('batchUpdateRows — per-row partial merge', () => {
       'req-1'
     )
 
-    // Each row write is `data || {changed}::jsonb`, carrying ONLY that row's changed cell — so a
-    // batch edit can't clobber a concurrent edit to another cell of the same row.
-    const writes = dbChainMockFns.set.mock.calls
-      .map((c) => c[0] as { data?: { strings?: string[]; values?: unknown[] } })
-      .filter((p) => Array.isArray(p?.data?.strings))
-    expect(writes.length).toBe(2)
-    for (const w of writes) {
-      expect(w.data?.strings?.join('')).toContain(' || ')
-    }
-    const values = writes.flatMap((w) => w.data?.values ?? [])
-    expect(values).toContain(JSON.stringify({ age: 31 }))
-    expect(values).toContain(JSON.stringify({ name: 'Dave' }))
-    // Never the whole row.
-    expect(values).not.toContain(JSON.stringify({ name: 'Alice', age: 31 }))
+    // The batch writes `data || patch` per row, each patch carrying ONLY that row's changed cells —
+    // so a batch edit can't clobber a concurrent edit to another cell of the same row.
+    type Fragment = { strings?: readonly string[]; values?: unknown[] }
+    const statement = dbChainMockFns.execute.mock.calls
+      .map(([arg]) => arg as Fragment)
+      .find((fragment) => fragment?.strings?.join('').includes('jsonb_to_recordset'))
+    const merge = statement?.values?.find((value): value is Fragment =>
+      Array.isArray((value as Fragment)?.strings)
+    )
+    expect(merge?.strings?.join('')).toContain(' || target.patch')
+    const rows = statement?.values?.find(
+      (value): value is string => typeof value === 'string' && value.startsWith('[')
+    )
+    expect(JSON.parse(rows ?? 'null')).toEqual([
+      { id: 'row-1', patch: { age: 31 } },
+      { id: 'row-2', patch: { name: 'Dave' } },
+    ])
   })
 })
 

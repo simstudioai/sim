@@ -327,11 +327,12 @@ describe('cancelWorkflowGroupRuns deletion races', () => {
       { id: 'dispatch-1', scope: { groupIds: groups.map((g) => g.id), rowIds: ['row1'] } },
     ])
     const error = new Error('database unavailable')
-    dbChainMockFns.onConflictDoNothing.mockRejectedValueOnce(error)
+    dbChainMockFns.onConflictDoNothing.mockRejectedValueOnce(error).mockRejectedValueOnce(error)
     const callsBefore = dbChainMockFns.onConflictDoNothing.mock.calls.length
 
     await expect(cancelWorkflowGroupRuns(wideTable.id, 'row1')).rejects.toBe(error)
-    expect(dbChainMockFns.onConflictDoNothing.mock.calls.length - callsBefore).toBe(12)
+    // The batched insert fails, then each tombstone is written on its own and only one fails.
+    expect(dbChainMockFns.onConflictDoNothing.mock.calls.length - callsBefore).toBe(1 + 12)
   })
 
   it('ignores a tombstone foreign-key failure caused by a deleted row', async () => {

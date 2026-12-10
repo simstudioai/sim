@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import { userTableDefinitions, userTableRowSecretProvenance, userTableRows } from '@sim/db/schema'
+import { captureStatements } from '@sim/db/testing/statements'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
@@ -729,6 +730,61 @@ describe('table row writes against real PostgreSQL', () => {
         )
       ).rejects.toThrow(/must be unique/)
       expect(await storedCount(table.id, { email: 'dup@example.test' })).toBe(0)
+    })
+
+    it('updates 20 rows with the same statements as 2, writing and clearing their run state', async () => {
+      const completed = {
+        status: 'completed' as const,
+        executionId: null,
+        jobId: null,
+        workflowId: 'workflow-1',
+        error: null,
+      }
+      async function updateStatementCount(count: number) {
+        const table = await createTable(uniqueColumns)
+        const ids = Array.from({ length: count }, (_, index) => `${table.id}-${index}`)
+        await seedRows(
+          table.id,
+          ids.map((id, index) => ({
+            id,
+            data: { email: `${index}@before.test`, score: index },
+            orderKey: `a${index}`,
+          }))
+        )
+        await control`INSERT INTO table_row_executions (table_id, row_id, group_id, status, workflow_id)
+          SELECT ${table.id}, id, 'cleared', 'completed', 'workflow-1' FROM unnest(${ids}::text[]) AS id`
+
+        const statements = await captureStatements(db, () =>
+          batchUpdateRows(
+            {
+              tableId: table.id,
+              workspaceId,
+              updates: ids.map((rowId, index) => ({
+                rowId,
+                data: { email: `${index}@after.test` },
+                executionsPatch: { written: completed, cleared: null },
+              })),
+              capabilityGovernedUserId: null,
+            },
+            table,
+            'batch-update-statements'
+          )
+        )
+
+        const rows = await control<{ email: string; score: number }[]>`
+          SELECT data->>'email' AS email, (data->>'score')::int AS score FROM user_table_rows
+          WHERE table_id = ${table.id} ORDER BY (data->>'score')::int`
+        expect(rows).toEqual(
+          ids.map((_, index) => ({ email: `${index}@after.test`, score: index }))
+        )
+        const runState = await control<{ group_id: string; count: number }[]>`
+          SELECT group_id, count(*)::int AS count FROM table_row_executions
+          WHERE table_id = ${table.id} GROUP BY group_id`
+        expect(runState).toEqual([{ group_id: 'written', count }])
+        return statements.length
+      }
+
+      expect(await updateStatementCount(20)).toBe(await updateStatementCount(2))
     })
 
     it("swaps two rows' values in one batch update", async () => {
