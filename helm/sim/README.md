@@ -349,7 +349,7 @@ Covers 1.25.0–1.25.5; 1.24.2 is the previous published chart. Check the first 
 * **`BETTER_AUTH_URL` is no longer read, and realtime's `ALLOWED_ORIGINS` is redundant.** Auth and realtime use `NEXT_PUBLIC_APP_URL`, and realtime trusts `app.env.TRUSTED_ORIGINS` like the app. `ALLOWED_ORIGINS` is still read. If you pin a realtime image older than this chart with `app.secrets.existingSecret`, keep `BETTER_AUTH_URL` in that Secret: older realtime images refuse to start without it, and the chart sets it only when it manages the Secret.
 * **`app.env.ANTHROPIC_API_KEY_1`–`_3` are gone from `values.yaml`.** Only sim.ai reads them; a self-hosted app never did.
 * **GovCloud: Bedrock follows `AWS_REGION`** when `AWS_BEDROCK_REGION` is unset, instead of `us-east-1`.
-* **The bundled PostgreSQL pod restarts once on this upgrade**, and from now on whenever `postgresql.config` or `postgresql.tls` changes, so the new settings take effect. Before, a config change waited for a manual restart.
+* **The bundled PostgreSQL pod restarts once on this upgrade**, and from now on whenever its rendered `postgresql.conf` changes (a `postgresql.config` value, or turning `postgresql.tls.enabled` on or off), so the new settings take effect. Before, a config change waited for a manual restart. A new or renewed TLS certificate is still loaded on the pod's next restart.
 * **Cron job containers run with a read-only root filesystem.** They only run `curl`; set `cronjobs.securityContext.readOnlyRootFilesystem: false` to opt out.
 * **`helm test` pods fall back to `global.imagePullSecrets`** when `tests.image.pullSecrets` is empty.
 
