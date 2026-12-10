@@ -24,11 +24,11 @@ export const DEFAULT_ENTERPRISE_TIER_COST_LIMIT = 200
 export const PRO_TRIAL_DAYS = 14
 
 /**
- * Usage a Pro trial may spend, in dollars (2,000 credits). A trial holds this fixed cap instead of
+ * Usage a Pro trial may spend, in dollars (1,000 credits). A trial holds this fixed cap instead of
  * the plan's included credits, with no weekly refresh and no on-demand usage, so a trial costs at
  * most this much before the subscriber pays.
  */
-export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 10
+export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 5
 
 /**
  * Base charge applied to every workflow execution
