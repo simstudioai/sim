@@ -651,6 +651,16 @@ jobs:
           RELEASE_DIR=apps/desktop/release
           INSTALLER="$RELEASE_DIR/Sim-${SEMVER}-x64.exe"
           MANIFEST="$RELEASE_DIR/latest.yml"
+          # A prerelease version (1.2.3-dev.1) gets a channel-named manifest (dev.yml); the
+          # update feed serves every channel's as latest.yml, as the macOS job does for its own.
+          YML="$(find "$RELEASE_DIR" -maxdepth 1 -name '*.yml' ! -name builder-debug.yml -print)"
+          if [ "$(printf '%s\n' "$YML" | sed '/^$/d' | wc -l | tr -d ' ')" != 1 ]; then
+            echo "::error::Expected exactly one updater manifest in $RELEASE_DIR."
+            exit 1
+          fi
+          if [ "$YML" != "$MANIFEST" ]; then
+            mv "$YML" "$MANIFEST"
+          fi
           for ARTIFACT in "$INSTALLER" "$INSTALLER.blockmap" "$MANIFEST" "$RELEASE_DIR/win-unpacked/$PRODUCT_NAME.exe"; do
             if [ ! -f "$ARTIFACT" ]; then
               echo "::error::Expected desktop artifact is missing: $ARTIFACT"

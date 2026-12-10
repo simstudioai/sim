@@ -32,6 +32,12 @@ describe('describeRunningCommand', () => {
     expect(describeRunningCommand('& "C:\\Git\\bin\\git.EXE" status', 'pwsh')).toBe('git')
   })
 
+  it('splits commands only where the shell does', () => {
+    expect(describeRunningCommand('echo hi; npm test', 'cmd')).toBe('echo')
+    expect(describeRunningCommand('echo hi & npm test', 'cmd')).toBe('npm')
+    expect(describeRunningCommand('echo hi; npm test', 'pwsh')).toBe('npm')
+  })
+
   it('keeps an escaped space inside the program path', () => {
     expect(describeRunningCommand('/Applications/My\\ Tool/bin/x --flag')).toBe('x')
     expect(describeRunningCommand('& C:\\My` Tools\\node.exe x', 'pwsh')).toBe('node')

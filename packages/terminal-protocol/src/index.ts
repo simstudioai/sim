@@ -316,6 +316,8 @@ interface ShellSyntax {
   /** Whether {@link escape} still works inside double quotes. */
   escapesInDoubleQuotes: boolean
   quotes: ReadonlySet<string>
+  /** The characters that end one command and start the next, doubled or not (`&&`, `||`). */
+  separators: ReadonlySet<string>
   /** Windows shells read either slash as a path separator; POSIX ones only `/`. */
   windowsPaths: boolean
 }
@@ -324,6 +326,7 @@ const POSIX_SYNTAX: ShellSyntax = {
   escape: '\\',
   escapesInDoubleQuotes: true,
   quotes: new Set(["'", '"']),
+  separators: new Set([';', '&', '|']),
   windowsPaths: false,
 }
 
@@ -331,14 +334,16 @@ const POWERSHELL_SYNTAX: ShellSyntax = {
   escape: '`',
   escapesInDoubleQuotes: true,
   quotes: new Set(["'", '"']),
+  separators: new Set([';', '&', '|']),
   windowsPaths: true,
 }
 
-/** cmd has no single quotes, and a caret is literal inside double quotes. */
+/** cmd has no single quotes, a caret is literal inside double quotes, and `;` separates nothing. */
 const CMD_SYNTAX: ShellSyntax = {
   escape: '^',
   escapesInDoubleQuotes: false,
   quotes: new Set(['"']),
+  separators: new Set(['&', '|']),
   windowsPaths: true,
 }
 
@@ -373,7 +378,7 @@ function lastCommandSegment(command: string, syntax: ShellSyntax): string {
       index++
       continue
     }
-    if (char === ';' || char === '&' || char === '|') {
+    if (syntax.separators.has(char)) {
       if (command[index + 1] === char) index++
       start = index + 1
     }
