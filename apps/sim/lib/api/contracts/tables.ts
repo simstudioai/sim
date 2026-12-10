@@ -1699,6 +1699,9 @@ const workflowGroupMappingUpdateSchema = z.object({
   columnName: z.string().min(1).describe('Existing output column to remap.'),
   blockId: z.string().min(1).describe('New workflow block producing the value.'),
   path: z.string().min(1).describe('New path to the workflow output value.'),
+  newName: columnNameSchema
+    .optional()
+    .describe('New display name for the column, saved in the same write as the remap.'),
 })
 
 export const updateWorkflowGroupBodySchema = z.object({

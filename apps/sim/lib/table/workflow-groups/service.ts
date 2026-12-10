@@ -19,6 +19,7 @@ import {
   getColumnId,
   remapGroupColumnRefs,
 } from '@/lib/table/column-keys'
+import { applyPendingRename } from '@/lib/table/columns/service'
 import { NAME_PATTERN, TABLE_LIMITS } from '@/lib/table/constants'
 import { assertColumnDestructive, assertSchemaMutable } from '@/lib/table/mutation-locks'
 import { stripGroupExecutions } from '@/lib/table/rows/executions'
@@ -503,6 +504,11 @@ export async function updateWorkflowGroup(
             ...remaining.slice(anchorIdx),
           ]
         }
+
+        const newNameById = new Map(mappingUpdatesNorm.map((u) => [u.columnName, u.newName]))
+        nextColumns = nextColumns.map((c, i, all) =>
+          applyPendingRename(all, i, newNameById.get(getColumnId(c)))
+        )
 
         const updatedGroup: WorkflowGroup = {
           ...group,

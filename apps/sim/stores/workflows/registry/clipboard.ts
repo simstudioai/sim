@@ -6,6 +6,7 @@ import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { getUniqueBlockName, regenerateBlockIds } from '@/stores/workflows/utils'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/types'
+import { findAllDescendantNodes } from '@/stores/workflows/workflow/utils'
 
 /**
  * Canvas copy and paste. The clipboard itself lives on the workflow registry store,
@@ -28,10 +29,7 @@ export function copyBlocks(blockIds: string[]): void {
   const blockIdSet = new Set(blockIds)
 
   blockIds.forEach((blockId) => {
-    const loop = workflowStore.loops[blockId]
-    if (loop?.nodes) loop.nodes.forEach((n) => blockIdSet.add(n))
-    const parallel = workflowStore.parallels[blockId]
-    if (parallel?.nodes) parallel.nodes.forEach((n) => blockIdSet.add(n))
+    findAllDescendantNodes(blockId, workflowStore.blocks).forEach((id) => blockIdSet.add(id))
   })
 
   blockIdSet.forEach((blockId) => {

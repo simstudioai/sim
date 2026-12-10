@@ -8909,6 +8909,13 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "New path to the workflow output value."
+                },
+                "newName": {
+                  "description": "New display name for the column, saved in the same write as the remap.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
                 }
               },
               "required": ["columnName", "blockId", "path"]
