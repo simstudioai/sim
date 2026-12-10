@@ -151,7 +151,6 @@ export const ENTITLEMENTS = {
   dashboards: "dashboards",
   tests: "tests",
   changelog: "changelog",
-  workflowCode: "workflow-code",
   people: "people",
   myActivity: "my-activity",
 } as const;
