@@ -127,9 +127,18 @@ export const POST = withRouteHandler(
       }
 
       const zip = new JSZip()
+      const seenFilenames = new Set<string>()
 
       for (const exportPayload of workflowExports) {
-        const filename = `${sanitizePathSegment(exportPayload.workflow.name)}.json`
+        const baseName = sanitizePathSegment(exportPayload.workflow.name)
+        let filename = `${baseName}.json`
+        let counter = 1
+
+        while (seenFilenames.has(filename.toLowerCase())) {
+          filename = `${baseName}-${counter}.json`
+          counter++
+        }
+        seenFilenames.add(filename.toLowerCase())
         zip.file(filename, JSON.stringify(exportPayload, null, 2))
       }
 
