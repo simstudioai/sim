@@ -86,6 +86,12 @@ describe('schedule cancellation accounting', () => {
     )
   })
 
+  it('counts a cancelled run that finalized as failed, such as a memory-guard stop, as a failure', () => {
+    expect(
+      classifyScheduleExecutionResult({ success: false, status: 'cancelled' }, false, 'failed')
+    ).toBe('failure')
+  })
+
   it('uses the persisted cancellation CAS as the authoritative terminal outcome', () => {
     expect(
       classifyScheduleExecutionResult({ success: true, status: 'completed' }, false, 'cancelled')

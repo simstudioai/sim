@@ -23,6 +23,7 @@ import {
   isTimeoutAbortReason,
   type TimeoutAbortController,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { RateLimiter } from '@/lib/core/rate-limiter/rate-limiter'
 import {
@@ -1183,6 +1184,7 @@ async function runWorkflowAndWriteTerminal(
         const terminalResult = classifyWorkflowCellTerminalResult(result, {
           timedOut: timeoutController.isTimedOut(),
           timeoutMs: timeoutController.timeoutMs,
+          stopReason: timeoutController.signal.reason,
         })
         const terminalState =
           terminalResult.status === 'cancelled'
@@ -1255,6 +1257,7 @@ export const workflowGroupCellTask = task({
     name: 'workflow-group-cell',
     concurrencyLimit: getMaxTableDispatchConcurrency(),
   },
-  run: (payload: QueuedWorkflowGroupCellPayload, { signal }) =>
-    executeWorkflowGroupCellJob(payload, signal),
+  run: guardExecutionMemory((payload: QueuedWorkflowGroupCellPayload, signal: AbortSignal) =>
+    executeWorkflowGroupCellJob(payload, signal)
+  ),
 })

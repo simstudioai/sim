@@ -313,6 +313,29 @@ describe('compactExecutionPayload', () => {
     expect(over.map((result) => isLargeValueRef(result))).toEqual([true, false, true, true])
   })
 
+  it('spills many subflow results a few at a time, keeping their order', async () => {
+    let inFlight = 0
+    let peakInFlight = 0
+    mockUploadFile.mockImplementation(async ({ customKey }) => {
+      inFlight++
+      peakInFlight = Math.max(peakInFlight, inFlight)
+      await new Promise((resolve) => setImmediate(resolve))
+      inFlight--
+      return { key: customKey }
+    })
+    const results = Array.from({ length: 40 }, (_, index) => ({ row: 'r'.repeat(index + 1) }))
+
+    const spilled = await compactSubflowResults(results, {
+      thresholdBytes: 100,
+      ...TEST_EXECUTION_CONTEXT,
+    })
+
+    expect(peakInFlight).toBe(8)
+    expect(spilled.map((ref) => (isLargeValueRef(ref) ? ref.size : undefined))).toEqual(
+      results.map((result) => Buffer.byteLength(JSON.stringify(result), 'utf8'))
+    )
+  })
+
   it('reuses already-compacted subflow entries instead of rebuilding them', async () => {
     const unchanged = { rows: [{ id: 1, data: { name: 'a' } }], meta: { count: 1 } }
     const file = { id: 'f1', key: 'k1', url: 'u', name: 'a.txt', size: 3, type: 'text/plain' }

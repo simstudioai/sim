@@ -5,11 +5,13 @@ import { isRecordLike, omit } from '@sim/utils/object'
 import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import { MAX_TRACE_ARCHIVE_BYTES } from '@/lib/execution/payloads/limits'
+import { assertDurableLargeValueSize } from '@/lib/execution/payloads/materialization.server'
 import {
   materializeLargeValueRef,
   storeExecutionTraceArchive,
 } from '@/lib/execution/payloads/store'
 import { FunctionalOutputsUnavailableError } from '@/lib/logs/execution/functional-outputs'
+import { getJsonByteSize } from '@/lib/logs/execution/json-byte-size'
 import { projectTraceSpansForSecrets } from '@/lib/logs/execution/trace-secret-projection'
 import { traceSpansHaveHandledErrors } from '@/lib/logs/execution/trace-spans/handled-errors'
 import type { TraceSpan } from '@/lib/logs/types'
@@ -259,7 +261,11 @@ export function copyTraceSpansWithoutCosts(spans?: TraceSpan[]): TraceSpan[] | u
 export async function externalizeExecutionData(
   executionData: Record<string, unknown>,
   context: TraceStoreWriteContext,
-  options: { throwOnError?: boolean } = {}
+  options: {
+    throwOnError?: boolean
+    /** Exact JSON size the caller already measured, which spares a second walk of the data. */
+    measuredBytes?: number
+  } = {}
 ): Promise<Record<string, unknown>> {
   const { workspaceId, workflowId, executionId, userId } = context
   // workspaceId/workflowId build the storage key and can be null for
@@ -274,6 +280,12 @@ export async function externalizeExecutionData(
   }
 
   try {
+    // Measured before stringifying: an archive over the limit is refused by the store anyway,
+    // and building its string first can take several times its size in memory.
+    assertDurableLargeValueSize(
+      options.measuredBytes ?? getJsonByteSize(executionData, MAX_TRACE_ARCHIVE_BYTES) ?? 0,
+      MAX_TRACE_ARCHIVE_BYTES
+    )
     const json = JSON.stringify(executionData)
     const size = Buffer.byteLength(json, 'utf8')
 
