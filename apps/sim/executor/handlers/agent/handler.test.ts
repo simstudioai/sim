@@ -151,6 +151,20 @@ const mockReadAvailableCustomToolByIdOrTitleAsExecutor = vi.fn()
 vi.mock('@/lib/internal/custom-tools/read-available-by-id-or-title', () => ({
   readAvailableCustomToolByIdOrTitleAsExecutor: (...args: unknown[]) =>
     mockReadAvailableCustomToolByIdOrTitleAsExecutor(...args),
+  readAvailableCustomToolsByIdsAsExecutor: async ({
+    context,
+    toolIds,
+  }: {
+    context: unknown
+    toolIds: string[]
+  }) =>
+    (
+      await Promise.all(
+        toolIds.map((identifier) =>
+          mockReadAvailableCustomToolByIdOrTitleAsExecutor({ context, identifier, lookup: 'id' })
+        )
+      )
+    ).filter(Boolean),
 }))
 
 const mockGetAllBlocks = getAllBlocks as Mock
