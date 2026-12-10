@@ -823,6 +823,7 @@ describe('connection request emails', () => {
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
     expect(await emailEvents(enrollment.id)).toEqual([{ reminder: null }])
+    await deliverFirstRequestEmail(enrollment.id)
     await request(orgA, email)
     expect(await emailEvents(enrollment.id)).toHaveLength(1)
     for (const expected of [2, 3, 4, 4]) {
@@ -866,6 +867,9 @@ describe('connection request emails', () => {
   it("hands a requested enrollment to the admin who invites it, ending the workflow's reminders", async () => {
     const email = address('reminded-then-invited')
     await request(orgA, email)
+    const [first] = await enrollmentsFor(orgA, email)
+    if (!first) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(first.id)
     await ageRequests(orgA, email)
     await request(orgA, email)
     const [requested] = await enrollmentsFor(orgA, email)
@@ -945,6 +949,7 @@ describe('connection request emails', () => {
     await request(orgA, email)
     const [enrollment] = await enrollmentsFor(orgA, email)
     if (!enrollment) throw new Error('Request created no enrollment')
+    await deliverFirstRequestEmail(enrollment.id)
     await ageRequests(orgA, email)
 
     const results = await Promise.allSettled(Array.from({ length: 4 }, () => request(orgA, email)))
