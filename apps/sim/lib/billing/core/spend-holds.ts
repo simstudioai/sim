@@ -57,6 +57,7 @@ return 1
 const LOWER_SCRIPT = `
 if redis.call('HEXISTS', KEYS[1], ARGV[2]) == 1 then
   redis.call('HSET', KEYS[1], ARGV[2], ARGV[3] .. '|' .. (tonumber(ARGV[1]) + tonumber(ARGV[4])))
+  redis.call('PEXPIRE', KEYS[1], ARGV[4])
 end
 return 1
 `
