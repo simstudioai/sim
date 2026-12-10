@@ -501,7 +501,16 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     }
   }
   try {
-    requireCapability(STORAGE_CAPABILITY, sim.vars)
+    const storage = requireCapability(STORAGE_CAPABILITY, sim.vars)
+    if (storage.providerId === 's3' && !sim.vars.get('S3_EXECUTION_FILES_BUCKET_NAME')?.trim()) {
+      findings.push({
+        group: 'coherence',
+        status: 'warn',
+        message:
+          'S3_EXECUTION_FILES_BUCKET_NAME is unset, so workflow execution files go to a bucket named sim-execution-files, which you do not own',
+        fix: 'set S3_EXECUTION_FILES_BUCKET_NAME to a second bucket of yours',
+      })
+    }
   } catch (error) {
     if (!(error instanceof EnvCapabilityConfigurationError)) throw error
     findings.push({

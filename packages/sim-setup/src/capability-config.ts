@@ -434,6 +434,13 @@ export const STORAGE_SETUP = defineCapabilitySetup(STORAGE_CAPABILITY, {
         { type: 'field', key: 'AWS_REGION', input: 'text', required: true },
         { type: 'field', key: 'S3_BUCKET_NAME', input: 'text', required: true },
         {
+          type: 'field',
+          key: 'S3_EXECUTION_FILES_BUCKET_NAME',
+          input: 'text',
+          hint: 'a second bucket for workflow execution files',
+          required: true,
+        },
+        {
           type: 'choice',
           id: 'aws-credentials',
           message: 'AWS credentials?',

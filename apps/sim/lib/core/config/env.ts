@@ -1,4 +1,5 @@
 import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -804,10 +805,6 @@ export const env = createEnv({
   },
 })
 
-// Utility to check if a value is explicitly false (defaults to false only if explicitly set)
-export const isFalsy = (value: string | boolean | number | undefined) =>
-  typeof value === 'string' ? value.toLowerCase() === 'false' || value === '0' : value === false
-
 export { getEnv }
 
 /**
@@ -859,6 +856,5 @@ export function envNumber(
 export function envBoolean(value: boolean | string | undefined | null): boolean | undefined {
   if (typeof value === 'boolean') return value
   if (value === undefined || value === null || value === '') return undefined
-  const normalized = String(value).trim().toLowerCase()
-  return normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on'
+  return isTruthyEnv(value)
 }

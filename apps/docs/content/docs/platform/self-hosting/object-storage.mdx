@@ -151,7 +151,7 @@ S3_BUCKET_NAME=myorg-sim-workspace-files
 S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
-`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files` that you do not own.
+`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files` that you do not own. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
 
 </Step>
 

@@ -144,6 +144,29 @@ describe('setup coherence checks', () => {
   })
 })
 
+describe('S3 execution files bucket', () => {
+  const s3 = { AWS_REGION: 'us-east-1', S3_BUCKET_NAME: 'acme-sim-files' }
+  const executionBucketWarning = expect.objectContaining({
+    status: 'warn',
+    message: expect.stringContaining('S3_EXECUTION_FILES_BUCKET_NAME'),
+  })
+
+  it('warns when execution files would go to the default bucket name', async () => {
+    const findings = await runChecks(rootContext(s3), ['coherence'])
+
+    expect(findings).toContainEqual(executionBucketWarning)
+  })
+
+  it('accepts S3 with its own execution files bucket', async () => {
+    const findings = await runChecks(
+      rootContext({ ...s3, S3_EXECUTION_FILES_BUCKET_NAME: 'acme-sim-execution-files' }),
+      ['coherence']
+    )
+
+    expect(findings).not.toContainEqual(executionBucketWarning)
+  })
+})
+
 describe('realtime reachability from the browser', () => {
   async function socketFindings(appUrl: string) {
     const findings = await runChecks(rootContext({ NEXT_PUBLIC_APP_URL: appUrl }), ['coherence'])

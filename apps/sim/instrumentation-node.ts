@@ -143,7 +143,7 @@ class MothershipOriginSpanProcessor implements SpanProcessor {
 async function initializeOpenTelemetry() {
   try {
     if (isTelemetryDisabled()) {
-      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED=1')
+      logger.info('OpenTelemetry disabled via NEXT_TELEMETRY_DISABLED')
       return
     }
 

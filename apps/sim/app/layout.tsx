@@ -8,7 +8,6 @@ import { PasteAdmissionGuard } from '@/app/_shell/paste-admission-guard'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
 import { PostHogProvider } from '@/app/_shell/providers/posthog-provider'
 import '@/app/_styles/globals.css'
-import { env } from '@/lib/core/config/env'
 import {
   isChatEnabled,
   isHosted,
@@ -16,6 +15,7 @@ import {
   isReactScanEnabled,
 } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 import { ConsentProvider } from '@/app/_shell/consent/consent-provider'
 import { DesktopUpdateGate } from '@/app/_shell/desktop-update-gate'
 import { DesktopUpdateNotification } from '@/app/_shell/desktop-update-notification'
@@ -165,10 +165,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <QueryProvider>
             <SessionProvider>
-              <BrowserTelemetry
-                disabled={env.NEXT_TELEMETRY_DISABLED === '1'}
-                consentRequired={isHosted}
-              />
+              <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />
               <TooltipProvider>{children}</TooltipProvider>
             </SessionProvider>
           </QueryProvider>
