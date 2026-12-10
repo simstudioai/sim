@@ -1137,7 +1137,9 @@ describe('hints that name the fix', () => {
   })
 
   it('tells a reference to a non-block const to inline its value', () => {
-    const result = run(["const URL = 'https://x'", "const a = api('A', { url: URL })"].join('\n'))
+    const result = run(
+      ["const URL = 'https://' + 'x'", "const a = api('A', { url: URL })"].join('\n')
+    )
     const [refused] = findings(result, 'E_UNSUPPORTED_SYNTAX')
     expect(refused?.message).toBe('URL holds a value, not a block.')
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
@@ -1146,7 +1148,7 @@ describe('hints that name the fix', () => {
   })
 
   it.each([
-    ['a literal', "const URL = 'https://x'"],
+    ['a computed value', "const URL = 'https://' + 'x'"],
     ['an SDK value call', "const URL = ref('start.url')"],
     ['a destructuring', "const { URL } = { URL: 'https://x' }"],
   ])('tells a use of a top-level const holding %s to write the value there', (_, declaration) => {
@@ -1189,7 +1191,9 @@ describe('hints that name the fix', () => {
   })
 
   it('tells a reference to a non-block const named like an SDK export to inline its value', () => {
-    const result = run(["const table = 'users'", "const a = api('A', { url: table })"].join('\n'))
+    const result = run(
+      ["const table = 'us' + 'ers'", "const a = api('A', { url: table })"].join('\n')
+    )
     expect(findings(result, 'E_UNKNOWN_IDENTIFIER')[0]?.hint).toBe(
       'table is a const that holds a value, which a workflow file cannot name: write the value here.'
     )

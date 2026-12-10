@@ -39,6 +39,30 @@ function isNode(value: unknown): value is Node {
   )
 }
 
+/** A child AST node with the key it sits under and a setter that puts another node there. */
+interface ChildSlot {
+  child: Node
+  key: string
+  replace: (next: Node) => void
+}
+
+/** Every child AST node of `node` with where it sits, in no particular order. */
+export function childSlots(node: Node): ChildSlot[] {
+  const slots: ChildSlot[] = []
+  for (const [key, value] of Object.entries(node)) {
+    if (SKIPPED_KEYS.has(key)) continue
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        if (isNode(item))
+          slots.push({ child: item, key, replace: (next) => value.splice(index, 1, next) })
+      })
+    } else if (isNode(value)) {
+      slots.push({ child: value, key, replace: (next) => Reflect.set(node, key, next) })
+    }
+  }
+  return slots
+}
+
 /** Every child AST node of `node`, in no particular order. */
 export function childNodes(node: Node): Node[] {
   const children: Node[] = []
@@ -87,4 +111,26 @@ export function literalText(node: Node): string | null {
     return node.quasis[0]?.value.cooked ?? null
   }
   return null
+}
+
+/** The names a declaration pattern binds: `a`, `{ a, b: c, ...d }`, `[a, b = 1, ...c]`. */
+export function boundNames(pattern: Node | null | undefined): string[] {
+  switch (pattern?.type) {
+    case 'Identifier':
+      return [pattern.name]
+    case 'ObjectPattern':
+      return pattern.properties.flatMap((property) =>
+        boundNames(property.type === 'RestElement' ? property : property.value)
+      )
+    case 'ArrayPattern':
+      return pattern.elements.flatMap(boundNames)
+    case 'AssignmentPattern':
+      return boundNames(pattern.left)
+    case 'RestElement':
+      return boundNames(pattern.argument)
+    case 'TSParameterProperty':
+      return boundNames(pattern.parameter)
+    default:
+      return []
+  }
 }
