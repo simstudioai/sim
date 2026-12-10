@@ -8,7 +8,10 @@ import { inArray } from 'drizzle-orm'
 import { getAuthPool } from '@/lib/auth/database-context'
 import { getOAuthIssuedResource } from '@/lib/auth/oauth-resource'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 
 type BetterAuthAdapter = ReturnType<ReturnType<typeof drizzleAdapter>>
 export type AuthDatabase = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -94,8 +97,8 @@ export function guardOAuthProviderWrites(
     ...adapter,
     create: async (input) => {
       /**
-       * permission-group-enforced: oauth_apps.use — recheck the canonical token
-       * owner after code validation, including codes issued before a policy change.
+       * permission-group-enforced: oauth_apps.use, oauth_apps.client — recheck the canonical
+       * token owner and client after code validation, including codes issued before a policy change.
        */
       if (input.model === 'oauthAccessToken' || input.model === 'oauthRefreshToken') {
         const userId = input.data.userId
@@ -109,6 +112,16 @@ export function guardOAuthProviderWrites(
           throw new APIError('BAD_REQUEST', {
             error: 'invalid_grant',
             error_description: capabilityRefusal('oauth_apps.use'),
+          })
+        }
+        const clientId = input.data.clientId
+        if (
+          typeof clientId === 'string' &&
+          (await isOAuthClientWithheldForUser(userId, clientId))
+        ) {
+          throw new APIError('BAD_REQUEST', {
+            error: 'invalid_grant',
+            error_description: capabilityRefusal('oauth_apps.client'),
           })
         }
         const scopes = Array.isArray(input.data.scopes) ? input.data.scopes : []

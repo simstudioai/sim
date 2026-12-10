@@ -61,6 +61,7 @@ import {
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import {
+  consentRequestClientIds,
   consentRequestNamesClient,
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -191,7 +192,10 @@ import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
@@ -1071,7 +1075,7 @@ export const auth = betterAuth({
         }
 
         /**
-         * permission-group-enforced: oauth_apps.use, cli.use — account-level
+         * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — account-level
          * authorization uses the default group; token issuance rechecks it later.
          * Explicit denial remains available even when access has been withheld.
          */
@@ -1099,6 +1103,19 @@ export const auth = betterAuth({
                 error: 'access_denied',
                 error_description: capabilityRefusal('cli.use'),
               })
+            }
+            const clientIds =
+              ctx.path === '/oauth2/authorize'
+                ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
+                : consentRequestClientIds(ctx.body?.oauth_query)
+            for (const clientId of clientIds) {
+              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+                throw new APIError('FORBIDDEN', {
+                  message: capabilityRefusal('oauth_apps.client'),
+                  error: 'access_denied',
+                  error_description: capabilityRefusal('oauth_apps.client'),
+                })
+              }
             }
           }
         }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isOAuthClientOrigin } from '@/lib/permission-groups/oauth-redirects'
 
 /**
  * Auth modes a public file share or a chat deployment can use; admins may
@@ -7,6 +8,11 @@ import { z } from 'zod'
 export const FILE_SHARE_AUTH_TYPES = ['public', 'password', 'email', 'sso'] as const
 
 const shareAuthType = z.enum(FILE_SHARE_AUTH_TYPES)
+
+/** A web origin an admin allows OAuth apps to call back to, such as `https://claude.ai`. */
+const oauthClientOrigin = z
+  .string()
+  .refine(isOAuthClientOrigin, 'Enter an HTTPS origin, such as https://claude.ai, with no path.')
 
 /**
  * How this key controls access or initializes a resource.
@@ -537,6 +543,18 @@ export const PERMISSION_GROUP_FIELDS = {
     label: 'Computer Use',
     category: 'Tools',
     hint: "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it.",
+  }),
+  allowedOAuthClientOrigins: allowlist(oauthClientOrigin, 'capability', {
+    limited:
+      'OAuth apps with web callbacks are limited to those whose every callback is on an origin in effectiveConfig.allowedOAuthClientOrigins.',
+    empty: 'No OAuth apps with web callbacks are allowed.',
+  }),
+  disableLocalOAuthClients: booleanRestriction('capability', {
+    scope: 'workspace-or-organization',
+    id: 'disable-local-oauth-clients',
+    label: 'Local OAuth Apps',
+    category: 'Credentials & Access',
+    hint: "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together.",
   }),
 } satisfies Record<string, PermissionGroupField>
 
