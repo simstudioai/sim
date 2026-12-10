@@ -98,7 +98,7 @@ These modes are **mutually exclusive** for the app Secret. ESO takes precedence 
 | Key | Generate with | Notes |
 |---|---|---|
 | `BETTER_AUTH_SECRET` | `openssl rand -hex 32` | Session signing |
-| `ENCRYPTION_KEY` | `openssl rand -hex 32` | App-level encryption |
+| `ENCRYPTION_KEY` | `openssl rand -hex 32` | App-level encryption. Must be exactly 64 hex characters; the render fails otherwise |
 | `INTERNAL_API_SECRET` | `openssl rand -hex 32` | Service-to-service auth (app ↔ realtime) |
 | `CRON_SECRET` | `openssl rand -hex 32` | Required iff `cronjobs.enabled=true` (default true) |
 

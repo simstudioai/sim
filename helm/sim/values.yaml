@@ -116,7 +116,7 @@ app:
     # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
     # pre-created Secret, mapped in externalSecrets.remoteRefs.app (External Secrets mode), or in
     # app.envDefaults / extraEnvVars. The init container resolves it the same way as the app.
-    INTERNAL_API_SECRET: ""  # REQUIRED - set via --set flag or external secret manager, used for internal service-to-service authentication
+    INTERNAL_API_SECRET: ""  # REQUIRED - at least 32 characters when realtime is enabled; set via --set flag or external secret manager, used for internal service-to-service authentication
 
     # Optional: Scheduled Jobs Authentication
     # Generate using: openssl rand -hex 32
@@ -125,7 +125,7 @@ app:
 
     # Optional: API Key Encryption (RECOMMENDED for production)
     # Generate with: openssl rand -hex 32 (produces the required 64-hex-char / 32-byte value).
-    API_ENCRYPTION_KEY: ""  # OPTIONAL - encrypts API keys at rest; if unset, keys are stored in plain text
+    API_ENCRYPTION_KEY: ""  # OPTIONAL - exactly 64 hex characters; encrypts API keys at rest; if unset, keys are stored in plain text
     REDIS_URL: ""           # REQUIRED when redis.enabled=false - external Redis connection string (redis:// or rediss://). Sim requires Redis; leave empty to use the bundled one (see the `redis:` section). When set, it overrides the bundled Redis and suppresses its Deployment. A REDIS_URL from a pre-created Secret or External Secrets also wins, without needing to be repeated here.
 
     # Email & Communication
@@ -293,7 +293,7 @@ app:
     AWS_ACCESS_KEY_ID: ""                                 # AWS access key ID
     AWS_SECRET_ACCESS_KEY: ""                             # AWS secret access key
     S3_BUCKET_NAME: ""                                    # S3 bucket for every file type except execution files
-    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required, no fallback)
+    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required: unset, it is the bucket sim-execution-files, which you do not own)
     # Optional per-type buckets: S3_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
     S3_ENDPOINT: ""                                       # Custom endpoint for S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2). Leave empty for AWS S3
     S3_FORCE_PATH_STYLE: ""                               # Set to "true" for path-style addressing (MinIO/Ceph RGW). Leave empty for AWS S3 and R2

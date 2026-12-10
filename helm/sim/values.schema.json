@@ -228,7 +228,7 @@
             },
             "AWS_BEDROCK_REGION": {
               "type": "string",
-              "description": "Region for Agent blocks on Bedrock that name none (default 'us-east-1'; e.g. 'us-gov-west-1' in AWS GovCloud)."
+              "description": "Region for Agent blocks on Bedrock that name none. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
             },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",

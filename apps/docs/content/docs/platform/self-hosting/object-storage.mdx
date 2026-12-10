@@ -390,7 +390,7 @@ S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 AWS_ACCESS_KEY_ID='<r2-access-key-id>'
 AWS_SECRET_ACCESS_KEY='<r2-secret-access-key>'
 S3_BUCKET_NAME=myorg-sim-workspace-files
-# ...remaining S3_*_BUCKET_NAME vars, one R2 bucket each
+S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
 Leave `S3_FORCE_PATH_STYLE` unset — R2 supports the default virtual-hosted addressing.
@@ -407,7 +407,7 @@ S3_FORCE_PATH_STYLE=true
 AWS_ACCESS_KEY_ID='<minio-access-key>'
 AWS_SECRET_ACCESS_KEY='<minio-secret-key>'
 S3_BUCKET_NAME=myorg-sim-workspace-files
-# ...remaining S3_*_BUCKET_NAME vars, one bucket each
+S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
 `http://` works server-side, but since the browser uploads directly to this endpoint, prefer a TLS endpoint your users can reach (a mixed-content `http://` target will be blocked on an `https://` Sim origin).
@@ -424,7 +424,7 @@ S3_FORCE_PATH_STYLE=true
 AWS_ACCESS_KEY_ID='<rustfs-access-key>'
 AWS_SECRET_ACCESS_KEY='<rustfs-secret-key>'
 S3_BUCKET_NAME=myorg-sim-workspace-files
-# ...remaining S3_*_BUCKET_NAME vars, one bucket each
+S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
 The same browser-reachability and CORS requirements apply.
