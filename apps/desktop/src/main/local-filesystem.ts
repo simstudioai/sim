@@ -1,10 +1,9 @@
 import { type BigIntStats, constants, type Dirent } from 'node:fs'
-import { type FileHandle, lstat, open, opendir, readFile, realpath, stat } from 'node:fs/promises'
+import { type FileHandle, lstat, open, opendir, readFile, stat } from 'node:fs/promises'
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import type {
   LocalFilesystemData,
   LocalFilesystemEntry,
-  LocalFilesystemEntryKind,
   LocalFilesystemGrepMatch,
   LocalFilesystemMount,
   LocalFilesystemResponse,
@@ -33,11 +32,15 @@ import {
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
 import { showShellDialog } from '@/main/dialogs'
+import { type FileIdentity, fileEntryKind, sameFileIdentity } from '@/main/file-identity'
 import type {
   LocalFilesystemGrantStore,
   PersistedLocalFilesystemGrant,
 } from '@/main/local-filesystem-grant-store'
+import { localRealpath, NetworkLocationError } from '@/main/local-realpath'
 import { openNativeFile, readVolumeId } from '@/main/native-directory'
+import { isWithinRoot } from '@/main/path-containment'
+import { isWin32SafeSegment } from '@/main/win32-path'
 
 const MAX_URI_LENGTH = 4096
 const MAX_LIST_ENTRIES = 500
@@ -129,9 +132,7 @@ export function displayPath(path: string): string {
 }
 
 /** Where a granted folder lives: its device, inode, and volume UUID (null if the volume has none). */
-interface FolderIdentity {
-  dev: bigint
-  ino: bigint
+interface FolderIdentity extends FileIdentity {
   volume: string | null
 }
 
@@ -163,7 +164,7 @@ async function confirmGrantIdentity(
   let metadata: BigIntStats
   let volume: string | null
   try {
-    resolved = await realpath(rootPath)
+    resolved = await localRealpath(rootPath)
     metadata = await stat(resolved, { bigint: true })
     volume = await readVolumeId(resolved)
   } catch {
@@ -208,6 +209,8 @@ interface LocalFilesystemServiceOptions {
   chooseDirectory?: () => Promise<string | SelectedDirectory | null>
   grantStore?: LocalFilesystemGrantStore
   startAccessingBookmark?: (bookmark: string) => (() => void) | undefined
+  /** Which platform's file-name rules URI segments must satisfy. Defaults to the host. */
+  platform?: NodeJS.Platform
 }
 
 interface SelectedDirectory {
@@ -218,38 +221,6 @@ interface SelectedDirectory {
 export interface LocalFilesystemToolAuthorization {
   toolName: string
   args: Record<string, unknown>
-}
-
-/**
- * Whether a resolved path is the granted root or sits beneath it.
- *
- * Uses `relative()` rather than prefix arithmetic. The `${root}${sep}` sentinel
- * that form needs to reject `/granted-evil` against `/granted` becomes `//` when
- * the root IS a separator — and the picker lets the user grant a volume root —
- * so every path under a granted `/` was denied while the bare root passed.
- * `relative()` has no such edge case: it returns `''` for the root itself and a
- * leading `..` segment for anything outside, on both separators.
- */
-export function isWithinRoot(rootPath: string, candidatePath: string): boolean {
-  const rel = relative(rootPath, candidatePath)
-  if (rel === '') return true
-  // A leading `..` SEGMENT, not the two characters: `..config` is an ordinary
-  // child name, and matching it as an escape would deny a real dotfile.
-  if (rel === '..' || rel.startsWith(`..${sep}`)) return false
-  // A different Windows volume relativizes to an absolute path rather than a
-  // `..` walk, so it has to be rejected separately.
-  return !isAbsolute(rel)
-}
-
-function entryKind(entry: {
-  isFile(): boolean
-  isDirectory(): boolean
-  isSymbolicLink(): boolean
-}): LocalFilesystemEntryKind {
-  if (entry.isFile()) return 'file'
-  if (entry.isDirectory()) return 'directory'
-  if (entry.isSymbolicLink()) return 'symlink'
-  return 'other'
 }
 
 function encodeUriPath(relativePath: string): string {
@@ -398,6 +369,9 @@ function decodeTextFile(buffer: Uint8Array): string | null {
 
 function safeError(error: unknown): LocalFilesystemError {
   if (error instanceof LocalFilesystemError) return error
+  if (error instanceof NetworkLocationError) {
+    return new LocalFilesystemError('ACCESS_DENIED', error.message)
+  }
   if (error instanceof DOMException && error.name === 'AbortError') {
     return new LocalFilesystemError('CANCELLED', 'The local filesystem operation was cancelled.')
   }
@@ -505,10 +479,12 @@ export class LocalFilesystemService {
   private readonly chooseDirectory: () => Promise<string | SelectedDirectory | null>
   private readonly grantStore?: LocalFilesystemGrantStore
   private readonly startAccessingBookmark: (bookmark: string) => (() => void) | undefined
+  private readonly platform: NodeJS.Platform
   private initializePromise?: Promise<void>
 
   constructor(options: LocalFilesystemServiceOptions = {}) {
     this.grantStore = options.grantStore
+    this.platform = options.platform ?? process.platform
     this.startAccessingBookmark =
       options.startAccessingBookmark ??
       ((bookmark) => {
@@ -817,7 +793,7 @@ export class LocalFilesystemService {
       : undefined
 
     try {
-      const rootPath = await realpath(selected.path)
+      const rootPath = await localRealpath(selected.path)
       const rootStat = await stat(rootPath, { bigint: true })
       const volume = await readVolumeId(rootPath)
       if (!isAccountDataGenerationCurrent(generation)) {
@@ -830,8 +806,7 @@ export class LocalFilesystemService {
       if (
         expected &&
         (rootPath !== selected.path ||
-          rootStat.dev !== expected.dev ||
-          rootStat.ino !== expected.ino ||
+          !sameFileIdentity(rootStat, expected) ||
           volume !== expected.volume)
       ) {
         throw new LocalFilesystemError(
@@ -899,7 +874,7 @@ export class LocalFilesystemService {
   async nativeAccess(candidate: string): Promise<LocalFileAccess | null> {
     const lexical = resolve(candidate)
     await this.reviveWaitingGrants((waiting) => isWithinRoot(waiting.rootPath, lexical))
-    const path = await realpath(candidate)
+    const path = await localRealpath(candidate)
     for (const mount of this.mounts.values()) {
       if (!isWithinRoot(mount.rootPath, path)) continue
       try {
@@ -909,7 +884,7 @@ export class LocalFilesystemService {
       }
       const resolveGranted = async (requested: string): Promise<string> => {
         await this.assertMountCurrent(mount)
-        const resolved = await realpath(requested)
+        const resolved = await localRealpath(requested)
         if (!isWithinRoot(mount.rootPath, resolved)) {
           throw new LocalFilesystemError(
             'ACCESS_DENIED',
@@ -972,12 +947,10 @@ export class LocalFilesystemService {
       throw folderNeedsConsent()
     }
     if (
-      current.dev !== mount.dev ||
-      current.ino !== mount.ino ||
+      !sameFileIdentity(current, mount) ||
       current.volume !== mount.volume ||
       !root.isDirectory() ||
-      root.dev !== mount.dev ||
-      root.ino !== mount.ino ||
+      !sameFileIdentity(root, mount) ||
       volume !== mount.volume
     ) {
       throw new LocalFilesystemError(
@@ -1273,33 +1246,36 @@ export class LocalFilesystemService {
     const resolved = await this.resolveUri(uri)
     const handle = await open(
       resolved.realPath,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+      // Windows has no O_NOFOLLOW (the constant is undefined, so this ORs in 0);
+      // the identity recheck below is what catches a swapped path there.
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK
     )
     try {
-      const metadata = await handle.stat()
+      // bigint: NTFS file IDs exceed 2^53, and rounded IDs could compare equal.
+      const metadata = await handle.stat({ bigint: true })
       if (!metadata.isFile()) {
         throw new LocalFilesystemError('NOT_A_FILE', 'The local path is not a file.')
       }
       const verified = await this.resolveUri(uri)
-      const currentMetadata = await lstat(verified.realPath)
+      const currentMetadata = await lstat(verified.realPath, { bigint: true })
       if (
         verified.realPath !== resolved.realPath ||
         !currentMetadata.isFile() ||
-        metadata.dev !== currentMetadata.dev ||
-        metadata.ino !== currentMetadata.ino
+        !sameFileIdentity(metadata, currentMetadata)
       ) {
         throw new LocalFilesystemError(
           'ACCESS_DENIED',
           'The local file changed while it was being opened. Try again.'
         )
       }
-      if (metadata.size > maxBytes) {
+      const size = Number(metadata.size)
+      if (size > maxBytes) {
         throw new LocalFilesystemError(
           'FILE_TOO_LARGE',
           `The local file exceeds the ${Math.floor(maxBytes / 1024 / 1024)} MB upload limit.`
         )
       }
-      return { handle, name: basename(resolved.realPath), size: metadata.size }
+      return { handle, name: basename(resolved.realPath), size }
     } catch (error) {
       await handle.close()
       throw error
@@ -1375,7 +1351,8 @@ export class LocalFilesystemService {
         decoded === '..' ||
         decoded.includes('/') ||
         (sep === '\\' && decoded.includes('\\')) ||
-        decoded.includes('\0')
+        decoded.includes('\0') ||
+        (this.platform === 'win32' && !isWin32SafeSegment(decoded))
       ) {
         throw new LocalFilesystemError('INVALID_URI', 'The localfs URI is invalid.')
       }
@@ -1394,7 +1371,7 @@ export class LocalFilesystemService {
         'The requested path is outside the selected folder.'
       )
     }
-    const realPath = await realpath(lexicalPath)
+    const realPath = await localRealpath(lexicalPath)
     if (!isWithinRoot(mount.rootPath, realPath)) {
       throw new LocalFilesystemError(
         'ACCESS_DENIED',
@@ -1430,7 +1407,7 @@ export class LocalFilesystemService {
             return {
               name: directoryEntry.name,
               uri: localUri(resolvedPath.mount.id, childRelativePath),
-              kind: entryKind(directoryEntry),
+              kind: fileEntryKind(directoryEntry),
               size: metadata.size,
               modifiedAt: metadata.mtime.toISOString(),
             }
@@ -1495,7 +1472,7 @@ export class LocalFilesystemService {
           entries.push({
             name: child.name,
             uri: localUri(resolvedPath.mount.id, mountRelativePath),
-            kind: entryKind(child),
+            kind: fileEntryKind(child),
             size: metadata.size,
             modifiedAt: metadata.mtime.toISOString(),
           })
@@ -1785,7 +1762,7 @@ export class LocalFilesystemService {
     return {
       name: basename(resolvedPath.lexicalPath) || resolvedPath.mount.name,
       uri,
-      kind: entryKind(metadata),
+      kind: fileEntryKind(metadata),
       size: metadata.size,
       modifiedAt: metadata.mtime.toISOString(),
     }

@@ -986,6 +986,26 @@ describe('handleUnifiedChatPost', () => {
     expect(persistChatResources).not.toHaveBeenCalled()
   })
 
+  it("forwards the desktop's platform and each terminal's shell", async () => {
+    const terminals = [{ id: '1', cwd: 'C:\\work', active: true, shell: 'powershell' }]
+    const response = await handleUnifiedChatPost(
+      new NextRequest('http://localhost/api/mothership/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: 'Build it',
+          workspaceId: 'ws-1',
+          createNewChat: true,
+          desktopCapabilities: { terminal: true, platform: 'win32', terminals },
+        }),
+      })
+    )
+
+    expect(response.status).toBe(200)
+    expect(buildCopilotRequestPayload).toHaveBeenCalledWith(
+      expect.objectContaining({ desktopPlatform: 'win32', terminals })
+    )
+  })
+
   it('validates and forwards the live panel query without persisting it as a resource address', async () => {
     resolveActiveResourceContext.mockResolvedValue({
       type: 'active_resource',
