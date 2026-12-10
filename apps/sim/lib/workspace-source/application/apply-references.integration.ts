@@ -408,9 +408,10 @@ export default workflow('Probe', {}, () => {
     const values = Array.from({ length: pageSize * 2 + 1 }, (_, index) =>
       index % pageSize === 0 ? `bad-${index}` : String(index)
     )
+    const idPrefix = generateId()
     await db.insert(userTableRows).values(
       values.map((value, position) => ({
-        id: generateId(),
+        id: `${idPrefix}-${String(position).padStart(6, '0')}`,
         tableId: leads.id,
         workspaceId,
         data: { [emailId]: value },

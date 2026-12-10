@@ -244,8 +244,14 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
       },
 
       setActiveWorkflow: async (id: string) => {
+        const requestedWorkspaceId = get().hydration.workspaceId
         const { useWorkflowStore } = await import('@/stores/workflows/workflow/store')
         const { activeWorkflowId, hydration } = get()
+
+        if (hydration.workspaceId !== requestedWorkspaceId) {
+          logger.info('Discarding stale workflow activation', { workflowId: id })
+          return
+        }
 
         const hasWorkflowData = Object.keys(useWorkflowStore.getState().blocks).length > 0
 

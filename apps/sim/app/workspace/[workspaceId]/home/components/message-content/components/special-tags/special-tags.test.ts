@@ -25,8 +25,6 @@ import {
   parseQuestionTagBody,
   parseSpecialTags,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags'
-import { getBlock } from '@/blocks'
-import { SlackV2Block } from '@/blocks/blocks/slack'
 import { hydrateBlockVisibility } from '@/blocks/visibility/client'
 
 /**
@@ -104,7 +102,6 @@ describe('parseCredentialTagBody', () => {
   })
 
   it('hides a service-account setup card whose gating block is kill-switched', () => {
-    vi.mocked(getBlock).mockReturnValue(SlackV2Block)
     const slackBot: CredentialTagData = [{ type: 'service_account', provider: 'slack' }]
     expect(credentialTagHasVisibleCard(slackBot, true)).toBe(true)
     hydrateBlockVisibility({
@@ -116,7 +113,6 @@ describe('parseCredentialTagBody', () => {
       expect(credentialTagHasVisibleCard(slackBot, true)).toBe(false)
     } finally {
       hydrateBlockVisibility({ revealed: new Set(), disabled: new Set(), previewTagged: new Set() })
-      vi.mocked(getBlock).mockReset()
     }
   })
 
