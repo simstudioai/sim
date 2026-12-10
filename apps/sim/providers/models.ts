@@ -36,6 +36,7 @@ import {
   xAIIcon,
   ZaiIcon,
 } from '@/components/icons'
+import { BF16Icon } from '@/components/icons/bf16'
 import { MiniMaxIcon } from '@/components/icons/minimax'
 import { NebiusIcon } from '@/components/icons/nebius'
 import { QwenIcon } from '@/components/icons/qwen'
@@ -603,6 +604,59 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2026-07-31',
+      },
+    ],
+  },
+  bf16: {
+    id: 'bf16',
+    name: 'BF16',
+    description: '1M-context open-weight coding models via an OpenAI-compatible API',
+    defaultModel: 'bf16/deepseek/deepseek-v4.1-flash-uncensored',
+    modelPatterns: [/^bf16\//],
+    icon: BF16Icon,
+    color: '#111111',
+    capabilities: {
+      temperature: { min: 0, max: 2 },
+      toolUsageControl: true,
+      forcedToolUse: false,
+    },
+    models: [
+      {
+        id: 'bf16/deepseek/deepseek-v4.1-flash-uncensored',
+        pricing: { input: 0.26, cachedInput: 0.045, output: 1.0, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 130000 },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'bf16/deepseek/deepseek-v4.1-flash-uncensored-fast',
+        pricing: { input: 0.28, cachedInput: 0.055, output: 1.12, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 130000 },
+        contextWindow: 1048576,
+        speedOptimized: true,
+      },
+      {
+        id: 'bf16/qwen/qwen4-35b-a3b-uncensored',
+        pricing: { input: 0.058, cachedInput: 0.02, output: 0.34, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 131072 },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'bf16/zai-org/glm-5.3-flash-uncensored',
+        pricing: { input: 0.3, cachedInput: 0.065, output: 1.12, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 131072 },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'bf16/zai-org/glm-5.3-uncensored',
+        pricing: { input: 1.35, cachedInput: 0.25, output: 4.2, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 131072 },
+        contextWindow: 1048576,
+      },
+      {
+        id: 'bf16/moonshotai/kimi-k3.1-pro-uncensored',
+        pricing: { input: 1.95, cachedInput: 0.28, output: 6.9, updatedAt: '2026-12-10' },
+        capabilities: { maxOutputTokens: 131072 },
+        contextWindow: 1048576,
       },
     ],
   },

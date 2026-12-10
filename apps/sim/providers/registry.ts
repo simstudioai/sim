@@ -5,6 +5,7 @@ import { azureAnthropicProvider } from '@/providers/azure-anthropic'
 import { azureOpenAIProvider } from '@/providers/azure-openai'
 import { basetenProvider } from '@/providers/baseten'
 import { bedrockProvider } from '@/providers/bedrock'
+import { bf16Provider } from '@/providers/bf16'
 import { cerebrasProvider } from '@/providers/cerebras'
 import { deepseekProvider } from '@/providers/deepseek'
 import { fireworksProvider } from '@/providers/fireworks'
@@ -64,6 +65,7 @@ const providerRegistry: Record<ProviderId, ProviderConfig> = {
   thinkingmachines: thinkingMachinesProvider,
   minimax: minimaxProvider,
   alibaba: alibabaProvider,
+  bf16: bf16Provider,
   ollama: ollamaProvider,
   'ollama-cloud': ollamaCloudProvider,
   'vercel-ai-gateway': vercelAIGatewayProvider,

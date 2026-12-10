@@ -7,6 +7,7 @@
     "compare",
     "typesafe",
     "thinkingmachines",
+    "bf16",
     "minimax",
     "alibaba",
     "openai",

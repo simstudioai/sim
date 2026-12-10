@@ -77,6 +77,7 @@ interface ChatCompletionExecutionConfig {
     | 'thinkingmachines'
     | 'minimax'
     | 'alibaba'
+    | 'bf16'
     | 'vercel-ai-gateway'
   providerName: string
   client: OpenAI

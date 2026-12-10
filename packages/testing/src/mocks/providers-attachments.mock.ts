@@ -32,6 +32,7 @@ const ATTACHMENT_PROVIDER_BY_ID: Record<string, string> = {
   thinkingmachines: 'thinkingmachines',
   minimax: 'minimax',
   alibaba: 'alibaba',
+  bf16: 'bf16',
   'vercel-ai-gateway': 'vercel-ai-gateway',
 }
 
