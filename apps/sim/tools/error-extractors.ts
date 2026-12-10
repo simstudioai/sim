@@ -108,6 +108,17 @@ const PITCHBOOK_UNAUTHORIZED_MESSAGE =
  * PitchBook's unauthorized body echoes the submitted key back inside `message`,
  * so both the message and the retained body have to be replaced.
  */
+/** An `error` field holding a string, or an object whose `message` (or JSON) is the message. */
+function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error) return undefined
+  if (typeof error === 'string') return error
+  if (typeof error === 'object') {
+    return error.message || JSON.stringify(error)
+  }
+  return undefined
+}
+
 function isPitchbookUnauthorized(errorInfo?: ErrorInfo): boolean {
   const data = errorInfo?.data
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false
@@ -436,15 +447,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
     examples: ['Airtable', 'Google APIs'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error) return undefined
-      if (typeof error === 'string') return error
-      if (typeof error === 'object') {
-        return error.message || JSON.stringify(error)
-      }
-      return undefined
-    },
+    extract: extractNestedErrorObject,
   },
   {
     id: 'bitbucket-errors',
@@ -690,15 +693,14 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
   {
     id: 'gmail-history-errors',
     description:
-      'Gmail users.history.list: a 404 means startHistoryId is invalid or too old, and Google directs the caller to perform a full sync; other errors use the Google error.message',
+      'Gmail users.history.list: a 404 means startHistoryId is invalid or too old, and Google directs the caller to perform a full sync; other errors use the nested Google error object',
     examples: ['Gmail List History'],
     explicitOnly: true,
     extract: (errorInfo) => {
       if (errorInfo?.status === 404) {
         return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: search or list messages, then call Get Profile and store its historyId as the new starting point.'
       }
-      const message = errorInfo?.data?.error?.message
-      return typeof message === 'string' ? message : undefined
+      return extractNestedErrorObject(errorInfo)
     },
   },
   {
@@ -730,7 +732,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       "Google Calendar error envelope {error:{message, errors[{reason}]}}: Google's message plus a short explanation for an expired sync token, a too-old updatedMin, or a change Gmail-created events don't allow",
     examples: ['Google Calendar'],
     explicitOnly: true,
-    extract: (errorInfo) => explainGoogleCalendarError(errorInfo),
+    extract: explainGoogleCalendarError,
   },
   {
     id: 'google-calendar-delete-calendar-errors',
@@ -738,7 +740,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       "Google Calendar calendar deletion errors: Google's message plus the single-data-owner rule when the delete is refused as forbidden or below the required access level",
     examples: ['Google Calendar'],
     explicitOnly: true,
-    extract: (errorInfo) => explainGoogleCalendarDeleteError(errorInfo),
+    extract: explainGoogleCalendarDeleteError,
   },
   {
     id: 'google-calendar-owner-errors',
@@ -746,7 +748,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       "Google Calendar sharing errors: Google's message plus the single-data-owner rule when Google's message names the owner",
     examples: ['Google Calendar'],
     explicitOnly: true,
-    extract: (errorInfo) => explainGoogleCalendarOwnerError(errorInfo),
+    extract: explainGoogleCalendarOwnerError,
   },
   {
     id: 'http-status-text',

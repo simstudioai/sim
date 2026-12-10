@@ -1,5 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
-import { explainGoogleCalendarError } from '@/tools/google_calendar/errors'
+import { readGoogleCalendarFailure } from '@/tools/google_calendar/errors'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -92,11 +92,8 @@ async function inviteAttendees(
   })
 
   if (!putResponse.ok) {
-    const errorData = await putResponse.json().catch(() => null)
     throw new Error(
-      errorData?.error?.message
-        ? explainGoogleCalendarError({ status: putResponse.status, data: errorData })
-        : 'Failed to invite attendees to calendar event'
+      await readGoogleCalendarFailure(putResponse, 'Failed to invite attendees to calendar event')
     )
   }
 

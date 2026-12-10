@@ -1271,6 +1271,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           'summaryOverride',
           'backgroundColor',
           'foregroundColor',
+          'minAccessRole',
         ]) {
           if (processedParams[key] === '') {
             processedParams[key] = undefined
@@ -1290,10 +1291,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           )
         }
 
-        if (operation === 'list' && processedParams.syncToken) {
-          processedParams.orderBy = undefined
-        }
-
         if (operation === 'add_calendar_to_list') {
           processedParams.calendarId = subscribeCalendarId
             ? String(subscribeCalendarId).trim()
@@ -1307,10 +1304,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
 
         if (operation === 'import_event') {
           processedParams.status = importStatus || toolCallArg(context, processedParams.status)
-        }
-
-        if (processedParams.minAccessRole === '') {
-          processedParams.minAccessRole = undefined
         }
 
         const listTimeZone = processedParams.listTimeZone

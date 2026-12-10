@@ -76,31 +76,59 @@ Create a new event in Google Calendar.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `id` | string | Event or calendar ID |
+| `htmlLink` | string | Event link |
 | `hangoutLink` | string | Google Meet link |
-| `conferenceData` | json | Conference details: conferenceId, conferenceSolution \{ name, key.type \}, entryPoints \[\{ entryPointType \(video, phone, sip, more\), uri, label, pin, meetingCode, passcode \}\], notes |
-| `recurrence` | json | Recurrence rules |
-| `recurringEventId` | string | For an instance of a recurring event, the ID of the recurring series |
-| `originalStartTime` | json | For an instance of a recurring event, its original start time in the series |
-| `reminders` | json | Reminders: useDefault and overrides \[\{ method \(email or popup\), minutes \}\] |
+| `conferenceData` | json | Conference details: conferenceId, conferenceSolution \{ name \}, entryPoints \[\{ entryPointType \(video, phone, sip, more\), uri, label, pin, meetingCode, passcode \}\] |
+| `recurringEventId` | string | Recurring series ID \(for an instance of a recurring event\) |
+| `originalStartTime` | json | Original start time of a recurring event instance |
+| `reminders` | json | Reminders: useDefault and overrides \[\{ method, minutes \}\] |
 | `visibility` | string | Visibility: default, public, private, or confidential |
 | `transparency` | string | Show as: opaque \(busy\) or transparent \(free\) |
 | `colorId` | string | Event color ID |
-| `eventType` | string | Event type: default, outOfOffice, focusTime, workingLocation, fromGmail, or birthday |
-| `iCalUID` | string | iCalendar UID \(RFC 5545\), shared across calendars |
-| `created` | string | Creation time \(RFC3339\) |
-| `updated` | string | Last modification time \(RFC3339\) |
+| `eventType` | string | Event type: default, outOfOffice, focusTime, workingLocation, fromGmail, birthday |
+| `iCalUID` | string | iCalendar UID |
+| `created` | string | Event creation time |
+| `updated` | string | Event last modified time |
 | `attachments` | json | File attachments \[\{ fileUrl, title, mimeType, iconLink, fileId \}\] |
-| `id` | string | Event ID |
-| `htmlLink` | string | Event link |
 | `status` | string | Event status |
-| `summary` | string | Event title |
-| `description` | string | Event description |
-| `location` | string | Event location |
+| `summary` | string | Event or calendar title |
+| `description` | string | Event or calendar description |
+| `location` | string | Event or calendar location |
+| `recurrence` | json | Recurrence rules \(RRULE\) |
 | `start` | json | Event start |
 | `end` | json | Event end |
-| `attendees` | json | Event attendees |
-| `creator` | json | Event creator |
-| `organizer` | json | Event organizer |
+| `attendees` | json | Event attendees \[\{ email, displayName, responseStatus \(needsAction, declined, tentative, accepted\), optional, organizer, self, resource, comment, additionalGuests \}\] |
+| `creator` | json | Event creator \{ email, displayName, self \} |
+| `organizer` | json | Event organizer \{ email, displayName, self \} |
+| `responseStatus` | string | Your RSVP response \(respond operation\) |
+| `comment` | string | Your RSVP note \(respond operation\) |
+| `events` | json | List of events \(list operation\); each has the same fields as a single event \(id, summary, start, end, attendees, organizer, hangoutLink, conferenceData, recurrence, reminders, visibility, status, htmlLink, and more\) |
+| `nextSyncToken` | string | Sync token for incremental sync \(list operation, last page\) |
+| `eventId` | string | Deleted event ID |
+| `deleted` | boolean | Whether deletion/removal was successful |
+| `instances` | json | List of recurring event instances |
+| `calendars` | json | List of calendars |
+| `timeMin` | string | Start of the queried free/busy range |
+| `timeMax` | string | End of the queried free/busy range |
+| `role` | string | Granted access role \(share operation\) |
+| `scope` | json | Grantee scope \(share operation\) |
+| `rules` | json | List of ACL sharing rules \(list sharing operation\) |
+| `ruleId` | string | Removed ACL rule ID \(remove sharing operation\) |
+| `calendarId` | string | Deleted calendar ID \(delete calendar operation\) |
+| `nextPageToken` | string | Next page token |
+| `timeZone` | string | Calendar time zone |
+| `calendarColors` | json | Calendar colors \[\{ id, background, foreground \}\] \(get colors operation\) |
+| `eventColors` | json | Event colors \[\{ id, background, foreground \}\] \(get colors operation\) |
+| `settings` | json | User settings \[\{ id, value \}\] \(list settings operation\) |
+| `summaryOverride` | string | Display name set for an added calendar |
+| `accessRole` | string | The user's access role on an added calendar |
+| `backgroundColor` | string | Added calendar background color |
+| `foregroundColor` | string | Added calendar foreground color |
+| `hidden` | boolean | Whether the added calendar is hidden |
+| `selected` | boolean | Whether the added calendar's events are shown |
+| `primary` | boolean | Whether the calendar is the primary calendar |
+| `dataOwner` | string | Data owner of a secondary calendar |
 
 </ReferenceDetails>
 
@@ -124,7 +152,7 @@ List events from Google Calendar.
 | `timeZone` | string | No | IANA time zone used for times in the response \(e.g., America/New_York\). Defaults to the calendar's time zone. |
 | `updatedMin` | string | No | Only return events modified at or after this time \(RFC3339 timestamp, e.g., 2025-06-03T00:00:00Z\). Events deleted since then are always included. |
 | `eventTypes` | array | No | Only return these event types: birthday, default, focusTime, fromGmail, outOfOffice, workingLocation \(array or comma-separated\). Empty returns every type. |
-| `syncToken` | string | No | nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones \(status cancelled\). Can't be combined with timeMin, timeMax, q, orderBy, or updatedMin. If it has expired, run a full list without it. |
+| `syncToken` | string | No | nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones \(status cancelled\). Can't be combined with timeMin, timeMax, q, or updatedMin; orderBy is ignored \(not sent\) with a sync token. If it has expired, run a full list without it. |
 
 #### Output
 

@@ -1,5 +1,4 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
-import { createV2Tool, transformEventV2Response } from '@/tools/google_calendar/create'
 import {
   CALENDAR_API_BASE,
   type GoogleCalendarImportEventParams,
@@ -8,12 +7,14 @@ import {
 import {
   ATTACHMENTS_PARAM,
   applyEventOptions,
-  assertRecurringTimeZone,
-  buildEventDateTime,
+  buildEventCore,
   EVENT_OPTION_PARAMS,
-  normalizeAttendees,
-  normalizeRecurrence,
+  EVENT_V2_OUTPUTS,
+  type GoogleCalendarEventV2Response,
+  hasAttachmentsInput,
   parseAttachments,
+  pickAllowed,
+  transformEventV2Response,
 } from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -26,30 +27,11 @@ function buildImportBody(
   const iCalUID = params.iCalUID?.trim()
   if (!iCalUID) throw new Error('iCalUID is required to import an event')
 
-  const recurrence = normalizeRecurrence(params.recurrence)
-  if (recurrence.length > 0) {
-    assertRecurringTimeZone([params.startDateTime, params.endDateTime], params.timeZone)
-  }
-
-  const body: GoogleCalendarImportEventRequestBody = {
-    iCalUID,
-    start: buildEventDateTime(params.startDateTime, params.timeZone),
-    end: buildEventDateTime(params.endDateTime, params.timeZone),
-  }
+  const body: GoogleCalendarImportEventRequestBody = { iCalUID, ...buildEventCore(params) }
   if (params.summary) body.summary = params.summary
-  if (params.description) body.description = params.description
-  if (params.location) body.location = params.location
-  const attendees = normalizeAttendees(params.attendees)
-  if (attendees.length > 0) body.attendees = attendees
-  if (recurrence.length > 0) body.recurrence = recurrence
 
-  const status = params.status?.trim()
-  if (status) {
-    if (!IMPORT_STATUSES.includes(status as (typeof IMPORT_STATUSES)[number])) {
-      throw new Error(`status must be one of: ${IMPORT_STATUSES.join(', ')}`)
-    }
-    body.status = status as (typeof IMPORT_STATUSES)[number]
-  }
+  const status = pickAllowed(params.status, IMPORT_STATUSES, 'status')
+  if (status) body.status = status
 
   applyEventOptions(body, params)
 
@@ -60,7 +42,7 @@ function buildImportBody(
 
 export const importEventV2Tool: ToolConfig<
   GoogleCalendarImportEventParams,
-  Awaited<ReturnType<typeof transformEventV2Response>>
+  GoogleCalendarEventV2Response
 > = {
   id: 'google_calendar_import_event_v2',
   name: 'Google Calendar Import Event',
@@ -160,7 +142,7 @@ export const importEventV2Tool: ToolConfig<
   request: {
     url: (params: GoogleCalendarImportEventParams) => {
       const calendarId = params.calendarId || 'primary'
-      const query = parseAttachments(params.attachments) ? '?supportsAttachments=true' : ''
+      const query = hasAttachmentsInput(params.attachments) ? '?supportsAttachments=true' : ''
       return `${CALENDAR_API_BASE}/calendars/${safeUrlPathSegment(calendarId, 'calendarId')}/events/import${query}`
     },
     method: 'POST',
@@ -172,5 +154,5 @@ export const importEventV2Tool: ToolConfig<
   },
 
   transformResponse: transformEventV2Response,
-  outputs: createV2Tool.outputs,
+  outputs: EVENT_V2_OUTPUTS,
 }

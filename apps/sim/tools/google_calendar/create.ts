@@ -1,27 +1,24 @@
 import {
   CALENDAR_API_BASE,
-  type CalendarAttendee,
   type GoogleCalendarApiEventResponse,
   type GoogleCalendarCreateParams,
   type GoogleCalendarCreateResponse,
-  type GoogleCalendarEventDetails,
   type GoogleCalendarEventRequestBody,
 } from '@/tools/google_calendar/types'
 import {
   ATTACHMENTS_PARAM,
   applyEventOptions,
   applyEventType,
-  assertRecurringTimeZone,
-  buildEventDateTime,
+  buildEventCore,
   buildEventDetails,
   buildGoogleMeetConferenceData,
-  EVENT_DETAIL_OUTPUTS,
   EVENT_OPTION_PARAMS,
   EVENT_TYPE_PARAMS,
-  normalizeAttendees,
-  normalizeOptionalAttendees,
-  normalizeRecurrence,
+  EVENT_V2_OUTPUTS,
+  type GoogleCalendarEventV2Response,
+  hasAttachmentsInput,
   parseAttachments,
+  transformEventV2Response,
 } from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -138,7 +135,7 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
       if (params.addGoogleMeet) {
         queryParams.append('conferenceDataVersion', '1')
       }
-      if (parseAttachments(params.attachments)) {
+      if (hasAttachmentsInput(params.attachments)) {
         queryParams.append('supportsAttachments', 'true')
       }
 
@@ -151,38 +148,9 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
       'Content-Type': 'application/json',
     }),
     body: (params: GoogleCalendarCreateParams): GoogleCalendarEventRequestBody => {
-      const recurrence = normalizeRecurrence(params.recurrence)
-      const isRecurring = recurrence.length > 0
-
-      if (isRecurring) {
-        assertRecurringTimeZone([params.startDateTime, params.endDateTime], params.timeZone)
-      }
-
       const eventData: GoogleCalendarEventRequestBody = {
         summary: params.summary,
-        start: buildEventDateTime(params.startDateTime, params.timeZone),
-        end: buildEventDateTime(params.endDateTime, params.timeZone),
-      }
-
-      if (params.description) {
-        eventData.description = params.description
-      }
-
-      if (params.location) {
-        eventData.location = params.location
-      }
-
-      const attendees = normalizeAttendees(params.attendees)
-      const requiredEmails = new Set(attendees.map(({ email }) => email.toLowerCase()))
-      const optionalAttendees = normalizeOptionalAttendees(params.optionalAttendees).filter(
-        ({ email }) => !requiredEmails.has(email.toLowerCase())
-      )
-      if (attendees.length > 0 || optionalAttendees.length > 0) {
-        eventData.attendees = [...attendees, ...optionalAttendees]
-      }
-
-      if (isRecurring) {
-        eventData.recurrence = recurrence
+        ...buildEventCore(params, params.optionalAttendees),
       }
 
       if (params.addGoogleMeet) {
@@ -237,77 +205,15 @@ export const createTool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCr
   },
 }
 
-interface GoogleCalendarCreateV2Response {
-  success: boolean
-  output: GoogleCalendarEventDetails & {
-    id: string
-    htmlLink: string
-    hangoutLink: string | null
-    status: string
-    summary: string | null
-    description: string | null
-    location: string | null
-    recurrence: string[] | null
-    start: GoogleCalendarApiEventResponse['start']
-    end: GoogleCalendarApiEventResponse['end']
-    attendees: CalendarAttendee[] | null
-    creator: GoogleCalendarApiEventResponse['creator'] | null
-    organizer: GoogleCalendarApiEventResponse['organizer'] | null
-  }
+export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarEventV2Response> = {
+  id: 'google_calendar_create_v2',
+  name: 'Google Calendar Create Event',
+  description: 'Create a new event in Google Calendar.',
+  version: '2.0.0',
+  effect: 'write',
+  oauth: createTool.oauth,
+  params: createTool.params,
+  request: createTool.request,
+  transformResponse: transformEventV2Response,
+  outputs: EVENT_V2_OUTPUTS,
 }
-
-/** Map an Event resource (from insert or import) to the flat v2 event output. */
-export async function transformEventV2Response(
-  response: Response
-): Promise<GoogleCalendarCreateV2Response> {
-  const data: GoogleCalendarApiEventResponse = await response.json()
-
-  return {
-    success: true,
-    output: {
-      ...buildEventDetails(data),
-      id: data.id,
-      htmlLink: data.htmlLink,
-      hangoutLink: data.hangoutLink ?? null,
-      status: data.status,
-      summary: data.summary ?? null,
-      description: data.description ?? null,
-      location: data.location ?? null,
-      recurrence: data.recurrence ?? null,
-      start: data.start,
-      end: data.end,
-      attendees: data.attendees ?? null,
-      creator: data.creator ?? null,
-      organizer: data.organizer ?? null,
-    },
-  }
-}
-
-export const createV2Tool: ToolConfig<GoogleCalendarCreateParams, GoogleCalendarCreateV2Response> =
-  {
-    id: 'google_calendar_create_v2',
-    name: 'Google Calendar Create Event',
-    description: 'Create a new event in Google Calendar.',
-    version: '2.0.0',
-    effect: 'write',
-    oauth: createTool.oauth,
-    params: createTool.params,
-    request: createTool.request,
-    transformResponse: transformEventV2Response,
-    outputs: {
-      ...EVENT_DETAIL_OUTPUTS,
-      id: { type: 'string', description: 'Event ID' },
-      htmlLink: { type: 'string', description: 'Event link' },
-      hangoutLink: { type: 'string', description: 'Google Meet link', optional: true },
-      status: { type: 'string', description: 'Event status' },
-      summary: { type: 'string', description: 'Event title', optional: true },
-      description: { type: 'string', description: 'Event description', optional: true },
-      location: { type: 'string', description: 'Event location', optional: true },
-      recurrence: { type: 'json', description: 'Recurrence rules', optional: true },
-      start: { type: 'json', description: 'Event start' },
-      end: { type: 'json', description: 'Event end' },
-      attendees: { type: 'json', description: 'Event attendees', optional: true },
-      creator: { type: 'json', description: 'Event creator', optional: true },
-      organizer: { type: 'json', description: 'Event organizer', optional: true },
-    },
-  }

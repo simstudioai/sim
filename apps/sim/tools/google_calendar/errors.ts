@@ -60,15 +60,20 @@ function withHint(message: string, hint: string | undefined): string {
   return hint ? `${message} ${hint}` : message
 }
 
-/**
- * Google's error message, followed by a short explanation when the failure matches a
- * Calendar rule users commonly hit: an expired sync token, an `updatedMin` that is too old, or a
- * change Gmail-created events don't allow. Google's own message is always kept.
- */
-export function explainGoogleCalendarError(errorInfo?: GoogleCalendarErrorInfo): string {
-  const { message, reasons } = readGoogleError(errorInfo?.data)
-  const base = baseMessage(errorInfo, message)
+interface ParsedCalendarError {
+  base: string
+  reasons: string[]
+}
 
+function parseCalendarError(errorInfo: GoogleCalendarErrorInfo | undefined): ParsedCalendarError {
+  const { message, reasons } = readGoogleError(errorInfo?.data)
+  return { base: baseMessage(errorInfo, message), reasons }
+}
+
+function explainParsed(
+  errorInfo: GoogleCalendarErrorInfo | undefined,
+  { base, reasons }: ParsedCalendarError
+): string {
   if (reasons.includes('fullSyncRequired')) return withHint(base, SYNC_TOKEN_EXPIRED_HINT)
   if (reasons.includes('updatedMinTooLongAgo')) return withHint(base, UPDATED_MIN_TOO_OLD_HINT)
   if (errorInfo?.status === 410 && /sync token/i.test(base)) {
@@ -85,21 +90,46 @@ export function explainGoogleCalendarError(errorInfo?: GoogleCalendarErrorInfo):
 }
 
 /**
- * Whether Google refused an owner-only change, as opposed to a rate limit or a missing grant.
+ * Google's error message, followed by a short explanation when the failure matches a
+ * Calendar rule users commonly hit: an expired sync token, an `updatedMin` that is too old, or a
+ * change Gmail-created events don't allow. Google's own message is always kept.
+ */
+export function explainGoogleCalendarError(errorInfo?: GoogleCalendarErrorInfo): string {
+  return explainParsed(errorInfo, parseCalendarError(errorInfo))
+}
+
+/**
+ * The explained Google error for a failed Calendar response that carries a Google error message,
+ * otherwise `fallback`. For tools that call the API directly rather than through the executor.
+ */
+export async function readGoogleCalendarFailure(
+  response: Response,
+  fallback: string
+): Promise<string> {
+  const data: unknown = await response.json().catch(() => null)
+  const hasGoogleMessage = isRecordLike(data) && isRecordLike(data.error) && data.error.message
+  return hasGoogleMessage ? explainGoogleCalendarError({ status: response.status, data }) : fallback
+}
+
+/**
+ * Whether Google refused an owner-only change, as opposed to a rate limit or a missing grant:
+ * Google's message names the owner, or (on a 403) one of `refusalReasons` was given.
  * Auth failures (401, `insufficientPermissions`, `authError`) and quota reasons never qualify.
  */
 function isOwnerRefusal(
   errorInfo: GoogleCalendarErrorInfo | undefined,
-  matchesRefusal: (reasons: string[]) => boolean
+  { base, reasons }: ParsedCalendarError,
+  refusalReasons?: ReadonlySet<string>
 ): boolean {
   const status = errorInfo?.status
   if (status !== 400 && status !== 403 && status !== 409) return false
-  const { message, reasons } = readGoogleError(errorInfo?.data)
   if (reasons.some((reason) => RATE_LIMIT_REASONS.has(reason) || AUTH_REASONS.has(reason))) {
     return false
   }
-  const ownerNamed = OWNER_MESSAGE.test(baseMessage(errorInfo, message).replace(EMAIL_ADDRESS, ''))
-  return ownerNamed || matchesRefusal(reasons)
+  if (OWNER_MESSAGE.test(base.replace(EMAIL_ADDRESS, ''))) return true
+  return (
+    status === 403 && refusalReasons !== undefined && reasons.some((r) => refusalReasons.has(r))
+  )
 }
 
 /**
@@ -107,13 +137,11 @@ function isOwnerRefusal(
  * the delete as forbidden or below the required access level, or named the owner.
  */
 export function explainGoogleCalendarDeleteError(errorInfo?: GoogleCalendarErrorInfo): string {
-  const base = explainGoogleCalendarError(errorInfo)
-  const refused = isOwnerRefusal(
-    errorInfo,
-    (reasons) =>
-      errorInfo?.status === 403 && reasons.some((reason) => DELETE_REFUSED_REASONS.has(reason))
-  )
-  return refused ? withHint(base, DATA_OWNER_HINT) : base
+  const parsed = parseCalendarError(errorInfo)
+  const explained = explainParsed(errorInfo, parsed)
+  return isOwnerRefusal(errorInfo, parsed, DELETE_REFUSED_REASONS)
+    ? withHint(explained, DATA_OWNER_HINT)
+    : explained
 }
 
 /**
@@ -121,6 +149,7 @@ export function explainGoogleCalendarDeleteError(errorInfo?: GoogleCalendarError
  * rule only when Google's message names the owner.
  */
 export function explainGoogleCalendarOwnerError(errorInfo?: GoogleCalendarErrorInfo): string {
-  const base = explainGoogleCalendarError(errorInfo)
-  return isOwnerRefusal(errorInfo, () => false) ? withHint(base, DATA_OWNER_HINT) : base
+  const parsed = parseCalendarError(errorInfo)
+  const explained = explainParsed(errorInfo, parsed)
+  return isOwnerRefusal(errorInfo, parsed) ? withHint(explained, DATA_OWNER_HINT) : explained
 }

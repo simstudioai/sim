@@ -112,7 +112,7 @@ export const listTool: ToolConfig<GoogleCalendarListParams, GoogleCalendarListRe
       required: false,
       visibility: 'user-or-llm',
       description:
-        "nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones (status cancelled). Can't be combined with timeMin, timeMax, q, orderBy, or updatedMin. If it has expired, run a full list without it.",
+        "nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones (status cancelled). Can't be combined with timeMin, timeMax, q, or updatedMin; orderBy is ignored (not sent) with a sync token. If it has expired, run a full list without it.",
     },
   },
 

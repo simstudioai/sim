@@ -1,6 +1,7 @@
 import { generateId } from '@sim/utils/id'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import type {
+  CalendarAttendee,
   GoogleCalendarApiEventResponse,
   GoogleCalendarAttachmentInput,
   GoogleCalendarAutoDeclineMode,
@@ -89,6 +90,55 @@ export function normalizeRecurrence(recurrence: string | string[] | undefined): 
   return list.map((rule) => rule.trim()).filter((rule) => rule.length > 0)
 }
 
+interface EventCoreParams {
+  startDateTime: string
+  endDateTime: string
+  timeZone?: string
+  description?: string
+  location?: string
+  attendees?: string | string[]
+  recurrence?: string | string[]
+}
+
+type EventCore = Pick<
+  GoogleCalendarEventRequestBody,
+  'start' | 'end' | 'description' | 'location' | 'attendees' | 'recurrence'
+>
+
+/**
+ * The fields create and import share: start/end, description, location, attendees (any
+ * `optionalAttendees` appended unless already required), and recurrence, which requires a named
+ * time zone for timed events. Callers add the summary and their own fields around it.
+ */
+export function buildEventCore(
+  params: EventCoreParams,
+  optionalAttendeeEmails?: string | string[]
+): EventCore {
+  const recurrence = normalizeRecurrence(params.recurrence)
+  if (recurrence.length > 0) {
+    assertRecurringTimeZone([params.startDateTime, params.endDateTime], params.timeZone)
+  }
+
+  const core: EventCore = {
+    start: buildEventDateTime(params.startDateTime, params.timeZone),
+    end: buildEventDateTime(params.endDateTime, params.timeZone),
+  }
+  if (params.description) core.description = params.description
+  if (params.location) core.location = params.location
+
+  const attendees = normalizeAttendees(params.attendees)
+  const requiredEmails = new Set(attendees.map(({ email }) => email.toLowerCase()))
+  const optionalAttendees = normalizeOptionalAttendees(optionalAttendeeEmails).filter(
+    ({ email }) => !requiredEmails.has(email.toLowerCase())
+  )
+  if (attendees.length > 0 || optionalAttendees.length > 0) {
+    core.attendees = [...attendees, ...optionalAttendees]
+  }
+
+  if (recurrence.length > 0) core.recurrence = recurrence
+  return core
+}
+
 /** Build a `conferenceData.createRequest` payload that asks Google to attach a Meet link. */
 export function buildGoogleMeetConferenceData(): GoogleCalendarEventRequestBody['conferenceData'] {
   return {
@@ -100,7 +150,7 @@ export function buildGoogleMeetConferenceData(): GoogleCalendarEventRequestBody[
 }
 
 /** Normalize optional attendee emails into `[{ email, optional: true }]`. */
-export function normalizeOptionalAttendees(
+function normalizeOptionalAttendees(
   attendees: string | string[] | undefined
 ): Array<{ email: string; optional: true }> {
   return normalizeAttendees(attendees).map(({ email }) => ({ email, optional: true }))
@@ -213,6 +263,52 @@ export function buildEventDetails(
   }
 }
 
+export interface GoogleCalendarEventV2Response {
+  success: boolean
+  output: GoogleCalendarEventDetails & {
+    id: string
+    htmlLink: string
+    hangoutLink: string | null
+    status: string
+    summary: string | null
+    description: string | null
+    location: string | null
+    recurrence: string[] | null
+    start: GoogleCalendarApiEventResponse['start']
+    end: GoogleCalendarApiEventResponse['end']
+    attendees: CalendarAttendee[] | null
+    creator: GoogleCalendarApiEventResponse['creator'] | null
+    organizer: GoogleCalendarApiEventResponse['organizer'] | null
+  }
+}
+
+/** Map an Event resource (from insert or import) to the flat v2 event output. */
+export async function transformEventV2Response(
+  response: Response
+): Promise<GoogleCalendarEventV2Response> {
+  const data: GoogleCalendarApiEventResponse = await response.json()
+
+  return {
+    success: true,
+    output: {
+      ...buildEventDetails(data),
+      id: data.id,
+      htmlLink: data.htmlLink,
+      hangoutLink: data.hangoutLink ?? null,
+      status: data.status,
+      summary: data.summary ?? null,
+      description: data.description ?? null,
+      location: data.location ?? null,
+      recurrence: data.recurrence ?? null,
+      start: data.start,
+      end: data.end,
+      attendees: data.attendees ?? null,
+      creator: data.creator ?? null,
+      organizer: data.organizer ?? null,
+    },
+  }
+}
+
 /** Output declarations for {@link buildEventDetails}, spread into each v2 event tool. */
 export const EVENT_DETAIL_OUTPUTS: Record<keyof GoogleCalendarEventDetails, ToolOutputProperty> = {
   hangoutLink: { type: 'string', description: 'Google Meet link', optional: true },
@@ -273,6 +369,24 @@ export const EVENT_DETAIL_OUTPUTS: Record<keyof GoogleCalendarEventDetails, Tool
   },
 }
 
+/** Output declarations for {@link transformEventV2Response}. */
+export const EVENT_V2_OUTPUTS: Record<string, ToolOutputProperty> = {
+  ...EVENT_DETAIL_OUTPUTS,
+  id: { type: 'string', description: 'Event ID' },
+  htmlLink: { type: 'string', description: 'Event link' },
+  hangoutLink: { type: 'string', description: 'Google Meet link', optional: true },
+  status: { type: 'string', description: 'Event status' },
+  summary: { type: 'string', description: 'Event title', optional: true },
+  description: { type: 'string', description: 'Event description', optional: true },
+  location: { type: 'string', description: 'Event location', optional: true },
+  recurrence: { type: 'json', description: 'Recurrence rules', optional: true },
+  start: { type: 'json', description: 'Event start' },
+  end: { type: 'json', description: 'Event end' },
+  attendees: { type: 'json', description: 'Event attendees', optional: true },
+  creator: { type: 'json', description: 'Event creator', optional: true },
+  organizer: { type: 'json', description: 'Event organizer', optional: true },
+}
+
 /** Optional create/update params for visibility, show-as, color, and reminders. */
 export const EVENT_OPTION_PARAMS: ToolConfig['params'] = {
   visibility: {
@@ -300,6 +414,30 @@ export const EVENT_OPTION_PARAMS: ToolConfig['params'] = {
     description:
       'Custom reminders replacing the calendar default, as a JSON array of up to 5 { method: "email" | "popup", minutes } objects (e.g., [{"method":"popup","minutes":10}]). Pass [] for no reminders.',
   },
+}
+
+function trimmed(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const result = value.trim()
+  return result || undefined
+}
+
+/**
+ * The trimmed value when it is one of `allowed`, `undefined` when blank, and an error naming the
+ * allowed values otherwise. `message` replaces the default error text.
+ */
+export function pickAllowed<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  field: string,
+  message?: string
+): T | undefined {
+  const text = trimmed(value)
+  if (text === undefined) return undefined
+  if (!allowed.includes(text as T)) {
+    throw new Error(message ?? `${field} must be one of: ${allowed.join(', ')}`)
+  }
+  return text as T
 }
 
 const MAX_ATTACHMENTS = 25
@@ -338,15 +476,15 @@ export function parseAttachments(value: unknown): GoogleCalendarAttachmentInput[
         return fileUrl ? { fileUrl } : null
       }
       const rec = toRecord(entry)
-      const fileUrl = typeof rec.fileUrl === 'string' ? rec.fileUrl.trim() : ''
+      const fileUrl = trimmed(rec.fileUrl)
       if (!fileUrl) {
         throw new Error('Each attachment needs a fileUrl (for a Drive file, its webViewLink)')
       }
       const attachment: GoogleCalendarAttachmentInput = { fileUrl }
-      if (typeof rec.title === 'string' && rec.title.trim()) attachment.title = rec.title.trim()
-      if (typeof rec.mimeType === 'string' && rec.mimeType.trim()) {
-        attachment.mimeType = rec.mimeType.trim()
-      }
+      const title = trimmed(rec.title)
+      if (title) attachment.title = title
+      const mimeType = trimmed(rec.mimeType)
+      if (mimeType) attachment.mimeType = mimeType
       return attachment
     })
     .filter((attachment): attachment is GoogleCalendarAttachmentInput => attachment !== null)
@@ -358,6 +496,15 @@ export function parseAttachments(value: unknown): GoogleCalendarAttachmentInput[
   return attachments
 }
 
+/**
+ * Whether any attachments input was given, without parsing it: enough for the request URL to
+ * decide on `supportsAttachments`, while the body does the full parse and validation.
+ */
+export function hasAttachmentsInput(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0
+  return trimmed(value) !== undefined
+}
+
 const CREATABLE_EVENT_TYPES = ['default', 'outOfOffice', 'focusTime', 'workingLocation'] as const
 const AUTO_DECLINE_MODES: readonly GoogleCalendarAutoDeclineMode[] = [
   'declineNone',
@@ -367,25 +514,6 @@ const AUTO_DECLINE_MODES: readonly GoogleCalendarAutoDeclineMode[] = [
 const CHAT_STATUSES = ['available', 'doNotDisturb'] as const
 const WORKING_LOCATION_TYPES = ['homeOffice', 'officeLocation', 'customLocation'] as const
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
-
-function trimmed(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const result = value.trim()
-  return result || undefined
-}
-
-function pickAllowed<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  field: string
-): T | undefined {
-  const text = trimmed(value)
-  if (text === undefined) return undefined
-  if (!allowed.includes(text as T)) {
-    throw new Error(`${field} must be one of: ${allowed.join(', ')}`)
-  }
-  return text as T
-}
 
 type EventTypeParams = Pick<
   GoogleCalendarCreateParams,
@@ -414,15 +542,17 @@ export function applyEventType(
   body: Partial<GoogleCalendarEventRequestBody>,
   params: EventTypeParams
 ): void {
-  const eventType = trimmed(params.eventType)
+  const eventType = pickAllowed(
+    params.eventType,
+    CREATABLE_EVENT_TYPES,
+    'eventType',
+    `Event type must be one of: ${CREATABLE_EVENT_TYPES.join(', ')} (birthday and fromGmail events can't be created this way)`
+  )
   if (!eventType || eventType === 'default') return
-  if (!CREATABLE_EVENT_TYPES.includes(eventType as (typeof CREATABLE_EVENT_TYPES)[number])) {
-    throw new Error(
-      `Event type must be one of: ${CREATABLE_EVENT_TYPES.join(', ')} (birthday and fromGmail events can't be created this way)`
-    )
-  }
 
-  const isAllDay = !params.startDateTime.includes('T') || !params.endDateTime.includes('T')
+  const startTimed = params.startDateTime.includes('T')
+  const endTimed = params.endDateTime.includes('T')
+  const isAllDay = !startTimed || !endTimed
 
   if (eventType === 'outOfOffice' || eventType === 'focusTime') {
     const label = eventType === 'outOfOffice' ? 'Out-of-office' : 'Focus-time'
@@ -475,13 +605,9 @@ export function applyEventType(
     throw new Error('Working-location events must show as free (transparency "transparent")')
   }
   if (isAllDay) {
-    const start = Date.parse(params.startDateTime)
-    const end = Date.parse(params.endDateTime)
-    if (
-      params.startDateTime.includes('T') ||
-      params.endDateTime.includes('T') ||
-      end - start !== ONE_DAY_MS
-    ) {
+    const mixed = startTimed !== endTimed
+    const span = Date.parse(params.endDateTime) - Date.parse(params.startDateTime)
+    if (mixed || span !== ONE_DAY_MS) {
       throw new Error(
         'An all-day working-location event must cover exactly one day (end date = start date + 1)'
       )
@@ -604,12 +730,10 @@ const LIST_EVENT_TYPES = [
 export function normalizeEventTypes(value: string | string[] | undefined): string[] {
   if (!value) return []
   const list = Array.isArray(value) ? value : value.split(',')
-  const types = list.map((type) => String(type).trim()).filter((type) => type.length > 0)
-  for (const type of types) {
-    if (!LIST_EVENT_TYPES.includes(type as (typeof LIST_EVENT_TYPES)[number])) {
-      throw new Error(`eventTypes values must be among: ${LIST_EVENT_TYPES.join(', ')}`)
-    }
-  }
+  const message = `eventTypes values must be among: ${LIST_EVENT_TYPES.join(', ')}`
+  const types = list
+    .map((type) => pickAllowed(String(type), LIST_EVENT_TYPES, 'eventTypes', message))
+    .filter((type): type is (typeof LIST_EVENT_TYPES)[number] => type !== undefined)
   return [...new Set(types)]
 }
 
@@ -617,13 +741,13 @@ const SYNC_TOKEN_INCOMPATIBLE: Array<keyof GoogleCalendarListParams> = [
   'timeMin',
   'timeMax',
   'q',
-  'orderBy',
   'updatedMin',
 ]
 
 /**
  * Google rejects a sync token combined with time bounds, search, ordering, or updatedMin, and
- * with showDeleted=false. Fail before the request with the offending fields named.
+ * with showDeleted=false. Fail before the request with the offending fields named. Ordering is
+ * not a conflict here: the list tool never sends orderBy with a sync token.
  */
 export function assertSyncTokenCompatible(params: GoogleCalendarListParams): void {
   const conflicts: string[] = SYNC_TOKEN_INCOMPATIBLE.filter((key) => {

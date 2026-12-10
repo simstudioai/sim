@@ -17,6 +17,7 @@ import {
   buildGoogleMeetConferenceData,
   EVENT_DETAIL_OUTPUTS,
   EVENT_OPTION_PARAMS,
+  hasAttachmentsInput,
   normalizeAttendees,
   normalizeRecurrence,
   parseAttachments,
@@ -138,7 +139,7 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
       if (params.addGoogleMeet) {
         queryParams.append('conferenceDataVersion', '1')
       }
-      if (parseAttachments(params.attachments)) {
+      if (hasAttachmentsInput(params.attachments)) {
         queryParams.append('supportsAttachments', 'true')
       }
 
