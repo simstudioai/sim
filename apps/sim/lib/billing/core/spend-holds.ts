@@ -97,5 +97,10 @@ export async function reserveSpendHold(
 /** Releases a spender's hold once its spend is in the payer's ledger. */
 export async function releaseSpendHold(payer: BillingEntity, holderId: string): Promise<void> {
   const key = spendHoldsKey(payer)
-  await getRedisClient().multi().hdel(key, holderId).hincrby(key, EPOCH_FIELD, 1).exec()
+  await getRedisClient()
+    .multi()
+    .hdel(key, holderId)
+    .hincrby(key, EPOCH_FIELD, 1)
+    .pexpire(key, SPEND_HOLD_TTL_MS)
+    .exec()
 }

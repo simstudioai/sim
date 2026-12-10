@@ -329,10 +329,15 @@ export async function prepareConversationGeneration<T>(
   payload: T
 ): Promise<T> {
   const runtime = getConversationRequestContext(request)
-  let worstCase: number | undefined
-  const nextCallCost = () => (worstCase ??= worstCaseGenerationCost(request, protocol, payload))
-  await assertRunWithinUsageLimit(runtime, nextCallCost)
-  if (!runtime?.agentConversation) return payload
+  /** Checked once the payload is final, so the call holds the messages it actually sends. */
+  const assertCallWithinUsageLimit = () =>
+    assertRunWithinUsageLimit(runtime, () => worstCaseGenerationCost(request, protocol, payload))
+  if (!runtime?.agentConversation) {
+    await assertCallWithinUsageLimit()
+    return payload
+  }
+  // A run already past its limit stops before its history is prepared or compacted.
+  await assertRunWithinUsageLimit(runtime)
   request.abortSignal?.throwIfAborted()
   if (!isRecordLike(payload))
     throw contextError('Agent generation has an invalid provider payload.')
@@ -450,8 +455,6 @@ export async function prepareConversationGeneration<T>(
       if (isAbortError(error) || request.abortSignal?.aborted) throw error
       logger.warn('Agent context compaction unavailable; retaining bounded history')
     }
-    // Summary calls spend too, and the compactor keeps going when one is stopped.
-    await assertRunWithinUsageLimit(runtime, nextCallCost)
   }
   let selectedLength = 0
   for (const group of selected) {
@@ -459,5 +462,7 @@ export async function prepareConversationGeneration<T>(
   }
   items.length = selectedLength
   request.abortSignal?.throwIfAborted()
+  // Summary calls spend too, and the compactor keeps going when one is stopped.
+  await assertCallWithinUsageLimit()
   return payload
 }
