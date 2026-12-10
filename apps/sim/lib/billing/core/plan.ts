@@ -149,8 +149,9 @@ export async function getHighestPrioritySubscriptionsByUser(
         .where(and(inArray(subscription.referenceId, ids), entitled)),
       executor
         .select({
+          ...getTableColumns(subscription),
+          sponsorship: subscriptionSponsorship,
           memberUserId: member.userId,
-          subscription: { ...getTableColumns(subscription), sponsorship: subscriptionSponsorship },
         })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
@@ -167,7 +168,7 @@ export async function getHighestPrioritySubscriptionsByUser(
         .map((row) => ({ ...row, sponsorship: null }))
       const orgSubs = orgRows
         .filter((row) => row.memberUserId === userId)
-        .map((row) => row.subscription)
+        .map(({ memberUserId, ...orgSub }) => orgSub)
       byUser.set(userId, pickUserSubscription(orgSubs, personalSubs))
     }
     return byUser
