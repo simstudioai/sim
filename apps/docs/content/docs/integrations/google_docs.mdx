@@ -54,6 +54,10 @@ Read content from a Google Docs document
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Extracted document text content |
+| `tables` | array | Top-level tables in the document body \(the first tab when every tab is read\), in order. Pass a startIndex as tableStartIndex to the table row and column operations. |
+|   ↳ `startIndex` | number | Index where the table starts |
+|   ↳ `rows` | number | Number of rows |
+|   ↳ `columns` | number | Number of columns |
 | `metadata` | json | Document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
@@ -67,6 +71,7 @@ Read content from a Google Docs document
 |   ↳ `index` | number | Zero-based index within the parent |
 |   ↳ `nestingLevel` | number | Depth of the tab |
 |   ↳ `content` | string | Extracted text content of the tab |
+|   ↳ `tables` | array | Top-level tables in the tab: \[\{startIndex, rows, columns\}\] |
 
 </ReferenceDetails>
 
@@ -494,6 +499,11 @@ Replace the content of a named range in a Google Docs document with new text, ke
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `updatedContent` | boolean | Indicates if the named range content was replaced successfully |
 
 </ReferenceDetails>
@@ -558,7 +568,7 @@ Insert an empty row into a table in a Google Docs document, above or below the r
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `documentId` | string | Yes | The ID of the document holding the table |
-| `tableStartIndex` | number | Yes | The character index where the table starts: the startIndex of the table's structural element in the document body, as the Docs API documents.get returns it |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
 | `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
 | `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
 | `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
@@ -568,21 +578,12 @@ Insert an empty row into a table in a Google Docs document, above or below the r
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `content` | string | Document content |
-| `metadata` | json | Document metadata \(documentId, title, mimeType, url, revisionId on read\) |
-| `tabs` | json | Document tabs when Read All Tabs is on: \[\{tabId, title, parentTabId, index, nestingLevel, content\}\] |
-| `updatedContent` | boolean | Content update status |
-| `occurrencesChanged` | number | Number of occurrences replaced during find & replace |
-| `objectId` | string | ID of an inserted inline image object |
-| `namedRangeId` | string | ID of a created named range |
-| `file` | file | Exported document file |
-| `exportedMimeType` | string | MIME type of the exported file |
-| `headerId` | string | ID of a created header |
-| `footerId` | string | ID of a created footer |
-| `tabId` | string | ID of the added, renamed, or deleted tab |
-| `title` | string | Title of an added tab |
-| `index` | number | Zero-based index of an added tab within its parent |
-| `parentTabId` | string | Parent tab ID of an added tab |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the row was inserted successfully |
 
 </ReferenceDetails>
 
@@ -597,7 +598,7 @@ Insert an empty column into a table in a Google Docs document, left or right of 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `documentId` | string | Yes | The ID of the document holding the table |
-| `tableStartIndex` | number | Yes | The character index where the table starts: the startIndex of the table's structural element in the document body, as the Docs API documents.get returns it |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
 | `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
 | `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
 | `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
@@ -607,21 +608,12 @@ Insert an empty column into a table in a Google Docs document, left or right of 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `content` | string | Document content |
-| `metadata` | json | Document metadata \(documentId, title, mimeType, url, revisionId on read\) |
-| `tabs` | json | Document tabs when Read All Tabs is on: \[\{tabId, title, parentTabId, index, nestingLevel, content\}\] |
-| `updatedContent` | boolean | Content update status |
-| `occurrencesChanged` | number | Number of occurrences replaced during find & replace |
-| `objectId` | string | ID of an inserted inline image object |
-| `namedRangeId` | string | ID of a created named range |
-| `file` | file | Exported document file |
-| `exportedMimeType` | string | MIME type of the exported file |
-| `headerId` | string | ID of a created header |
-| `footerId` | string | ID of a created footer |
-| `tabId` | string | ID of the added, renamed, or deleted tab |
-| `title` | string | Title of an added tab |
-| `index` | number | Zero-based index of an added tab within its parent |
-| `parentTabId` | string | Parent tab ID of an added tab |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the column was inserted successfully |
 
 </ReferenceDetails>
 
@@ -636,7 +628,7 @@ Delete the row of a reference cell from a table in a Google Docs document. Delet
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `documentId` | string | Yes | The ID of the document holding the table |
-| `tableStartIndex` | number | Yes | The character index where the table starts: the startIndex of the table's structural element in the document body, as the Docs API documents.get returns it |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
 | `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
 | `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
 | `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
@@ -645,21 +637,12 @@ Delete the row of a reference cell from a table in a Google Docs document. Delet
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `content` | string | Document content |
-| `metadata` | json | Document metadata \(documentId, title, mimeType, url, revisionId on read\) |
-| `tabs` | json | Document tabs when Read All Tabs is on: \[\{tabId, title, parentTabId, index, nestingLevel, content\}\] |
-| `updatedContent` | boolean | Content update status |
-| `occurrencesChanged` | number | Number of occurrences replaced during find & replace |
-| `objectId` | string | ID of an inserted inline image object |
-| `namedRangeId` | string | ID of a created named range |
-| `file` | file | Exported document file |
-| `exportedMimeType` | string | MIME type of the exported file |
-| `headerId` | string | ID of a created header |
-| `footerId` | string | ID of a created footer |
-| `tabId` | string | ID of the added, renamed, or deleted tab |
-| `title` | string | Title of an added tab |
-| `index` | number | Zero-based index of an added tab within its parent |
-| `parentTabId` | string | Parent tab ID of an added tab |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the row was deleted successfully |
 
 </ReferenceDetails>
 
@@ -674,7 +657,7 @@ Delete the column of a reference cell from a table in a Google Docs document. De
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `documentId` | string | Yes | The ID of the document holding the table |
-| `tableStartIndex` | number | Yes | The character index where the table starts: the startIndex of the table's structural element in the document body, as the Docs API documents.get returns it |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
 | `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
 | `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
 | `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
@@ -683,21 +666,12 @@ Delete the column of a reference cell from a table in a Google Docs document. De
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `content` | string | Document content |
-| `metadata` | json | Document metadata \(documentId, title, mimeType, url, revisionId on read\) |
-| `tabs` | json | Document tabs when Read All Tabs is on: \[\{tabId, title, parentTabId, index, nestingLevel, content\}\] |
-| `updatedContent` | boolean | Content update status |
-| `occurrencesChanged` | number | Number of occurrences replaced during find & replace |
-| `objectId` | string | ID of an inserted inline image object |
-| `namedRangeId` | string | ID of a created named range |
-| `file` | file | Exported document file |
-| `exportedMimeType` | string | MIME type of the exported file |
-| `headerId` | string | ID of a created header |
-| `footerId` | string | ID of a created footer |
-| `tabId` | string | ID of the added, renamed, or deleted tab |
-| `title` | string | Title of an added tab |
-| `index` | number | Zero-based index of an added tab within its parent |
-| `parentTabId` | string | Parent tab ID of an added tab |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the column was deleted successfully |
 
 </ReferenceDetails>
 
@@ -720,6 +694,11 @@ Replace an existing image in a Google Docs document with a new image from a publ
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `updatedContent` | boolean | Indicates if the image was replaced successfully |
 
 </ReferenceDetails>
@@ -741,6 +720,11 @@ Add an empty default header to a Google Docs document and return its ID. Write i
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `headerId` | string | ID of the created header |
 
 </ReferenceDetails>
@@ -762,6 +746,11 @@ Add an empty default footer to a Google Docs document and return its ID. Write i
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `footerId` | string | ID of the created footer |
 
 </ReferenceDetails>
@@ -785,6 +774,11 @@ Add a new tab to a Google Docs document, optionally nested under another tab, an
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `tabId` | string | ID of the new tab |
 | `title` | string | Title of the new tab |
 | `index` | number | Zero-based index within its parent |
@@ -810,6 +804,11 @@ Rename a tab in a Google Docs document.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `tabId` | string | ID of the renamed tab |
 
 </ReferenceDetails>
@@ -831,6 +830,11 @@ Delete a tab and all its content from a Google Docs document. Its child tabs are
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
 | `tabId` | string | ID of the deleted tab |
 
 </ReferenceDetails>

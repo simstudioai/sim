@@ -1,5 +1,5 @@
 import type { SheetFilterMatchType } from '@/tools/google_sheets/filter'
-import type { ToolResponse } from '@/tools/types'
+import type { ToolOutputProperty, ToolResponse } from '@/tools/types'
 
 interface GoogleSheetsRange {
   sheetId?: number
@@ -315,4 +315,13 @@ export interface GoogleSheetsV2CopySheetResponse extends ToolResponse {
     destinationSpreadsheetId: string
     destinationSpreadsheetUrl: string
   }
+}
+
+export const SPREADSHEET_METADATA_OUTPUT: ToolOutputProperty = {
+  type: 'json',
+  description: 'Spreadsheet metadata including ID and URL',
+  properties: {
+    spreadsheetId: { type: 'string', description: 'Google Sheets spreadsheet ID' },
+    spreadsheetUrl: { type: 'string', description: 'Spreadsheet URL' },
+  },
 }

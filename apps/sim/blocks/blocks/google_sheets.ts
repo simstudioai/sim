@@ -1,4 +1,3 @@
-import { filterUndefined } from '@sim/utils/object'
 import { GoogleSheetsIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
@@ -6,6 +5,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
   createVersionedToolSelector,
+  failToolCallOnError,
   isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
@@ -61,10 +61,7 @@ const TEXT_STYLE_TOGGLES = [
   { id: 'strikethrough', title: 'Strikethrough' },
 ] as const
 
-/**
- * V2 operations sent through `spreadsheets.batchUpdate` structure requests, each run by the tool
- * of the same name and mapped by {@link mapStructureParams}.
- */
+/** V2 operations sent through `spreadsheets.batchUpdate` structure requests, mapped by {@link mapStructureParams}. */
 const STRUCTURE_OPERATIONS = new Set([
   'add_sheet',
   ...SHEET_ID_OPERATIONS.filter((op) => op !== 'delete_rows' && op !== 'delete_sheet'),
@@ -102,7 +99,9 @@ function requiredIndex(value: unknown, label: string): number {
 /**
  * Tool params for the batchUpdate structure operations. `params` carries the block's fields
  * under the tool's param names (the sheet ID, title and index already resolved), so the canvas
- * and a tool call map the same way; blank fields are left out so the tool sends only what is set.
+ * and a tool call map the same way. A blank field maps to an explicit `undefined`: the executor
+ * lays these params over the block's raw inputs, where `title` or `sheetId` can still hold a
+ * value typed for another operation, and the tools send only the fields that are set.
  */
 function mapStructureParams(
   operation: string,
@@ -111,11 +110,11 @@ function mapStructureParams(
   const base = { spreadsheetId: params.spreadsheetId, oauthCredential: params.oauthCredential }
   const optionalNumber = (key: string, label: string) =>
     parseOptionalNumberInput(params[key], label, { integer: true, min: 0 })
-  const withDefined = (fields: Record<string, unknown>) => ({ ...base, ...filterUndefined(fields) })
+  const toolParams = (fields: Record<string, unknown>) => ({ ...base, ...fields })
 
   switch (operation) {
     case 'add_sheet':
-      return withDefined({
+      return toolParams({
         title: optionalText(params.title),
         index: optionalNumber('index', 'Tab position'),
         rowCount: parseOptionalNumberInput(params.rowCount, 'Row count', { integer: true, min: 1 }),
@@ -125,7 +124,7 @@ function mapStructureParams(
         }),
       })
     case 'update_sheet_properties':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         title: optionalText(params.title),
         index: optionalNumber('index', 'Tab position'),
@@ -135,7 +134,7 @@ function mapStructureParams(
         hidden: keepOrBoolean(params.hidden),
       })
     case 'insert_dimension':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         dimension: unlessKept(params.dimension) ?? 'ROWS',
         startIndex: requiredIndex(params.startIndex, 'Start index'),
@@ -143,13 +142,13 @@ function mapStructureParams(
         inheritFromBefore: parseOptionalBooleanInput(params.inheritFromBefore),
       })
     case 'delete_columns':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         startIndex: requiredIndex(params.startIndex, 'Start index'),
         endIndex: requiredIndex(params.endIndex, 'End index'),
       })
     case 'find_replace':
-      return withDefined({
+      return toolParams({
         sheetId: optionalNumber('sheetId', 'Sheet ID'),
         range: optionalText(params.range),
         find: optionalString(params.find),
@@ -160,7 +159,7 @@ function mapStructureParams(
         includeFormulas: parseOptionalBooleanInput(params.includeFormulas),
       })
     case 'sort_range':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
         sortColumn: optionalText(params.sortColumn),
@@ -168,7 +167,7 @@ function mapStructureParams(
       })
     case 'format_cells': {
       const numberFormatType = unlessKept(params.numberFormatType)
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
         ...Object.fromEntries(TEXT_STYLE_TOGGLES.map(({ id }) => [id, keepOrBoolean(params[id])])),
@@ -184,19 +183,19 @@ function mapStructureParams(
       })
     }
     case 'delete_duplicates':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
         comparisonColumns: optionalText(params.comparisonColumns),
       })
     case 'trim_whitespace':
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
       })
     default: {
       const validationType = unlessKept(params.validationType) ?? 'list'
-      return withDefined({
+      return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
         validationType,
@@ -625,14 +624,14 @@ export const GoogleSheetsV2Block: BlockConfig = {
           { text: 'in', field: SPREADSHEET_FIELD, core: true },
         ],
         delete_duplicates: [
-          { text: 'Remove duplicates from', field: 'range' },
-          { text: 'on sheet', field: 'deleteSheetId', core: true },
-          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+          { text: 'Remove duplicates on sheet', field: 'deleteSheetId', core: true },
+          { text: 'in range', field: 'range' },
+          { text: 'of', field: SPREADSHEET_FIELD, core: true },
         ],
         trim_whitespace: [
-          { text: 'Trim whitespace in', field: 'range' },
-          { text: 'on sheet', field: 'deleteSheetId', core: true },
-          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+          { text: 'Trim whitespace on sheet', field: 'deleteSheetId', core: true },
+          { text: 'in range', field: 'range' },
+          { text: 'of', field: SPREADSHEET_FIELD, core: true },
         ],
         set_data_validation: [
           { text: 'Set', field: 'validationType', core: true },
@@ -1474,9 +1473,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     config: {
       tool: createVersionedToolSelector({
         baseToolSelector: (params) => {
-          if (STRUCTURE_OPERATIONS.has(params.operation)) {
-            return `google_sheets_${params.operation}`
-          }
           switch (params.operation) {
             case 'read':
               return 'google_sheets_read'
@@ -1506,6 +1502,26 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
               return 'google_sheets_delete_sheet'
             case 'delete_spreadsheet':
               return 'google_sheets_delete_spreadsheet'
+            case 'add_sheet':
+              return 'google_sheets_add_sheet'
+            case 'update_sheet_properties':
+              return 'google_sheets_update_sheet_properties'
+            case 'insert_dimension':
+              return 'google_sheets_insert_dimension'
+            case 'delete_columns':
+              return 'google_sheets_delete_columns'
+            case 'find_replace':
+              return 'google_sheets_find_replace'
+            case 'sort_range':
+              return 'google_sheets_sort_range'
+            case 'format_cells':
+              return 'google_sheets_format_cells'
+            case 'delete_duplicates':
+              return 'google_sheets_delete_duplicates'
+            case 'trim_whitespace':
+              return 'google_sheets_trim_whitespace'
+            case 'set_data_validation':
+              return 'google_sheets_set_data_validation'
             default:
               throw new Error(`Invalid Google Sheets operation: ${params.operation}`)
           }
@@ -1698,13 +1714,15 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         }
 
         if (STRUCTURE_OPERATIONS.has(operation)) {
-          return mapStructureParams(operation, {
-            ...params,
-            spreadsheetId: effectiveSpreadsheetId,
-            sheetId: blockFieldOrToolArg(context, deleteSheetId, sheetId),
-            title: blockFieldOrToolArg(context, sheetTitle, title),
-            index: blockFieldOrToolArg(context, sheetIndex, rest.index),
-          })
+          return failToolCallOnError(context, () =>
+            mapStructureParams(operation, {
+              ...params,
+              spreadsheetId: effectiveSpreadsheetId,
+              sheetId: blockFieldOrToolArg(context, deleteSheetId, sheetId),
+              title: blockFieldOrToolArg(context, sheetTitle, title),
+              index: blockFieldOrToolArg(context, sheetIndex, rest.index),
+            })
+          )
         }
 
         const effectiveSheetName = sheetName ? String(sheetName).trim() : ''

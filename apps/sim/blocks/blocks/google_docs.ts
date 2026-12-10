@@ -1,8 +1,8 @@
 import { GoogleDocsIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { SERVICE_ACCOUNT_SUBBLOCKS } from '@/blocks/utils'
+import { blockFieldOrToolArg, mapperOperation, SERVICE_ACCOUNT_SUBBLOCKS } from '@/blocks/utils'
 
 const DOCUMENT_FIELD = ['documentId', 'manualDocumentId'] as const
 const FOLDER_FIELD = ['folderSelector', 'folderId'] as const
@@ -14,6 +14,36 @@ const TABLE_DIMENSION_OPERATIONS = [
   'delete_table_row',
   'delete_table_column',
 ]
+
+/**
+ * The tool params that operations fill from their own fields: Copy's title, a tab's title and ID,
+ * and a named range's replacement text each have a field of their own, so a value typed for
+ * another operation under the shared tool param name never reaches them. A tool call's arg under
+ * the tool param name is used when the field is blank.
+ */
+function operationFields(
+  operation: string,
+  context: BlockToolParamsContext | undefined,
+  fields: Record<string, unknown>
+): Record<string, unknown> {
+  switch (operation) {
+    case 'copy_document':
+      return { title: blockFieldOrToolArg(context, fields.copyTitle, fields.title) }
+    case 'add_tab':
+      return { title: blockFieldOrToolArg(context, fields.tabTitle, fields.title) }
+    case 'update_tab':
+      return {
+        title: blockFieldOrToolArg(context, fields.tabTitle, fields.title),
+        tabId: blockFieldOrToolArg(context, fields.targetTabId, fields.tabId),
+      }
+    case 'delete_tab':
+      return { tabId: blockFieldOrToolArg(context, fields.targetTabId, fields.tabId) }
+    case 'replace_named_range_content':
+      return { text: blockFieldOrToolArg(context, fields.namedRangeText, fields.text) }
+    default:
+      return {}
+  }
+}
 
 export const GoogleDocsBlock: BlockConfig = {
   type: 'google_docs',
@@ -105,7 +135,7 @@ export const GoogleDocsBlock: BlockConfig = {
         ],
         copy_document: [
           { text: 'Copy', field: DOCUMENT_FIELD, core: true },
-          { text: 'as', field: 'title' },
+          { text: 'as', field: 'copyTitle' },
           { text: 'into folder', field: FOLDER_FIELD },
         ],
         export_document: [
@@ -136,21 +166,21 @@ export const GoogleDocsBlock: BlockConfig = {
         replace_named_range_content: [
           { text: 'Replace named range', field: NAMED_RANGE_FIELD, core: true },
           { text: 'in', field: DOCUMENT_FIELD, core: true },
-          { text: 'with', field: 'text' },
+          { text: 'with', field: 'namedRangeText' },
         ],
         create_header: [{ text: 'Add a header to', field: DOCUMENT_FIELD, core: true }],
         create_footer: [{ text: 'Add a footer to', field: DOCUMENT_FIELD, core: true }],
         add_tab: [
-          { text: 'Add tab', field: 'title' },
+          { text: 'Add tab', field: 'tabTitle' },
           { text: 'to', field: DOCUMENT_FIELD, core: true },
         ],
         update_tab: [
-          { text: 'Rename tab', field: 'tabId', core: true },
-          { text: 'to', field: 'title', core: true },
+          { text: 'Rename tab', field: 'targetTabId', core: true },
+          { text: 'to', field: 'tabTitle', core: true },
           { text: 'in', field: DOCUMENT_FIELD, core: true },
         ],
         delete_tab: [
-          { text: 'Delete tab', field: 'tabId', core: true },
+          { text: 'Delete tab', field: 'targetTabId', core: true },
           { text: 'from', field: DOCUMENT_FIELD, core: true },
         ],
       },
@@ -260,14 +290,14 @@ Return ONLY the document title - no explanations, no extra text.`,
       },
     },
     {
-      id: 'title',
+      id: 'copyTitle',
       title: 'Copy Title',
       type: 'short-input',
       placeholder: 'Title of the copy (default: "Copy of <original title>")',
       condition: { field: 'operation', value: 'copy_document' },
     },
     {
-      id: 'title',
+      id: 'tabTitle',
       title: 'Tab Title',
       type: 'short-input',
       placeholder: 'Title of the tab',
@@ -360,7 +390,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
       },
     },
     {
-      id: 'text',
+      id: 'namedRangeText',
       title: 'Replacement Text',
       type: 'long-input',
       placeholder: 'Text to put in place of the named range content',
@@ -627,7 +657,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
       id: 'tableStartIndex',
       title: 'Table Start Index',
       type: 'short-input',
-      placeholder: 'Character index where the table starts',
+      placeholder: 'Table startIndex (from Read Document tables output)',
       condition: { field: 'operation', value: TABLE_DIMENSION_OPERATIONS },
       required: true,
     },
@@ -686,7 +716,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
       mode: 'advanced',
     },
     {
-      id: 'tabId',
+      id: 'targetTabId',
       title: 'Tab ID',
       type: 'short-input',
       placeholder: 'ID of the tab (from Read with Read All Tabs on)',
@@ -862,8 +892,18 @@ Return ONLY the text to insert - no explanations, no extra text.`,
             throw new Error(`Invalid Google Docs operation: ${params.operation}`)
         }
       },
-      params: (params) => {
-        const { oauthCredential, documentId, folderId, ...rest } = params
+      params: (params, context) => {
+        const {
+          oauthCredential,
+          documentId,
+          folderId,
+          copyTitle,
+          tabTitle,
+          namedRangeText,
+          targetTabId,
+          ...rest
+        } = params
+        const operation = mapperOperation(params, context)
 
         const effectiveDocumentId = documentId ? String(documentId).trim() : ''
         const effectiveFolderId = folderId ? String(folderId).trim() : ''
@@ -900,6 +940,15 @@ Return ONLY the text to insert - no explanations, no extra text.`,
         return {
           ...rest,
           ...coerced,
+          ...operationFields(operation, context, {
+            copyTitle,
+            tabTitle,
+            namedRangeText,
+            targetTabId,
+            title: rest.title,
+            text: rest.text,
+            tabId: rest.tabId,
+          }),
           documentId: effectiveDocumentId || undefined,
           folderId: effectiveFolderId || undefined,
           oauthCredential,
@@ -943,6 +992,10 @@ Return ONLY the text to insert - no explanations, no extra text.`,
     includeTabsContent: { type: 'boolean', description: 'Read every tab of the document' },
     suggestionsViewMode: { type: 'string', description: 'How suggested edits are returned' },
     tabId: { type: 'string', description: 'Target tab ID in a multi-tab document' },
+    copyTitle: { type: 'string', description: 'Title of the copied document' },
+    tabTitle: { type: 'string', description: 'Title of the tab to add or rename to' },
+    namedRangeText: { type: 'string', description: 'Replacement text for a named range' },
+    targetTabId: { type: 'string', description: 'ID of the tab to rename or delete' },
     searchByRegex: { type: 'boolean', description: 'Treat find text as a regular expression' },
     segmentId: { type: 'string', description: 'Header or footer ID to insert text into' },
     exportFormat: { type: 'string', description: 'Format to export the document to' },
@@ -961,6 +1014,11 @@ Return ONLY the text to insert - no explanations, no extra text.`,
   },
   outputs: {
     content: { type: 'string', description: 'Document content' },
+    tables: {
+      type: 'json',
+      description: 'Top-level tables of a read document: [{startIndex, rows, columns}]',
+      condition: { field: 'operation', value: 'read' },
+    },
     metadata: {
       type: 'json',
       description: 'Document metadata (documentId, title, mimeType, url, revisionId on read)',
@@ -977,14 +1035,46 @@ Return ONLY the text to insert - no explanations, no extra text.`,
     },
     objectId: { type: 'string', description: 'ID of an inserted inline image object' },
     namedRangeId: { type: 'string', description: 'ID of a created named range' },
-    file: { type: 'file', description: 'Exported document file' },
-    exportedMimeType: { type: 'string', description: 'MIME type of the exported file' },
-    headerId: { type: 'string', description: 'ID of a created header' },
-    footerId: { type: 'string', description: 'ID of a created footer' },
-    tabId: { type: 'string', description: 'ID of the added, renamed, or deleted tab' },
-    title: { type: 'string', description: 'Title of an added tab' },
-    index: { type: 'number', description: 'Zero-based index of an added tab within its parent' },
-    parentTabId: { type: 'string', description: 'Parent tab ID of an added tab' },
+    file: {
+      type: 'file',
+      description: 'Exported document file',
+      condition: { field: 'operation', value: 'export_document' },
+    },
+    exportedMimeType: {
+      type: 'string',
+      description: 'MIME type of the exported file',
+      condition: { field: 'operation', value: 'export_document' },
+    },
+    headerId: {
+      type: 'string',
+      description: 'ID of a created header',
+      condition: { field: 'operation', value: 'create_header' },
+    },
+    footerId: {
+      type: 'string',
+      description: 'ID of a created footer',
+      condition: { field: 'operation', value: 'create_footer' },
+    },
+    tabId: {
+      type: 'string',
+      description: 'ID of the added, renamed, or deleted tab',
+      condition: { field: 'operation', value: ['add_tab', 'update_tab', 'delete_tab'] },
+    },
+    title: {
+      type: 'string',
+      description: 'Title of an added tab',
+      condition: { field: 'operation', value: 'add_tab' },
+    },
+    index: {
+      type: 'number',
+      description: 'Zero-based index of an added tab within its parent',
+      condition: { field: 'operation', value: 'add_tab' },
+    },
+    parentTabId: {
+      type: 'string',
+      description: 'Parent tab ID of an added tab',
+      condition: { field: 'operation', value: 'add_tab' },
+    },
   },
 }
 

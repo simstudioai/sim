@@ -2,10 +2,10 @@ import type {
   GoogleDocsReplaceNamedRangeContentResponse,
   GoogleDocsToolParams,
 } from '@/tools/google_docs/types'
+import { DOCUMENT_METADATA_OUTPUT } from '@/tools/google_docs/types'
 import {
   batchUpdateUrl,
   buildTabsCriteria,
-  DOCUMENT_METADATA_OUTPUT,
   jsonAuthHeaders,
   readBatchUpdateResponse,
   resolveTabId,

@@ -1,6 +1,6 @@
 import type { UserFile } from '@/executor/types'
-import type { GoogleDocsTabContent } from '@/tools/google_docs/utils'
-import type { ToolResponse } from '@/tools/types'
+import type { GoogleDocsTabContent, GoogleDocsTableLocation } from '@/tools/google_docs/utils'
+import type { ToolOutputProperty, ToolResponse } from '@/tools/types'
 
 interface GoogleDocsMetadata {
   documentId: string
@@ -16,6 +16,7 @@ export interface GoogleDocsReadResponse extends ToolResponse {
   output: {
     content: string
     metadata: GoogleDocsMetadata
+    tables: GoogleDocsTableLocation[]
     tabs?: GoogleDocsTabContent[]
   }
 }
@@ -228,4 +229,15 @@ export interface GoogleDocsToolParams {
   parentTabId?: string
   tabIndex?: number
   searchByRegex?: boolean
+}
+
+export const DOCUMENT_METADATA_OUTPUT: ToolOutputProperty = {
+  type: 'json',
+  description: 'Updated document metadata including ID, title, and URL',
+  properties: {
+    documentId: { type: 'string', description: 'Google Docs document ID' },
+    title: { type: 'string', description: 'Document title' },
+    mimeType: { type: 'string', description: 'Document MIME type' },
+    url: { type: 'string', description: 'Document URL' },
+  },
 }

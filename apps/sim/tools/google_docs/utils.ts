@@ -1,5 +1,4 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import type { ToolOutputProperty } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -42,9 +41,9 @@ export function parseOptionalNumber(value: unknown): number | undefined {
 
 /**
  * Build a `Location` for a batchUpdate request when an insertion index is
- * provided, otherwise fall back to `endOfSegmentLocation` (end of the body).
- * The Docs API treats index 0 as invalid, so a positive index is required to
- * use an explicit location.
+ * provided, otherwise fall back to `endOfSegmentLocation` (end of the segment).
+ * The body opens with a section break at index 0, so a body insert needs a
+ * positive index; a header or footer segment starts its text at index 0.
  */
 export function buildInsertLocation(
   rawIndex?: unknown,
@@ -55,7 +54,7 @@ export function buildInsertLocation(
   | { endOfSegmentLocation: { tabId?: string; segmentId?: string } } {
   const target = { ...(segmentId ? { segmentId } : {}), ...(tabId ? { tabId } : {}) }
   const index = parseOptionalNumber(rawIndex)
-  if (index !== undefined && index >= 1) {
+  if (index !== undefined && index >= (segmentId ? 0 : 1)) {
     return { location: { index, ...target } }
   }
   return { endOfSegmentLocation: target }
@@ -163,17 +162,6 @@ export function requireIndex(value: unknown, label: string): number {
   return parsed
 }
 
-export const DOCUMENT_METADATA_OUTPUT: ToolOutputProperty = {
-  type: 'json',
-  description: 'Updated document metadata including ID, title, and URL',
-  properties: {
-    documentId: { type: 'string', description: 'Google Docs document ID' },
-    title: { type: 'string', description: 'Document title' },
-    mimeType: { type: 'string', description: 'Document MIME type' },
-    url: { type: 'string', description: 'Document URL' },
-  },
-}
-
 function readString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
@@ -232,6 +220,32 @@ export function extractTextFromDocument(document: unknown): string {
   return extractStructuralElementsText(document.body.content)
 }
 
+/** A table in a document body: where it starts (the table operations' `tableStartIndex`) and its size. */
+export interface GoogleDocsTableLocation {
+  startIndex: number
+  rows: number | null
+  columns: number | null
+}
+
+/** The top-level tables of a document (or `DocumentTab`) body, in document order. */
+export function listDocumentTables(document: unknown): GoogleDocsTableLocation[] {
+  if (!isRecordLike(document) || !isRecordLike(document.body)) return []
+  const content = document.body.content
+  if (!Array.isArray(content)) return []
+  const tables: GoogleDocsTableLocation[] = []
+  for (const element of content) {
+    if (!isRecordLike(element) || !isRecordLike(element.table)) continue
+    if (typeof element.startIndex !== 'number') continue
+    const { rows, columns } = element.table
+    tables.push({
+      startIndex: element.startIndex,
+      rows: typeof rows === 'number' ? rows : null,
+      columns: typeof columns === 'number' ? columns : null,
+    })
+  }
+  return tables
+}
+
 export interface GoogleDocsTabContent {
   tabId: string | null
   title: string | null
@@ -239,6 +253,7 @@ export interface GoogleDocsTabContent {
   index: number | null
   nestingLevel: number | null
   content: string
+  tables: GoogleDocsTableLocation[]
 }
 
 /**
@@ -259,6 +274,7 @@ export function flattenDocumentTabs(tabs: unknown): GoogleDocsTabContent[] {
         index: typeof props.index === 'number' ? props.index : null,
         nestingLevel: typeof props.nestingLevel === 'number' ? props.nestingLevel : null,
         content: extractTextFromDocument(tab.documentTab),
+        tables: listDocumentTables(tab.documentTab),
       })
       if (Array.isArray(tab.childTabs)) visit(tab.childTabs)
     }

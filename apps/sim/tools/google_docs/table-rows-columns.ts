@@ -3,9 +3,9 @@ import type {
   GoogleDocsTableDimensionResponse,
   GoogleDocsToolParams,
 } from '@/tools/google_docs/types'
+import { DOCUMENT_METADATA_OUTPUT } from '@/tools/google_docs/types'
 import {
   batchUpdateUrl,
-  DOCUMENT_METADATA_OUTPUT,
   jsonAuthHeaders,
   readBatchUpdateResponse,
   requireIndex,
@@ -48,7 +48,7 @@ const TABLE_PARAMS: TableParams = {
     required: true,
     visibility: 'user-or-llm',
     description:
-      "The character index where the table starts: the startIndex of the table's structural element in the document body, as the Docs API documents.get returns it",
+      "The index where the table starts: a startIndex from Read Document's tables output (or the tab's tables when reading every tab)",
   },
   rowIndex: {
     type: 'number',
@@ -71,18 +71,9 @@ const TABLE_PARAMS: TableParams = {
   },
 }
 
-/** Response handling and outputs shared by the table row and column tools. */
-function tableDimensionResult(outcome: string) {
-  return {
-    transformResponse: async (response: Response) => {
-      const { metadata } = await readBatchUpdateResponse(response)
-      return { success: true, output: { updatedContent: true, metadata } }
-    },
-    outputs: {
-      updatedContent: { type: 'boolean', description: outcome },
-      metadata: DOCUMENT_METADATA_OUTPUT,
-    },
-  } satisfies Pick<TableDimensionTool, 'transformResponse' | 'outputs'>
+async function transformTableResponse(response: Response) {
+  const { metadata } = await readBatchUpdateResponse(response)
+  return { success: true, output: { updatedContent: true, metadata } }
 }
 
 export const insertTableRowTool: TableDimensionTool = {
@@ -118,7 +109,14 @@ export const insertTableRowTool: TableDimensionTool = {
       ],
     }),
   },
-  ...tableDimensionResult('Indicates if the row was inserted successfully'),
+  transformResponse: transformTableResponse,
+  outputs: {
+    updatedContent: {
+      type: 'boolean',
+      description: 'Indicates if the row was inserted successfully',
+    },
+    metadata: DOCUMENT_METADATA_OUTPUT,
+  },
 }
 
 export const insertTableColumnTool: TableDimensionTool = {
@@ -154,7 +152,14 @@ export const insertTableColumnTool: TableDimensionTool = {
       ],
     }),
   },
-  ...tableDimensionResult('Indicates if the column was inserted successfully'),
+  transformResponse: transformTableResponse,
+  outputs: {
+    updatedContent: {
+      type: 'boolean',
+      description: 'Indicates if the column was inserted successfully',
+    },
+    metadata: DOCUMENT_METADATA_OUTPUT,
+  },
 }
 
 export const deleteTableRowTool: TableDimensionTool = {
@@ -174,7 +179,14 @@ export const deleteTableRowTool: TableDimensionTool = {
       requests: [{ deleteTableRow: { tableCellLocation: buildTableCellLocation(params) } }],
     }),
   },
-  ...tableDimensionResult('Indicates if the row was deleted successfully'),
+  transformResponse: transformTableResponse,
+  outputs: {
+    updatedContent: {
+      type: 'boolean',
+      description: 'Indicates if the row was deleted successfully',
+    },
+    metadata: DOCUMENT_METADATA_OUTPUT,
+  },
 }
 
 export const deleteTableColumnTool: TableDimensionTool = {
@@ -194,5 +206,12 @@ export const deleteTableColumnTool: TableDimensionTool = {
       requests: [{ deleteTableColumn: { tableCellLocation: buildTableCellLocation(params) } }],
     }),
   },
-  ...tableDimensionResult('Indicates if the column was deleted successfully'),
+  transformResponse: transformTableResponse,
+  outputs: {
+    updatedContent: {
+      type: 'boolean',
+      description: 'Indicates if the column was deleted successfully',
+    },
+    metadata: DOCUMENT_METADATA_OUTPUT,
+  },
 }

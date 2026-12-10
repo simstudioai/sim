@@ -1,10 +1,10 @@
+import { SPREADSHEET_METADATA_OUTPUT } from '@/tools/google_sheets/types'
 import {
   a1ToGridRange,
   GRID_RANGE_PARAM,
   readSheetsBatchUpdate,
   SHEET_ID_PARAM,
   SHEETS_BATCH_UPDATE_REQUEST,
-  SPREADSHEET_METADATA_OUTPUT,
   SPREADSHEET_PARAMS,
   type SpreadsheetMetadata,
 } from '@/tools/google_sheets/utils'

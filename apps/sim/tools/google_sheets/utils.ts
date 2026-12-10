@@ -431,15 +431,6 @@ export async function readSheetsBatchUpdate(
   }
 }
 
-export const SPREADSHEET_METADATA_OUTPUT: ToolOutputProperty = {
-  type: 'json',
-  description: 'Spreadsheet metadata including ID and URL',
-  properties: {
-    spreadsheetId: { type: 'string', description: 'Google Sheets spreadsheet ID' },
-    spreadsheetUrl: { type: 'string', description: 'Spreadsheet URL' },
-  },
-}
-
 /** The range a read without one covers: rows 1 to 1000 of columns A to Z. */
 export const DEFAULT_READ_RANGE = 'A1:Z1000'
 const DEFAULT_READ_ROWS = 1000

@@ -303,8 +303,8 @@ async function fetchSheetState(
     valueRenderOption,
     dateTimeRenderOption,
   })
-  params.append('ranges', `${sheetName}!A:Z`)
-  params.append('ranges', `${sheetName}!1:${HEADER_SCAN_ROWS}`)
+  params.append('ranges', sheetRange(sheetName, 'A:Z'))
+  params.append('ranges', sheetRange(sheetName, `1:${HEADER_SCAN_ROWS}`))
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchGet?${params.toString()}`
 
   const response = await outboundFetch(url, {
@@ -346,6 +346,19 @@ async function fetchSheetState(
   return { rowCount, headers, headerRowIndex }
 }
 
+/**
+ * An A1 range on the named sheet. The title is quoted (with any `'` doubled): Sheets requires
+ * quotes for titles with spaces or special characters and accepts them on any title. A name
+ * typed already quoted is used as given.
+ */
+function sheetRange(sheetName: string, cells: string): string {
+  const quoted =
+    sheetName.length > 1 && sheetName.startsWith("'") && sheetName.endsWith("'")
+      ? sheetName
+      : `'${sheetName.replace(/'/g, "''")}'`
+  return `${quoted}!${cells}`
+}
+
 async function fetchRowRange(
   accessToken: string,
   spreadsheetId: string,
@@ -355,13 +368,12 @@ async function fetchRowRange(
   valueRenderOption: ValueRenderOption,
   dateTimeRenderOption: DateTimeRenderOption
 ): Promise<string[][]> {
-  const encodedSheet = encodeURIComponent(sheetName)
   const params = new URLSearchParams({
     fields: 'values',
     valueRenderOption,
     dateTimeRenderOption,
   })
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!${startRow}:${endRow}?${params.toString()}`
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(sheetRange(sheetName, `${startRow}:${endRow}`))}?${params.toString()}`
 
   const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },

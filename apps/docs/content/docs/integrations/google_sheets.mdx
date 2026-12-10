@@ -473,6 +473,9 @@ Add a new sheet (tab) to a Google Sheets spreadsheet
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | Numeric ID of the new sheet |
 | `title` | string | Name of the new sheet |
@@ -505,6 +508,9 @@ Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hid
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the updated sheet |
 | `updatedFields` | array | The sheet properties that were changed \(e.g. title, tabColorStyle\) |
@@ -532,6 +538,9 @@ Insert empty rows or columns into a sheet, shifting existing cells down or to th
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `dimension` | string | ROWS or COLUMNS |
@@ -559,6 +568,9 @@ Delete columns from a sheet, shifting the columns to their right to the left
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `startIndex` | number | Start index of the deleted columns \(inclusive\) |
@@ -590,6 +602,9 @@ Find and replace text across a spreadsheet, one sheet, or a range. Returns how m
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `occurrencesChanged` | number | Number of occurrences replaced |
 | `valuesChanged` | number | Number of non-formula cells changed |
@@ -619,6 +634,9 @@ Sort the rows of a range by one column. Start the range below a header row so th
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sorted sheet |
 | `sortColumn` | string | Column the rows were sorted by |
@@ -657,6 +675,9 @@ Format a range of cells: bold, italic, font, text and background color, alignmen
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the formatted sheet |
 | `updatedFields` | array | The cell format fields that were set |
@@ -682,6 +703,9 @@ Remove duplicate rows from a range, keeping the first occurrence. Start the rang
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `duplicatesRemovedCount` | number | Number of duplicate rows removed |
@@ -706,6 +730,9 @@ Trim leading and trailing whitespace in every cell of a range and collapse runs 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `cellsChangedCount` | number | Number of cells whose value changed |
@@ -735,6 +762,9 @@ Add a dropdown list or checkboxes to a range of cells, or clear the validation f
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
 | `spreadsheetId` | string | Google Sheets spreadsheet ID |
 | `sheetId` | number | The numeric ID of the sheet |
 | `validationType` | string | list, checkbox or clear |
