@@ -55,11 +55,7 @@ import type {
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { BlockTile } from '@/blocks/block-tile'
 import { useDeployedWorkflowState } from '@/hooks/queries/deployments'
-import {
-  useAddWorkflowGroup,
-  useUpdateColumn,
-  useUpdateWorkflowGroup,
-} from '@/hooks/queries/tables'
+import { useAddWorkflowGroup, useUpdateWorkflowGroup } from '@/hooks/queries/tables'
 
 const OUTPUT_VALUE_SEPARATOR = '::'
 
@@ -104,7 +100,6 @@ export function WorkflowSidebarBody({
   onColumnRename,
   onBack,
 }: WorkflowSidebarBodyProps) {
-  const updateColumn = useUpdateColumn({ workspaceId, tableId })
   const addWorkflowGroup = useAddWorkflowGroup({ workspaceId, tableId })
   const updateWorkflowGroup = useUpdateWorkflowGroup({ workspaceId, tableId })
 
@@ -167,14 +162,18 @@ export function WorkflowSidebarBody({
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>(
     () => existingGroup?.workflowId ?? (config.mode === 'create' ? (config.workflowId ?? '') : '')
   )
-  // Input field name → table column name. Seeded from the group's persisted
-  // mappings; edited via the "Inputs" panel under auto-run. Unmapped fields are
-  // auto-filled post-load with a same-named column (see `inputMappingsHydrated`).
-  const [inputMappings, setInputMappings] = useState<Record<string, string>>(() => {
+  const seedInputMappings = (workflowId: string): Record<string, string> => {
     const seed: Record<string, string> = {}
-    for (const m of existingGroup?.inputMappings ?? []) seed[m.inputName] = m.columnName
+    if (existingGroup?.workflowId !== workflowId) return seed
+    for (const m of existingGroup.inputMappings ?? []) seed[m.inputName] = m.columnName
     return seed
-  })
+  }
+  // Input field name → table column name; edited via the "Inputs" panel under
+  // auto-run. Unmapped fields are auto-filled post-load with a same-named column
+  // (see `inputMappingsHydrated`).
+  const [inputMappings, setInputMappings] = useState<Record<string, string>>(() =>
+    seedInputMappings(selectedWorkflowId)
+  )
   const [inputMappingsHydrated, setInputMappingsHydrated] = useState(false)
   // Advanced disclosure for the inputs panel. Hidden by default (normal
   // workflows don't need it); auto-expanded when the group already has mappings
@@ -283,7 +282,12 @@ export function WorkflowSidebarBody({
   // Once the workflow's blocks are loaded, re-encode persisted `{blockId, path}`
   // entries into the picker's encoded form. Stale entries (block deleted or
   // path removed) are dropped silently — the user can re-pick on save.
-  if (!outputsHydrated && existingGroup?.outputs.length && blockOutputGroups.length > 0) {
+  if (
+    !outputsHydrated &&
+    existingGroup?.workflowId === selectedWorkflowId &&
+    existingGroup.outputs.length &&
+    blockOutputGroups.length > 0
+  ) {
     const encoded: string[] = []
     if (config.mode === 'edit-output' && existingColumn) {
       // Single-output sub-mode: only seed the picker with this column's mapping.
@@ -384,6 +388,19 @@ export function WorkflowSidebarBody({
 
   const isEditOutputMode = config.mode === 'edit-output'
 
+  /**
+   * Output and input selections belong to one workflow's blocks and Start inputs, so
+   * switching workflows drops them and re-hydrates from the new workflow once it loads.
+   */
+  function handleWorkflowChange(workflowId: string) {
+    if (workflowId === selectedWorkflowId) return
+    setSelectedWorkflowId(workflowId)
+    setSelectedOutputs([])
+    setOutputsHydrated(false)
+    setInputMappings(seedInputMappings(workflowId))
+    setInputMappingsHydrated(false)
+  }
+
   async function handleSave() {
     const trimmedName = columnNameInput.trim()
 
@@ -415,27 +432,24 @@ export function WorkflowSidebarBody({
               : null
           const newPick = orderedOutputs[0]
           if (!newPick) throw new Error('Pick an output')
-          if (renamedColumn) {
-            await updateColumn.mutateAsync({
-              columnName: renamedColumn.from,
-              updates: { name: renamedColumn.to },
-            })
-            onColumnRename?.(renamedColumn.from, renamedColumn.to)
-          }
-          // Reference the post-rename column name in mappingUpdates. The
-          // server applies the mapping swap and clears the column's row data
-          // so the next workflow run repopulates from the new source.
-          const targetColumnName = renamedColumn?.to ?? existingColumn.name
+          // One write: the server renames the column and swaps its mapping in the
+          // same transaction, then clears its row data so the next run repopulates.
           await updateWorkflowGroup.mutateAsync({
             groupId: existingGroup.id,
             workflowId: selectedWorkflowId,
             name: existingGroup.name,
             dependencies,
             mappingUpdates: [
-              { columnName: targetColumnName, blockId: newPick.blockId, path: newPick.path },
+              {
+                columnName: getColumnId(existingColumn),
+                blockId: newPick.blockId,
+                path: newPick.path,
+                newName: renamedColumn?.to,
+              },
             ],
           })
-          toast.success(`Saved "${targetColumnName}"`)
+          if (renamedColumn) onColumnRename?.(renamedColumn.from, renamedColumn.to)
+          toast.success(`Saved "${renamedColumn?.to ?? existingColumn.name}"`)
         } else {
           // edit-group: full output diff with new-column derivation.
           const taken = new Set(allColumns.map((c) => c.name))
@@ -508,7 +522,7 @@ export function WorkflowSidebarBody({
     } catch (err) {
       if (isValidationError(err)) {
         const nameIssue =
-          findValidationIssue(err, ['updates', 'name']) ??
+          findValidationIssue(err, ['newName']) ??
           findValidationIssue(err, ['name']) ??
           findValidationIssue(err, ['columnName'])
         if (nameIssue) {
@@ -524,11 +538,7 @@ export function WorkflowSidebarBody({
   // eligibility predicate would never fire the workflow. Block Save and
   // surface an inline error so the user picks a column.
   const depsValid = !autoRun || deps.length > 0
-  const saveDisabled =
-    addWorkflowGroup.isPending ||
-    updateWorkflowGroup.isPending ||
-    updateColumn.isPending ||
-    !depsValid
+  const saveDisabled = addWorkflowGroup.isPending || updateWorkflowGroup.isPending || !depsValid
   const title =
     config.mode === 'create' && config.kind === 'enrichment' && config.enrichmentName
       ? config.enrichmentName
@@ -672,7 +682,7 @@ export function WorkflowSidebarBody({
                 .map((workflow) => ({ label: workflow.name, value: workflow.id })) ?? []
             }
             value={selectedWorkflowId}
-            onChange={(v) => setSelectedWorkflowId(v)}
+            onChange={handleWorkflowChange}
             placeholder='Select a workflow'
             disabled={!workflows || workflows.length === 0 || isEditOutputMode || isEnrichment}
             emptyMessage='No deployed workflows available'

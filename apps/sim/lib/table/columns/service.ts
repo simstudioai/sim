@@ -281,7 +281,7 @@ export async function addTableColumn(
 }
 
 /**
- * Renames a column in a table's schema and updates all row data keys.
+ * Renames a column in a table's schema; rows key on the stable column id, so no row data is rewritten.
  *
  * @param data - Rename column data
  * @param requestId - Request ID for logging
@@ -297,46 +297,17 @@ export async function renameColumn(
     data.tableId,
     async (table, trx) => {
       assertSchemaMutable(table)
-      if (!NAME_PATTERN.test(data.newName)) {
-        throw new OrchestrationError(
-          'validation',
-          `Invalid column name "${data.newName}". Column names must start with a letter or underscore, followed by alphanumeric characters or underscores.`
-        )
-      }
-
-      if (data.newName.length > TABLE_LIMITS.MAX_COLUMN_NAME_LENGTH) {
-        throw new OrchestrationError(
-          'validation',
-          `Column name exceeds maximum length (${TABLE_LIMITS.MAX_COLUMN_NAME_LENGTH} characters)`
-        )
-      }
-
       const schema = table.schema
       const columnIndex = schema.columns.findIndex((c) => columnMatchesRef(c, data.oldName))
       if (columnIndex === -1) {
         throw new OrchestrationError('not_found', `Column "${data.oldName}" not found`)
       }
-
-      if (
-        schema.columns.some(
-          (c, i) => i !== columnIndex && c.name.toLowerCase() === data.newName.toLowerCase()
-        )
-      ) {
-        throw new OrchestrationError('validation', `Column "${data.newName}" already exists`)
-      }
-
-      const targetColumn = schema.columns[columnIndex]
-      const actualOldName = targetColumn.name
+      const actualOldName = schema.columns[columnIndex].name
 
       // Rename is metadata-only: stored rows, metadata, and workflow-group refs all
-      // key on the column's stable id, which a rename never changes — so this is a
-      // pure schema write, no per-row JSONB rewrite or group/metadata cascade.
-      // Stamp the current storage key as the id (for any not-yet-backfilled column)
-      // so existing rows stay reachable as the display name changes.
-      const columnId = targetColumn.id ?? actualOldName
-      const updatedColumns = schema.columns.map((c, i) =>
-        i === columnIndex ? { ...c, id: columnId, name: data.newName } : c
-      )
+      // key on the column's stable id, which a rename never changes.
+      const renamed = applyPendingRename(schema.columns, columnIndex, data.newName)
+      const updatedColumns = schema.columns.map((c, i) => (i === columnIndex ? renamed : c))
       const updatedSchema: TableSchema = { ...schema, columns: updatedColumns }
       assertValidSchema(updatedSchema, table.metadata?.columnOrder)
 
@@ -683,8 +654,10 @@ export async function hasDuplicateValues(
  * can commit and then fail — and since a rename is metadata-only (rows key on
  * the stable column id), there is nothing forcing it to be its own write.
  *
- * Returns the column unchanged when there is no rename to apply. Exported so
- * the collision and name-shape rules are testable without a transaction.
+ * A column that predates the id backfill gets its current storage key stamped
+ * as its id, so its rows stay reachable under the new name.
+ *
+ * Returns the column unchanged when there is no rename to apply.
  */
 export function applyPendingRename(
   columns: ColumnDefinition[],
@@ -709,7 +682,7 @@ export function applyPendingRename(
   if (columns.some((c, i) => i !== columnIndex && c.name.toLowerCase() === newName.toLowerCase())) {
     throw new OrchestrationError('validation', `Column "${newName}" already exists`)
   }
-  return { ...column, name: newName }
+  return { ...column, id: getColumnId(column), name: newName }
 }
 
 /**
