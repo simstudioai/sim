@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import { TEST_CATALOG } from './catalog.test-helpers'
+import { type CompileResult, compileWorkflow } from './index'
+
+const IMPORTS =
+  "import { agent, api, credential, ref, t, trigger, workflow } from '@sim/workflow-sdk'"
+
+function compile(top: string, body: string): CompileResult {
+  return compileWorkflow({
+    entry: {
+      path: 'workflow.ts',
+      text: `// @sim-sdk 1\n${IMPORTS}\n${top}\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
+    },
+    files: new Map(),
+    catalog: TEST_CATALOG,
+    sdkMajor: 1,
+  })
+}
+
+const START = "const start = trigger.start('Start')"
+
+describe('literal consts', () => {
+  it.each([
+    [
+      'a string read as a param at the top level',
+      "const URL = 'https://x'",
+      "const a = api('A', { url: URL })",
+      "const a = api('A', { url: 'https://x' })",
+    ],
+    [
+      'a backtick string spliced into a t template',
+      'const HOST = `x.io`',
+      "const a = api('A', { url: t`https://${HOST}/${start.input}` })",
+      "const a = api('A', { url: t`https://x.io/${start.input}` })",
+    ],
+    [
+      'an object and a number in a JSON param, by shorthand',
+      "const headers = { Accept: 'json', 2: -2 }",
+      "const a = api('A', { url: 'u', headers })",
+      "const a = api('A', { url: 'u', headers: { Accept: 'json', 2: -2 } })",
+    ],
+    [
+      'a const named like an output, read beside that output',
+      "const status = 'ok'",
+      "const a = api('A', { url: 'u' })\nconst b = api('B', { url: t`${a.status} ${status}` })",
+      "const a = api('A', { url: 'u' })\nconst b = api('B', { url: t`${a.status} ok` })",
+    ],
+  ])('stores %s as the literal written there would', (_, top, body, inlined) => {
+    const withConst = compile(top, `${START}\n${body}`)
+    const written = compile('', `${START}\n${inlined}`)
+    expect(withConst.diagnostics.filter((d) => d.code.startsWith('E_'))).toEqual([])
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it('stores a const declared in the workflow body', () => {
+    const withConst = compile(
+      '',
+      `${START}\nconst URL = 'https://x'\nconst a = api('A', { url: URL })`
+    )
+    const written = compile('', `${START}\nconst a = api('A', { url: 'https://x' })`)
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it.each([
+    [
+      'a t template reading an output, spliced into another const',
+      "const SYS = 'Be brief.'\nconst prompt = t`${SYS} ${start.input}`\nconst a = api('A', { url: prompt })",
+      "const a = api('A', { url: t`Be brief. ${start.input}` })",
+    ],
+    [
+      'an object written as const',
+      "const headers = { Accept: 'json' } as const\nconst a = api('A', { url: 'u', headers })",
+      "const a = api('A', { url: 'u', headers: { Accept: 'json' } })",
+    ],
+  ])('stores %s in a body as written in place', (_, body, inlined) => {
+    const withConst = compile('', `${START}\n${body}`)
+    const written = compile('', `${START}\n${inlined}`)
+    expect(withConst.diagnostics.filter((d) => d.code.startsWith('E_'))).toEqual([])
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it('refuses a top-level template reading an output, which the top level cannot see', () => {
+    const result = compile(
+      'const prompt = t`${start.input}`',
+      `${START}\nconst a = api('A', { url: prompt })`
+    )
+    expect(result.workflow).toBeNull()
+  })
+
+  it('ends on a const that reads itself', () => {
+    const result = compile(
+      '',
+      [START, 'const p = t`${p}`', "const a = api('A', { url: p })"].join('\n')
+    )
+    expect(result.workflow).toBeNull()
+  })
+
+  it('stops with E_LIMIT_EXCEEDED when consts that read each other would grow the file without bound', () => {
+    const doubling = Array.from(
+      { length: 40 },
+      (_, index) => `const c${index + 1} = t\`\${c${index}}\${c${index}}\``
+    )
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1\n${IMPORTS}\nexport default workflow('Test', {}, () => {\n${[
+          START,
+          'const c0 = t`${start.input}`',
+          ...doubling,
+          "const a = api('A', { url: c40 })",
+        ].join('\n')}\n})\n`,
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+      limits: { maxTotalBytes: 100_000 },
+    })
+    expect(result.workflow).toBeNull()
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it('stores a template const written with an aliased SDK tag', () => {
+    const aliased = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1\nimport { api, t as text, trigger, workflow } from '@sim/workflow-sdk'\nconst HOST = text\`x.io\`\nexport default workflow('Test', {}, () => {\n${START}\nconst a = api('A', { url: HOST })\n})\n`,
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    const written = compile('', `${START}\nconst a = api('A', { url: t\`x.io\` })`)
+    expect(aliased.workflow).toEqual(written.workflow)
+  })
+
+  it('still refuses a const whose name is bound twice', () => {
+    const result = compile("const a = 'https://x'", `${START}\nconst a = api('A', { url: a })`)
+    expect(result.workflow).toBeNull()
+  })
+
+  it.each([
+    ['a computed value', "const URL = 'https://' + 'x'"],
+    ['an SDK value call', "const URL = ref('start.url')"],
+    ['a resource', "const URL = credential('k')"],
+  ])('still refuses a const holding %s', (_, top) => {
+    const result = compile(top, `${START}\nconst a = api('A', { url: URL })`)
+    expect(result.workflow).toBeNull()
+  })
+})

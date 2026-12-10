@@ -13,7 +13,7 @@ import {
   type VariableType,
 } from '@sim/workflow-types/workflow'
 import { edgeTupleKey, encodeAnchor, portKey } from '../anchors'
-import { literalText } from '../babel'
+import { boundNames, literalText } from '../babel'
 import { compareEdges } from '../canonicalize/edges'
 import type { BlockCatalog } from '../catalog/types'
 import { parseStoredPath } from '../code-files/ref-path'
@@ -57,6 +57,7 @@ import {
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
+import { inlineLiteralConsts } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
@@ -230,26 +231,6 @@ function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean
     if (!path || binding?.kind !== 'sdk') return true
     return path.rest.length === 0 && SDK_VALUE_FUNCTIONS.has(binding.name)
   })
-}
-
-/** The names a declaration pattern binds: `a`, `{ a, b: c, ...d }`, `[a, b = 1, ...c]`. */
-function boundNames(pattern: Node | null): string[] {
-  switch (pattern?.type) {
-    case 'Identifier':
-      return [pattern.name]
-    case 'ObjectPattern':
-      return pattern.properties.flatMap((property) =>
-        boundNames(property.type === 'RestElement' ? property : property.value)
-      )
-    case 'ArrayPattern':
-      return pattern.elements.flatMap(boundNames)
-    case 'AssignmentPattern':
-      return boundNames(pattern.left)
-    case 'RestElement':
-      return boundNames(pattern.argument)
-    default:
-      return []
-  }
 }
 
 /** Module scope: the SDK's named imports. */
@@ -709,6 +690,18 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
+  const overBudget = inlineLiteralConsts(ast, limits.maxTotalBytes)
+  if (overBudget) {
+    reporter.report(
+      'E_LIMIT_EXCEEDED',
+      `Writing each const's value where it is read makes the workflow larger than ${limits.maxTotalBytes} bytes.`,
+      { file, start: overBudget.start ?? 0, end: overBudget.end ?? 0 },
+      {
+        hint: 'Read a long value from one block (a workflow variable or a Function) instead of a const.',
+      }
+    )
+    return emptyResult(reporter, parsed.sdkMajor)
+  }
 
   const storedUnread = input.stored === undefined ? input.storedUnread : undefined
   const ctx: CompileContext = {
