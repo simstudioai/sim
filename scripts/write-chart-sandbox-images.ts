@@ -77,8 +77,8 @@ function renderedPrePullImage(): string {
     '--set',
     [
       'app.env.BETTER_AUTH_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      'app.env.ENCRYPTION_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-      'app.env.INTERNAL_API_SECRET=x',
+      `app.env.ENCRYPTION_KEY=${'0'.repeat(64)}`,
+      'app.env.INTERNAL_API_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
       'app.env.CRON_SECRET=x',
       'postgresql.auth.password=xxxxxxxx',
       'sandbox.kubernetes.enabled=true',
