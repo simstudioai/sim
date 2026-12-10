@@ -2,16 +2,22 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeRoot, mockSpawnSync, mockHttpHealth } = vi.hoisted(() => {
-  const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
-  const { tmpdir } = require('node:os') as typeof import('node:os')
-  const { join } = require('node:path') as typeof import('node:path')
-  return {
-    fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
-    mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
-    mockHttpHealth: vi.fn(async (_url: string) => false),
+const { fakeRoot, mockSpawnSync, mockHttpHealth, mockPortOpen, mockSelfCheckReport } = vi.hoisted(
+  () => {
+    const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
+    const { tmpdir } = require('node:os') as typeof import('node:os')
+    const { join } = require('node:path') as typeof import('node:path')
+    return {
+      fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
+      mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
+      mockHttpHealth: vi.fn(async (_url: string) => false),
+      mockPortOpen: vi.fn(async (_port: number) => false),
+      mockSelfCheckReport: vi.fn(
+        async (_secret: string): Promise<{ status: number; body: unknown } | null> => null
+      ),
+    }
   }
-})
+)
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
@@ -20,7 +26,12 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 vi.mock('./probes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./probes')>()
-  return { ...actual, httpHealth: mockHttpHealth }
+  return { ...actual, httpHealth: mockHttpHealth, selfCheckReport: mockSelfCheckReport }
+})
+
+vi.mock('./detect', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./detect')>()
+  return { ...actual, portOpen: mockPortOpen }
 })
 
 vi.mock('./context', async (importOriginal) => {
@@ -369,6 +380,94 @@ describe('doctor live checks', () => {
 
     const redis = findings.filter((finding) => finding.message.startsWith('redis'))
     expect(redis).toEqual([{ group: 'live', status: 'skip', message: 'redis: no env file yet' }])
+  })
+})
+
+describe('doctor running the app self-check', () => {
+  const SECRET = 'c'.repeat(64)
+
+  async function selfCheckFindings(values: Record<string, string> = { CRON_SECRET: SECRET }) {
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+    return findings.filter((finding) => finding.message.startsWith('self-check'))
+  }
+
+  beforeEach(() => {
+    mockPortOpen.mockImplementation(async (port) => port === 3000)
+    mockSelfCheckReport.mockReset()
+  })
+
+  it('skips without a CRON_SECRET to authenticate with', async () => {
+    expect(await selfCheckFindings({})).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: CRON_SECRET is not set' },
+    ])
+    expect(mockSelfCheckReport).not.toHaveBeenCalled()
+  })
+
+  it('skips when the app is not running', async () => {
+    mockPortOpen.mockImplementation(async () => false)
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: the app is not running' },
+    ])
+  })
+
+  it('reports each failing or warning check with its detail', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 503,
+      body: {
+        ok: false,
+        checks: [
+          { name: 'database', status: 'pass', durationMs: 3, detail: 'connected' },
+          {
+            name: 'migrations',
+            status: 'fail',
+            durationMs: 4,
+            detail: 'database is behind this build',
+          },
+          { name: 'realtime', status: 'warn', durationMs: 9, detail: 'health answered slowly' },
+          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+    expect(await selfCheckFindings()).toEqual([
+      {
+        group: 'live',
+        status: 'fail',
+        message: 'self-check migrations: database is behind this build',
+      },
+      { group: 'live', status: 'warn', message: 'self-check realtime: health answered slowly' },
+    ])
+    expect(mockSelfCheckReport).toHaveBeenCalledWith(SECRET)
+  })
+
+  it('summarizes a passing report in one line', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: true,
+        checks: [
+          { name: 'database', status: 'pass', durationMs: 3, detail: 'connected' },
+          { name: 'redis', status: 'pass', durationMs: 2, detail: 'connected' },
+          { name: 'mothership', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'pass', message: 'self-check passed (database, redis)' },
+    ])
+  })
+
+  it('warns when the running app has a different CRON_SECRET', async () => {
+    mockSelfCheckReport.mockResolvedValue({ status: 401, body: null })
+    expect(await selfCheckFindings()).toMatchObject([
+      { status: 'warn', message: 'self-check: the app rejected CRON_SECRET' },
+    ])
+  })
+
+  it('skips an app that predates the self-check', async () => {
+    mockSelfCheckReport.mockResolvedValue({ status: 404, body: null })
+    expect(await selfCheckFindings()).toEqual([
+      { group: 'live', status: 'skip', message: 'self-check: the running app predates it' },
+    ])
   })
 })
 

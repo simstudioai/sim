@@ -25,8 +25,6 @@ global:
 # Main application
 app:
   enabled: true
-  replicaCount: 1
-  
   # Resource allocation for development environment
   resources:
     limits:
@@ -55,8 +53,6 @@ app:
 # Realtime service
 realtime:
   enabled: true
-  replicaCount: 1
-  
   # Resource allocation for realtime WebSocket service in development
   resources:
     limits:
@@ -80,7 +76,6 @@ postgresql:
   
   # Simple authentication for development
   auth:
-    username: postgres
     password: "postgres"
     database: simstudio
   
@@ -112,8 +107,6 @@ postgresql:
     maxConnections: 100
     sharedBuffers: "256MB"
     maxWalSize: "1GB"
-    minWalSize: "80MB"
-
 # Ollama AI models (disabled by default for development)
 ollama:
   enabled: false

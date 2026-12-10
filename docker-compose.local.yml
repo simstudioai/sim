@@ -23,6 +23,7 @@ services:
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - API_ENCRYPTION_KEY=${API_ENCRYPTION_KEY:-}
       - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-dev-internal-api-secret-min-32-chars}
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       - COPILOT_API_KEY=${COPILOT_API_KEY:-}
       - MSHIP_SYSPROMPT_OVERRIDE=${MSHIP_SYSPROMPT_OVERRIDE:-}
@@ -121,6 +122,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # Runs the background jobs the production file's cron service runs; see docker/cron.Dockerfile.
+  cron:
+    build:
+      context: .
+      dockerfile: docker/cron.Dockerfile
+    restart: on-failure
+    environment:
+      - SIM_URL=http://simstudio:3000
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret-at-least-32-characters}
+      - TZ=${TZ:-UTC}
+    depends_on:
+      simstudio:
+        condition: service_healthy
 
   # Not published to the host: the other services reach it over the Compose
   # network as db:5432. A host `ports:` mapping binds every interface, and the

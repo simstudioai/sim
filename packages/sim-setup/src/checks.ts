@@ -22,6 +22,7 @@ import {
 import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-config/registration'
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { toRecordOrNull } from '@sim/utils/object'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
 import { listComposeProjects } from './compose-project'
@@ -42,7 +43,7 @@ import {
   URL_KEYS,
   writeEnvValues,
 } from './env-files'
-import { httpHealth, pgProbe, redisPing } from './probes'
+import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'
 import { INERT_BROWSER_FLAGS, LOGIN_PROVIDERS } from './twins'
 
 /**
@@ -883,22 +884,107 @@ async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   ]
 }
 
+interface SelfCheckEntry {
+  name: string
+  status: string
+  detail: string
+}
+
+/** The `checks` of a self-check report, or `null` when the body is not one. */
+function readSelfChecks(body: unknown): SelfCheckEntry[] | null {
+  const checks = toRecordOrNull(body)?.checks
+  if (!Array.isArray(checks)) return null
+  return checks.flatMap((entry) => {
+    const check = toRecordOrNull(entry)
+    return check &&
+      typeof check.name === 'string' &&
+      typeof check.status === 'string' &&
+      typeof check.detail === 'string'
+      ? [{ name: check.name, status: check.status, detail: check.detail }]
+      : []
+  })
+}
+
 /**
- * The five probes are independent, so they run concurrently — serially this is
- * the sum of every timeout (~17s worst case) on a command whose whole job is to
+ * The app's own self-check: the database, migrations, Redis and realtime as the app reaches them.
+ * Doctor's probes see them from the host, which on Compose cannot reach the database. Sandboxes are
+ * left out, because that check starts one.
+ */
+async function checkSelfCheck(ctx: CheckContext): Promise<Finding[]> {
+  const cronSecret = ctx.primary.vars.get('CRON_SECRET')
+  if (!cronSecret || isPlaceholder(cronSecret)) {
+    return [{ group: 'live', status: 'skip', message: 'self-check: CRON_SECRET is not set' }]
+  }
+  if (!(await portOpen(3000))) {
+    return [{ group: 'live', status: 'skip', message: 'self-check: the app is not running' }]
+  }
+  const report = await selfCheckReport(cronSecret)
+  if (!report) {
+    return [
+      {
+        group: 'live',
+        status: 'warn',
+        message: 'self-check: the app did not answer',
+        fix: 'check the app logs',
+      },
+    ]
+  }
+  if (report.status === 401) {
+    return [
+      {
+        group: 'live',
+        status: 'warn',
+        message: 'self-check: the app rejected CRON_SECRET',
+        fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
+      },
+    ]
+  }
+  if (report.status === 404) {
+    return [{ group: 'live', status: 'skip', message: 'self-check: the running app predates it' }]
+  }
+  const checks = readSelfChecks(report.body)
+  if (!checks) {
+    return [
+      {
+        group: 'live',
+        status: 'warn',
+        message: `self-check: unexpected response (HTTP ${report.status})`,
+      },
+    ]
+  }
+  const problems: Finding[] = checks.flatMap((check) =>
+    check.status === 'fail' || check.status === 'warn'
+      ? [
+          {
+            group: 'live',
+            status: check.status,
+            message: `self-check ${check.name}: ${check.detail}`,
+          },
+        ]
+      : []
+  )
+  if (problems.length > 0) return problems
+  const passed = checks.filter((check) => check.status === 'pass').map((check) => check.name)
+  return [{ group: 'live', status: 'pass', message: `self-check passed (${passed.join(', ')})` }]
+}
+
+/**
+ * The six probes are independent, so they run concurrently — serially this is
+ * the sum of every timeout (~32s worst case) on a command whose whole job is to
  * tell you what's broken. Results are concatenated in a fixed order so the
  * report stays deterministic regardless of which probe settles first.
  */
 async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const sim = ctx.primary
-  const [database, redis, app, realtime, ollama] = await Promise.all([
+  const [database, redis, app, realtime, ollama, selfCheck] = await Promise.all([
     checkDatabase(sim),
     checkRedis(sim),
     checkService('app', 3000, 'http://localhost:3000/api/health'),
     checkService('realtime', 3002, 'http://localhost:3002/health'),
     checkOllama(sim, ctx.layout === 'root'),
+    checkSelfCheck(ctx),
   ])
-  return [...database, ...redis, ...app, ...realtime, ...ollama]
+  return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck]
 }
 
 export async function runChecks(ctx: CheckContext, groups?: CheckGroup[]): Promise<Finding[]> {

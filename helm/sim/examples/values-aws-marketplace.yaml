@@ -82,10 +82,7 @@ postgresql:
 externalDatabase:
   enabled: true
   host: "sim.xxxxxxxx.us-east-1.rds.amazonaws.com" # EDIT: the RDS endpoint
-  port: 5432
   username: sim # The CloudFormation template's master user; change only for your own RDS instance
-  database: sim
-  sslMode: require
   existingSecret:
     enabled: true
     name: sim-database
@@ -121,9 +118,6 @@ ingress:
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
   app:
     host: sim.example.com # EDIT
-    paths:
-      - path: /
-        pathType: Prefix
   realtime:
     host: sim-ws.example.com # EDIT
     paths:
