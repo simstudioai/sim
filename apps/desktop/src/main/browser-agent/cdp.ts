@@ -197,6 +197,7 @@ function handleDebuggerEvent(
   }
   const callbacks = callbacksByContents.get(contents)
   if (method === 'Page.javascriptDialogClosed') {
+    closeAnsweredNativeDialogs(contents)
     callbacks?.onDialogClosed()
     return
   }
@@ -213,7 +214,6 @@ function handleDebuggerEvent(
       void answerDialog(contents, { accept: false }, parentSessionId)
       return
     }
-    // CDP unblocks JavaScript, but Electron may retain the native dialog until navigation.
     const accept = type === 'beforeunload' || requested?.accept === true
     void answerDialog(contents, { accept }, parentSessionId).then((handled) => {
       if (handled) logger.info('Handled page dialog', { type, accept })
@@ -222,6 +222,18 @@ function handleDebuggerEvent(
     })
     return
   }
+}
+
+/**
+ * Electron shows a native sheet for every alert and confirm, and an answer sent over CDP resolves
+ * the page's call without closing it: the sheet stayed on the Sim window, holding its keyboard
+ * focus, until the page navigated. This closes it the way Electron does on navigation. Chromium
+ * reports the close inside the answer, before the page runs again, so every sheet still open on
+ * this page belongs to an answered dialog.
+ */
+function closeAnsweredNativeDialogs(contents: WebContents): void {
+  if (contents.isDestroyed() || contents.emit('-cancel-dialogs')) return
+  logger.warn('Electron no longer handles -cancel-dialogs; answered page dialogs stay on screen')
 }
 
 async function answerDialog(
