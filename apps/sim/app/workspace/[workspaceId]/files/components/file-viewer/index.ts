@@ -2,7 +2,6 @@ export {
   isCsvStreamOnly,
   isMarkdownFile,
   isPreviewable,
-  isTextEditable,
   type PreviewMode,
   RICH_PREVIEWABLE_EXTENSIONS,
 } from './file-capabilities'

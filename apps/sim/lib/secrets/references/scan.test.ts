@@ -31,7 +31,10 @@ describe('scanSecretReferences', () => {
 
   it('groups referencing blocks under their workflow', async () => {
     vi.mocked(getBlock).mockReturnValue({
-      subBlocks: [{ id: 'apiKey', title: 'API Key', type: 'short-input' }],
+      subBlocks: [
+        { id: 'apiKey', title: 'API Key', type: 'short-input' },
+        { id: 'headers', title: '', type: 'table' },
+      ],
     } as unknown as BlockConfig)
     queueTableRows(schemaMock.workflowBlocks, [
       blockRow({

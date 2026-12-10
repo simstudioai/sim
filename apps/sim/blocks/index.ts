@@ -1,1 +1,1 @@
-export { getAllBlocks, getBlock, getBlockByToolName } from '@/blocks/registry'
+export { getAllBlocks, getBlock } from '@/blocks/registry'

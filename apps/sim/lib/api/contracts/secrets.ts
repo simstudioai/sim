@@ -69,7 +69,7 @@ const secretReferenceBlockSchema = z.object({
   blockType: z.string().min(1, 'blockType cannot be empty'),
   /** A sub-block key carrying the reference — one per block, not necessarily the only one. */
   field: z.string().min(1, 'field cannot be empty'),
-  /** That field's label in the block's config, or `field` when the block or field is unregistered. */
+  /** That field's label in the block's config, or `field` when it is unregistered or untitled. */
   fieldLabel: z.string().min(1, 'fieldLabel cannot be empty'),
 })
 

@@ -65,6 +65,13 @@ export interface SearchModalState {
   /** Whether the search modal is currently open. */
   isOpen: boolean
 
+  /**
+   * Whether anything has needed the index yet — the palette opening or the canvas
+   * connection selector mounting. The index, which reads the whole block registry, is
+   * built only from then on.
+   */
+  isIndexRequested: boolean
+
   /** Pre-computed block/tool search data (consumed by the canvas selector). */
   data: SearchData
 
@@ -77,9 +84,9 @@ export interface SearchModalState {
   /** Convenience method to close the modal. */
   close: () => void
 
-  /** Replaces the index; built by `useSearchData` in the surfaces that read it. */
-  setData: (data: SearchData) => void
+  /** Marks the index as needed, for a surface that reads it without opening the palette. */
+  requestIndex: () => void
 
-  /** Drops an index built for other inputs, so nothing renders another viewer's results. */
-  resetData: () => void
+  /** Replaces the index; built by `useSearchData`. */
+  setData: (data: SearchData) => void
 }

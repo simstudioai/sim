@@ -716,7 +716,9 @@ function main() {
 
   const initialJsFailures: string[] = []
   for (const entry of entries) {
-    if (!entry.startsWith('app/workspace/') || entry.startsWith(EDITOR_ENTRY_PREFIX)) continue
+    // Entries are OS-relative paths; compare them in POSIX form so the rule holds on Windows.
+    const route = entry.split(/[/\\]/).join('/')
+    if (!route.startsWith('app/workspace/') || route.startsWith(EDITOR_ENTRY_PREFIX)) continue
     const result = walkInitialClientJs(join(APP, entry))
     if (!result.reachable.has(INITIAL_JS_FORBIDDEN)) continue
     initialJsFailures.push(entry)

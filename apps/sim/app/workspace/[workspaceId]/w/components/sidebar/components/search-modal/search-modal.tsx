@@ -93,7 +93,6 @@ import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkspaceFilePickerOptions } from '@/hooks/queries/workspace-files'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
-import { useSearchData } from '@/hooks/use-search-data'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import type { WorkflowFolder } from '@/stores/folders/types'
 import { useSearchModalStore } from '@/stores/modals/search/store'
@@ -177,7 +176,6 @@ function SearchModalContent({
   const posthogRef = useRef(posthog)
   posthogRef.current = posthog
 
-  useSearchData()
   const { blocks, tools, triggers, toolOperations } = useSearchModalStore((state) => state.data)
 
   /**

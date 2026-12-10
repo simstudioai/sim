@@ -754,7 +754,8 @@ async function doExecuteRunTool(
     return
   }
 
-  loadWorkflowExecutor().catch(() => {})
+  const queuesRun = toolName === RunWorkflow.id && params.async === true
+  if (!queuesRun) loadWorkflowExecutor().catch(() => {})
   const activeRun = await acquireRunToolSlot(targetWorkflowId, toolCallId)
   if (!activeRun) {
     logger.info('[RunTool] Stopped before its turn to run', { toolCallId, toolName })
@@ -791,7 +792,7 @@ async function doExecuteRunTool(
   const triggerBlockId = resolveTriggerBlockId(params)
   const useDraftState = params.useDeployedState !== true
 
-  if (toolName === RunWorkflow.id && params.async === true) {
+  if (queuesRun) {
     try {
       await enqueueAsyncWorkflowRun(
         toolCallId,

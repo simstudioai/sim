@@ -37,7 +37,6 @@ import {
   CMDK_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { usePostHog } from '@/hooks/use-posthog'
-import { useSearchData } from '@/hooks/use-search-data'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import type {
   PendingConnect,
@@ -167,7 +166,9 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
   const deferredSearch = useDeferredValue(search)
   const isSearching = deferredSearch.trim().length > 0
   const recentStorageKey = `${RECENT_SELECTION_STORAGE_PREFIX}:${workspaceId}`
-  useSearchData()
+  useEffect(() => {
+    useSearchModalStore.getState().requestIndex()
+  }, [])
   const { blocks, tools, toolOperations } = useSearchModalStore((state) => state.data)
 
   useEffect(() => {

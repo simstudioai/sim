@@ -32,7 +32,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripVersionSuffix } from '@sim/utils/string'
 import {
   BLOCK_DISPLAY_FIELDS,
   type BlockConfig,
@@ -124,6 +124,10 @@ function renderTemplates(
   const entries = Object.keys(metaRegistry).flatMap((type) => {
     const templates = metaRegistry[type]?.templates
     if (!templates?.length) return []
+    // Version aliases (`grain_v2`) usually reuse their base's meta; listing them again would
+    // surface every template twice, since readers match owners by base type.
+    const base = stripVersionSuffix(type)
+    if (base !== type && metaRegistry[base]?.templates === templates) return []
     const rendered = templates.map((template, index) => {
       const fields = Object.entries(template)
         .filter(([, value]) => value !== undefined)

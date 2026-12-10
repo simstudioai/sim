@@ -14,25 +14,19 @@ const logger = createLogger('SearchData')
  */
 const loadSearchDataBuilder = () => import('@/stores/modals/search/data')
 
-/**
- * The inputs the store's index was last built from. The modal mounts on every open and
- * the connection selector on every drag, so an unchanged viewer reuses the index rather
- * than rebuilding it over every block, tool and operation.
- */
-let builtFrom: readonly unknown[] | null = null
-
 /** Starts loading the index builder before the search modal opens, e.g. on hover. */
 export function prefetchSearchData(): void {
   loadSearchDataBuilder().catch(() => {})
 }
 
 /**
- * Keeps the search store's index current for the viewer while the caller is mounted:
- * built on mount, and rebuilt when their permission group, the provider model lists or
- * the custom blocks change. Called by the surfaces that show the index — the open search
- * modal and the canvas connection selector.
+ * Keeps the search store's index current for the viewer once something has requested it
+ * (`isIndexRequested`): built then, and rebuilt when their permission group, the provider
+ * model lists or the custom blocks change. Hosted by the workspace sidebar, which stays
+ * mounted across palette opens, so reopening the palette reuses the index.
  */
 export function useSearchData(): void {
+  const isIndexRequested = useSearchModalStore((state) => state.isIndexRequested)
   const { filterBlocks, isToolAllowed } = usePermissionConfig()
   const customBlockOverlayVersion = useCustomBlockOverlayVersion()
   const providers = useProvidersStore((state) => state.providers)
@@ -41,18 +35,12 @@ export function useSearchData(): void {
     .join('\x01')
 
   useEffect(() => {
-    const inputs = [filterBlocks, isToolAllowed, providerModelSignature, customBlockOverlayVersion]
-    if (builtFrom?.every((input, index) => input === inputs[index])) return
-    if (builtFrom) {
-      builtFrom = null
-      useSearchModalStore.getState().resetData()
-    }
+    if (!isIndexRequested) return
     let cancelled = false
     loadSearchDataBuilder()
       .then(({ buildSearchData }) => {
         if (cancelled) return
         useSearchModalStore.getState().setData(buildSearchData(filterBlocks, isToolAllowed))
-        builtFrom = inputs
       })
       .catch((error) => {
         logger.error('Failed to build the search index', { error })
@@ -60,5 +48,11 @@ export function useSearchData(): void {
     return () => {
       cancelled = true
     }
-  }, [filterBlocks, isToolAllowed, providerModelSignature, customBlockOverlayVersion])
+  }, [
+    isIndexRequested,
+    filterBlocks,
+    isToolAllowed,
+    providerModelSignature,
+    customBlockOverlayVersion,
+  ])
 }

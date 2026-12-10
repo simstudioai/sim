@@ -88,7 +88,8 @@ interface SecretReferenceBlock {
   field: string
   /**
    * The field's label in the block's config — "Tools", "API Key" — which is what a reader
-   * looks for on the canvas. The raw `field` when the block or field is not registered.
+   * looks for on the canvas. The raw `field` when the block or field is not registered, or
+   * the field has no title.
    */
   fieldLabel: string
 }
@@ -354,7 +355,7 @@ export async function scanSecretReferences({
       blockType: row.blockType,
       field,
       fieldLabel:
-        getBlock(row.blockType)?.subBlocks.find((subBlock) => subBlock.id === field)?.title ??
+        getBlock(row.blockType)?.subBlocks.find((subBlock) => subBlock.id === field)?.title ||
         field,
     })
     reported += 1

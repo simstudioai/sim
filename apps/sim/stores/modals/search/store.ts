@@ -14,26 +14,27 @@ export const useSearchModalStore = create<SearchModalState>()(
   devtools(
     (set, _) => ({
       isOpen: false,
+      isIndexRequested: false,
       data: initialData,
 
       setOpen: (open: boolean) => {
-        set({ isOpen: open })
+        set(open ? { isOpen: true, isIndexRequested: true } : { isOpen: false })
       },
 
       open: () => {
-        set({ isOpen: true })
+        set({ isOpen: true, isIndexRequested: true })
       },
 
       close: () => {
         set({ isOpen: false })
       },
 
-      setData: (data: SearchData) => {
-        set({ data })
+      requestIndex: () => {
+        set({ isIndexRequested: true })
       },
 
-      resetData: () => {
-        set({ data: initialData })
+      setData: (data: SearchData) => {
+        set({ data })
       },
     }),
     { name: 'search-modal-store' }

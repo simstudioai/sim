@@ -15,6 +15,7 @@ import {
 import { captureEvent } from '@/lib/posthog/client'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
+import { MothershipChatSkeleton } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
 import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
@@ -48,12 +49,17 @@ const logger = createLogger('Home')
 /**
  * The conversation view renders every message's markdown, code and diagrams, none of which a
  * new chat's empty state shows, so it loads on demand. Focusing or hovering the composer starts
- * the download before the first message is sent.
+ * the download before the first message is sent; an existing chat shows the history skeleton,
+ * at the conversation's own inset, until it arrives.
  */
 const loadMothershipChat = () =>
   import('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat')
 const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.MothershipChat), {
-  loading: () => null,
+  loading: () => (
+    <div className='mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-hidden px-3 pt-4 md:px-6'>
+      <MothershipChatSkeleton />
+    </div>
+  ),
 })
 const prefetchMothershipChat = () => {
   loadMothershipChat().catch(() => {})
