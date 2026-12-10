@@ -1,4 +1,5 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
+import type { ToolOutputProperty } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -21,9 +22,9 @@ export function resolveDocumentId(params: {
  * Normalize an optional tab ID. Returns `undefined` when absent or blank so the
  * request targets the document's first tab, matching the API default.
  */
-export function resolveTabId(tabId: unknown): string | undefined {
+export function resolveTabId(tabId: unknown, label = 'Tab ID'): string | undefined {
   if (tabId === undefined || tabId === null) return undefined
-  if (typeof tabId !== 'string') throw new Error('Tab ID must be a string')
+  if (typeof tabId !== 'string') throw new Error(`${label} must be a string`)
   const trimmed = tabId.trim()
   return trimmed || undefined
 }
@@ -47,14 +48,17 @@ export function parseOptionalNumber(value: unknown): number | undefined {
  */
 export function buildInsertLocation(
   rawIndex?: unknown,
-  tabId?: string
-): { location: { index: number; tabId?: string } } | { endOfSegmentLocation: { tabId?: string } } {
-  const tab = tabId ? { tabId } : {}
+  tabId?: string,
+  segmentId?: string
+):
+  | { location: { index: number; tabId?: string; segmentId?: string } }
+  | { endOfSegmentLocation: { tabId?: string; segmentId?: string } } {
+  const target = { ...(segmentId ? { segmentId } : {}), ...(tabId ? { tabId } : {}) }
   const index = parseOptionalNumber(rawIndex)
   if (index !== undefined && index >= 1) {
-    return { location: { index, ...tab } }
+    return { location: { index, ...target } }
   }
-  return { endOfSegmentLocation: { ...tab } }
+  return { endOfSegmentLocation: target }
 }
 
 /**
@@ -65,8 +69,9 @@ export function buildInsertLocation(
  */
 export function buildContentRange(
   startIndex: unknown,
-  endIndex: unknown
-): { startIndex: number; endIndex: number } {
+  endIndex: unknown,
+  tabId?: string
+): { startIndex: number; endIndex: number; tabId?: string } {
   const start = Number(startIndex)
   const end = Number(endIndex)
   if (!Number.isFinite(start) || !Number.isFinite(end)) {
@@ -75,7 +80,12 @@ export function buildContentRange(
   if (end <= start) {
     throw new Error('endIndex must be greater than startIndex')
   }
-  return { startIndex: start, endIndex: end }
+  return { startIndex: start, endIndex: end, ...(tabId ? { tabId } : {}) }
+}
+
+/** `tabsCriteria` scoping a request to one tab, or nothing (every tab) when no tab is given. */
+export function buildTabsCriteria(tabId?: string): { tabsCriteria?: { tabIds: string[] } } {
+  return tabId ? { tabsCriteria: { tabIds: [tabId] } } : {}
 }
 
 /**
@@ -104,6 +114,64 @@ export function buildBatchUpdateMetadata(
     mimeType: 'application/vnd.google-apps.document',
     url: `https://docs.google.com/document/d/${documentId}/edit`,
   }
+}
+
+export function batchUpdateUrl(params: { documentId?: string; manualDocumentId?: string }): string {
+  return `https://docs.googleapis.com/v1/documents/${resolveDocumentId(params)}:batchUpdate`
+}
+
+export function jsonAuthHeaders(params: { accessToken?: string }): Record<string, string> {
+  if (!params.accessToken) {
+    throw new Error('Access token is required')
+  }
+  return {
+    Authorization: `Bearer ${params.accessToken}`,
+    'Content-Type': 'application/json',
+  }
+}
+
+interface BatchUpdateResult {
+  replies: unknown[]
+  metadata: ReturnType<typeof buildBatchUpdateMetadata>
+}
+
+/** Parses a `documents.batchUpdate` response into its replies and the document's metadata. */
+export async function readBatchUpdateResponse(response: Response): Promise<BatchUpdateResult> {
+  const responseText = await response.text()
+  const data = responseText.trim() ? JSON.parse(responseText) : {}
+  return {
+    replies: Array.isArray(data.replies) ? data.replies : [],
+    metadata: buildBatchUpdateMetadata(data, response.url),
+  }
+}
+
+/** A required string param, trimmed, or an error naming it when blank. */
+export function requireString(value: unknown, label: string): string {
+  const trimmed = typeof value === 'string' ? value.trim() : value == null ? '' : String(value)
+  if (!trimmed) {
+    throw new Error(`${label} is required`)
+  }
+  return trimmed
+}
+
+/** A required non-negative integer param, or an error naming it. */
+export function requireIndex(value: unknown, label: string): number {
+  const parsed = parseOptionalNumber(value)
+  if (parsed === undefined || !Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${label} must be a non-negative integer`)
+  }
+  return parsed
+}
+
+export const DOCUMENT_METADATA_OUTPUT: ToolOutputProperty = {
+  type: 'json',
+  description: 'Updated document metadata including ID, title, and URL',
+  properties: {
+    documentId: { type: 'string', description: 'Google Docs document ID' },
+    title: { type: 'string', description: 'Document title' },
+    mimeType: { type: 'string', description: 'Document MIME type' },
+    url: { type: 'string', description: 'Document URL' },
+  },
 }
 
 function readString(value: unknown): string | undefined {

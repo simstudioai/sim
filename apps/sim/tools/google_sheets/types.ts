@@ -25,6 +25,7 @@ export interface GoogleSheetsReadResponse extends ToolResponse {
   output: {
     data: GoogleSheetsRange
     metadata: GoogleSheetsMetadata
+    mayBeTruncated?: boolean
   }
 }
 
@@ -99,6 +100,7 @@ export interface GoogleSheetsV2ReadResponse extends ToolResponse {
     majorDimension?: string | null
     metadata: GoogleSheetsMetadata
     filter?: GoogleSheetsFilterInfo
+    mayBeTruncated?: boolean
   }
 }
 

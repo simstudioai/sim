@@ -1,3 +1,4 @@
+import type { UserFile } from '@/executor/types'
 import type { GoogleDocsTabContent } from '@/tools/google_docs/utils'
 import type { ToolResponse } from '@/tools/types'
 
@@ -116,6 +117,71 @@ export interface GoogleDocsDeleteNamedRangeResponse extends ToolResponse {
   }
 }
 
+export interface GoogleDocsCopyResponse extends ToolResponse {
+  output: {
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsExportResponse extends ToolResponse {
+  output: {
+    file: UserFile
+    exportedMimeType: string
+  }
+}
+
+export interface GoogleDocsTableDimensionResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsReplaceImageResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsReplaceNamedRangeContentResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsCreateHeaderResponse extends ToolResponse {
+  output: {
+    headerId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsCreateFooterResponse extends ToolResponse {
+  output: {
+    footerId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsAddTabResponse extends ToolResponse {
+  output: {
+    tabId: string | null
+    title: string | null
+    index: number | null
+    parentTabId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsTabChangeResponse extends ToolResponse {
+  output: {
+    tabId: string
+    metadata: GoogleDocsMetadata
+  }
+}
+
 export interface GoogleDocsToolParams {
   accessToken: string
   documentId?: string
@@ -150,5 +216,16 @@ export interface GoogleDocsToolParams {
   includeTabsContent?: boolean
   suggestionsViewMode?: string
   tabId?: string
+  segmentId?: string
+  exportFormat?: string
+  fileName?: string
+  tableStartIndex?: number
+  rowIndex?: number
+  columnIndex?: number
+  insertBelow?: boolean
+  insertRight?: boolean
+  imageObjectId?: string
+  parentTabId?: string
+  tabIndex?: number
   searchByRegex?: boolean
 }
