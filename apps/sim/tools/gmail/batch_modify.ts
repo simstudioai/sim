@@ -21,7 +21,6 @@ interface GmailBatchModifyResponse {
   }
 }
 
-/** Builds and validates the `messages.batchModify` body from the tool params. */
 function buildBatchModifyBody(params: GmailBatchModifyParams) {
   const ids = parseGmailIdList(params.messageIds)
   const addLabelIds = parseGmailIdList(params.addLabelIds)

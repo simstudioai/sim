@@ -101,13 +101,6 @@ function collectCodaValidationMessages(detail: unknown): string[] {
   return [...messages]
 }
 
-const PITCHBOOK_UNAUTHORIZED_MESSAGE =
-  'PitchBook rejected the API key. Check that the key is active and has API access.'
-
-/**
- * PitchBook's unauthorized body echoes the submitted key back inside `message`,
- * so both the message and the retained body have to be replaced.
- */
 /** An `error` field holding a string, or an object whose `message` (or JSON) is the message. */
 function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
   const error = errorInfo?.data?.error
@@ -119,6 +112,13 @@ function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
   return undefined
 }
 
+const PITCHBOOK_UNAUTHORIZED_MESSAGE =
+  'PitchBook rejected the API key. Check that the key is active and has API access.'
+
+/**
+ * PitchBook's unauthorized body echoes the submitted key back inside `message`,
+ * so both the message and the retained body have to be replaced.
+ */
 function isPitchbookUnauthorized(errorInfo?: ErrorInfo): boolean {
   const data = errorInfo?.data
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false

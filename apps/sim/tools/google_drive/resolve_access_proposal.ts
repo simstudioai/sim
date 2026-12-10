@@ -20,7 +20,6 @@ interface GoogleDriveResolveAccessProposalResponse extends ToolResponse {
   }
 }
 
-/** Comma-separated roles to the array Google expects. */
 function parseRoles(roles: string | undefined): string[] {
   return (roles ?? '')
     .split(',')
