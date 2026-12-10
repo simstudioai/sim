@@ -21,6 +21,10 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import {
+  explainGoogleCalendarError,
+  explainGoogleCalendarOwnerError,
+} from '@/tools/google_calendar/errors'
 import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
@@ -720,6 +724,22 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'google-calendar-errors',
+    description:
+      "Google Calendar error envelope {error:{message, errors[{reason}]}}: Google's message plus a short explanation for an expired sync token, a too-old updatedMin, or a change Gmail-created events don't allow",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: (errorInfo) => explainGoogleCalendarError(errorInfo),
+  },
+  {
+    id: 'google-calendar-owner-errors',
+    description:
+      "Google Calendar calendar deletion and sharing errors: Google's message plus the single-data-owner rule when the change is refused",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: (errorInfo) => explainGoogleCalendarOwnerError(errorInfo),
+  },
+  {
     id: 'http-status-text',
     description: 'HTTP response status text fallback',
     examples: ['Generic HTTP errors'],
@@ -817,5 +837,7 @@ export const ErrorExtractorId = {
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
+  GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
+  GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',
   HTTP_STATUS_TEXT: 'http-status-text',
 } as const

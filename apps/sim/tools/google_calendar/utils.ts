@@ -2,9 +2,14 @@ import { generateId } from '@sim/utils/id'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import type {
   GoogleCalendarApiEventResponse,
+  GoogleCalendarAttachmentInput,
+  GoogleCalendarAutoDeclineMode,
+  GoogleCalendarCreateParams,
   GoogleCalendarEventDetails,
   GoogleCalendarEventRequestBody,
+  GoogleCalendarListParams,
   GoogleCalendarReminderOverride,
+  GoogleCalendarWorkingLocationProperties,
 } from '@/tools/google_calendar/types'
 import type { ToolConfig, ToolOutputProperty } from '@/tools/types'
 
@@ -295,4 +300,340 @@ export const EVENT_OPTION_PARAMS: ToolConfig['params'] = {
     description:
       'Custom reminders replacing the calendar default, as a JSON array of up to 5 { method: "email" | "popup", minutes } objects (e.g., [{"method":"popup","minutes":10}]). Pass [] for no reminders.',
   },
+}
+
+const MAX_ATTACHMENTS = 25
+
+/**
+ * Parse the attachments input into Calendar `attachments`. Accepts an array or JSON string of
+ * `{ fileUrl, title?, mimeType? }` objects or plain URLs, or a newline/comma-separated list of
+ * URLs. Returns `undefined` when nothing was provided, so callers leave attachments untouched
+ * (and omit `supportsAttachments`).
+ */
+export function parseAttachments(value: unknown): GoogleCalendarAttachmentInput[] | undefined {
+  if (value === undefined || value === null) return undefined
+
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return undefined
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        parsed = JSON.parse(trimmed)
+      } catch {
+        throw new Error(
+          'Attachments must be a JSON array like [{"fileUrl":"https://drive.google.com/...","title":"Agenda"}] or a list of file URLs'
+        )
+      }
+    } else {
+      parsed = trimmed.split(/[\n,]/)
+    }
+  }
+
+  const list = Array.isArray(parsed) ? parsed : [parsed]
+  const attachments = list
+    .map((entry: unknown): GoogleCalendarAttachmentInput | null => {
+      if (typeof entry === 'string') {
+        const fileUrl = entry.trim()
+        return fileUrl ? { fileUrl } : null
+      }
+      const rec = toRecord(entry)
+      const fileUrl = typeof rec.fileUrl === 'string' ? rec.fileUrl.trim() : ''
+      if (!fileUrl) {
+        throw new Error('Each attachment needs a fileUrl (for a Drive file, its webViewLink)')
+      }
+      const attachment: GoogleCalendarAttachmentInput = { fileUrl }
+      if (typeof rec.title === 'string' && rec.title.trim()) attachment.title = rec.title.trim()
+      if (typeof rec.mimeType === 'string' && rec.mimeType.trim()) {
+        attachment.mimeType = rec.mimeType.trim()
+      }
+      return attachment
+    })
+    .filter((attachment): attachment is GoogleCalendarAttachmentInput => attachment !== null)
+
+  if (attachments.length === 0) return undefined
+  if (attachments.length > MAX_ATTACHMENTS) {
+    throw new Error(`Google Calendar allows at most ${MAX_ATTACHMENTS} attachments per event`)
+  }
+  return attachments
+}
+
+const CREATABLE_EVENT_TYPES = ['default', 'outOfOffice', 'focusTime', 'workingLocation'] as const
+const AUTO_DECLINE_MODES: readonly GoogleCalendarAutoDeclineMode[] = [
+  'declineNone',
+  'declineAllConflictingInvitations',
+  'declineOnlyNewConflictingInvitations',
+]
+const CHAT_STATUSES = ['available', 'doNotDisturb'] as const
+const WORKING_LOCATION_TYPES = ['homeOffice', 'officeLocation', 'customLocation'] as const
+const ONE_DAY_MS = 24 * 60 * 60 * 1000
+
+function trimmed(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const result = value.trim()
+  return result || undefined
+}
+
+function pickAllowed<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  field: string
+): T | undefined {
+  const text = trimmed(value)
+  if (text === undefined) return undefined
+  if (!allowed.includes(text as T)) {
+    throw new Error(`${field} must be one of: ${allowed.join(', ')}`)
+  }
+  return text as T
+}
+
+type EventTypeParams = Pick<
+  GoogleCalendarCreateParams,
+  | 'eventType'
+  | 'autoDeclineMode'
+  | 'declineMessage'
+  | 'chatStatus'
+  | 'workingLocationType'
+  | 'workingLocationLabel'
+  | 'officeBuildingId'
+  | 'officeFloorId'
+  | 'officeFloorSectionId'
+  | 'officeDeskId'
+  | 'startDateTime'
+  | 'endDateTime'
+>
+
+/**
+ * Set a status event's `eventType` and its properties on a new event, enforcing Google's rules
+ * up front: out-of-office and focus-time events can't be all-day and must show as busy; a
+ * working-location event must be public and show as free, and an all-day one spans exactly one
+ * day. Show-as and visibility are filled in when the caller left them unset. Status events only
+ * exist on primary calendars, which Google itself enforces. Leaves `default` events untouched.
+ */
+export function applyEventType(
+  body: Partial<GoogleCalendarEventRequestBody>,
+  params: EventTypeParams
+): void {
+  const eventType = trimmed(params.eventType)
+  if (!eventType || eventType === 'default') return
+  if (!CREATABLE_EVENT_TYPES.includes(eventType as (typeof CREATABLE_EVENT_TYPES)[number])) {
+    throw new Error(
+      `Event type must be one of: ${CREATABLE_EVENT_TYPES.join(', ')} (birthday and fromGmail events can't be created this way)`
+    )
+  }
+
+  const isAllDay = !params.startDateTime.includes('T') || !params.endDateTime.includes('T')
+
+  if (eventType === 'outOfOffice' || eventType === 'focusTime') {
+    const label = eventType === 'outOfOffice' ? 'Out-of-office' : 'Focus-time'
+    if (isAllDay) {
+      throw new Error(`${label} events can't be all-day: give a start and end date and time`)
+    }
+    if (body.transparency === 'transparent') {
+      throw new Error(`${label} events must show as busy (transparency "opaque")`)
+    }
+    body.transparency = 'opaque'
+
+    const autoDeclineMode = pickAllowed(
+      params.autoDeclineMode,
+      AUTO_DECLINE_MODES,
+      'autoDeclineMode'
+    )
+    const declineMessage = trimmed(params.declineMessage)
+    if (eventType === 'outOfOffice') {
+      body.eventType = 'outOfOffice'
+      body.outOfOfficeProperties = {
+        ...(autoDeclineMode && { autoDeclineMode }),
+        ...(declineMessage && { declineMessage }),
+      }
+      return
+    }
+    const chatStatus = pickAllowed(params.chatStatus, CHAT_STATUSES, 'chatStatus')
+    body.eventType = 'focusTime'
+    body.focusTimeProperties = {
+      ...(autoDeclineMode && { autoDeclineMode }),
+      ...(declineMessage && { declineMessage }),
+      ...(chatStatus && { chatStatus }),
+    }
+    return
+  }
+
+  const type = pickAllowed(
+    params.workingLocationType,
+    WORKING_LOCATION_TYPES,
+    'workingLocationType'
+  )
+  if (!type) {
+    throw new Error(
+      'Working-location events need a workingLocationType: homeOffice, officeLocation, or customLocation'
+    )
+  }
+  if (body.visibility && body.visibility !== 'public') {
+    throw new Error('Working-location events must have visibility "public"')
+  }
+  if (body.transparency === 'opaque') {
+    throw new Error('Working-location events must show as free (transparency "transparent")')
+  }
+  if (isAllDay) {
+    const start = Date.parse(params.startDateTime)
+    const end = Date.parse(params.endDateTime)
+    if (
+      params.startDateTime.includes('T') ||
+      params.endDateTime.includes('T') ||
+      end - start !== ONE_DAY_MS
+    ) {
+      throw new Error(
+        'An all-day working-location event must cover exactly one day (end date = start date + 1)'
+      )
+    }
+  }
+  body.visibility = 'public'
+  body.transparency = 'transparent'
+
+  const label = trimmed(params.workingLocationLabel)
+  const properties: GoogleCalendarWorkingLocationProperties = { type }
+  if (type === 'homeOffice') {
+    properties.homeOffice = {}
+  } else if (type === 'customLocation') {
+    properties.customLocation = label ? { label } : {}
+  } else {
+    const buildingId = trimmed(params.officeBuildingId)
+    const floorId = trimmed(params.officeFloorId)
+    const floorSectionId = trimmed(params.officeFloorSectionId)
+    const deskId = trimmed(params.officeDeskId)
+    properties.officeLocation = {
+      ...(buildingId && { buildingId }),
+      ...(floorId && { floorId }),
+      ...(floorSectionId && { floorSectionId }),
+      ...(deskId && { deskId }),
+      ...(label && { label }),
+    }
+  }
+  body.eventType = 'workingLocation'
+  body.workingLocationProperties = properties
+}
+
+/** Create params for status events (out of office, focus time, working location). */
+export const EVENT_TYPE_PARAMS: ToolConfig['params'] = {
+  eventType: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Event type: default, outOfOffice, focusTime, or workingLocation. Status events (all but default) work only on primary calendars and some Google Workspace accounts; out-of-office and focus-time events must be timed (not all-day) and show as busy; working-location events are public and show as free.',
+  },
+  autoDeclineMode: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Out-of-office or focus-time only: declineNone, declineAllConflictingInvitations, or declineOnlyNewConflictingInvitations',
+  },
+  declineMessage: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Out-of-office or focus-time only: message sent when an invitation is declined',
+  },
+  chatStatus: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Focus-time only: Google Chat status, available or doNotDisturb',
+  },
+  workingLocationType: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Working-location only (required there): homeOffice, officeLocation, or customLocation',
+  },
+  workingLocationLabel: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Working-location only: label for a custom or office location',
+  },
+  officeBuildingId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: "Office location only: building ID (from the organization's Resources)",
+  },
+  officeFloorId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Office location only: floor ID',
+  },
+  officeFloorSectionId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Office location only: floor section ID',
+  },
+  officeDeskId: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Office location only: desk ID',
+  },
+}
+
+/** The attachments param shared by create, update, and import. */
+export const ATTACHMENTS_PARAM: ToolConfig['params'] = {
+  attachments: {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      "Up to 25 file attachments, as a JSON array of { fileUrl, title?, mimeType? } (for a Google Drive file use its webViewLink) or a list of file URLs. When set, replaces the event's attachments; leave empty to keep them.",
+  },
+}
+
+const LIST_EVENT_TYPES = [
+  'birthday',
+  'default',
+  'focusTime',
+  'fromGmail',
+  'outOfOffice',
+  'workingLocation',
+] as const
+
+/** Normalize the eventTypes filter (array or comma-separated string), validating each value. */
+export function normalizeEventTypes(value: string | string[] | undefined): string[] {
+  if (!value) return []
+  const list = Array.isArray(value) ? value : value.split(',')
+  const types = list.map((type) => String(type).trim()).filter((type) => type.length > 0)
+  for (const type of types) {
+    if (!LIST_EVENT_TYPES.includes(type as (typeof LIST_EVENT_TYPES)[number])) {
+      throw new Error(`eventTypes values must be among: ${LIST_EVENT_TYPES.join(', ')}`)
+    }
+  }
+  return [...new Set(types)]
+}
+
+const SYNC_TOKEN_INCOMPATIBLE: Array<keyof GoogleCalendarListParams> = [
+  'timeMin',
+  'timeMax',
+  'q',
+  'orderBy',
+  'updatedMin',
+]
+
+/**
+ * Google rejects a sync token combined with time bounds, search, ordering, or updatedMin, and
+ * with showDeleted=false. Fail before the request with the offending fields named.
+ */
+export function assertSyncTokenCompatible(params: GoogleCalendarListParams): void {
+  const conflicts: string[] = SYNC_TOKEN_INCOMPATIBLE.filter((key) => {
+    const value = params[key]
+    return value !== undefined && value !== null && value !== ''
+  })
+  if (params.showDeleted === false) conflicts.push('showDeleted=false')
+  if (conflicts.length > 0) {
+    throw new Error(
+      `A sync token can't be combined with ${conflicts.join(', ')}. Remove them, or drop the sync token for a filtered list.`
+    )
+  }
 }

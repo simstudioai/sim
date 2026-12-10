@@ -1,4 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { explainGoogleCalendarError } from '@/tools/google_calendar/errors'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -80,7 +81,11 @@ async function respondToEvent(
 
   if (!patchResponse.ok) {
     const errorData = await patchResponse.json().catch(() => null)
-    throw new Error(errorData?.error?.message || 'Failed to respond to calendar event')
+    throw new Error(
+      errorData?.error?.message
+        ? explainGoogleCalendarError({ status: patchResponse.status, data: errorData })
+        : 'Failed to respond to calendar event'
+    )
   }
 
   const data: GoogleCalendarApiEventResponse = await patchResponse.json()
