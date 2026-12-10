@@ -1,6 +1,19 @@
 import { vi } from 'vitest'
 
 /**
+ * The fetch in place when this module loads, before any test stubs it. `data:` URLs never reach
+ * the network, so the mock hands them to it: libraries that decode an inlined asset with fetch
+ * (ssh2's WebAssembly Poly1305, under a DOM environment) otherwise get an empty body and fail
+ * asynchronously after their file has finished.
+ */
+const realFetch = globalThis.fetch
+
+function isDataUrl(url: string | URL | Request): boolean {
+  const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url
+  return href.startsWith('data:')
+}
+
+/**
  * Type for mock fetch response configuration.
  */
 export interface MockFetchResponse {
@@ -26,7 +39,8 @@ export interface MockFetchResponse {
  * ```
  */
 export function createMockFetch(defaultResponse: MockFetchResponse = {}) {
-  const mockFn = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => {
+  const mockFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    if (isDataUrl(url)) return realFetch(url, init)
     return createMockResponse(defaultResponse)
   })
 

@@ -29,6 +29,8 @@
         "scripts/**/*.{ts,tsx}",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",
+        // Vitest loads the unit-test runner by path from `test.runner`.
+        "vitest.runner.ts",
         // Spawned worker and assets bundled/loaded by filename.
         "lib/execution/isolated-vm-worker.cjs",
         // The worker host runs as its own process (`node isolated-vm-host.cjs`).
