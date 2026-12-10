@@ -3,7 +3,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateRandomHex } from '@sim/utils/random'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
-import { DEFAULT_DUPLICATE_OFFSET } from '@/lib/workflows/autolayout/constants'
 import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import type { WorkflowDeploymentInfo } from '@/hooks/queries/deployments'
 import { deploymentKeys } from '@/hooks/queries/deployments'
@@ -11,13 +10,9 @@ import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-enve
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
-import { useVariablesStore } from '@/stores/variables/store'
 import type { Variable } from '@/stores/variables/types'
 import type { HydrationState, WorkflowRegistry } from '@/stores/workflows/registry/types'
-import { useSubBlockStore } from '@/stores/workflows/subblock/store'
-import { getUniqueBlockName, regenerateBlockIds } from '@/stores/workflows/utils'
-import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import type { BlockState, Loop, Parallel, WorkflowState } from '@/stores/workflows/workflow/types'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowRegistry')
 const initialHydration: HydrationState = {
@@ -30,19 +25,20 @@ const initialHydration: HydrationState = {
 
 const createRequestId = () => `${Date.now()}-${generateRandomHex(8)}`
 
-function resetWorkflowStores() {
-  useWorkflowStore.setState({
-    currentWorkflowId: null,
-    blocks: {},
-    edges: [],
-    loops: {},
-    parallels: {},
-    lastSaved: Date.now(),
-  })
+const scopeResets = new Map<string, () => void>()
 
-  useSubBlockStore.setState({
-    workflowValues: {},
-  })
+/**
+ * Registers a reset for state that belongs to the registry's workspace scope, run
+ * synchronously whenever {@link WorkflowRegistry.switchToWorkspace} changes it. Keyed by
+ * the owning store, so a module that evaluates again replaces its reset.
+ *
+ * The canvas stores register themselves here when they load, rather than this store
+ * importing them: the workspace shell reads this store on every route, and importing
+ * the canvas stores would pull the whole block registry into each one. A store that
+ * has not loaded holds nothing to reset.
+ */
+export function onWorkflowScopeReset(store: string, reset: () => void): void {
+  scopeResets.set(store, reset)
 }
 
 export const useWorkflowRegistry = create<WorkflowRegistry>()(
@@ -57,7 +53,7 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
       switchToWorkspace: (workspaceId: string) => {
         logger.info(`Switching to workspace: ${workspaceId}`)
 
-        resetWorkflowStores()
+        for (const reset of scopeResets.values()) reset()
         // Workflow stores are fully reset and reloaded from the server in the new
         // workspace, so a previously tripped offline mode must not carry over.
         useOperationQueueStore.getState().clearError()
@@ -99,11 +95,22 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
         }))
 
         try {
-          const workflowData = await getQueryClient().fetchQuery({
-            queryKey: workflowKeys.state(workflowId),
-            queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
-            staleTime: 0,
-          })
+          /**
+           * The canvas stores load with the canvas, never statically from here: this store is
+           * read by the workspace shell on every route, and the canvas stores reach the whole
+           * block registry. Fetched alongside the state, so they add no round trip.
+           */
+          const [workflowData, { useWorkflowStore }, { useSubBlockStore }, { useVariablesStore }] =
+            await Promise.all([
+              getQueryClient().fetchQuery({
+                queryKey: workflowKeys.state(workflowId),
+                queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
+                staleTime: 0,
+              }),
+              import('@/stores/workflows/workflow/store'),
+              import('@/stores/workflows/subblock/store'),
+              import('@/stores/variables/store'),
+            ])
 
           const deployedAt = workflowData.deployedAt ? workflowData.deployedAt.toISOString() : null
 
@@ -237,10 +244,10 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
       },
 
       setActiveWorkflow: async (id: string) => {
+        const { useWorkflowStore } = await import('@/stores/workflows/workflow/store')
         const { activeWorkflowId, hydration } = get()
 
-        const workflowStoreState = useWorkflowStore.getState()
-        const hasWorkflowData = Object.keys(workflowStoreState.blocks).length > 0
+        const hasWorkflowData = Object.keys(useWorkflowStore.getState().blocks).length > 0
 
         const isFullyHydrated =
           activeWorkflowId === id &&
@@ -300,107 +307,6 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
           .catch((error) => {
             logger.error(`Failed to load newly created workflow ${workflowId}:`, error)
           })
-      },
-
-      logout: () => {
-        logger.info('Logging out - clearing all workflow data')
-
-        resetWorkflowStores()
-
-        // Clear the React Query cache to remove all server state
-        getQueryClient().clear()
-
-        set({
-          activeWorkflowId: null,
-          error: null,
-          hydration: initialHydration,
-          clipboard: null,
-        })
-
-        logger.info('Logout complete - all workflow data cleared')
-      },
-
-      copyBlocks: (blockIds: string[]) => {
-        if (blockIds.length === 0) return
-
-        const workflowStore = useWorkflowStore.getState()
-        const activeWorkflowId = get().activeWorkflowId
-        const subBlockStore = useSubBlockStore.getState()
-
-        const copiedBlocks: Record<string, BlockState> = {}
-        const copiedSubBlockValues: Record<string, Record<string, unknown>> = {}
-        const blockIdSet = new Set(blockIds)
-
-        blockIds.forEach((blockId) => {
-          const loop = workflowStore.loops[blockId]
-          if (loop?.nodes) loop.nodes.forEach((n) => blockIdSet.add(n))
-          const parallel = workflowStore.parallels[blockId]
-          if (parallel?.nodes) parallel.nodes.forEach((n) => blockIdSet.add(n))
-        })
-
-        blockIdSet.forEach((blockId) => {
-          const block = workflowStore.blocks[blockId]
-          if (block) {
-            copiedBlocks[blockId] = structuredClone(block)
-            if (activeWorkflowId) {
-              const blockValues = subBlockStore.workflowValues[activeWorkflowId]?.[blockId]
-              if (blockValues) {
-                copiedSubBlockValues[blockId] = structuredClone(blockValues)
-              }
-            }
-          }
-        })
-
-        const copiedEdges = workflowStore.edges.filter(
-          (edge) => blockIdSet.has(edge.source) && blockIdSet.has(edge.target)
-        )
-
-        const copiedLoops: Record<string, Loop> = {}
-        Object.entries(workflowStore.loops).forEach(([loopId, loop]) => {
-          if (blockIdSet.has(loopId)) {
-            copiedLoops[loopId] = structuredClone(loop)
-          }
-        })
-
-        const copiedParallels: Record<string, Parallel> = {}
-        Object.entries(workflowStore.parallels).forEach(([parallelId, parallel]) => {
-          if (blockIdSet.has(parallelId)) {
-            copiedParallels[parallelId] = structuredClone(parallel)
-          }
-        })
-
-        set({
-          clipboard: {
-            blocks: copiedBlocks,
-            edges: copiedEdges,
-            subBlockValues: copiedSubBlockValues,
-            loops: copiedLoops,
-            parallels: copiedParallels,
-            timestamp: Date.now(),
-          },
-        })
-
-        logger.info('Copied blocks to clipboard', { count: Object.keys(copiedBlocks).length })
-      },
-
-      preparePasteData: (positionOffset = DEFAULT_DUPLICATE_OFFSET) => {
-        const { clipboard, activeWorkflowId } = get()
-        if (!clipboard || Object.keys(clipboard.blocks).length === 0) return null
-        if (!activeWorkflowId) return null
-
-        const workflowStore = useWorkflowStore.getState()
-        const { blocks, edges, loops, parallels, subBlockValues } = regenerateBlockIds(
-          clipboard.blocks,
-          clipboard.edges,
-          clipboard.loops,
-          clipboard.parallels,
-          clipboard.subBlockValues,
-          positionOffset,
-          workflowStore.blocks,
-          getUniqueBlockName
-        )
-
-        return { blocks, edges, loops, parallels, subBlockValues }
       },
 
       hasClipboard: () => {

@@ -38,7 +38,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { Command } from 'cmdk'
 import { useParams, useRouter } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
 import { createPortal } from 'react-dom'
 import { supportsAtomicBrowserPanelOcclusion } from '@/lib/browser-agent/transport'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -47,7 +46,6 @@ import { getFolderPathNames } from '@/lib/folders/tree'
 import { sendMothershipMessage } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
-import { hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import {
@@ -94,6 +92,7 @@ import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
 import { useWorkspaceFilePickerOptions } from '@/hooks/queries/workspace-files'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import type { WorkflowFolder } from '@/stores/folders/types'
 import { useSearchModalStore } from '@/stores/modals/search/store'
@@ -766,8 +765,7 @@ function SearchModalContent({
 
   const handleBlockSelect = useCallback(
     (block: SearchBlockItem, type: 'block' | 'trigger' | 'tool') => {
-      const enableTriggerMode =
-        type === 'trigger' && block.config ? hasTriggerCapability(block.config) : false
+      const enableTriggerMode = type === 'trigger' && block.triggerCapable === true
       window.dispatchEvent(
         new CustomEvent('add-block-from-toolbar', {
           detail: { type: block.type, enableTriggerMode },

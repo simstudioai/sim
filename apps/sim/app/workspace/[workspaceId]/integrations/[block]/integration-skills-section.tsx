@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Chip, toast } from '@sim/emcn'
 import { Check, Plus } from '@sim/emcn/icons'
-import { usePostHog } from 'posthog-js/react'
 import { captureEvent } from '@/lib/posthog/client'
 import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
 import {
@@ -14,6 +13,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { isSkillNameConflictError } from '@/app/workspace/[workspaceId]/skills/components/utils'
 import type { SuggestedSkill } from '@/blocks/types'
 import { useCreateSkill, useSkills } from '@/hooks/queries/skills'
+import { usePostHog } from '@/hooks/use-posthog'
 
 interface IntegrationSkillsSectionProps {
   skills: readonly SuggestedSkill[]

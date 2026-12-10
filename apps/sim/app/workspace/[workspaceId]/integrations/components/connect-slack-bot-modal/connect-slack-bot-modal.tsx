@@ -29,13 +29,13 @@ import {
   useUpdateScopedCredential,
 } from '@/hooks/queries/scoped-credentials'
 import {
+  buildSlackCustomBotRequestUrl,
   buildSlackManifest,
   getSlackManagedUserAuthorizationManifestConfig,
   SLACK_CAPABILITIES,
   SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY,
   type SlackSlashCommand,
 } from '@/triggers/slack/capabilities'
-import { buildSlackCustomBotRequestUrl } from '@/triggers/webhook-url'
 
 const logger = createLogger('ConnectSlackBotModal')
 

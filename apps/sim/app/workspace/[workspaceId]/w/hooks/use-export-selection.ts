@@ -1,13 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { type CollectedWorkflow, collectWorkflowsInFolder } from '@/lib/folders/tree'
-import {
-  downloadFile,
-  exportWorkflowsToZip,
-  type FolderExportData,
-  fetchWorkflowForExport,
-  type WorkflowExportData,
-} from '@/lib/workflows/operations/import-export'
+import type { FolderExportData, WorkflowExportData } from '@/lib/workflows/operations/import-export'
+import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useFolderStore } from '@/stores/folders/store'
@@ -90,6 +85,8 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
       setIsExporting(true)
       try {
         if (!workspaceIdRef.current) return
+        const { downloadFile, exportWorkflowsToZip, fetchWorkflowForExport } =
+          await loadImportExport()
         const workflowsArray = getWorkflows(workspaceIdRef.current)
         const workflows = Object.fromEntries(workflowsArray.map((w) => [w.id, w]))
         const folderMap = getFolderMap(workspaceIdRef.current)

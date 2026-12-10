@@ -4,7 +4,7 @@ import { formatRelativeTime } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 import { getIntegrationMetadata } from '@/lib/logs/get-trigger-options'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
-import { getBlock } from '@/blocks/registry'
+import { getBlockDisplay } from '@/blocks/display'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
 
 /**
@@ -149,7 +149,7 @@ interface TriggerBadgeProps {
 export function TriggerBadge({ trigger }: TriggerBadgeProps) {
   const metadata = getIntegrationMetadata(trigger)
   const isIntegration = !(CORE_TRIGGER_TYPES as readonly string[]).includes(trigger)
-  const block = isIntegration ? getBlock(trigger) : null
+  const block = isIntegration ? getBlockDisplay(trigger) : null
   const IconComponent = block?.icon
 
   const coreVariant = TRIGGER_VARIANT_MAP[trigger]

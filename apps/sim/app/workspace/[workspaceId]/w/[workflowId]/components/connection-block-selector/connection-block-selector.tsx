@@ -14,7 +14,6 @@ import { X } from '@sim/emcn/icons'
 import { WorkflowBlockBorder, type WorkflowBorderPort } from '@sim/workflow-renderer'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { Command } from 'cmdk'
-import { usePostHog } from 'posthog-js/react'
 import { captureEvent } from '@/lib/posthog/client'
 import {
   useScopedWorkflowId,
@@ -37,6 +36,7 @@ import {
   CMDK_ITEM_GAP_CLASS,
   CMDK_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import type {
   PendingConnect,
@@ -166,6 +166,9 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
   const deferredSearch = useDeferredValue(search)
   const isSearching = deferredSearch.trim().length > 0
   const recentStorageKey = `${RECENT_SELECTION_STORAGE_PREFIX}:${workspaceId}`
+  useEffect(() => {
+    useSearchModalStore.getState().requestIndex()
+  }, [])
   const { blocks, tools, toolOperations } = useSearchModalStore((state) => state.data)
 
   useEffect(() => {

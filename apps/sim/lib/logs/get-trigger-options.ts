@@ -1,5 +1,5 @@
-import { getLatestBlock } from '@/blocks/registry'
-import { getAllTriggers } from '@/triggers'
+import { getLatestBlockDisplay } from '@/blocks/display'
+import { TRIGGER_PROVIDERS } from '@/blocks/generated/trigger-providers'
 
 export interface TriggerOption {
   value: string
@@ -11,7 +11,8 @@ let cachedTriggerOptions: TriggerOption[] | null = null
 let cachedTriggerMetadataMap: Map<string, { label: string; color: string }> | null = null
 
 /**
- * Dynamically generates trigger filter options from the trigger registry and block definitions.
+ * Trigger filter options from the generated trigger provider list and block display data,
+ * so log surfaces never import the trigger or block registries.
  * Results are cached after first call for performance (~98% faster on subsequent calls).
  */
 export function getTriggerOptions(): TriggerOption[] {
@@ -19,7 +20,6 @@ export function getTriggerOptions(): TriggerOption[] {
     return cachedTriggerOptions
   }
 
-  const triggers = getAllTriggers()
   const providerMap = new Map<string, TriggerOption>()
 
   const coreTypes: TriggerOption[] = [
@@ -36,15 +36,10 @@ export function getTriggerOptions(): TriggerOption[] {
     { value: 'test', label: 'Test', color: '#4b5563' },
   ]
 
-  for (const trigger of triggers) {
-    const provider = trigger.provider
+  for (const provider of TRIGGER_PROVIDERS) {
+    if (provider === 'generic') continue
 
-    // Skip generic webhook and already processed providers
-    if (!provider || providerMap.has(provider) || provider === 'generic') {
-      continue
-    }
-
-    const block = getLatestBlock(provider)
+    const block = getLatestBlockDisplay(provider)
 
     providerMap.set(provider, {
       value: provider,

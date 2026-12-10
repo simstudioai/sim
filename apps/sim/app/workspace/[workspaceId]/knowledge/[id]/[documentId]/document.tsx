@@ -17,6 +17,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
+import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -57,7 +58,6 @@ import { ResourceNotFound } from '@/app/workspace/[workspaceId]/components/resou
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import {
   ChunkContextMenu,
-  ChunkEditor,
   DeleteChunkModal,
   DocumentTagsModal,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
@@ -85,6 +85,22 @@ import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useUrlSort } from '@/hooks/use-url-sort'
 
 const logger = createLogger('Document')
+
+/**
+ * The editor counts tokens exactly with `js-tiktoken`, whose BPE rank tables are ~2.5 MB gzip,
+ * so it loads only when a chunk is opened or created. Hovering a chunk row or the New chunk
+ * action starts the download first.
+ */
+const loadChunkEditor = () =>
+  import(
+    '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/chunk-editor/chunk-editor'
+  )
+const ChunkEditor = dynamic(() => loadChunkEditor().then((m) => m.ChunkEditor), {
+  loading: () => null,
+})
+const prefetchChunkEditor = () => {
+  loadChunkEditor().catch(() => {})
+}
 
 /**
  * Debounce window for chunk-search URL writes and the query feed; the input
@@ -1264,6 +1280,7 @@ export function Document({
               text: createAction.label,
               icon: Plus,
               onSelect: createAction.onClick,
+              onPrefetch: createAction.disabled ? undefined : prefetchChunkEditor,
               disabled: createAction.disabled,
               variant: 'primary',
             },
@@ -1291,6 +1308,7 @@ export function Document({
           }
           selectable={chunkError ? undefined : selectableConfig}
           onRowClick={isCompleted ? handleChunkClick : undefined}
+          onRowHover={isCompleted ? prefetchChunkEditor : undefined}
           onRowContextMenu={isCompleted ? handleChunkContextMenu : undefined}
           pagination={tablePagination}
         />

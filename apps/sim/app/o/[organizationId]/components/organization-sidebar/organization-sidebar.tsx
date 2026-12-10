@@ -5,7 +5,6 @@ import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from 
 import { PanelLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { usePathname } from 'next/navigation'
-import { usePostHog } from 'posthog-js/react'
 import { isMacPlatform } from '@/lib/core/utils/platform'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -39,6 +38,7 @@ import {
 import { useSidebarResize } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
 
 const logger = createLogger('OrganizationSidebar')

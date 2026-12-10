@@ -45,7 +45,6 @@ import { useFolderStore } from '@/stores/folders/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { generateCreativeWorkflowName } from '@/stores/workflows/registry/utils'
-import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowQueries')
@@ -173,6 +172,13 @@ interface CreateWorkflowMutationData {
   subBlockValues?: Record<string, Record<string, unknown>>
 }
 
+/**
+ * The sub-block store reaches the block registry, so creating a workflow from the sidebar loads
+ * it on demand: started with the request, awaited to seed the new workflow's values. The
+ * editor the user lands in loads it anyway.
+ */
+const loadSubBlockStore = () => import('@/stores/workflows/subblock/store')
+
 export function useCreateWorkflow() {
   const queryClient = useQueryClient()
 
@@ -208,6 +214,7 @@ export function useCreateWorkflow() {
       }
     },
     onMutate: async (variables) => {
+      loadSubBlockStore().catch(() => {})
       await queryClient.cancelQueries({
         queryKey: workflowKeys.list(variables.workspaceId, 'active'),
       })
@@ -252,7 +259,7 @@ export function useCreateWorkflow() {
 
       return { snapshot, tempId }
     },
-    onSuccess: (data, variables, context) => {
+    onSuccess: async (data, variables, context) => {
       if (!context) return
       const { tempId } = context
 
@@ -286,13 +293,19 @@ export function useCreateWorkflow() {
         })
       }
 
-      if (data.subBlockValues) {
-        useSubBlockStore.setState((state) => ({
-          workflowValues: {
-            ...state.workflowValues,
-            [data.id]: data.subBlockValues!,
-          },
-        }))
+      const { subBlockValues } = data
+      if (subBlockValues) {
+        try {
+          const { useSubBlockStore } = await loadSubBlockStore()
+          useSubBlockStore.setState((state) => ({
+            workflowValues: { ...state.workflowValues, [data.id]: subBlockValues },
+          }))
+        } catch (error) {
+          logger.warn('Could not seed the new workflow values; the editor loads them', {
+            workflowId: data.id,
+            error,
+          })
+        }
       }
 
       logger.info(`[CreateWorkflow] Success, replaced temp entry ${tempId}`)

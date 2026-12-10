@@ -32,6 +32,7 @@ import {
 import type { RunLimit, RunMode } from '@/lib/api/contracts/tables'
 import type { SortDirection, WorkflowGroupType } from '@/lib/table'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
+import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import { getEnrichment } from '@/enrichments/registry'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { SELECTION_TINT_BG } from '../constants'
@@ -518,6 +519,7 @@ export function WorkflowGroupMetaCell({
       data-column-drag-target={columnKey}
       data-column-drag-group={groupId}
       onClick={selectGroupAndOpenConfig}
+      onMouseEnter={isEnrichment ? undefined : prefetchWorkflowSidebarBody}
       onContextMenu={handleContextMenu}
       draggable={isDraggable}
       onDragStart={isDraggable ? handleDragStart : undefined}

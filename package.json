@@ -57,6 +57,8 @@
     "check:capability-subject": "bun run scripts/check-capability-subject.ts",
     "check:principal-kind-parity": "bun run scripts/check-principal-kind-parity.ts",
     "check:application-graph": "bun run scripts/check-application-graph.ts",
+    "generate:block-display": "bun run scripts/generate-block-display.ts",
+    "check:block-display": "bun run scripts/generate-block-display.ts --check",
     "generate:block-successors": "bun run scripts/generate-block-successors.ts",
     "check:block-successors": "bun run scripts/generate-block-successors.ts --check",
     "check:tool-registry-boundary": "bun run scripts/check-tool-registry-boundary.ts --check",

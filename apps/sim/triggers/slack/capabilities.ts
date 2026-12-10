@@ -1,3 +1,4 @@
+import { getBaseUrl } from '@/lib/core/utils/urls'
 import {
   resolveSlackManagedUserScopes,
   SLACK_MANAGED_USER_CONFIGURATION_CALLBACK_PATH,
@@ -480,4 +481,14 @@ export function buildSlackManifest(
   }
 
   return manifest
+}
+
+/**
+ * The Request URL a Slack custom-bot app posts events to. One URL per
+ * credential (not per workflow): the endpoint verifies with the credential's
+ * signing secret and fans out to every workflow whose trigger routes by this
+ * credential id. Uses the app's public base so Slack's servers can reach it.
+ */
+export function buildSlackCustomBotRequestUrl(credentialId: string): string {
+  return `${getBaseUrl()}/api/webhooks/slack/custom/${credentialId}`
 }

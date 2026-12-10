@@ -11,8 +11,8 @@ let postHogClient: PostHog | null = null
 const clientListeners = new Set<() => void>()
 
 /**
- * Publishes or clears the consented PostHog client used by non-React callers.
- * Called only by `PostHogProvider`.
+ * Publishes or clears the consented PostHog client read by non-React callers and
+ * `usePostHog`. Called only by `PostHogProvider`.
  *
  * @param instance - The initialized instance, or `null` when analytics is off.
  */
@@ -31,6 +31,11 @@ export function setPostHogClient(instance: PostHog | null): void {
  */
 export function isPostHogClientReady(): boolean {
   return postHogClient !== null
+}
+
+/** The consented, initialized client, or `null` before consent and initialization settle. */
+export function getConsentedPostHogClient(): PostHog | null {
+  return postHogClient
 }
 
 /** Subscribes to client publication changes, in the `useSyncExternalStore` shape. */

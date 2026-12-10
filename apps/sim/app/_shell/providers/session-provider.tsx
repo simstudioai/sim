@@ -11,6 +11,7 @@ import {
   getActiveOrganizationId,
 } from '@/lib/auth/session-response'
 import { sessionKeys, useSessionQuery } from '@/hooks/queries/session'
+import { usePostHog } from '@/hooks/use-posthog'
 
 export type SessionHookResult = {
   data: AppSession
@@ -27,6 +28,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient()
   const query = useSessionQuery()
   const { data, isPending, error, refetch } = query
+  const posthog = usePostHog()
 
   useEffect(() => {
     let isCancelled = false
@@ -109,34 +111,24 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient])
 
   useEffect(() => {
-    if (isPending) return
+    if (isPending || !posthog) return
 
-    import('posthog-js')
-      .then(({ default: posthog }) => {
-        try {
-          if (typeof posthog.identify !== 'function') return
-
-          if (data?.user) {
-            posthog.identify(data.user.id, {
-              email: data.user.email,
-              name: data.user.name,
-              email_verified: data.user.emailVerified,
-              created_at: data.user.createdAt,
-            })
-            if (
-              typeof posthog.startSessionRecording === 'function' &&
-              typeof posthog.sessionRecordingStarted === 'function' &&
-              !posthog.sessionRecordingStarted()
-            ) {
-              posthog.startSessionRecording()
-            }
-          } else {
-            posthog.reset()
-          }
-        } catch {}
-      })
-      .catch(() => {})
-  }, [data, isPending])
+    try {
+      if (data?.user) {
+        posthog.identify(data.user.id, {
+          email: data.user.email,
+          name: data.user.name,
+          email_verified: data.user.emailVerified,
+          created_at: data.user.createdAt,
+        })
+        if (!posthog.sessionRecordingStarted()) {
+          posthog.startSessionRecording()
+        }
+      } else {
+        posthog.reset()
+      }
+    } catch {}
+  }, [data, isPending, posthog])
 
   const value = useMemo<SessionHookResult>(
     () => ({
