@@ -282,6 +282,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   ssm_v2: 'AWS Systems Manager',
   stagehand: 'Stagehand',
   start_trigger: 'Start',
+  staticbox: 'StaticBox',
   stripe_v2: 'Stripe',
   sts_v2: 'AWS STS',
   stt_v2: 'Speech-to-Text',

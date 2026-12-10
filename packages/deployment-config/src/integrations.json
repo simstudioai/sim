@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "integrations": [
     {
       "type": "onepassword",
@@ -29023,6 +29023,31 @@
       "integrationType": "ai",
       "tags": ["web-scraping", "automation", "agentic"],
       "updatedAt": "2026-10-14"
+    },
+    {
+      "type": "staticbox",
+      "slug": "staticbox",
+      "name": "StaticBox",
+      "description": "Verify a staging release in hosted Chrome",
+      "longDescription": "Open an authorized HTTPS staging page in a StaticBox browser and check that the expected release marker appears in the visible text.",
+      "bgColor": "#0B1220",
+      "iconName": "StaticBoxIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/staticbox",
+      "operations": [
+        {
+          "name": "Check Staging Release",
+          "description": "Verify visible release text on an authorized staging page in hosted Chrome."
+        }
+      ],
+      "operationCount": 1,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "staticbox",
+      "category": "tools",
+      "integrationType": "devops",
+      "tags": ["ci-cd", "automation", "monitoring"],
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "stripe_v2",

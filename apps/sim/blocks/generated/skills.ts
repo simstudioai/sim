@@ -7819,6 +7819,14 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Monitor Page for Changes\n\nWatch a specific value on a web page over time.\n\n## Steps\n1. Run the Extract Data operation against the target URL, extracting just the value to watch (price, stock status, headline).\n2. Compare the extracted value against the last known value stored from a previous run.\n3. Decide whether the value changed beyond a meaningful threshold.\n\n## Output\nReport the current extracted value, whether it changed since the last check, and the old and new values when a change is detected.',
     },
   ],
+  staticbox: [
+    {
+      name: 'verify-staging-release',
+      description: 'Confirm a visible release marker on an authorized staging page after a deploy.',
+      content:
+        '# Verify a staging release\n\nUse StaticBox Check Staging Release after a staging deployment reports success. Use the configured allowed hostname, the HTTPS release page, and a literal release marker such as the deployed commit SHA. Report the HTTP status when the marker is found. If the check fails, stop the release handoff and report the error to the deployment owner.',
+    },
+  ],
   stripe: [
     {
       name: 'collect-payment',

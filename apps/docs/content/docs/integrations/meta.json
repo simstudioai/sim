@@ -276,6 +276,7 @@
     "ssh",
     "ssm",
     "stagehand",
+    "staticbox",
     "stripe",
     "sts",
     "supabase",

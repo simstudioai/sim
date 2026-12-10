@@ -9557,6 +9557,26 @@ export function BigQueryIcon(props: SVGProps<SVGSVGElement>) {
  * Splunk wordmark. The lettering is drawn with `currentColor` so it stays legible
  * bare in both light and dark mode; the chevron keeps its brand green.
  */
+export function StaticBoxIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' {...props}>
+      <rect width='32' height='32' rx='8' fill='#0b1220' />
+      <rect
+        x='7'
+        y='8'
+        width='18'
+        height='16'
+        rx='3'
+        fill='none'
+        stroke='#2dd4bf'
+        strokeWidth='2.4'
+      />
+      <path d='M7 12.5h18' stroke='#2dd4bf' strokeWidth='2.4' />
+      <circle cx='16' cy='18.5' r='2.4' fill='#2dd4bf' />
+    </svg>
+  )
+}
+
 export function SplunkIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

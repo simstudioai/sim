@@ -145,6 +145,7 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   splunk: 'splunk-service-account',
   sportmonks: 'sportmonks-service-account',
   square: 'square-service-account',
+  staticbox: 'staticbox-service-account',
   stripe: 'stripe-service-account',
   supabase: 'supabase-service-account',
   tailscale: 'tailscale-service-account',

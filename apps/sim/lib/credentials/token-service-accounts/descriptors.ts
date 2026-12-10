@@ -234,6 +234,7 @@ export const WHATSAPP_SERVICE_ACCOUNT_PROVIDER_ID = 'whatsapp-service-account' a
 export const VERCEL_SERVICE_ACCOUNT_PROVIDER_ID = 'vercel-service-account' as const
 export const TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID = 'typeform-service-account' as const
 export const TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID = 'telegram-service-account' as const
+export const STATICBOX_SERVICE_ACCOUNT_PROVIDER_ID = 'staticbox-service-account' as const
 export const STRIPE_SERVICE_ACCOUNT_PROVIDER_ID = 'stripe-service-account' as const
 export const SENTRY_SERVICE_ACCOUNT_PROVIDER_ID = 'sentry-service-account' as const
 export const ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID = 'rootly-service-account' as const
@@ -373,6 +374,7 @@ export type TokenServiceAccountProviderId =
   | typeof VERCEL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof STATICBOX_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof STRIPE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SENTRY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1982,6 +1984,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Use a user auth token or an internal integration token with the scopes your operations need, such as org:read, project:read, project:write, and event:read. Choose EU if your organization stores its data in the EU (de.sentry.io). The organization slug stays a field on the block.',
     invalidCredentialsHelp:
       'Sentry rejected this token. Check that it was copied in full, has not been revoked, belongs to sentry.io rather than a self-hosted Sentry, and that the region matches where your organization stores its data.',
+  },
+  [STATICBOX_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: STATICBOX_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'StaticBox',
+    tokenNoun: 'project key',
+    connectNoun: 'project key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'Project key',
+        placeholder: 'sb_...',
+        secret: true,
+        hintPattern: /^sb_[A-Za-z0-9_-]+$/,
+        hintMessage: 'Enter the StaticBox project key starting with sb_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/staticbox',
+    helpText:
+      'Open StaticBox pipeline setup and create a project key for the browser you use for staging.',
+    invalidCredentialsHelp:
+      'Create a project key in StaticBox pipeline setup and paste the full key.',
   },
   [STRIPE_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: STRIPE_SERVICE_ACCOUNT_PROVIDER_ID,

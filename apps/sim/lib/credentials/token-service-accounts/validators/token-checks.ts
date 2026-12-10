@@ -61,6 +61,7 @@ import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/s
 import type { CredentialRegions } from '@/tools/shared/credential-regions'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
+import { STATICBOX_API_ORIGIN, staticBoxHeaders } from '@/tools/staticbox/utils'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
 import { getThriveBaseUrl, getThriveHeaders, THRIVE_HOSTS } from '@/tools/thrive/utils'
 import { isTwilioApiKeyPair, twilioAuthorization } from '@/tools/twilio/utils'
@@ -1773,6 +1774,21 @@ export const validateSquareServiceAccount = tokenCheckValidator({
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
   forbiddenMeansScoped: true,
+})
+
+/** StaticBox lists browser tools only after validating the project key. */
+export const validateStaticBoxServiceAccount = tokenCheckValidator({
+  serviceLabel: 'StaticBox',
+  request: ({ apiToken }) => ({
+    url: `${STATICBOX_API_ORIGIN}/mcp`,
+    method: 'POST',
+    headers: staticBoxHeaders(apiToken),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  }),
+  acceptsBody: (body) =>
+    toArray(toRecord(toRecord(body).result).tools).some(
+      (item) => toRecord(item).name === 'browser_read'
+    ),
 })
 
 /**
