@@ -4788,6 +4788,42 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Sort and Clean Range\n\nKeep a worksheet ordered and free of leftover data.\n\n## Steps\n1. Use Sort Range with the target range or table name and the column index to sort on.\n2. Choose ascending or descending order.\n3. Use Clear Range on any obsolete cells, choosing to clear contents, formats, or both.\n\n## Output\nConfirmation of the sort and which cells were cleared.',
     },
   ],
+  microsoft_onenote: [
+    {
+      name: 'prepare-meeting-page',
+      description:
+        'Create a OneNote page for an upcoming meeting with its title, time, attendees, and an agenda, ready for notes.',
+      content:
+        '# Prepare Meeting Page\n\nCreate a OneNote page before a meeting so notes have a home.\n\n## Steps\n1. Get the meeting title, start time, and attendees from the calendar event.\n2. Pick the section for meeting notes (List Notebooks, then List Sections, if it is not known).\n3. Create Page in that section, titled "<meeting title> - <date>", with the time and attendees, an Agenda heading with any agenda items, and an empty Notes heading.\n\n## Output\nThe new page title and its OneNote link (webUrl).',
+    },
+    {
+      name: 'save-meeting-summary',
+      description:
+        'Write a meeting summary with decisions and action items to a new OneNote page in a chosen section.',
+      content:
+        '# Save Meeting Summary\n\n## Steps\n1. Summarize the transcript or notes into Decisions, Action Items (with owners and dates), and Open Questions.\n2. Format them as HTML headings and lists.\n3. Create Page in the requested section with the meeting name and date as the title.\n\n## Output\nThe page link (webUrl) and the action items listed.',
+    },
+    {
+      name: 'append-to-onenote-page',
+      description:
+        'Add new content to the end of an existing OneNote page without changing what is already there.',
+      content:
+        '# Append to OneNote Page\n\n## Steps\n1. Find the page: List Pages in its section and match the title, or use the page ID you were given.\n2. Update Page with changes [{"target": "body", "action": "append", "content": "<p>...</p>"}].\n3. To add under a specific heading or list, first Get Page Content with includeIds, then target that element\'s generated ID.\n\n## Output\nConfirm the page that was updated.',
+    },
+    {
+      name: 'answer-from-notebook',
+      description: 'Answer a question from the pages of a OneNote notebook, citing the pages used.',
+      content:
+        '# Answer From Notebook\n\n## Steps\n1. List Sections in the notebook and pick the sections likely to hold the answer.\n2. List Pages in each of those sections (one section at a time) and pick relevant titles.\n3. Get Page Content for the most relevant pages, reading as few as needed.\n4. Answer from what the pages say only.\n\n## Output\nThe answer, followed by the titles and links of the pages it came from. Say so if the notebook does not contain the answer.',
+    },
+    {
+      name: 'extract-onenote-action-items',
+      description:
+        'Pull action items and owners out of recent OneNote meeting pages for follow-up.',
+      content:
+        '# Extract OneNote Action Items\n\n## Steps\n1. List Pages in the meeting-notes section; pages come newest first.\n2. Get Page Content for pages changed in the requested period.\n3. Collect each action item with its owner, due date, and the page it came from.\n\n## Output\nA list of action items grouped by owner, each linking its source page.',
+    },
+  ],
   microsoft_planner: [
     {
       name: 'create-task-in-bucket',

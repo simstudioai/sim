@@ -179,6 +179,7 @@ import {
   MicrosoftDataverseIcon,
   MicrosoftExcelIcon,
   MicrosoftOneDriveIcon,
+  MicrosoftOneNoteIcon,
   MicrosoftPlannerIcon,
   MicrosoftSharepointIcon,
   MicrosoftSqlIcon,
@@ -11392,6 +11393,78 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'operations',
       tags: ['reporting', 'enterprise'],
       alsoIntegrations: ['microsoft_teams'],
+    },
+  ],
+  microsoft_onenote: [
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote pre-meeting pages',
+      prompt:
+        'Build a scheduled workflow that checks my Outlook calendar each morning and, for every meeting today, creates a OneNote page in my Meetings section titled with the meeting name, time, and attendees, with an empty agenda and notes list.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meeting', 'calendar', 'automation'],
+      alsoIntegrations: ['outlook'],
+      featured: true,
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote meeting summaries',
+      prompt:
+        'Create a workflow that takes a Fireflies meeting transcript, summarizes decisions and action items, and creates a OneNote page with the summary in the team notebook.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meeting', 'automation'],
+      alsoIntegrations: ['fireflies'],
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote form responses',
+      prompt:
+        'Build a workflow that creates a OneNote page for each new Typeform submission, laying out the answers as a table so the team can annotate them.',
+      modules: ['workflows'],
+      category: 'operations',
+      tags: ['automation'],
+      alsoIntegrations: ['typeform'],
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote email notes',
+      prompt:
+        'Create a workflow that watches Outlook for flagged emails and saves each one as a OneNote page with the sender, subject, and a short summary of what needs doing.',
+      modules: ['agent', 'workflows'],
+      category: 'productivity',
+      tags: ['email', 'automation'],
+      alsoIntegrations: ['outlook'],
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote action items to Planner',
+      prompt:
+        'Build a scheduled workflow that reads the OneNote pages changed today in my Meetings section, extracts action items with owners, and creates a Microsoft Planner task for each.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['meeting', 'automation'],
+      alsoIntegrations: ['microsoft_planner'],
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote notebook Q&A agent',
+      prompt:
+        'Create an agent that answers questions from a OneNote notebook: it lists the sections and pages, reads the relevant pages, and replies with an answer that links to the source pages.',
+      modules: ['agent'],
+      category: 'productivity',
+      tags: ['research'],
+    },
+    {
+      icon: MicrosoftOneNoteIcon,
+      title: 'OneNote daily journal',
+      prompt:
+        'Build a scheduled workflow that appends a dated summary of the day’s closed Linear issues and merged GitHub pull requests to a running OneNote page.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['automation'],
+      alsoIntegrations: ['linear', 'github'],
     },
   ],
   microsoft_planner: [

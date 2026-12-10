@@ -13,6 +13,8 @@ export const selectorContextKeys = [
   'projectId',
   'knowledgeBaseId',
   'planId',
+  'notebookId',
+  'sectionId',
   'mimeType',
   'fileId',
   'siteId',

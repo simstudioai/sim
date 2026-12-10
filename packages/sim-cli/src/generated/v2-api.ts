@@ -3114,6 +3114,7 @@ export type CreateCredentialConnectionBody =
         | 'microsoft-dataverse'
         | 'microsoft-excel'
         | 'microsoft-intune'
+        | 'microsoft-onenote'
         | 'microsoft-planner'
         | 'microsoft-powerbi'
         | 'microsoft-teams'
@@ -9048,6 +9049,9 @@ export type GetSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -13621,6 +13625,9 @@ export type ListSelectorBody = {
     | 'microsoft.teams'
     | 'microsoft.chats'
     | 'microsoft.channels'
+    | 'microsoft.onenote.notebooks'
+    | 'microsoft.onenote.sections'
+    | 'microsoft.onenote.pages'
     | 'microsoft.planner'
     | 'onedrive.files'
     | 'onedrive.folders'
@@ -24506,6 +24513,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',
@@ -27052,6 +27062,9 @@ export const V2_OPERATIONS = {
           'microsoft.teams',
           'microsoft.chats',
           'microsoft.channels',
+          'microsoft.onenote.notebooks',
+          'microsoft.onenote.sections',
+          'microsoft.onenote.pages',
           'microsoft.planner',
           'onedrive.files',
           'onedrive.folders',

@@ -5287,6 +5287,127 @@ export function PowerBIIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function MicrosoftOneNoteIcon(props: SVGProps<SVGSVGElement>) {
+  const id = useId()
+  const bodyId = `onenote_body_${id}`
+  const pageId = `onenote_page_${id}`
+  const topId = `onenote_top_${id}`
+  const topGlowId = `onenote_top_glow_${id}`
+  const tileId = `onenote_tile_${id}`
+  const tileGlowId = `onenote_tile_glow_${id}`
+
+  return (
+    <svg {...props} viewBox='60 90 525 540' xmlns='http://www.w3.org/2000/svg'>
+      <defs>
+        <radialGradient
+          id={bodyId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(713.599491,0,0,300.721493,571.881008,630)'
+        >
+          <stop offset='0.158518' stopColor='#a931d8' />
+          <stop offset='0.565784' stopColor='#6e1996' />
+        </radialGradient>
+        <linearGradient
+          id={pageId}
+          gradientUnits='userSpaceOnUse'
+          x1='45.284199'
+          y1='22.7516'
+          x2='28.0128'
+          y2='14.0218'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.216532' stopColor='#ca59f7' />
+          <stop offset='0.888362' stopColor='#691a90' />
+        </linearGradient>
+        <linearGradient
+          id={topId}
+          gradientUnits='userSpaceOnUse'
+          x1='40.326599'
+          y1='13.7643'
+          x2='9.00672'
+          y2='13.7643'
+          gradientTransform='matrix(15,0,0,15,0,0)'
+        >
+          <stop offset='0.807408' stopColor='#de66ff' />
+          <stop offset='1' stopColor='#fcb1ff' />
+        </linearGradient>
+        <radialGradient
+          id={topGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(-226.2125,369.391196,-649.520316,-397.76155,617.366982,62.964449)'
+        >
+          <stop offset='0' stopColor='#ffc7a3' />
+          <stop offset='0.830508' stopColor='#de67fd' stopOpacity='0' />
+        </radialGradient>
+        <radialGradient
+          id={tileId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(239.999814,239.999814,-239.999814,239.999814,60,345)'
+        >
+          <stop offset='0.071875' stopColor='#ac13eb' />
+          <stop offset='0.878742' stopColor='#580087' />
+        </radialGradient>
+        <radialGradient
+          id={tileGlowId}
+          gradientUnits='userSpaceOnUse'
+          cx='0'
+          cy='0'
+          fx='0'
+          fy='0'
+          r='1'
+          gradientTransform='matrix(0.000000000000010287,167.999997,-193.499994,0.000000000000011848,180,488.999977)'
+        >
+          <stop offset='0.584821' stopColor='#841fb0' stopOpacity='0' />
+          <stop offset='0.968712' stopColor='#d373fc' stopOpacity='0.8' />
+        </radialGradient>
+      </defs>
+      <path
+        fill={`url(#${bodyId})`}
+        d='M 135 503.179688 C 135 448.957031 178.957031 405 233.183594 405 L 585 405 L 585 580.898438 C 585 608.015625 563.015625 629.996094 535.898438 629.988281 L 227.023438 629.914062 C 176.199219 629.902344 135 588.699219 135 537.871094 Z M 135 503.179688'
+      />
+      <path
+        fill={`url(#${pageId})`}
+        d='M 374.992188 217.5 L 584.992188 210 L 584.992188 400.910156 C 584.992188 428.023438 563.015625 450 535.902344 450 L 374.992188 450 Z M 374.992188 217.5'
+      />
+      <path
+        fill={`url(#${topId})`}
+        d='M 135.078125 179.980469 C 135.085938 130.28125 175.378906 90 225.078125 90 C 327.511719 90 430.105469 90 532.5 90 C 561.496094 90 585 113.503906 585 142.5 L 585 217.5 C 585 246.496094 561.496094 270 532.5 270 L 487.5 270 C 458.503906 270 435 293.503906 435 322.5 L 435 397.5 C 435 426.496094 411.496094 450 382.5 450 L 225 450 C 175.296875 450 135 490.292969 135 540 Z M 135.078125 179.980469'
+      />
+      <path
+        fill={`url(#${topGlowId})`}
+        d='M 135.078125 179.980469 C 135.085938 130.28125 175.378906 90 225.078125 90 C 327.511719 90 430.105469 90 532.5 90 C 561.496094 90 585 113.503906 585 142.5 L 585 217.5 C 585 246.496094 561.496094 270 532.5 270 L 487.5 270 C 458.503906 270 435 293.503906 435 322.5 L 435 397.5 C 435 426.496094 411.496094 450 382.5 450 L 225 450 C 175.296875 450 135 490.292969 135 540 Z M 135.078125 179.980469'
+      />
+      <path
+        fill={`url(#${tileId})`}
+        d='M 108.75 345 L 251.25 345 C 278.175781 345 300 366.824219 300 393.75 L 300 536.25 C 300 563.175781 278.175781 585 251.25 585 L 108.75 585 C 81.824219 585 60 563.175781 60 536.25 L 60 393.75 C 60 366.824219 81.824219 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill={`url(#${tileGlowId})`}
+        d='M 108.75 345 L 251.25 345 C 278.175781 345 300 366.824219 300 393.75 L 300 536.25 C 300 563.175781 278.175781 585 251.25 585 L 108.75 585 C 81.824219 585 60 563.175781 60 536.25 L 60 393.75 C 60 366.824219 81.824219 345 108.75 345 Z M 108.75 345'
+      />
+      <path
+        fill='#ffffff'
+        d='M 241.65625 533.570312 L 210.492188 533.570312 L 154 448.933594 C 152.40625 446.382812 151.066406 444.183594 149.984375 442.335938 C 148.898438 440.421875 148.070312 438.828125 147.5 437.554688 L 147.117188 437.554688 C 147.242188 439.976562 147.339844 443.035156 147.402344 446.734375 C 147.464844 450.433594 147.5 454.765625 147.5 459.738281 L 147.5 533.570312 L 118.34375 533.570312 L 118.34375 396.429688 L 151.609375 396.429688 L 206 478.390625 C 207.148438 480.238281 208.261719 482.121094 209.347656 484.03125 C 210.492188 485.882812 211.546875 487.730469 212.5 489.578125 L 212.882812 489.578125 C 212.753906 487.984375 212.660156 485.625 212.597656 482.503906 C 212.53125 479.316406 212.5 475.394531 212.5 470.738281 L 212.5 396.429688 L 241.65625 396.429688 Z M 241.65625 533.570312'
+      />
+    </svg>
+  )
+}
+
 export function MicrosoftPlannerIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>

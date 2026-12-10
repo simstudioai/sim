@@ -18634,6 +18634,63 @@
       "updatedAt": "2026-12-10"
     },
     {
+      "type": "microsoft_onenote",
+      "slug": "microsoft-onenote",
+      "name": "Microsoft OneNote",
+      "description": "Read and write OneNote notebooks, sections, and pages",
+      "longDescription": "Work with the signed-in user's OneNote: list and create notebooks and sections, create pages from HTML or text, read page content, append or replace content on a page, and delete pages.",
+      "bgColor": "#FFFFFF",
+      "iconName": "MicrosoftOneNoteIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/microsoft_onenote",
+      "operations": [
+        {
+          "name": "Create Page",
+          "description": "Create a page in a OneNote section from HTML or plain text"
+        },
+        {
+          "name": "Get Page Content",
+          "description": "Read the HTML content of a OneNote page"
+        },
+        {
+          "name": "Update Page",
+          "description": "Append, insert, or replace content on a OneNote page"
+        },
+        {
+          "name": "Delete Page",
+          "description": "Delete a OneNote page"
+        },
+        {
+          "name": "List Pages",
+          "description": "List the pages in a OneNote section, most recently changed first"
+        },
+        {
+          "name": "List Notebooks",
+          "description": "List the signed-in user's OneNote notebooks, sorted by name"
+        },
+        {
+          "name": "Create Notebook",
+          "description": "Create a notebook in the signed-in user's OneNote"
+        },
+        {
+          "name": "List Sections",
+          "description": "List the sections in a OneNote notebook, sorted by name"
+        },
+        {
+          "name": "Create Section",
+          "description": "Create a section in a OneNote notebook"
+        }
+      ],
+      "operationCount": 9,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "oauth",
+      "oauthServiceId": "microsoft-onenote",
+      "category": "tools",
+      "integrationType": "documents",
+      "tags": ["microsoft-365", "note-taking", "meeting"],
+      "updatedAt": "2026-12-10"
+    },
+    {
       "type": "microsoft_planner",
       "slug": "microsoft-planner",
       "name": "Microsoft Planner",

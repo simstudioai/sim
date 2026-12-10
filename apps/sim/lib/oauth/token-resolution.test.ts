@@ -747,6 +747,7 @@ describe('Microsoft app credential binding', () => {
     'onedrive',
     'microsoft-excel',
     'microsoft-word',
+    'microsoft-onenote',
     'microsoft-planner',
     'microsoft-teams',
   ] as const)(

@@ -378,6 +378,17 @@ export const selectorManifest = {
     listMode: 'paginated',
     detail: true,
   }),
+  'microsoft.onenote.notebooks': providerSelector([], { listMode: 'paginated', detail: true }),
+  'microsoft.onenote.sections': providerSelector(['notebookId'], {
+    readiness: { all: ['oauthCredential', 'notebookId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'microsoft.onenote.pages': providerSelector(['sectionId'], {
+    readiness: { all: ['oauthCredential', 'sectionId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'microsoft.planner': providerSelector(['planId'], {
     readiness: { all: ['oauthCredential', 'planId'] },
     listMode: 'paginated',
