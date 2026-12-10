@@ -504,11 +504,11 @@ export async function archiveWorkflowBatchInTransaction(
 }
 
 /**
- * Durable archive state shared by single-workflow and compound Project archival. Each
+ * Durable archive state shared by single-workflow and batch archival. Each
  * statement covers the whole batch, so the round trips do not grow with its size. Returns the
  * workflows this call archived, leaving out any already archived.
  */
-export async function archiveWorkflowsInTransaction(
+async function archiveWorkflowsInTransaction(
   tx: DbTransaction,
   workflowIds: readonly string[],
   now: Date
