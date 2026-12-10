@@ -221,4 +221,19 @@ describe('registry store loadWorkflowState (collapsed cache)', () => {
       error: null,
     })
   })
+
+  it('drops an activation whose workspace changed while the canvas store was loading', async () => {
+    mockRequestJson.mockResolvedValue({ data: makeEnvelope() })
+
+    const activation = useWorkflowRegistry.getState().setActiveWorkflow('wf-1')
+    useWorkflowRegistry.getState().switchToWorkspace('ws-2')
+    await activation
+
+    expect(useWorkflowRegistry.getState().activeWorkflowId).toBeNull()
+    expect(useWorkflowRegistry.getState().hydration).toMatchObject({
+      phase: 'idle',
+      workspaceId: 'ws-2',
+      workflowId: null,
+    })
+  })
 })
