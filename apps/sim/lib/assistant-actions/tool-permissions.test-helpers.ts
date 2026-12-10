@@ -47,7 +47,7 @@ import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-tr
 export const organizationId = generateId()
 export const otherOrganizationId = generateId()
 export const ownerId = generateId()
-export const otherUserId = generateId()
+const otherUserId = generateId()
 export const credentialId = generateId()
 export const secondCredentialId = generateId()
 export const otherCredentialId = generateId()
@@ -56,7 +56,7 @@ export const docsCredentialId = generateId()
 export const salesforceCredentialId = generateId()
 export const groupId = generateId()
 export const enrollmentId = generateId()
-export const otherEnrollmentId = generateId()
+const otherEnrollmentId = generateId()
 export const chatId = generateId()
 export const runId = generateId()
 export const streamId = generateId()
@@ -66,7 +66,7 @@ export const principal: SessionPrincipal = {
   sessionId: generateId(),
 }
 export const input = { organizationId, credentialId }
-export const delegated: OrganizationDelegatedPrincipal = {
+const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
   subjectUserId: ownerId,
