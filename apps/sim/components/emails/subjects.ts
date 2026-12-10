@@ -135,6 +135,10 @@ export function getPlanEndedSubject(planDisplayName: string): string {
   return `Your ${planDisplayName} plan has ended on Sim`
 }
 
+export function getTrialNotStartedSubject(planDisplayName: string): string {
+  return `Your ${planDisplayName} free trial didn't start`
+}
+
 /** Echoes the sender's own subject line so the reply threads correctly. */
 export function getRequestConfirmationSubject(userSubject: string, requestType?: string): string {
   return requestType

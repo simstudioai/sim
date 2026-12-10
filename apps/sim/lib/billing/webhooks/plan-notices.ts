@@ -172,3 +172,34 @@ export async function sendPlanEndedEmail(
     logger.error('Failed to send plan ended email', { referenceId: ended.referenceId, error })
   }
 }
+
+/**
+ * Tells a payer whose free trial was canceled because the card is prepaid that nothing was charged
+ * and how to start the trial. Sent in place of the welcome email; throws when the email fails, so
+ * the webhook that sends it retries.
+ */
+export async function sendTrialNotStartedEmail(canceled: {
+  plan: string | null
+  referenceId: string
+}): Promise<void> {
+  const recipient = await readRecipient(canceled.referenceId)
+  if (!recipient) return
+
+  const { getTrialNotStartedSubject, renderTrialNotStartedEmail } = await import(
+    '@/components/emails'
+  )
+  const { sendEmail } = await import('@/lib/messaging/email/mailer')
+  const planName = getDisplayPlanName(canceled.plan)
+  const html = await renderTrialNotStartedEmail({
+    planName,
+    userName: recipient.name || undefined,
+    upgradeLink: `${getBaseUrl()}/account/settings/billing`,
+  })
+  const result = await sendEmail({
+    to: recipient.email,
+    subject: getTrialNotStartedSubject(planName),
+    html,
+    emailType: 'transactional',
+  })
+  if (!result.success) throw new Error('Trial not started email failed to send')
+}
