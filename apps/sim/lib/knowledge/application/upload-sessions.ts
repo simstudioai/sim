@@ -513,7 +513,7 @@ function knowledgeDocumentInputFor(session: UploadSessionRecord) {
   }
 }
 
-export function knowledgeDocumentFileUrl(session: UploadSessionRecord): string {
+function knowledgeDocumentFileUrl(session: UploadSessionRecord): string {
   if (session.storageContext !== 'knowledge-base') {
     throw new Error('Knowledge-document upload has an invalid storage context')
   }

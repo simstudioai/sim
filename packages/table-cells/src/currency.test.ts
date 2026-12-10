@@ -236,6 +236,6 @@ describe('parseCurrencyInput', () => {
       return () => {
         expect(parseCurrencyInput(input)).toBeNull()
       }
-    }, 2000)
+    }, 1000)
   })
 })

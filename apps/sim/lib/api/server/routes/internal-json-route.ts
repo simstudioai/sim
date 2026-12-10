@@ -317,7 +317,7 @@ type InternalJsonParseOptions = Pick<
  * {@link InternalJsonRouteOptions.finalizeResponse} already receive this pair;
  * this closes the same gap for `present`.
  */
-export interface InternalJsonPresenterContext<I, P extends Principal> {
+interface InternalJsonPresenterContext<I, P extends Principal> {
   principal: P
   input: I
 }
@@ -382,7 +382,8 @@ type InternalJsonRouteOptions<
   }): InternalJsonResponseFinalization | Promise<InternalJsonResponseFinalization>
 } & InternalJsonPresenter<C, I, R, P>
 
-function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
+/** Renders an error descriptor as a JSON response carrying the request id. */
+export function createJsonErrorResponse(descriptor: JsonErrorResponseDescriptor): NextResponse {
   return NextResponse.json(withRequestId(descriptor.body), {
     status: descriptor.status,
     headers: descriptor.headers,

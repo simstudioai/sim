@@ -117,22 +117,22 @@ import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileAtPath, useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 import { useWorkspaceUsageGate } from '@/hooks/queries/workspace-usage'
 
-export interface OptionsItemData {
+interface OptionsItemData {
   title: string
   description: string
 }
 
-export type OptionsTagData = Record<string, OptionsItemData>
+type OptionsTagData = Record<string, OptionsItemData>
 
-export const USAGE_UPGRADE_ACTIONS = ['upgrade_plan', 'increase_limit'] as const
+const USAGE_UPGRADE_ACTIONS = ['upgrade_plan', 'increase_limit'] as const
 
-export type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
+type UsageUpgradeAction = (typeof USAGE_UPGRADE_ACTIONS)[number]
 
 /**
  * Synthetic inline tag payload derived from request-layer HTTP upgrade/quota
  * failures and rendered through the same special-tag abstraction as streamed tags.
  */
-export interface UsageUpgradeTagData {
+interface UsageUpgradeTagData {
   reason: string
   action: UsageUpgradeAction
   message: string
@@ -155,7 +155,7 @@ const ConnectPersonalTokenModal = lazy(() =>
   )
 )
 
-export const CREDENTIAL_TAG_TYPES = [
+const CREDENTIAL_TAG_TYPES = [
   'env_key',
   'oauth_key',
   'sim_key',
@@ -168,11 +168,11 @@ export const CREDENTIAL_TAG_TYPES = [
   'service_account',
 ] as const
 
-export type CredentialTagType = (typeof CREDENTIAL_TAG_TYPES)[number]
+type CredentialTagType = (typeof CREDENTIAL_TAG_TYPES)[number]
 
-export const SECRET_INPUT_SCOPES = ['personal', 'workspace', 'organization'] as const
+const SECRET_INPUT_SCOPES = ['personal', 'workspace', 'organization'] as const
 
-export type SecretInputScope = (typeof SECRET_INPUT_SCOPES)[number]
+type SecretInputScope = (typeof SECRET_INPUT_SCOPES)[number]
 
 export interface CredentialItemData {
   /** Explicit workspace target for organization Agent credential controls. */
@@ -320,23 +320,17 @@ export function parseCredentialSubmissionMessage(
   return parseCredentialSubmissionProgress(data, content) !== null
 }
 
-export interface MothershipErrorTagData {
+interface MothershipErrorTagData {
   message: string
   code?: string
   provider?: string
 }
 
-export interface FileTagData {
-  name: string
-  type: string
-  content: string
-}
+const QUESTION_TYPES = ['single_select', 'multi_select'] as const
 
-export const QUESTION_TYPES = ['single_select', 'multi_select'] as const
+type QuestionType = (typeof QUESTION_TYPES)[number]
 
-export type QuestionType = (typeof QUESTION_TYPES)[number]
-
-export interface QuestionOption {
+interface QuestionOption {
   id: string
   label: string
 }
@@ -356,9 +350,9 @@ export interface QuestionItem {
 /** Normalized `<question>` payload: single-object bodies become a one-element array. */
 export type QuestionTagData = QuestionItem[]
 
-export const WORKSPACE_RESOURCE_TAG_TYPES = ['workflow', 'table', 'dashboard', 'file'] as const
+const WORKSPACE_RESOURCE_TAG_TYPES = ['workflow', 'table', 'dashboard', 'file'] as const
 
-export type WorkspaceResourceTagType = (typeof WORKSPACE_RESOURCE_TAG_TYPES)[number]
+type WorkspaceResourceTagType = (typeof WORKSPACE_RESOURCE_TAG_TYPES)[number]
 
 export interface WorkspaceResourceTagData {
   /** Explicit resource owner in organization chat; omitted on a workspace surface. */
@@ -414,16 +408,6 @@ export type ContentSegment =
   | { type: 'workspace_resource'; data: WorkspaceResourceTagData }
   | { type: 'question'; data: QuestionTagData }
   | { type: 'source'; data: SourceTagData }
-
-export type RuntimeSpecialTagName =
-  | 'thinking'
-  | 'options'
-  | 'credential'
-  | 'mothership-error'
-  | 'file'
-  | 'workspace_resource'
-  | 'question'
-  | 'source'
 
 export interface ParsedSpecialContent {
   segments: ContentSegment[]
@@ -779,7 +763,7 @@ export function parseQuestionTagBody(body: string): QuestionTagData | null {
   }
 }
 
-export function parseJsonTagBody<T>(
+function parseJsonTagBody<T>(
   body: string,
   isExpectedShape: (value: unknown) => value is T,
   /** Optional normalizer applied before the shape check, for known model typos. */
@@ -794,7 +778,7 @@ export function parseJsonTagBody<T>(
   }
 }
 
-export function parseTextTagBody(body: string): string | null {
+function parseTextTagBody(body: string): string | null {
   return body.trim() ? body : null
 }
 
@@ -815,28 +799,6 @@ function isParseableJson(body: string): boolean {
     return true
   } catch {
     return false
-  }
-}
-
-export function parseTagAttributes(openTag: string): Record<string, string> {
-  const attributes: Record<string, string> = {}
-  const attributePattern = /([A-Za-z_:][A-Za-z0-9_:-]*)="([^"]*)"/g
-
-  let match: RegExpExecArray | null = null
-  while ((match = attributePattern.exec(openTag)) !== null) {
-    attributes[match[1]] = match[2]
-  }
-
-  return attributes
-}
-
-export function parseFileTag(openTag: string, body: string): FileTagData | null {
-  const attributes = parseTagAttributes(openTag)
-  if (!attributes.name || !attributes.type) return null
-  return {
-    name: attributes.name,
-    type: attributes.type,
-    content: body,
   }
 }
 

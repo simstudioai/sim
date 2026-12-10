@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const S3PresignedUrlSchema = z.object({
@@ -33,6 +29,4 @@ export const awsS3PresignedUrlContract = defineRouteContract({
   body: S3PresignedUrlSchema,
   response: { mode: 'json', schema: S3PresignedUrlResponseSchema },
 })
-export type AwsS3PresignedUrlRequest = ContractBodyInput<typeof awsS3PresignedUrlContract>
 export type AwsS3PresignedUrlBody = ContractBody<typeof awsS3PresignedUrlContract>
-export type AwsS3PresignedUrlResponse = ContractJsonResponse<typeof awsS3PresignedUrlContract>

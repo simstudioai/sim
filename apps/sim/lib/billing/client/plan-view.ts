@@ -11,10 +11,10 @@ export type PlanTier = 'free' | 'pro' | 'max' | 'enterprise'
 export type UpgradeCardId = 'pro' | 'max' | 'enterprise'
 
 /** Chip variant a card's CTA renders with. */
-export type CtaVariant = 'primary' | 'border-shadow'
+type CtaVariant = 'primary' | 'border-shadow'
 
 /** What activating a card's CTA does, mapped to a handler by the consumer. */
-export type CtaIntent = 'upgrade' | 'downgrade' | 'manage' | 'sales'
+type CtaIntent = 'upgrade' | 'downgrade' | 'manage' | 'sales'
 
 /** Plan-derived CTA descriptor for a single upgrade card. */
 export interface PlanCardCta {

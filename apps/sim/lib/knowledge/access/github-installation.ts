@@ -35,10 +35,10 @@ import {
 } from '@/lib/oauth/github-installation-types'
 
 const logger = createLogger('GitHubInstallationReadAccess')
-export const GITHUB_READ_CONCURRENCY = 4
-export const GITHUB_READ_TIMEOUT_MS = 8000
-export const GITHUB_READ_SOURCE_TIMEOUT_MS = 4000
-export const GITHUB_READ_RESPONSE_MAX_BYTES = 64 * 1024
+const GITHUB_READ_CONCURRENCY = 4
+const GITHUB_READ_TIMEOUT_MS = 8000
+const GITHUB_READ_SOURCE_TIMEOUT_MS = 4000
+const GITHUB_READ_RESPONSE_MAX_BYTES = 64 * 1024
 const INSTALLATION_BINDING_MAX_BYTES = 16 * 1024
 
 export interface GitHubReaderCredential {

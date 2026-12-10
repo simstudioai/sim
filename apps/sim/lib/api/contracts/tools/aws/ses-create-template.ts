@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -37,6 +33,4 @@ export const awsSesCreateTemplateContract = defineRouteContract({
   body: CreateTemplateSchema,
   response: { mode: 'json', schema: CreateTemplateResponseSchema },
 })
-export type AwsSesCreateTemplateRequest = ContractBodyInput<typeof awsSesCreateTemplateContract>
 export type AwsSesCreateTemplateBody = ContractBody<typeof awsSesCreateTemplateContract>
-export type AwsSesCreateTemplateResponse = ContractJsonResponse<typeof awsSesCreateTemplateContract>

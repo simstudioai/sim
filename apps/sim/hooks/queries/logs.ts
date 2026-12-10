@@ -32,16 +32,16 @@ import type { TimeRange } from '@/stores/logs/filters/types'
 export type { DashboardStatsResponse, WorkflowStats }
 
 export type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
-export type LogSortOrder = 'asc' | 'desc'
+type LogSortOrder = 'asc' | 'desc'
 
-export const LOG_LIST_STALE_TIME = 30 * 1000
-export const LOG_SNAPSHOT_STALE_TIME = 'static' as const
+const LOG_LIST_STALE_TIME = 30 * 1000
+const LOG_SNAPSHOT_STALE_TIME = 'static' as const
 export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
-export const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
-export const LOG_DETAIL_STALE_TIME = 30 * 1000
-export const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-export const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
-export const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
+const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
+const LOG_DETAIL_STALE_TIME = 30 * 1000
+const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
+const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
+const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
 
@@ -172,7 +172,7 @@ async function fetchLogsPage(
   }
 }
 
-export async function fetchLogDetail(
+async function fetchLogDetail(
   logId: string,
   workspaceId: string,
   signal?: AbortSignal

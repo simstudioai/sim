@@ -94,6 +94,3 @@ export const chatDeploymentOperations = {
     ...CHAT_DEPLOYMENT_ADMIN_POLICY,
   }),
 } as const
-
-export type ChatDeploymentOperation =
-  (typeof chatDeploymentOperations)[keyof typeof chatDeploymentOperations]

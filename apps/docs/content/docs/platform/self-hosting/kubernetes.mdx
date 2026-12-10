@@ -112,7 +112,7 @@ postgresql:
 ```
 
 - With External Secrets, move `NEXT_PUBLIC_APP_URL` from `app.env` to `app.envDefaults` and `realtime.envDefaults`: the chart refuses an `app.env` key that `externalSecrets.remoteRefs.app` does not map. See the [External Secrets example](#secret-store-examples).
-- `BETTER_AUTH_URL` follows `NEXT_PUBLIC_APP_URL`, and realtime always admits that origin. In existing-Secret mode the chart derives neither: set `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` in the Secret or `app.env`.
+- Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS`. In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
 - Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart refuses more than one app replica without object storage.
@@ -161,7 +161,7 @@ Run `helm test sim -n simstudio --logs --timeout 10m`, then [Verify your install
 
 ## Secret store examples [#secret-store-examples]
 
-**Existing Secret.** Create `sim-app-secrets` with `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL`, and every provider credential you use, then:
+**Existing Secret.** Create `sim-app-secrets` with `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `API_ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, and every provider credential you use, then:
 
 ```yaml
 app:

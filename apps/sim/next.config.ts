@@ -1,8 +1,9 @@
 import path from 'node:path'
 import { INTEGRATION_DOCS_PATHS } from '@sim/deployment-config/integration-docs'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import type { NextConfig } from 'next'
-import { env, isTruthy } from './lib/core/config/env'
+import { env } from './lib/core/config/env'
 import { isDev } from './lib/core/config/env-flags'
 import {
   FILE_DELIVERY_CSP_PATH_PATTERN,
@@ -16,7 +17,7 @@ const nextConfig: NextConfig = {
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
-  productionBrowserSourceMaps: !isTruthy(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
+  productionBrowserSourceMaps: !isTruthyEnv(env.NEXT_BUILD_SKIP_SOURCE_MAPS),
   turbopack: {
     root: path.join(import.meta.dirname, '../..'),
   },
@@ -54,9 +55,9 @@ const nextConfig: NextConfig = {
     ],
   },
   typescript: {
-    ignoreBuildErrors: isTruthy(env.DOCKER_BUILD) || isTruthy(env.NEXT_BUILD_SKIP_TYPE_CHECK),
+    ignoreBuildErrors: isTruthyEnv(env.DOCKER_BUILD) || isTruthyEnv(env.NEXT_BUILD_SKIP_TYPE_CHECK),
   },
-  output: isTruthy(env.DOCKER_BUILD) ? 'standalone' : undefined,
+  output: isTruthyEnv(env.DOCKER_BUILD) ? 'standalone' : undefined,
   serverExternalPackages: [
     '@1password/sdk',
     'ws',

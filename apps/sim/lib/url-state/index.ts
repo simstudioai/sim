@@ -4,6 +4,5 @@ export {
   type DefaultedSortParams,
   type NullableSortParams,
   SORT_DIRECTIONS,
-  type SortDefault,
   type SortDirection,
 } from '@/lib/url-state/sort-params'

@@ -30,8 +30,8 @@ const logFilterQuerySchema = z.object({
   durationValue: z.coerce.number().optional(),
 })
 
-export const logSortBySchema = z.enum(['date', 'duration', 'cost', 'status']).default('date')
-export const logSortOrderSchema = z.enum(['asc', 'desc']).default('desc')
+const logSortBySchema = z.enum(['date', 'duration', 'cost', 'status']).default('date')
+const logSortOrderSchema = z.enum(['asc', 'desc']).default('desc')
 
 export const listLogsQuerySchema = logFilterQuerySchema.extend({
   cursor: z.string().optional(),
@@ -52,7 +52,7 @@ export const listLogsQuerySchema = logFilterQuerySchema.extend({
 
 export type ListLogsQuery = z.input<typeof listLogsQuerySchema>
 
-export const logDetailQuerySchema = z.object({
+const logDetailQuerySchema = z.object({
   workspaceId: z.string().min(1),
 })
 
@@ -155,13 +155,12 @@ const costLedgerItemSchema = z.object({
   outputTokens: z.number().optional(),
 })
 
-export const costLedgerSchema = z.object({
+const costLedgerSchema = z.object({
   total: z.number(),
   items: z.array(costLedgerItemSchema),
 })
 
 export type CostLedger = z.output<typeof costLedgerSchema>
-export type CostLedgerItem = z.output<typeof costLedgerItemSchema>
 
 const pauseSummarySchema = z.object({
   status: z.string().nullable(),
@@ -224,7 +223,7 @@ export type LogTraceSpan = {
   children?: LogTraceSpan[]
 }
 
-export const traceSpanSchema: z.ZodType<LogTraceSpan> = z
+const traceSpanSchema: z.ZodType<LogTraceSpan> = z
   .lazy(() =>
     z
       .object({
@@ -313,7 +312,7 @@ const executionDataDetailSchema = z
   })
   .passthrough()
 
-export const workflowLogSummarySchema = z.object({
+const workflowLogSummarySchema = z.object({
   id: z.string(),
   workflowId: z.string().nullable(),
   executionId: z.string().nullable(),
@@ -354,7 +353,7 @@ export type WorkflowLogDetail = z.output<typeof workflowLogDetailSchema>
 export type WorkflowLogRow = WorkflowLogSummary &
   Partial<Pick<WorkflowLogDetail, 'executionData' | 'files' | 'costLedger'>>
 
-export const listLogsResponseSchema = z.object({
+const listLogsResponseSchema = z.object({
   data: z.array(workflowLogSummarySchema),
   nextCursor: z.string().nullable(),
   /** Server-resolved upper bound for a manually refreshed list. */
@@ -366,14 +365,14 @@ export const listLogsResponseSchema = z.object({
 
 export type ListLogsResponse = z.output<typeof listLogsResponseSchema>
 
-export const segmentStatsSchema = z.object({
+const segmentStatsSchema = z.object({
   timestamp: z.string(),
   totalExecutions: z.number(),
   successfulExecutions: z.number(),
   avgDurationMs: z.number(),
 })
 
-export const workflowStatsSchema = z.object({
+const workflowStatsSchema = z.object({
   workflowId: z.string(),
   workflowName: z.string(),
   segments: z.array(segmentStatsSchema),
@@ -382,7 +381,7 @@ export const workflowStatsSchema = z.object({
   totalSuccessful: z.number(),
 })
 
-export const dashboardStatsResponseSchema = z.object({
+const dashboardStatsResponseSchema = z.object({
   workflows: z.array(workflowStatsSchema),
   aggregateSegments: z.array(segmentStatsSchema),
   totalRuns: z.number(),
@@ -397,7 +396,7 @@ export const dashboardStatsResponseSchema = z.object({
   segmentMs: z.number(),
 })
 
-export const executionSnapshotDataSchema = z.object({
+const executionSnapshotDataSchema = z.object({
   executionId: z.string(),
   workflowId: z.string().nullable(),
   workflowState: z.record(z.string(), z.unknown()).nullable(),

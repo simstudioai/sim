@@ -128,7 +128,7 @@ export class WorkspaceMoveError extends Error {
   }
 }
 
-export interface WorkspaceMoveCandidate {
+interface WorkspaceMoveCandidate {
   id: string
   name: string
   ownerId: string
@@ -150,7 +150,7 @@ export interface WorkspaceMoveCandidate {
  * ownerless source must not block the move — moving out of it is the fix — so
  * every owner field is nullable.
  */
-export interface WorkspaceMoveSourceOrganization {
+interface WorkspaceMoveSourceOrganization {
   id: string
   name: string
   ownerId: string | null
@@ -162,7 +162,7 @@ export interface WorkspaceMoveSourceOrganization {
  * Everything the source organization loses or has cleaned up by the move, so an
  * admin can review the damage before confirming.
  */
-export interface WorkspaceMoveSourceImpact {
+interface WorkspaceMoveSourceImpact {
   /**
    * Source-org custom blocks bound to the moving workspace's workflows. These
    * are unpublished by the move — see the cross-org invariant in the module
@@ -210,7 +210,7 @@ export interface WorkspaceMoveSourceImpact {
 }
 
 /** Workspace secrets that travel with the move. Never carries secret material. */
-export interface WorkspaceMoveCredentialSummary {
+interface WorkspaceMoveCredentialSummary {
   items: Array<{
     id: string
     displayName: string
@@ -227,7 +227,7 @@ export interface WorkspaceMoveCredentialSummary {
   truncatedEnvironmentVariableKeys: number
 }
 
-export interface WorkspaceMoveEntitlements {
+interface WorkspaceMoveEntitlements {
   sourceIsEnterprise: boolean
   destinationIsEnterprise: boolean
   /** Non-empty when the destination cannot carry the source's entitlements. */
@@ -324,7 +324,7 @@ interface MoveTransactionResult {
   summary: WorkspaceMovePreflight
 }
 
-export const ADMIN_WORKSPACE_MOVE_OPERATION_EVENT_TYPE = 'admin.workspace-move-operation'
+const ADMIN_WORKSPACE_MOVE_OPERATION_EVENT_TYPE = 'admin.workspace-move-operation'
 
 interface AdminWorkspaceMoveOperationRequest {
   workspaceId: string
@@ -2090,7 +2090,7 @@ async function searchWorkspaceById(workspaceId: string): Promise<WorkspaceMoveCa
  * `changeWorkspaceStoragePayerInTx` an `expectedCurrentPayer` that cannot be
  * trusted, so it must be repaired before it can be moved.
  */
-export function describeWorkspaceMoveIneligibility(row: {
+function describeWorkspaceMoveIneligibility(row: {
   workspaceMode: string
   organizationId?: string | null
 }): string | null {

@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -43,12 +39,6 @@ export const awsCodepipelineDisableStageTransitionContract = defineRouteContract
   body: DisableStageTransitionSchema,
   response: { mode: 'json', schema: DisableStageTransitionResponseSchema },
 })
-export type AwsCodepipelineDisableStageTransitionRequest = ContractBodyInput<
-  typeof awsCodepipelineDisableStageTransitionContract
->
 export type AwsCodepipelineDisableStageTransitionBody = ContractBody<
-  typeof awsCodepipelineDisableStageTransitionContract
->
-export type AwsCodepipelineDisableStageTransitionResponse = ContractJsonResponse<
   typeof awsCodepipelineDisableStageTransitionContract
 >

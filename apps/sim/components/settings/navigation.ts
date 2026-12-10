@@ -202,7 +202,7 @@ type SettingsPlaneProjections = {
   readonly [Plane in SettingsPlane]?: SettingsPlaneProjection<SettingsPlaneSectionMap[Plane]>
 }
 
-export interface SettingsSectionRegistryEntry {
+interface SettingsSectionRegistryEntry {
   label: string
   icon: ComponentType<{ className?: string }>
   docsLink?: string
@@ -341,7 +341,7 @@ export const SELFHOST_SETTINGS_GROUPS = [
   { key: 'developer', title: 'Developer' },
 ] as const
 
-export const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
+const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   {
     label: 'General',
     icon: Settings,
@@ -1132,7 +1132,7 @@ export function getSettingsPermissionConfigKey(section: UnifiedSettingsSection) 
   return workspaceSection ? WORKSPACE_PERMISSION_CONFIG_KEYS[workspaceSection] : undefined
 }
 
-export interface WorkspaceSettingsEntitlements {
+interface WorkspaceSettingsEntitlements {
   customBlocks: boolean
   forks: boolean
   inbox: boolean

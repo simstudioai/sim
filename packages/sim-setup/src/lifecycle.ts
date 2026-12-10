@@ -38,7 +38,7 @@ const COMPOSE_FILES = ['docker-compose.prod.yml', 'docker-compose.local.yml'] as
 const K8S_RELEASE = 'sim-dev'
 const K8S_NAMESPACE = 'sim-dev'
 
-export const LIFECYCLE_COMMANDS = [
+const LIFECYCLE_COMMANDS = [
   'start',
   'stop',
   'restart',
@@ -49,10 +49,6 @@ export const LIFECYCLE_COMMANDS = [
   'reset',
 ] as const
 export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
-
-export function isLifecycleCommand(value: string): value is LifecycleCommand {
-  return (LIFECYCLE_COMMANDS as readonly string[]).includes(value)
-}
 
 /**
  * POSIX-quote a value for a copyable shell hint — a kube-context can contain
@@ -530,10 +526,10 @@ function restart(install: Install): void {
   p.note(k8sReachHints(install.context), 'Kubernetes is managed with kubectl')
 }
 
-export type ComposeUpdateMode = 'pull' | 'build'
+type ComposeUpdateMode = 'pull' | 'build'
 
 /** Resolves how a setup-managed Compose install obtains its next image. */
-export function getComposeUpdateMode(file: string): ComposeUpdateMode {
+function getComposeUpdateMode(file: string): ComposeUpdateMode {
   const name = path.basename(file)
   if (name === 'docker-compose.prod.yml') return 'pull'
   if (name === 'docker-compose.local.yml') return 'build'

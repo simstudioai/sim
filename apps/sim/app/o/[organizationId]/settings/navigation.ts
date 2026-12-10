@@ -30,7 +30,7 @@ export type OrganizationSurfaceSettingsSection =
  * them in the Account group. Platform administration keeps the account plane's
  * access rules; Browser and Terminal stay with the workspace chats that drive them.
  */
-export const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
+const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
   ACCOUNT_SETTINGS_ITEMS.filter(
     (item) => item.id === 'general' || item.id === 'desktop' || item.group === 'platform'
   )

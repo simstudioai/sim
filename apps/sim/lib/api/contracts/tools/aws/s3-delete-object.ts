@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const S3DeleteObjectSchema = z.object({
@@ -29,6 +25,4 @@ export const awsS3DeleteObjectContract = defineRouteContract({
   body: S3DeleteObjectSchema,
   response: { mode: 'json', schema: S3DeleteObjectResponseSchema },
 })
-export type AwsS3DeleteObjectRequest = ContractBodyInput<typeof awsS3DeleteObjectContract>
 export type AwsS3DeleteObjectBody = ContractBody<typeof awsS3DeleteObjectContract>
-export type AwsS3DeleteObjectResponse = ContractJsonResponse<typeof awsS3DeleteObjectContract>

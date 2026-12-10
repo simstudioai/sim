@@ -29,15 +29,6 @@ export interface ParallelConfig {
   batchSize?: number
 }
 
-export interface Subflow {
-  id: string
-  workflowId: string
-  type: SubflowType
-  config: LoopConfig | ParallelConfig
-  createdAt: Date
-  updatedAt: Date
-}
-
 export interface Position {
   x: number
   y: number
@@ -59,7 +50,7 @@ export interface BlockData {
   canonicalModes?: Record<string, 'basic' | 'advanced'>
 }
 
-export interface BlockLayoutState {
+interface BlockLayoutState {
   measuredWidth?: number
   measuredHeight?: number
 }
@@ -890,33 +881,6 @@ export interface SubBlockState {
   id: string
   type: SubBlockType
   value: string | number | string[][] | null
-}
-
-export interface LoopBlock {
-  id: string
-  loopType: 'for' | 'forEach'
-  count: number
-  collection: string
-  width: number
-  height: number
-  executionState: {
-    isExecuting: boolean
-    startTime: null | number
-    endTime: null | number
-  }
-}
-
-export interface ParallelBlock {
-  id: string
-  collection: string
-  width: number
-  height: number
-  executionState: {
-    currentExecution: number
-    isExecuting: boolean
-    startTime: null | number
-    endTime: null | number
-  }
 }
 
 export interface Loop {

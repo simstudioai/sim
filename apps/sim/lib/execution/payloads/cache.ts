@@ -1,7 +1,6 @@
 import {
   getLargeValueMaterializationError,
   isGrantedLargeValueKey,
-  isLargeValueRef,
   type LargeValueRef,
 } from '@/lib/execution/payloads/large-value-ref'
 
@@ -209,33 +208,4 @@ export function materializeLargeValueRefSyncOrThrow(
     throw getLargeValueMaterializationError(ref)
   }
   return materialized
-}
-
-export function materializeLargeValueRefsSync(
-  value: unknown,
-  seen = new WeakSet<object>()
-): unknown {
-  if (isLargeValueRef(value)) {
-    return materializeLargeValueRefsSync(materializeLargeValueRefSyncOrThrow(value), seen)
-  }
-
-  if (!value || typeof value !== 'object') {
-    return value
-  }
-
-  if (seen.has(value)) {
-    return value
-  }
-  seen.add(value)
-
-  if (Array.isArray(value)) {
-    return value.map((item) => materializeLargeValueRefsSync(item, seen))
-  }
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, entryValue]) => [
-      key,
-      materializeLargeValueRefsSync(entryValue, seen),
-    ])
-  )
 }

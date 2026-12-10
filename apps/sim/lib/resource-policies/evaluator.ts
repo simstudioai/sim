@@ -20,7 +20,7 @@ export type ResourcePolicyDecision =
   | { decision: 'deny'; statementSid: string }
   | { decision: 'implicit_deny' }
 
-export interface ResourcePolicyEvaluationFacts
+interface ResourcePolicyEvaluationFacts
   extends ResourcePolicyPrincipalEvaluationFacts,
     ResourcePolicyConditionEvaluationFacts {}
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
   adminV1ListResponseSchema,
@@ -10,12 +10,12 @@ import {
   lastQueryValue,
 } from '@/lib/api/contracts/v1/admin/shared'
 
-export const adminV1ListSubscriptionsQuerySchema = adminV1PaginationQuerySchema.extend({
+const adminV1ListSubscriptionsQuerySchema = adminV1PaginationQuerySchema.extend({
   plan: adminV1QueryStringSchema,
   status: adminV1QueryStringSchema,
 })
 
-export const adminV1CancelSubscriptionQuerySchema = z.object({
+const adminV1CancelSubscriptionQuerySchema = z.object({
   atPeriodEnd: z
     .preprocess(lastQueryValue, z.unknown())
     .pipe(z.enum(['true', 'false']).catch('false'))
@@ -63,7 +63,7 @@ export const adminV1CancelSubscriptionContract = defineRouteContract({
   },
 })
 
-export const adminV1IssueCreditsBodySchema = z
+const adminV1IssueCreditsBodySchema = z
   .object({
     userId: z.string({ error: 'userId must be a string' }).optional(),
     email: z.string({ error: 'email must be a string' }).optional(),
@@ -76,8 +76,6 @@ export const adminV1IssueCreditsBodySchema = z
   .refine((body) => body.userId || body.email, {
     error: 'Either userId or email is required',
   })
-export type AdminV1IssueCreditsBodyInput = z.input<typeof adminV1IssueCreditsBodySchema>
-export type AdminV1IssueCreditsBody = z.output<typeof adminV1IssueCreditsBodySchema>
 
 const adminV1IssueCreditsResultSchema = z.object({
   success: z.literal(true),
@@ -99,13 +97,3 @@ export const adminV1IssueCreditsContract = defineRouteContract({
     schema: adminV1SingleResponseSchema(adminV1IssueCreditsResultSchema),
   },
 })
-
-export type AdminV1ListSubscriptionsResponse = ContractJsonResponse<
-  typeof adminV1ListSubscriptionsContract
->
-export type AdminV1GetSubscriptionResponse = ContractJsonResponse<
-  typeof adminV1GetSubscriptionContract
->
-export type AdminV1CancelSubscriptionResponse = ContractJsonResponse<
-  typeof adminV1CancelSubscriptionContract
->

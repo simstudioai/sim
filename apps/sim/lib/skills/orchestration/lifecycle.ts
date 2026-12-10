@@ -32,7 +32,7 @@ const logger = createLogger('SkillOrchestration')
  * Skills need a `forbidden` outcome the shared code set does not carry: a
  * caller can hold workspace write and still not be an editor of a given skill.
  */
-export type SkillOrchestrationErrorCode = OrchestrationErrorCode | 'forbidden'
+type SkillOrchestrationErrorCode = OrchestrationErrorCode | 'forbidden'
 
 type SkillRow = typeof skill.$inferSelect
 

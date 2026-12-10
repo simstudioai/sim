@@ -24,7 +24,7 @@ const LOGIN_QUERY = `
   LIMIT ${MAX_LOGIN_ROWS}
 `
 
-export interface BrowserPasswordCandidate extends ImportCandidate {
+interface BrowserPasswordCandidate extends ImportCandidate {
   /** Chromium timestamp used only to resolve local/account store conflicts. */
   sourceModifiedAt?: bigint
 }

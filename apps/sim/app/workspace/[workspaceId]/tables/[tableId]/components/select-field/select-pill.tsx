@@ -4,7 +4,7 @@ import { Badge, cn, OverflowText } from '@sim/emcn'
 import type { ColumnDefinition, SelectOption } from '@/lib/table'
 
 /** Reads the raw stored option ids from a cell value (single string or array). */
-export function toSelectedIds(value: unknown): string[] {
+function toSelectedIds(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string')
   if (typeof value === 'string' && value !== '') return [value]
   return []

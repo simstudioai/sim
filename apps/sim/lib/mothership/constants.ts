@@ -1,14 +1,14 @@
 import { env } from '@/lib/core/config/env'
 
-export const SIM_AGENT_API_URL_DEFAULT = 'https://www.copilot.sim.ai'
+const SIM_AGENT_API_URL_DEFAULT = 'https://www.copilot.sim.ai'
 export const SIM_AGENT_VERSION = '3.0.0'
 
-/** Resolved copilot backend URL — reads from env with fallback to default. */
-const rawAgentUrl = env.SIM_AGENT_API_URL || SIM_AGENT_API_URL_DEFAULT
-export const SIM_AGENT_API_URL =
-  rawAgentUrl.startsWith('http://') || rawAgentUrl.startsWith('https://')
-    ? rawAgentUrl
-    : SIM_AGENT_API_URL_DEFAULT
+/**
+ * The Mothership URL: `SIM_AGENT_API_URL`, else Sim's hosted one. A configured value is used as
+ * written even when malformed, so requests fail visibly (and the self-check reports it) rather
+ * than reaching the hosted service.
+ */
+export const SIM_AGENT_API_URL = env.SIM_AGENT_API_URL || SIM_AGENT_API_URL_DEFAULT
 
 /**
  * How long a worker SSE leg may stay silent before Sim treats the connection as
@@ -112,18 +112,6 @@ export const COPILOT_CONFIRM_API_PATH = '/api/copilot/confirm'
 
 export const COPILOT_WORKFLOW_EXECUTION_CONFLICT_CODE =
   'COPILOT_WORKFLOW_EXECUTION_CONFLICT' as const
-
-/** Approximate max inline tool-result budget before artifact/error handling takes over. */
-export const TOOL_RESULT_MAX_INLINE_TOKENS = 50_000
-
-/** Rough chars-per-token estimate used when only serialized text length is available. */
-export const TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN = 4
-
-/** Approximate max inline tool-result size in characters. */
-export const TOOL_RESULT_MAX_INLINE_CHARS =
-  TOOL_RESULT_MAX_INLINE_TOKENS * TOOL_RESULT_ESTIMATED_CHARS_PER_TOKEN
-
-export const COPILOT_MODES = ['assistant', 'build', 'plan'] as const
 
 export const COPILOT_REQUEST_MODES = ['assistant', 'build', 'plan', 'agent'] as const
 

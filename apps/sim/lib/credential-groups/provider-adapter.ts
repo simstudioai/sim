@@ -39,7 +39,7 @@ export interface VerifiedCredentialGroupGrant {
   refreshTokenExpiresAt: Date | null
 }
 
-export interface PreparedCredentialGroupAuthorization {
+interface PreparedCredentialGroupAuthorization {
   redirectUri: string
   codeVerifier?: string
   buildAuthorizationUrl(params: { state: string; nonce: string }): string | Promise<string>
@@ -101,4 +101,14 @@ export class CredentialGroupInvitationUnavailableError extends CredentialGroupOA
     super('This account invitation was revoked.', 409)
     this.name = 'CredentialGroupInvitationUnavailableError'
   }
+}
+
+/** Whether two scope lists grant the same set, ignoring order and repeats. */
+export function scopesEqual(left: string[], right: string[]): boolean {
+  const normalizedLeft = [...new Set(left)].sort()
+  const normalizedRight = [...new Set(right)].sort()
+  return (
+    normalizedLeft.length === normalizedRight.length &&
+    normalizedLeft.every((scope, index) => scope === normalizedRight[index])
+  )
 }

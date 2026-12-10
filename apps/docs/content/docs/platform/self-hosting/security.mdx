@@ -13,7 +13,7 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 - Installed from a chart example older than 1.11.20? Those shipped literal placeholder secrets that passed validation; rotate any you did not override
 - A pinned chart version or `SIM_VERSION`, so app, realtime, and migrations run one release
 - TLS terminating at the ingress; HTTP redirected or disabled
-- `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the real public origin
+- `NEXT_PUBLIC_APP_URL` set to the real public origin
 - `AUTH_TRUSTED_PROXIES` set if behind a load balancer
 - Signup restricted (`REGISTRATION_MODE=closed` or `ALLOWED_LOGIN_DOMAINS`)
 - `DISABLE_AUTH` **not** set

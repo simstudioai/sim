@@ -309,6 +309,9 @@ Skip validation when using existing secrets or External Secrets Operator
 {{- end }}
 {{- if .Values.realtime.enabled }}
 {{- include "sim.rejectPlaceholderSecret" (list "realtime.env.BETTER_AUTH_SECRET" .Values.realtime.env.BETTER_AUTH_SECRET) }}
+{{- if lt (len (toString (.Values.app.env.INTERNAL_API_SECRET | default ""))) 32 }}
+{{- fail "app.env.INTERNAL_API_SECRET must be at least 32 characters: the realtime server refuses to start with a shorter one. Generate one with: openssl rand -hex 32" }}
+{{- end }}
 {{- end }}
 {{- /* CRON_SECRET is required when cronjobs are enabled — pods reference it via secretKeyRef and would fail to start if the key is missing from the Secret. */ -}}
 {{- if and .Values.cronjobs.enabled (not .Values.app.env.CRON_SECRET) }}
@@ -598,7 +601,7 @@ Ollama URL
 {{- $port := .Values.ollama.service.port }}
 {{- printf "http://%s:%v" $serviceName $port }}
 {{- else }}
-{{- .Values.app.env.OLLAMA_URL | default "http://localhost:11434" }}
+{{- .Values.app.env.OLLAMA_URL }}
 {{- end }}
 {{- end }}
 
@@ -966,8 +969,9 @@ is the source of truth there, and app.env (inlined in that mode) carries overrid
 
 {{/*
 BETTER_AUTH_URL for a component (dict "root" $ "component" "app"|"realtime") when the operator set
-it nowhere the chart can see: it follows NEXT_PUBLIC_APP_URL through dependent env expansion, which
-resolves against envFrom and every earlier env entry, so it is emitted last.
+it nowhere the chart can see. Current images ignore it; a realtime image older than the chart
+(an image.tag pin) refuses to start without it. It follows NEXT_PUBLIC_APP_URL through dependent
+env expansion, which resolves against envFrom and every earlier env entry, so it is emitted last.
 Never in existingSecret mode, where the pre-created Secret may hold it and an inline entry would
 mask it.
 */}}

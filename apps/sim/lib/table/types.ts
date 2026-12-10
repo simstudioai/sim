@@ -5,7 +5,7 @@
 import type { COLUMN_TYPES, FILTER_OPS } from '@/lib/table/constants'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
-export type ColumnValue = string | number | boolean | null | Date
+type ColumnValue = string | number | boolean | null | Date
 export type JsonValue = ColumnValue | JsonValue[] | { [key: string]: JsonValue }
 
 /**
@@ -173,7 +173,7 @@ export interface WorkflowGroup {
  * `error` actually called the tool; `skipped` had insufficient inputs; `not_run`
  * was never reached because an earlier provider matched.
  */
-export type EnrichmentProviderStatus = 'matched' | 'no_match' | 'skipped' | 'error' | 'not_run'
+type EnrichmentProviderStatus = 'matched' | 'no_match' | 'skipped' | 'error' | 'not_run'
 
 /**
  * Outcome of one provider attempt in an enrichment cascade, for the enrichment
@@ -341,7 +341,7 @@ export interface TableViewConfig extends TableMetadata {
 }
 
 /** Async background-job lifecycle state for a table. NULL/undefined = idle (no job). */
-export type TableJobStatus = 'running' | 'ready' | 'failed' | 'canceled'
+type TableJobStatus = 'running' | 'ready' | 'failed' | 'canceled'
 
 /**
  * Which kind of background job a `table_jobs` row tracks. `import`, `delete`, and `backfill`

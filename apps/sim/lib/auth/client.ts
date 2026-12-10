@@ -75,10 +75,6 @@ export function useSession(): SessionHookResult {
   return ctx
 }
 
-export const useActiveOrganization = isOrganizationsEnabled
-  ? client.useActiveOrganization
-  : () => ({ data: undefined, isPending: false, error: null })
-
 export const useSubscription = () => {
   return {
     list: client.subscription?.list,

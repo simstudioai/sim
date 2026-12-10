@@ -12,7 +12,6 @@ import {
   rowCellErrors,
   scanBatchUniqueValues,
 } from '@sim/table-cells/rows'
-import { resolveSelectOptionId, splitMultiSelectInput } from '@sim/table-cells/select'
 import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
@@ -49,7 +48,6 @@ export type { ColumnDefinition, TableSchema, ValidationResult }
  * Re-exported so existing importers keep working; the implementations live in
  * `@sim/table-cells/select`, free of this module's drizzle dependency.
  */
-export { resolveSelectOptionId, splitMultiSelectInput }
 
 /**
  * How each type-specific key is named when it appears on a type that doesn't

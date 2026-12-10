@@ -47,7 +47,7 @@ import {
   normalizeTablePredicate,
 } from '@/lib/table/query-builder/predicate'
 
-export const domainObjectSchema = <T>() => z.custom<T>(isRecordLike)
+const domainObjectSchema = <T>() => z.custom<T>(isRecordLike)
 
 /** Column types the server accepts but the public documents leave out. */
 const UNDOCUMENTED_COLUMN_TYPES: readonly string[] = ['ttl']
@@ -66,7 +66,7 @@ export const COLUMN_TYPES_HELP = `A column's type is one of ${COLUMN_TYPES.filte
 ).join(', ')}; a select column also takes options.`
 
 /** One choice in a `select` column. `id` is the stable cell key. */
-export const selectOptionSchema = z.object({
+const selectOptionSchema = z.object({
   id: requiredFieldSchema('Option id is required').describe('Stable select-option identifier.'),
   name: z
     .string()
@@ -182,7 +182,7 @@ const descriptionSchema = z
     `Description must be ${TABLE_LIMITS.MAX_DESCRIPTION_LENGTH} characters or less`
   )
 
-export const tableScopeSchema = z.enum(['active', 'archived', 'all'])
+const tableScopeSchema = z.enum(['active', 'archived', 'all'])
 
 export const tableIdParamsSchema = z.object({
   tableId: z
@@ -207,7 +207,7 @@ export const tableRowParamsSchema = tableIdParamsSchema.extend({
   rowId: z.string().min(1).describe('Unique table row identifier.'),
 })
 
-export const listTablesQuerySchema = z.object({
+const listTablesQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
   scope: tableScopeSchema.default('active'),
 })
@@ -274,7 +274,7 @@ export const createTableBodySchema = z.object({
   initialRowCount: z.number().int().min(0).max(100).optional(),
 })
 
-export const renameTableBodySchema = z.object({
+const renameTableBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   name: tableNameSchema,
 })
@@ -295,7 +295,7 @@ export const tableLocksSchema = z.object({
  * `locks` is an admin-only governance change (a partial — only the toggled flags
  * are sent).
  */
-export const updateTableBodySchema = z
+const updateTableBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     name: tableNameSchema.optional(),
@@ -367,14 +367,14 @@ export const tableMetadataSchema = z.object({
   hiddenColumns: z.array(z.string()).optional().describe('Stable identifiers of hidden columns.'),
 }) satisfies z.ZodType<TableMetadata>
 
-export const updateTableMetadataBodySchema = z.object({
+const updateTableMetadataBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   metadata: tableMetadataSchema,
 })
 
 export const rowDataSchema = domainObjectSchema<RowData>()
-export const tableDefinitionSchema = domainObjectSchema<TableDefinition>()
-export const tableRowSchema = domainObjectSchema<TableRow>()
+const tableDefinitionSchema = domainObjectSchema<TableDefinition>()
+const tableRowSchema = domainObjectSchema<TableRow>()
 
 /**
  * One row as the single-row routes actually emit it: the stored cells plus
@@ -387,7 +387,7 @@ export const tableRowSchema = domainObjectSchema<TableRow>()
  * strings. Two shapes on the wire need two schemas; collapsing them would make
  * one of the two lie to its clients.
  */
-export const tableRowWireSchema = z.object({
+const tableRowWireSchema = z.object({
   id: z.string(),
   data: rowDataSchema,
   position: z.number(),
@@ -419,7 +419,7 @@ export const rowAnchorMutexRefine = [
   { message: 'afterRowId and beforeRowId are mutually exclusive' },
 ] as const
 
-export const insertTableRowBodySchema = insertTableRowBodyBaseSchema.refine(...rowAnchorMutexRefine)
+const insertTableRowBodySchema = insertTableRowBodyBaseSchema.refine(...rowAnchorMutexRefine)
 
 /**
  * POST `/api/table/[tableId]/rows/upsert` body — insert-or-update keyed by a
@@ -435,7 +435,7 @@ export const upsertTableRowBodySchema = z.object({
     .describe('Private encrypted secret provenance for trusted internal callers.'),
 })
 
-export const batchInsertTableRowsBodySchema = z
+const batchInsertTableRowsBodySchema = z
   .object({
     workspaceId: workspaceIdSchema,
     [PRIVATE_SECRET_PROVENANCE_FIELD]: privateSecretProvenanceBundleSchema.optional(),
@@ -460,7 +460,7 @@ export const batchInsertTableRowsBodySchema = z
  * literal field. Order matters: the batch schema is checked first so payloads
  * that include `rows` are routed to batch insert.
  */
-export const insertTableRowsBodySchema = z.union([
+const insertTableRowsBodySchema = z.union([
   batchInsertTableRowsBodySchema,
   insertTableRowBodySchema,
 ])
@@ -473,7 +473,7 @@ export const updateTableRowBodySchema = z.object({
     .describe('Private encrypted secret provenance for trusted internal callers.'),
 })
 
-export const batchUpdateTableRowsBodySchema = z.object({
+const batchUpdateTableRowsBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   [PRIVATE_SECRET_PROVENANCE_FIELD]: privateSecretProvenanceBundleSchema.optional(),
   updates: z
@@ -767,7 +767,7 @@ const optionalPositiveLimit = (max: number, label: string) =>
       .optional()
   )
 
-export const deleteTableRowBodySchema = z.object({
+const deleteTableRowBodySchema = z.object({
   workspaceId: workspaceIdSchema,
 })
 
@@ -981,8 +981,6 @@ export const importTableAsyncBodySchema = z.object({
   timezone: ianaTimezoneSchema.optional(),
 })
 
-export type ImportTableAsyncBody = z.input<typeof importTableAsyncBodySchema>
-
 export const getTableContract = defineRouteContract({
   method: 'GET',
   path: '/api/table/[tableId]',
@@ -1023,8 +1021,6 @@ export const updateTableContract = defineRouteContract({
 })
 
 export type TableLocksInput = z.input<typeof tableLocksSchema>
-export type UpdateTableBody = z.input<typeof updateTableBodySchema>
-export type UpdateTableResponse = ContractJsonResponse<typeof updateTableContract>
 
 export const deleteTableContract = defineRouteContract({
   method: 'DELETE',
@@ -1131,8 +1127,6 @@ export const rowQueryBodySchema = z.object({
   cursor: z.string().min(1, 'cursor must be a non-empty token').optional(),
 })
 
-export type RowQueryBody = z.input<typeof rowQueryBodySchema>
-
 export const rowQueryContract = defineRouteContract({
   method: 'POST',
   path: '/api/table/[tableId]/query',
@@ -1151,7 +1145,6 @@ export const rowQueryContract = defineRouteContract({
     ),
   },
 })
-export type RowQueryResponse = ContractJsonResponse<typeof rowQueryContract>
 
 export const findTableRowsQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
@@ -1161,7 +1154,7 @@ export const findTableRowsQuerySchema = z.object({
 })
 
 /** One matching cell: its 0-based ordinal in the filtered+sorted view, its row id, and the column name. */
-export const tableFindMatchSchema = z.object({
+const tableFindMatchSchema = z.object({
   ordinal: z.number().int(),
   rowId: z.string(),
   /** Stable column id of the matching cell (JSONB storage key), not the display name. */
@@ -1183,8 +1176,6 @@ export const findTableRowsContract = defineRouteContract({
     ),
   },
 })
-export type FindTableRowsQuery = z.input<typeof findTableRowsQuerySchema>
-export type FindTableRowsResponse = ContractJsonResponse<typeof findTableRowsContract>
 export type TableFindMatch = z.output<typeof tableFindMatchSchema>
 
 export const createTableRowContract = defineRouteContract({
@@ -1270,7 +1261,7 @@ export type UpdateTableRowBodyInput = z.input<typeof updateTableRowBodySchema>
 // `multipart/form-data` body, so these schemas are validated *form-field by
 // form-field* in the routes (not as a single contract body).
 
-export const csvFileSchema = z
+const csvFileSchema = z
   .unknown()
   .superRefine((value, ctx) => {
     if (typeof File === 'undefined' || !(value instanceof File)) {
@@ -1319,8 +1310,6 @@ export const importIntoTableAsyncBodySchema = z.object({
   timezone: ianaTimezoneSchema.optional(),
 })
 
-export type ImportIntoTableAsyncBody = z.input<typeof importIntoTableAsyncBodySchema>
-
 /**
  * `createColumns` form field — a JSON-encoded array of CSV header names that
  * the import should auto-create as new columns on the target table.
@@ -1362,9 +1351,7 @@ export const exportTableAsyncBodySchema = z.object({
   format: z.enum(['csv', 'json']).default('csv').describe('Export file format.'),
 })
 
-export type ExportTableAsyncBody = z.input<typeof exportTableAsyncBodySchema>
-
-export const tableJobSummarySchema = z.object({
+const tableJobSummarySchema = z.object({
   jobId: z.string(),
   tableId: z.string(),
   tableName: z.string(),
@@ -1377,7 +1364,7 @@ export const tableJobSummarySchema = z.object({
 
 export type TableJobSummary = z.output<typeof tableJobSummarySchema>
 
-export const listTableJobsQuerySchema = z.object({
+const listTableJobsQuerySchema = z.object({
   workspaceId: workspaceIdSchema,
   type: z.literal('export'),
 })
@@ -1529,7 +1516,7 @@ export const deleteTableRowContract = defineRouteContract({
   },
 })
 
-export const enrichmentDetailParamsSchema = tableRowParamsSchema.extend({
+const enrichmentDetailParamsSchema = tableRowParamsSchema.extend({
   groupId: z.string().min(1),
 })
 
@@ -1550,7 +1537,6 @@ export const getEnrichmentDetailContract = defineRouteContract({
     ),
   },
 })
-export type GetEnrichmentDetailResponse = ContractJsonResponse<typeof getEnrichmentDetailContract>
 
 export const deleteTableRowsContract = defineRouteContract({
   method: 'DELETE',
@@ -1576,7 +1562,7 @@ export const deleteTableRowsContract = defineRouteContract({
  * exclusion set for "select all then deselect a few") instead of every row id, so the background
  * worker deletes in paginated batches. Omitting `filter` deletes the whole table (at the cutoff).
  */
-export const deleteTableRowsAsyncBodySchema = z.object({
+const deleteTableRowsAsyncBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   filter: bulkFilterSchema.optional(),
   excludeRowIds: z
@@ -1861,7 +1847,7 @@ export function refineCancelTableRunsScope(value: {
   return issues
 }
 
-export const cancelTableRunsBodySchema = cancelTableRunsBodyBaseSchema.superRefine((value, ctx) => {
+const cancelTableRunsBodySchema = cancelTableRunsBodyBaseSchema.superRefine((value, ctx) => {
   for (const issue of refineCancelTableRunsScope(value)) {
     ctx.addIssue({ code: 'custom', ...issue })
   }
@@ -1904,7 +1890,7 @@ export const cancelTableJobBodySchema = z.object({
  * (`max` = number of eligible rows to run before stopping), but future kinds
  * (`'cells'`, `'cost'`, …) can extend the union without reshaping the request.
  */
-export const runLimitSchema = z.object({
+const runLimitSchema = z.object({
   type: z.literal('rows').describe('Unit constrained by the run cap.'),
   max: z
     .number()
@@ -1961,7 +1947,7 @@ export const runColumnExcludeMutexRefine = [
   { message: 'excludeRowIds only applies to select-all scope (no rowIds)' },
 ] as const
 
-export const runColumnBodySchema = runColumnBodyBaseSchema
+const runColumnBodySchema = runColumnBodyBaseSchema
   .refine(...runColumnScopeMutexRefine)
   .refine(...runColumnExcludeMutexRefine)
 
@@ -1985,9 +1971,7 @@ export const runColumnContract = defineRouteContract({
 
 export type AddWorkflowGroupBodyInput = z.input<typeof addWorkflowGroupBodySchema>
 export type UpdateWorkflowGroupBodyInput = z.input<typeof updateWorkflowGroupBodySchema>
-export type DeleteWorkflowGroupBodyInput = z.input<typeof deleteWorkflowGroupBodySchema>
-export type CancelTableRunsBodyInput = z.input<typeof cancelTableRunsBodySchema>
-export type RunColumnBodyInput = z.input<typeof runColumnBodySchema>
+type RunColumnBodyInput = z.input<typeof runColumnBodySchema>
 /** Shared `runMode` union — used by every UI / hook / Mothership site that
  *  builds a run-column payload. Single source of truth for the literal pair. */
 export type RunMode = NonNullable<RunColumnBodyInput['runMode']>
@@ -2000,7 +1984,7 @@ export type RunLimit = z.input<typeof runLimitSchema>
  * Returned by `GET /api/table/[tableId]/dispatches`; mirrored client-side via
  * `kind: 'dispatch'` SSE events.
  */
-export const activeDispatchSchema = z.object({
+const activeDispatchSchema = z.object({
   id: z.string(),
   status: z.enum(['pending', 'dispatching']),
   mode: z.enum(['all', 'incomplete', 'new']),
@@ -2077,7 +2061,7 @@ export const tableEventStreamContract = defineRouteContract({
  * first-party UI write the same blob. A read is presented in the reading
  * surface's own vocabulary.
  */
-export const tableViewConfigSchema = tableMetadataSchema
+const tableViewConfigSchema = tableMetadataSchema
   .extend({
     columnWidths: z
       .record(z.string(), z.number().positive())
@@ -2118,7 +2102,7 @@ export const tableViewConfigSchema = tableMetadataSchema
    */
   .strict() satisfies z.ZodType<TableViewConfig>
 
-export const tableViewSchema = z.object({
+const tableViewSchema = z.object({
   id: z.string(),
   tableId: z.string(),
   name: z.string(),
@@ -2138,7 +2122,7 @@ export const tableViewParamsSchema = tableIdParamsSchema.extend({
   viewId: z.string().min(1).describe('Unique saved-view identifier.'),
 })
 
-export const listTableViewsQuerySchema = z.object({
+const listTableViewsQuerySchema = z.object({
   workspaceId: z.string().min(1, 'Workspace ID is required'),
 })
 
@@ -2225,7 +2209,7 @@ export const updateTableViewContract = defineRouteContract({
   },
 })
 
-export const deleteTableViewBodySchema = z.object({
+const deleteTableViewBodySchema = z.object({
   workspaceId: z.string().min(1, 'Workspace ID is required'),
 })
 
@@ -2242,8 +2226,6 @@ export const deleteTableViewContract = defineRouteContract({
 
 export type TableViewWire = z.output<typeof tableViewSchema>
 export type TableViewConfigInput = z.input<typeof tableViewConfigSchema>
-export type CreateTableViewBody = z.input<typeof createTableViewBodySchema>
-export type UpdateTableViewBody = z.input<typeof updateTableViewBodySchema>
 
 const bulkTableIdListSchema = z
   .array(requiredFieldSchema('id entries cannot be empty'))
@@ -2282,7 +2264,7 @@ function refineBoundedTableSelection(
   }
 }
 
-export const bulkMoveTablesBodySchema = z
+const bulkMoveTablesBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns every selected item.'),
     tableIds: bulkTableIdListSchema.describe('Tables to move, by identifier.'),
@@ -2294,7 +2276,7 @@ export const bulkMoveTablesBodySchema = z
   .superRefine(refineBoundedTableSelection)
 export type BulkMoveTablesBody = z.input<typeof bulkMoveTablesBodySchema>
 
-export const bulkDeleteTablesBodySchema = z
+const bulkDeleteTablesBodySchema = z
   .object({
     workspaceId: workspaceIdSchema.describe('Workspace that owns every selected item.'),
     tableIds: bulkTableIdListSchema.describe('Tables to archive, by identifier.'),

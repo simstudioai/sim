@@ -18,9 +18,8 @@ import {
 export const PRIVATE_MODEL_INPUT_PROVENANCE_HEADER = 'x-sim-private-model-input-provenance'
 export const PRIVATE_MODEL_INPUT_STATE_HEADER = 'x-sim-private-model-input-state'
 export const PROJECTED_MODEL_INPUT_PATHS_V1 = 'projected-input-paths-v1'
-export const OPAQUE_MODEL_INPUT_PROVENANCE_UNAVAILABLE_ERROR =
-  'Model input provenance is unavailable'
-export const OPAQUE_MODEL_INPUT_RESOLVED_SECRET_ERROR =
+const OPAQUE_MODEL_INPUT_PROVENANCE_UNAVAILABLE_ERROR = 'Model input provenance is unavailable'
+const OPAQUE_MODEL_INPUT_RESOLVED_SECRET_ERROR =
   'Model input contains a resolved secret that cannot be safely projected'
 
 const logger = createLogger('ModelInputProvenance')
@@ -42,7 +41,7 @@ const logger = createLogger('ModelInputProvenance')
  * reason set is one: an incomplete bundle stamps every row of the write `unknown` in its durable
  * sidecar, and a cause a call site can spell freely cannot be aggregated or alerted on.
  */
-export type PrivateSecretProvenanceBundleFailure =
+type PrivateSecretProvenanceBundleFailure =
   | 'selection-key-invalid'
   | 'registry-incomplete'
   | 'bundle-oversized'

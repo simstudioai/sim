@@ -9,11 +9,7 @@ import {
   iamPolicySourceArnSchema,
   iamResourceArnsSchema,
 } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -65,12 +61,6 @@ export const awsIamSimulatePrincipalPolicyContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: SimulatePrincipalPolicyResponseSchema },
 })
-export type AwsIamSimulatePrincipalPolicyRequest = ContractBodyInput<
-  typeof awsIamSimulatePrincipalPolicyContract
->
 export type AwsIamSimulatePrincipalPolicyBody = ContractBody<
-  typeof awsIamSimulatePrincipalPolicyContract
->
-export type AwsIamSimulatePrincipalPolicyResponse = ContractJsonResponse<
   typeof awsIamSimulatePrincipalPolicyContract
 >

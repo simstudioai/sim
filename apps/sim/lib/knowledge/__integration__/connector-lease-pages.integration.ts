@@ -1051,7 +1051,10 @@ describe('connector lease ACL pages in PostgreSQL', () => {
       })
     const waitingOnLock = async () => {
       const [row] = await db.execute<{ waiting: boolean }>(
-        sql`SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted) AS waiting`
+        sql`SELECT EXISTS (
+          SELECT 1 FROM pg_locks JOIN pg_stat_activity USING (pid)
+          WHERE NOT granted AND datname = current_database()
+        ) AS waiting`
       )
       return Boolean(row?.waiting)
     }

@@ -67,7 +67,7 @@ export interface SapConcurToken {
 const TOKEN_CACHE = new Map<string, CachedToken>()
 const TOKEN_CACHE_MAX_ENTRIES = 500
 const TOKEN_SAFETY_WINDOW_MS = 60_000
-export const SAP_CONCUR_OUTBOUND_FETCH_TIMEOUT_MS = 30_000
+const SAP_CONCUR_OUTBOUND_FETCH_TIMEOUT_MS = 30_000
 
 interface InFlightTokenRequest {
   controller: AbortController
@@ -550,7 +550,7 @@ const FORWARDED_CONCUR_HEADERS = ['retry-after', 'location', 'link'] as const
  * Typed structurally rather than as `Headers` so it accepts both a DOM `Headers` and the
  * `SecureFetchHeaders` returned by `secureFetchWithValidation`, which exposes only `get`.
  */
-export function forwardedSapConcurHeaders(source: {
+function forwardedSapConcurHeaders(source: {
   get(name: string): string | null
 }): Record<string, string> {
   const forwarded: Record<string, string> = {}

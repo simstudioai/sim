@@ -113,5 +113,3 @@ export function createChatFolderResolver(userId: string, workspaceId: string, ch
 
   return { folderPath, folderPointer }
 }
-
-export type ChatFolderResolver = ReturnType<typeof createChatFolderResolver>

@@ -1,8 +1,7 @@
 import { z } from 'zod'
-import type { ContractJsonResponse } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const desktopHandoffTokenResponseSchema = z.object({
+const desktopHandoffTokenResponseSchema = z.object({
   token: z.string().min(1, 'token cannot be empty'),
 })
 
@@ -19,7 +18,3 @@ export const createDesktopHandoffTokenContract = defineRouteContract({
     schema: desktopHandoffTokenResponseSchema,
   },
 })
-
-export type DesktopHandoffTokenResponse = ContractJsonResponse<
-  typeof createDesktopHandoffTokenContract
->

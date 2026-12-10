@@ -5,9 +5,9 @@ import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
 
 export const accessTokenSchema = z.string().min(1, 'Access token is required')
 export const messageIdSchema = z.string().min(1, 'Message ID is required')
-export const destinationIdSchema = z.string().min(1, 'Destination folder ID is required')
+const destinationIdSchema = z.string().min(1, 'Destination folder ID is required')
 
-export const outlookSendBodySchema = z.object({
+const outlookSendBodySchema = z.object({
   accessToken: accessTokenSchema,
   to: z.string().min(1, 'Recipient email is required'),
   subject: z.string().min(1, 'Subject is required'),
@@ -21,16 +21,16 @@ export const outlookSendBodySchema = z.object({
   attachments: RawFileInputArraySchema.optional().nullable(),
 })
 
-export const outlookDraftBodySchema = outlookSendBodySchema.omit({
+const outlookDraftBodySchema = outlookSendBodySchema.omit({
   replyToMessageId: true,
 })
 
-export const outlookDeleteBodySchema = z.object({
+const outlookDeleteBodySchema = z.object({
   accessToken: accessTokenSchema,
   messageId: messageIdSchema,
 })
 
-export const outlookCopyMoveBodySchema = outlookDeleteBodySchema.extend({
+const outlookCopyMoveBodySchema = outlookDeleteBodySchema.extend({
   destinationId: destinationIdSchema,
 })
 

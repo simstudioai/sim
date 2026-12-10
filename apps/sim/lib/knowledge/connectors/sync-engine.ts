@@ -833,7 +833,7 @@ export function buildSyncSuccessUpdate(
  * A credential the source revoked: the refresh path recorded a revocation for it, so no retry
  * can produce a token until the credential is reauthorized.
  */
-export class ConnectorCredentialRevokedError extends Error {
+class ConnectorCredentialRevokedError extends Error {
   constructor(
     readonly credentialId: string,
     readonly errorCode: string

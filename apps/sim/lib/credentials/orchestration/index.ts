@@ -74,15 +74,12 @@ import {
 const logger = createLogger('CredentialOrchestration')
 type CredentialRow = typeof credential.$inferSelect
 
-export { deleteConnectionCredential } from '@/lib/credentials/deletion'
 export {
   type CreateServiceAccountCredentialParams,
   createCredentialRecord,
   createServiceAccountCredential,
   isProviderOutageCode,
   type PerformCreateCredentialParams,
-  type PerformCreateCredentialResult,
-  performCreateCredential,
   statusForCredentialOrchestrationError,
 } from './credential-create'
 

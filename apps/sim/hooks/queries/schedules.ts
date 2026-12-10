@@ -5,23 +5,18 @@ import { requestJson } from '@/lib/api/client/request'
 import { deployWorkflowContract } from '@/lib/api/contracts/deployments'
 import {
   getScheduleContract,
-  listWorkspaceSchedulesContract,
   reactivateScheduleContract,
   type WorkflowScheduleRow,
-  type WorkspaceScheduleRow,
 } from '@/lib/api/contracts/schedules'
 import { parseCronToHumanReadable } from '@/lib/workflows/schedules/utils'
 import { deploymentKeys } from '@/hooks/queries/deployments'
 
 const logger = createLogger('ScheduleQueries')
 
-export const SCHEDULE_LIST_STALE_TIME = 30 * 1000
-export const SCHEDULE_BLOCK_STALE_TIME = 30 * 1000
+const SCHEDULE_BLOCK_STALE_TIME = 30 * 1000
 
-export const scheduleKeys = {
+const scheduleKeys = {
   all: ['schedules'] as const,
-  lists: () => [...scheduleKeys.all, 'list'] as const,
-  list: (workspaceId: string) => [...scheduleKeys.lists(), workspaceId] as const,
   details: () => [...scheduleKeys.all, 'detail'] as const,
   schedule: (workflowId: string, blockId: string) =>
     [...scheduleKeys.details(), workflowId, blockId] as const,
@@ -35,7 +30,6 @@ export const scheduleKeys = {
 }
 
 export type ScheduleData = WorkflowScheduleRow
-export type WorkspaceScheduleData = WorkspaceScheduleRow
 
 export interface ScheduleInfo {
   id: string
@@ -67,31 +61,6 @@ async function fetchSchedule(
     if (isApiClientError(error) && error.status === 404) return null
     throw error
   }
-}
-
-/**
- * Fetch all schedules for a workspace.
- */
-export function useWorkspaceSchedules(workspaceId?: string, options?: { enabled?: boolean }) {
-  return useQuery({
-    queryKey: scheduleKeys.list(workspaceId ?? ''),
-    queryFn: async ({ signal }) => {
-      if (!workspaceId) throw new Error('Workspace ID required')
-
-      const data = await requestJson(listWorkspaceSchedulesContract, {
-        query: { workspaceId },
-        signal,
-      })
-      return data.schedules || []
-    },
-    enabled: Boolean(workspaceId) && (options?.enabled ?? true),
-    staleTime: SCHEDULE_LIST_STALE_TIME,
-    placeholderData: keepPreviousData,
-    // Pinned off (not inheriting the QueryClient default, which is on in the
-    // desktop app): a background refetch regenerates occurrence ids, so any
-    // consumer holding one across a refetch would lose it mid-edit.
-    refetchOnWindowFocus: false,
-  })
 }
 
 /**
@@ -168,19 +137,17 @@ export function useReactivateSchedule() {
       scheduleId,
       workflowId,
       blockId,
-      workspaceId,
     }: {
       scheduleId: string
       workflowId: string
       blockId: string
-      workspaceId?: string
     }) => {
       await requestJson(reactivateScheduleContract, {
         params: { id: scheduleId },
         body: { action: 'reactivate' },
       })
 
-      return { scheduleId, workflowId, blockId, workspaceId }
+      return { scheduleId, workflowId, blockId }
     },
     onSuccess: ({ workflowId, blockId }) => {
       logger.info('Schedule reactivated', { workflowId, blockId })
@@ -190,13 +157,10 @@ export function useReactivateSchedule() {
     },
     onSettled: async (data) => {
       if (!data) return
-      const { scheduleId, workflowId, blockId, workspaceId } = data
+      const { scheduleId, workflowId, blockId } = data
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: scheduleKeys.schedule(workflowId, blockId) }),
         queryClient.invalidateQueries({ queryKey: scheduleKeys.byId(scheduleId) }),
-        workspaceId
-          ? queryClient.invalidateQueries({ queryKey: scheduleKeys.list(workspaceId) })
-          : Promise.resolve(),
       ])
     },
   })

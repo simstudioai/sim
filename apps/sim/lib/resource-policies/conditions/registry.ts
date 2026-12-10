@@ -7,18 +7,12 @@ import type {
 } from '@/lib/resource-policies/conditions/types'
 import { workflowModeResourcePolicyConditionDefinition } from '@/lib/resource-policies/conditions/workflow-mode'
 
-export const RESOURCE_POLICY_CONDITION_DEFINITIONS = Object.freeze({
+const RESOURCE_POLICY_CONDITION_DEFINITIONS = Object.freeze({
   'credential_group:ActorOwnsCredential': credentialGroupActorOwnsCredentialConditionDefinition,
   'credential_group:OptionId': credentialGroupOptionIdConditionDefinition,
   'credential_group:CredentialType': credentialTypeConditionDefinition,
   'execution:WorkflowMode': workflowModeResourcePolicyConditionDefinition,
 } as const satisfies Record<ResourcePolicyConditionKey, ResourcePolicyConditionDefinition>)
-
-export function getResourcePolicyConditionDefinition(
-  key: ResourcePolicyConditionKey
-): ResourcePolicyConditionDefinition {
-  return RESOURCE_POLICY_CONDITION_DEFINITIONS[key]
-}
 
 export function requireResourcePolicyConditionDefinition(
   key: string

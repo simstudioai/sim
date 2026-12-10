@@ -25,7 +25,7 @@ const SNAPSHOT_PAINT_TIMEOUT_MS = 1_000
 const OVERLAY_RETRY_LIMIT = 3
 
 /** Full-screen modal/takeover effects that must composite above the native page. */
-export const NATIVE_SURFACE_OCCLUSION_SELECTOR = '[data-native-surface-occlusion]'
+const NATIVE_SURFACE_OCCLUSION_SELECTOR = '[data-native-surface-occlusion]'
 
 /** Passive notifications must never suspend interaction with the browser page. */
 const NATIVE_SURFACE_OVERLAY_SELECTOR =

@@ -2,7 +2,6 @@ import { createLogger } from '@sim/logger'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type ConnectedAccount,
   listOAuthConnectionsContract,
   type OAuthAccountSummary,
   type OAuthConnection,
@@ -15,7 +14,7 @@ import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
 
 const logger = createLogger('OAuthConnectionsQuery')
 
-export const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
+const OAUTH_CONNECTIONS_STALE_TIME = 30 * 1000
 
 /**
  * Query key factory for OAuth connection queries.
@@ -227,4 +226,3 @@ export function useConnectOAuthService() {
 }
 
 /** Connected OAuth account for a specific provider. */
-export type { ConnectedAccount }

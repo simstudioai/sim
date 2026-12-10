@@ -269,7 +269,7 @@ function frameMatches(candidate: ProtocolFrame, frame: WebFrameMain): boolean {
   )
 }
 
-export function sameWebFrame(left: WebFrameMain, right: WebFrameMain): boolean {
+function sameWebFrame(left: WebFrameMain, right: WebFrameMain): boolean {
   if (left === right) return true
   if (Number.isSafeInteger(left.frameTreeNodeId) && Number.isSafeInteger(right.frameTreeNodeId)) {
     return left.frameTreeNodeId === right.frameTreeNodeId
@@ -986,7 +986,7 @@ export interface PointerPath {
   durationMs: number | null
 }
 
-export const DIRECT_PATH: PointerPath = { via: [], durationMs: null }
+const DIRECT_PATH: PointerPath = { via: [], durationMs: null }
 
 const DEFAULT_PATH_STEPS = 12
 const DEFAULT_PATH_STEP_MS = 20
@@ -998,7 +998,7 @@ const TIMED_PATH_STEP_MS = 16
  * keeps the default 12 moves 20 ms apart. A path with via points or a duration moves one frame
  * at a time, shares the steps across segments by length, and lands exactly on every via point.
  */
-export function pointerPathSteps(
+function pointerPathSteps(
   from: ViewportPoint,
   path: PointerPath,
   to: ViewportPoint

@@ -34,7 +34,7 @@ Doctor reads env files, not running containers. Compose sets `DATABASE_URL` and 
 | # | Action | Expected result | If it fails |
 | --- | --- | --- | --- |
 | 1 | Open the public URL and create an account, or use a provisioned one. | App, database, TLS, and migrations work. | Read the app and migrations logs. |
-| 2 | Sign out and sign back in. | Sessions work at the public origin. | Compare `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL`, and the browser's address. |
+| 2 | Sign out and sign back in. | Sessions work at the public origin. | Compare `NEXT_PUBLIC_APP_URL` and the browser's address. |
 | 3 | Open a workflow in two browser windows and edit it. | Edits appear in both. | Check `/socket.io` routing, realtime, and Redis. |
 | 4 | Save a model API key and run a two-block workflow. | Encryption, execution, and provider egress work. | Check app logs, `ENCRYPTION_KEY`, and outbound access. |
 | 5 | Upload and download a small file in Files. | Storage works. | Check bucket CORS for cloud storage, or app and proxy logs for local storage. |

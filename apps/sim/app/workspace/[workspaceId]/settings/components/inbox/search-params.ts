@@ -1,7 +1,7 @@
 import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
 
 /** Selectable status filters for the inbox task list. */
-export const INBOX_STATUS_FILTERS = [
+const INBOX_STATUS_FILTERS = [
   'all',
   'completed',
   'processing',

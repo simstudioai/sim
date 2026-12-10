@@ -4,11 +4,7 @@ import {
   athenaSuccessResponseSchema,
   athenaWorkGroupSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const DeletePreparedStatementSchema = athenaConnectionSchema.extend({
@@ -24,12 +20,6 @@ export const awsAthenaDeletePreparedStatementContract = defineRouteContract({
   body: DeletePreparedStatementSchema,
   response: { mode: 'json', schema: DeletePreparedStatementResponseSchema },
 })
-export type AwsAthenaDeletePreparedStatementRequest = ContractBodyInput<
-  typeof awsAthenaDeletePreparedStatementContract
->
 export type AwsAthenaDeletePreparedStatementBody = ContractBody<
-  typeof awsAthenaDeletePreparedStatementContract
->
-export type AwsAthenaDeletePreparedStatementResponse = ContractJsonResponse<
   typeof awsAthenaDeletePreparedStatementContract
 >

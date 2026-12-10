@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -40,6 +36,4 @@ export const awsDynamodbPutContract = defineRouteContract({
   body: PutSchema,
   response: { mode: 'json', schema: PutResponseSchema },
 })
-export type AwsDynamodbPutRequest = ContractBodyInput<typeof awsDynamodbPutContract>
 export type AwsDynamodbPutBody = ContractBody<typeof awsDynamodbPutContract>
-export type AwsDynamodbPutResponse = ContractJsonResponse<typeof awsDynamodbPutContract>

@@ -35,7 +35,8 @@ export interface ProjectStorageBillingContext
   extends StoragePayerContext,
     ProjectStorageOwnerSnapshot {}
 
-function readCustomStorageLimitGB(metadata: unknown): number | null {
+/** Reads the organization-only custom storage limit from subscription metadata. */
+export function readCustomStorageLimitGB(metadata: unknown): number | null {
   if (!isRecordLike(metadata)) return null
   const value = metadata.customStorageLimitGB
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null

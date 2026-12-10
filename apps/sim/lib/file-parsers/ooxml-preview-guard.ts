@@ -1,4 +1,4 @@
-import type { JSZipObject } from 'jszip'
+import { declaredUncompressedSize } from '@/lib/file-parsers/office-text'
 import {
   MAX_OOXML_ENTRY_UNCOMPRESSED_BYTES,
   MAX_OOXML_TOTAL_UNCOMPRESSED_BYTES,
@@ -8,16 +8,6 @@ import {
 export interface OoxmlPreviewLimits {
   maxTotalUncompressedBytes: number
   maxEntryUncompressedBytes: number
-}
-
-/**
- * The central directory records each entry's declared uncompressed size, so
- * `JSZip.loadAsync` exposes it without inflating anything.
- */
-function readDeclaredUncompressedSize(entry: JSZipObject): number | undefined {
-  const data = (entry as JSZipObject & { _data?: { uncompressedSize?: number } })._data
-  const size = data?.uncompressedSize
-  return typeof size === 'number' && Number.isFinite(size) ? size : undefined
 }
 
 /**
@@ -43,7 +33,7 @@ export async function assertOoxmlPreviewWithinLimits(
   let total = 0
   for (const entry of Object.values(zip.files)) {
     if (entry.dir) continue
-    const size = readDeclaredUncompressedSize(entry)
+    const size = declaredUncompressedSize(entry)
     if (size === undefined) continue
     total += size
     if (size > maxEntryUncompressedBytes || total > maxTotalUncompressedBytes) {

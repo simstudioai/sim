@@ -51,7 +51,7 @@ The same chart runs in `us-gov-west-1` and `us-gov-east-1`. What changes:
 | Area | Change |
 | --- | --- |
 | ARNs | Use the `aws-us-gov` partition in IAM policies, the IRSA role annotation, and the ACM certificate ARN |
-| Region | Set `AWS_REGION`, `AWS_SES_REGION`, and `AWS_BEDROCK_REGION` to your GovCloud Region |
+| Region | Set `AWS_REGION` and `AWS_SES_REGION` to your GovCloud Region. Bedrock follows `AWS_REGION` unless you set `AWS_BEDROCK_REGION` |
 | FIPS | Set `AWS_USE_FIPS_ENDPOINT=true`; every AWS client in Sim then uses FIPS endpoints, and a service without one in the Region fails. Leave `S3_ENDPOINT` unset, since it replaces the FIPS endpoint |
 | Images | Mirror them to ECR and set `global.imageRegistry` with `global.useRegistryForAllImages: true`; see [Air-gapped installs](/platform/self-hosting/kubernetes#air-gapped-installs) |
 | Not available | AWS Marketplace metering; leave `AWS_MARKETPLACE_PRODUCTS` unset |

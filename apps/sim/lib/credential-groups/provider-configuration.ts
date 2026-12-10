@@ -30,7 +30,7 @@ export interface CredentialGroupProviderConfiguration {
 }
 
 /** Member grants reference the same app identity and secrets used by the Search bot. */
-export interface SlackAppCredentialGroupConfiguration {
+interface SlackAppCredentialGroupConfiguration {
   source: 'slack_app'
   appId: string
   teamId: string

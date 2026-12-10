@@ -32,7 +32,7 @@ export function normalizeCredentialEnvKey(raw: string): string {
   return wrappedMatch ? wrappedMatch[1] : trimmed
 }
 
-export const workspaceCredentialTypeSchema = z.enum([
+const workspaceCredentialTypeSchema = z.enum([
   'oauth',
   'env_workspace',
   'env_personal',
@@ -47,7 +47,7 @@ const creatableWorkspaceCredentialTypeSchema = z.enum([
   'personal_token',
 ])
 export const workspaceCredentialRoleSchema = z.enum(['admin', 'member'])
-export const workspaceCredentialMemberStatusSchema = z.enum(['active', 'pending', 'revoked'])
+const workspaceCredentialMemberStatusSchema = z.enum(['active', 'pending', 'revoked'])
 export const workspaceCredentialSchema = z.object({
   id: z.string(),
   workspaceId: z.string().nullable(),
@@ -72,8 +72,6 @@ export const workspaceCredentialSchema = z.object({
 })
 
 export type WorkspaceCredentialType = z.output<typeof workspaceCredentialTypeSchema>
-export type WorkspaceCredentialRole = z.output<typeof workspaceCredentialRoleSchema>
-export type WorkspaceCredentialMemberStatus = z.output<typeof workspaceCredentialMemberStatusSchema>
 export type WorkspaceCredential = z.output<typeof workspaceCredentialSchema>
 
 const firstQueryStringSchema = z
@@ -87,7 +85,7 @@ function trimmedOptionalQueryString<T extends z.ZodType<string, string>>(schema:
     .optional()
 }
 
-export const credentialsListQuerySchema = z.object({
+const credentialsListQuerySchema = z.object({
   workspaceId: firstQueryStringSchema
     .transform((value) => value.trim())
     .pipe(z.string().uuid('Workspace ID must be a valid UUID')),
@@ -352,11 +350,11 @@ export const updateCredentialByIdBodySchema = z
     }
   )
 
-export const leaveCredentialQuerySchema = z.object({
+const leaveCredentialQuerySchema = z.object({
   credentialId: z.string().min(1),
 })
 
-export const credentialMembershipSchema = z.object({
+const credentialMembershipSchema = z.object({
   membershipId: z.string(),
   credentialId: z.string(),
   workspaceId: z.string(),
@@ -368,7 +366,7 @@ export const credentialMembershipSchema = z.object({
   joinedAt: z.string().nullable(),
 })
 
-export const workspaceCredentialMemberSchema = z.object({
+const workspaceCredentialMemberSchema = z.object({
   id: z.string(),
   userId: z.string(),
   role: workspaceCredentialRoleSchema,
@@ -454,12 +452,12 @@ export const createCredentialDraftBodySchema = z
   })
   .superRefine(refineOAuthClientConfigForProvider)
 
-export const upsertWorkspaceCredentialMemberBodySchema = z.object({
+const upsertWorkspaceCredentialMemberBodySchema = z.object({
   userId: z.string().min(1),
   role: workspaceCredentialRoleSchema.default('member'),
 })
 
-export const removeWorkspaceCredentialMemberQuerySchema = z.object({
+const removeWorkspaceCredentialMemberQuerySchema = z.object({
   userId: z.string().min(1),
 })
 
@@ -474,13 +472,12 @@ export const oauthCredentialSchema = z.object({
   scopes: z.array(z.string()).optional(),
 })
 
-export const workspaceCredentialLookupSchema = workspaceCredentialSchema.pick({
+const workspaceCredentialLookupSchema = workspaceCredentialSchema.pick({
   id: true,
   displayName: true,
   type: true,
   providerId: true,
 })
-export type WorkspaceCredentialLookup = z.output<typeof workspaceCredentialLookupSchema>
 
 export const oauthCredentialsQuerySchema = z
   .object({
@@ -734,7 +731,7 @@ export const leaveCredentialMembershipContract = defineRouteContract({
   },
 })
 
-export const personalCredentialSchema = z.object({
+const personalCredentialSchema = z.object({
   id: z.string().min(1).max(255),
   providerId: z.string().min(1).max(100),
   displayName: z.string(),
@@ -752,7 +749,7 @@ export const listPersonalCredentialsContract = defineRouteContract({
   response: { mode: 'json', schema: z.object({ credentials: z.array(personalCredentialSchema) }) },
 })
 
-export const startPersonalCredentialConnectionBodySchema = z.object({
+const startPersonalCredentialConnectionBodySchema = z.object({
   workspaceId: workspaceIdSchema,
   providerId: z.string().trim().min(1, 'Provider is required').max(100),
   credentialId: z.string().min(1, 'Credential ID must not be empty').max(255).optional(),

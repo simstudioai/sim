@@ -2,9 +2,6 @@ import { z } from 'zod'
 import {
   type ContractBody,
   type ContractJsonResponse,
-  type ContractParams,
-  type ContractQuery,
-  type ContractQueryInput,
   defineRouteContract,
 } from '@/lib/api/contracts/types'
 import {
@@ -15,7 +12,7 @@ import {
 
 const adminV1OutboxStatuses = ['pending', 'processing', 'completed', 'dead_letter'] as const
 
-export const adminV1OutboxQuerySchema = z.object({
+const adminV1OutboxQuerySchema = z.object({
   status: z.preprocess(
     lastQueryValue,
     z
@@ -117,15 +114,6 @@ export const adminV1ResolveOutboxEventContract = defineRouteContract({
   },
 })
 
-export type AdminV1ListOutboxQueryInput = ContractQueryInput<typeof adminV1ListOutboxContract>
-export type AdminV1ListOutboxQuery = ContractQuery<typeof adminV1ListOutboxContract>
-export type AdminV1RequeueOutboxEventParams = ContractParams<
-  typeof adminV1RequeueOutboxEventContract
->
-export type AdminV1ListOutboxResponse = ContractJsonResponse<typeof adminV1ListOutboxContract>
-export type AdminV1RequeueOutboxEventResponse = ContractJsonResponse<
-  typeof adminV1RequeueOutboxEventContract
->
 export type AdminV1ResolveOutboxEventBody = ContractBody<typeof adminV1ResolveOutboxEventContract>
 export type AdminV1ResolveOutboxEventResponse = ContractJsonResponse<
   typeof adminV1ResolveOutboxEventContract

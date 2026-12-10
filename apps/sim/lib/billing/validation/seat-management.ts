@@ -136,7 +136,7 @@ export async function resolveSeatCap(
  * under a fixed cap, and is clamped at zero so an elastic plan can never report
  * negative headroom.
  */
-export function computeSeatUsage({
+function computeSeatUsage({
   memberSeats,
   pendingSeats,
   totalSeats,

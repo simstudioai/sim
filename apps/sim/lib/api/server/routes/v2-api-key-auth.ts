@@ -30,7 +30,7 @@ const logger = createLogger('V2ApiKeyAuth')
  * API-key name because the key path is unchanged and every route names its
  * policy object; the bearer path is the addition.
  */
-export type V2ApiKeyPrincipal =
+type V2ApiKeyPrincipal =
   | PersonalApiKeyPrincipal
   | WorkspaceApiKeyPrincipal
   | OAuthAccessTokenPrincipal

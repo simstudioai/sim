@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const CreateEnvironmentSchema = z.object({
@@ -29,12 +25,6 @@ export const awsAppConfigCreateEnvironmentContract = defineRouteContract({
   body: CreateEnvironmentSchema,
   response: { mode: 'json', schema: CreateEnvironmentResponseSchema },
 })
-export type AwsAppConfigCreateEnvironmentRequest = ContractBodyInput<
-  typeof awsAppConfigCreateEnvironmentContract
->
 export type AwsAppConfigCreateEnvironmentBody = ContractBody<
-  typeof awsAppConfigCreateEnvironmentContract
->
-export type AwsAppConfigCreateEnvironmentResponse = ContractJsonResponse<
   typeof awsAppConfigCreateEnvironmentContract
 >

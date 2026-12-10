@@ -3452,6 +3452,13 @@
       "when": 1796796135180,
       "tag": "0493_issued_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1796848590546,
+      "tag": "0494_api_query_indexes",
+      "breakpoints": true
     }
   ]
 }

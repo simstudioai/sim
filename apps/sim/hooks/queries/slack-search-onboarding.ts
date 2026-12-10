@@ -8,8 +8,8 @@ import {
   type SlackSearchOnboardingInput,
 } from '@/lib/api/contracts/knowledge/slack'
 
-export const SLACK_ONBOARDING_STALE_TIME = 0
-export const slackOnboardingKeys = {
+const SLACK_ONBOARDING_STALE_TIME = 0
+const slackOnboardingKeys = {
   all: ['slack-onboarding'] as const,
   details: () => [...slackOnboardingKeys.all, 'detail'] as const,
   detail: (token: string, userId: string) =>

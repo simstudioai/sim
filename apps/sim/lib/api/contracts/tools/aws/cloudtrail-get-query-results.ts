@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -53,12 +49,6 @@ export const awsCloudtrailGetQueryResultsContract = defineRouteContract({
   body: GetQueryResultsSchema,
   response: { mode: 'json', schema: GetQueryResultsResponseSchema },
 })
-export type AwsCloudtrailGetQueryResultsRequest = ContractBodyInput<
-  typeof awsCloudtrailGetQueryResultsContract
->
 export type AwsCloudtrailGetQueryResultsBody = ContractBody<
-  typeof awsCloudtrailGetQueryResultsContract
->
-export type AwsCloudtrailGetQueryResultsResponse = ContractJsonResponse<
   typeof awsCloudtrailGetQueryResultsContract
 >

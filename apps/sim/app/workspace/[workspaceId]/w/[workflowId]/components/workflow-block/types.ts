@@ -23,17 +23,3 @@ export interface WorkflowBlockProps extends Record<string, unknown> {
   /** Persists and broadcasts edge removals caused by disabling Error output. */
   onRemoveEdges?: (edgeIds: string[]) => void
 }
-
-/**
- * Schedule information for scheduled workflows
- */
-export interface ScheduleInfo {
-  scheduleTiming: string
-  nextRunAt: string | null
-  lastRanAt: string | null
-  timezone: string
-  status?: string
-  isDisabled?: boolean
-  failedCount?: number
-  id?: string
-}

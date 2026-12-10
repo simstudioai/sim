@@ -17,7 +17,7 @@ export const DEFAULT_USER_ROUTE_LIMIT: TokenBucketConfig = {
 }
 
 /** Default per-IP bucket for unauthenticated public endpoints (10 burst, 5/min). */
-export const DEFAULT_PUBLIC_IP_ROUTE_LIMIT: TokenBucketConfig = {
+const DEFAULT_PUBLIC_IP_ROUTE_LIMIT: TokenBucketConfig = {
   maxTokens: 10,
   refillRate: 5,
   refillIntervalMs: 60_000,

@@ -11,7 +11,7 @@ import {
 import { PipedriveOperationError } from '@/lib/internal/pipedrive/errors'
 import { getPipedriveAuthHeaders } from '@/tools/pipedrive/utils'
 
-export interface PipedriveFile {
+interface PipedriveFile {
   id?: number
   name?: string
   url?: string

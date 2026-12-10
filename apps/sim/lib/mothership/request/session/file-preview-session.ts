@@ -24,7 +24,6 @@ export type {
   FilePreviewStatus,
   FilePreviewTargetKind,
 } from './file-preview-session-contract'
-export { sortFilePreviewSessions } from './file-preview-session-contract'
 
 function getPreviewSessionsKey(streamId: string): string {
   return `${STREAM_OUTBOX_PREFIX}${streamId}:preview_sessions`

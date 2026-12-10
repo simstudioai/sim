@@ -24,7 +24,6 @@ vi.mock('@/lib/api/contracts/user', () => ({
 }))
 vi.mock('@/lib/mothership/constants', () => ({
   SIM_AGENT_API_URL: 'https://default.mothership.test',
-  SIM_AGENT_API_URL_DEFAULT: 'https://fallback.mothership.test',
 }))
 
 describe('getMothershipBaseURL', () => {

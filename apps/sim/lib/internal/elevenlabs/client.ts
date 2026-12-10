@@ -12,7 +12,7 @@ import type {
 } from '@/lib/internal/elevenlabs/schema'
 
 const BASE_URL = 'https://api.elevenlabs.io/v1'
-export const MAX_ELEVENLABS_AUDIO_BYTES = 25 * 1024 * 1024
+const MAX_ELEVENLABS_AUDIO_BYTES = 25 * 1024 * 1024
 
 export interface ElevenLabsSourceAudio {
   buffer: Buffer

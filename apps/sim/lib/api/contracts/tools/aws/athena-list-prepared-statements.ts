@@ -5,11 +5,7 @@ import {
   athenaNextTokenSchema,
   athenaWorkGroupSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ListPreparedStatementsSchema = athenaConnectionSchema.extend({
@@ -37,12 +33,6 @@ export const awsAthenaListPreparedStatementsContract = defineRouteContract({
   body: ListPreparedStatementsSchema,
   response: { mode: 'json', schema: ListPreparedStatementsResponseSchema },
 })
-export type AwsAthenaListPreparedStatementsRequest = ContractBodyInput<
-  typeof awsAthenaListPreparedStatementsContract
->
 export type AwsAthenaListPreparedStatementsBody = ContractBody<
-  typeof awsAthenaListPreparedStatementsContract
->
-export type AwsAthenaListPreparedStatementsResponse = ContractJsonResponse<
   typeof awsAthenaListPreparedStatementsContract
 >

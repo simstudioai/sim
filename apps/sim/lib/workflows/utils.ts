@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { folder as folderTable, workflow as workflowTable } from '@sim/db/schema'
+import { workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
 import { generateId } from '@sim/utils/id'
@@ -12,8 +12,6 @@ import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 import type { ExecutionResult } from '@/executor/types'
 
 const logger = createLogger('WorkflowUtils')
-
-export type WorkflowScope = 'active' | 'archived' | 'all'
 
 export async function getWorkflowById(id: string, options?: { includeArchived?: boolean }) {
   const { includeArchived = false } = options ?? {}
@@ -28,24 +26,6 @@ export async function getWorkflowById(id: string, options?: { includeArchived?: 
     .limit(1)
 
   return rows[0]
-}
-
-export async function listWorkflows(workspaceId: string, options?: { scope?: WorkflowScope }) {
-  const { scope = 'active' } = options ?? {}
-  return db
-    .select()
-    .from(workflowTable)
-    .where(
-      scope === 'all'
-        ? eq(workflowTable.workspaceId, workspaceId)
-        : scope === 'archived'
-          ? and(
-              eq(workflowTable.workspaceId, workspaceId),
-              sql`${workflowTable.archivedAt} IS NOT NULL`
-            )
-          : and(eq(workflowTable.workspaceId, workspaceId), isNull(workflowTable.archivedAt))
-    )
-    .orderBy(asc(workflowTable.sortOrder), asc(workflowTable.createdAt))
 }
 
 /**
@@ -431,50 +411,4 @@ export async function validateWorkflowPermissions(
 
 // ── Workflow CRUD ──
 
-export async function updateWorkflowRecord(
-  workflowId: string,
-  updates: { name?: string; description?: string; folderId?: string | null }
-) {
-  const setData: Record<string, unknown> = { updatedAt: new Date() }
-  if (updates.name !== undefined) setData.name = updates.name
-  if (updates.description !== undefined) setData.description = updates.description
-  if (updates.folderId !== undefined) setData.folderId = updates.folderId
-  await db.update(workflowTable).set(setData).where(eq(workflowTable.id, workflowId))
-}
-
-export async function deleteWorkflowRecord(workflowId: string) {
-  const { archiveWorkflow } = await import('@/lib/workflows/lifecycle')
-  await archiveWorkflow(workflowId, {
-    requestId: `workflow-record-${workflowId}`,
-    notifySocket: false,
-  })
-}
-
-export async function setWorkflowVariables(workflowId: string, variables: Record<string, unknown>) {
-  await db
-    .update(workflowTable)
-    .set({ variables, updatedAt: new Date() })
-    .where(eq(workflowTable.id, workflowId))
-}
-
 // ── Folder CRUD ──
-
-export async function listFolders(workspaceId: string) {
-  return db
-    .select({
-      folderId: folderTable.id,
-      folderName: folderTable.name,
-      parentId: folderTable.parentId,
-      sortOrder: folderTable.sortOrder,
-      locked: folderTable.locked,
-    })
-    .from(folderTable)
-    .where(
-      and(
-        eq(folderTable.workspaceId, workspaceId),
-        eq(folderTable.resourceType, 'workflow'),
-        isNull(folderTable.deletedAt)
-      )
-    )
-    .orderBy(asc(folderTable.sortOrder), asc(folderTable.createdAt))
-}

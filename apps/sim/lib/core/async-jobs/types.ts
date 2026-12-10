@@ -48,7 +48,7 @@ export type JobType =
   | 'run-data-drain'
   | 'knowledge-connector-directory-sync'
 
-export type AsyncExecutionCorrelationSource =
+type AsyncExecutionCorrelationSource =
   | 'workflow'
   | 'schedule'
   | 'webhook'

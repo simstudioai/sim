@@ -263,7 +263,7 @@ const MEDIA_PERMISSION_PROMPT_TIMEOUT_MS = 30_000
 /** Chromium's transient user activation lifetime. */
 const USER_ACTIVATION_WINDOW_MS = 5_000
 
-export type BrowserShortcut =
+type BrowserShortcut =
   | 'focus-omnibox'
   | 'new-tab'
   | 'close-tab'
@@ -303,7 +303,7 @@ type BrowserShortcutInput = Pick<
  * `stop` is any bare Escape; only a loading page acts on it, and the page
  * still receives the key.
  */
-export function browserShortcutForInput(
+function browserShortcutForInput(
   input: BrowserShortcutInput,
   platform: NodeJS.Platform = process.platform
 ): BrowserShortcut | null {
@@ -3352,7 +3352,7 @@ function updateTabBackgrounds(): void {
  * Page media-query emulation stays in the CDP layer; this module owns the
  * native view backdrop used before and between page paints.
  */
-export function setBrowserTheme(theme: BrowserTheme): void {
+function setBrowserTheme(theme: BrowserTheme): void {
   if (browserTheme === theme) return
   browserTheme = theme
   for (const scopeId of browserScopeStates.keys()) {

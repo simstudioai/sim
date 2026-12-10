@@ -86,7 +86,7 @@ const validateFieldName = (name: string): string => name.replace(/[\x00-\x1F"\\]
 
 const jsonHighlight = (code: string): string => highlight(code, languages.json, 'json')
 
-export function FieldFormat({
+function FieldFormat({
   blockId,
   subBlockId,
   isPreview = false,
@@ -798,5 +798,3 @@ export function ResponseFormat(
     />
   )
 }
-
-export type { Field as InputField, Field as ResponseField }

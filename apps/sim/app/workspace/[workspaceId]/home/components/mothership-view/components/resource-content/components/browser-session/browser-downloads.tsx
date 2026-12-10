@@ -20,7 +20,7 @@ import {
 } from '@/lib/browser-agent/transport'
 
 /** Aggregate byte progress for the toolbar rail; unknown-size downloads are ignored. */
-export function aggregateDownloadPercent(downloads: BrowserDownloadInfo[]): number | null {
+function aggregateDownloadPercent(downloads: BrowserDownloadInfo[]): number | null {
   const measurable = downloads.filter(
     (download) => download.state === 'progressing' && download.totalBytes > 0
   )
@@ -31,7 +31,7 @@ export function aggregateDownloadPercent(downloads: BrowserDownloadInfo[]): numb
 }
 
 /** Compact, stable byte labels for the right edge of a download row. */
-export function formatDownloadBytes(bytes: number): string {
+function formatDownloadBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB'] as const
   const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)

@@ -8,12 +8,11 @@ import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   getAccessibleEnvCredentials,
   getWorkspaceEnvKeyAdminAccess,
-  syncPersonalEnvCredentialsForUser,
 } from '@/lib/credentials/environment'
 import {
   checkWorkspaceAccess,
@@ -106,42 +105,6 @@ export function invalidateEffectiveDecryptedEnvCache(input: {
       effectiveEnvironmentCache.delete(cacheKey)
     }
   })
-}
-
-/**
- * Get environment variable keys for a user
- * Returns only the variable names, not their values
- */
-export async function getEnvironmentVariableKeys(userId: string): Promise<{
-  variableNames: string[]
-  count: number
-}> {
-  try {
-    const result = await db
-      .select()
-      .from(environment)
-      .where(eq(environment.userId, userId))
-      .limit(1)
-
-    if (!result.length || !result[0].variables) {
-      return {
-        variableNames: [],
-        count: 0,
-      }
-    }
-
-    // Get the keys (variable names) without decrypting values
-    const encryptedVariables = result[0].variables as Record<string, string>
-    const variableNames = Object.keys(encryptedVariables)
-
-    return {
-      variableNames,
-      count: variableNames.length,
-    }
-  } catch (error) {
-    logger.error('Error getting environment variable keys:', error)
-    throw new Error('Failed to get environment variables')
-  }
 }
 
 interface AccessibleEncryptedEnvironment {
@@ -713,99 +676,6 @@ export async function getExecutionEnvironment(
     decryptionFailures,
     workspaceUnredactedKeys: actor.workspaceUnredactedKeys,
   }
-}
-
-export interface EnvUpsertResult {
-  added: string[]
-  updated: string[]
-}
-
-/**
- * Encrypts and upserts personal environment variables, merging with existing.
- * Only overwrites keys whose decrypted value has actually changed.
- */
-export async function upsertPersonalEnvVars(
-  userId: string,
-  newVars: Record<string, string>
-): Promise<EnvUpsertResult> {
-  const added: string[] = []
-  const updated: string[] = []
-  if (Object.keys(newVars).length === 0) return { added, updated }
-
-  const existingData = await db
-    .select()
-    .from(environment)
-    .where(eq(environment.userId, userId))
-    .limit(1)
-  const existingEncrypted = (existingData[0]?.variables as Record<string, string>) || {}
-
-  const toEncrypt: Record<string, string> = {}
-  for (const [key, newVal] of Object.entries(newVars)) {
-    if (!(key in existingEncrypted)) {
-      toEncrypt[key] = newVal
-      added.push(key)
-    } else {
-      try {
-        const { decrypted } = await decryptSecret(existingEncrypted[key])
-        if (decrypted !== newVal) {
-          toEncrypt[key] = newVal
-          updated.push(key)
-        }
-      } catch {
-        toEncrypt[key] = newVal
-        updated.push(key)
-      }
-    }
-  }
-
-  const newlyEncrypted: Record<string, string> = {}
-  for (const [key, val] of Object.entries(toEncrypt)) {
-    const { encrypted } = await encryptSecret(val)
-    newlyEncrypted[key] = encrypted
-  }
-
-  /**
-   * The read above only decides which values changed; the merge has to be made
-   * against a read taken under the lock, or a key written concurrently is
-   * absent from this map and dropped by the write-back.
-   *
-   * One consequence worth naming: a key whose submitted value already matched
-   * the earlier read is not re-encrypted, so a value written concurrently for
-   * that key now survives instead of being overwritten with the identical
-   * plaintext. `added`/`updated` describe the earlier read and are reporting
-   * only — the keys actually written are exactly the re-encrypted ones.
-   */
-  await db.transaction(async (tx) => {
-    await lockPersonalEnvMap(tx, userId)
-
-    const [currentRow] = await tx
-      .select({ variables: environment.variables })
-      .from(environment)
-      .where(eq(environment.userId, userId))
-      .limit(1)
-    const current = (currentRow?.variables as Record<string, string>) || {}
-    const merged = { ...current, ...newlyEncrypted }
-
-    await tx
-      .insert(environment)
-      .values({
-        id: generateId(),
-        userId,
-        variables: merged,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [environment.userId],
-        set: { variables: merged, updatedAt: new Date() },
-      })
-  })
-
-  invalidateEffectiveDecryptedEnvCache({ userId })
-  await syncPersonalEnvCredentialsForUser({
-    userId,
-  })
-
-  return { added, updated }
 }
 
 /**

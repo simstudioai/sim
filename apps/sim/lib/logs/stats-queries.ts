@@ -1,6 +1,6 @@
 import { dbReplica } from '@sim/db'
 import { workflow, workflowExecutionLogs } from '@sim/db/schema'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { asc, desc, eq, type SQL, sql } from 'drizzle-orm'
 import { handledErrorSpanCondition } from '@/lib/logs/handled-errors'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 
@@ -36,19 +36,25 @@ export interface ReadLogStatsSegmentsOptions {
  * Read separately from the segment counts because the segment width is derived
  * from the span, so the bucketing expression cannot be built until this has
  * answered.
+ *
+ * Each bound is the first run in that direction (`ORDER BY started_at … LIMIT 1`)
+ * rather than `MIN`/`MAX`: Postgres only turns `MIN`/`MAX` into an index probe for
+ * a single-table query, and the `workflow` join the filters may need defeats it,
+ * so the aggregate read every run in the workspace. The ordered form walks the
+ * workspace's `started_at` index from either end and stops at the first match.
  */
 export async function readLogStatsBounds(where: SQL | undefined): Promise<LogStatsBounds> {
-  const rows = await dbReplica
-    .select({
-      minTime: sql<string>`MIN(${workflowExecutionLogs.startedAt})`,
-      maxTime: sql<string>`MAX(${workflowExecutionLogs.startedAt})`,
-    })
-    .from(workflowExecutionLogs)
-    .leftJoin(workflow, eq(workflowExecutionLogs.workflowId, workflow.id))
-    .where(where)
+  const readBound = (order: typeof asc) =>
+    dbReplica
+      .select({ startedAt: sql<string>`${workflowExecutionLogs.startedAt}` })
+      .from(workflowExecutionLogs)
+      .leftJoin(workflow, eq(workflowExecutionLogs.workflowId, workflow.id))
+      .where(where)
+      .orderBy(order(workflowExecutionLogs.startedAt))
+      .limit(1)
 
-  const bounds = rows[0]
-  return { minTime: bounds?.minTime ?? null, maxTime: bounds?.maxTime ?? null }
+  const [[first], [last]] = await Promise.all([readBound(asc), readBound(desc)])
+  return { minTime: first?.startedAt ?? null, maxTime: last?.startedAt ?? null }
 }
 
 /**

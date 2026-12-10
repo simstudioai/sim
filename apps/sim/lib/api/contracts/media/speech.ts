@@ -2,13 +2,11 @@ import { z } from 'zod'
 import { resourceOwnerSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-export const speechTokenBodySchema = resourceOwnerSchema
-export type SpeechTokenBody = z.input<typeof speechTokenBodySchema>
+const speechTokenBodySchema = resourceOwnerSchema
 
-export const speechTokenResponseSchema = z.object({
+const speechTokenResponseSchema = z.object({
   token: z.string(),
 })
-export type SpeechTokenResponse = z.output<typeof speechTokenResponseSchema>
 
 export const speechTokenContract = defineRouteContract({
   method: 'POST',

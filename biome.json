@@ -113,6 +113,7 @@
       "correctness": {
         "useExhaustiveDependencies": "off",
         "noUnusedFunctionParameters": { "level": "error", "fix": "none" },
+        "noUnusedImports": { "level": "error", "fix": "safe" },
         "noUnusedVariables": {
           "level": "error",
           "fix": "none",

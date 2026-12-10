@@ -40,5 +40,3 @@ export const searchSetupReturnParam = {
   key: 'search-setup',
   parser: parseAsStringLiteral([...SEARCH_SETUP_SOURCES, 'search']),
 } as const
-
-export type SearchSetupSource = NonNullable<ReturnType<typeof searchSetupParam.parser.parse>>

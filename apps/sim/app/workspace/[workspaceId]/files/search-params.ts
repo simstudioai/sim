@@ -9,7 +9,7 @@ import {
 import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 
 /** Sortable list columns, matching the `Resource.Options` sort menu; the server pages by each. */
-export const FILE_SORT_COLUMNS = ['name', 'size', 'type', 'created', 'owner', 'updated'] as const
+const FILE_SORT_COLUMNS = ['name', 'size', 'type', 'created', 'owner', 'updated'] as const
 
 type FileSortColumn = (typeof FILE_SORT_COLUMNS)[number]
 

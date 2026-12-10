@@ -16,7 +16,7 @@ export type DurableSecretProvenanceSurface =
   | 'workspace-file'
   | 'tool-result'
 
-export type DurableSecretProvenanceWriteCause =
+type DurableSecretProvenanceWriteCause =
   | 'source-provenance-unknown'
   | 'invalid-provenance-entries'
   | 'source-hash-unavailable'

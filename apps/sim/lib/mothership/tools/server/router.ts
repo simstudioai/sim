@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
-import { z } from 'zod'
 import { getValidationErrorMessage, isZodError } from '@/lib/api/server/validation'
 import { OAUTH_API_WRITE_SCOPE } from '@/lib/auth/oauth-provider'
 import { requireDelegatedApiScope } from '@/lib/core/application/oauth-authorization'
@@ -44,13 +43,6 @@ import { testsServerTool } from '@/lib/mothership/tools/server/tests'
 import { getCredentialsServerTool } from '@/lib/mothership/tools/server/user/get-credentials'
 import { listWorkspacesServerTool } from '@/lib/mothership/tools/server/workspace-list'
 import { workspacesServerTool } from '@/lib/mothership/tools/server/workspaces'
-
-export type ExecuteResponseSuccess = z.output<typeof ExecuteResponseSuccessSchema>
-
-const ExecuteResponseSuccessSchema = z.object({
-  success: z.literal(true),
-  result: z.unknown(),
-})
 
 const logger = createLogger('ServerToolRouter')
 

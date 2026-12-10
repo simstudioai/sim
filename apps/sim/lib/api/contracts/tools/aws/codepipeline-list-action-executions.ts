@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -59,12 +55,6 @@ export const awsCodepipelineListActionExecutionsContract = defineRouteContract({
   body: ListActionExecutionsSchema,
   response: { mode: 'json', schema: ListActionExecutionsResponseSchema },
 })
-export type AwsCodepipelineListActionExecutionsRequest = ContractBodyInput<
-  typeof awsCodepipelineListActionExecutionsContract
->
 export type AwsCodepipelineListActionExecutionsBody = ContractBody<
-  typeof awsCodepipelineListActionExecutionsContract
->
-export type AwsCodepipelineListActionExecutionsResponse = ContractJsonResponse<
   typeof awsCodepipelineListActionExecutionsContract
 >

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const MAX_ENRICHMENT_INPUT_FIELDS = 100
+const MAX_ENRICHMENT_INPUT_FIELDS = 100
 
 export const enrichmentInputSchema = z.object({
   enrichmentId: z.string().min(1, 'enrichmentId is required'),

@@ -2,7 +2,6 @@ export { ChatNavigationLink } from './chat-navigation-link/chat-navigation-link'
 export {
   CollapsedChatFlyoutItem,
   CollapsedFolderItems,
-  CollapsedResourceFlyout,
   CollapsedSidebarMenu,
   CollapsedWorkflowFlyoutItem,
 } from './collapsed-sidebar-menu'

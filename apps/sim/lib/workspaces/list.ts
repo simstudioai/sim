@@ -20,7 +20,7 @@ import { listRecentWorkspaceIds, sortByVisitRecency } from '@/lib/workspaces/vis
 type WorkspaceRow = typeof workspaceTable.$inferSelect
 
 /** Accessible workspace row decorated with the viewer's role and invite policy flags. */
-export type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
+type WorkspaceWithInviteFlags = ReturnType<typeof presentWorkspace> &
   WorkspaceInviteFlags & {
     role: 'owner' | 'admin' | 'member'
     permissions: PermissionType

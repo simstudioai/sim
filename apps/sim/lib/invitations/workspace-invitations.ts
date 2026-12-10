@@ -66,7 +66,7 @@ import {
 export type InvitationMembership = 'member' | 'admin' | 'external'
 
 /** One authorized target workspace of an invitation. */
-export interface WorkspaceInvitationTarget {
+interface WorkspaceInvitationTarget {
   workspaceId: string
   workspaceDetails: WorkspaceWithOwner
   invitePolicy: WorkspaceInvitePolicy

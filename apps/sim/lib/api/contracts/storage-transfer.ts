@@ -1,12 +1,6 @@
 import { z } from 'zod'
 import { workspaceFileIdSchema } from '@/lib/api/contracts/primitives'
-import {
-  type ContractBodyInput,
-  type ContractJsonResponse,
-  type ContractParamsInput,
-  type ContractQueryInput,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractBodyInput, defineRouteContract } from '@/lib/api/contracts/types'
 import { FileInputSchema } from '@/lib/uploads/utils/file-schemas'
 
 const jsonResponseSchema = z.unknown()
@@ -20,7 +14,7 @@ const connectionFields = {
   passphrase: z.string().nullish(),
 }
 
-export function requirePasswordOrPrivateKey<S extends z.ZodType>(schema: S): S {
+function requirePasswordOrPrivateKey<S extends z.ZodType>(schema: S): S {
   return schema.refine(
     (value) => {
       const connection = value as { password?: string | null; privateKey?: string | null }
@@ -30,7 +24,7 @@ export function requirePasswordOrPrivateKey<S extends z.ZodType>(schema: S): S {
   ) as S
 }
 
-export const jupyterUploadBodySchema = z.object({
+const jupyterUploadBodySchema = z.object({
   serverUrl: z.string().min(1, 'Server URL is required'),
   token: z.string().min(1, 'Token is required'),
   directory: z.string().optional().nullable(),
@@ -39,14 +33,14 @@ export const jupyterUploadBodySchema = z.object({
   fileName: z.string().optional().nullable(),
 })
 
-export const sshCheckCommandExistsBodySchema = requirePasswordOrPrivateKey(
+const sshCheckCommandExistsBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     commandName: z.string().min(1, 'Command name is required'),
   })
 )
 
-export const sshCheckFileExistsBodySchema = requirePasswordOrPrivateKey(
+const sshCheckFileExistsBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -54,7 +48,7 @@ export const sshCheckFileExistsBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshCreateDirectoryBodySchema = requirePasswordOrPrivateKey(
+const sshCreateDirectoryBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -63,7 +57,7 @@ export const sshCreateDirectoryBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshDeleteFileBodySchema = requirePasswordOrPrivateKey(
+const sshDeleteFileBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -72,14 +66,14 @@ export const sshDeleteFileBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshDownloadFileBodySchema = requirePasswordOrPrivateKey(
+const sshDownloadFileBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     remotePath: z.string().min(1, 'Remote path is required'),
   })
 )
 
-export const sshExecuteCommandBodySchema = requirePasswordOrPrivateKey(
+const sshExecuteCommandBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     command: z.string().min(1, 'Command is required'),
@@ -87,7 +81,7 @@ export const sshExecuteCommandBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshExecuteScriptBodySchema = requirePasswordOrPrivateKey(
+const sshExecuteScriptBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     script: z.string().min(1, 'Script content is required'),
@@ -96,9 +90,9 @@ export const sshExecuteScriptBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshGetSystemInfoBodySchema = requirePasswordOrPrivateKey(z.object(connectionFields))
+const sshGetSystemInfoBodySchema = requirePasswordOrPrivateKey(z.object(connectionFields))
 
-export const sshListDirectoryBodySchema = requirePasswordOrPrivateKey(
+const sshListDirectoryBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -107,7 +101,7 @@ export const sshListDirectoryBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshMoveRenameBodySchema = requirePasswordOrPrivateKey(
+const sshMoveRenameBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     sourcePath: z.string().min(1, 'Source path is required'),
@@ -116,7 +110,7 @@ export const sshMoveRenameBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshReadFileContentBodySchema = requirePasswordOrPrivateKey(
+const sshReadFileContentBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -125,7 +119,7 @@ export const sshReadFileContentBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshUploadFileBodySchema = requirePasswordOrPrivateKey(
+const sshUploadFileBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     fileContent: z.string().min(1, 'File content is required'),
@@ -136,7 +130,7 @@ export const sshUploadFileBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const sshWriteFileContentBodySchema = requirePasswordOrPrivateKey(
+const sshWriteFileContentBodySchema = requirePasswordOrPrivateKey(
   z.object({
     ...connectionFields,
     path: z.string().min(1, 'Path is required'),
@@ -146,7 +140,7 @@ export const sshWriteFileContentBodySchema = requirePasswordOrPrivateKey(
   })
 )
 
-export const storageContextSchema = z.enum([
+const storageContextSchema = z.enum([
   'knowledge-base',
   'chat',
   'copilot',
@@ -173,7 +167,7 @@ export const fileParseBodySchema = z
   })
   .passthrough()
 
-export const fileDeleteBodySchema = z
+const fileDeleteBodySchema = z
   .object({
     filePath: z.string().optional(),
     context: storageContextSchema.optional(),
@@ -192,11 +186,11 @@ export const fileServeQuerySchema = z.object({
   v: z.string().nullish(),
 })
 
-export const fileViewParamsSchema = z.object({
+const fileViewParamsSchema = z.object({
   id: workspaceFileIdSchema,
 })
 
-export const fileExportParamsSchema = z.object({
+const fileExportParamsSchema = z.object({
   id: workspaceFileIdSchema,
 })
 
@@ -334,7 +328,7 @@ export const fileExportContract = defineRouteContract({
   response: { mode: 'binary' },
 })
 
-export const fileStorageStatusResponseSchema = z.object({
+const fileStorageStatusResponseSchema = z.object({
   cloudConfigured: z.boolean(),
 })
 
@@ -344,28 +338,4 @@ export const fileStorageStatusContract = defineRouteContract({
   response: { mode: 'json', schema: fileStorageStatusResponseSchema },
 })
 
-export type FileStorageStatusResponse = ContractJsonResponse<typeof fileStorageStatusContract>
-
 export type JupyterUploadBody = ContractBodyInput<typeof jupyterUploadContract>
-export type JupyterUploadResponse = ContractJsonResponse<typeof jupyterUploadContract>
-export type SshCheckCommandExistsBody = ContractBodyInput<typeof sshCheckCommandExistsContract>
-export type SshCheckFileExistsBody = ContractBodyInput<typeof sshCheckFileExistsContract>
-export type SshCreateDirectoryBody = ContractBodyInput<typeof sshCreateDirectoryContract>
-export type SshDeleteFileBody = ContractBodyInput<typeof sshDeleteFileContract>
-export type SshDownloadFileBody = ContractBodyInput<typeof sshDownloadFileContract>
-export type SshExecuteCommandBody = ContractBodyInput<typeof sshExecuteCommandContract>
-export type SshExecuteScriptBody = ContractBodyInput<typeof sshExecuteScriptContract>
-export type SshGetSystemInfoBody = ContractBodyInput<typeof sshGetSystemInfoContract>
-export type SshListDirectoryBody = ContractBodyInput<typeof sshListDirectoryContract>
-export type SshMoveRenameBody = ContractBodyInput<typeof sshMoveRenameContract>
-export type SshReadFileContentBody = ContractBodyInput<typeof sshReadFileContentContract>
-export type SshUploadFileBody = ContractBodyInput<typeof sshUploadFileContract>
-export type SshWriteFileContentBody = ContractBodyInput<typeof sshWriteFileContentContract>
-export type FileParseBody = ContractBodyInput<typeof fileParseContract>
-export type FileParseResponse = ContractJsonResponse<typeof fileParseContract>
-export type FileDeleteBody = ContractBodyInput<typeof fileDeleteContract>
-export type FileDeleteResponse = ContractJsonResponse<typeof fileDeleteContract>
-export type FileServeParams = ContractParamsInput<typeof fileServeContract>
-export type FileServeQuery = ContractQueryInput<typeof fileServeContract>
-export type FileViewParams = ContractParamsInput<typeof fileViewContract>
-export type FileExportParams = ContractParamsInput<typeof fileExportContract>

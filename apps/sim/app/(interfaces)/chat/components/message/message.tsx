@@ -14,7 +14,7 @@ import {
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
 import MarkdownRenderer from '@/app/(interfaces)/chat/components/message/components/markdown-renderer'
 
-export interface ChatAttachment {
+interface ChatAttachment {
   id: string
   name: string
   type: string

@@ -7,15 +7,6 @@ import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { getBlock } from '@/blocks/registry'
 import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
 
-export const LOG_COLUMNS = {
-  workflow: { width: 'w-[22%]', minWidth: 'min-w-[140px]', label: 'Workflow' },
-  date: { width: 'w-[18%]', minWidth: 'min-w-[140px]', label: 'Date' },
-  status: { width: 'w-[12%]', minWidth: 'min-w-[100px]', label: 'Status' },
-  cost: { width: 'w-[14%]', minWidth: 'min-w-[90px]', label: 'Cost' },
-  trigger: { width: 'w-[14%]', minWidth: 'min-w-[110px]', label: 'Trigger' },
-  duration: { width: 'w-[20%]', minWidth: 'min-w-[100px]', label: 'Duration' },
-} as const
-
 /**
  * Resolves the workflow a log row points at, or null when there is nowhere to
  * navigate. Sim agent jobs have no workflow of their own, a deleted workflow

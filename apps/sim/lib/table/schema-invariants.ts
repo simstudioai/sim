@@ -19,7 +19,7 @@ import type { TableSchema, WorkflowGroup } from '@/lib/table/types'
  * `addWorkflowGroup`, `updateWorkflowGroup`, `renameColumn`, `reorderColumns`,
  * etc. Returns a list of human-readable errors (empty if valid).
  */
-export function validateSchema(schema: TableSchema, columnOrder: string[] | undefined): string[] {
+function validateSchema(schema: TableSchema, columnOrder: string[] | undefined): string[] {
   const errors = validateColumnTypeLimits(schema.columns)
   // Group refs and columnOrder hold stable column ids (not display names).
   const columnsById = new Map(schema.columns.map((c) => [getColumnId(c), c]))
@@ -177,10 +177,7 @@ interface SplitGroupReport {
  * Returns groups whose output columns occupy non-contiguous positions in the
  * given columnOrder. Empty array means all groups are cohesive.
  */
-export function findSplitGroups(
-  columnOrder: string[],
-  groups: WorkflowGroup[]
-): SplitGroupReport[] {
+function findSplitGroups(columnOrder: string[], groups: WorkflowGroup[]): SplitGroupReport[] {
   const positions = new Map<string, number>()
   columnOrder.forEach((name, idx) => positions.set(name, idx))
   const reports: SplitGroupReport[] = []

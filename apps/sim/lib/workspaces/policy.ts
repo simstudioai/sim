@@ -61,11 +61,6 @@ interface WorkspaceOwnershipState {
   ownerId: string
 }
 
-export {
-  CONTACT_OWNER_TO_UPGRADE_REASON,
-  UPGRADE_TO_INVITE_REASON,
-} from '@/lib/workspaces/policy-constants'
-
 export interface WorkspaceInvitePolicy {
   allowed: boolean
   reason: string | null

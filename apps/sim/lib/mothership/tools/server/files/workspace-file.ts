@@ -124,7 +124,7 @@ export function inferContentType(fileName: string, explicitType?: string): strin
   return EXT_TO_MIME[ext] || 'text/plain'
 }
 
-export function validateFlatWorkspaceFileName(fileName: string): string | null {
+function validateFlatWorkspaceFileName(fileName: string): string | null {
   const trimmed = fileName.trim()
   if (!trimmed) return 'File name cannot be empty'
   const segments = trimmed.split('/').map((segment) => segment.trim())

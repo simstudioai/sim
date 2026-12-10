@@ -76,13 +76,11 @@ app:
   # Environment variables
   env:
     # Public origin, e.g. https://sim.example.com (defaults to http://localhost:3000 via
-    # envDefaults). BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when empty, except in
-    # app.secrets.existingSecret mode, where your Secret must hold it.
+    # envDefaults). Auth and realtime use it too.
     NEXT_PUBLIC_APP_URL: ""
-    BETTER_AUTH_URL: ""
     INTERNAL_API_BASE_URL: ""  # Optional server-side internal base URL for /api self-calls (include http:// or https://); falls back to NEXT_PUBLIC_APP_URL when empty
-    # TRUSTED_ORIGINS: comma-separated extra public origins to trust for auth (e.g. apex+www, alias hostnames).
-    # Merged into Better Auth `trustedOrigins` alongside NEXT_PUBLIC_APP_URL. Leave empty when serving from a single origin.
+    # TRUSTED_ORIGINS: comma-separated extra public origins (e.g. apex+www, alias hostnames) that auth and
+    # realtime trust alongside NEXT_PUBLIC_APP_URL. Leave empty when serving from a single origin.
     TRUSTED_ORIGINS: ""
     # AUTH_TRUSTED_PROXIES: comma-separated reverse-proxy IPs or CIDR ranges in front of the app
     # (ingress controller, load balancer). Better Auth walks x-forwarded-for right to left, skips
@@ -112,7 +110,7 @@ app:
     # Authentication and encryption secrets (REQUIRED for production)
     # Generate secure 32-character secrets using: openssl rand -hex 32
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
-    ENCRYPTION_KEY: ""      # REQUIRED - set via --set flag or external secret manager
+    ENCRYPTION_KEY: ""      # REQUIRED - exactly 64 hex characters (openssl rand -hex 32); set via --set flag or external secret manager
     # A 64-hex ENCRYPTION_KEY also seals stored OAuth account tokens, and the migrations init
     # container seals the ones stored before. To opt out, set ENCRYPT_ACCOUNT_TOKENS to "false"
     # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
@@ -188,10 +186,7 @@ app:
     OPENAI_API_KEY_2: ""                                  # Additional OpenAI API key for load balancing
     OPENAI_API_KEY_3: ""                                  # Additional OpenAI API key for load balancing
     MISTRAL_API_KEY: ""                                   # Mistral AI API key
-    FIREWORKS_API_KEY: ""                                 # Fireworks AI API key (for hosted model access)
-    ANTHROPIC_API_KEY_1: ""                               # Primary Anthropic Claude API key
-    ANTHROPIC_API_KEY_2: ""                               # Additional Anthropic API key for load balancing
-    ANTHROPIC_API_KEY_3: ""                               # Additional Anthropic API key for load balancing
+    FIREWORKS_API_KEY: ""                                 # Fireworks AI API key for Agent blocks and model listing
     OLLAMA_URL: ""                                        # Ollama local LLM server URL
     VLLM_BASE_URL: ""                                     # vLLM or LM Studio OpenAI-compatible URL (a trailing /v1 is optional)
     VLLM_API_KEY: ""                                      # Optional bearer token for the vLLM endpoint
@@ -274,7 +269,7 @@ app:
     # profiles, ECS task roles, IRSA, etc.) instead of explicit access key/secret per workflow.
     # When enabled, the AWS Access Key ID and Secret fields are hidden in the Agent block UI.
     NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: ""           # Set to "true" to hide Bedrock credential fields
-    AWS_BEDROCK_REGION: ""                                # Region for Agent blocks on Bedrock that name none (default "us-east-1"; e.g. "us-gov-west-1")
+    AWS_BEDROCK_REGION: ""                                # Region for Agent blocks on Bedrock that name none (default AWS_REGION in GovCloud, else "us-east-1")
 
     # Azure Provider Credential Mode
     # Set to "true" when AZURE_OPENAI_ENDPOINT/API_KEY (and/or AZURE_ANTHROPIC_*) are configured
@@ -297,14 +292,9 @@ app:
     AWS_REGION: ""                                        # AWS region (e.g., "us-east-1")
     AWS_ACCESS_KEY_ID: ""                                 # AWS access key ID
     AWS_SECRET_ACCESS_KEY: ""                             # AWS secret access key
-    S3_BUCKET_NAME: ""                                    # S3 bucket for workspace files
-    S3_KB_BUCKET_NAME: ""                                 # S3 bucket for knowledge base files
-    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files
-    S3_CHAT_BUCKET_NAME: ""                               # S3 bucket for deployed chat files
-    S3_COPILOT_BUCKET_NAME: ""                            # S3 bucket for copilot files
-    S3_PROFILE_PICTURES_BUCKET_NAME: ""                   # S3 bucket for user profile pictures
-    S3_OG_IMAGES_BUCKET_NAME: ""                          # S3 bucket for OpenGraph preview images
-    S3_WORKSPACE_LOGOS_BUCKET_NAME: ""                    # S3 bucket for workspace logos
+    S3_BUCKET_NAME: ""                                    # S3 bucket for every file type except execution files
+    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required, no fallback)
+    # Optional per-type buckets: S3_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
     S3_ENDPOINT: ""                                       # Custom endpoint for S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2). Leave empty for AWS S3
     S3_FORCE_PATH_STYLE: ""                               # Set to "true" for path-style addressing (MinIO/Ceph RGW). Leave empty for AWS S3 and R2
 
@@ -312,26 +302,15 @@ app:
     AZURE_ACCOUNT_NAME: ""                                # Azure storage account name
     AZURE_ACCOUNT_KEY: ""                                 # Azure storage account key
     AZURE_CONNECTION_STRING: ""                           # Azure connection string (alternative to account name/key)
-    AZURE_STORAGE_CONTAINER_NAME: ""                      # Azure container for workspace files
-    AZURE_STORAGE_KB_CONTAINER_NAME: ""                   # Azure container for knowledge base files
-    AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME: ""      # Azure container for workflow execution files
-    AZURE_STORAGE_CHAT_CONTAINER_NAME: ""                 # Azure container for deployed chat files
-    AZURE_STORAGE_COPILOT_CONTAINER_NAME: ""              # Azure container for copilot files
-    AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME: ""     # Azure container for user profile pictures
-    AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME: ""            # Azure container for OpenGraph preview images
-    AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME: ""      # Azure container for workspace logos
+    AZURE_STORAGE_CONTAINER_NAME: ""                      # Azure container for every file type except execution files
+    AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME: ""      # Azure container for workflow execution files (default sim-execution-files)
+    # Optional per-type containers: AZURE_STORAGE_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_CONTAINER_NAME
 
     # Google Cloud Storage Configuration (optional - for file storage)
     GCS_PROJECT_ID: ""                                    # GCP project ID (optional — inferred from credentials/ADC when unset)
     GCS_CREDENTIALS_JSON: ""                              # Inline service-account JSON. Leave empty to use Workload Identity / Application Default Credentials
-    GCS_BUCKET_NAME: ""                                   # GCS bucket for workspace files (all other GCS buckets fall back to it)
-    GCS_KB_BUCKET_NAME: ""                                # GCS bucket for knowledge base files
-    GCS_EXECUTION_FILES_BUCKET_NAME: ""                   # GCS bucket for workflow execution files
-    GCS_CHAT_BUCKET_NAME: ""                              # GCS bucket for deployed chat files
-    GCS_COPILOT_BUCKET_NAME: ""                           # GCS bucket for copilot files
-    GCS_PROFILE_PICTURES_BUCKET_NAME: ""                  # GCS bucket for user profile pictures
-    GCS_OG_IMAGES_BUCKET_NAME: ""                         # GCS bucket for OpenGraph preview images
-    GCS_WORKSPACE_LOGOS_BUCKET_NAME: ""                   # GCS bucket for workspace logos
+    GCS_BUCKET_NAME: ""                                   # GCS bucket for every file type
+    # Optional per-type buckets: GCS_{KB,EXECUTION_FILES,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
 
   # Operational tunables shipped with the chart. These are rendered as inline `env:` on the
   # app container — NOT written into the chart-managed Secret and NOT required to be mapped
@@ -343,8 +322,7 @@ app:
   # does NOT remove it: every key under `app.env` ships as a "" placeholder, so the templates
   # must read "" as "unspecified". See "Removing an inherited env key" in README.md.
   envDefaults:
-    # Application URL (override in app.env for production). BETTER_AUTH_URL is derived from it;
-    # see app.env.
+    # Application URL (override in app.env for production).
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
 
     # Node environment
@@ -505,26 +483,20 @@ realtime:
   env:
     # Application URLs — must mirror the public origin used by the main app.
     # NEXT_PUBLIC_APP_URL defaults to http://localhost:3000 via envDefaults (override here or in
-    # app.env for production); BETTER_AUTH_URL follows NEXT_PUBLIC_APP_URL when left empty.
+    # app.env for production).
     NEXT_PUBLIC_APP_URL: ""
-    BETTER_AUTH_URL: ""
 
     # Authentication secret (REQUIRED for production)
     # Must match the BETTER_AUTH_SECRET value from the main app configuration
     BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
 
-    # Cross-Origin Resource Sharing (CORS) allowed origins for the realtime service.
-    # Set to the same public origin(s) as the main app (comma-separated). The realtime
-    # service rejects WebSocket upgrades from origins not in this list.
-    # Defaults to http://localhost:3000 via envDefaults; override here for production.
-    ALLOWED_ORIGINS: ""
+    # Realtime admits NEXT_PUBLIC_APP_URL and app.env.TRUSTED_ORIGINS; nothing to set here.
 
   # Operational defaults shipped with the chart. Rendered as inline `env:` on the realtime
   # container (NOT written into the Secret, NOT required in externalSecrets.remoteRefs).
   # User-set values in `realtime.env` above take precedence.
   envDefaults:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    ALLOWED_ORIGINS: "http://localhost:3000"
     NODE_ENV: "production"
 
   # Service configuration

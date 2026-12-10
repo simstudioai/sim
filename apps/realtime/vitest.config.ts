@@ -13,11 +13,6 @@ export default defineConfig(({ mode }) =>
         ],
         pool: 'threads',
         testTimeout: mode === 'integration' ? 30000 : 10000,
-        ...(mode === 'integration'
-          ? {
-              fileParallelism: false,
-            }
-          : {}),
       },
       resolve: {
         alias: [

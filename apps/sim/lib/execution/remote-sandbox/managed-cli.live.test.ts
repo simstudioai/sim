@@ -1,5 +1,5 @@
 import { afterEach, describe, it } from 'vitest'
-import { SANDBOX_SELECTABLE_CLI_TOOL_IDS } from '@/lib/execution/remote-sandbox/cli-tools'
+import { SANDBOX_CLI_TOOL_IDS } from '@/lib/execution/remote-sandbox/cli-tools'
 import {
   sandboxCliEnvironment,
   sandboxCliToolRecipes,
@@ -30,7 +30,7 @@ describe.skipIf(!smokeEnabled)('managed CLI E2B smoke', () => {
     sandbox = undefined
   })
 
-  it.each(SANDBOX_SELECTABLE_CLI_TOOL_IDS)(
+  it.each(SANDBOX_CLI_TOOL_IDS)(
     '%s installs and resolves every advertised executable',
     async (id) => {
       if (!process.env.E2B_API_KEY) {

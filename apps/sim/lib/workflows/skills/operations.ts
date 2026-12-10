@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { skill, skillMember } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId, generateShortId } from '@sim/utils/id'
+import { compareStrings } from '@sim/utils/string'
 import { and, type Column, desc, eq, ne } from 'drizzle-orm'
 import { type ListSortOrder, listOrderBy, searchFilter } from '@/lib/api/list-query'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -100,7 +101,7 @@ function compareSkills(a: SkillSummaryRow, b: SkillSummaryRow, sortBy: SkillSort
   const [aKey, aId] = skillSortKey(a, sortBy)
   const [bKey, bId] = skillSortKey(b, sortBy)
   if (aKey !== bKey) return aKey < bKey ? -1 : 1
-  return aId < bId ? -1 : aId > bId ? 1 : 0
+  return compareStrings(aId, bId)
 }
 
 /**
@@ -305,7 +306,7 @@ export async function deleteSkill(params: {
 }
 
 /** Whether a given skill in an upsert was newly inserted or an existing row updated. */
-export type SkillUpsertOperation = 'created' | 'updated'
+type SkillUpsertOperation = 'created' | 'updated'
 
 /** A skill touched by an upsert, tagged with whether it was created or updated. */
 export interface TouchedSkill {

@@ -211,7 +211,7 @@ function tolerantColumns(
  * write-accepts / read-discards asymmetry `strictLayoutRefs` closes. Validating
  * against `columns` makes the strict path accept exactly what a read keeps.
  */
-export function normalizeViewConfigForStorage(
+function normalizeViewConfigForStorage(
   config: TableViewConfig,
   columns: ColumnDefinition[],
   carriedForward: readonly string[] = [],

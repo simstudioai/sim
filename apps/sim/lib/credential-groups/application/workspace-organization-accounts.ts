@@ -19,7 +19,7 @@ import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 /**
  * permission-group-exempt: Workspace readers can see sharing status and provider labels; credential use is authorized separately.
  */
-export const workspaceOrganizationAccountsOperation = defineWorkspaceOperation({
+const workspaceOrganizationAccountsOperation = defineWorkspaceOperation({
   id: 'organization_accounts.workspace_status.read',
   minimumRole: 'read',
   workspaceApiKey: 'deny',

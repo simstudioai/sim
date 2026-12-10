@@ -1,3 +1,4 @@
+import { collectWorkflowsInFolder } from '@/lib/folders/tree'
 /**
  * GET /api/v1/admin/folders/[id]/export
  *
@@ -41,37 +42,6 @@ const logger = createLogger('AdminFolderExportAPI')
 
 interface RouteParams {
   id: string
-}
-
-interface CollectedWorkflow {
-  id: string
-  folderId: string | null
-}
-
-/**
- * Recursively collects all workflows within a folder and its subfolders.
- */
-function collectWorkflowsInFolder(
-  folderId: string,
-  allWorkflows: Array<{ id: string; folderId: string | null }>,
-  allFolders: Array<{ id: string; parentId: string | null }>
-): CollectedWorkflow[] {
-  const collected: CollectedWorkflow[] = []
-
-  for (const wf of allWorkflows) {
-    if (wf.folderId === folderId) {
-      collected.push({ id: wf.id, folderId: wf.folderId })
-    }
-  }
-
-  for (const folder of allFolders) {
-    if (folder.parentId === folderId) {
-      const childWorkflows = collectWorkflowsInFolder(folder.id, allWorkflows, allFolders)
-      collected.push(...childWorkflows)
-    }
-  }
-
-  return collected
 }
 
 /**

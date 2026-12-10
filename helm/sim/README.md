@@ -116,7 +116,7 @@ Every image a chart version can render is listed in its packaged `images.yaml` (
 helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" --dry-run --debug \
   --values my-values.yaml \
   --set app.env.BETTER_AUTH_SECRET=$(openssl rand -hex 16) \
-  --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 16) \
+  --set app.env.ENCRYPTION_KEY=$(openssl rand -hex 32) \
   --set app.env.INTERNAL_API_SECRET=$(openssl rand -hex 16) \
   --set app.env.CRON_SECRET=$(openssl rand -hex 16) \
   --set postgresql.auth.password=$(openssl rand -base64 12 | tr -d '/+=')
@@ -338,6 +338,21 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
+## Upgrading to 1.25.2
+
+Covers 1.25.0–1.25.2; 1.24.2 is the previous published chart. Check the first two items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+
+* **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
+* **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
+* **`OLLAMA_URL` is no longer set to `http://localhost:11434` when you leave it empty.** Nothing answers there inside the pod; it only made the app treat unknown model names as Ollama models. `ollama.enabled` and an explicit `app.env.OLLAMA_URL` are unchanged.
+
+* **Storage needs two buckets.** Knowledge base, deployed chat, Chat attachment, and profile picture files now use `S3_BUCKET_NAME` or `AZURE_STORAGE_CONTAINER_NAME` when their own bucket is unset, instead of failing to store. Only execution files still need their own (`S3_EXECUTION_FILES_BUCKET_NAME`). Buckets you already set keep being used. The fallback is in the app release this chart installs: if you pin an older app image, keep its per-type bucket settings.
+* **`BETTER_AUTH_URL` is no longer read, and realtime's `ALLOWED_ORIGINS` is redundant.** Auth and realtime use `NEXT_PUBLIC_APP_URL`, and realtime trusts `app.env.TRUSTED_ORIGINS` like the app. `ALLOWED_ORIGINS` is still read. If you pin a realtime image older than this chart with `app.secrets.existingSecret`, keep `BETTER_AUTH_URL` in that Secret: older realtime images refuse to start without it, and the chart sets it only when it manages the Secret.
+* **`app.env.ANTHROPIC_API_KEY_1`–`_3` are gone from `values.yaml`.** Only sim.ai reads them; a self-hosted app never did.
+* **GovCloud: Bedrock follows `AWS_REGION`** when `AWS_BEDROCK_REGION` is unset, instead of `us-east-1`.
+
+---
+
 ## Upgrading to 1.24.2
 
 Covers 1.23.0–1.24.2; 1.22.3 is the previous published chart.
@@ -377,7 +392,7 @@ Covers 1.19.0–1.21.0; 1.18.0 is the previous published chart. This release ref
   ```
 * **More than one app replica needs object storage.** With `app.replicaCount > 1` or `autoscaling.enabled` and no S3, Azure Blob, or GCS configured, the render fails. Configure one in `app.env` (see `STORAGE_PROVIDER`), mount a ReadWriteMany volume at `/app/apps/sim/uploads`, or set `app.storage.allowLocalWithReplicas=true`.
 * **Realtime is served on the app host under `/socket.io`.** `ingress.realtime.host` defaults to `""` (the app host). A separate host keeps working, and the chart sets `NEXT_PUBLIC_SOCKET_URL` to it unless you do (set it yourself in `app.secrets.existingSecret` mode). A `/` realtime path on the app host now fails the render; a copied `sim-ws.local` block is read as the new default.
-* **`BETTER_AUTH_URL` defaults to `NEXT_PUBLIC_APP_URL`.** Delete a copied `app.envDefaults.BETTER_AUTH_URL: http://localhost:3000`. In `app.secrets.existingSecret` mode, keep `BETTER_AUTH_URL` in the Secret.
+* **`BETTER_AUTH_URL` defaults to `NEXT_PUBLIC_APP_URL`.** Delete a copied `app.envDefaults.BETTER_AUTH_URL: http://localhost:3000`.
 * **External Secrets: synced keys win over `envDefaults`.** A key mapped in `externalSecrets.remoteRefs.app` is no longer masked by the chart default. No action.
 * **existingSecret mode applies no `envDefaults`.** Put overrides in `app.env`, which is inlined in that mode.
 * **New render checks.** An enabled `existingSecret` with an empty `name` (`app.secrets`, `postgresql.auth`, `externalDatabase`) fails, as does enabling both `postgresql` and `externalDatabase`, and `TRIGGER_DEV_ENABLED=true` with `sandbox.kubernetes.enabled` (unset it; Trigger.dev workers cannot reach sandbox pods).

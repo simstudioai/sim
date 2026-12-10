@@ -105,7 +105,7 @@ interface NormalizedField {
 }
 
 /** Normalized attached-file metadata shape matching the Connect API response. */
-export interface NormalizedItemFile {
+interface NormalizedItemFile {
   id: string
   name: string
   size: number
@@ -212,7 +212,7 @@ const CONNECT_TO_SDK_FIELD_TYPE: Record<string, `${ItemFieldType}`> = {
   CREDIT_CARD_TYPE: 'CreditCardType',
 }
 
-export type ConnectionMode = 'service_account' | 'connect'
+type ConnectionMode = 'service_account' | 'connect'
 
 export interface CredentialParams {
   connectionMode?: ConnectionMode | null
@@ -270,10 +270,7 @@ export async function createOnePasswordClient(serviceAccountToken: string, signa
  *
  * @throws Error if the URL is invalid, refused by the policy, or unresolvable.
  */
-export async function validateConnectServerUrl(
-  serverUrl: string,
-  signal?: AbortSignal
-): Promise<string> {
+async function validateConnectServerUrl(serverUrl: string, signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted()
   const validation = await validateUrlWithDNS(
     serverUrl,

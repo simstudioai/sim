@@ -15,8 +15,9 @@
       "includeEntryExports": false,
       "entry": ["scripts/**/*.{ts,tsx}", "vitest.shared.ts"],
       "paths": { "@/*": ["./apps/sim/*"] },
-      // This alias selects the native tsc binary; see check-native-typecheck.ts.
-      "ignoreDependencies": ["@typescript/native"]
+      // Binaries scripts spawn through localBin, which knip cannot trace: the native tsc
+      // (check-native-typecheck.ts) and oxlint (check-explicit-any.ts).
+      "ignoreDependencies": ["@typescript/native", "oxlint"]
     },
     "apps/sim": {
       "includeEntryExports": false,
@@ -142,7 +143,9 @@
         "scripts/*.ts",
         "script-migrations/*.ts",
         "**/*.integration.ts",
-        "vitest.integration.setup.ts"
+        "vitest.integration.setup.ts",
+        // vitest.shared.ts names it as every integration run's globalSetup.
+        "testing/worker-databases.ts"
       ],
       // Integration tests spawn `bun <script>` with an explicit cwd (this package, or apps/sim
       // for backfill-projects.ts); knip resolves the path from the test file's own directory.

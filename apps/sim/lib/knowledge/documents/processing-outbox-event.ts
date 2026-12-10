@@ -70,7 +70,7 @@ export async function relayKnowledgeDocumentProcessing(eventId: string): Promise
 }
 
 /** Thrown failures only: every wait in `checkDeferredDocumentRetry` defers without spending one. */
-export const DEFERRED_RETRY_CHECK_MAX_ATTEMPTS = 5
+const DEFERRED_RETRY_CHECK_MAX_ATTEMPTS = 5
 
 /** The one deferral a check is about: a later retry, reset, or deferral makes it a no-op. */
 export interface DeferredRetryCheckPayload {

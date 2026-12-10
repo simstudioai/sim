@@ -90,13 +90,6 @@ export function getContentType(mimeType: string): 'image' | 'document' | 'audio'
 }
 
 /**
- * Check if a MIME type is supported
- */
-export function isSupportedFileType(mimeType: string): boolean {
-  return mimeType.toLowerCase() in MIME_TYPE_MAPPING
-}
-
-/**
  * Check if a MIME type is an image type (for copilot uploads)
  */
 const IMAGE_MIME_TYPES = new Set(

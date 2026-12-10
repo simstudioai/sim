@@ -6,11 +6,7 @@ import {
   sqsMessageGroupIdField,
   sqsQueueUrlField,
 } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const SendMessageSchema = z.object({
@@ -44,6 +40,4 @@ export const awsSqsSendMessageContract = defineRouteContract({
   body: SendMessageSchema,
   response: { mode: 'json', schema: SendMessageResponseSchema },
 })
-export type AwsSqsSendMessageRequest = ContractBodyInput<typeof awsSqsSendMessageContract>
 export type AwsSqsSendMessageBody = ContractBody<typeof awsSqsSendMessageContract>
-export type AwsSqsSendMessageResponse = ContractJsonResponse<typeof awsSqsSendMessageContract>

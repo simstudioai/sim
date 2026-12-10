@@ -6,6 +6,11 @@
  * must contain a `test` segment (`sim_test`, `sim_test_knowledge`, `sim_workflow_test`), so a stray
  * shell variable can never point destructive fixtures at a real database. Every integration run's
  * setup file calls these readers before any suite loads.
+ *
+ * Files run in parallel, one Vitest worker per core. `TEST_DATABASE_URL` names the provisioned
+ * template: each worker runs against its own clone of it and its own Redis database
+ * (`isolateIntegrationWorker`), so a file only ever shares state with the files that ran
+ * before it on the same worker.
  */
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 const DISPOSABLE_DATABASE_NAME = /(^|_)test(_|$)/
@@ -52,6 +57,51 @@ export function clearInheritedDatabaseUrls(): void {
       delete process.env[key]
     }
   }
+}
+
+/**
+ * The database Vitest worker `poolId` (1..maxWorkers) runs against: `<base>_w<poolId>`, a clone of
+ * the provisioned `TEST_DATABASE_URL` database that `testing/worker-databases.ts` makes before any
+ * worker starts. The clone keeps the base name's `test` segment and passes the same checks.
+ */
+export function workerTestDatabaseUrl(baseUrl: string, poolId: number): string {
+  const url = assertDisposableTestDatabaseUrl(baseUrl)
+  const base = decodeURIComponent(url.pathname.slice(1))
+  url.pathname = `/${encodeURIComponent(`${base}_w${poolId}`)}`
+  assertDisposableTestDatabaseUrl(url.toString())
+  return url.toString()
+}
+
+/**
+ * The Redis database Vitest worker `poolId` uses: `TEST_REDIS_URL` selects the first one, and
+ * worker N gets the index N-1 above it (`/1` gives workers 1..8 the databases 1..8). Keys are
+ * scoped per database, so one worker's `FLUSHDB` never reaches another's; pub/sub channels are
+ * not, so a subscriber must filter what it hears by its own IDs. The server needs enough databases
+ * (Redis defaults to 16): a missing one fails the worker's first command.
+ */
+function workerTestRedisUrl(baseUrl: string, poolId: number): string {
+  const url = new URL(baseUrl)
+  const first = Number(url.pathname.slice(1) || '0')
+  if (!Number.isSafeInteger(first) || first < 0) {
+    throw new Error(`TEST_REDIS_URL must select a numeric database, got "${url.pathname}"`)
+  }
+  url.pathname = `/${first + poolId - 1}`
+  return url.toString()
+}
+
+/**
+ * Points this Vitest worker's `TEST_DATABASE_URL` and `TEST_REDIS_URL` at its own database clone
+ * and Redis database, so integration files run in parallel without sharing state. Every
+ * integration setup file calls this first; everything after it, including a child process a suite
+ * spawns with `process.env`, sees only the worker's URLs.
+ */
+export function isolateIntegrationWorker(): void {
+  const poolId = Number(process.env.VITEST_POOL_ID)
+  if (!Number.isSafeInteger(poolId) || poolId < 1) {
+    throw new Error('Integration setup must run inside a Vitest worker (VITEST_POOL_ID is unset)')
+  }
+  process.env.TEST_DATABASE_URL = workerTestDatabaseUrl(readTestDatabaseUrl(), poolId)
+  process.env.TEST_REDIS_URL = workerTestRedisUrl(readTestRedisUrl(), poolId)
 }
 
 /**

@@ -90,7 +90,7 @@ export type StorageContext =
  * is mutable while the key is not. Anything that needs the owning module reads
  * `workspace_files.context`; the prefix answers only bucket and tenancy.
  */
-export const WORKSPACE_SCOPED_CONTEXTS = ['workspace', 'mothership'] as const
+const WORKSPACE_SCOPED_CONTEXTS = ['workspace', 'mothership'] as const
 
 /**
  * Contexts whose chat-less `workspace_files` rows belong to their workspace rather than their

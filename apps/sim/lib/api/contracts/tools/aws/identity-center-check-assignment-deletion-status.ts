@@ -5,11 +5,7 @@ import {
   identityCenterInstanceArnSchema,
   identityCenterRequestIdSchema,
 } from '@/lib/api/contracts/tools/aws/identity-center-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -24,12 +20,6 @@ export const awsIdentityCenterCheckAssignmentDeletionStatusContract = defineRout
   body: Schema,
   response: { mode: 'json', schema: identityCenterAssignmentStatusResponseSchema },
 })
-export type AwsIdentityCenterCheckAssignmentDeletionStatusRequest = ContractBodyInput<
-  typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
->
 export type AwsIdentityCenterCheckAssignmentDeletionStatusBody = ContractBody<
-  typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
->
-export type AwsIdentityCenterCheckAssignmentDeletionStatusResponse = ContractJsonResponse<
   typeof awsIdentityCenterCheckAssignmentDeletionStatusContract
 >

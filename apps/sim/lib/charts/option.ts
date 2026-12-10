@@ -20,7 +20,7 @@ export interface ChartRenderInput {
 }
 
 /** Category labels share the plot width for a single horizontal Cartesian bar chart. */
-export function isHorizontalBarOption(option: Record<string, unknown>): boolean {
+function isHorizontalBarOption(option: Record<string, unknown>): boolean {
   const yAxes = Array.isArray(option.yAxis) ? option.yAxis : [option.yAxis]
   const xAxes = Array.isArray(option.xAxis) ? option.xAxis : [option.xAxis]
   const series = Array.isArray(option.series) ? option.series : [option.series]

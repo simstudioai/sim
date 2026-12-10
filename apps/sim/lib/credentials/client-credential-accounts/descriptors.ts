@@ -194,7 +194,7 @@ export type ClientCredentialAccountProviderId =
  * `-sb1`; paths, ports, credentials, query strings, and fragments are never
  * accepted because the stored origin later receives a bearer token.
  */
-export const NETSUITE_SUITETALK_ORIGIN_REGEX =
+const NETSUITE_SUITETALK_ORIGIN_REGEX =
   /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.suitetalk\.api\.netsuite\.com$/
 
 /**
@@ -289,7 +289,7 @@ const SALESFORCE_AUTH_METHOD_OPTIONS: ReadonlyArray<ClientCredentialAccountOptio
 const SALESFORCE_DEFAULT_AUTH_METHOD = 'client_credentials'
 
 /** A Salesforce username is an email-shaped login, not necessarily a real mailbox. */
-export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * A PEM private key header, in either container `crypto.createPrivateKey`
@@ -297,7 +297,7 @@ export const SALESFORCE_USERNAME_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * that belongs in Salesforce) instead of `server.key`, which would otherwise
  * only surface as an opaque failed mint.
  */
-export const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
+const SALESFORCE_PRIVATE_KEY_REGEX = /-----BEGIN (RSA )?PRIVATE KEY-----/
 
 /**
  * Normalizes a pasted My Domain value to a bare host: strips the protocol,
@@ -356,7 +356,7 @@ export const ZOHO_DESK_SOID_REGEX = /^[A-Za-z]+\.\d+$/
  * This applies to the service account only — the interactive OAuth flow's
  * authorize/token URLs are static per provider and remain US-only.
  */
-export const ZOHO_DESK_DATA_CENTERS = {
+const ZOHO_DESK_DATA_CENTERS = {
   us: { accountsBase: 'https://accounts.zoho.com', deskBase: 'https://desk.zoho.com' },
   eu: { accountsBase: 'https://accounts.zoho.eu', deskBase: 'https://desk.zoho.eu' },
   in: { accountsBase: 'https://accounts.zoho.in', deskBase: 'https://desk.zoho.in' },
@@ -366,7 +366,7 @@ export const ZOHO_DESK_DATA_CENTERS = {
 export type ZohoDeskDataCenterId = keyof typeof ZOHO_DESK_DATA_CENTERS
 
 /** Region used when the admin leaves the field blank, so existing credentials are unaffected. */
-export const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
+const DEFAULT_ZOHO_DESK_DATA_CENTER: ZohoDeskDataCenterId = 'us'
 
 export const ZOHO_DESK_DATA_CENTER_IDS = Object.keys(
   ZOHO_DESK_DATA_CENTERS
@@ -386,7 +386,7 @@ const ZOHO_DESK_DATA_CENTER_LABELS: Record<ZohoDeskDataCenterId, string> = {
  * host the region mints against, which is what an admin recognizes from the URL
  * they sign in to Zoho with.
  */
-export const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
+const ZOHO_DESK_DATA_CENTER_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
   ZOHO_DESK_DATA_CENTER_IDS.map((id) => ({
     value: id,
     label: `${ZOHO_DESK_DATA_CENTER_LABELS[id]} (${ZOHO_DESK_DATA_CENTERS[id].accountsBase.replace('https://', '')})`,

@@ -34,22 +34,16 @@ import {
   type RotatingEventSourceConnection,
 } from '@/lib/events/rotating-event-source'
 import { sanitizeForHttp, sanitizeHeaders } from '@/lib/mcp/shared'
-import type {
-  McpAuthType,
-  McpServerStatusConfig,
-  McpTool,
-  McpTransport,
-  StoredMcpTool,
-} from '@/lib/mcp/types'
+import type { McpAuthType, McpTool, McpTransport, StoredMcpTool } from '@/lib/mcp/types'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 import { workflowMcpServerKeys } from '@/hooks/queries/workflow-mcp-servers'
 
 const logger = createLogger('McpQueries')
 
-export type { McpServerStatusConfig, McpTool, StoredMcpTool }
+export type { McpTool, StoredMcpTool }
 export type { McpServer }
 
-export const MCP_SERVER_LIST_STALE_TIME = 60 * 1000
+const MCP_SERVER_LIST_STALE_TIME = 60 * 1000
 
 async function fetchMcpServers(workspaceId: string, signal?: AbortSignal): Promise<McpServer[]> {
   try {
@@ -79,12 +73,12 @@ export function mcpServersQueryOptions(workspaceId: string) {
  * server-side cache TTL (`MCP_CONSTANTS.CACHE_TIMEOUT`) — no reference MCP client re-probes
  * more often than its cache; real changes arrive via push regardless of this value.
  */
-export const MCP_SERVER_TOOLS_STALE_TIME = 5 * 60 * 1000
-export const MCP_STORED_TOOL_LIST_STALE_TIME = 60 * 1000
-export const MCP_ALLOWED_DOMAINS_STALE_TIME = 5 * 60 * 1000
+const MCP_SERVER_TOOLS_STALE_TIME = 5 * 60 * 1000
+const MCP_STORED_TOOL_LIST_STALE_TIME = 60 * 1000
+const MCP_ALLOWED_DOMAINS_STALE_TIME = 5 * 60 * 1000
 
 /** Wire shape for create/update; distinct from runtime McpServerConfig. */
-export interface McpServerInput {
+interface McpServerInput {
   name: string
   transport: McpTransport
   url?: string
@@ -113,7 +107,7 @@ async function fetchManagedMcpCatalog(
   })
 }
 
-export function useManagedMcpCatalog(workspaceId: string) {
+function useManagedMcpCatalog(workspaceId: string) {
   return useQuery({
     queryKey: mcpKeys.managedCatalogList(workspaceId),
     queryFn: ({ signal }) => fetchManagedMcpCatalog(workspaceId, signal),
@@ -603,7 +597,7 @@ const sseEverSubscribed: Set<string> =
   ((globalThis as Record<string, unknown>)[SSE_SUBSCRIBED_KEY] = new Set<string>())
 
 /** Subscribes to `tools_changed` SSE events and invalidates the affected query keys. */
-export function useMcpToolsEvents(workspaceId: string) {
+function useMcpToolsEvents(workspaceId: string) {
   const queryClient = useQueryClient()
 
   useEffect(() => {

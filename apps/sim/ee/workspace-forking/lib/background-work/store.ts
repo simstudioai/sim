@@ -58,7 +58,7 @@ const STALE_ACTIVE_MS = 30 * 60 * 1000
 /** Terminal rows older than this are pruned by the cron so the audit trail stays bounded. */
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-export interface BackgroundWorkRow {
+interface BackgroundWorkRow {
   id: string
   workspaceId: string
   workflowId: string | null

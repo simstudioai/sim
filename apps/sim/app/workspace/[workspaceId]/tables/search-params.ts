@@ -3,14 +3,7 @@ import { createSortParams } from '@/lib/url-state'
 import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
 
 /** Sortable table columns, matching the `Resource.Options` sort menu. */
-export const TABLE_SORT_COLUMNS = [
-  'name',
-  'columns',
-  'rows',
-  'created',
-  'owner',
-  'updated',
-] as const
+const TABLE_SORT_COLUMNS = ['name', 'columns', 'rows', 'created', 'owner', 'updated'] as const
 
 /**
  * Shared `sort` + `dir` params for the Tables list. Default sort:

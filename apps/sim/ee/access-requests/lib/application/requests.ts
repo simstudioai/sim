@@ -71,7 +71,7 @@ function requireOrganization(organizationId: string | null): string {
   return organizationId
 }
 
-export function accessRequestScopeKey(scope: AccessRequestScope): string {
+function accessRequestScopeKey(scope: AccessRequestScope): string {
   return scope.kind === 'workspace'
     ? `workspace:${scope.workspaceId}`
     : `organization:${scope.organizationId}`

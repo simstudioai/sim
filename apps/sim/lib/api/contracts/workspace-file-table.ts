@@ -1,11 +1,6 @@
 import { z } from 'zod'
 import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
-import {
-  type ContractJsonResponse,
-  type ContractParamsInput,
-  type ContractQueryInput,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 
 /**
  * Maximum rows returned by the CSV file-viewer preview. The viewer streams only this
@@ -13,7 +8,7 @@ import {
  */
 export const CSV_PREVIEW_MAX_ROWS = 1_000
 
-export const workspaceCsvPreviewParamsSchema = z.object({
+const workspaceCsvPreviewParamsSchema = z.object({
   id: workspaceIdSchema,
   fileId: z.string().min(1, 'File ID is required'),
 })
@@ -41,8 +36,6 @@ export const getWorkspaceCsvPreviewContract = defineRouteContract({
   response: { mode: 'json', schema: workspaceCsvPreviewResponseSchema },
 })
 
-export type WorkspaceCsvPreviewParams = ContractParamsInput<typeof getWorkspaceCsvPreviewContract>
-export type WorkspaceCsvPreviewQuery = ContractQueryInput<typeof getWorkspaceCsvPreviewContract>
 export type WorkspaceCsvPreviewResponse = ContractJsonResponse<
   typeof getWorkspaceCsvPreviewContract
 >

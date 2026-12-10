@@ -23,10 +23,10 @@ import {
 } from '@/lib/table/analytics/schema'
 
 /** Dashboard YAML is bounded before parsing; writes report the same limit without decoding. */
-export const MAX_DASHBOARD_SOURCE_BYTES = 128 * 1024
+const MAX_DASHBOARD_SOURCE_BYTES = 128 * 1024
 const MAX_DASHBOARD_EMBED_SOURCE_BYTES = 32 * 1024
 const MAX_DASHBOARD_EMBED_BLOCKS = 12
-export const DASHBOARD_SOURCE_TOO_LARGE = 'Dashboard source exceeds 128 KB'
+const DASHBOARD_SOURCE_TOO_LARGE = 'Dashboard source exceeds 128 KB'
 
 export const DASHBOARD_RANGES = ['1h', '24h', '7d', '30d', '90d'] as const
 export type DashboardRange = (typeof DASHBOARD_RANGES)[number]
@@ -47,7 +47,7 @@ const timeSchema = z.union([
     }),
 ])
 const titleSchema = z.string().min(1).max(160)
-export const dashboardSourceSchema = analyticsSelectionSchema
+const dashboardSourceSchema = analyticsSelectionSchema
   .extend({
     tableId: z.string().min(1).max(128).optional(),
     range: rangeSchema.optional(),
@@ -59,25 +59,25 @@ export type ResolvedDashboardSource = DashboardSource & { tableId: string }
 interface BlockBase {
   flex?: number
 }
-export interface DashboardText extends BlockBase {
+interface DashboardText extends BlockBase {
   text: string
 }
-export interface DashboardStat extends BlockBase {
+interface DashboardStat extends BlockBase {
   stat: string
   source?: DashboardSource
   unit?: string
 }
-export interface DashboardChart extends BlockBase {
+interface DashboardChart extends BlockBase {
   chart: string
   source?: DashboardSource
   option: Record<string, unknown>
   thresholds?: ChartThreshold[]
 }
-export interface DashboardTable extends BlockBase {
+interface DashboardTable extends BlockBase {
   table: string
   source?: DashboardSource
 }
-export interface DashboardRow extends BlockBase {
+interface DashboardRow extends BlockBase {
   row: DashboardBlock[]
 }
 export interface DashboardTabs extends BlockBase {
@@ -93,8 +93,8 @@ export interface DashboardSpec {
   highlights?: ChartHighlight[]
   blocks: DashboardBlock[]
 }
-export type DashboardEmbedBlock = DashboardDataBlock | DashboardEmbedRow
-export interface DashboardEmbedRow extends BlockBase {
+type DashboardEmbedBlock = DashboardDataBlock | DashboardEmbedRow
+interface DashboardEmbedRow extends BlockBase {
   row: DashboardEmbedBlock[]
 }
 /** A dashboard fragment inside markdown: the surrounding document supplies text and structure. */

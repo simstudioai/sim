@@ -38,7 +38,7 @@ interface CredentialGroupOptionBase {
   status: 'active' | 'disabled'
 }
 
-export type CredentialGroupOption =
+type CredentialGroupOption =
   | (CredentialGroupOptionBase & {
       provider: Exclude<CredentialGroupProvider, 'slack'>
       configurationStatus: 'ready'

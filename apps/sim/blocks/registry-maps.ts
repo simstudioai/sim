@@ -167,13 +167,7 @@ import { GoogleTasksBlock, GoogleTasksBlockMeta } from '@/blocks/blocks/google_t
 import { GoogleTranslateBlock, GoogleTranslateBlockMeta } from '@/blocks/blocks/google_translate'
 import { GoogleVaultBlock, GoogleVaultBlockMeta } from '@/blocks/blocks/google_vault'
 import { GrafanaBlock, GrafanaBlockMeta, GrafanaV2Block } from '@/blocks/blocks/grafana'
-import {
-  GrainBlock,
-  GrainBlockMeta,
-  GrainV2Block,
-  GrainV2BlockMeta,
-  GrainV3Block,
-} from '@/blocks/blocks/grain'
+import { GrainBlock, GrainBlockMeta, GrainV2Block, GrainV3Block } from '@/blocks/blocks/grain'
 import { GranolaBlock, GranolaBlockMeta, GranolaV2Block } from '@/blocks/blocks/granola'
 import {
   GreenhouseBlock,
@@ -1137,7 +1131,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   google_vault: GoogleVaultBlockMeta,
   grafana: GrafanaBlockMeta,
   grain: GrainBlockMeta,
-  grain_v2: GrainV2BlockMeta,
+  grain_v2: GrainBlockMeta,
   granola: GranolaBlockMeta,
   greenhouse: GreenhouseBlockMeta,
   greenhouse_v2: GreenhouseV2BlockMeta,

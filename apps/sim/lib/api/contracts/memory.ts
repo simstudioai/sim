@@ -7,7 +7,7 @@ export const memoryIdParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const memoryWorkspaceQuerySchema = z.object({
+const memoryWorkspaceQuerySchema = z.object({
   workspaceId: z.string().uuid('Invalid workspace ID format'),
 })
 
@@ -23,13 +23,6 @@ export const memoryListQuerySchema = z.object({
     .default(50),
 })
 
-export const memoryMessageSchema = z
-  .object({
-    role: z.enum(['user', 'assistant', 'system']),
-    content: z.unknown().refine((value) => Boolean(value)),
-  })
-  .passthrough()
-
 export const memoryPostBodySchema = z
   .object({
     key: z.string().optional(),
@@ -38,7 +31,6 @@ export const memoryPostBodySchema = z
     [PRIVATE_SECRET_PROVENANCE_FIELD]: privateSecretProvenanceBundleSchema.optional(),
   })
   .passthrough()
-export type MemoryPostBody = z.input<typeof memoryPostBodySchema>
 
 export const memoryDeleteQuerySchema = z.object({
   workspaceId: z.string().optional(),

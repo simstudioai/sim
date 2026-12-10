@@ -118,8 +118,25 @@
             },
             "ENCRYPTION_KEY": {
               "type": "string",
-              "anyOf": [{ "minLength": 32 }, { "const": "" }],
-              "description": "Encryption key (minimum 32 characters required when not using existingSecret; leave empty when the value comes from existingSecret/ESO instead)"
+              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
+              "description": "Encryption key: exactly 64 hex characters (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
+            },
+            "INTERNAL_API_SECRET": {
+              "type": "string",
+              "description": "Shared secret for calls between the app and realtime. At least 32 characters when realtime is enabled (openssl rand -hex 32). Leave empty when the value comes from existingSecret/ESO instead"
+            },
+            "CRON_SECRET": {
+              "type": "string",
+              "description": "Token the scheduled jobs send to the job endpoints (openssl rand -hex 32). Required when cronjobs.enabled is true"
+            },
+            "REDIS_URL": {
+              "type": "string",
+              "description": "External Redis URL (redis:// or rediss://). Leave empty to use the bundled Redis"
+            },
+            "API_ENCRYPTION_KEY": {
+              "type": "string",
+              "anyOf": [{ "pattern": "^[0-9a-fA-F]{64}$" }, { "const": "" }],
+              "description": "API key encryption key: exactly 64 hex characters (openssl rand -hex 32), or empty"
             },
             "NEXT_PUBLIC_APP_URL": {
               "type": "string",
@@ -141,7 +158,7 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "SOCKET_SERVER_URL": {
               "type": "string",
@@ -491,11 +508,11 @@
             "BETTER_AUTH_URL": {
               "type": "string",
               "anyOf": [{ "format": "uri" }, { "const": "" }],
-              "description": "Authentication service URL (default http://localhost:3000 via envDefaults; set explicitly here to override in Secret)"
+              "description": "Deprecated and ignored by current images, which use NEXT_PUBLIC_APP_URL"
             },
             "ALLOWED_ORIGINS": {
               "type": "string",
-              "description": "CORS allowed origins"
+              "description": "Deprecated: set TRUSTED_ORIGINS in app.env instead; both are read"
             },
             "NODE_ENV": {
               "type": "string",

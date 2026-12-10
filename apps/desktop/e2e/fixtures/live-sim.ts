@@ -20,8 +20,8 @@ import postgres from 'postgres'
  * `SIM_AGENT_API_URL`. Both sides of the desktop tools are the shipped code; only the model's
  * decisions are scripted.
  *
- * Start Sim (for example `next dev`) with `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the
- * proxy's origin, `SIM_AGENT_API_URL` set to the agent's, `REDIS_URL`, and
+ * Start Sim (for example `next dev`) with `NEXT_PUBLIC_APP_URL` set to the proxy's origin,
+ * `SIM_AGENT_API_URL` set to the agent's, `REDIS_URL`, and
  * `COPILOT_TOOL_PERMISSIONS_ENABLED=true`, then provide the environment `liveSimConfig` reads.
  */
 export interface LiveSimConfig {

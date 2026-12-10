@@ -3,7 +3,7 @@ import type { BrowserCredentialMetadata, BrowserSiteInfo } from '@sim/desktop-br
 import { fuzzyMatch } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 /** Rows the omnibox will show at once. */
-export const MAX_URL_SUGGESTIONS = 8
+const MAX_URL_SUGGESTIONS = 8
 
 /**
  * How well the browser knows a host, strongest first. Ordering the corpus by
@@ -284,7 +284,7 @@ function byConfidence(first: UrlSuggestion, second: UrlSuggestion): number {
  * it comes from the titles in the browser the user imported from, so it is
  * their own sites, named the way their own browser named them.
  */
-export function searchTermsFor(suggestion: UrlSuggestion): readonly string[] {
+function searchTermsFor(suggestion: UrlSuggestion): readonly string[] {
   return suggestion.name ? [suggestion.hostname, suggestion.name] : [suggestion.hostname]
 }
 

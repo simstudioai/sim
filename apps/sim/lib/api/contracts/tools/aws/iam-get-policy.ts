@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { iamConnectionShape, iamPolicyArnSchema } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -38,6 +34,4 @@ export const awsIamGetPolicyContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: GetPolicyResponseSchema },
 })
-export type AwsIamGetPolicyRequest = ContractBodyInput<typeof awsIamGetPolicyContract>
 export type AwsIamGetPolicyBody = ContractBody<typeof awsIamGetPolicyContract>
-export type AwsIamGetPolicyResponse = ContractJsonResponse<typeof awsIamGetPolicyContract>

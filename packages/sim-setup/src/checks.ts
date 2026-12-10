@@ -2,8 +2,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import {
+  deploymentSettingKeys,
+  isGeneratedSetting,
+  requiredDeploymentSettingKeys,
+} from '@sim/deployment-config/deployment-settings'
+import {
   ASYNC_JOBS_CAPABILITY,
-  CORE_CONFIGURATION_KEYS,
   EMAIL_CAPABILITY,
   EnvCapabilityConfigurationError,
   getRedisConfigurationError,
@@ -17,6 +21,7 @@ import {
 } from '@sim/deployment-config/env-capabilities'
 import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-config/registration'
 import { isLoopbackHostname } from '@sim/security/hostnames'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
 import { listComposeProjects } from './compose-project'
@@ -28,13 +33,13 @@ import {
   envValueRefusal,
   generateSecret,
   isPlaceholder,
-  isTruthy,
   isUsableSecret,
   ROOT,
   readEnvFile,
   SECRET_KEYS,
   SHARED_KEYS,
   secretRequirement,
+  URL_KEYS,
   writeEnvValues,
 } from './env-files'
 import { httpHealth, pgProbe, redisPing } from './probes'
@@ -70,7 +75,7 @@ function mirrorBlocker(file: EnvFile, key: string, value: string): string | unde
 }
 
 export type CheckGroup = 'files' | 'schema' | 'consistency' | 'coherence' | 'live'
-export type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
+type CheckStatus = 'pass' | 'warn' | 'fail' | 'skip'
 
 export interface Finding {
   group: CheckGroup
@@ -86,7 +91,7 @@ export interface Finding {
  * writes the three per-app files. Checking for the wrong one reports a healthy
  * install as broken, so the layout is derived and every check consults it.
  */
-export type EnvLayout = 'split' | 'root' | 'none'
+type EnvLayout = 'split' | 'root' | 'none'
 
 export interface CheckContext {
   env: Record<EnvTarget, EnvFile>
@@ -148,24 +153,17 @@ function productionComposeFileInUse(): string | undefined {
   return recorded ? file : undefined
 }
 
-export const REQUIRED_APP_KEYS = CORE_CONFIGURATION_KEYS
+export const REQUIRED_APP_KEYS = requiredDeploymentSettingKeys('app')
 
 const REQUIRED_KEYS: Partial<Record<EnvTarget, readonly string[]>> = {
   sim: REQUIRED_APP_KEYS,
-  realtime: [
-    'DATABASE_URL',
-    'BETTER_AUTH_URL',
-    'BETTER_AUTH_SECRET',
-    'INTERNAL_API_SECRET',
-    'NEXT_PUBLIC_APP_URL',
-    'REDIS_URL',
-  ],
-  db: ['DATABASE_URL'],
+  realtime: requiredDeploymentSettingKeys('realtime'),
+  db: requiredDeploymentSettingKeys('db'),
   // Compose's single root .env only carries the secrets that have no safe
-  // interpolation default in docker-compose.*.yml. DATABASE_URL, BETTER_AUTH_URL,
-  // and NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
+  // interpolation default in docker-compose.*.yml. DATABASE_URL and
+  // NEXT_PUBLIC_APP_URL are supplied by `${VAR:-default}` there, so requiring
   // them here would fail a healthy compose install that never wrote them.
-  root: ['BETTER_AUTH_SECRET', 'ENCRYPTION_KEY', 'INTERNAL_API_SECRET'],
+  root: deploymentSettingKeys((setting) => setting.required && isGeneratedSetting(setting)),
 }
 
 /** Required keys for `target`, including those only the production Compose file needs. */
@@ -183,8 +181,7 @@ function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined 
   return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
 }
 
-const MIN_32_KEYS = new Set<string>(SECRET_KEYS)
-const URL_KEYS = ['DATABASE_URL', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL']
+const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
 
 function rel(file: EnvFile): string {
   return `${file.target === 'root' ? '' : file.target === 'db' ? 'packages/db/' : `apps/${file.target}/`}.env`
@@ -256,7 +253,7 @@ function autofixForMissing(
     if (mirrorBlocker(ctx.env.sim, key, simValue)) return undefined
     return () => writeEnvValues(target, { [key]: simValue })
   }
-  if (MIN_32_KEYS.has(key)) {
+  if (GENERATED_KEYS.has(key)) {
     return () => writeEnvValues(target, { [key]: generateSecret() })
   }
   return undefined
@@ -279,14 +276,14 @@ function checkSchema(ctx: CheckContext): Finding[] {
           message: `${rel(file)}: ${key} is missing or empty`,
           fix:
             missingKeyFollowUp(ctx, key) ??
-            (MIN_32_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
+            (GENERATED_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
           autofix: autofixForMissing(ctx, target, key),
         })
         continue
       }
       if (isPlaceholder(value)) {
         // Same fix as a missing key: a shared secret is mirrored from the app, never regenerated.
-        const autofix = MIN_32_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
+        const autofix = GENERATED_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
         findings.push({
           group: 'schema',
           status: production ? 'fail' : 'warn',
@@ -298,7 +295,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (MIN_32_KEYS.has(key) && !isUsableSecret(key, value)) {
+      if (GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
         findings.push({
           group: 'schema',
           status: 'fail',
@@ -307,7 +304,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
         continue
       }
-      if (URL_KEYS.includes(key)) {
+      if (URL_KEYS.has(key)) {
         try {
           new URL(value)
         } catch {
@@ -519,7 +516,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     const clientValue = sim.vars.get(client)
     if (clientValue === undefined) continue
     const needsServer =
-      server !== undefined && isTruthy(clientValue) && sim.vars.get(server) === undefined
+      server !== undefined && isTruthyEnv(clientValue) && sim.vars.get(server) === undefined
     findings.push({
       group: 'coherence',
       status: 'warn',
@@ -530,9 +527,9 @@ function checkCoherence(ctx: CheckContext): Finding[] {
 
   const disableAuth = sim.vars.get('DISABLE_AUTH')
   if (
-    isTruthy(disableAuth) &&
+    isTruthyEnv(disableAuth) &&
     ctx.env.realtime.exists &&
-    !isTruthy(ctx.env.realtime.vars.get('DISABLE_AUTH'))
+    !isTruthyEnv(ctx.env.realtime.vars.get('DISABLE_AUTH'))
   ) {
     findings.push({
       group: 'coherence',
@@ -554,7 +551,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       fix: getSetupCommand(EMAIL_CAPABILITY.id),
     })
   }
-  if (isTruthy(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
+  if (isTruthyEnv(sim.vars.get('EMAIL_VERIFICATION_ENABLED')) && !emailConfigured) {
     findings.push({
       group: 'coherence',
       status: 'fail',
@@ -593,7 +590,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     { flag: 'SSO_ENABLED', needs: ['SSO_ISSUER'], label: 'SSO' },
   ]
   for (const rule of featureRules) {
-    if (!isTruthy(sim.vars.get(rule.flag))) continue
+    if (!isTruthyEnv(sim.vars.get(rule.flag))) continue
     const missing = rule.needs.filter((key) => !sim.vars.get(key)?.trim())
     if (missing.length > 0) {
       findings.push({

@@ -48,7 +48,7 @@ export const memoryRetrievalArgumentsSchema = z
       })
   })
 
-export type MemoryRetrievalArguments = z.infer<typeof memoryRetrievalArgumentsSchema>
+type MemoryRetrievalArguments = z.infer<typeof memoryRetrievalArgumentsSchema>
 
 export interface RetrieveMemoryInput extends MemoryArtifactScope {
   arguments: MemoryRetrievalArguments

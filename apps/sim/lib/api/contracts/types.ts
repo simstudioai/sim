@@ -8,7 +8,7 @@ export type EmptySchemaOutput<S extends ApiSchema | undefined> = S extends ApiSc
   ? z.output<S>
   : undefined
 
-export type EmptySchemaInput<S extends ApiSchema | undefined> = S extends ApiSchema
+type EmptySchemaInput<S extends ApiSchema | undefined> = S extends ApiSchema
   ? z.input<S>
   : undefined
 
@@ -19,12 +19,12 @@ export type JsonResponseMode<S extends ApiSchema = ApiSchema> = {
   statusSchemas?: Readonly<Record<number, ApiSchema>>
 }
 
-export type EmptyResponseMode = {
+type EmptyResponseMode = {
   mode: 'empty'
   status?: number | readonly number[]
 }
 
-export type TextResponseMode = {
+type TextResponseMode = {
   mode: 'text'
   status?: number | readonly number[]
 }
@@ -34,12 +34,12 @@ export type BinaryResponseMode = {
   status?: number | readonly number[]
 }
 
-export type StreamResponseMode = {
+type StreamResponseMode = {
   mode: 'stream'
   status?: number | readonly number[]
 }
 
-export type RedirectResponseMode = {
+type RedirectResponseMode = {
   mode: 'redirect'
   status?: number | readonly number[]
 }

@@ -39,7 +39,7 @@ export interface NoteSearchRange {
  * camelCase and the JSX runtime converts them back, so the DOM attribute — and
  * the prop the `mark` component receives — is `data-note-search-index`.
  */
-export const NOTE_SEARCH_MARK_INDEX_PROPERTY = 'dataNoteSearchIndex'
+const NOTE_SEARCH_MARK_INDEX_PROPERTY = 'dataNoteSearchIndex'
 
 /**
  * Visits every occurrence of `query` in a note's markdown SOURCE, reporting each

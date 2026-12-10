@@ -318,7 +318,7 @@ export async function getUserEntityPermissions(
  * @param resolvedWorkspace - An already-authorized workspace row that avoids a duplicate lookup.
  * @returns A promise that resolves to an array of user objects, each containing user details and their permission type.
  */
-export type MemberRoleSource = 'owner' | 'explicit' | 'org-admin'
+type MemberRoleSource = 'owner' | 'explicit' | 'org-admin'
 
 export interface WorkspaceMemberWithRole {
   userId: string

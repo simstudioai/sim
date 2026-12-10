@@ -275,8 +275,6 @@ export const EXECUTION_CONTROL_OUTPUT_FIELD_NAMES = [
   '_pauseMetadata',
 ] as const
 
-export type ExecutionControlOutputFieldName = (typeof EXECUTION_CONTROL_OUTPUT_FIELD_NAMES)[number]
-
 /** Start block output key that carries trusted, server-injected run metadata. */
 export const START_BLOCK_METADATA_FIELD = 'metadata'
 

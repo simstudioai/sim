@@ -11,7 +11,7 @@ export const MAX_PLAN_REQUIRED = 'Sim sandboxes require an active Max or Enterpr
  * terminally lapsed keeps running attached sandboxes for at most this long,
  * and every run is metered regardless, so nobody is charged wrongly.
  */
-export const SANDBOX_ENTITLEMENT_TTL_MS = 60 * 1000
+const SANDBOX_ENTITLEMENT_TTL_MS = 60 * 1000
 
 /**
  * Resolved entitlements, with `LRUCache` supplying the TTL and the size bound.

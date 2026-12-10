@@ -7,11 +7,7 @@ import {
   iamPolicyPathPrefixSchema,
   iamUserName64Schema,
 } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -38,12 +34,6 @@ export const awsIamListAttachedUserPoliciesContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: ListAttachedUserPoliciesResponseSchema },
 })
-export type AwsIamListAttachedUserPoliciesRequest = ContractBodyInput<
-  typeof awsIamListAttachedUserPoliciesContract
->
 export type AwsIamListAttachedUserPoliciesBody = ContractBody<
-  typeof awsIamListAttachedUserPoliciesContract
->
-export type AwsIamListAttachedUserPoliciesResponse = ContractJsonResponse<
   typeof awsIamListAttachedUserPoliciesContract
 >

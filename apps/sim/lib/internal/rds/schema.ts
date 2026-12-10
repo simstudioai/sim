@@ -29,7 +29,6 @@ export const rdsQueryInputSchema = rdsConnectionInputSchema.extend({
   query: z.string().min(1, 'Query is required'),
   parameters: rdsStatementParametersSchema,
 })
-export const rdsExecuteInputSchema = rdsQueryInputSchema
 export const rdsInsertInputSchema = rdsConnectionInputSchema.extend({
   table: z.string().min(1, 'Table name is required'),
   data: nonEmptyRecordSchema('Data object must have at least one field'),
@@ -49,7 +48,6 @@ export const rdsIntrospectInputSchema = rdsConnectionInputSchema.extend({
 })
 
 export type RdsQueryInput = z.output<typeof rdsQueryInputSchema>
-export type RdsExecuteInput = z.output<typeof rdsExecuteInputSchema>
 export type RdsInsertInput = z.output<typeof rdsInsertInputSchema>
 export type RdsUpdateInput = z.output<typeof rdsUpdateInputSchema>
 export type RdsDeleteInput = z.output<typeof rdsDeleteInputSchema>

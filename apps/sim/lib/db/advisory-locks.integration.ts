@@ -97,7 +97,8 @@ describe('advisory xact locks', () => {
       for (let attempt = 0; attempt < 50 && !waitingQuery; attempt++) {
         const [row] = await connection<{ query: string }[]>`
           SELECT query FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND wait_event = 'advisory' AND query LIKE ${'%lock_test_waiter%'}`
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'
+            AND query LIKE ${'%lock_test_waiter%'}`
         waitingQuery = row?.query
         if (!waitingQuery) await sleep(20)
       }

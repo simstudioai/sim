@@ -58,6 +58,10 @@
       "types": "./src/string.ts",
       "default": "./src/string.ts"
     },
+    "./url": {
+      "types": "./src/url.ts",
+      "default": "./src/url.ts"
+    },
     "./retry": {
       "types": "./src/retry.ts",
       "default": "./src/retry.ts"

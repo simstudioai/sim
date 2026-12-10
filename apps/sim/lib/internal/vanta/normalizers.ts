@@ -126,7 +126,7 @@ export function getVantaListResults(data: unknown): {
   }
 }
 
-export function normalizeVantaPageInfo(value: unknown): VantaPageInfo | null {
+function normalizeVantaPageInfo(value: unknown): VantaPageInfo | null {
   if (!isRecordLike(value)) return null
   return {
     startCursor: toStringOrNull(value.startCursor),

@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { athenaConnectionSchema } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const GetQueryRuntimeStatisticsSchema = athenaConnectionSchema.extend({
@@ -50,12 +46,6 @@ export const awsAthenaGetQueryRuntimeStatisticsContract = defineRouteContract({
   body: GetQueryRuntimeStatisticsSchema,
   response: { mode: 'json', schema: GetQueryRuntimeStatisticsResponseSchema },
 })
-export type AwsAthenaGetQueryRuntimeStatisticsRequest = ContractBodyInput<
-  typeof awsAthenaGetQueryRuntimeStatisticsContract
->
 export type AwsAthenaGetQueryRuntimeStatisticsBody = ContractBody<
-  typeof awsAthenaGetQueryRuntimeStatisticsContract
->
-export type AwsAthenaGetQueryRuntimeStatisticsResponse = ContractJsonResponse<
   typeof awsAthenaGetQueryRuntimeStatisticsContract
 >

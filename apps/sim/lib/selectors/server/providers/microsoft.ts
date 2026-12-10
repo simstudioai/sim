@@ -63,7 +63,8 @@ interface GraphPage<T> {
   nextCursor?: string
 }
 
-function graphPageUrl(cursor: string | undefined, initialUrl: string): string {
+/** Resolves a Graph `@odata.nextLink` cursor, refusing one that leaves the initial endpoint. */
+export function graphPageUrl(cursor: string | undefined, initialUrl: string): string {
   if (!cursor) return initialUrl
   let cursorUrl: string
   try {

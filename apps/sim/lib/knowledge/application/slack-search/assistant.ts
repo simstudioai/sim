@@ -66,7 +66,7 @@ import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secr
 const logger = createLogger('SlackSearchAssistant')
 
 /** Creates narrowly scoped, short-lived authority for the current verified Slack sender. */
-export function slackSearchMemberPrincipal(
+function slackSearchMemberPrincipal(
   job: SlackSearchJob,
   organizationId: string,
   userId: string

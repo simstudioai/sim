@@ -16,7 +16,7 @@ describe('localResourceChanges', () => {
       const files = changedFiles(count)
       return () => localResourceChanges(files)
     }
-    expectLinearGrowth(grouped, 10_000)
+    expectLinearGrowth(grouped, 5_000)
   })
 })
 
@@ -49,6 +49,6 @@ describe('sourceStatus', () => {
       }))
       return () => sourceStatus(files, server)
     }
-    expectLinearGrowth(met, 2_000)
+    expectLinearGrowth(met, 1_000)
   })
 })

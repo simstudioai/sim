@@ -1,7 +1,6 @@
 import type { mothershipInboxTask } from '@sim/db'
 
 export type InboxTask = typeof mothershipInboxTask.$inferSelect
-export type InboxTaskStatus = 'received' | 'processing' | 'completed' | 'failed' | 'rejected'
 export type RejectionReason =
   | 'sender_not_allowed'
   | 'automated_sender'

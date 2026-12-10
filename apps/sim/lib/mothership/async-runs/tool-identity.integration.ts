@@ -150,13 +150,22 @@ describe('Copilot tool identity with PostgreSQL', () => {
       channels._toolConfirmationChannel.ready(),
       channels._toolPermissionChannel.ready(),
     ])
+    /**
+     * Each channel's subscriber connection is named after it and selects this worker's Redis
+     * database. NUMSUB would count other workers' subscribers too: pub/sub ignores the database.
+     */
+    const workerDatabase = new URL(redisUrl).pathname.slice(1) || '0'
     await vi.waitFor(async () => {
-      const counts = await redisState.current?.pubsub(
-        'NUMSUB',
-        'copilot:tool-confirmation',
-        'copilot:tool-permission'
-      )
-      expect(Array.isArray(counts) ? [Number(counts[1]), Number(counts[3])] : []).toEqual([1, 1])
+      const clients = String(await redisState.current?.call('CLIENT', 'LIST', 'TYPE', 'pubsub'))
+      const subscribers = clients
+        .split('\n')
+        .filter((line) => line.includes(` db=${workerDatabase} `) && line.includes(' sub=1 '))
+        .map((line) => /(?:^| )name=(\S*)/.exec(line)?.[1])
+        .filter(
+          (name) => name === 'CopilotToolConfirmation-sub' || name === 'CopilotToolPermission-sub'
+        )
+        .sort()
+      expect(subscribers).toEqual(['CopilotToolConfirmation-sub', 'CopilotToolPermission-sub'])
     })
   })
 

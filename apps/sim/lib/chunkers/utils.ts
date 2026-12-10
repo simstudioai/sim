@@ -12,7 +12,7 @@ export function tokensToChars(tokens: number): number {
   return tokens * 4
 }
 
-export function assertPositiveSafeInteger(value: number, name: string): void {
+function assertPositiveSafeInteger(value: number, name: string): void {
   if (!Number.isSafeInteger(value) || value <= 0) {
     throw new Error(`${name} must be a positive safe integer`)
   }
@@ -92,7 +92,7 @@ export function* iterateLosslessWordBoundaryChunkSpans(
 }
 
 /** Iterates trimmed word-boundary chunks while preserving their source offsets. */
-export function* iterateWordBoundaryChunkSpans(
+function* iterateWordBoundaryChunkSpans(
   text: string,
   chunkSizeChars: number,
   stepChars?: number

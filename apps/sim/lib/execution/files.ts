@@ -126,7 +126,7 @@ async function resolveStoredFileReference(
 /**
  * Process a single file for workflow execution - handles base64 ('file' type) and URL downloads ('url' type)
  */
-export async function processExecutionFile(
+async function processExecutionFile(
   fileInput: unknown,
   executionContext: { workspaceId: string; workflowId: string; executionId: string },
   userId?: string,

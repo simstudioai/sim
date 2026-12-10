@@ -79,8 +79,6 @@ const upsertFileShareResponseSchema = z.object({
   share: shareRecordSchema,
 })
 
-export type UpsertFileShareResponse = z.output<typeof upsertFileShareResponseSchema>
-
 export const upsertFileShareContract = defineRouteContract({
   method: 'PUT',
   path: '/api/workspaces/[id]/files/[fileId]/share',
@@ -92,7 +90,7 @@ export const upsertFileShareContract = defineRouteContract({
   },
 })
 
-export const publicFileTokenParamsSchema = z.object({
+const publicFileTokenParamsSchema = z.object({
   token: z.string().min(1, 'Token is required'),
 })
 
@@ -104,8 +102,6 @@ const publicFileMetadataSchema = z.object({
   workspaceName: z.string().nullable(),
   ownerName: z.string().nullable(),
 })
-
-export type PublicFileMetadata = z.output<typeof publicFileMetadataSchema>
 
 export const getPublicFileContract = defineRouteContract({
   method: 'GET',
@@ -153,8 +149,6 @@ export const authenticatePublicFileBodySchema = z.object({
   password: z.string().min(1, 'Password is required').max(1024, 'Password is too long'),
 })
 
-export type AuthenticatePublicFileBody = z.input<typeof authenticatePublicFileBodySchema>
-
 const authenticatePublicFileResponseSchema = z.object({
   authType: shareAuthTypeSchema,
 })
@@ -181,8 +175,6 @@ const requestPublicFileOtpBodySchema = z.object({
   email: z.string().email('Invalid email address'),
 })
 
-export type RequestPublicFileOtpBody = z.input<typeof requestPublicFileOtpBodySchema>
-
 const requestPublicFileOtpResponseSchema = z.object({
   message: z.string(),
 })
@@ -202,8 +194,6 @@ export const requestPublicFileOtpContract = defineRouteContract({
 const verifyPublicFileOtpBodySchema = requestPublicFileOtpBodySchema.extend({
   otp: z.string().length(6, 'Verification code must be 6 digits'),
 })
-
-export type VerifyPublicFileOtpBody = z.input<typeof verifyPublicFileOtpBodySchema>
 
 const verifyPublicFileOtpResponseSchema = z.object({
   authType: shareAuthTypeSchema,
@@ -227,13 +217,9 @@ const publicFileSSOBodySchema = z.object({
   email: z.string().email('Invalid email address'),
 })
 
-export type PublicFileSSOBody = z.input<typeof publicFileSSOBodySchema>
-
 const publicFileSSOResponseSchema = z.object({
   eligible: z.boolean(),
 })
-
-export type PublicFileSSOResponse = z.output<typeof publicFileSSOResponseSchema>
 
 /** Reports whether an email is on the allow-list for an SSO-gated share. */
 export const publicFileSSOContract = defineRouteContract({

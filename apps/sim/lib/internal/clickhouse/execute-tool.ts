@@ -37,7 +37,6 @@ import {
   clickhouseDropDatabaseInputSchema,
   clickhouseDropPartitionInputSchema,
   clickhouseDropTableInputSchema,
-  clickhouseExecuteInputSchema,
   clickhouseInsertInputSchema,
   clickhouseInsertRowsInputSchema,
   clickhouseIntrospectInputSchema,
@@ -104,7 +103,7 @@ export const executeClickHouseTool: InternalToolOperationHandler = async ({
       )
     case 'clickhouse_execute':
       return executeOperation(
-        clickhouseExecuteInputSchema,
+        clickhouseQueryInputSchema,
         input,
         executeClickHouseStatement,
         'ClickHouse execute failed',

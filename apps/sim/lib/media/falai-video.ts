@@ -98,7 +98,7 @@ const VIDEO_MODELS: Record<string, FalVideoModelConfig> = {
 // 48kHz audio + lip-sync — at ~1/3 the cost of Standard (~$0.15/s vs ~$0.40/s). The
 // gap is surface detail / 4K, not "good vs bad". The agent overrides to veo-3.1
 // (Standard) only when the user explicitly asks for very high / premium quality.
-export const DEFAULT_VIDEO_MODEL = 'veo-3.1-fast'
+const DEFAULT_VIDEO_MODEL = 'veo-3.1-fast'
 
 export interface GenerateFalVideoParams {
   prompt: string

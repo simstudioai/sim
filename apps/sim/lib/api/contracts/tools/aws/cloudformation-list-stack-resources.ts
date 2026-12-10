@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ListStackResourcesSchema = z.object({
@@ -41,12 +37,6 @@ export const awsCloudformationListStackResourcesContract = defineRouteContract({
   body: ListStackResourcesSchema,
   response: { mode: 'json', schema: ListStackResourcesResponseSchema },
 })
-export type AwsCloudformationListStackResourcesRequest = ContractBodyInput<
-  typeof awsCloudformationListStackResourcesContract
->
 export type AwsCloudformationListStackResourcesBody = ContractBody<
-  typeof awsCloudformationListStackResourcesContract
->
-export type AwsCloudformationListStackResourcesResponse = ContractJsonResponse<
   typeof awsCloudformationListStackResourcesContract
 >

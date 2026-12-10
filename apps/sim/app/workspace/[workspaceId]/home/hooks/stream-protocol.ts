@@ -48,7 +48,7 @@ export function createStreamSchemaValidationError(
   )
 }
 
-export function createBatchSchemaValidationError(message: string): StreamSchemaValidationError {
+function createBatchSchemaValidationError(message: string): StreamSchemaValidationError {
   return new StreamSchemaValidationError([STREAM_SCHEMA_ENFORCEMENT_PREFIX, message].join(' '))
 }
 

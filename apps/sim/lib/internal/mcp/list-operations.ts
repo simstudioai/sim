@@ -1,4 +1,5 @@
 import { isPlainRecord } from '@sim/utils/object'
+import { compareStrings } from '@sim/utils/string'
 import { discoverMcpServerToolsAsExecutor } from '@/lib/internal/mcp/discover-tools'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
@@ -32,7 +33,7 @@ export const listMcpOperations: InternalToolOperationHandler = async (request) =
   const search = typeof input.search === 'string' ? input.search.toLowerCase() : ''
   const filtered = tools
     .filter((tool) => `${tool.name} ${tool.description ?? ''}`.toLowerCase().includes(search))
-    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .sort((left, right) => compareStrings(left.name, right.name))
   const remaining = filtered.filter((tool) => !input.cursor || tool.name > String(input.cursor))
   const operations = remaining.slice(0, limit).map((tool) => ({
     name: tool.name,

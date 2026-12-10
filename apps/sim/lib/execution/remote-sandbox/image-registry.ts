@@ -32,10 +32,10 @@ import type { sandboxImageBuildTask } from '@/background/sandbox-image-build'
 const logger = createLogger('SandboxImageRegistry')
 
 /** Ceiling on how long one build may run before it is called failed. */
-export const BUILD_POLL_CAP_MS = 15 * 60 * 1000
+const BUILD_POLL_CAP_MS = 15 * 60 * 1000
 
 /** Lets already-resolved old refs drain beyond the 30-second resolution cache. */
-export const SUPERSEDED_IMAGE_DELETE_GRACE_MS = 60_000
+const SUPERSEDED_IMAGE_DELETE_GRACE_MS = 60_000
 
 /** A `building` row older than this is assumed abandoned and may be re-claimed. */
 const STALE_BUILD_MS = BUILD_POLL_CAP_MS * 2

@@ -19,7 +19,6 @@ export {
   containsResolvedSecret,
   createResolvedSecretMatcher,
   type ResolvedSecretMatcher,
-  sanitizeResolvedSecretString,
   scanResolvedSecretString,
 } from '@/executor/utils/resolved-secret-matcher'
 

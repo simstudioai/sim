@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { sqsConnectionFields, sqsQueueArnSchema } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const ListMessageMoveTasksSchema = z.object({
@@ -41,10 +37,4 @@ export const awsSqsListMessageMoveTasksContract = defineRouteContract({
   body: ListMessageMoveTasksSchema,
   response: { mode: 'json', schema: ListMessageMoveTasksResponseSchema },
 })
-export type AwsSqsListMessageMoveTasksRequest = ContractBodyInput<
-  typeof awsSqsListMessageMoveTasksContract
->
 export type AwsSqsListMessageMoveTasksBody = ContractBody<typeof awsSqsListMessageMoveTasksContract>
-export type AwsSqsListMessageMoveTasksResponse = ContractJsonResponse<
-  typeof awsSqsListMessageMoveTasksContract
->

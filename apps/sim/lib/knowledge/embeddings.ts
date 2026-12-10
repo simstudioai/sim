@@ -31,8 +31,6 @@ import { calculateCost } from '@/providers/utils'
 
 const logger = createLogger('EmbeddingUtils')
 
-export type EmbeddingInputType = 'document' | 'query'
-
 /**
  * The model a knowledge base is indexed with and the vector width it stores.
  * The two travel together everywhere: a width is only meaningful for the model

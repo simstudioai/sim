@@ -7,25 +7,10 @@ export * from '@/lib/billing/calculations/usage-monitor'
 export * from '@/lib/billing/core/billing'
 export * from '@/lib/billing/core/organization'
 export * from '@/lib/billing/core/subscription'
-export {
-  getHighestPrioritySubscription as getActiveSubscription,
-  isEnterpriseOrgAdminOrOwner,
-  isEnterprisePlan as hasEnterprisePlan,
-  isOrganizationGovernanceActive,
-  isOrganizationOnEnterprisePlan,
-  isProPlan as hasProPlan,
-  isTeamPlan as hasTeamPlan,
-  isWorkspaceOnEnterprisePlan,
-} from '@/lib/billing/core/subscription'
 export * from '@/lib/billing/core/usage'
-export {
-  getUserUsageLimit as getUsageLimit,
-  updateUserUsageLimit as updateUsageLimit,
-} from '@/lib/billing/core/usage'
 export * from '@/lib/billing/core/workspace-access'
 export * from '@/lib/billing/credits/balance'
 export * from '@/lib/billing/credits/purchase'
-export { getOrgMemberIds } from '@/lib/billing/organizations/membership'
 export * from '@/lib/billing/subscriptions/utils'
 export * from '@/lib/billing/types'
 export * from '@/lib/billing/validation/seat-management'

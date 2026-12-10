@@ -17,8 +17,7 @@ export const searchIntegrationStatusSchema = searchIntegrationApprovalSchema.ext
 })
 export type SearchIntegrationStatus = z.output<typeof searchIntegrationStatusSchema>
 
-export const listSearchIntegrationsQuerySchema = z.object({ organizationId: organizationIdSchema })
-export type ListSearchIntegrationsQuery = z.input<typeof listSearchIntegrationsQuerySchema>
+const listSearchIntegrationsQuerySchema = z.object({ organizationId: organizationIdSchema })
 export const listSearchIntegrationsContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/sim-search/integrations',
@@ -29,7 +28,7 @@ export const listSearchIntegrationsContract = defineRouteContract({
   },
 })
 
-export const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
+const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
   organizationId: organizationIdSchema,
 })
 export type UpdateSearchIntegrationBody = z.input<typeof updateSearchIntegrationBodySchema>

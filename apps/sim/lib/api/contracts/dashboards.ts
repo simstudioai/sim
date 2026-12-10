@@ -8,7 +8,7 @@ export const dashboardContentSchema = z
   .min(1)
   .max(128 * 1024)
 export const dashboardRevisionSchema = z.string().min(1).max(256)
-export const dashboardRecordSchema = z.object({
+const dashboardRecordSchema = z.object({
   id: z.string(),
   type: z.literal('dashboard'),
   name: z.string(),
@@ -29,4 +29,3 @@ export const readWorkspaceDashboardContract = defineRouteContract({
     }),
   },
 })
-export type DashboardRecord = z.output<typeof dashboardRecordSchema>

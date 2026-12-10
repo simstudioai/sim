@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { sqsConnectionFields, sqsQueueUrlField } from '@/lib/api/contracts/tools/aws/sqs-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const UntagQueueSchema = z.object({
@@ -25,6 +21,4 @@ export const awsSqsUntagQueueContract = defineRouteContract({
   body: UntagQueueSchema,
   response: { mode: 'json', schema: UntagQueueResponseSchema },
 })
-export type AwsSqsUntagQueueRequest = ContractBodyInput<typeof awsSqsUntagQueueContract>
 export type AwsSqsUntagQueueBody = ContractBody<typeof awsSqsUntagQueueContract>
-export type AwsSqsUntagQueueResponse = ContractJsonResponse<typeof awsSqsUntagQueueContract>

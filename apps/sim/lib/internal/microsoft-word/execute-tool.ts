@@ -16,7 +16,6 @@ import {
   type MicrosoftWordOperationContext,
 } from '@/lib/internal/microsoft-word/operations'
 import {
-  microsoftWordAppendInputSchema,
   microsoftWordCreateFromTemplateInputSchema,
   microsoftWordCreateInputSchema,
   microsoftWordExportPdfInputSchema,
@@ -94,7 +93,7 @@ export const executeMicrosoftWordTool: InternalToolOperationHandler<
   switch (toolId) {
     case 'microsoft_word_append':
       return executeOperation(
-        microsoftWordAppendInputSchema,
+        microsoftWordUpdateInputSchema,
         input,
         executeMicrosoftWordAppend,
         context,

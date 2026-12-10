@@ -1,4 +1,5 @@
 import { truncate } from '@sim/utils/string'
+import { normalizeMicrosoftDataverseEnvironmentUrl } from '@/lib/oauth/microsoft-dataverse'
 import type { OAuthConfig } from '@/tools/types'
 
 export const DYNAMICS_365_OAUTH_CONFIG = {
@@ -13,11 +14,6 @@ const DATAVERSE_MAX_ERROR_MESSAGE_CHARACTERS = 2_000
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const INT32_MIN = -2_147_483_648
 const INT32_MAX = 2_147_483_647
-const DATAVERSE_ORGANIZATION_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-const DATAVERSE_PUBLIC_HOST_PATTERN = new RegExp(
-  `^(${DATAVERSE_ORGANIZATION_LABEL})(?:\\.api)?\\.(crm\\d*)\\.dynamics\\.com$`
-)
-const RESERVED_DATAVERSE_ORGANIZATION_LABELS = new Set(['disco', 'globaldisco'])
 
 const DYNAMICS_365_RECORD_ENTITY_SETS = {
   accounts: 'accountid',
@@ -48,11 +44,11 @@ const DYNAMICS_365_SEARCH_LOGICAL_NAMES = new Set([
  * registrations, so the existing public-cloud Dataverse credential cannot be used for them.
  */
 export function getDynamics365BaseUrl(environmentUrl: string, instanceUrl: string): string {
-  const requestedEnvironment = normalizeDynamics365EnvironmentUrl(environmentUrl)
+  const requestedEnvironment = normalizeMicrosoftDataverseEnvironmentUrl(environmentUrl)
   let credentialEnvironment: string
 
   try {
-    credentialEnvironment = normalizeDynamics365EnvironmentUrl(instanceUrl)
+    credentialEnvironment = normalizeMicrosoftDataverseEnvironmentUrl(instanceUrl)
   } catch {
     throw new Error(
       'This Dynamics 365 credential is not bound to a trusted environment. Connect a separate credential for this environment.'
@@ -66,44 +62,6 @@ export function getDynamics365BaseUrl(environmentUrl: string, instanceUrl: strin
   }
 
   return requestedEnvironment
-}
-
-export function normalizeDynamics365EnvironmentUrl(environmentUrl: unknown): string {
-  if (typeof environmentUrl !== 'string' || environmentUrl.trim().length === 0) {
-    throw new Error('Dataverse environment URL must be a non-empty HTTPS URL')
-  }
-
-  let url: URL
-  try {
-    url = new URL(environmentUrl.trim())
-  } catch {
-    throw new Error('Dataverse environment URL must be a valid HTTPS URL')
-  }
-
-  const hostMatch = url.hostname.match(DATAVERSE_PUBLIC_HOST_PATTERN)
-  const organizationLabel = hostMatch?.[1]
-  const regionLabel = hostMatch?.[2]
-  const hasTrustedHost =
-    organizationLabel !== undefined &&
-    regionLabel !== undefined &&
-    !RESERVED_DATAVERSE_ORGANIZATION_LABELS.has(organizationLabel)
-
-  if (
-    url.protocol !== 'https:' ||
-    url.username !== '' ||
-    url.password !== '' ||
-    url.port !== '' ||
-    (url.pathname !== '' && url.pathname !== '/') ||
-    url.search !== '' ||
-    url.hash !== '' ||
-    !hasTrustedHost
-  ) {
-    throw new Error(
-      'Dataverse environment URL must be an HTTPS root URL on a supported public-cloud Microsoft Dynamics host'
-    )
-  }
-
-  return `https://${organizationLabel}.api.${regionLabel}.dynamics.com`
 }
 
 export function normalizeDynamics365ListEntitySetName(value: unknown): string {

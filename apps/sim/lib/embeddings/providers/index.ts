@@ -39,12 +39,4 @@ export function getAdapterFactory<K extends EmbeddingProviderKind>(
   return ADAPTER_FACTORIES[provider]
 }
 
-export {
-  createAzureOpenAIAdapter,
-  createCohereAdapter,
-  createGeminiAdapter,
-  createMistralAdapter,
-  createOllamaAdapter,
-  createOpenAIAdapter,
-  createOpenRouterAdapter,
-}
+export { createCohereAdapter, createGeminiAdapter, createMistralAdapter, createOllamaAdapter }

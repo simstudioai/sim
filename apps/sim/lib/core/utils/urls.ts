@@ -7,7 +7,7 @@ import { getBlacklistedProvidersFromEnv, isHosted, isProd } from '@/lib/core/con
 export const SITE_URL = SIM_SITE_URL
 
 /** Host of the canonical marketing site, e.g. `www.sim.ai`. */
-export const CANONICAL_SITE_HOST = new URL(SITE_URL).host
+const CANONICAL_SITE_HOST = new URL(SITE_URL).host
 
 function hasHttpProtocol(url: string): boolean {
   return /^https?:\/\//i.test(url)
@@ -128,7 +128,7 @@ export function ensureAbsoluteUrl(pathOrUrl: string): string {
  * Returns just the domain and port part of the application URL
  * @returns The domain with port if applicable (e.g., 'localhost:3000' or 'sim.ai')
  */
-export function getBaseDomain(): string {
+function getBaseDomain(): string {
   try {
     const url = new URL(getBaseUrl())
     return url.host // host includes port if specified
@@ -179,36 +179,6 @@ export function getEmailDomain(): string {
 
 const DEFAULT_SOCKET_URL = 'http://localhost:3002'
 const DEFAULT_OLLAMA_URL = 'http://localhost:11434'
-/**
- * Parses a comma-separated list of origins (e.g. from a `TRUSTED_ORIGINS` env
- * var) into a deduped array of normalized origins. Invalid entries are dropped.
- *
- * @param raw - Comma-separated origin list, or undefined/empty
- * @param onInvalid - Optional callback invoked once per invalid entry
- */
-export function parseOriginList(
-  raw: string | undefined | null,
-  onInvalid?: (value: string) => void
-): string[] {
-  if (!raw) return []
-  const seen = new Set<string>()
-  const origins: string[] = []
-  for (const candidate of raw.split(',')) {
-    const trimmed = candidate.trim()
-    if (!trimmed) continue
-    try {
-      const { origin } = new URL(trimmed)
-      if (!seen.has(origin)) {
-        seen.add(origin)
-        origins.push(origin)
-      }
-    } catch {
-      onInvalid?.(trimmed)
-    }
-  }
-  return origins
-}
-
 /**
  * Returns true when the given URL points at a localhost loopback host.
  * Used to detect misconfigured deployments where `NEXT_PUBLIC_APP_URL` is left

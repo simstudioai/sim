@@ -13,7 +13,7 @@
  */
 
 /** Suffix that marks a section overview page on disk. */
-export const DOCS_INDEX_SUFFIX = '/index.mdx'
+const DOCS_INDEX_SUFFIX = '/index.mdx'
 
 /**
  * Top-level docs sections deliberately left out of the copilot's `docs/` tree.

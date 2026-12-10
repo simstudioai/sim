@@ -8,11 +8,7 @@ import {
   iamRoleNameSchema,
   iamTagsJsonSchema,
 } from '@/lib/api/contracts/tools/aws/iam-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const Schema = z.object({
@@ -54,6 +50,4 @@ export const awsIamCreateRoleContract = defineRouteContract({
   body: Schema,
   response: { mode: 'json', schema: CreateRoleResponseSchema },
 })
-export type AwsIamCreateRoleRequest = ContractBodyInput<typeof awsIamCreateRoleContract>
 export type AwsIamCreateRoleBody = ContractBody<typeof awsIamCreateRoleContract>
-export type AwsIamCreateRoleResponse = ContractJsonResponse<typeof awsIamCreateRoleContract>

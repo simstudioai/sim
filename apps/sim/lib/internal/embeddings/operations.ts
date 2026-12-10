@@ -38,7 +38,7 @@ function failureResponse(error: string, status: number): Response {
   return Response.json({ success: false, error }, { status })
 }
 
-export function normalizeEmbeddingInput(input: string | string[]): string[] {
+function normalizeEmbeddingInput(input: string | string[]): string[] {
   if (Array.isArray(input)) return input
   if (/^\s*\[/.test(input)) {
     try {

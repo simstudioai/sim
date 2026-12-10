@@ -79,13 +79,13 @@ export async function runDevMode(
     DATABASE_URL: dsn,
     BETTER_AUTH_SECRET: secrets.BETTER_AUTH_SECRET,
     INTERNAL_API_SECRET: secrets.INTERNAL_API_SECRET,
-    BETTER_AUTH_URL: APP_URL,
     NEXT_PUBLIC_APP_URL: APP_URL,
   }
   writeEnvValues('sim', {
     ...shared,
     ENCRYPTION_KEY: secrets.ENCRYPTION_KEY,
     API_ENCRYPTION_KEY: secrets.API_ENCRYPTION_KEY,
+    CRON_SECRET: secrets.CRON_SECRET,
   })
   writeEnvValues('realtime', shared)
   writeEnvValues('db', { DATABASE_URL: dsn })

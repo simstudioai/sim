@@ -90,7 +90,7 @@ function getToolParamOverrideKind(paramId: string): ForkRemapKind | null {
   return null
 }
 
-export const REGISTRY_KIND_TO_FORK_KIND: Partial<
+const REGISTRY_KIND_TO_FORK_KIND: Partial<
   Record<StructuredWorkflowSearchResourceKind, ForkRemapKind>
 > = {
   'oauth-credential': 'credential',
@@ -278,7 +278,7 @@ export type SubBlockTransform = (
  * The sub-block key reported for a custom-block reference. It names the block's own
  * identity rather than one of its fields, because a custom block has no field to name.
  */
-export const CUSTOM_BLOCK_REFERENCE_KEY = 'type'
+const CUSTOM_BLOCK_REFERENCE_KEY = 'type'
 
 /** Outcome of remapping a placed block's own `type` across a fork edge. */
 export interface RemapForkBlockTypeResult {
@@ -1904,7 +1904,7 @@ function applyNestedToolOverrides(
  * Returns a new record only when something applied.
  */
 /** Sub-block types the fork sync modal renders as a free-text field rather than a picker. */
-export const TEXT_DEPENDENT_TYPES = new Set<string>(['short-input', 'long-input'])
+const TEXT_DEPENDENT_TYPES = new Set<string>(['short-input', 'long-input'])
 
 /**
  * The dependents of a remapped parent that the sync modal can offer AND the sync can apply.

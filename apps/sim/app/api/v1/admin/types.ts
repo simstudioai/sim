@@ -8,11 +8,9 @@
 import type {
   auditLog,
   folder as folderTable,
-  member,
   organization,
   subscription,
   user,
-  userStats,
   workflow,
   workspace,
 } from '@sim/db/schema'
@@ -24,19 +22,12 @@ import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/typ
 
 export type DbUser = InferSelectModel<typeof user>
 export type DbWorkspace = InferSelectModel<typeof workspace>
-export type DbWorkflow = InferSelectModel<typeof workflow>
+type DbWorkflow = InferSelectModel<typeof workflow>
 export type DbWorkflowFolder = InferSelectModel<typeof folderTable>
-export type DbOrganization = InferSelectModel<typeof organization>
+type DbOrganization = InferSelectModel<typeof organization>
 export type DbSubscription = InferSelectModel<typeof subscription>
-export type DbMember = InferSelectModel<typeof member>
-export type DbUserStats = InferSelectModel<typeof userStats>
 
 // Pagination
-
-export interface PaginationParams {
-  limit: number
-  offset: number
-}
 
 export interface PaginationMeta {
   total: number
@@ -44,9 +35,6 @@ export interface PaginationMeta {
   offset: number
   hasMore: boolean
 }
-
-export const DEFAULT_LIMIT = 50
-export const MAX_LIMIT = 250
 
 export function createPaginationMeta(total: number, limit: number, offset: number): PaginationMeta {
   return {
@@ -208,9 +196,9 @@ export function toAdminWorkflow(dbWorkflow: AdminWorkflowSource): AdminWorkflow 
 
 // Workflow Variable Types
 
-export type VariableType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'plain'
+type VariableType = 'string' | 'number' | 'boolean' | 'object' | 'array' | 'plain'
 
-export interface WorkflowVariable {
+interface WorkflowVariable {
   id: string
   name: string
   type: VariableType

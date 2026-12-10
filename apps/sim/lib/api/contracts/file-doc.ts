@@ -31,13 +31,12 @@ export const authorizeFileDocAccessContract = defineRouteContract({
   },
 })
 
-export const buildFileDocSeedBodySchema = z.object({
+const buildFileDocSeedBodySchema = z.object({
   workspaceId: z.string().min(1, 'workspaceId is required'),
   fileId: z.string().min(1, 'fileId is required'),
 })
-export type BuildFileDocSeedBody = z.input<typeof buildFileDocSeedBodySchema>
 
-export const buildFileDocSeedResponseSchema = z.object({
+const buildFileDocSeedResponseSchema = z.object({
   /**
    * The base64-encoded Yjs update that seeds the file's collaborative document, or `null` when the
    * file is missing/deleted (the caller treats that as an empty document).
@@ -50,7 +49,6 @@ export const buildFileDocSeedResponseSchema = z.object({
    */
   version: z.number().int().nullable(),
 })
-export type BuildFileDocSeedResponse = z.output<typeof buildFileDocSeedResponseSchema>
 
 /**
  * Internal, `x-api-key`-gated: the realtime relay asks the app to build a server-authoritative seed
@@ -68,7 +66,7 @@ export const buildFileDocSeedContract = defineRouteContract({
   },
 })
 
-export const mergeFileDocBodySchema = z.object({
+const mergeFileDocBodySchema = z.object({
   /** For logging/observability only — the merge itself is stateless. */
   fileId: z.string().min(1, 'fileId is required'),
   /**
@@ -83,9 +81,8 @@ export const mergeFileDocBodySchema = z.object({
   /** The full markdown body the caller (e.g. copilot) wants the document to become. */
   markdown: z.string().max(8 * 1024 * 1024, 'markdown is too large'),
 })
-export type MergeFileDocBody = z.input<typeof mergeFileDocBodySchema>
 
-export const mergeFileDocResponseSchema = z.object({
+const mergeFileDocResponseSchema = z.object({
   /**
    * Base64-encoded Yjs update — the minimal CRDT diff that transforms the supplied document state
    * into `markdown`. The relay applies it to the live doc, which merges it with any concurrent user
@@ -93,7 +90,6 @@ export const mergeFileDocResponseSchema = z.object({
    */
   update: z.string(),
 })
-export type MergeFileDocResponse = z.output<typeof mergeFileDocResponseSchema>
 
 /**
  * Internal, `x-api-key`-gated: the realtime relay asks the app to merge new markdown into a live
@@ -112,7 +108,7 @@ export const mergeFileDocContract = defineRouteContract({
   },
 })
 
-export const persistFileDocBodySchema = z.object({
+const persistFileDocBodySchema = z.object({
   workspaceId: z.string().min(1, 'workspaceId is required'),
   fileId: z.string().min(1, 'fileId is required'),
   /** Attribution only (blob metadata) — the last collaborator to touch the live doc. */
@@ -133,7 +129,6 @@ export const persistFileDocBodySchema = z.object({
    */
   expectedVersion: z.number().int().optional(),
 })
-export type PersistFileDocBody = z.input<typeof persistFileDocBodySchema>
 
 export const persistFileDocResponseSchema = z.discriminatedUnion('status', [
   z.object({
@@ -163,7 +158,6 @@ export const persistFileDocResponseSchema = z.discriminatedUnion('status', [
     status: z.literal('conflict'),
   }),
 ])
-export type PersistFileDocResponse = z.output<typeof persistFileDocResponseSchema>
 
 /**
  * Internal, `x-api-key`-gated: the realtime relay asks the app to project a live collaborative

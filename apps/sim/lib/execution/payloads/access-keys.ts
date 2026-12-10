@@ -6,7 +6,7 @@ export interface ExactAccessKeyContext {
   fileKeys?: string[]
 }
 
-export function mergeUniqueKeys(target: string[], source: readonly string[]): void {
+function mergeUniqueKeys(target: string[], source: readonly string[]): void {
   if (source.length === 0) {
     return
   }

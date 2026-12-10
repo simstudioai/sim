@@ -1,6 +1,6 @@
 import type { Suggestion, SuggestionGroup } from '@/app/workspace/[workspaceId]/logs/types'
 
-export interface FilterDefinition {
+interface FilterDefinition {
   key: string
   label: string
   description: string
@@ -44,7 +44,7 @@ function getDateExamples() {
   return { today, firstOfMonth, year: String(year), yearMonth }
 }
 
-export const FILTER_DEFINITIONS: FilterDefinition[] = [
+const FILTER_DEFINITIONS: FilterDefinition[] = [
   {
     key: 'level',
     label: 'Status',

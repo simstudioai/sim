@@ -12,7 +12,7 @@ import { usePanelStore } from '../store'
 
 let renameCallback: (() => void) | null = null
 
-export type ActiveSearchTargetKind = WorkflowSearchTarget['kind']
+type ActiveSearchTargetKind = WorkflowSearchTarget['kind']
 
 export interface ActiveSearchTarget {
   matchId: string

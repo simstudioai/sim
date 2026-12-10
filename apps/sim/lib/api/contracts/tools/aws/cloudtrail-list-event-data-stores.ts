@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -65,12 +61,6 @@ export const awsCloudtrailListEventDataStoresContract = defineRouteContract({
   body: ListEventDataStoresSchema,
   response: { mode: 'json', schema: ListEventDataStoresResponseSchema },
 })
-export type AwsCloudtrailListEventDataStoresRequest = ContractBodyInput<
-  typeof awsCloudtrailListEventDataStoresContract
->
 export type AwsCloudtrailListEventDataStoresBody = ContractBody<
-  typeof awsCloudtrailListEventDataStoresContract
->
-export type AwsCloudtrailListEventDataStoresResponse = ContractJsonResponse<
   typeof awsCloudtrailListEventDataStoresContract
 >

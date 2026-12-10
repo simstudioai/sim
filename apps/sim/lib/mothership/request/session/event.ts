@@ -1,8 +1,4 @@
-import {
-  type PersistedStreamEventEnvelope,
-  parsePersistedStreamEventEnvelope,
-  type SessionStreamEvent,
-} from './contract'
+import type { PersistedStreamEventEnvelope, SessionStreamEvent } from './contract'
 
 type CreateEventBase = {
   chatId?: string
@@ -57,10 +53,6 @@ export function createEvent<TInput extends CreateEventInput>(
     ...(scope ? { scope } : {}),
     payload,
   } as CreateEventResult<TInput>
-}
-
-export function isEventRecord(value: unknown): value is PersistedStreamEventEnvelope {
-  return parsePersistedStreamEventEnvelope(value).ok
 }
 
 export function eventToStreamEvent<TEnvelope extends PersistedStreamEventEnvelope>(

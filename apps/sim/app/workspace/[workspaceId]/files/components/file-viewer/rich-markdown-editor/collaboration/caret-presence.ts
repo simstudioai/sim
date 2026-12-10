@@ -16,7 +16,7 @@ import { USER_COLORS } from '@/lib/workspaces/colors'
  * How long a peer's name label stays visible after their last activity (cursor
  * move / edit) before it fades, leaving just the colored caret bar.
  */
-export const CARET_LABEL_HOLD_MS = 2000
+const CARET_LABEL_HOLD_MS = 2000
 
 /** Earlier clients published these fixed palette values in awareness. Match them by slot only. */
 const LEGACY_USER_COLORS = [
@@ -96,7 +96,7 @@ function positionCaretLabel(caret: HTMLElement, editorBounds?: DOMRect) {
  * (unlike `update`) fires only on a real state change, not the 15s heartbeat, so
  * an idle peer's label correctly stays hidden.
  */
-export function activateCaretLabel(caret: HTMLElement, editorBounds?: DOMRect) {
+function activateCaretLabel(caret: HTMLElement, editorBounds?: DOMRect) {
   caret.classList.add(CARET_ACTIVE_CLASS)
   const existing = caretFadeTimers.get(caret)
   if (existing) clearTimeout(existing)

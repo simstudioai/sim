@@ -2,10 +2,11 @@
 
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
-import { getEnv, isTruthy, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
+import { getEnv, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
 import { setPostHogClient } from '@/lib/posthog/client'
 import { preparePostHogEvent } from '@/lib/posthog/exception-filter'
 import { surfaceSuperProperties } from '@/lib/posthog/surface'
@@ -67,7 +68,7 @@ export function PostHogProvider({ children, consentRequired = false }: PostHogPr
 
     const posthogEnabled = getEnv('NEXT_PUBLIC_POSTHOG_ENABLED')
 
-    if (!isTruthy(posthogEnabled) || !posthogKey) {
+    if (!isTruthyEnv(posthogEnabled) || !posthogKey) {
       setPostHogClient(null)
       if (posthog.__loaded) posthog.opt_out_capturing()
       return () => setPostHogClient(null)

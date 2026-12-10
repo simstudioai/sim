@@ -20,7 +20,7 @@ export interface LogFieldProjection {
 }
 
 /** Nothing withheld — the shape a caller with no governing group gets. */
-export const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
+const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
   hideTraceSpans: false,
   hideCostInfo: false,
 }

@@ -488,7 +488,7 @@ export async function exchangeSlackUserAuthorization(params: {
   return parseSlackOAuthResponse(await readBoundedJson(response))
 }
 
-export function getSlackManagedUsersRedirectUri(): string {
+function getSlackManagedUsersRedirectUri(): string {
   return `${getBaseUrl()}${SLACK_MANAGED_USER_CONFIGURATION_CALLBACK_PATH}`
 }
 

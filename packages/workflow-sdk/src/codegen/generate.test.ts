@@ -150,7 +150,7 @@ describe('the SDK layout', () => {
     expectLinearGrowth((n) => {
       const text = source(n)
       return () => referencedBuilders(catalog, [text])
-    }, 4_000)
+    }, 2_000)
   })
 })
 

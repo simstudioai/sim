@@ -1,10 +1,6 @@
 import { z } from 'zod'
 import { sesEmailTagsSchema } from '@/lib/api/contracts/tools/aws/ses-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
 
@@ -39,10 +35,4 @@ export const awsSesSendTemplatedEmailContract = defineRouteContract({
   body: SendTemplatedEmailSchema,
   response: { mode: 'json', schema: SendTemplatedEmailResponseSchema },
 })
-export type AwsSesSendTemplatedEmailRequest = ContractBodyInput<
-  typeof awsSesSendTemplatedEmailContract
->
 export type AwsSesSendTemplatedEmailBody = ContractBody<typeof awsSesSendTemplatedEmailContract>
-export type AwsSesSendTemplatedEmailResponse = ContractJsonResponse<
-  typeof awsSesSendTemplatedEmailContract
->

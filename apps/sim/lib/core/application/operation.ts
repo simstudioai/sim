@@ -25,7 +25,7 @@ import {
  * holding no API key at all would be refused an ordinary operation over a
  * setting about credentials they are not using.
  */
-export type PrincipalWideCapability = 'personal_api_key.use' | 'oauth_apps.use'
+type PrincipalWideCapability = 'personal_api_key.use' | 'oauth_apps.use'
 
 /**
  * The capabilities an operation may name — every static rule except the

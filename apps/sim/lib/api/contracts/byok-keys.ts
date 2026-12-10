@@ -85,7 +85,7 @@ export function byokKeyLimitMessage(
     : `${subject} can store at most ${MAX_BYOK_KEYS_PER_PROVIDER} keys per provider`
 }
 
-export const byokKeySchema = z.object({
+const byokKeySchema = z.object({
   id: z.string(),
   providerId: byokProviderIdSchema,
   name: z.string().nullable(),
@@ -96,9 +96,7 @@ export const byokKeySchema = z.object({
   updatedAt: z.string(),
 })
 
-export type BYOKKey = z.output<typeof byokKeySchema>
-
-export const byokKeyMutationSchema = z.object({
+const byokKeyMutationSchema = z.object({
   id: z.string(),
   providerId: byokProviderIdSchema,
   name: z.string().nullable(),
@@ -112,7 +110,7 @@ export const byokWorkspaceParamsSchema = z.object({
   id: z.string().min(1),
 })
 
-export const byokOrganizationParamsSchema = z.object({
+const byokOrganizationParamsSchema = z.object({
   id: organizationIdSchema,
 })
 
@@ -132,7 +130,7 @@ function byokEndpointUrlProblem(baseUrl: string): string | null {
   return null
 }
 
-export const upsertByokKeyBodySchema = z
+const upsertByokKeyBodySchema = z
   .object({
     providerId: byokProviderIdSchema,
     /** Required for every provider except an endpoint provider, whose server may need no key. */

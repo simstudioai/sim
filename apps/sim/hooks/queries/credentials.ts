@@ -18,7 +18,6 @@ import {
   upsertWorkspaceCredentialMemberContract,
   type WorkspaceCredential,
   type WorkspaceCredentialMember,
-  type WorkspaceCredentialRole,
   type WorkspaceCredentialType,
 } from '@/lib/api/contracts'
 import {
@@ -38,15 +37,10 @@ import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
  */
 const OAUTH_CREDENTIALS_KEY = ['oauthCredentials'] as const
 
-export const WORKSPACE_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
-export const WORKSPACE_CREDENTIAL_MEMBER_LIST_STALE_TIME = 30 * 1000
+const WORKSPACE_CREDENTIAL_DETAIL_STALE_TIME = 60 * 1000
+const WORKSPACE_CREDENTIAL_MEMBER_LIST_STALE_TIME = 30 * 1000
 
-export type {
-  WorkspaceCredential,
-  WorkspaceCredentialMember,
-  WorkspaceCredentialRole,
-  WorkspaceCredentialType,
-}
+export type { WorkspaceCredential, WorkspaceCredentialMember, WorkspaceCredentialType }
 
 export function useWorkspaceCredentials(params: {
   workspaceId?: string
@@ -344,7 +338,7 @@ export function useLeaveCredential() {
  * The trail is written by every run that resolves the secret, so it goes stale quickly. A
  * short window keeps "last used" meaningful without refetching on every panel interaction.
  */
-export const SECRET_USAGE_STALE_TIME = 30 * 1000
+const SECRET_USAGE_STALE_TIME = 30 * 1000
 
 interface SecretUsageParams {
   workspaceId?: string
@@ -377,7 +371,7 @@ export function useSecretUsage({ workspaceId, name, scope }: SecretUsageParams, 
  * else changed. Cached data still shows while the scan refreshes, so a tab switch costs one
  * bounded, prefiltered query rather than a blank panel.
  */
-export const SECRET_REFERENCES_STALE_TIME = 0
+const SECRET_REFERENCES_STALE_TIME = 0
 
 interface SecretReferencesParams {
   workspaceId?: string

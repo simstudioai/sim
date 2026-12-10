@@ -27,7 +27,7 @@ interface MicrosoftDataverseOAuthLinkRequest {
   scopes: string[]
 }
 
-export function buildMicrosoftDataverseOAuthLinkRequest({
+function buildMicrosoftDataverseOAuthLinkRequest({
   callbackURL,
   draftId,
   environmentUrl,
@@ -104,7 +104,7 @@ export function useConnectMicrosoftDataverseOAuthService() {
   })
 }
 
-export type MicrosoftDataverseCredentialBindingState =
+type MicrosoftDataverseCredentialBindingState =
   | 'not-dataverse'
   | 'loading'
   | 'legacy'

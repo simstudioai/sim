@@ -19,7 +19,7 @@ import type { CredentialGroupEnrollmentStatus } from '@/lib/credential-groups/ty
 
 export const MAX_CREDENTIAL_GROUP_CREDENTIAL_PAGE_SIZE = 100
 
-export type ManagedOAuthCredentialStatus = 'active' | 'needs_reauth' | 'revoked'
+type ManagedOAuthCredentialStatus = 'active' | 'needs_reauth' | 'revoked'
 
 export interface CredentialGroupCredentialListContext {
   credentialGroupId: string
@@ -29,7 +29,7 @@ export interface CredentialGroupCredentialListContext {
   options: CredentialGroupOptionConfig[]
 }
 
-export interface CredentialGroupCredentialReference {
+interface CredentialGroupCredentialReference {
   credentialId: string
   email: string
   displayName: string
@@ -125,7 +125,7 @@ interface ListCredentialGroupOptionCredentialReferencesInput {
 }
 
 /** Resolves a verified Sim user's active enrollment in one Credential Group. */
-export async function loadCredentialGroupEnrollmentAccess(
+async function loadCredentialGroupEnrollmentAccess(
   credentialGroupId: string,
   userId: string
 ): Promise<CredentialGroupEnrollmentAccess | null> {

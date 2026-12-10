@@ -17,31 +17,53 @@ on:
 permissions:
   contents: read
 
+# Job budgets: each job timeout-minutes is the larger of 1.6x the job's p95 and its slowest passing
+# run plus 2 minutes, over 146 PR runs on Blacksmith (Dec 5-9, 2026), and never above the limit it
+# replaced. A job past its budget fails, so a slowdown shows up as a failure instead of hiding inside
+# a generous limit. Re-measure before raising one; the GitHub-hosted break-glass runners were not
+# measured.
 jobs:
   # Attribute changes before dependency installation or service startup. Unknown inputs run all.
+  #
+  # With the MERGE_QUEUE repo variable 'on' (see ci.yml), a pull request into staging or main
+  # sets the slow suites' flags to `false` here, so they skip and the `ci` gate accepts the skip;
+  # the merge group run (`merge_group` event, never deferred) runs them on the queued commit before
+  # it lands. The attribution itself and the uploaded ci-plan.json are unchanged.
   changes:
     name: changes
     runs-on: &runner-2vcpu ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3 # p95 0.5 min, slowest 0.6
     outputs:
-      integration: ${{ steps.classify.outputs.integration }}
-      http: ${{ steps.classify.outputs.http }}
-      production: ${{ steps.classify.outputs.production }}
-      e2e_build: ${{ steps.classify.outputs.e2e_build }}
-      desktop_live: ${{ steps.classify.outputs.desktop_live }}
+      integration: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.integration }}
+      http: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.http }}
+      production: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.production }}
+      e2e_build: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.e2e_build }}
+      desktop_live: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.desktop_live }}
       test: ${{ steps.classify.outputs.test }}
       test_app: ${{ steps.classify.outputs.test_app }}
-      build: ${{ steps.classify.outputs.build }}
+      build: ${{ steps.defer.outputs.slow == 'true' && 'false' || steps.classify.outputs.build }}
       http_matrix: ${{ steps.classify.outputs.http_matrix }}
       production_matrix: ${{ steps.classify.outputs.production_matrix }}
       test_matrix: ${{ steps.classify.outputs.test_matrix }}
       test_packages: ${{ steps.classify.outputs.test_packages }}
       typecheck_packages: ${{ steps.classify.outputs.typecheck_packages }}
     steps:
+      # The planner reads only git history, workspace manifests, root files and its own scripts, so
+      # it checks out just those (a blobless clone fetches only their contents): about 2 s instead
+      # of 14 s for the whole tree, on the path of every other job. Its output on 16 staging commits
+      # was identical to a full checkout's.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            /scripts/
+            **/package.json
+            **/turbo.json
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -52,9 +74,18 @@ jobs:
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Defer slow suites to the merge queue
+        id: defer
+        env:
+          DEFER: ${{ github.event_name == 'pull_request' && vars.MERGE_QUEUE == 'on' && (github.base_ref == 'staging' || github.base_ref == 'main') }}
+        run: |
+          echo "slow=$DEFER" >> "$GITHUB_OUTPUT"
+          if [ "$DEFER" = "true" ]; then
+            echo "Build, e2e, integration and desktop-live run in the merge queue, not on this pull request." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload task attribution
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -70,19 +101,22 @@ jobs:
     #
     # The two paths build different schemas (migrations add triggers, checks and NOT VALID
     # constraints that `db:push` does not), so each runs the whole suite. Vitest splits each
-    # application's files across eight shards by measured duration (DurationBalancedSequencer in
+    # application's files across six shards by measured duration (DurationBalancedSequencer in
     # vitest.shared.ts). Database-package checks run alongside them, so their longest files do
-    # not delay application tests. Each job has its own database.
-    name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/8', matrix.shard) }})
+    # not delay application tests. Each job has its own database, and within a job files run in
+    # parallel, one worker per core, each against its own clone of that database
+    # (packages/db/testing/worker-databases.ts) and its own Redis database. Application shards run
+    # on 8 vCPU so each gets eight workers; the database shard's files are few and short.
+    name: integration (${{ matrix.provision }}, ${{ matrix.shard == 'db' && 'db' || format('{0}/6', matrix.shard) }})
     needs: changes
     if: needs.changes.outputs.integration == 'true'
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.shard == 'db' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-8vcpu-ubuntu-2404') || 'ubuntu-24.04' }}
+    timeout-minutes: 17 # serial-era p95 7.8 min, p99 9.6, slowest 14.3; parallel workers (#10884) run 2-3 min
     strategy:
       fail-fast: false
       matrix:
         provision: [push, migrate]
-        shard: [db, 1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [db, 1, 2, 3, 4, 5, 6]
     services:
       redis:
         image: redis:8.2-alpine
@@ -122,7 +156,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
-      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+      # Worker N uses Redis database N (the server has 16).
+      TEST_REDIS_URL: redis://127.0.0.1:6379/1
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       BETTER_AUTH_SECRET: oauth-postgres-ci-secret-at-least-32-characters
       NEXT_PUBLIC_APP_URL: https://test.sim.ai
@@ -147,12 +182,24 @@ jobs:
 
       - name: Provision a fresh database through the supported command
         working-directory: packages/db
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           # A test that hangs on a lock leaves only its timeout behind; these name the waiter, the
           # lock, and the blocking statement in the Postgres log. Service containers take no -c flags,
           # and ALTER SYSTEM runs outside a transaction, so each setting is its own statement.
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql`SELECT pg_reload_conf()`; await sql.end()'
+          # max_connections: up to eight workers each hold their own pools (about 40 connections).
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const setting of ["log_lock_waits = on", "deadlock_timeout = 1000", "log_min_duration_statement = 20000", "max_connections = 500"]) await sql.unsafe(`ALTER SYSTEM SET ${setting}`); await sql.end()'
+          # max_connections takes effect only on restart.
+          docker restart "$POSTGRES_CONTAINER"
+          for attempt in $(seq 1 60); do
+            docker exec "$POSTGRES_CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d sim_test && break
+            sleep 1
+          done
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); const [{ max_connections }] = await sql`SHOW max_connections`; await sql.end(); if (Number(max_connections) !== 500) throw new Error(`max_connections is ${max_connections} after the restart`)'
+          # No suite survives a database crash; see the script for what this does and does not change.
+          bun scripts/tune-ci-postgres.ts
           bun run db:${{ matrix.provision }}
 
       - name: Verify migration replay is a no-op
@@ -171,7 +218,7 @@ jobs:
         # A non-UTC process zone keeps timestamp-without-time-zone handling honest.
         env:
           TZ: America/Los_Angeles
-        run: bun run test --mode integration --shard=${{ matrix.shard }}/8
+        run: bun run test --mode integration --shard=${{ matrix.shard }}/6
 
       - name: Run apps/realtime integration tests
         if: matrix.shard == 'db'
@@ -185,7 +232,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/sim_test
         run: >-
           bun run test --mode integration lib/billing/core/usage-log.integration.ts
-          --outputFile.json=test-results/integration-pg16.json
+          --maxWorkers=1 --outputFile.json=test-results/integration-pg16.json
 
       - name: Upload integration test reports
         if: always()
@@ -209,13 +256,16 @@ jobs:
   # Starts beside build (e2e) rather than after it: checkout, install, services and migrations
   # (about a minute on a hosted runner) overlap the build, and the job then waits for the build's
   # artifact. The wait and the suite each carry their own bound, so a slow build never shortens
-  # the suite's: the job's bound is their sum plus setup.
+  # the suite's: the job's bound is their sum plus a typical setup, download and teardown. The
+  # download's own 5-minute bound only names a stalled download; the job budget does not reserve it.
   e2e:
     name: e2e (${{ matrix.group }})
     needs: changes
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 48
+    # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
+    # p95 9.0 min, slowest 13.3 apart from the stalled download.
+    timeout-minutes: 24
     permissions:
       contents: read
       actions: read
@@ -277,16 +327,25 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Installed here, inside the build wait below, instead of beside app startup in the suite step,
+      # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
+      # The suite's own install then finds everything present and returns at once.
+      - name: Install Playwright browsers while the build runs
+        working-directory: apps/sim
+        run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}" --install-browsers
+
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
       - name: Wait for the production build
-        timeout-minutes: 25
+        timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/wait-for-e2e-build.sh
 
       - &download-e2e-build
         name: Download the production build
+        # p99 1.1 min, slowest 3.0 apart from one 22.9-minute stalled download that still passed.
+        timeout-minutes: 5
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: next-build
@@ -315,10 +374,10 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # The former 20-minute job bound less its setup; its slowest passing run took 18.3 minutes.
+      # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
-        timeout-minutes: 19
+        timeout-minutes: 11
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
@@ -356,7 +415,7 @@ jobs:
     needs: [changes, e2e-build]
     if: needs.changes.outputs.production == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 9 # p95 4.0 min, slowest 6.2
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.production_matrix) }}
@@ -477,7 +536,7 @@ jobs:
     needs: [changes, e2e-build]
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 10 # p95 5.9 min, slowest 7.0
     strategy:
       fail-fast: false
       matrix:
@@ -541,7 +600,6 @@ jobs:
       - name: Verify desktop tools in the Electron app against a local app
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
-          BETTER_AUTH_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
           SIM_AGENT_API_URL: http://127.0.0.1:3022
           SIM_DESKTOP_E2E_APP_SERVER: start
@@ -571,7 +629,7 @@ jobs:
           stop_sim() {
             bash "$GITHUB_WORKSPACE/.github/scripts/stop-session.sh" "$server_pid" "$server_tag"
           }
-          (cd apps/realtime && PORT=3023 SIM_DB_ROLE=realtime ALLOWED_ORIGINS="$NEXT_PUBLIC_APP_URL" \
+          (cd apps/realtime && PORT=3023 SIM_DB_ROLE=realtime \
             E2E_APP="$realtime_tag" exec setsid bun src/index.ts > "$report_dir/desktop-tools-realtime.log" 2>&1) &
           realtime_pid=$!
           start_sim
@@ -637,7 +695,7 @@ jobs:
     name: lint
     needs: changes
     runs-on: &runner-4vcpu ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
       # The diff-based audits below need a base commit to read, and the default
@@ -723,12 +781,18 @@ jobs:
       # It is fetched by SHA at depth 1; the audits diff two tips and need no
       # common ancestry. An all-zero `before` means the branch is new and has no
       # predecessor to diff, so `HEAD~1` remains the fallback there.
+      #
+      # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
+      # queued commit was built on, so the audits see every pull request in the group.
       - name: Resolve base ref for diff-based audits
         id: audit_base
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git fetch --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "merge_group" ]; then
+            git fetch --depth=1 origin "${{ github.event.merge_group.base_sha }}"
+            echo "ref=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             git fetch --depth=1 origin "${{ github.event.before }}"
@@ -740,8 +804,18 @@ jobs:
       - name: Check block registry invariants
         run: bun run apps/sim/scripts/check-block-registry.ts "${{ steps.audit_base.outputs.ref }}"
 
+      # A pull request into staging checks only the files it changed; scripts/lint-changed.ts says
+      # why that misses nothing and falls back to the whole tree when config changes. Pushes, merge
+      # groups, and pull requests into main check the whole tree.
       - name: Lint code
-        run: bun run lint:check
+        env:
+          LINT_BASE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && steps.audit_base.outputs.ref || '' }}
+        run: |
+          if [ -n "$LINT_BASE" ]; then
+            bun run lint:changed "$LINT_BASE"
+          else
+            bun run lint:check
+          fi
 
       # Workflow syntax, expressions, `needs` references and runner labels. ShellCheck stays off
       # here: the existing run blocks carry info-level findings that are their own cleanup.
@@ -826,7 +900,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
     runs-on: *runner-4vcpu
-    timeout-minutes: 10
+    timeout-minutes: 8 # p95 4.0 min, slowest 5.2
 
     steps:
       - *checkout-mirror
@@ -858,7 +932,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ${{ needs.changes.outputs.test_app == 'true' && (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 12 # p95 7.3 min, slowest 8.9
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.test_matrix) }}
@@ -946,11 +1020,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.build == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-16vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
-    # Build durations crossed 15 minutes as the app grew (10m02 on Jul 29 AM,
-    # 14m44 after the folders/desktop/library merges, then two straight
-    # timeouts) — GitHub reports a job timeout as "cancelled". 25 keeps
-    # headroom without masking a genuine hang.
-    timeout-minutes: 25
+    # p95 5.6 min, slowest 6.3. GitHub reports a job timeout as "cancelled".
+    timeout-minutes: 9
 
     steps:
       - *checkout-mirror
@@ -1009,7 +1080,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e_build == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-16vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
-    timeout-minutes: 25
+    timeout-minutes: 9 # p95 5.5 min, slowest 6.5
     steps:
       - *checkout-mirror
       - *checkout-plain
@@ -1082,7 +1153,7 @@ jobs:
       [changes, integration, e2e, e2e-production, desktop-live, lint, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
-    timeout-minutes: 5
+    timeout-minutes: 3 # p95 0.1 min, slowest 0.4
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6

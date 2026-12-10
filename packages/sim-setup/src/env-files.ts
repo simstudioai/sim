@@ -1,5 +1,10 @@
 import { existsSync, readFileSync, renameSync } from 'node:fs'
 import path from 'node:path'
+import {
+  deploymentSettingKeys,
+  isGeneratedSetting,
+} from '@sim/deployment-config/deployment-settings'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { generateRandomHex } from '@sim/utils/random'
 import { writeTextFileAtomic } from './atomic-file'
 import { SETUP_CONTEXT } from './context'
@@ -8,7 +13,7 @@ export const ROOT = SETUP_CONTEXT.root
 
 export type EnvTarget = 'sim' | 'realtime' | 'db' | 'root'
 
-export const ENV_PATHS: Record<EnvTarget, string> = {
+const ENV_PATHS: Record<EnvTarget, string> = {
   sim: path.join(ROOT, 'apps/sim/.env'),
   realtime: path.join(ROOT, 'apps/realtime/.env'),
   db: path.join(ROOT, 'packages/db/.env'),
@@ -22,24 +27,15 @@ const EXAMPLE_PATHS: Partial<Record<EnvTarget, string>> = {
 }
 
 /** Keys that must be byte-identical between apps/sim/.env and apps/realtime/.env. */
-export const SHARED_KEYS = [
-  'DATABASE_URL',
-  'BETTER_AUTH_SECRET',
-  'INTERNAL_API_SECRET',
-  'BETTER_AUTH_URL',
-  'NEXT_PUBLIC_APP_URL',
-  'REDIS_URL',
-] as const
+export const SHARED_KEYS = deploymentSettingKeys((setting) => setting.services.includes('realtime'))
 
-export const SECRET_KEYS = [
-  'BETTER_AUTH_SECRET',
-  'ENCRYPTION_KEY',
-  'INTERNAL_API_SECRET',
-  'API_ENCRYPTION_KEY',
-  // Authenticates the scheduler against the background job endpoints. Without
-  // it the cron service exits and no scheduled work runs, so setup generates it.
-  'CRON_SECRET',
-] as const
+/** Keys setup generates as random values and keeps once usable. */
+export const SECRET_KEYS = deploymentSettingKeys(isGeneratedSetting)
+
+/** Keys whose value must parse as a URL. */
+export const URL_KEYS: ReadonlySet<string> = new Set(
+  deploymentSettingKeys((setting) => setting.kind === 'url')
+)
 
 const PLACEHOLDER_VALUES = new Set([
   'your_password',
@@ -243,12 +239,13 @@ export function generateSecret(): string {
  * Lives here so setup (which replaces an unusable secret) and doctor (which
  * reports one) apply the same rule — they disagreed while it was duplicated.
  */
-const HEX_KEY_PATTERN = /^[0-9a-f]{64}$/i
-const HEX_SECRET_KEYS = new Set<string>(['ENCRYPTION_KEY', 'API_ENCRYPTION_KEY'])
+const HEX_SECRET_KEYS = new Set<string>(
+  deploymentSettingKeys((setting) => setting.kind === 'hexKey')
+)
 
 export function isUsableSecret(key: string, value: string): boolean {
   if (isPlaceholder(value)) return false
-  return HEX_SECRET_KEYS.has(key) ? HEX_KEY_PATTERN.test(value) : value.length >= 32
+  return HEX_SECRET_KEYS.has(key) ? isHexEncryptionKey(value) : value.length >= 32
 }
 
 /** Human-readable reason a secret is unusable, for doctor's finding message. */
@@ -260,16 +257,4 @@ export function secretRequirement(key: string): string {
 
 export function isPlaceholder(value: string): boolean {
   return PLACEHOLDER_VALUES.has(value) || value.startsWith('your_') || value.startsWith('your-')
-}
-
-/**
- * Mirrors the app's `isTruthy` (apps/sim/lib/core/config/env.ts:633) exactly —
- * `true` or `1` only. The app's separate `envBoolean` additionally accepts
- * `yes`/`on`, but feature flags read through `isTruthy`, so accepting the wider
- * set here made the wizard and doctor report a flag as on that the app treats
- * as off.
- */
-export function isTruthy(value: string | undefined): boolean {
-  if (value === undefined) return false
-  return value.toLowerCase() === 'true' || value === '1'
 }

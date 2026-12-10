@@ -1,5 +1,3 @@
-import { existsSync } from 'fs'
-import path from 'path'
 import { createLogger } from '@sim/logger'
 import { CsvParser } from '@/lib/file-parsers/csv-parser'
 import { DocParser } from '@/lib/file-parsers/doc-parser'
@@ -99,41 +97,6 @@ const PARSERS = new Map<string, FileParser>([
 
 /** Extensions with a registered parser, for error messages. */
 const SUPPORTED_EXTENSIONS_TEXT = [...PARSERS.keys()].join(', ')
-
-/**
- * Parse a file based on its extension
- * @param filePath Path to the file
- * @param options Cancellation options for parsers that support them
- * @returns Parsed content and metadata
- */
-export async function parseFile(
-  filePath: string,
-  options: FileParseOptions = {}
-): Promise<FileParseResult> {
-  try {
-    if (!filePath) {
-      throw new Error('No file path provided')
-    }
-
-    if (!existsSync(filePath)) {
-      throw new Error(`File not found: ${filePath}`)
-    }
-
-    const extension = path.extname(filePath).toLowerCase().substring(1)
-    const parser = PARSERS.get(extension)
-
-    if (!parser) {
-      throw new Error(
-        `Unsupported file type: ${extension}. Supported types are: ${SUPPORTED_EXTENSIONS_TEXT}`
-      )
-    }
-
-    return await parser.parseFile(filePath, options)
-  } catch (error) {
-    logger.error('File parsing error:', error)
-    throw error
-  }
-}
 
 function joinWarnings(...warnings: Array<string | undefined>): string | undefined {
   const present = warnings.filter((warning): warning is string => Boolean(warning))

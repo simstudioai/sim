@@ -31,7 +31,7 @@ export type OpenApiSecurityScheme =
       }
     }
 
-export interface OpenApiInfo {
+interface OpenApiInfo {
   title: string
   description: string
   version: string
@@ -46,12 +46,12 @@ export interface OpenApiInfo {
   }
 }
 
-export interface OpenApiServer {
+interface OpenApiServer {
   url: string
   description: string
 }
 
-export interface OpenApiTag {
+interface OpenApiTag {
   name: string
   description: string
 }
@@ -97,7 +97,7 @@ export interface OpenApiStatusSuccessMetadata {
   additionalContentTypes?: readonly [string, ...string[]]
 }
 
-export type OpenApiOperationSuccess =
+type OpenApiOperationSuccess =
   | OpenApiSuccessMetadata
   | {
       byStatus: Readonly<Record<number, OpenApiStatusSuccessMetadata>>
@@ -125,7 +125,7 @@ type PresentSchema<Key extends string, Schema> = Schema extends ApiSchema
 type DocumentedResponseSchema<C extends AnyApiRouteContract> =
   C['response'] extends JsonResponseMode<infer Schema> ? { response: Schema } : { response?: never }
 
-export interface OpenApiRequestBodySchema {
+interface OpenApiRequestBodySchema {
   schema: ApiSchema
   contentTypes: readonly [string, ...string[]]
 }
