@@ -15,7 +15,7 @@ import {
   TIMEZONES,
 } from '@/lib/billing/core/organization-activity-rollup.test-helpers'
 
-const holder = vi.hoisted(() => ({ database: null as unknown as object }))
+const holder = vi.hoisted((): { database: object } => ({ database: {} }))
 
 /** Every pool of the app is this test's connection, scoped to its own schema. */
 vi.mock('@sim/db', () => {
