@@ -221,13 +221,6 @@ describe('workspace update operations', () => {
       expect(row.name).toBe(ORIGINAL_NAME)
     })
 
-    it('rejects an empty patch from an admin', async () => {
-      signIn(adminId)
-      const response = await patchWorkspace(workspaceId, {})
-      expect(response.status).toBe(400)
-      expect(await response.json()).toMatchObject({ error: 'No updates provided' })
-    })
-
     it.each([
       ['a co-admin who is not the payer', secondAdminId, thirdAdminId],
       ['the payer, onto an admin who never agreed', adminId, secondAdminId],

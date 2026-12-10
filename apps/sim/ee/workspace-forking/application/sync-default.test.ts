@@ -47,7 +47,7 @@ beforeEach(() => {
 
 /**
  * The lineage-wide write and its audit fan-out are proven against real Postgres in
- * `fork-sync.integration.ts`. This covers the one branch that suite cannot stage: an unlink
+ * `fork-sync-resources.integration.ts`. This covers the one branch that suite cannot stage: an unlink
  * committing between the root walk and the lineage lock.
  */
 describe('setForkSyncDefault', () => {
