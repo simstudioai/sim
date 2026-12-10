@@ -8,6 +8,12 @@ import { secureFetchWithValidation } from '@/lib/core/security/input-validation.
 const FETCH_TIMEOUT_MS = 5000
 const PREVIEW_DEADLINE_MS = 8000
 const MAX_HTML_BYTES = 1024 * 1024
+/**
+ * Bound at the SSRF seam only: a page larger than the parse prefix must not fail before
+ * its head can be read, so the seam admits more than {@link MAX_HTML_BYTES} while
+ * {@link readHtmlPrefix} buffers at most that prefix and cancels the rest.
+ */
+const MAX_HTML_STREAM_BYTES = 8 * 1024 * 1024
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const MAX_PREVIEW_BYTES = 128 * 1024
 const MAX_IMAGE_PIXELS = 16_000_000
@@ -23,6 +29,85 @@ function assertPublicHttps(url: string) {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
     throw new Error('Preview URLs must use HTTPS without credentials')
   }
+}
+
+/** Charset named by a `charset=` parameter, on a Content-Type or meta content value. */
+function declaredCharset(value: string): string | null {
+  const label = /charset\s*=\s*["']?\s*([^"';\s]+)/i.exec(value)?.[1]?.trim().toLowerCase()
+  return label || null
+}
+
+/**
+ * Charset named by a meta declaration, sniffed as latin-1 so the scan itself cannot
+ * fail on the bytes it is trying to identify. Only the first 4096 bytes are scanned
+ * (the HTML prescan window is 1024 bytes): an unbounded scan over an attacker-made
+ * prefix of repeated `<meta ` with no `>` is quadratic in the regex and would block
+ * the event loop, deadline signal included. The `<meta[^>]+` span also covers the
+ * http-equiv form, whose charset sits inside the content attribute.
+ */
+function metaCharset(bytes: Uint8Array): string | null {
+  const head = new TextDecoder('iso-8859-1').decode(bytes.subarray(0, 4096))
+  const label = /<meta[^>]+charset\s*=\s*["']?\s*([^\s"'>;/]+)/i
+    .exec(head)?.[1]
+    ?.trim()
+    .toLowerCase()
+  return label || null
+}
+
+/**
+ * Decode page bytes by their declared charset (Content-Type first, then meta), because
+ * `response.text()` always assumes UTF-8 and garbles legacy-encoded pages. Candidates
+ * are tried in order: an unknown label throws in TextDecoder and falls through to the
+ * next candidate instead of losing a valid later declaration, ending at UTF-8.
+ */
+function decodeHtml(bytes: Uint8Array, contentTypeHeader: string): string {
+  for (const label of [declaredCharset(contentTypeHeader), metaCharset(bytes)]) {
+    if (!label) continue
+    try {
+      return new TextDecoder(label).decode(bytes)
+    } catch {
+      /** Unknown charset label: fall through to the next candidate. */
+    }
+  }
+  return new TextDecoder('utf-8').decode(bytes)
+}
+
+/**
+ * Read at most {@link MAX_HTML_BYTES} of the body and cancel the stream past it, so an
+ * oversized page still yields the metadata in its head without buffering the rest.
+ */
+async function readHtmlPrefix(response: {
+  body: ReadableStream<Uint8Array> | null
+}): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array()
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value?.length) continue
+      const remaining = MAX_HTML_BYTES - total
+      if (value.length >= remaining) {
+        if (remaining > 0) chunks.push(value.subarray(0, remaining))
+        total = MAX_HTML_BYTES
+        break
+      }
+      chunks.push(value)
+      total += value.length
+    }
+  } finally {
+    if (total >= MAX_HTML_BYTES) await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
 }
 
 /** Bounded raster thumbnail; the browser never contacts an untrusted og:image URL. */
@@ -91,7 +176,7 @@ export async function fetchLinkPreview(
     profile: 'contentFetch',
     timeout: FETCH_TIMEOUT_MS,
     maxRedirects: 3,
-    maxResponseBytes: MAX_HTML_BYTES,
+    maxResponseBytes: MAX_HTML_STREAM_BYTES,
     signal,
     assertRedirectTarget: (redirectUrl) => {
       assertPublicHttps(redirectUrl)
@@ -102,10 +187,8 @@ export async function fetchLinkPreview(
       Accept: 'text/html,application/xhtml+xml',
     },
   })
-  const contentType = (response.headers.get('content-type') ?? '')
-    .split(';', 1)[0]
-    .trim()
-    .toLowerCase()
+  const rawContentType = response.headers.get('content-type') ?? ''
+  const contentType = rawContentType.split(';', 1)[0].trim().toLowerCase()
   if (
     response.status < 200 ||
     response.status >= 300 ||
@@ -114,7 +197,7 @@ export async function fetchLinkPreview(
     await response.body?.cancel().catch(() => {})
     return null
   }
-  const $ = cheerio.load(await response.text())
+  const $ = cheerio.load(decodeHtml(await readHtmlPrefix(response), rawContentType))
   const meta = (key: string) =>
     $(`meta[property="${key}"], meta[name="${key}"]`).first().attr('content')?.trim() || null
   const title =

@@ -20,6 +20,65 @@ function page(image = IMAGE) {
   )
 }
 
+/**
+ * Byte fixtures generated from the named text in each encoding, independent of the
+ * decoder under test: Shift_JIS 日本語ガイド / 日本語の説明です, windows-1252
+ * “Guide” résumé, EUC-KR 한국어 가이드.
+ */
+const SHIFT_JIS_TITLE = new Uint8Array([147, 250, 150, 123, 140, 234, 131, 75, 131, 67, 131, 104])
+const SHIFT_JIS_DESCRIPTION = new Uint8Array([
+  147, 250, 150, 123, 140, 234, 130, 204, 144, 224, 150, 190, 130, 197, 130, 183,
+])
+const CP1252_TITLE = new Uint8Array([
+  147, 71, 117, 105, 100, 101, 148, 32, 114, 233, 115, 117, 109, 233,
+])
+const EUC_KR_TITLE = new Uint8Array([
+  199, 209, 177, 185, 190, 238, 32, 176, 161, 192, 204, 181, 229,
+])
+
+function pageFromParts(parts: (string | Uint8Array)[], contentType: string) {
+  const encoder = new TextEncoder()
+  const chunks = parts.map((part) => (typeof part === 'string' ? encoder.encode(part) : part))
+  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0))
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return new Response(bytes, { headers: { 'content-type': contentType } })
+}
+
+function oversizedPage(totalBytes: number) {
+  const head = new TextEncoder().encode(
+    '<html><head><meta property="og:title" content="Guide"><meta property="og:description" content="A useful guide"></head><body>'
+  )
+  const bytes = new Uint8Array(totalBytes).fill(120)
+  bytes.set(head)
+  const state = { bytesRead: 0, cancelled: false }
+  let offset = 0
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= totalBytes) {
+        controller.close()
+        return
+      }
+      const chunk = bytes.subarray(offset, offset + 16384)
+      offset += chunk.length
+      state.bytesRead += chunk.length
+      controller.enqueue(chunk)
+    },
+    cancel() {
+      state.cancelled = true
+    },
+  })
+  return {
+    response: new Response(stream, {
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    }),
+    state,
+  }
+}
+
 describe('public link preview images', () => {
   beforeEach(() => fetchMock.mockReset())
 
@@ -53,7 +112,8 @@ describe('public link preview images', () => {
       expect(() => options.assertRedirectTarget('http://example.com')).toThrow()
       expect(() => options.assertRedirectTarget('https://user:password@example.com')).toThrow()
     }
-    expect(fetchMock.mock.calls[0][1].maxResponseBytes).toBe(1024 * 1024)
+    /** The seam admits a bounded stream; the buffered parse prefix stays at 1 MB. */
+    expect(fetchMock.mock.calls[0][1].maxResponseBytes).toBe(8 * 1024 * 1024)
     expect(fetchMock.mock.calls[1][1].maxResponseBytes).toBe(2 * 1024 * 1024)
   })
 
@@ -193,5 +253,100 @@ describe('public link preview images', () => {
   it('rejects credentials before making a request', async () => {
     await expect(fetchLinkPreview('https://user:password@example.com')).rejects.toThrow()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('link preview charset and oversized pages', () => {
+  beforeEach(() => fetchMock.mockReset())
+
+  it('decodes a Shift_JIS page named by its meta charset', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        [
+          '<meta charset="shift_jis"><meta property="og:title" content="',
+          SHIFT_JIS_TITLE,
+          '"><meta property="og:description" content="',
+          SHIFT_JIS_DESCRIPTION,
+          '">',
+        ],
+        'text/html'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({
+      title: '日本語ガイド',
+      description: '日本語の説明です',
+    })
+  })
+
+  it('decodes a Shift_JIS page named by its Content-Type charset', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        ['<meta property="og:title" content="', SHIFT_JIS_TITLE, '">'],
+        'text/html; charset=shift_jis'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '日本語ガイド' })
+  })
+
+  it('decodes a windows-1252 page named by its meta charset', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        ['<meta charset="windows-1252"><meta property="og:title" content="', CP1252_TITLE, '">'],
+        'text/html'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '“Guide” résumé' })
+  })
+
+  it('decodes an EUC-KR page named by its Content-Type charset', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        ['<meta property="og:title" content="', EUC_KR_TITLE, '">'],
+        'text/html; charset=euc-kr'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '한국어 가이드' })
+  })
+
+  it('decodes a UTF-8 page unchanged', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        ['<meta property="og:title" content="日本語ガイド">'],
+        'text/html; charset=utf-8'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '日本語ガイド' })
+  })
+
+  it('reads only a capped prefix of a page larger than the HTML cap', async () => {
+    const { response, state } = oversizedPage(2_200_000)
+    fetchMock.mockResolvedValueOnce(response)
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({
+      title: 'Guide',
+      description: 'A useful guide',
+    })
+    /** At most the 1 MB prefix plus one in-flight test chunk; never the full 2.2 MB. */
+    expect(state.bytesRead).toBeLessThanOrEqual(1024 * 1024 + 16384)
+    expect(state.cancelled).toBe(true)
+  })
+
+  it('falls through a bogus Content-Type charset to a valid meta charset', async () => {
+    fetchMock.mockResolvedValueOnce(
+      pageFromParts(
+        ['<meta charset="shift_jis"><meta property="og:title" content="', SHIFT_JIS_TITLE, '">'],
+        'text/html; charset=bogus-xyz'
+      )
+    )
+    expect(await fetchLinkPreview(PAGE)).toMatchObject({ title: '日本語ガイド' })
+  })
+
+  it('sniffs meta charset in bounded time on adversarial repeated <meta prefix', async () => {
+    const adversarial = '<meta '.repeat(Math.ceil((1024 * 1024) / '<meta '.length))
+    fetchMock.mockResolvedValueOnce(
+      new Response(adversarial, { headers: { 'content-type': 'text/html' } })
+    )
+    const started = performance.now()
+    await fetchLinkPreview(PAGE)
+    expect(performance.now() - started).toBeLessThan(100)
   })
 })
