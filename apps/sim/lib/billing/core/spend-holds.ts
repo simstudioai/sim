@@ -53,6 +53,14 @@ redis.call('PEXPIRE', KEYS[1], ARGV[5])
 return 1
 `
 
+/** Lowers a live hold to ARGV[3]; a released or expired hold stays gone. */
+const LOWER_SCRIPT = `
+if redis.call('HEXISTS', KEYS[1], ARGV[2]) == 1 then
+  redis.call('HSET', KEYS[1], ARGV[2], ARGV[3] .. '|' .. (tonumber(ARGV[1]) + tonumber(ARGV[4])))
+end
+return 1
+`
+
 function spendHoldsKey(payer: BillingEntity): string {
   return `${SPEND_HOLDS_KEY_PREFIX}${payer.type}:${payer.id}`
 }
@@ -92,6 +100,22 @@ export async function reserveSpendHold(
     epoch
   )
   return result === 1 ? 'granted' : result === 0 ? 'refused' : 'stale'
+}
+
+/** Lowers a spender's hold to `amount` when a call it held for ended without spending. */
+export async function lowerSpendHold(
+  payer: BillingEntity,
+  request: SpendHoldRequest
+): Promise<void> {
+  await getRedisClient().eval(
+    LOWER_SCRIPT,
+    1,
+    spendHoldsKey(payer),
+    Date.now(),
+    request.holderId,
+    request.amount,
+    SPEND_HOLD_TTL_MS
+  )
 }
 
 /** Releases a spender's hold once its spend is in the payer's ledger. */

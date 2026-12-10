@@ -36,10 +36,29 @@ import { executionLogger } from '@/lib/logs/execution/logger'
 import { calculateCostSummary } from '@/lib/logs/execution/logging-factory'
 import type { WorkflowState } from '@/lib/logs/types'
 import type { ExecutionContext } from '@/executor/types'
+import { executeProviderRequest } from '@/providers'
 import { prepareConversationGeneration } from '@/providers/conversation-generation'
 import { bindConversationRequestContext } from '@/providers/conversation-history'
 import { RunUsageLimitError } from '@/providers/run-usage-limit'
 import type { ProviderRequest } from '@/providers/types'
+
+/** The provider's network call: each test decides how it answers once the call is prepared. */
+const { providerCall } = vi.hoisted(() => ({ providerCall: { fails: false } }))
+vi.mock('@/providers/registry', async () => {
+  const { prepareConversationGeneration } = await import('@/providers/conversation-generation')
+  return {
+    getProviderExecutor: async () => ({
+      executeRequest: async (request: ProviderRequest) => {
+        await prepareConversationGeneration(request, 'anthropic', {
+          messages: [{ role: 'user', content: 'Write a long report.' }],
+          max_tokens: request.maxTokens,
+        })
+        if (providerCall.fails) throw new Error('Provider unavailable')
+        return { content: '', model: request.model }
+      },
+    }),
+  }
+})
 
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -185,7 +204,7 @@ async function startRun(payer: Payer): Promise<ExecutionContext> {
 /** The run's next hosted model call reaching its provider, as every provider adapter starts it. */
 async function startModelCall(
   run: ExecutionContext,
-  options: { attachmentBytes?: number } = {}
+  options: { attachmentBytes?: number; promptCharacters?: number } = {}
 ): Promise<void> {
   const attachmentUrl = 'https://files.example.test/report.pdf'
   const request: ProviderRequest = {
@@ -221,7 +240,7 @@ async function startModelCall(
       {
         role: 'user',
         content: [
-          { type: 'text', text: 'Write a long report.' },
+          { type: 'text', text: 'a'.repeat(options.promptCharacters ?? 1) },
           ...(options.attachmentBytes
             ? [{ type: 'document', source: { type: 'url', url: attachmentUrl } }]
             : []),
@@ -316,6 +335,35 @@ describe('a capped payer’s concurrent runs', () => {
     await expect(startModelCall(second, { attachmentBytes: 3_000_000 })).rejects.toBeInstanceOf(
       RunUsageLimitError
     )
+  })
+
+  it('holds a caching model’s input at the cache-write premium', async () => {
+    const payer = await createPayer(3.3)
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    await startModelCall(first)
+    await expect(startModelCall(second, { promptCharacters: 250_000 })).rejects.toBeInstanceOf(
+      RunUsageLimitError
+    )
+  })
+
+  it('drops a failed call’s hold, so another run is not refused over spend that never happened', async () => {
+    const payer = await createPayer()
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    providerCall.fails = true
+    await expect(
+      executeProviderRequest(
+        'anthropic',
+        { model: MODEL, maxTokens: MAX_OUTPUT_TOKENS },
+        { executionContext: first, settledCost: { input: 0, output: 0, total: 0 } }
+      )
+    ).rejects.toThrow('Provider unavailable')
+    providerCall.fails = false
+
+    await expect(startModelCall(second)).resolves.toBeUndefined()
   })
 
   it('reads the headroom again when another run records its spend between the read and the hold', async () => {

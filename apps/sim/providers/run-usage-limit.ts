@@ -1,6 +1,10 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { readMidRunUsageVerdict, runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
+import { lowerSpendHold } from '@/lib/billing/core/spend-holds'
 import { NEAR_LIMIT_USAGE_GATE_TTL_MS } from '@/lib/billing/core/usage-gate-cache'
 import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
+import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
@@ -9,6 +13,8 @@ import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import type { ModelCost } from '@/providers/cost-policy'
 import type { TokenUsageCost } from '@/providers/pricing'
 import type { ProviderRuntimeContext } from '@/providers/runtime-context'
+
+const logger = createLogger('RunUsageLimit')
 
 /**
  * A run stopped at its payer's usage limit. Providers pass it through unwrapped (see
@@ -60,6 +66,28 @@ export function recordModelStepCost(
   if (!unrecorded) return
   unrecorded.total += cost.total
   holdCallCost(runtime, unrecorded, 0)
+}
+
+/**
+ * Drops the request's in-flight call estimate when its call fails without settling, from the
+ * run's total and from its shared hold, so a fallback call is not refused over spend that never
+ * happened. A hold that cannot be lowered stays higher than needed until the run's next call.
+ */
+export async function releaseHeldCallCost(runtime: ProviderRuntimeContext): Promise<void> {
+  const executionContext = runtime.executionContext
+  const unrecorded = executionContext?.unrecordedModelCost
+  if (!unrecorded || !runtime.heldCallCost) return
+  holdCallCost(runtime, unrecorded, 0)
+  const attribution = executionContext.metadata.billingAttribution
+  const holderId = unrecorded.spendHoldId
+  if (!isHosted || !isBillingEnabled || !holderId || !attribution) return
+  if (runCapEnforcement(attribution) !== 'strict') return
+  const amount = unrecorded.total + (unrecorded.heldCallCost ?? 0)
+  await lowerSpendHold(attribution.billingEntity, { holderId, amount }).catch((error) =>
+    logger.warn('Spend hold could not be lowered after a failed call', {
+      error: getErrorMessage(error),
+    })
+  )
 }
 
 /** Replaces the request's in-flight call estimate in its run's total of them. */

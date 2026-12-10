@@ -25,6 +25,7 @@ import { priceModelUsage, resolveModelCostPolicy } from '@/providers/cost-policy
 import { assertRunWithinUsageLimit, RunUsageLimitError } from '@/providers/run-usage-limit'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { Message, ProviderRequest } from '@/providers/types'
+import { supportsPromptCaching } from '@/providers/utils'
 
 interface GenerationItem {
   value: unknown
@@ -272,6 +273,9 @@ function outputTokens(request: ProviderRequest, payload: Record<string, unknown>
   return getConversationModelLimits(request.model).outputTokens
 }
 
+/** The highest cache-write premium over the input rate: Anthropic's one-hour write. */
+const MAX_CACHE_WRITE_RATE = 2
+
 /** The provider payload field holding the generation's message list. */
 function generationItemsKey(protocol: ConversationProtocol): string {
   return protocol === 'responses' ? 'input' : protocol === 'gemini' ? 'contents' : 'messages'
@@ -306,7 +310,15 @@ function worstCaseGenerationCost(
     limits.contextWindow
   )
   const output = Math.min(outputTokens(request, record), limits.outputTokens)
-  return priceModelUsage(request.model, { input, output }, policy).total
+  // A cache write bills its input at a premium, so a caching model's input is priced as one.
+  const usage = supportsPromptCaching(request.model)
+    ? {
+        input: 0,
+        output,
+        cacheWrites: [{ tokens: input, inputRateMultiplier: MAX_CACHE_WRITE_RATE }],
+      }
+    : { input, output }
+  return priceModelUsage(request.model, usage, policy).total
 }
 
 function nativeSummaryMessage(summary: Message, protocol: ConversationProtocol): unknown {
