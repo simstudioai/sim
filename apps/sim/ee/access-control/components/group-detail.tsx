@@ -702,6 +702,7 @@ export function GroupDetail({
     'disable-oauth-app-access': (
       <OAuthClientOrigins
         value={editingConfig.allowedOAuthClientOrigins}
+        savedValue={viewingGroup.config.allowedOAuthClientOrigins}
         onChange={(allowedOAuthClientOrigins) =>
           setEditingConfig((previous) => ({ ...previous, allowedOAuthClientOrigins }))
         }
