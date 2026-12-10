@@ -101,7 +101,7 @@ export const gmailListHistoryV2Tool: ToolConfig<GmailListHistoryParams, GmailLis
         for (const type of parseHistoryTypes(params.historyTypes)) {
           searchParams.append('historyTypes', type)
         }
-        const labelId = params.labelId?.trim()
+        const labelId = String(params.labelId ?? '').trim()
         if (labelId) {
           searchParams.append('labelId', labelId)
         }

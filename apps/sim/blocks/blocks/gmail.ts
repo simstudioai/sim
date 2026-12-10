@@ -992,6 +992,15 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
     mode: 'advanced',
     required: false,
   },
+  {
+    id: 'historyPageToken',
+    title: 'Page Token',
+    type: 'short-input',
+    placeholder: 'nextPageToken from a previous List History',
+    condition: { field: 'operation', value: 'list_history_gmail' },
+    mode: 'advanced',
+    required: false,
+  },
 ]
 
 function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
@@ -1040,7 +1049,7 @@ function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
           {
             ...subBlock,
             placeholder: 'nextPageToken from a previous search or list',
-            condition: { field: 'operation', value: HISTORY_PAGINATED_OPERATIONS },
+            condition: { field: 'operation', value: PAGINATED_OPERATIONS },
           },
         ]
       case 'manualLabelId':
@@ -1171,6 +1180,7 @@ export const GmailV2Block: BlockConfig = {
           attachmentFileName,
           attachmentMimeType,
           historyLabelId,
+          historyPageToken,
           ...rest
         } = mapped
         if (LABEL_WRITE_OPERATIONS.includes(operation)) {
@@ -1212,6 +1222,7 @@ export const GmailV2Block: BlockConfig = {
         }
         if (operation === 'list_history_gmail') {
           rest.labelId = blockFieldOrToolArg(context, historyLabelId, rest.labelId)
+          rest.pageToken = blockFieldOrToolArg(context, historyPageToken, rest.pageToken)
         }
         return rest
       },
@@ -1258,6 +1269,7 @@ export const GmailV2Block: BlockConfig = {
         'Comma-separated history types (messageAdded, messageDeleted, labelAdded, labelRemoved)',
     },
     historyLabelId: { type: 'string', description: 'Label ID to filter history by' },
+    historyPageToken: { type: 'string', description: 'Page token from a previous List History' },
   },
   outputs: {
     // V2 tool outputs (API-aligned)

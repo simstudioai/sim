@@ -49,7 +49,7 @@ export const gmailSendDraftV2Tool: ToolConfig<GmailSendDraftParams, GmailSendDra
       Authorization: `Bearer ${params.accessToken}`,
       'Content-Type': 'application/json',
     }),
-    body: (params: GmailSendDraftParams) => ({ id: params.draftId.trim() }),
+    body: (params: GmailSendDraftParams) => ({ id: String(params.draftId ?? '').trim() }),
   },
 
   transformResponse: async (response: Response) => {

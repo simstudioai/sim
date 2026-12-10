@@ -7905,8 +7905,7 @@
             "value": [
               "search_gmail",
               "list_drafts_gmail",
-              "list_threads_gmail",
-              "list_history_gmail"
+              "list_threads_gmail"
             ]
           },
           "required": false
@@ -8514,6 +8513,21 @@
           "storage": "native",
           "acceptsNumber": true,
           "title": "Label ID",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "historyPageToken",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Page Token",
           "mode": "advanced",
           "surface": "action",
           "condition": {

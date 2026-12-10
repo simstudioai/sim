@@ -86,8 +86,8 @@ export const gmailGetAttachmentV2Tool: ToolConfig<
   transformResponse: async (response, params, context) => {
     const budget = new AttachmentDownloadBudget({ signal: context?.signal })
     const buffer = await readGmailAttachmentBody(response, budget)
-    const name = params?.fileName?.trim() || DEFAULT_ATTACHMENT_NAME
-    const mimeType = params?.mimeType?.trim() || DEFAULT_ATTACHMENT_MIME_TYPE
+    const name = String(params?.fileName ?? '').trim() || DEFAULT_ATTACHMENT_NAME
+    const mimeType = String(params?.mimeType ?? '').trim() || DEFAULT_ATTACHMENT_MIME_TYPE
     return {
       success: true,
       output: {
