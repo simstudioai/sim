@@ -58,6 +58,7 @@ import { getAllBlocks } from '@/blocks'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
+import { OAuthClientOrigins } from '@/ee/access-control/components/oauth-client-origins'
 import {
   BlockToolRow,
   PermissionBulkSelect,
@@ -696,6 +697,15 @@ export function GroupDetail({
         searchPlaceholder='Search authentication modes...'
         emptyLabel='No modes available.'
         {...controls}
+      />
+    ),
+    'disable-oauth-app-access': (
+      <OAuthClientOrigins
+        value={editingConfig.allowedOAuthClientOrigins}
+        onChange={(allowedOAuthClientOrigins) =>
+          setEditingConfig((previous) => ({ ...previous, allowedOAuthClientOrigins }))
+        }
+        disabled={editingConfig.disableOAuthAppAccess}
       />
     ),
     'hide-knowledge-base': (

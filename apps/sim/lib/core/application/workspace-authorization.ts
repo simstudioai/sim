@@ -25,6 +25,7 @@ import {
   capabilityDeniedBy,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 
 /**
  * The person whose permission group governs `principal`, or `null` when no
@@ -287,7 +288,30 @@ export async function requireUserCredentialCapabilities(
       )
     }
     await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
+    await requireOAuthClientAllowed(principal, context, executor)
   }
+}
+
+/** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
+async function requireOAuthClientAllowed(
+  principal: OAuthAccessTokenPrincipal,
+  context: WorkspaceAuthorizationContext,
+  executor?: DbOrTx
+): Promise<void> {
+  if (context.workspaceOrganizationId === null) return
+  const config = executor
+    ? await resolvePermissionGroupConfig(
+        principal.userId,
+        context.workspaceId,
+        context.workspaceOrganizationId,
+        executor
+      )
+    : await resolvePermissionGroupConfig(
+        principal.userId,
+        context.workspaceId,
+        context.workspaceOrganizationId
+      )
+  await assertOAuthClientAllowed(config, principal.clientId, executor)
 }
 
 async function requirePersonalApiKeysAllowed(

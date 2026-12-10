@@ -2155,6 +2155,7 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -2529,6 +2530,7 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -3927,6 +3929,7 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -4007,6 +4010,7 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -4143,6 +4147,8 @@ export type CreatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthClientOrigins?: Array<string> | null
+    disableLocalOAuthClients?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4200,6 +4206,8 @@ type CreatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthClientOrigins: Array<string> | null
+    disableLocalOAuthClients: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -5622,6 +5630,7 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -5702,6 +5711,7 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -6781,6 +6791,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -6890,6 +6901,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -8602,6 +8614,8 @@ type GetPermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthClientOrigins: Array<string> | null
+    disableLocalOAuthClients: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -11075,6 +11089,8 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthClientOrigins: Array<string> | null
+    disableLocalOAuthClients: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12632,6 +12648,7 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -12741,6 +12758,7 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -12851,6 +12869,7 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -13255,6 +13274,8 @@ type ListPermissionGroupsResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthClientOrigins: Array<string> | null
+    disableLocalOAuthClients: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -15647,6 +15668,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableLocalOAuthClients'
         }
       | {
           kind: 'integration'
@@ -15739,6 +15761,8 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthClientOrigins'
+      | 'disableLocalOAuthClients'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15806,6 +15830,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableLocalOAuthClients'
         }
       | {
           kind: 'integration'
@@ -15898,6 +15923,8 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableKnowledgeBaseExport'
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
+      | 'allowedOAuthClientOrigins'
+      | 'disableLocalOAuthClients'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17615,6 +17642,7 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableLocalOAuthClients'
       }
     | {
         kind: 'integration'
@@ -19417,6 +19445,8 @@ export type UpdatePermissionGroupBody = {
     defaultAgentModel?: string | null
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
+    allowedOAuthClientOrigins?: Array<string> | null
+    disableLocalOAuthClients?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19474,6 +19504,8 @@ type UpdatePermissionGroupResponseRef0 = {
     defaultAgentModel: string | null
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
+    allowedOAuthClientOrigins: Array<string> | null
+    disableLocalOAuthClients: boolean
   }
   isDefault: boolean
   membershipMode: string

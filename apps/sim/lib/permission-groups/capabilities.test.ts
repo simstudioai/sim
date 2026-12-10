@@ -54,6 +54,39 @@ describe('computer use capability rule', () => {
   })
 })
 
+describe('OAuth app capability rule', () => {
+  const client = CAPABILITY_RULES['oauth_apps.client']
+  const web = 'https://claude.ai/api/mcp/auth_callback'
+  const loopback = 'http://127.0.0.1:33418/callback'
+  const appScheme = 'cursor://anysphere.cursor-mcp/oauth/callback'
+
+  it('allows every callback while nothing is restricted', () => {
+    for (const uri of [web, loopback, appScheme])
+      expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, uri)).toBe(false)
+  })
+
+  it('reads web callbacks by origin: null allows all, a list only its origins, empty none', () => {
+    const listed = configWith({ allowedOAuthClientOrigins: ['https://claude.ai'] })
+    expect(client.deniedBy(listed, web)).toBe(false)
+    expect(client.deniedBy(listed, 'https://claude.ai.evil.example/callback')).toBe(true)
+    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), web)).toBe(true)
+  })
+
+  it('treats loopback hosts on any port and app schemes as one local group', () => {
+    const withheld = configWith({ disableLocalOAuthClients: true })
+    for (const uri of [loopback, 'https://localhost/callback', 'http://[::1]/cb', appScheme])
+      expect(client.deniedBy(withheld, uri)).toBe(true)
+    expect(client.deniedBy(withheld, web)).toBe(false)
+    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), loopback)).toBe(false)
+  })
+
+  it('refuses an unreadable callback while any restriction is set', () => {
+    expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, 'not a url')).toBe(false)
+    expect(client.deniedBy(configWith({ disableLocalOAuthClients: true }), 'not a url')).toBe(true)
+    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), 'not a url')).toBe(true)
+  })
+})
+
 /**
  * The config keys a rule's decision actually reads. Evaluated against the unrestricted
  * config, where every key is off, `null`, or empty, so no `||` short-circuits past a key

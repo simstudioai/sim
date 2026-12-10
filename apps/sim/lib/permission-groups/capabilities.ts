@@ -4,6 +4,7 @@ import type {
   PermissionGroupConfig,
   PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
+import { classifyOAuthRedirectUri } from '@/lib/permission-groups/oauth-redirects'
 
 /**
  * Every capability a permission group can withhold.
@@ -60,6 +61,7 @@ export const CAPABILITY_IDS = [
   'knowledge.export',
   'project_issues.use',
   'computer_use.use',
+  'oauth_apps.client',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -448,6 +450,24 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Computer use',
     deniedBy: (config) => config.disableComputerUse || config.hideCopilot,
+  },
+  /**
+   * Decided per callback the app registered. Nothing records which callback a
+   * grant used, so an app passes only when all of them pass: an app listing an
+   * allowed origin beside a loopback callback is refused while local apps are.
+   */
+  'oauth_apps.client': {
+    kind: 'parameterized',
+    configKeys: ['allowedOAuthClientOrigins', 'disableLocalOAuthClients'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'This OAuth app',
+    deniedBy: (config: PermissionGroupConfig, redirectUri: string) => {
+      const target = classifyOAuthRedirectUri(redirectUri)
+      if (target.kind === 'local') return config.disableLocalOAuthClients
+      if (target.kind === 'web')
+        return allowlistDenies(config.allowedOAuthClientOrigins, target.origin)
+      return config.disableLocalOAuthClients || config.allowedOAuthClientOrigins !== null
+    },
   },
 } satisfies { readonly [K in PermissionGroupCapability]: CapabilityRule }
 
