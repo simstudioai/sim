@@ -81,8 +81,11 @@ function directiveOn(line: string): string | null {
   return DIRECTIVE_STATEMENT.exec(statement)?.[2] ?? null
 }
 
-/** Comments and whitespace ahead of a module's first statement. */
-const LEADING_COMMENTS = /^(?:\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/))*\s*/
+/**
+ * Comments and whitespace ahead of a module's first statement. Each piece matches one way only (a
+ * line comment runs to its newline, a block comment cannot contain `*\/`), so it never backtracks.
+ */
+const LEADING_COMMENTS = /^(?:\s|\/\/[^\n]*(?=\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*/
 
 /**
  * The module's leading directive prologue, if any. A directive must be the first statement;
