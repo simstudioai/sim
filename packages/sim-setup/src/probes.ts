@@ -95,7 +95,7 @@ export function redisPing(url: string, timeoutMs = 2000): Promise<{ ok: boolean;
  */
 export async function selfCheckReport(
   cronSecret: string,
-  timeoutMs = 30_000
+  timeoutMs = 15_000
 ): Promise<{ status: number; body: unknown } | null> {
   try {
     const res = await fetch('http://localhost:3000/api/cron/self-check?realtime=1', {

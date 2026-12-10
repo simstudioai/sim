@@ -39,13 +39,16 @@ global:
 
 # Main application
 app:
+  enabled: true
   replicaCount: 2
   
   resources:
     limits:
       memory: "4Gi"
+      cpu: "2000m"
     requests:
       memory: "2Gi"
+      cpu: "1000m"
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
@@ -77,6 +80,7 @@ app:
 
 # Realtime service
 realtime:
+  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -97,6 +101,7 @@ realtime:
 
 # Database migrations
 migrations:
+  enabled: true
   
   resources:
     limits:
@@ -130,14 +135,12 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-  
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
   # Realtime is routed on this host under /socket.io (ingress.realtime defaults).
   app:
     host: simstudio.acme.com
-  
   tls:
     enabled: true
     secretName: simstudio-tls-secret
@@ -152,7 +155,6 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 20
   targetCPUUtilizationPercentage: 70
-
 podDisruptionBudget:
   enabled: true
   maxUnavailable: 1  

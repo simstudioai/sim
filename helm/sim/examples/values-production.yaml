@@ -32,11 +32,16 @@ global:
 
 # Main application
 app:
+  enabled: true
   replicaCount: 2
 
   resources:
+    limits:
+      memory: "8Gi"
+      cpu: "2000m"
     requests:
       memory: "6Gi"
+      cpu: "1000m"
   
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
@@ -76,17 +81,27 @@ app:
 
 # Realtime service
 realtime:
+  enabled: true
   # Safe to scale: Socket.IO bridges events across pods through its Redis
   # adapter. Sim requires Redis — the chart bundles it (redis.enabled) unless
   # you supply REDIS_URL for a managed instance.
   replicaCount: 2
 
+  resources:
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+  
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
     BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
 
 # Database migrations
 migrations:
+  enabled: true
   resources:
     limits:
       memory: "2Gi"
@@ -97,6 +112,7 @@ migrations:
 
 # PostgreSQL database
 postgresql:
+  enabled: true
   
   # Database authentication (REQUIRED - set secure credentials)
   auth:
@@ -114,6 +130,7 @@ postgresql:
   
   # Persistent storage configuration
   persistence:
+    enabled: true
     storageClass: ""  # your cluster's StorageClass (empty = cluster default)
     size: 50Gi
   
@@ -122,7 +139,6 @@ postgresql:
   # only exists when the chart creates its CA issuer.
   tls:
     enabled: true
-  
   # PostgreSQL performance configuration for production
   config:
     sharedBuffers: "2GB"
@@ -136,7 +152,6 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-  
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
   
@@ -144,11 +159,9 @@ ingress:
   # (ingress.realtime defaults).
   app:
     host: sim.acme.ai
-  
   # TLS configuration
   tls:
     enabled: true
-
 # Chart-managed CA issuer — required for postgresql.tls above (issuerRef sim-ca-issuer)
 certManager:
   enabled: true
@@ -196,6 +209,7 @@ telemetry:
   resources:
     limits:
       memory: "1Gi"
+      cpu: "500m"
     requests:
       memory: "512Mi"
       cpu: "200m"

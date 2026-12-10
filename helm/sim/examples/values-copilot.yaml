@@ -57,7 +57,6 @@ copilot:
       - name: sim-copilot-registry
     image:
       tag: ""  # REQUIRED: the main-<commit> tag from the Mothership release notes (or set digest)
-    
     replicaCount: 2
 
     # Keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)
@@ -70,6 +69,9 @@ copilot:
     #   workload-type: copilot
     
     resources:
+      limits:
+        memory: "2Gi"
+        cpu: "1000m"
       requests:
         memory: "1Gi"
         cpu: "500m"
@@ -97,6 +99,7 @@ copilot:
 
     # Create a Secret from the values above. Set create=false to reference an existing secret instead.
     secret:
+      create: true
       name: ""
       annotations: {}
     
@@ -107,10 +110,10 @@ copilot:
   
   # Internal PostgreSQL database (disable to use an external database)
   postgresql:
+    enabled: true
     
     auth:
       password: ""  # REQUIRED - set via --set copilot.postgresql.auth.password
-    
     nodeSelector: {}
     # nodeSelector:
     #   workload-type: copilot
@@ -125,8 +128,6 @@ copilot:
     
     persistence:
       enabled: true
-      size: 10Gi
-  
   # External database configuration (only used when postgresql.enabled=false)
   database:
     existingSecretName: ""
@@ -134,8 +135,12 @@ copilot:
   
   # Migration job
   migrations:
+    enabled: true
     
     resources:
+      limits:
+        memory: "512Mi"
+        cpu: "500m"
       requests:
         memory: "256Mi"
         cpu: "100m"

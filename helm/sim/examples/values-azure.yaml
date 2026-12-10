@@ -53,6 +53,7 @@ global:
 
 # Main application
 app:
+  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
@@ -120,6 +121,7 @@ app:
 
 # Realtime service
 realtime:
+  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -135,6 +137,7 @@ realtime:
       memory: "4Gi"
     requests:
       memory: "1Gi"
+      cpu: "250m"
   
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
@@ -147,6 +150,7 @@ migrations:
 
 # PostgreSQL database
 postgresql:
+  enabled: true
 
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized VM sizes):
@@ -160,18 +164,19 @@ postgresql:
   
   # Resource allocation for production workloads
   resources:
+    limits:
+      memory: "2Gi"
     requests:
       memory: "1Gi"
       cpu: "500m"
   
   # Persistent storage using Azure Managed Disk
   persistence:
+    enabled: true
     storageClass: "managed-csi"
-  
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-  
   # PostgreSQL performance tuning for Azure infrastructure
   config:
     maxConnections: 1000
@@ -182,7 +187,7 @@ postgresql:
 # Ollama AI models with GPU acceleration (Azure NC-series VMs)
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
-
+  enabled: false
   # GPU node targeting - uncomment and customize for GPU node pools
   # Recommended: NC6s_v3 or NC12s_v3 VMs
   # nodeSelector:
@@ -197,16 +202,18 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-  
   resources:
+    limits:
+      memory: "8Gi"
+      nvidia.com/gpu: "1"
     requests:
       memory: "4Gi"
       cpu: "1000m"
   
   # High-performance storage for AI models (use managed-csi-premium for GPU workloads)
   persistence:
+    enabled: true
     storageClass: "managed-csi-premium"
-  
   env:
     NVIDIA_DRIVER_CAPABILITIES: "all"
     OLLAMA_LOAD_TIMEOUT: "-1"
@@ -216,7 +223,6 @@ ollama:
 # Ingress configuration
 ingress:
   enabled: true
-
   annotations:
     # cert-manager issues the certificate into ingress.tls.secretName below —
     # without this annotation (and cert-manager installed) nginx serves its
@@ -226,7 +232,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-
   # Realtime service
   realtime:
     host: simstudio-ws.acme.com
@@ -241,6 +246,7 @@ ingress:
 
 # Internal Ingress configuration
 ingressInternal:
+  enabled: false
   className: azure-application-gateway
 
   annotations:
@@ -249,11 +255,9 @@ ingressInternal:
   # Main application
   app:
     host: simstudio-internal.acme.local
-
   # Realtime service
   realtime:
     host: simstudio-internal.acme.local
-
   # TLS configuration
   tls:
     enabled: true

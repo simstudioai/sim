@@ -884,12 +884,6 @@ async function checkOllama(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   ]
 }
 
-/**
- * The five probes are independent, so they run concurrently — serially this is
- * the sum of every timeout (~17s worst case) on a command whose whole job is to
- * tell you what's broken. Results are concatenated in a fixed order so the
- * report stays deterministic regardless of which probe settles first.
- */
 interface SelfCheckEntry {
   name: string
   status: string
@@ -974,6 +968,12 @@ async function checkSelfCheck(ctx: CheckContext): Promise<Finding[]> {
   return [{ group: 'live', status: 'pass', message: `self-check passed (${passed.join(', ')})` }]
 }
 
+/**
+ * The six probes are independent, so they run concurrently — serially this is
+ * the sum of every timeout (~32s worst case) on a command whose whole job is to
+ * tell you what's broken. Results are concatenated in a fixed order so the
+ * report stays deterministic regardless of which probe settles first.
+ */
 async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const sim = ctx.primary
   const [database, redis, app, realtime, ollama, selfCheck] = await Promise.all([

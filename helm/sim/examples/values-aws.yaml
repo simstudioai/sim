@@ -52,6 +52,7 @@ global:
 
 # Main application
 app:
+  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
@@ -62,8 +63,10 @@ app:
   resources:
     limits:
       memory: "4Gi"
+      cpu: "2000m"
     requests:
       memory: "2Gi"
+      cpu: "1000m"
   
   # Production URLs (REQUIRED - update with your actual domain names)
   env:
@@ -103,6 +106,7 @@ app:
 
 # Realtime service
 realtime:
+  enabled: true
   # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
   # adapter. Sim requires Redis — the chart bundles it unless you set
   # redis.enabled=false and supply REDIS_URL yourself.
@@ -128,6 +132,7 @@ realtime:
 
 # Database migrations
 migrations:
+  enabled: true
   
   resources:
     limits:
@@ -139,6 +144,7 @@ migrations:
 
 # PostgreSQL database
 postgresql:
+  enabled: true
 
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized EC2 instances like r5.large):
@@ -161,13 +167,12 @@ postgresql:
   
   # Persistent storage using AWS EBS volumes
   persistence:
+    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
     size: 50Gi
-  
   # SSL/TLS configuration (requires cert-manager to be installed)
   tls:
     enabled: false  # Set to true if cert-manager is installed
-  
   # PostgreSQL performance tuning for AWS infrastructure
   config:
     sharedBuffers: "2GB"
@@ -177,7 +182,7 @@ postgresql:
 # Ollama AI models with GPU acceleration (AWS EC2 GPU instances)
 # Set ollama.enabled: false if you don't need local AI models
 ollama:
-
+  enabled: false
   # GPU node targeting - uncomment and customize for GPU instances
   # Recommended: g4dn.xlarge or p3.2xlarge instances
   # nodeSelector:
@@ -192,19 +197,19 @@ ollama:
   # GPU resource allocation for AI model serving
   gpu:
     enabled: true
-  
   resources:
     limits:
       memory: "16Gi"
       cpu: "4000m"
+      nvidia.com/gpu: "1"
     requests:
       memory: "8Gi"
       cpu: "2000m"
   
   # High-performance storage for AI models
   persistence:
+    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
-  
   env:
     NVIDIA_DRIVER_CAPABILITIES: "all"
     OLLAMA_LOAD_TIMEOUT: "-1"
@@ -226,7 +231,6 @@ ingress:
   # Main application
   app:
     host: simstudio.acme.com
-  
   # Realtime service
   realtime:
     host: simstudio-ws.acme.com
@@ -271,6 +275,7 @@ affinity:
 
 # Service Account with IAM roles for service account (IRSA) integration
 serviceAccount:
+  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/SimStudioServiceRole"
 # -----------------------------------------------------------------------------

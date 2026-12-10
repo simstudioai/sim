@@ -92,6 +92,7 @@ redis:
   enabled: false
 
 cronjobs:
+  enabled: true
   # Sim's own scheduler image carries the shell and curl the jobs run with.
   image:
     repository: simstudioai/cron
@@ -102,6 +103,7 @@ tests:
   enabled: false
 
 serviceAccount:
+  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/sim-license" # EDIT: the IRSA role
 

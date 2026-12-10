@@ -24,13 +24,15 @@ global:
 
 # Main application
 app:
-  
+  enabled: true
   # Resource allocation for development environment
   resources:
     limits:
       memory: "4Gi"
+      cpu: "2000m"
     requests:
       memory: "2Gi"
+      cpu: "1000m"
   
   # Development URLs
   env:
@@ -50,7 +52,7 @@ app:
 
 # Realtime service
 realtime:
-  
+  enabled: true
   # Resource allocation for realtime WebSocket service in development
   resources:
     limits:
@@ -70,6 +72,7 @@ migrations:
 
 # PostgreSQL database
 postgresql:
+  enabled: true
   
   # Simple authentication for development
   auth:
@@ -104,7 +107,6 @@ postgresql:
     maxConnections: 100
     sharedBuffers: "256MB"
     maxWalSize: "1GB"
-
 # Ollama AI models (disabled by default for development)
 ollama:
   enabled: false
