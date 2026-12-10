@@ -485,11 +485,15 @@ describe('enforceTrialCardEligibilityForCheckout', () => {
       trialingStripeSubscription(stripeSubscriptionId, 'pm_2')
     )
 
-    await enforceTrialCardEligibilityForCheckout({
+    const trial = await enforceTrialCardEligibilityForCheckout({
       mode: 'subscription',
       subscription: stripeSubscriptionId,
     } as Stripe.Checkout.Session)
 
+    expect(trial).toMatchObject({
+      subscription: { plan: PRO_PLAN, referenceId: userId },
+      verdict: { status: 'refused', refusal: 'card-already-trialed' },
+    })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledExactlyOnceWith(
       stripeSubscriptionId,
       { trial_end: 'now' },

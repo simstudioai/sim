@@ -117,6 +117,7 @@ import {
 import {
   activateSubscription,
   logUnresolvedStripePlan,
+  sendPlanWelcomeEmailOnce,
 } from '@/lib/billing/subscriptions/activation'
 import {
   enforceTrialCardEligibilityForCheckout,
@@ -1845,7 +1846,15 @@ export const auth = betterAuth({
                     break
                   }
                   case 'checkout.session.completed': {
-                    await enforceTrialCardEligibilityForCheckout(event.data.object)
+                    const trial = await enforceTrialCardEligibilityForCheckout(event.data.object)
+                    if (trial) {
+                      await sendPlanWelcomeEmailOnce(
+                        event.id,
+                        trial.subscription,
+                        trial.stripeSubscription,
+                        trial.verdict
+                      )
+                    }
                     await handleEnterpriseAutoPaySetup(event.data.object)
                     break
                   }

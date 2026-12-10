@@ -14,7 +14,7 @@ import {
 import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isLegacyPlan, isPro } from '@/lib/billing/plan-helpers'
 import { resolvePlanFromStripeSubscription } from '@/lib/billing/plans'
-import { enforceTrialCardEligibility } from '@/lib/billing/trial'
+import { enforceTrialCardEligibility, type TrialCardVerdict } from '@/lib/billing/trial'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { handleSubscriptionCreated } from '@/lib/billing/webhooks/subscription'
 
@@ -83,7 +83,7 @@ export async function activateSubscription({
         subscriptionId: subscription.id,
         error: toError(error).message,
       })
-      // Unconfirmed until the retry settles it, so the welcome email promises no trial.
+      // The welcome email waits for the retry: its text depends on the verdict.
       return null
     }
   )
@@ -156,18 +156,38 @@ export async function activateSubscription({
 
   await syncSubscriptionUsageLimits({ ...resolvedSubscription, billingInterval })
 
-  // Sent once per activation: a sponsorship's issue operation can run activation again after a
-  // later step fails.
+  if (trialVerdict) {
+    await sendPlanWelcomeEmailOnce(
+      idempotencyKey,
+      resolvedSubscription,
+      stripeSubscription,
+      trialVerdict
+    )
+  }
+}
+
+/**
+ * Sends a new subscription's welcome email once per activation, so the completion hook and the
+ * retried checkout webhook (which runs the trial card check again) send it only once between them,
+ * and a sponsorship's issue operation can run activation again after a later step fails. The email
+ * says whether the trial started or why it was refused.
+ */
+export async function sendPlanWelcomeEmailOnce(
+  idempotencyKey: string,
+  subscription: { id: string; plan: string | null; referenceId: string },
+  stripeSubscription: Stripe.Subscription,
+  trialVerdict: TrialCardVerdict
+): Promise<void> {
   await stripeWebhookIdempotency.executeWithIdempotency(
     'plan-welcome-email',
     idempotencyKey,
     async () => {
-      await sendPlanWelcomeEmail(resolvedSubscription, {
+      await sendPlanWelcomeEmail(subscription, {
         trialEnd:
-          trialVerdict?.status === 'kept' && stripeSubscription.trial_end
+          trialVerdict.status === 'kept' && stripeSubscription.trial_end
             ? new Date(stripeSubscription.trial_end * 1000)
             : null,
-        trialRefusal: trialVerdict?.status === 'refused' ? trialVerdict.refusal : undefined,
+        trialRefusal: trialVerdict.status === 'refused' ? trialVerdict.refusal : undefined,
       })
     }
   )

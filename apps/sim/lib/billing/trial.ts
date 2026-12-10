@@ -93,7 +93,7 @@ export type TrialRefusal =
  * once, so Stripe charges the card for the first period as for any paid checkout. `not-a-trial`
  * is any subscription other than a Pro checkout trial, which the check leaves alone.
  */
-type TrialCardVerdict =
+export type TrialCardVerdict =
   | { status: 'kept' }
   | { status: 'refused'; refusal: TrialRefusal }
   | { status: 'not-a-trial' }
@@ -149,26 +149,33 @@ export async function enforceTrialCardEligibility(
  * Stripe retries on failure, so a check that failed in the plugin's completion hook still runs.
  * A trial whose subscription Sim has not recorded yet fails, so the retried webhook records it
  * first.
+ *
+ * @returns the checkout's trial and its verdict, or null when the checkout started no trial
  */
 export async function enforceTrialCardEligibilityForCheckout(
   session: Stripe.Checkout.Session
-): Promise<void> {
-  if (session.mode !== 'subscription' || !session.subscription) return
+): Promise<{
+  subscription: { id: string; plan: string; referenceId: string }
+  stripeSubscription: Stripe.Subscription
+  verdict: TrialCardVerdict
+} | null> {
+  if (session.mode !== 'subscription' || !session.subscription) return null
   const stripeSubscriptionId =
     typeof session.subscription === 'string' ? session.subscription : session.subscription.id
   const stripeSubscription =
     await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId)
-  if (stripeSubscription.status !== 'trialing') return
+  if (stripeSubscription.status !== 'trialing') return null
 
   const [recorded] = await db
-    .select({ plan: subscription.plan, referenceId: subscription.referenceId })
+    .select({ id: subscription.id, plan: subscription.plan, referenceId: subscription.referenceId })
     .from(subscription)
     .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
     .limit(1)
   if (!recorded) {
     throw new Error(`Trialing subscription ${stripeSubscriptionId} is not recorded yet`)
   }
-  await enforceTrialCardEligibility(stripeSubscription, recorded)
+  const verdict = await enforceTrialCardEligibility(stripeSubscription, recorded)
+  return { subscription: recorded, stripeSubscription, verdict }
 }
 
 /**
