@@ -265,7 +265,7 @@ export const INTUNE_OBLITERATION_BEHAVIORS = [
   'always',
 ] as const
 
-export type IntuneObliterationBehavior = (typeof INTUNE_OBLITERATION_BEHAVIORS)[number]
+type IntuneObliterationBehavior = (typeof INTUNE_OBLITERATION_BEHAVIORS)[number]
 
 export interface IntuneWipeOptions {
   keepEnrollmentData?: boolean
