@@ -1,0 +1,329 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
+import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import {
+  type AutodeskDocsAuth,
+  completeSignedUpload,
+  dataManagementRequest,
+  downloadSignedUrl,
+  getSignedDownloadUrl,
+  getSignedUploadUrl,
+  putSignedUpload,
+} from '@/lib/internal/autodesk-docs/client'
+import { AutodeskDocsOperationError } from '@/lib/internal/autodesk-docs/errors'
+import type {
+  AutodeskDocsDownloadFileInput,
+  AutodeskDocsUploadFileInput,
+} from '@/lib/internal/autodesk-docs/schema'
+import {
+  createInternalToolFileResult,
+  type InternalToolFileResult,
+} from '@/lib/internal/tool-operations/file-result'
+import { MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
+import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
+import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
+import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
+import { assertToolFileAccess } from '@/app/api/files/authorization'
+import {
+  extensionTypes,
+  includedOf,
+  JSON_API_VERSION,
+  mapItem,
+  mapVersion,
+  parseStorageId,
+  projectPath,
+  requireUrn,
+  resourceOf,
+  urnSegment,
+} from '@/tools/autodesk_docs/utils'
+
+const logger = createLogger('AutodeskDocsOperations')
+
+/** Files are buffered in process both ways, so uploads and downloads share the transfer cap. */
+const MAX_FILE_BYTES = MAX_BUFFERED_TRANSFER_BYTES
+
+/** Characters Autodesk rejects in file and folder names. */
+const INVALID_NAME_PATTERN = /[<>:"/\\|?*\u0000-\u001f]/
+
+export interface AutodeskDocsOperationContext {
+  requestId: string
+  signal?: AbortSignal
+  userId?: string
+}
+
+function tooLarge(bytes: number): AutodeskDocsOperationError {
+  const limit = MAX_FILE_BYTES / (1024 * 1024)
+  return new AutodeskDocsOperationError(
+    `File is ${(bytes / (1024 * 1024)).toFixed(1)} MB; Autodesk Docs transfers are limited to ${limit} MB`,
+    413
+  )
+}
+
+/** Runs an ID or name check, turning its message into a 400 instead of a 500. */
+function validated<T>(check: () => T): T {
+  try {
+    return check()
+  } catch (error) {
+    throw new AutodeskDocsOperationError(getErrorMessage(error, 'Invalid input'), 400)
+  }
+}
+
+function authOf(input: { accessToken: string; userId?: string | null }): AutodeskDocsAuth {
+  const userId = input.userId?.trim()
+  return { accessToken: input.accessToken, ...(userId ? { userId } : {}) }
+}
+
+async function loadSourceFile(
+  file: AutodeskDocsUploadFileInput['file'],
+  context: AutodeskDocsOperationContext
+): Promise<{ buffer: Buffer; name: string }> {
+  if (!file || typeof file === 'string') {
+    throw new AutodeskDocsOperationError('A file to upload is required', 400)
+  }
+  if (!context.userId) throw new AutodeskDocsOperationError('Authentication required', 401)
+  let userFile
+  try {
+    userFile = processSingleFileToUserFile(file as RawFileInput, context.requestId, logger)
+  } catch (error) {
+    throw new AutodeskDocsOperationError(getErrorMessage(error, 'Invalid file input'), 400)
+  }
+  const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
+  context.signal?.throwIfAborted()
+  if (denied) throw new AutodeskDocsOperationError('File not found', denied.status)
+  if (userFile.size > MAX_FILE_BYTES) throw tooLarge(userFile.size)
+  try {
+    const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
+      maxBytes: MAX_FILE_BYTES,
+      signal: context.signal,
+    })
+    return { buffer: downloaded.buffer, name: userFile.name }
+  } catch (error) {
+    context.signal?.throwIfAborted()
+    if (isDocNotReadyError(error)) throw new AutodeskDocsOperationError(docNotReadyMessage(), 409)
+    if (isPayloadSizeLimitError(error)) throw tooLarge(error.observedBytes ?? userFile.size)
+    throw new AutodeskDocsOperationError(
+      getErrorMessage(error, 'Failed to read the file to upload'),
+      500
+    )
+  }
+}
+
+/**
+ * Uploads a Sim file to an Autodesk project: as a new item in a folder, or as a new version of an
+ * existing item. Storage → signed S3 upload → complete → register, as one operation so a failed
+ * step never leaves the caller holding an upload key.
+ *
+ * @see https://aps.autodesk.com/en/docs/data/v2/tutorials/upload-file/
+ */
+export async function executeAutodeskDocsUploadFile(
+  input: AutodeskDocsUploadFileInput,
+  context: AutodeskDocsOperationContext
+) {
+  context.signal?.throwIfAborted()
+  const folderId = input.folderId?.trim()
+  const itemId = input.itemId?.trim()
+  if (folderId && itemId) {
+    throw new AutodeskDocsOperationError(
+      'Give a Folder ID to upload a new file, or an Item ID to add a version, not both',
+      400
+    )
+  }
+  if (!folderId && !itemId) {
+    throw new AutodeskDocsOperationError(
+      'A Folder ID (new file) or an Item ID (new version) is required',
+      400
+    )
+  }
+
+  const project = validated(() => projectPath(input.projectId))
+  const target = validated(() =>
+    folderId
+      ? { type: 'folders', id: requireUrn(folderId, 'folderId') }
+      : { type: 'items', id: requireUrn(itemId, 'itemId') }
+  )
+  const types = validated(() => extensionTypes(input.projectId, input.folderKind ?? 'auto'))
+
+  const source = await loadSourceFile(input.file, context)
+  if (source.buffer.length === 0) throw new AutodeskDocsOperationError('File is empty', 400)
+  if (source.buffer.length > MAX_FILE_BYTES) throw tooLarge(source.buffer.length)
+  const fileName = input.fileName?.trim() || source.name
+  if (!fileName || fileName.length > 255 || INVALID_NAME_PATTERN.test(fileName)) {
+    throw new AutodeskDocsOperationError(
+      'File name must be 1 to 255 characters without < > : " / \\ | ? * or control characters',
+      400
+    )
+  }
+
+  const auth = authOf(input)
+
+  const storage = resourceOf(
+    await dataManagementRequest(
+      auth,
+      'POST',
+      `${project}/storage`,
+      {
+        jsonapi: JSON_API_VERSION,
+        data: {
+          type: 'objects',
+          attributes: { name: fileName },
+          relationships: {
+            target: { data: target },
+          },
+        },
+      },
+      context.signal
+    )
+  )
+  const storageId = typeof storage.id === 'string' ? storage.id : ''
+  if (!storageId) throw new AutodeskDocsOperationError('Autodesk did not create storage', 502)
+  const object = parseStorageId(storageId)
+
+  const signed = await getSignedUploadUrl(auth, object, context.signal)
+  await putSignedUpload(signed.url, source.buffer, context.signal)
+  const objectId = await completeSignedUpload(auth, object, signed.uploadKey, context.signal)
+
+  const storageRelationship = { data: { type: 'objects', id: objectId } }
+  if (target.type === 'folders') {
+    const created = await dataManagementRequest(
+      auth,
+      'POST',
+      `${project}/items`,
+      {
+        jsonapi: JSON_API_VERSION,
+        data: {
+          type: 'items',
+          attributes: {
+            displayName: fileName,
+            extension: { type: types.item, version: '1.0' },
+          },
+          relationships: {
+            tip: { data: { type: 'versions', id: '1' } },
+            parent: { data: target },
+          },
+        },
+        included: [
+          {
+            type: 'versions',
+            id: '1',
+            attributes: {
+              name: fileName,
+              extension: { type: types.version, version: '1.0' },
+            },
+            relationships: { storage: storageRelationship },
+          },
+        ],
+      },
+      context.signal
+    )
+    const included = includedOf(created)
+    const version = included.find((entry) => entry.type === 'versions')
+    const item = mapItem(resourceOf(created), included)
+    return {
+      success: true,
+      output: {
+        item,
+        version: item.tipVersion ?? (version ? mapVersion(version) : null),
+        objectId,
+      },
+    }
+  }
+
+  const created = await dataManagementRequest(
+    auth,
+    'POST',
+    `${project}/versions`,
+    {
+      jsonapi: JSON_API_VERSION,
+      data: {
+        type: 'versions',
+        attributes: {
+          name: fileName,
+          extension: { type: types.version, version: '1.0' },
+        },
+        relationships: {
+          item: { data: target },
+          storage: storageRelationship,
+        },
+      },
+    },
+    context.signal
+  )
+  const versionResource = resourceOf(created)
+  const itemResource = includedOf(created).find((entry) => entry.type === 'items')
+  return {
+    success: true,
+    output: {
+      item: itemResource ? mapItem(itemResource, [versionResource]) : null,
+      version: mapVersion(versionResource),
+      objectId,
+    },
+  }
+}
+
+/**
+ * Downloads one version of an Autodesk file (or an item's latest version) into a Sim file: version
+ * → storage object → signed S3 download URL → bytes.
+ *
+ * @see https://aps.autodesk.com/en/docs/data/v2/tutorials/download-file/
+ */
+export async function executeAutodeskDocsDownloadFile(
+  input: AutodeskDocsDownloadFileInput,
+  context: AutodeskDocsOperationContext
+): Promise<InternalToolFileResult> {
+  context.signal?.throwIfAborted()
+  const versionId = input.versionId?.trim()
+  const itemId = input.itemId?.trim()
+  if (!versionId && !itemId) {
+    throw new AutodeskDocsOperationError(
+      'A Version ID, or an Item ID to download its latest version, is required',
+      400
+    )
+  }
+
+  const versionPath = validated(() => {
+    const project = projectPath(input.projectId)
+    return versionId
+      ? `${project}/versions/${urnSegment(versionId, 'versionId')}`
+      : `${project}/items/${urnSegment(itemId, 'itemId')}/tip`
+  })
+  const versionBody = await dataManagementRequest(
+    authOf(input),
+    'GET',
+    versionPath,
+    undefined,
+    context.signal
+  )
+  const version = mapVersion(resourceOf(versionBody))
+  if (!version.storageId) {
+    throw new AutodeskDocsOperationError(
+      'This version has no stored file to download (it may still be processing, or be a link or composite design)',
+      400
+    )
+  }
+  if (version.storageSize !== null && version.storageSize > MAX_FILE_BYTES) {
+    throw tooLarge(version.storageSize)
+  }
+
+  const storageId = version.storageId
+  const object = validated(() => parseStorageId(storageId))
+  const signed = await getSignedDownloadUrl(authOf(input), object, context.signal)
+  if (signed.size !== null && signed.size > MAX_FILE_BYTES) throw tooLarge(signed.size)
+  let downloaded: { buffer: Buffer; contentType: string | null }
+  try {
+    downloaded = await downloadSignedUrl(signed.url, MAX_FILE_BYTES, context.signal)
+  } catch (error) {
+    context.signal?.throwIfAborted()
+    if (isPayloadSizeLimitError(error)) throw tooLarge(error.observedBytes ?? MAX_FILE_BYTES + 1)
+    throw error
+  }
+
+  return createInternalToolFileResult(
+    {
+      buffer: downloaded.buffer,
+      name: input.fileName?.trim() || version.name || version.displayName || 'download',
+      mimeType: version.mimeType || downloaded.contentType || 'application/octet-stream',
+    },
+    (file) => ({ success: true, output: { file, version } })
+  )
+}

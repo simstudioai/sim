@@ -66,7 +66,7 @@ export const AUTODESK_REGION_LABELS: Record<AutodeskRegion, string> = {
  * Dropdown options for a block's `region` subblock. The empty first option leaves the region to
  * the connection: an app-only credential's saved default region, otherwise US.
  */
-export const AUTODESK_REGION_DROPDOWN_OPTIONS: ReadonlyArray<{ label: string; id: string }> = [
+export const AUTODESK_REGION_DROPDOWN_OPTIONS: Array<{ label: string; id: string }> = [
   { label: 'Connection default', id: '' },
   ...AUTODESK_REGIONS.map((region) => ({
     label: `${AUTODESK_REGION_LABELS[region]} (${region})`,
@@ -163,13 +163,19 @@ function requireId(value: string, label: string): string {
   return id
 }
 
+/** The prefix Fusion Team and A360 hub and project IDs carry in Data Management. */
+const PERSONAL_HUB_PREFIX = 'a.'
+
 /**
- * A project or hub ID in the Data Management form (`b.<id>`). ACC and BIM 360 IDs from the Admin
- * and Forma APIs lack the prefix; Data Management IDs already carry it.
+ * A project or hub ID in the Data Management form. ACC and BIM 360 IDs from the Admin and Forma
+ * APIs lack the `b.` prefix and get it; Data Management IDs already carry it, and Fusion Team and
+ * A360 IDs keep their own `a.` prefix.
  */
 export function ensureDataManagementProjectId(projectId: string): string {
   const id = requireId(projectId, 'Project ID')
-  return id.startsWith(DATA_MANAGEMENT_PREFIX) ? id : `${DATA_MANAGEMENT_PREFIX}${id}`
+  return id.startsWith(DATA_MANAGEMENT_PREFIX) || id.startsWith(PERSONAL_HUB_PREFIX)
+    ? id
+    : `${DATA_MANAGEMENT_PREFIX}${id}`
 }
 
 /**
@@ -290,6 +296,19 @@ export const AUTODESK_USER_OAUTH = {
   required: true,
   provider: 'autodesk',
   credentialKind: 'oauth',
+} as const satisfies OAuthConfig
+
+/**
+ * Credential policy for an endpoint APS documents as app-only (2-legged): only an app-only
+ * credential is accepted. Its saved default region fills `credentialRegion`, as in
+ * {@link AUTODESK_OAUTH}.
+ */
+export const AUTODESK_APP_OAUTH = {
+  required: true,
+  provider: 'autodesk',
+  credentialKind: 'service-account',
+  credentialParams: { credentialRegion: 'domain' },
+  optionalCredentialParams: ['credentialRegion'],
 } as const satisfies OAuthConfig
 
 type ToolParam = ToolConfig['params'][string]
