@@ -194,8 +194,8 @@ async function createSelfHostedClient(
     pinnedFetch = createPinnedFetch(pinnedIP, { profile: 'selfHostedService' })
   }
 
-  /** The deployment's own key never travels to a workspace's stored endpoint. */
-  const apiKey = request.apiKey || (storedEndpoint ? undefined : config.getApiKey()) || 'empty'
+  /** The deployment's own key goes only to its own base URL, never to an untrusted endpoint. */
+  const apiKey = request.apiKey || (untrustedEndpoint ? undefined : config.getApiKey()) || 'empty'
   return getCachedProviderClient(
     `${providerId}::${apiKey}::${apiBaseUrl}::${pinnedIP ?? 'no-pin'}`,
     () =>

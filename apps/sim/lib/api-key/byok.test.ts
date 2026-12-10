@@ -373,15 +373,21 @@ describe('getApiKeyWithBYOK provider classification', () => {
   )
 
   it.each([
-    ['ollama', 'empty'],
-    ['vllm', 'vllm-env-key'],
-  ])('preserves %s authentication for a custom unprefixed model', async (provider, apiKey) => {
-    expect(await getApiKeyWithBYOK(provider, 'MyCustomModel', uniqueWorkspaceId())).toEqual({
-      apiKey,
-      isBYOK: false,
-    })
-    expect(dbChainMockFns.where).not.toHaveBeenCalled()
-  })
+    ['ollama', undefined, 'empty'],
+    ['vllm', undefined, ''],
+    ['vllm', 'caller-key', 'caller-key'],
+  ])(
+    'resolves %s auth for a custom unprefixed model (caller key %s)',
+    async (provider, callerKey, apiKey) => {
+      expect(
+        await getApiKeyWithBYOK(provider, 'MyCustomModel', uniqueWorkspaceId(), callerKey)
+      ).toEqual({
+        apiKey,
+        isBYOK: false,
+      })
+      expect(dbChainMockFns.where).not.toHaveBeenCalled()
+    }
+  )
 
   it('uses Bedrock credentials for an uncataloged inference profile', async () => {
     expect(
@@ -682,11 +688,11 @@ describe('getApiKeyWithBYOK for LiteLLM', () => {
     expect(result).toMatchObject({ apiKey: 'empty', baseUrl: 'https://litellm.example.com' })
   })
 
-  it('keeps the deployment env path when the workspace has no LiteLLM entry', async () => {
+  it('leaves the deployment key to the provider client when the workspace has no LiteLLM entry', async () => {
     dbChainMockFns.orderBy.mockResolvedValue([])
 
     await expect(getApiKeyWithBYOK('litellm', MODEL, uniqueWorkspaceId())).resolves.toEqual({
-      apiKey: 'deployment-key',
+      apiKey: '',
       isBYOK: false,
     })
   })
