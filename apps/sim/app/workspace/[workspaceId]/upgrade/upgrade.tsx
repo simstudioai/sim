@@ -75,6 +75,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
     enabled: canManageBilling && isPersonalWorkspace,
   })
   const proTrialEligible = isPersonalWorkspace && viewerBilling?.data?.proTrialEligible === true
+  const proTrialSkippable = viewerBilling?.data?.proTrialSkippable === true
 
   const handleBack = useCallback(() => {
     router.replace(origin ?? `/workspace/${workspaceId}`)
@@ -140,7 +141,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
    */
   const resolveCta = (
     card: UpgradeCardId
-  ): PlanCardCta & { onClick: () => void; disabled?: boolean } => {
+  ): PlanCardCta & { onClick: () => void; disabled?: boolean; startsTrial?: boolean } => {
     const cta = getUpgradeCardCta(planTier, card)
 
     if (cta.intent === 'manage') {
@@ -181,10 +182,19 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
     // Only a personal Pro checkout starts the trial, so only that card says so.
     const startsTrial =
       card === 'pro' && cta.intent === 'upgrade' && checkoutTarget === 'pro' && proTrialEligible
-    return { ...cta, ...(startsTrial ? { label: 'Start free trial' } : {}), onClick }
+    return { ...cta, ...(startsTrial ? { label: 'Start free trial', startsTrial } : {}), onClick }
   }
 
   const proCta = resolveCta('pro')
+  const proSecondaryAction =
+    proCta.startsTrial && proTrialSkippable
+      ? {
+          label: 'Subscribe without trial',
+          onClick: () => {
+            void state.doUpgrade('pro', state.proTier.credits, { skipTrial: true })
+          },
+        }
+      : undefined
   const maxCta = resolveCta('max')
   const enterpriseCta = resolveCta('enterprise')
 
@@ -236,6 +246,7 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
                   buttonText={proCta.label}
                   onButtonClick={proCta.onClick}
                   buttonDisabled={proCta.disabled}
+                  secondaryAction={proSecondaryAction}
                   highlighted={proCta.variant === 'primary'}
                   bannerText={proBanner}
                 />

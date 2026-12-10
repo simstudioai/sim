@@ -214,6 +214,41 @@ describe('getProTrialCheckoutParams', () => {
     ).toBeNull()
   })
 
+  it("lets an account whose prepaid card's trial was canceled check out Pro without a trial", async () => {
+    const userId = await createUser()
+    const refusedSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId: refusedSubscriptionId,
+    })
+    useCard(`fp_${generateId()}`, 'prepaid')
+    expect(
+      await enforceTrialCardEligibility(
+        trialingStripeSubscription(refusedSubscriptionId, 'pm_1'),
+        payer(userId)
+      )
+    ).toEqual({ status: 'canceled' })
+
+    const checkout = (skipTrial: boolean) =>
+      getProTrialCheckoutParams({ userId, referenceId: userId, planName: PRO_PLAN, skipTrial })
+    expect(await checkout(false)).not.toBeNull()
+    expect(await checkout(true)).toBeNull()
+  })
+
+  it('keeps the trial for an account without a prepaid refusal even when asked to skip it', async () => {
+    const userId = await createUser()
+
+    expect(
+      await getProTrialCheckoutParams({
+        userId,
+        referenceId: userId,
+        planName: PRO_PLAN,
+        skipTrial: true,
+      })
+    ).not.toBeNull()
+  })
+
   it("offers no trial to an account reusing a deleted account's identity", async () => {
     const userId = await createUser({ freeTierEligible: false })
 

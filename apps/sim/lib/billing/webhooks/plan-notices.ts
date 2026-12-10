@@ -193,7 +193,7 @@ export async function sendTrialNotStartedEmail(canceled: {
   const html = await renderTrialNotStartedEmail({
     planName,
     userName: recipient.name || undefined,
-    upgradeLink: `${getBaseUrl()}/account/settings/billing`,
+    upgradeLink: `${getBaseUrl()}/upgrade`,
   })
   const result = await sendEmail({
     to: recipient.email,

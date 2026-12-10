@@ -1,4 +1,4 @@
-import { Text } from '@react-email/components'
+import { Link, Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout } from '@/components/emails/components'
 
@@ -10,7 +10,8 @@ interface TrialNotStartedEmailProps {
 
 /**
  * Sent instead of the welcome email when a checkout's free trial is canceled because its card is
- * prepaid, so the payer knows nothing was charged and how to start the trial.
+ * prepaid, so the payer knows nothing was charged, how to start the trial, and how to subscribe
+ * without one, which any card can pay for.
  */
 export function TrialNotStartedEmail({
   planName,
@@ -28,7 +29,12 @@ export function TrialNotStartedEmail({
         nothing was charged. You&apos;re still on the Free plan.
       </Text>
       <Text style={baseStyles.paragraph}>
-        To start your trial, check out again with a credit or debit card.
+        To start your trial, check out again with a credit or debit card. To pay now with any card
+        instead, choose{' '}
+        <Link href={upgradeLink} style={baseStyles.link}>
+          Subscribe without trial
+        </Link>{' '}
+        on the plans page.
       </Text>
       <EmailButton href={upgradeLink}>View plans</EmailButton>
     </EmailLayout>
