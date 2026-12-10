@@ -68,6 +68,9 @@ const INITIAL_JS_FORBIDDEN = join(APP, 'blocks/registry-maps.ts')
 /** The workflow editor routes, which render the canvas and need the registry up front. */
 const EDITOR_ENTRY_PREFIX = 'app/workspace/[workspaceId]/w/'
 
+/** The root layout, which every workspace page loads with it but no workspace entry walks. */
+const ROOT_LAYOUT_ENTRY = 'app/layout.tsx'
+
 interface EntrySource {
   /** Directory under `apps/sim` the entries are discovered in. */
   root: string
@@ -715,10 +718,12 @@ function main() {
   }
 
   const initialJsFailures: string[] = []
-  for (const entry of entries) {
+  const initialJsEntries = entries.filter((entry) => {
     // Entries are OS-relative paths; compare them in POSIX form so the rule holds on Windows.
     const route = entry.split(/[/\\]/).join('/')
-    if (!route.startsWith('app/workspace/') || route.startsWith(EDITOR_ENTRY_PREFIX)) continue
+    return route.startsWith('app/workspace/') && !route.startsWith(EDITOR_ENTRY_PREFIX)
+  })
+  for (const entry of [ROOT_LAYOUT_ENTRY, ...initialJsEntries]) {
     const result = walkInitialClientJs(join(APP, entry))
     if (!result.reachable.has(INITIAL_JS_FORBIDDEN)) continue
     initialJsFailures.push(entry)
