@@ -91,7 +91,7 @@ export type TrialRefusal =
 /**
  * What the trial card check decided for a checkout: the trial is `kept`, or `refused` and ended at
  * once, so Stripe charges the card for the first period as for any paid checkout. `not-a-trial`
- * is any subscription other than a Pro checkout trial, which the check leaves alone.
+ * is any subscription other than a running Pro checkout trial, which the check leaves alone.
  */
 export type TrialCardVerdict =
   | { status: 'kept' }
@@ -122,14 +122,17 @@ export async function enforceTrialCardEligibility(
   stripeSubscription: Stripe.Subscription,
   subscription: { plan: string; referenceId: string }
 ): Promise<TrialCardVerdict> {
-  if (stripeSubscription.status !== 'trialing' || subscription.plan !== TRIAL_PLAN) {
+  if (!stripeSubscription.trial_start || subscription.plan !== TRIAL_PLAN) {
     return { status: 'not-a-trial' }
   }
+  const trialing = stripeSubscription.status === 'trialing'
 
   const stripe = requireStripeClient()
   const userId = subscription.referenceId
   const refusal = await findTrialRefusal(stripe, stripeSubscription, userId)
-  if (!refusal) return { status: 'kept' }
+  if (!refusal) return { status: trialing ? 'kept' : 'not-a-trial' }
+  // A retry can find the trial already ended by an earlier run whose response was lost.
+  if (!trialing) return { status: 'refused', refusal }
 
   await stripe.subscriptions.update(
     stripeSubscription.id,
@@ -164,7 +167,7 @@ export async function enforceTrialCardEligibilityForCheckout(
     typeof session.subscription === 'string' ? session.subscription : session.subscription.id
   const stripeSubscription =
     await requireStripeClient().subscriptions.retrieve(stripeSubscriptionId)
-  if (stripeSubscription.status !== 'trialing') return null
+  if (!stripeSubscription.trial_start) return null
 
   const [recorded] = await db
     .select({ id: subscription.id, plan: subscription.plan, referenceId: subscription.referenceId })

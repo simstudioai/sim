@@ -88,6 +88,7 @@ function trialingStripeSubscription(
   return {
     id,
     status: 'trialing',
+    trial_start: Math.floor(Date.now() / 1000),
     default_payment_method: defaultPaymentMethod,
   } as Stripe.Subscription
 }
@@ -336,6 +337,25 @@ describe('enforceTrialCardEligibility', () => {
     expect(
       await db.select().from(trialCard).where(eq(trialCard.fingerprint, fingerprint))
     ).toHaveLength(0)
+  })
+
+  it('reports a prepaid trial that an earlier run already ended as refused, without ending it again', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'active',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    useCard(`fp_${generateId()}`, 'prepaid')
+
+    expect(
+      await enforceTrialCardEligibility(
+        { ...trialingStripeSubscription(stripeSubscriptionId, 'pm_1'), status: 'active' },
+        payer(userId)
+      )
+    ).toEqual({ status: 'refused', refusal: 'card-prepaid' })
+    expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
   })
 
   it.each(['debit', 'unknown'] as const)('keeps a trial on a %s card', async (funding) => {
