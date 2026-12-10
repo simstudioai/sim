@@ -857,7 +857,11 @@ describe('recordExecutionUsage for a workflow that no longer exists', () => {
     queueTableRows(workflow, [])
     queueTableRows(workspace, [])
 
-    await expect(record()).resolves.toEqual({ recordedIncrement: 0, costTotalRefined: false })
+    await expect(record()).resolves.toEqual({
+      recordedIncrement: 0,
+      costTotalRefined: false,
+      ledgerCurrent: true,
+    })
 
     expect(recordUsage).not.toHaveBeenCalled()
     expect(executionLoggerLog?.error).not.toHaveBeenCalled()

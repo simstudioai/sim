@@ -44,6 +44,8 @@ export interface ProviderRuntimeContext {
   failedFunctionToolCost?: { total: number }
   /** Billed cost of this request's settled model steps and tool calls, charged if the run stops it. */
   settledCost?: TokenUsageCost
+  /** The worst case of this request's model call under way, held in the run's `heldCallCost`. */
+  heldCallCost?: number
 }
 
 export type ExecuteProviderToolOptions = ExecuteToolOptions

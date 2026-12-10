@@ -4,6 +4,7 @@ import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
 import { NonRetryableExecutionError } from '@/lib/execution/non-retryable-error'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
+import type { UnrecordedModelCost } from '@/executor/types'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import type { ModelCost } from '@/providers/cost-policy'
 import type { TokenUsageCost } from '@/providers/pricing'
@@ -56,7 +57,19 @@ export function recordModelStepCost(
   if (!runtime) return
   if (runtime.settledCost) addSettledCost(runtime.settledCost, cost)
   const unrecorded = runtime.executionContext?.unrecordedModelCost
-  if (unrecorded) unrecorded.total += cost.total
+  if (!unrecorded) return
+  unrecorded.total += cost.total
+  holdCallCost(runtime, unrecorded, 0)
+}
+
+/** Replaces the request's in-flight call estimate in its run's total of them. */
+function holdCallCost(
+  runtime: ProviderRuntimeContext,
+  unrecorded: UnrecordedModelCost,
+  callCost: number
+): void {
+  unrecorded.heldCallCost = (unrecorded.heldCallCost ?? 0) - (runtime.heldCallCost ?? 0) + callCost
+  runtime.heldCallCost = callCost
 }
 
 /**
@@ -96,7 +109,8 @@ export async function assertRunWithinUsageLimit(
     return
   }
   const { spendHoldId } = unrecorded
-  const amount = unrecorded.total + (spendHoldId ? (nextCallCost?.() ?? 0) : 0)
+  if (spendHoldId) holdCallCost(runtime, unrecorded, nextCallCost?.() ?? 0)
+  const amount = unrecorded.total + (unrecorded.heldCallCost ?? 0)
   if (amount <= 0) return
   const hold = spendHoldId ? { holderId: spendHoldId, amount } : undefined
 
@@ -117,6 +131,8 @@ export async function assertRunWithinUsageLimit(
     exceeded?.payer ?? attribution,
     exceeded?.scope
   )
+  // The refused call never starts, so it holds nothing.
+  holdCallCost(runtime, unrecorded, 0)
   const error = markFailureKind(new RunUsageLimitError(message), 'user')
   if (runtime.settledCost?.total) attachTrustedExecutionCost(error, runtime.settledCost)
   throw error

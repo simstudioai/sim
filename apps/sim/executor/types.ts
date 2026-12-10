@@ -731,6 +731,8 @@ export interface UnrecordedModelCost {
    * records it, which releases the hold.
    */
   spendHoldId?: string
+  /** The worst cases of the run's model calls under way, held until each one settles. */
+  heldCallCost?: number
   readDeferredUntil?: number
   /** Agent turns whose journaled spend `total` already holds. */
   countedTurnIds?: Set<string>

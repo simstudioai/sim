@@ -272,16 +272,40 @@ function outputTokens(request: ProviderRequest, payload: Record<string, unknown>
   return getConversationModelLimits(request.model).outputTokens
 }
 
+/** The provider payload field holding the generation's message list. */
+function generationItemsKey(protocol: ConversationProtocol): string {
+  return protocol === 'responses' ? 'input' : protocol === 'gemini' ? 'contents' : 'messages'
+}
+
 /**
- * The most a generation can bill: its whole payload as input and its full output allowance, each
- * capped at the model's own limit.
+ * The most a generation can bill: its whole payload as input, attachment bodies sent by reference
+ * included, and its full output allowance, each capped at the model's own limit.
  */
-function worstCaseGenerationCost(request: ProviderRequest, payload: unknown): number {
+function worstCaseGenerationCost(
+  request: ProviderRequest,
+  protocol: ConversationProtocol,
+  payload: unknown
+): number {
   const policy = resolveModelCostPolicy(request.model, request.isBYOK)
   if (!policy.billable) return 0
+  const record = toRecord(payload)
+  const items = record[generationItemsKey(protocol)]
+  const attachmentTokens = Array.isArray(items)
+    ? conversationAttachmentTokenSurcharge(
+        items,
+        protocol,
+        request.model,
+        conversationAttachmentTokensByReference(
+          (request.messages ?? []).flatMap((message) => message.files ?? [])
+        )
+      )
+    : 0
   const limits = getConversationModelLimits(request.model)
-  const input = Math.min(tokenCount(payload, request.model), limits.contextWindow)
-  const output = Math.min(outputTokens(request, toRecord(payload)), limits.outputTokens)
+  const input = Math.min(
+    tokenCount(payload, request.model) + attachmentTokens,
+    limits.contextWindow
+  )
+  const output = Math.min(outputTokens(request, record), limits.outputTokens)
   return priceModelUsage(request.model, { input, output }, policy).total
 }
 
@@ -306,13 +330,13 @@ export async function prepareConversationGeneration<T>(
 ): Promise<T> {
   const runtime = getConversationRequestContext(request)
   let worstCase: number | undefined
-  const nextCallCost = () => (worstCase ??= worstCaseGenerationCost(request, payload))
+  const nextCallCost = () => (worstCase ??= worstCaseGenerationCost(request, protocol, payload))
   await assertRunWithinUsageLimit(runtime, nextCallCost)
   if (!runtime?.agentConversation) return payload
   request.abortSignal?.throwIfAborted()
   if (!isRecordLike(payload))
     throw contextError('Agent generation has an invalid provider payload.')
-  const key = protocol === 'responses' ? 'input' : protocol === 'gemini' ? 'contents' : 'messages'
+  const key = generationItemsKey(protocol)
   const items = payload[key]
   if (!Array.isArray(items)) throw contextError('Agent generation has no provider message list.')
 

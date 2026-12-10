@@ -25,6 +25,11 @@ import {
   toBillingContext,
 } from '@/lib/billing/core/attribution'
 import { resetMidRunUsageCaches } from '@/lib/billing/core/mid-run-usage'
+import {
+  readSpendHoldEpoch,
+  releaseSpendHold,
+  reserveSpendHold,
+} from '@/lib/billing/core/spend-holds'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { executionLogger } from '@/lib/logs/execution/logger'
@@ -178,14 +183,51 @@ async function startRun(payer: Payer): Promise<ExecutionContext> {
 }
 
 /** The run's next hosted model call reaching its provider, as every provider adapter starts it. */
-async function startModelCall(run: ExecutionContext): Promise<void> {
-  const request: ProviderRequest = { model: MODEL, maxTokens: MAX_OUTPUT_TOKENS }
+async function startModelCall(
+  run: ExecutionContext,
+  options: { attachmentBytes?: number } = {}
+): Promise<void> {
+  const attachmentUrl = 'https://files.example.test/report.pdf'
+  const request: ProviderRequest = {
+    model: MODEL,
+    maxTokens: MAX_OUTPUT_TOKENS,
+    ...(options.attachmentBytes
+      ? {
+          messages: [
+            {
+              role: 'user',
+              content: 'Summarize the attached report.',
+              files: [
+                {
+                  id: generateId(),
+                  name: 'report.pdf',
+                  url: attachmentUrl,
+                  size: options.attachmentBytes,
+                  type: 'application/pdf',
+                  key: 'report.pdf',
+                },
+              ],
+            },
+          ],
+        }
+      : {}),
+  }
   bindConversationRequestContext(request, {
     executionContext: run,
     settledCost: { input: 0, output: 0, total: 0 },
   })
   await prepareConversationGeneration(request, 'anthropic', {
-    messages: [{ role: 'user', content: 'Write a long report.' }],
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Write a long report.' },
+          ...(options.attachmentBytes
+            ? [{ type: 'document', source: { type: 'url', url: attachmentUrl } }]
+            : []),
+        ],
+      },
+    ],
     max_tokens: MAX_OUTPUT_TOKENS,
   })
 }
@@ -253,5 +295,39 @@ describe('a capped payer’s concurrent runs', () => {
     await completeRun(payer, first, 0.5)
 
     await expect(startModelCall(second)).resolves.toBeUndefined()
+  })
+
+  it('holds every call a run has under way, so its parallel branches do not replace each other', async () => {
+    const payer = await createPayer(3)
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    await startModelCall(first)
+    await startModelCall(first)
+    await expect(startModelCall(second)).rejects.toBeInstanceOf(RunUsageLimitError)
+  })
+
+  it('holds the body of an attachment sent by reference, not just its URL', async () => {
+    const payer = await createPayer(4)
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    await startModelCall(first)
+    await expect(startModelCall(second, { attachmentBytes: 3_000_000 })).rejects.toBeInstanceOf(
+      RunUsageLimitError
+    )
+  })
+
+  it('reads the headroom again when another run records its spend between the read and the hold', async () => {
+    const payer = await createPayer()
+    const { billingEntity } = payer.attribution
+    const epoch = await readSpendHoldEpoch(billingEntity)
+    await reserveSpendHold(billingEntity, { holderId: 'earlier-run', amount: 1 }, 2, epoch)
+
+    await releaseSpendHold(billingEntity, 'earlier-run')
+
+    expect(
+      await reserveSpendHold(billingEntity, { holderId: 'later-run', amount: 1 }, 2, epoch)
+    ).toBe('stale')
   })
 })
