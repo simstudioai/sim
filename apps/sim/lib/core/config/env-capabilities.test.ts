@@ -785,6 +785,16 @@ describe('sandbox kind availability', () => {
       expected: { function: true, mothership: true, doc: true, pi: true },
     },
     {
+      name: 'Kubernetes opted into the node kernel with any on value',
+      values: {
+        SANDBOX_PROVIDER: 'kubernetes',
+        SANDBOX_K8S_ALLOW_UNISOLATED: 'yes',
+        SANDBOX_K8S_MOTHERSHIP_IMAGE: 'registry/mothership-shell:1',
+        SANDBOX_K8S_DOC_IMAGE: 'registry/mothership-docs:1',
+      },
+      expected: { function: true, mothership: true, doc: true, pi: true },
+    },
+    {
       name: 'Kubernetes on a Trigger.dev deployment, whose workers cannot reach pods',
       values: { ...KUBERNETES_FULL, TRIGGER_DEV_ENABLED: 'true' },
       expected: { function: false, mothership: false, doc: false, pi: false },

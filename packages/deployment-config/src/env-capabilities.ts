@@ -55,6 +55,11 @@ type EnvValueValidation =
       message: string
     }
   | {
+      /** An on value by the shared flag rule, {@link isTruthyEnv}. */
+      kind: 'truthy'
+      message: string
+    }
+  | {
       kind: 'url'
       protocols?: readonly string[]
       message: string
@@ -394,6 +399,9 @@ function isValidEnvCapabilityFieldValue(
   }
   if (validation.kind === 'sandbox-release-generation') {
     return isValidSandboxReleaseGeneration(serialized)
+  }
+  if (validation.kind === 'truthy') {
+    return isTruthyEnv(serialized)
   }
   try {
     const parsed = new URL(serialized)
@@ -1279,9 +1287,7 @@ export const SANDBOX_CAPABILITY = defineCapability({
         KUBERNETES_RUNTIME_CLASS_FIELD,
         envField('SANDBOX_K8S_ALLOW_UNISOLATED', {
           validation: {
-            kind: 'pattern',
-            // The values `isTruthyEnv` accepts, which the provider's own settings parse with.
-            pattern: /^(?:true|1)$/i,
+            kind: 'truthy',
             message: 'must be true to run sandboxes without SANDBOX_K8S_RUNTIME_CLASS',
           },
         })

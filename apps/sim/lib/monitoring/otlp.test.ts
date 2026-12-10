@@ -1,14 +1,10 @@
 /**
  * @vitest-environment node
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 
 describe('isTelemetryDisabled', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
   it.each(['1', 'true', 'TRUE', 'yes'])(
     'turns telemetry off for NEXT_TELEMETRY_DISABLED=%s',
     (value) => {
