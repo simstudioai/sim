@@ -3,8 +3,6 @@ import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isBillingEnabled, isForkingEnabled } from '@/lib/core/config/env-flags'
 import { HttpError } from '@/lib/core/utils/http-error'
 import { checkWorkspaceAccess, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
-import { getWorkspaceCreationPolicy, type WorkspaceCreationPolicy } from '@/lib/workspaces/policy'
-import { type ForkEdge, resolveForkEdge } from '@/ee/workspace-forking/lib/lineage/lineage'
 
 /**
  * Gate shared by every fork/promote route. The deployment/entitlement gate is

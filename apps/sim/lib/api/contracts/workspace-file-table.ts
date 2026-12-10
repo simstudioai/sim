@@ -1,11 +1,6 @@
 import { z } from 'zod'
 import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
-import {
-  type ContractJsonResponse,
-  type ContractParamsInput,
-  type ContractQueryInput,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 
 /**
  * Maximum rows returned by the CSV file-viewer preview. The viewer streams only this

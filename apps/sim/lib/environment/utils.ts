@@ -8,12 +8,11 @@ import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   getAccessibleEnvCredentials,
   getWorkspaceEnvKeyAdminAccess,
-  syncPersonalEnvCredentialsForUser,
 } from '@/lib/credentials/environment'
 import {
   checkWorkspaceAccess,

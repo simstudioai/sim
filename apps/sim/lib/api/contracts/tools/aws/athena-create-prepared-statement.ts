@@ -5,11 +5,7 @@ import {
   athenaSuccessResponseSchema,
   athenaWorkGroupSchema,
 } from '@/lib/api/contracts/tools/aws/athena-shared'
-import type {
-  ContractBody,
-  ContractBodyInput,
-  ContractJsonResponse,
-} from '@/lib/api/contracts/types'
+import type { ContractBody } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const CreatePreparedStatementSchema = athenaConnectionSchema.extend({

@@ -19,10 +19,6 @@ export interface EmailOptions {
   replyTo?: string
 }
 
-export interface BatchEmailOptions {
-  emails: EmailOptions[]
-}
-
 export interface SendEmailResult {
   success: boolean
   message: string

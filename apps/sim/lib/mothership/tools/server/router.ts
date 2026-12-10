@@ -1,6 +1,5 @@
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
-import { z } from 'zod'
 import { getValidationErrorMessage, isZodError } from '@/lib/api/server/validation'
 import { OAUTH_API_WRITE_SCOPE } from '@/lib/auth/oauth-provider'
 import { requireDelegatedApiScope } from '@/lib/core/application/oauth-authorization'

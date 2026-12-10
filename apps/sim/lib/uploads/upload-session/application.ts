@@ -23,7 +23,6 @@ import {
   getOwnedUploadSession,
   getPrincipalUploadSession,
   type UploadSessionRecord,
-  type UploadSessionTransfer,
 } from '@/lib/uploads/upload-session/service'
 import type { WorkspaceFileUploadSource } from '@/lib/uploads/upload-session/workspace-file-provenance'
 import { WORKSPACE_FILES_DELEGATION_AUDIENCE } from '@/lib/workspace-files/application/authorization'

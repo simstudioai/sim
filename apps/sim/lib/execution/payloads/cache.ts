@@ -1,7 +1,6 @@
 import {
   getLargeValueMaterializationError,
   isGrantedLargeValueKey,
-  isLargeValueRef,
   type LargeValueRef,
 } from '@/lib/execution/payloads/large-value-ref'
 

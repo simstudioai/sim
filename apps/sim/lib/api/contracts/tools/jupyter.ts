@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts/types'
+import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const jupyterProxyBodySchema = z.object({

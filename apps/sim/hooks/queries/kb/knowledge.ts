@@ -20,7 +20,6 @@ import {
   type DocumentData,
   type DocumentTagDefinitionData,
   type DocumentTagFilter,
-  deleteDocumentTagDefinitionsContract,
   deleteKnowledgeBaseContract,
   deleteKnowledgeChunkContract,
   deleteKnowledgeDocumentContract,

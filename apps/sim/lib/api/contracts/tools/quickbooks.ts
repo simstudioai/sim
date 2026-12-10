@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { userFileSchema } from '@/lib/api/contracts/primitives'
-import type { ContractBody, ContractJsonResponse } from '@/lib/api/contracts/types'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import { RawFileInputSchema } from '@/lib/uploads/utils/file-schemas'
 

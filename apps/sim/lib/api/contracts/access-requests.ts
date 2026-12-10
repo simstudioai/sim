@@ -14,7 +14,6 @@ import {
 import {
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
-  storedAccessRequestPolicyValueSchema,
   storedAccessRequestTargetSchema,
 } from '@/ee/access-requests/lib/schemas'
 import {

@@ -72,7 +72,6 @@ export const workspaceCredentialSchema = z.object({
 })
 
 export type WorkspaceCredentialType = z.output<typeof workspaceCredentialTypeSchema>
-export type WorkspaceCredentialRole = z.output<typeof workspaceCredentialRoleSchema>
 export type WorkspaceCredential = z.output<typeof workspaceCredentialSchema>
 
 const firstQueryStringSchema = z

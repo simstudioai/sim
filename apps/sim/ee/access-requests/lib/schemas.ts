@@ -75,7 +75,7 @@ export const storedAccessRequestTargetSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ]) satisfies z.ZodType<DomainAccessRequestTarget>
-export const storedAccessRequestPolicyValueSchema = z.union([
+const storedAccessRequestPolicyValueSchema = z.union([
   z.boolean(),
   PERMISSION_GROUP_FIELDS.allowedIntegrations.readSchema,
 ])

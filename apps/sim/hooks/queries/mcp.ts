@@ -34,13 +34,7 @@ import {
   type RotatingEventSourceConnection,
 } from '@/lib/events/rotating-event-source'
 import { sanitizeForHttp, sanitizeHeaders } from '@/lib/mcp/shared'
-import type {
-  McpAuthType,
-  McpServerStatusConfig,
-  McpTool,
-  McpTransport,
-  StoredMcpTool,
-} from '@/lib/mcp/types'
+import type { McpAuthType, McpTool, McpTransport, StoredMcpTool } from '@/lib/mcp/types'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 import { workflowMcpServerKeys } from '@/hooks/queries/workflow-mcp-servers'
 

@@ -18,7 +18,6 @@ import {
   upsertWorkspaceCredentialMemberContract,
   type WorkspaceCredential,
   type WorkspaceCredentialMember,
-  type WorkspaceCredentialRole,
   type WorkspaceCredentialType,
 } from '@/lib/api/contracts'
 import {

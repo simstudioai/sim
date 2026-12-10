@@ -1,4 +1,4 @@
-import type { SVGAttributes, SVGProps } from 'react'
+import type { SVGAttributes } from 'react'
 
 const ISO_LINE_STROKE_WIDTH = 3.2
 export const ISO_STROKE = 'color-mix(in srgb, var(--text-subtle) 76%, var(--text-muted))'

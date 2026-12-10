@@ -1,8 +1,4 @@
-import {
-  type PersistedStreamEventEnvelope,
-  parsePersistedStreamEventEnvelope,
-  type SessionStreamEvent,
-} from './contract'
+import type { PersistedStreamEventEnvelope, SessionStreamEvent } from './contract'
 
 type CreateEventBase = {
   chatId?: string

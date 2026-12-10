@@ -3,10 +3,9 @@
  * These are pure functions that compute values from subscription data
  */
 
-import { DEFAULT_FREE_CREDITS } from '@/lib/billing/constants'
-import { isFree, isMaxTier, isPro } from '@/lib/billing/plan-helpers'
+import { isMaxTier } from '@/lib/billing/plan-helpers'
 import { hasUsableSubscriptionAccess } from '@/lib/billing/subscriptions/utils'
-import type { BillingStatus, SubscriptionData, UsageData } from './types'
+import type { SubscriptionData } from './types'
 
 /**
  * Get subscription status flags from subscription data

@@ -96,8 +96,6 @@ const byokKeySchema = z.object({
   updatedAt: z.string(),
 })
 
-export type BYOKKey = z.output<typeof byokKeySchema>
-
 const byokKeyMutationSchema = z.object({
   id: z.string(),
   providerId: byokProviderIdSchema,

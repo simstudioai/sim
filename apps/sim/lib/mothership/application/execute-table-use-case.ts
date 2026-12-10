@@ -1,9 +1,6 @@
 import type { OperationUseCase } from '@/lib/core/application'
 import { createCopilotApplicationAdapter } from '@/lib/mothership/application/adapter'
-import {
-  COPILOT_APPLICATION_DELEGATION_TTL_MS,
-  createTrustedCopilotPrincipal,
-} from '@/lib/mothership/auth/application-delegation'
+import { COPILOT_APPLICATION_DELEGATION_TTL_MS } from '@/lib/mothership/auth/application-delegation'
 import type { CopilotTableDelegationContext } from '@/lib/mothership/auth/table-delegation'
 import { tableDelegationPolicy } from '@/lib/table/application/authorization'
 import { type TableOperation, tableOperations } from '@/lib/table/application/operations'

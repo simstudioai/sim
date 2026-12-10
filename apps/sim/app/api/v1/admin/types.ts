@@ -8,11 +8,9 @@
 import type {
   auditLog,
   folder as folderTable,
-  member,
   organization,
   subscription,
   user,
-  userStats,
   workflow,
   workspace,
 } from '@sim/db/schema'

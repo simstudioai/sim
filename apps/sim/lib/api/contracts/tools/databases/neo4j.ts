@@ -4,11 +4,7 @@ import {
   neo4jEncryptionSchema,
   neo4jResponseSchema,
 } from '@/lib/api/contracts/tools/databases/shared'
-import {
-  type ContractBodyInput,
-  type ContractJsonResponse,
-  defineRouteContract,
-} from '@/lib/api/contracts/types'
+import { type ContractBodyInput, defineRouteContract } from '@/lib/api/contracts/types'
 
 const neo4jConnectionBodySchema = z.object({
   host: z.string().min(1, 'Host is required'),

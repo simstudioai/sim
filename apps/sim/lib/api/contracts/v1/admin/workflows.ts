@@ -3,7 +3,7 @@ import {
   activeDeploymentSummarySchema,
   deploymentOperationSummarySchema,
 } from '@/lib/api/contracts/deployments'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1ExportFormatQuerySchema,
   adminV1IdParamsSchema,

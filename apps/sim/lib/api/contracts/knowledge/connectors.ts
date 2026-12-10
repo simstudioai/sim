@@ -344,7 +344,6 @@ const searchSourceSummaryFields = {
 }
 
 export const searchSourceSummarySchema = z.object(searchSourceSummaryFields)
-export type SearchSourceSummary = z.output<typeof searchSourceSummarySchema>
 export interface ViewerSearchSourceAccount {
   credentialId: string
   displayName: string

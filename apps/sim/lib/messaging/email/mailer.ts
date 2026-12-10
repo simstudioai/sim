@@ -3,13 +3,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
 import { processEmailData, shouldSkipForUnsubscribe } from '@/lib/messaging/email/prepare'
 import { activeProviders, emailFallback } from '@/lib/messaging/email/providers'
-import type {
-  BatchEmailOptions,
-  BatchSendEmailResult,
-  EmailOptions,
-  ProcessedEmailData,
-  SendEmailResult,
-} from '@/lib/messaging/email/types'
+import type { EmailOptions, ProcessedEmailData, SendEmailResult } from '@/lib/messaging/email/types'
 
 export type { EmailOptions, EmailType, SendEmailResult } from '@/lib/messaging/email/types'
 

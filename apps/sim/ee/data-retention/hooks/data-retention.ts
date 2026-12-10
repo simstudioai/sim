@@ -5,7 +5,6 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationDataRetentionContract,
   type OrganizationDataRetention,
-  type OrganizationRetentionValues,
   type UpdateOrganizationDataRetentionBody,
   updateOrganizationDataRetentionContract,
 } from '@/lib/api/contracts/organization'

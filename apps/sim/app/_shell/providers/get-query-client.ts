@@ -14,8 +14,8 @@ function makeQueryClient() {
         // came back after doing something elsewhere" signal, which is exactly
         // this bug class. staleTime still gates it, so rapid focus changes
         // cost nothing. Left off on the web, where tab-switch focus events are
-        // frequent and noisy. Per-query overrides (e.g. useWorkspaceSchedules
-        // pins this off) always win over this default.
+        // frequent and noisy. A query's own `refetchOnWindowFocus` always wins
+        // over this default.
         refetchOnWindowFocus: isDesktopApp(),
         /**
          * Query core already defaults retries to 0 on the server and 3 in the browser;
