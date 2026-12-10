@@ -27,23 +27,8 @@ vi.mock('@/stores', () => ({ clearUserData: mockClearUserData }))
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-vi.mock('@/app/invite/components', () => ({
-  InviteLayout: ({ children }: { children: ReactNode }) => children,
-  InviteStatusCard: ({
-    actions = [],
-  }: {
-    actions?: Array<{ label: string; onClick: () => void; disabled?: boolean; loading?: boolean }>
-  }) =>
-    actions.map((action) => (
-      <button
-        key={action.label}
-        type='button'
-        onClick={action.onClick}
-        disabled={action.disabled || action.loading}
-      >
-        {action.label}
-      </button>
-    )),
+vi.mock('@/app/invite/components/layout', () => ({
+  default: ({ children }: { children: ReactNode }) => children,
 }))
 
 import SubscriptionOfferClaim from '@/app/offers/claim/[id]/subscription-offer-claim'
@@ -226,6 +211,7 @@ describe('SubscriptionOfferClaim', () => {
     await renderClaim()
     await clickAction('Accept')
     await pollOnce()
+    await clickAction('Open workspace...')
     expect(mockPush).not.toHaveBeenCalled()
 
     claimedSetup = { status: 'ready', workspaceId }
