@@ -105,17 +105,77 @@ export async function getHighestPrioritySubscription(
     // Only an organization is ever sponsored.
     const personalSubs = personalRows.map((row) => ({ ...row, sponsorship: null }))
 
-    if (personalSubs.length === 0 && orgSubs.length === 0) return null
-
-    return pickHighestPrioritySubscription(
-      [...orgSubs, ...personalSubs],
-      [checkEnterprisePlan, checkTeamPlan, checkProPlan]
-    )
+    return pickUserSubscription(orgSubs, personalSubs)
   } catch (error) {
     logger.error('Error getting highest priority subscription', { error, userId })
     if (onError === 'throw') {
       throw error
     }
     return null
+  }
+}
+
+/** The tier order and org-over-personal tie-break {@link getHighestPrioritySubscription} documents. */
+function pickUserSubscription<TSubscription>(
+  orgSubs: TSubscription[],
+  personalSubs: TSubscription[]
+): TSubscription | null {
+  if (personalSubs.length === 0 && orgSubs.length === 0) return null
+  return pickHighestPrioritySubscription(
+    [...orgSubs, ...personalSubs],
+    [checkEnterprisePlan, checkTeamPlan, checkProPlan]
+  )
+}
+
+/**
+ * {@link getHighestPrioritySubscription} for many users in two statements, keyed by user id. A
+ * user with no entitled subscription maps to `null`, and so does every user when the read fails
+ * under the default `onError`.
+ */
+export async function getHighestPrioritySubscriptionsByUser(
+  userIds: readonly string[],
+  options: GetHighestPrioritySubscriptionOptions = {}
+): Promise<Map<string, HighestPrioritySubscription>> {
+  const { onError = 'return-null', executor = db } = options
+  const byUser = new Map<string, HighestPrioritySubscription>(userIds.map((id) => [id, null]))
+  if (byUser.size === 0) return byUser
+  const ids = [...byUser.keys()]
+  try {
+    const entitled = inArray(subscription.status, ENTITLED_SUBSCRIPTION_STATUSES)
+    const [personalRows, orgRows] = await Promise.all([
+      executor
+        .select()
+        .from(subscription)
+        .where(and(inArray(subscription.referenceId, ids), entitled)),
+      executor
+        .select({
+          memberUserId: member.userId,
+          subscription: { ...getTableColumns(subscription), sponsorship: subscriptionSponsorship },
+        })
+        .from(member)
+        .innerJoin(organization, eq(organization.id, member.organizationId))
+        .innerJoin(subscription, eq(subscription.referenceId, organization.id))
+        .leftJoin(
+          subscriptionSponsorship,
+          eq(subscriptionSponsorship.subscriptionId, subscription.id)
+        )
+        .where(and(inArray(member.userId, ids), entitled)),
+    ])
+    for (const userId of ids) {
+      const personalSubs = personalRows
+        .filter((row) => row.referenceId === userId)
+        .map((row) => ({ ...row, sponsorship: null }))
+      const orgSubs = orgRows
+        .filter((row) => row.memberUserId === userId)
+        .map((row) => row.subscription)
+      byUser.set(userId, pickUserSubscription(orgSubs, personalSubs))
+    }
+    return byUser
+  } catch (error) {
+    logger.error('Error getting highest priority subscriptions', { error, userIds: ids })
+    if (onError === 'throw') {
+      throw error
+    }
+    return new Map(ids.map((id) => [id, null]))
   }
 }
