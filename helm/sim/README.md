@@ -338,9 +338,9 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## Upgrading to 1.25.3
+## Upgrading to 1.25.4
 
-Covers 1.25.0–1.25.3; 1.24.2 is the previous published chart. Check the first two items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.4; 1.24.2 is the previous published chart. Check the first two items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.

@@ -84,7 +84,7 @@ CRON_SECRET=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 ```
 
-Store them durably before installing; the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets). The chart refuses to render without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, and, while `cronjobs.enabled` is true (the default), `CRON_SECRET`. It also refuses an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not exactly 64 hex characters and, with realtime enabled, an `INTERNAL_API_SECRET` shorter than 32 characters.
+Store them durably before installing; the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets). The chart refuses to render without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, and, while `cronjobs.enabled` is true (the default), `CRON_SECRET`. For values set in `app.env`, it also refuses an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not exactly 64 hex characters and, with realtime enabled, an `INTERNAL_API_SECRET` shorter than 32 characters.
 
 ## 5. Write your values [#key-configuration]
 

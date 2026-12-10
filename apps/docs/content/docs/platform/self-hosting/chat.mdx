@@ -21,7 +21,7 @@ These are set on **Sim**, not on the Mothership.
 | Variable | Description |
 | --- | --- |
 | `COPILOT_API_KEY` | Sim-hosted: the customer API key issued to your account. Your own: the Mothership's `COPILOT_INBOUND_API_KEY`. A runtime license is never an API key |
-| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service. A malformed value is reported by the app self-check (`helm test`, `doctor`), not replaced |
+| `SIM_AGENT_API_URL` | The Mothership origin as the Sim server reaches it. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
 | `MOTHERSHIP_SIM_TRANSPORT` | How the Mothership reaches Sim. `direct`: it calls Sim at its own `SIM_ENDPOINT`. `checkpoint`: Sim collects workspace tool calls by polling the Mothership over outbound HTTPS, so the Sim-hosted service needs no route into Sim. A Mothership you run still reaches `SIM_ENDPOINT` for account validation and usage reporting with either transport. Self-hosted Sim defaults to `checkpoint` |
 | `INTERNAL_API_SECRET` | Sim's existing secret. Your own Mothership uses the same value |
 

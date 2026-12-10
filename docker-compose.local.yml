@@ -101,8 +101,10 @@ services:
     working_dir: /app/packages/db
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-simstudio}
-      # Seals account tokens stored before sealing was on; a no-op until ENCRYPTION_KEY is
-      # 64 hex characters. ENCRYPT_ACCOUNT_TOKENS=false opts out here and on the app.
+      # Seals account tokens stored before sealing was on, with the same key as the app (the
+      # well-known dev key unless .env sets one). Tokens sealed under one key do not unseal under
+      # another, so set ENCRYPTION_KEY before connecting accounts you keep. ENCRYPT_ACCOUNT_TOKENS=false
+      # opts out here and on the app.
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - ENCRYPT_ACCOUNT_TOKENS=${ENCRYPT_ACCOUNT_TOKENS:-}
     depends_on:
