@@ -506,9 +506,17 @@ export async function updateWorkflowGroup(
         }
 
         const newNameById = new Map(mappingUpdatesNorm.map((u) => [u.columnName, u.newName]))
-        nextColumns = nextColumns.map((c, i, all) =>
-          applyPendingRename(all, i, newNameById.get(getColumnId(c)))
-        )
+        // Sequential so each rename's collision check sees the renames before it.
+        for (let i = 0; i < nextColumns.length; i++) {
+          const renamed = applyPendingRename(
+            nextColumns,
+            i,
+            newNameById.get(getColumnId(nextColumns[i]))
+          )
+          if (renamed !== nextColumns[i]) {
+            nextColumns = nextColumns.map((c, j) => (j === i ? renamed : c))
+          }
+        }
 
         const updatedGroup: WorkflowGroup = {
           ...group,

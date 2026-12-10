@@ -131,6 +131,60 @@ describe('updateWorkflowGroup folds a column rename into the mapping update', ()
     ])
   })
 
+  it('refuses two renames in one batch that land on the same name', async () => {
+    const tableId = generateId()
+    await db.insert(userTableDefinitions).values({
+      id: tableId,
+      workspaceId,
+      name: tableId,
+      schema: {
+        columns: [
+          { id: 'col_one', name: 'one', type: 'string', workflowGroupId: GROUP_ID },
+          { id: 'col_two', name: 'two', type: 'string', workflowGroupId: GROUP_ID },
+        ],
+        workflowGroups: [
+          {
+            id: GROUP_ID,
+            workflowId: WORKFLOW_ID,
+            name: 'Workflow',
+            dependencies: { columns: [] },
+            outputs: [
+              { blockId: 'block-a', path: 'one', columnName: 'col_one' },
+              { blockId: 'block-a', path: 'two', columnName: 'col_two' },
+            ],
+          },
+        ],
+      } satisfies TableSchema,
+      createdBy: userId,
+    })
+
+    await expect(
+      updateWorkflowGroup(
+        {
+          tableId,
+          workspaceId,
+          groupId: GROUP_ID,
+          capabilityGovernedUserId: userId,
+          mappingUpdates: [
+            { columnName: 'col_one', blockId: 'block-b', path: 'one', newName: 'same' },
+            { columnName: 'col_two', blockId: 'block-b', path: 'two', newName: 'Same' },
+          ],
+          resolvedMappingTypes: {
+            workflowId: WORKFLOW_ID,
+            columns: [
+              { columnName: 'col_one', type: 'string' },
+              { columnName: 'col_two', type: 'string' },
+            ],
+          },
+        },
+        'test-request'
+      )
+    ).rejects.toThrow(/already exists/)
+
+    const schema = await readSchema(tableId)
+    expect(schema.columns.map((c) => c.name)).toEqual(['one', 'two'])
+  })
+
   it('stamps a legacy id-less column with its old storage key as its id on rename', async () => {
     const tableId = await insertTable({
       name: 'summary',

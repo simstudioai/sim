@@ -1240,7 +1240,11 @@ const WorkflowContent = React.memo(
             return
           }
 
+          // Only the pasted roots move into the target; descendants keep their copied parents.
+          const pastedIds = new Set(pastedBlocksArray.map((b) => b.id))
           pastedBlocksArray = pastedBlocksArray.map((block) => {
+            const parentId = block.data?.parentId
+            if (parentId && pastedIds.has(parentId)) return block
             // For blocks already nested (have parentId), positions are already relative - use as-is
             // For top-level blocks, convert absolute position to relative by subtracting container position
             const wasNested = Boolean(block.data?.parentId)
