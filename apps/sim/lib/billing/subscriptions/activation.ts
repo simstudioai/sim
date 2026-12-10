@@ -23,6 +23,9 @@ const logger = createLogger('SubscriptionActivation')
 
 type SubscriptionRow = typeof subscriptionTable.$inferSelect
 
+/** Recorded when activation finishes with its checkout email waiting on the card check. */
+const CHECKOUT_EMAIL_DEFERRED = 'checkout-email-deferred'
+
 /**
  * A Stripe price that maps to no catalog plan leaves the stored plan in place. That is expected
  * for enterprise (priced per customer) and for a legacy plan still on the price it was sold at;
@@ -169,7 +172,37 @@ export async function activateSubscription({
       stripeSubscription,
       trialVerdict
     )
+  } else {
+    // Activation is done but its email waits on the card check: the retried checkout webhook
+    // sends it once the check settles ({@link sendCheckoutEmailAfterRetry}).
+    await stripeWebhookIdempotency.executeWithIdempotency(
+      CHECKOUT_EMAIL_DEFERRED,
+      idempotencyKey,
+      async () => true
+    )
   }
+}
+
+/**
+ * The retried checkout webhook's half of {@link sendCheckoutEmailOnce}: it sends the email only
+ * when activation finished but left it waiting on an unsettled card check, so a failed activation
+ * never announces a plan. A trial canceled for a prepaid card skips activation, so its notice never
+ * waits on it.
+ */
+export async function sendCheckoutEmailAfterRetry(
+  idempotencyKey: string,
+  subscription: { id: string; plan: string | null; referenceId: string },
+  stripeSubscription: Stripe.Subscription,
+  trialVerdict: TrialCardVerdict
+): Promise<void> {
+  if (trialVerdict.status !== 'canceled') {
+    const deferred = await stripeWebhookIdempotency.checkIdempotency(
+      CHECKOUT_EMAIL_DEFERRED,
+      idempotencyKey
+    )
+    if (deferred.isFirstTime) return
+  }
+  await sendCheckoutEmailOnce(idempotencyKey, subscription, stripeSubscription, trialVerdict)
 }
 
 /**

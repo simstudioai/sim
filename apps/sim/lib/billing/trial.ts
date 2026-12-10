@@ -152,6 +152,11 @@ export async function enforceTrialCardEligibility(
     return { status: 'kept' }
   }
   if (refusal === PREPAID_REFUSAL) {
+    // Past its trial, the plan is only Sim's to cancel if this check already began canceling it;
+    // otherwise it was paid for (say, the trial was ended early) and stays.
+    if (!trialing && !(await isMarkedPrepaidTrial(stripeSubscription.id))) {
+      return { status: 'not-a-trial' }
+    }
     await cancelPrepaidTrial(stripe, stripeSubscription, userId)
     return { status: 'canceled' }
   }
@@ -169,6 +174,15 @@ export async function enforceTrialCardEligibility(
     refusal,
   })
   return { status: 'refused', refusal }
+}
+
+async function isMarkedPrepaidTrial(stripeSubscriptionId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ metadata: subscription.metadata })
+    .from(subscription)
+    .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    .limit(1)
+  return isCanceledPrepaidTrial(row?.metadata)
 }
 
 /**
@@ -323,9 +337,9 @@ async function findTrialRefusal(
   userId: string
 ): Promise<TrialRefusal | typeof PREPAID_REFUSAL | null> {
   const card = await getCard(stripe, stripeSubscription.default_payment_method)
+  if (card?.funding === 'prepaid') return PREPAID_REFUSAL
   const fingerprint = card?.fingerprint
   if (!fingerprint) return 'card-unidentified'
-  if (card.funding === 'prepaid') return PREPAID_REFUSAL
 
   const claims = await db.transaction(async (tx) => {
     await acquireAdvisoryXactLock(tx, 'trial_card_claim', `trial-card:${userId}`)
