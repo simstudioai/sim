@@ -42,6 +42,7 @@ import {
   RESERVATION_TTL_BUFFER_MS,
   toTriggerMaxDurationSeconds,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import {
   IdempotencyService,
   WEBHOOK_IN_PROGRESS_LEASE_SECONDS,
@@ -1380,6 +1381,7 @@ export const webhookExecution = task({
   queue: {
     concurrencyLimit: WEBHOOK_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: WebhookExecutionJobPayload, { signal }: { signal: AbortSignal }) =>
-    executeWebhookJob(payload, signal),
+  run: guardExecutionMemory((payload: WebhookExecutionJobPayload, signal: AbortSignal) =>
+    executeWebhookJob(payload, signal)
+  ),
 })

@@ -30,6 +30,7 @@ import {
   getExecutionDeadlineAt,
   getTimeoutErrorMessage,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { DbOrTx } from '@/lib/db/types'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
@@ -1343,8 +1344,9 @@ export const scheduleExecutionTaskOptions = {
     name: SCHEDULE_EXECUTION_QUEUE_NAME,
     concurrencyLimit: SCHEDULE_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: async (payload: ScheduleExecutionPayload, { signal }: { signal: AbortSignal }) =>
-    executeScheduleJob(payload, signal),
+  run: guardExecutionMemory((payload: ScheduleExecutionPayload, signal: AbortSignal) =>
+    executeScheduleJob(payload, signal)
+  ),
 }
 
 export const scheduleExecution = task(scheduleExecutionTaskOptions)

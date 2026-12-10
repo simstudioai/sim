@@ -42,6 +42,7 @@ import {
   type ExecutionScope,
   ExecutionScopeDeletedError,
 } from '@/lib/core/errors/execution-scope-deleted'
+import { isExecutionMemoryHigh } from '@/lib/core/execution-limits/memory'
 import { redactApiKeys } from '@/lib/core/security/redaction'
 import { filterForDisplay } from '@/lib/core/utils/display-filters'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -410,9 +411,9 @@ function recordedFile(file: TraversedFile) {
 export class ExecutionLogger {
   private compactExecutionDataForStorage(
     executionData: ExecutionData,
-    executionId: string
+    executionId: string,
+    originalBytes = getJsonByteSize(executionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
   ): ExecutionData {
-    const originalBytes = getJsonByteSize(executionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
     if (originalBytes === undefined || originalBytes <= MAX_EXECUTION_DATA_BYTES) {
       return executionData
     }
@@ -1167,9 +1168,11 @@ export class ExecutionLogger {
     // Bounded in-memory form. Returned to callers (notification delivery/events)
     // and reused as the inline-storage fallback below. This is a no-op for
     // payloads already within MAX_EXECUTION_DATA_BYTES.
+    const executionDataBytes = getJsonByteSize(cleanExecutionData, EXECUTION_DATA_SIZE_PROBE_LIMIT)
     const completedExecutionData = this.compactExecutionDataForStorage(
       cleanExecutionData,
-      executionId
+      executionId,
+      executionDataBytes
     )
 
     /**
@@ -1179,13 +1182,26 @@ export class ExecutionLogger {
      * actor because workspace_files.user_id is non-null.
      */
     let storedExecutionData = cleanExecutionData as Record<string, unknown>
-    if (actorUserId) {
-      storedExecutionData = await externalizeExecutionData(storedExecutionData, {
-        workspaceId: existingLog?.workspaceId ?? null,
-        workflowId: existingLog?.workflowId ?? null,
+    if (isExecutionMemoryHigh()) {
+      execLog.warn('Skipping execution-data externalization: process memory is high', {
         executionId,
-        userId: actorUserId,
       })
+    } else if (actorUserId) {
+      storedExecutionData = await externalizeExecutionData(
+        storedExecutionData,
+        {
+          workspaceId: existingLog?.workspaceId ?? null,
+          workflowId: existingLog?.workflowId ?? null,
+          executionId,
+          userId: actorUserId,
+        },
+        {
+          measuredBytes:
+            executionDataBytes !== undefined && executionDataBytes <= MAX_EXECUTION_DATA_BYTES
+              ? executionDataBytes
+              : undefined,
+        }
+      )
     } else {
       execLog.warn('Skipping execution-data externalization: missing owner userId', {
         executionId,

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
@@ -36,6 +37,9 @@ interface CompactState {
 }
 
 const BLOCK_LOG_COMPACTION_CONCURRENCY = 4
+
+/** Subflow results stored at once when an aggregate spills, so each upload's JSON is held only while it runs. */
+const SUBFLOW_SPILL_CONCURRENCY = 8
 
 function getJsonAndSize(value: unknown): { json: string; size: number } | null {
   try {
@@ -626,8 +630,10 @@ export async function compactSubflowResults<T>(
     return compactedResults
   }
 
-  compactedResults = (await Promise.all(
-    compactedResults.map((result) => forceStoreValue(result, options))
+  compactedResults = (await mapWithConcurrency(
+    compactedResults,
+    SUBFLOW_SPILL_CONCURRENCY,
+    (result) => forceStoreValue(result, options)
   )) as T[]
 
   return compactedResults

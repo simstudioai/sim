@@ -31,6 +31,7 @@ import {
   getTimeoutErrorMessage,
   RESERVATION_TTL_BUFFER_MS,
 } from '@/lib/core/execution-limits'
+import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
 import type { RequestAttribution } from '@/lib/core/utils/request-attribution'
 import { withDatabaseReadRetry } from '@/lib/db/read-retry'
 import {
@@ -455,5 +456,7 @@ export const workflowExecutionTask = task({
   queue: {
     concurrencyLimit: WORKFLOW_EXECUTION_CONCURRENCY_LIMIT,
   },
-  run: (payload: WorkflowExecutionJobPayload, { signal }) => executeWorkflowJob(payload, signal),
+  run: guardExecutionMemory((payload: WorkflowExecutionJobPayload, signal: AbortSignal) =>
+    executeWorkflowJob(payload, signal)
+  ),
 })

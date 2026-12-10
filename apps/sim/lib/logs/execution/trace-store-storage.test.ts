@@ -95,14 +95,17 @@ describe('trace archive storage round trip', () => {
     expect(mockAddReference).not.toHaveBeenCalled()
   })
 
-  it('rejects an over-limit archive before uploading it', async () => {
+  it('rejects an over-limit archive before stringifying or uploading it', async () => {
+    const data = { traceSpans: [{ output: 'x'.repeat(MAX_TRACE_ARCHIVE_BYTES) }] }
+    const stringify = vi.spyOn(JSON, 'stringify')
+
     await expect(
-      externalizeExecutionData(
-        { traceSpans: [{ output: 'x'.repeat(MAX_TRACE_ARCHIVE_BYTES) }] },
-        CONTEXT,
-        { throwOnError: true }
-      )
+      externalizeExecutionData(data, CONTEXT, { throwOnError: true })
     ).rejects.toMatchObject({ code: EXECUTION_RESOURCE_LIMIT_CODE })
+    await expect(externalizeExecutionData(data, CONTEXT)).resolves.toBe(data)
+
+    expect(stringify).not.toHaveBeenCalledWith(data)
+    stringify.mockRestore()
     expect(mockUploadFile).not.toHaveBeenCalled()
     expect(mockRegisterOwner).not.toHaveBeenCalled()
   })
