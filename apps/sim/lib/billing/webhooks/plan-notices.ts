@@ -3,10 +3,12 @@ import { subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
+import { getUpgradeWorkspaceId } from '@/lib/billing/core/payer-context'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { getDisplayPlanName, isPaid } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { formatTrialEndDate, hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
+import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
@@ -182,7 +184,10 @@ export async function sendTrialNotStartedEmail(canceled: {
   plan: string | null
   referenceId: string
 }): Promise<void> {
-  const recipient = await readRecipient(canceled.referenceId)
+  const [recipient, workspaceId] = await Promise.all([
+    readRecipient(canceled.referenceId),
+    getUpgradeWorkspaceId({ type: 'user', id: canceled.referenceId }),
+  ])
   if (!recipient) return
 
   const { getTrialNotStartedSubject, renderTrialNotStartedEmail } = await import(
@@ -193,7 +198,8 @@ export async function sendTrialNotStartedEmail(canceled: {
   const html = await renderTrialNotStartedEmail({
     planName,
     userName: recipient.name || undefined,
-    upgradeLink: `${getBaseUrl()}/upgrade`,
+    // The payer's own workspace shows the personal checkout; `/upgrade` opens the last-visited one.
+    upgradeLink: `${getBaseUrl()}${workspaceId ? buildUpgradeHref(workspaceId) : '/upgrade'}`,
   })
   const result = await sendEmail({
     to: recipient.email,

@@ -135,10 +135,19 @@ describe('assertSelfServeCheckoutRequest', () => {
     }
   )
 
-  it('refuses a checkout that carries subscription metadata', () => {
+  it.each([{ plan: 'enterprise' }, { skipTrial: 'true', plan: 'enterprise' }, { skipTrial: true }])(
+    'refuses a checkout that carries subscription metadata %j',
+    (metadata) => {
+      expect(() => assertSelfServeCheckoutRequest({ plan: 'team_6000', metadata })).toThrow(
+        expect.objectContaining({ statusCode: 400 })
+      )
+    }
+  )
+
+  it('admits a checkout asking only to skip the Pro trial', () => {
     expect(() =>
-      assertSelfServeCheckoutRequest({ plan: 'team_6000', metadata: { plan: 'enterprise' } })
-    ).toThrow(expect.objectContaining({ statusCode: 400 }))
+      assertSelfServeCheckoutRequest({ plan: 'pro_6000', metadata: { skipTrial: 'true' } })
+    ).not.toThrow()
   })
 
   it.each([0, -3, 2.5, 100_000, '5'])('refuses %j seats', (seats) => {
