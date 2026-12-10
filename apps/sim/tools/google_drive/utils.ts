@@ -1,5 +1,9 @@
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { GoogleDriveRevision } from '@/tools/google_drive/types'
 import type { OutputProperty } from '@/tools/types'
+
+const logger = createLogger('GoogleDriveToolUtils')
 
 // All available file metadata fields from Google Drive API v3
 export const ALL_FILE_FIELDS = [
@@ -300,15 +304,30 @@ export function revisionsPageQuery(pageToken?: string): string {
 
 /**
  * Collects a file's revisions by following `nextPageToken`, oldest first as Drive returns
- * them, stopping after {@link MAX_REVISION_PAGES} pages. `fetchPage` throws on a failed page.
+ * them, stopping after {@link MAX_REVISION_PAGES} pages. `fetchPage` throws on a failed page:
+ * a failed first page rejects, while a failure on a later page returns the revisions already
+ * collected. An aborted `signal` always rejects.
  */
 export async function collectRevisions(
-  fetchPage: (pageToken?: string) => Promise<GoogleDriveRevisionsPage>
+  fetchPage: (pageToken?: string) => Promise<GoogleDriveRevisionsPage>,
+  signal?: AbortSignal
 ): Promise<GoogleDriveRevision[]> {
   const revisions: GoogleDriveRevision[] = []
   let pageToken: string | undefined
   for (let page = 0; page < MAX_REVISION_PAGES; page++) {
-    const data = await fetchPage(pageToken)
+    let data: GoogleDriveRevisionsPage
+    try {
+      data = await fetchPage(pageToken)
+    } catch (error) {
+      signal?.throwIfAborted()
+      if (page === 0) throw error
+      logger.warn('Google Drive revisions page failed, returning the revisions already collected', {
+        error: getErrorMessage(error),
+        page,
+        revisionCount: revisions.length,
+      })
+      break
+    }
     revisions.push(...(data.revisions ?? []))
     pageToken = data.nextPageToken
     if (!pageToken) break

@@ -198,7 +198,7 @@ export const getContentTool: ToolConfig<GoogleDriveToolParams, GoogleDriveGetCon
             label: 'Google Drive revisions',
             signal,
           })
-        })
+        }, signal)
         logger.info('Fetched file revisions', {
           fileId,
           revisionCount: metadata.revisions.length,

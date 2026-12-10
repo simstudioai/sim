@@ -1938,7 +1938,7 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
       id: 'driveRequestId',
       title: 'Request ID',
       type: 'short-input',
-      placeholder: 'Optional: idempotency key; generated when empty',
+      placeholder: 'Optional: reuse to get 409 instead of a duplicate; new one per run if blank',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_drive' },
     },
@@ -2509,7 +2509,11 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
       description: "List all of the domain's shared drives as an administrator",
     },
     driveName: { type: 'string', description: 'Name of the shared drive to create' },
-    driveRequestId: { type: 'string', description: 'Idempotency key for creating a shared drive' },
+    driveRequestId: {
+      type: 'string',
+      description:
+        'Request ID for creating a shared drive; re-running with the same ID returns 409 instead of a duplicate, and a blank one is generated per run',
+    },
     removeFromCurrent: {
       type: 'string',
       description: 'Whether to remove from current folder when moving',

@@ -120,6 +120,35 @@ describe('uploadGoogleDriveResumable', () => {
     expect(mocks.request).toHaveBeenCalledTimes(7)
   })
 
+  it('gives up when chunks keep failing even though status queries succeed', async () => {
+    const CALL_LIMIT = 50
+    let calls = 0
+    mocks.request.mockImplementation(async (options: { headers: Record<string, string> }) => {
+      calls++
+      if (calls > CALL_LIMIT) throw new Error('upload kept retrying past the call limit')
+      if (calls === 1) return reply(200, { location: SESSION })
+      return options.headers['Content-Range']?.startsWith('bytes */') ? reply(308) : reply(503)
+    })
+
+    await expect(upload(CHUNK + 1)).rejects.toMatchObject({ status: 503 })
+    expect(calls).toBeLessThanOrEqual(12)
+  })
+
+  it('backs off instead of spinning when the session reports every byte without finishing', async () => {
+    const CALL_LIMIT = 50
+    let calls = 0
+    const total = CHUNK + 1
+    mocks.request.mockImplementation(async () => {
+      calls++
+      if (calls > CALL_LIMIT) throw new Error('upload kept retrying past the call limit')
+      if (calls === 1) return reply(200, { location: SESSION })
+      return reply(308, { range: `bytes=0-${total - 1}` })
+    })
+
+    await expect(upload(total)).rejects.toMatchObject({ status: 502 })
+    expect(calls).toBeLessThanOrEqual(8)
+  })
+
   it('refuses a session URI on another origin', async () => {
     mocks.request.mockResolvedValueOnce(reply(200, { location: 'https://evil.example/upload' }))
 

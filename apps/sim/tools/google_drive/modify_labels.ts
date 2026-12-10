@@ -14,7 +14,10 @@ interface GoogleDriveModifyLabelsResponse extends ToolResponse {
   }
 }
 
-/** Accepts the modifications as an array, a `{ labelModifications }` object, or JSON of either. */
+/**
+ * Accepts the modifications as an array, a `{ labelModifications }` object, a single
+ * modification object (has `labelId`), or JSON of any of these.
+ */
 function parseLabelModifications(value: unknown): unknown[] {
   let parsed = value
   if (typeof parsed === 'string') {
@@ -25,7 +28,10 @@ function parseLabelModifications(value: unknown): unknown[] {
     }
   }
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    parsed = (parsed as { labelModifications?: unknown }).labelModifications
+    parsed =
+      'labelId' in parsed
+        ? [parsed]
+        : (parsed as { labelModifications?: unknown }).labelModifications
   }
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error('Label modifications must be a non-empty array')

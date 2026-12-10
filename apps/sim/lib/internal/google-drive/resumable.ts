@@ -103,13 +103,14 @@ export async function uploadGoogleDriveResumable(
   const sessionUri = await startSession(options)
 
   let offset = 0
+  /** Highest offset Google has confirmed; only advancing past it resets `failures`. */
+  let confirmed = 0
   let failures = 0
   let queryStatus = false
 
   while (true) {
     signal?.throwIfAborted()
     const end = Math.min(offset + CHUNK_BYTES, total)
-    const sentOffset = offset
     let response: SecureFetchResponse | null = null
     try {
       response = await requestGoogleDrive(
@@ -151,11 +152,20 @@ export async function uploadGoogleDriveResumable(
     if (response?.status === 308) {
       await response.text()
       const wasStatusQuery = queryStatus
-      offset = nextOffsetFromRange(response.headers.get('range'))
-      queryStatus = offset >= total
-      if (wasStatusQuery || offset > sentOffset) {
-        failures = 0
-        continue
+      const reported = nextOffsetFromRange(response.headers.get('range'))
+      if (reported >= total) {
+        // Every byte is stored but the session never finalized: query again after a backoff.
+        queryStatus = true
+      } else {
+        offset = reported
+        queryStatus = false
+        if (reported > confirmed) {
+          confirmed = reported
+          failures = 0
+          continue
+        }
+        // A status query only locates the resume point; the failed PUT was already counted.
+        if (wasStatusQuery) continue
       }
     } else if (response && response.status === 404) {
       await failWithProviderError(

@@ -201,7 +201,7 @@ export async function executeGoogleDriveDownload(
           throw new Error(`Failed to fetch revisions (status ${response.status})`)
         }
         return (await response.json()) as GoogleDriveRevisionsResponse
-      })
+      }, context.signal)
     } catch (error) {
       context.signal?.throwIfAborted()
       logger.warn('Error fetching Google Drive revisions, continuing without them', {

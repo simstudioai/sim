@@ -47,7 +47,7 @@ export const createDriveTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Idempotency key for the creation. Reusing one that already created a drive fails with 409 instead of creating a duplicate. Generated when omitted',
+        'Request ID for the creation. Re-running with the same request ID returns 409 instead of creating a duplicate drive. When left blank, a new one is generated per run, so repeated runs create separate drives',
     },
   },
 

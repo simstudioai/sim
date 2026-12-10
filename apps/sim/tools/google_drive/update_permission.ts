@@ -56,7 +56,7 @@ export const updatePermissionTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'New role: owner, organizer, fileOrganizer, writer, commenter, or reader. owner transfers ownership',
+        'New role: owner, organizer, fileOrganizer, writer, commenter, or reader. owner transfers ownership directly, which works only within a Google Workspace domain; Google rejects it for consumer (non-Workspace) accounts, which need its pending-owner flow instead',
     },
     expirationTime: {
       type: 'string',
@@ -76,7 +76,7 @@ export const updatePermissionTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Confirms an ownership transfer. Sent as true whenever role is owner, which Google requires',
+        "Confirms an ownership transfer. Sent as true whenever role is owner, which Google requires. Consumer (non-Workspace) accounts are rejected: they need Google's pending-owner flow",
     },
   },
 
