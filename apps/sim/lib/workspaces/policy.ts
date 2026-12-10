@@ -4,8 +4,14 @@ import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
+import {
+  getOrganizationSubscription,
+  getOrganizationSubscriptionsByIds,
+} from '@/lib/billing/core/billing'
+import {
+  getHighestPrioritySubscription,
+  getHighestPrioritySubscriptionsByUser,
+} from '@/lib/billing/core/plan'
 import {
   acquireOrganizationUserMutationLocks,
   getUserOrganization,
@@ -423,20 +429,37 @@ async function resolveBilledPlanCategory(
   return getInvitePlanCategoryForUser(workspaceState.billedAccountUserId, executor)
 }
 
+/** `'free'` unless the organization's subscription is usable, so lapsed orgs are blocked. */
+function organizationInvitePlanCategory(
+  orgSub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
+  return getPlanType(orgSub.plan)
+}
+
+/** `'free'` unless the user has a usable paid subscription; a trial cannot take on seats yet. */
+function userInvitePlanCategory(
+  sub: { status: string | null; plan: string | null } | null
+): PlanCategory {
+  if (!sub || !hasUsableSubscriptionStatus(sub.status) || isTrialingSubscription(sub)) {
+    return 'free'
+  }
+  return getPlanType(sub.plan)
+}
+
 /**
  * Resolve the invite-governing plan category for an organization from its
- * subscription. Exposed so bulk callers can batch by unique organization id.
- * Returns `'free'` when there is no usable subscription so lapsed orgs are
- * blocked consistently with accept-time provisioning.
+ * subscription. Returns `'free'` when there is no usable subscription so lapsed
+ * orgs are blocked consistently with accept-time provisioning.
  */
 export async function getInvitePlanCategoryForOrganization(
   organizationId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const orgSub = await getOrganizationSubscription(organizationId, { executor })
-    if (!orgSub || !hasUsableSubscriptionStatus(orgSub.status)) return 'free'
-    return getPlanType(orgSub.plan)
+    return organizationInvitePlanCategory(
+      await getOrganizationSubscription(organizationId, { executor })
+    )
   } catch (error) {
     logger.error('Failed to resolve organization subscription for invite policy', {
       organizationId,
@@ -448,23 +471,43 @@ export async function getInvitePlanCategoryForOrganization(
 
 /**
  * Resolve the invite-governing plan category for a single billed account
- * user. Exposed so bulk callers can batch by unique user id. Returns
- * `'free'` when there is no usable paid subscription.
+ * user. Returns `'free'` when there is no usable paid subscription.
  */
 export async function getInvitePlanCategoryForUser(
   userId: string,
   executor: DbOrTx = db
 ): Promise<PlanCategory> {
   try {
-    const sub = await getHighestPrioritySubscription(userId, { executor })
-    // A trial cannot take on seats until it converts, so it invites like a free account.
-    if (!sub || !hasUsableSubscriptionStatus(sub.status) || isTrialingSubscription(sub)) {
-      return 'free'
-    }
-    return getPlanType(sub.plan)
+    return userInvitePlanCategory(await getHighestPrioritySubscription(userId, { executor }))
   } catch (error) {
     logger.error('Failed to resolve subscription for invite policy', { userId, error })
     return 'free'
+  }
+}
+
+/**
+ * {@link getInvitePlanCategoryForUser} for many billed account users and
+ * {@link getInvitePlanCategoryForOrganization} for many organizations, in three
+ * statements however many there are. Anything unresolved is `'free'`.
+ */
+export async function getInvitePlanCategories(input: {
+  billedUserIds: readonly string[]
+  organizationIds: readonly string[]
+}): Promise<{
+  byBilledUser: Map<string, PlanCategory>
+  byOrganization: Map<string, PlanCategory>
+}> {
+  const [userSubs, orgSubs] = await Promise.all([
+    getHighestPrioritySubscriptionsByUser(input.billedUserIds),
+    getOrganizationSubscriptionsByIds(input.organizationIds),
+  ])
+  return {
+    byBilledUser: new Map(
+      Array.from(userSubs, ([userId, sub]) => [userId, userInvitePlanCategory(sub)])
+    ),
+    byOrganization: new Map(
+      Array.from(orgSubs, ([orgId, sub]) => [orgId, organizationInvitePlanCategory(sub)])
+    ),
   }
 }
 
