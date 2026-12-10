@@ -1,3 +1,6 @@
+import type { GoogleDriveRevision } from '@/tools/google_drive/types'
+import type { OutputProperty } from '@/tools/types'
+
 // All available file metadata fields from Google Drive API v3
 export const ALL_FILE_FIELDS = [
   // Basic Info
@@ -98,7 +101,7 @@ export const ALL_REVISION_FIELDS = [
 ].join(',')
 
 /** All reply fields requested from the Google Drive API v3. */
-const ALL_REPLY_FIELDS = [
+export const ALL_REPLY_FIELDS = [
   'id',
   'kind',
   'createdTime',
@@ -272,4 +275,89 @@ export function handleSheetsFormat(input: unknown): {
     Array.isArray(table) && Array.isArray((table as any[])[0]) ? (table as any[])[0].length : 0
 
   return { csv, rowCount, columnCount }
+}
+
+/** `revisions.list` page size: Google's documented maximum. */
+const REVISIONS_PAGE_SIZE = 1000
+
+/** Pages read when collecting a file's revision history, bounding it at 5,000 revisions. */
+const MAX_REVISION_PAGES = 5
+
+interface GoogleDriveRevisionsPage {
+  revisions?: GoogleDriveRevision[]
+  nextPageToken?: string
+}
+
+/** Query string for one `revisions.list` page requesting every revision field. */
+export function revisionsPageQuery(pageToken?: string): string {
+  const query = new URLSearchParams({
+    fields: `nextPageToken,revisions(${ALL_REVISION_FIELDS})`,
+    pageSize: String(REVISIONS_PAGE_SIZE),
+  })
+  if (pageToken) query.set('pageToken', pageToken)
+  return query.toString()
+}
+
+/**
+ * Collects a file's revisions by following `nextPageToken`, oldest first as Drive returns
+ * them, stopping after {@link MAX_REVISION_PAGES} pages. `fetchPage` throws on a failed page.
+ */
+export async function collectRevisions(
+  fetchPage: (pageToken?: string) => Promise<GoogleDriveRevisionsPage>
+): Promise<GoogleDriveRevision[]> {
+  const revisions: GoogleDriveRevision[] = []
+  let pageToken: string | undefined
+  for (let page = 0; page < MAX_REVISION_PAGES; page++) {
+    const data = await fetchPage(pageToken)
+    revisions.push(...(data.revisions ?? []))
+    pageToken = data.nextPageToken
+    if (!pageToken) break
+  }
+  return revisions
+}
+
+/** Fields requested for a shared drive (`drives` resource). */
+export const SHARED_DRIVE_FIELDS =
+  'id,name,kind,colorRgb,backgroundImageLink,capabilities,themeId,createdTime,hidden,restrictions,orgUnitId'
+
+export const REPLY_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
+  id: { type: 'string', description: 'Reply ID' },
+  content: { type: 'string', description: 'Plain text content of the reply' },
+  htmlContent: { type: 'string', description: 'HTML-formatted content of the reply' },
+  author: { type: 'json', description: 'User who authored the reply' },
+  createdTime: { type: 'string', description: 'When the reply was created' },
+  modifiedTime: { type: 'string', description: 'When the reply was last modified' },
+  deleted: { type: 'boolean', description: 'Whether the reply has been deleted' },
+  action: {
+    type: 'string',
+    description: 'Action the reply performed on its comment (resolve or reopen)',
+    optional: true,
+  },
+}
+
+export const SHARED_DRIVE_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
+  id: { type: 'string', description: 'Shared drive ID' },
+  name: { type: 'string', description: 'Shared drive name' },
+  colorRgb: { type: 'string', description: 'Color of the shared drive as an RGB hex string' },
+  backgroundImageLink: { type: 'string', description: 'Link to the background image' },
+  capabilities: { type: 'json', description: 'What the current user can do on the shared drive' },
+  themeId: { type: 'string', description: 'Theme ID of the shared drive', optional: true },
+  createdTime: { type: 'string', description: 'When the shared drive was created' },
+  hidden: { type: 'boolean', description: 'Whether the shared drive is hidden from default view' },
+  restrictions: { type: 'json', description: 'Restrictions on the shared drive' },
+  orgUnitId: {
+    type: 'string',
+    description: 'Organizational unit of the shared drive (admin access only)',
+    optional: true,
+  },
+}
+
+export const LABEL_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
+  id: { type: 'string', description: 'Label ID' },
+  revisionId: { type: 'string', description: 'Revision ID of the label' },
+  fields: {
+    type: 'json',
+    description:
+      'Label field values keyed by field ID; each has valueType and one of dateString, integer, selection, text, or user',
+  },
 }
