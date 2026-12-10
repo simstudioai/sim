@@ -35,9 +35,9 @@ describe('literal consts', () => {
     ],
     [
       'an object and a number in a JSON param, by shorthand',
-      "const headers = { Accept: 'json', retries: -2 }",
+      "const headers = { Accept: 'json', 2: -2 }",
       "const a = api('A', { url: 'u', headers })",
-      "const a = api('A', { url: 'u', headers: { Accept: 'json', retries: -2 } })",
+      "const a = api('A', { url: 'u', headers: { Accept: 'json', 2: -2 } })",
     ],
     [
       'a const named like an output, read beside that output',
@@ -93,6 +93,44 @@ describe('literal consts', () => {
       [START, 'const p = t`${p}`', "const a = api('A', { url: p })"].join('\n')
     )
     expect(result.workflow).toBeNull()
+  })
+
+  it('stops with E_LIMIT_EXCEEDED when consts that read each other would grow the file without bound', () => {
+    const doubling = Array.from(
+      { length: 40 },
+      (_, index) => `const c${index + 1} = t\`\${c${index}}\${c${index}}\``
+    )
+    const result = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1\n${IMPORTS}\nexport default workflow('Test', {}, () => {\n${[
+          START,
+          'const c0 = t`${start.input}`',
+          ...doubling,
+          "const a = api('A', { url: c40 })",
+        ].join('\n')}\n})\n`,
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+      limits: { maxTotalBytes: 100_000 },
+    })
+    expect(result.workflow).toBeNull()
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it('stores a template const written with an aliased SDK tag', () => {
+    const aliased = compileWorkflow({
+      entry: {
+        path: 'workflow.ts',
+        text: `// @sim-sdk 1\nimport { api, t as text, trigger, workflow } from '@sim/workflow-sdk'\nconst HOST = text\`x.io\`\nexport default workflow('Test', {}, () => {\n${START}\nconst a = api('A', { url: HOST })\n})\n`,
+      },
+      files: new Map(),
+      catalog: TEST_CATALOG,
+      sdkMajor: 1,
+    })
+    const written = compile('', `${START}\nconst a = api('A', { url: t\`x.io\` })`)
+    expect(aliased.workflow).toEqual(written.workflow)
   })
 
   it('still refuses a const whose name is bound twice', () => {

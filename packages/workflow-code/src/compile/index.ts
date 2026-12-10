@@ -690,7 +690,18 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
-  inlineLiteralConsts(ast)
+  const overBudget = inlineLiteralConsts(ast, limits.maxTotalBytes)
+  if (overBudget) {
+    reporter.report(
+      'E_LIMIT_EXCEEDED',
+      `Writing each const's value where it is read makes the workflow larger than ${limits.maxTotalBytes} bytes.`,
+      { file, start: overBudget.start ?? 0, end: overBudget.end ?? 0 },
+      {
+        hint: 'Read a long value from one block (a workflow variable or a Function) instead of a const.',
+      }
+    )
+    return emptyResult(reporter, parsed.sdkMajor)
+  }
 
   const storedUnread = input.stored === undefined ? input.storedUnread : undefined
   const ctx: CompileContext = {

@@ -11,7 +11,7 @@
 
 import type { Expression, File, Node, Statement } from '@babel/types'
 import { boundNames, childNodes, childSlots, literalText, memberSegment } from '../babel'
-import { isTemplateTag } from '../sdk'
+import { isTemplateTag, SDK_MODULE } from '../sdk'
 
 /** Whether `node` reads an output by a path a stored reference can spell: `name` or `name.path[0]`. */
 function isReference(node: Node): boolean {
@@ -21,12 +21,20 @@ function isReference(node: Node): boolean {
   )
 }
 
+/** What an inlinable value may hold besides literals. */
+interface Allowed {
+  /** The local names the file imports the SDK's template tags as (`t`, or `text` for `t as text`). */
+  tags: ReadonlySet<string>
+  /** Whether a template's `${}` may read outputs: only in a body, where the blocks are in scope. */
+  references: boolean
+}
+
 /**
  * Whether `node` is a value a param can hold as written: a literal, or arrays and objects of
  * them. With `references`, an SDK template (`` t`Hi ${start.name}` ``) whose `${}` only read
  * outputs counts too: written in a body, its references read the same blocks at every use.
  */
-function isInlinable(node: Node | null | undefined, references: boolean): node is Expression {
+function isInlinable(node: Node | null | undefined, allowed: Allowed): node is Expression {
   if (!node) return false
   switch (node.type) {
     case 'StringLiteral':
@@ -39,22 +47,24 @@ function isInlinable(node: Node | null | undefined, references: boolean): node i
     case 'TaggedTemplateExpression':
       return (
         node.tag.type === 'Identifier' &&
-        isTemplateTag(node.tag.name) &&
+        allowed.tags.has(node.tag.name) &&
         (node.quasi.expressions.length === 0 ||
-          (references && node.quasi.expressions.every(isReference)))
+          (allowed.references && node.quasi.expressions.every(isReference)))
       )
     case 'UnaryExpression':
       return node.operator === '-' && node.argument.type === 'NumericLiteral'
     case 'ArrayExpression':
-      return node.elements.every((element) => element !== null && isInlinable(element, references))
+      return node.elements.every((element) => element !== null && isInlinable(element, allowed))
     case 'ObjectExpression':
       return node.properties.every(
         (property) =>
           property.type === 'ObjectProperty' &&
           !property.computed &&
           !property.shorthand &&
-          (property.key.type === 'Identifier' || property.key.type === 'StringLiteral') &&
-          isInlinable(property.value, references)
+          (property.key.type === 'Identifier' ||
+            property.key.type === 'StringLiteral' ||
+            property.key.type === 'NumericLiteral') &&
+          isInlinable(property.value, allowed)
       )
     default:
       return false
@@ -113,9 +123,24 @@ function useOf(value: Expression, inTemplate: boolean): Expression {
   }
 }
 
-/** One walk: how often each name is bound, and whether any const could be inlined at all. */
-function scan(ast: File): { counts: Map<string, number>; candidates: boolean } {
+/**
+ * One walk: how often each name is bound, which names the SDK's template tags are imported as,
+ * and whether any const could be inlined at all.
+ */
+function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; candidates: boolean } {
   const counts = new Map<string, number>()
+  const tags = new Set<string>()
+  for (const statement of ast.program.body) {
+    if (statement.type !== 'ImportDeclaration' || statement.source.value !== SDK_MODULE) continue
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== 'ImportSpecifier') continue
+      const imported =
+        specifier.imported.type === 'Identifier'
+          ? specifier.imported.name
+          : specifier.imported.value
+      if (isTemplateTag(imported)) tags.add(specifier.local.name)
+    }
+  }
   let candidates = false
   const add = (pattern: Node | null | undefined) => {
     for (const name of boundNames(pattern)) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -124,7 +149,7 @@ function scan(ast: File): { counts: Map<string, number>; candidates: boolean } {
     switch (node.type) {
       case 'VariableDeclarator':
         add(node.id)
-        candidates ||= isInlinable(unwrapType(node.init), true)
+        candidates ||= isInlinable(unwrapType(node.init), { tags, references: true })
         break
       case 'ArrowFunctionExpression':
       case 'FunctionExpression':
@@ -141,7 +166,7 @@ function scan(ast: File): { counts: Map<string, number>; candidates: boolean } {
     for (const child of childNodes(node)) visit(child)
   }
   visit(ast.program)
-  return { counts, candidates }
+  return { counts, tags, candidates }
 }
 
 /**
@@ -149,23 +174,31 @@ function scan(ast: File): { counts: Map<string, number>; candidates: boolean } {
  * in place. A const is inlinable when every declarator of its `const` statement binds one name to
  * an inlinable value, that name is bound nowhere else in the file, and the statement sits directly
  * in the program or a block body; its reads are replaced only within that scope.
+ *
+ * The values written in place, counted by their source length, may total at most `maxBytes`: a
+ * const read many times, or one that reads another, cannot turn a small file into an unbounded
+ * one. Returns the read past that budget (the walk stops there), else `null`.
  */
-export function inlineLiteralConsts(ast: File): void {
-  const { counts, candidates } = scan(ast)
-  if (!candidates) return
+export function inlineLiteralConsts(ast: File, maxBytes: number): Node | null {
+  const { counts, tags, candidates } = scan(ast)
+  if (!candidates) return null
+  let budget = maxBytes
+  let over: Node | null = null
   const inlinable = (statement: Statement, references: boolean) => {
     if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return null
     const values = new Map<string, Expression>()
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
       if (declarator.id.type !== 'Identifier' || declarator.id.typeAnnotation) return null
-      if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, references)) return null
+      if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, { tags, references }))
+        return null
       values.set(declarator.id.name, init)
     }
     return values
   }
 
   const visit = (node: Node, scope: ReadonlyMap<string, Expression>) => {
+    if (over) return
     let inner = scope
     if (node.type === 'Program' || node.type === 'BlockStatement') {
       const own = new Map<string, Expression>()
@@ -190,6 +223,11 @@ export function inlineLiteralConsts(ast: File): void {
         visit(child, inner)
         continue
       }
+      budget -= Math.max(1, (value.end ?? 0) - (value.start ?? 0))
+      if (budget < 0) {
+        over = child
+        return
+      }
       if (node.type === 'ObjectProperty') node.shorthand = false
       const use = useOf(value, node.type === 'TemplateLiteral' && key === 'expressions')
       replace(use)
@@ -201,4 +239,5 @@ export function inlineLiteralConsts(ast: File): void {
     }
   }
   visit(ast.program, new Map())
+  return over
 }
