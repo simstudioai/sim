@@ -93,9 +93,16 @@ function holdsIdentifier(node: Node): boolean {
   return node.type === 'Identifier' || childNodes(node).some(holdsIdentifier)
 }
 
+/** A deep copy of a parsed node: plain objects, arrays and primitives only. */
+function copyOf<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copyOf) as T
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)])) as T
+}
+
 /** A copy of `value` for one use: inside a template's `${}`, a backtick string becomes a string. */
 function useOf(value: Expression, inTemplate: boolean): Expression {
-  const copy: Expression = JSON.parse(JSON.stringify(value))
+  const copy = copyOf(value)
   if (!inTemplate || copy.type !== 'TemplateLiteral') return copy
   return {
     type: 'StringLiteral',

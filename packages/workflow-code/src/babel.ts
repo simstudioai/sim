@@ -57,7 +57,7 @@ export function childSlots(node: Node): ChildSlot[] {
           slots.push({ child: item, key, replace: (next) => value.splice(index, 1, next) })
       })
     } else if (isNode(value)) {
-      slots.push({ child: value, key, replace: (next) => Reflect.set(node, key, next) })
+      slots.push({ child: value, key, replace: (next) => Object.assign(node, { [key]: next }) })
     }
   }
   return slots
