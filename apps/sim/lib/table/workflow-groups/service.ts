@@ -506,16 +506,19 @@ export async function updateWorkflowGroup(
         }
 
         const newNameById = new Map(mappingUpdatesNorm.map((u) => [u.columnName, u.newName]))
-        // Sequential so each rename's collision check sees the renames before it.
-        for (let i = 0; i < nextColumns.length; i++) {
-          const renamed = applyPendingRename(
-            nextColumns,
-            i,
-            newNameById.get(getColumnId(nextColumns[i]))
-          )
-          if (renamed !== nextColumns[i]) {
-            nextColumns = nextColumns.map((c, j) => (j === i ? renamed : c))
+        // Validate each name alone, then uniqueness against the final set, so a chain
+        // like `one → two`, `two → three` passes and two renames to one name fail.
+        nextColumns = nextColumns.map((c) => {
+          const newName = newNameById.get(getColumnId(c))
+          return newName === undefined ? c : applyPendingRename([c], 0, newName)
+        })
+        const seenNames = new Set<string>()
+        for (const c of nextColumns) {
+          const key = c.name.toLowerCase()
+          if (seenNames.has(key)) {
+            throw new OrchestrationError('validation', `Column "${c.name}" already exists`)
           }
+          seenNames.add(key)
         }
 
         const updatedGroup: WorkflowGroup = {
