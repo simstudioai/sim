@@ -21,6 +21,7 @@ import {
   getPostgresErrorCode,
   toError,
 } from '@sim/utils/errors'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, gt, inArray, notInArray, or, sql } from 'drizzle-orm'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -46,6 +47,8 @@ import type {
 const logger = createLogger('WorkflowGroupScheduler')
 
 const TABLE_CANCELLATION_BATCH_SIZE = 100
+/** Rows one row-set cancel covers, and tombstones one insert writes: bounds its bind parameters. */
+const ROW_SET_CANCEL_CHUNK_SIZE = 1_000
 const TABLE_CANCELLATION_MAX_ROWS = 5_000
 const TABLE_CANCELLATION_CONCURRENCY = 10
 const TABLE_TRIGGER_CANCELLATION_MAX_RUNS = 5_000
@@ -512,6 +515,13 @@ export async function cancelWorkflowGroupRuns(
     rowIds?: string[]
   }
 ): Promise<number> {
+  if (!rowId && options?.rowIds && options.rowIds.length > ROW_SET_CANCEL_CHUNK_SIZE) {
+    let cancelled = 0
+    for (const rowIds of chunkArray(options.rowIds, ROW_SET_CANCEL_CHUNK_SIZE)) {
+      cancelled += await cancelWorkflowGroupRuns(tableId, undefined, { ...options, rowIds })
+    }
+    return cancelled
+  }
   const scopedRowIds = rowId ? [rowId] : options?.rowIds
   if (scopedRowIds?.length === 0) return 0
   const { getTableById } = await import('@/lib/table/service')
@@ -860,7 +870,9 @@ export async function cancelWorkflowGroupRuns(
       getPostgresErrorCode(error) === '23503' &&
       getPostgresConstraintName(error) === TABLE_ROW_EXECUTIONS_ROW_FK
     try {
-      await insertTombstones(tombstoneValues)
+      for (const chunk of chunkArray(tombstoneValues, ROW_SET_CANCEL_CHUNK_SIZE)) {
+        await insertTombstones(chunk)
+      }
     } catch {
       // One bad tombstone (a row deleted since the scan) fails the whole insert: write each on
       // its own so the rest still land, skipping deleted rows and throwing the first other error.
