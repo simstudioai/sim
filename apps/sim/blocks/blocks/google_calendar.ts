@@ -3,6 +3,7 @@ import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   createVersionedToolSelector,
   mapperOperation,
   parseOptionalBooleanInput,
@@ -638,7 +639,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       title: 'Sync Token',
       type: 'short-input',
       placeholder: 'nextSyncToken from a previous full list',
-      condition: { field: 'operation', value: ['list', 'list_settings'] },
+      condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
     },
     {
@@ -648,8 +649,24 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Token from a previous response (nextPageToken)',
       condition: {
         field: 'operation',
-        value: ['list', 'instances', 'list_calendars', 'list_acl', 'list_settings'],
+        value: ['list', 'instances', 'list_calendars', 'list_acl'],
       },
+      mode: 'advanced',
+    },
+    {
+      id: 'settingsSyncToken',
+      title: 'Sync Token',
+      type: 'short-input',
+      placeholder: 'nextSyncToken from a previous full settings list',
+      condition: { field: 'operation', value: 'list_settings' },
+      mode: 'advanced',
+    },
+    {
+      id: 'settingsPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'Token from a previous response (nextPageToken)',
+      condition: { field: 'operation', value: 'list_settings' },
       mode: 'advanced',
     },
 
@@ -1177,6 +1194,8 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           subscribeCalendarId,
           calendarColorId,
           importStatus,
+          settingsSyncToken,
+          settingsPageToken,
           ...rest
         } = params
         const operation = mapperOperation(params, context)
@@ -1256,6 +1275,19 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           if (processedParams[key] === '') {
             processedParams[key] = undefined
           }
+        }
+
+        if (operation === 'list_settings') {
+          processedParams.syncToken = blockFieldOrToolArg(
+            context,
+            settingsSyncToken,
+            processedParams.syncToken
+          )
+          processedParams.pageToken = blockFieldOrToolArg(
+            context,
+            settingsPageToken,
+            processedParams.pageToken
+          )
         }
 
         if (operation === 'list' && processedParams.syncToken) {
@@ -1380,6 +1412,11 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
     officeDeskId: { type: 'string', description: 'Office desk ID' },
     eventTypes: { type: 'json', description: 'Event types to list' },
     syncToken: { type: 'string', description: 'Sync token from a previous list' },
+    settingsSyncToken: { type: 'string', description: 'Sync token from a previous settings list' },
+    settingsPageToken: {
+      type: 'string',
+      description: 'Pagination token from a previous settings list',
+    },
     iCalUID: { type: 'string', description: 'iCalendar UID of the event to import' },
     importStatus: { type: 'string', description: 'Imported event status' },
     subscribeCalendarId: { type: 'string', description: 'Calendar ID to add to the list' },

@@ -22,6 +22,7 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import {
+  explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
   explainGoogleCalendarOwnerError,
 } from '@/tools/google_calendar/errors'
@@ -732,9 +733,17 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: (errorInfo) => explainGoogleCalendarError(errorInfo),
   },
   {
+    id: 'google-calendar-delete-calendar-errors',
+    description:
+      "Google Calendar calendar deletion errors: Google's message plus the single-data-owner rule when the delete is refused as forbidden or below the required access level",
+    examples: ['Google Calendar'],
+    explicitOnly: true,
+    extract: (errorInfo) => explainGoogleCalendarDeleteError(errorInfo),
+  },
+  {
     id: 'google-calendar-owner-errors',
     description:
-      "Google Calendar calendar deletion and sharing errors: Google's message plus the single-data-owner rule when the change is refused",
+      "Google Calendar sharing errors: Google's message plus the single-data-owner rule when Google's message names the owner",
     examples: ['Google Calendar'],
     explicitOnly: true,
     extract: (errorInfo) => explainGoogleCalendarOwnerError(errorInfo),
@@ -838,6 +847,7 @@ export const ErrorExtractorId = {
   TAVILY_ERRORS: 'tavily-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
+  GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',
   HTTP_STATUS_TEXT: 'http-status-text',
 } as const

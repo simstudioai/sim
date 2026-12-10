@@ -1045,10 +1045,10 @@ Change a permission's role or expiration on a file in Google Drive
 | --------- | ---- | -------- | ----------- |
 | `fileId` | string | Yes | The ID of the file the permission is on |
 | `permissionId` | string | Yes | The ID of the permission to update \(use List Permissions to find\) |
-| `role` | string | No | New role: owner, organizer, fileOrganizer, writer, commenter, or reader. owner transfers ownership |
+| `role` | string | No | New role: owner, organizer, fileOrganizer, writer, commenter, or reader. owner transfers ownership directly, which works only within a Google Workspace domain; Google rejects it for consumer \(non-Workspace\) accounts, which need its pending-owner flow instead |
 | `expirationTime` | string | No | RFC 3339 time when the permission expires. Only for user and group permissions; must be in the future and at most one year out |
 | `removeExpiration` | boolean | No | Whether to remove the expiration date from the permission |
-| `transferOwnership` | boolean | No | Confirms an ownership transfer. Sent as true whenever role is owner, which Google requires |
+| `transferOwnership` | boolean | No | Confirms an ownership transfer. Sent as true whenever role is owner, which Google requires. Consumer \(non-Workspace\) accounts are rejected: they need Google's pending-owner flow |
 
 #### Output
 
@@ -1205,7 +1205,7 @@ Create a new shared drive
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `name` | string | Yes | Name of the shared drive |
-| `requestId` | string | No | Idempotency key for the creation. Reusing one that already created a drive fails with 409 instead of creating a duplicate. Generated when omitted |
+| `requestId` | string | No | Request ID for the creation. Re-running with the same request ID returns 409 instead of creating a duplicate drive. When left blank, a new one is generated per run, so repeated runs create separate drives |
 
 #### Output
 

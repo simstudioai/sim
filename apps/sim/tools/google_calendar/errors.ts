@@ -15,7 +15,25 @@ const FROM_GMAIL_HINT =
 const DATA_OWNER_HINT =
   "A secondary calendar has one data owner (the calendar's dataOwner, shown by List Calendars): only that person can delete the calendar, and their sharing rule can't be removed or changed from owner."
 
-const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'quotaExceeded'])
+const RATE_LIMIT_REASONS = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'quotaExceeded',
+  'dailyLimitExceeded',
+  'dailyLimitExceededUnreg',
+  'limitExceeded',
+])
+
+const AUTH_REASONS = new Set(['insufficientPermissions', 'authError'])
+
+const DELETE_REFUSED_REASONS = new Set(['forbidden', 'requiredAccessLevel'])
+
+const OWNER_MESSAGE = /owner/i
+
+const FROM_GMAIL_MESSAGE =
+  /fromGmail|(created|added) (automatically )?(from|by) Gmail|Gmail[- ]created/i
+
+const EMAIL_ADDRESS = /\S+@\S+/g
 
 function readGoogleError(data: unknown): { message?: string; reasons: string[] } {
   if (!isRecordLike(data) || !isRecordLike(data.error)) return { reasons: [] }
@@ -57,22 +75,52 @@ export function explainGoogleCalendarError(errorInfo?: GoogleCalendarErrorInfo):
     return withHint(base, SYNC_TOKEN_EXPIRED_HINT)
   }
   const status = errorInfo?.status
-  if ((status === 400 || status === 403) && /gmail/i.test(base)) {
+  if (
+    (status === 400 || status === 403) &&
+    FROM_GMAIL_MESSAGE.test(base.replace(EMAIL_ADDRESS, ''))
+  ) {
     return withHint(base, FROM_GMAIL_HINT)
   }
   return base
 }
 
 /**
- * For deleting a calendar or changing its sharing: Google's message, plus the single-data-owner
- * rule when Google refused the change.
+ * Whether Google refused an owner-only change, as opposed to a rate limit or a missing grant.
+ * Auth failures (401, `insufficientPermissions`, `authError`) and quota reasons never qualify.
+ */
+function isOwnerRefusal(
+  errorInfo: GoogleCalendarErrorInfo | undefined,
+  matchesRefusal: (reasons: string[]) => boolean
+): boolean {
+  const status = errorInfo?.status
+  if (status !== 400 && status !== 403 && status !== 409) return false
+  const { message, reasons } = readGoogleError(errorInfo?.data)
+  if (reasons.some((reason) => RATE_LIMIT_REASONS.has(reason) || AUTH_REASONS.has(reason))) {
+    return false
+  }
+  const ownerNamed = OWNER_MESSAGE.test(baseMessage(errorInfo, message).replace(EMAIL_ADDRESS, ''))
+  return ownerNamed || matchesRefusal(reasons)
+}
+
+/**
+ * For deleting a calendar: Google's message, plus the single-data-owner rule when Google refused
+ * the delete as forbidden or below the required access level, or named the owner.
+ */
+export function explainGoogleCalendarDeleteError(errorInfo?: GoogleCalendarErrorInfo): string {
+  const base = explainGoogleCalendarError(errorInfo)
+  const refused = isOwnerRefusal(
+    errorInfo,
+    (reasons) =>
+      errorInfo?.status === 403 && reasons.some((reason) => DELETE_REFUSED_REASONS.has(reason))
+  )
+  return refused ? withHint(base, DATA_OWNER_HINT) : base
+}
+
+/**
+ * For changing or removing a calendar's sharing rule: Google's message, plus the single-data-owner
+ * rule only when Google's message names the owner.
  */
 export function explainGoogleCalendarOwnerError(errorInfo?: GoogleCalendarErrorInfo): string {
   const base = explainGoogleCalendarError(errorInfo)
-  const { reasons } = readGoogleError(errorInfo?.data)
-  const status = errorInfo?.status
-  const limited = reasons.some((reason) => RATE_LIMIT_REASONS.has(reason))
-  const refused =
-    !limited && (status === 403 || ((status === 400 || status === 409) && /owner/i.test(base)))
-  return refused ? withHint(base, DATA_OWNER_HINT) : base
+  return isOwnerRefusal(errorInfo, () => false) ? withHint(base, DATA_OWNER_HINT) : base
 }

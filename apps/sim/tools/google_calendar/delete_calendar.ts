@@ -31,7 +31,7 @@ export const deleteCalendarTool: ToolConfig<
   description: 'Permanently delete a secondary calendar (not the primary calendar)',
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_OWNER_ERRORS,
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS,
 
   oauth: {
     required: true,
