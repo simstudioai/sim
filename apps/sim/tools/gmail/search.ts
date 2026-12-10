@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { GmailMessage, GmailSearchParams, GmailToolResponse } from '@/tools/gmail/types'
 import {
@@ -90,7 +91,7 @@ export const gmailSearchTool: ToolConfig<GmailSearchParams, GmailToolResponse> =
       for (const labelId of parseGmailIdList(params.labelIds)) {
         searchParams.append('labelIds', labelId)
       }
-      if (String(params.includeSpamTrash) === 'true') {
+      if (toBooleanFromInput(params.includeSpamTrash)) {
         searchParams.append('includeSpamTrash', 'true')
       }
       return `${GMAIL_API_BASE}/messages?${searchParams.toString()}`

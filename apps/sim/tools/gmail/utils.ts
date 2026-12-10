@@ -290,6 +290,13 @@ export function extractAttachmentInfo(
   return attachments
 }
 
+/** Length of `data` without its trailing `=` padding, counted without copying the string. */
+function unpaddedLength(data: string): number {
+  let end = data.length
+  while (end > 0 && data.charCodeAt(end - 1) === 61) end--
+  return end
+}
+
 /**
  * Decodes a `messages.attachments.get` body (`MessagePartBody` with base64url `data`) into bytes,
  * bounded by the shared decoded-byte budget.
@@ -307,7 +314,7 @@ export async function readGmailAttachmentBody(
   if (
     typeof attachmentData.data !== 'string' ||
     !/^[A-Za-z0-9_-]*={0,2}$/.test(attachmentData.data) ||
-    attachmentData.data.replace(/=+$/, '').length % 4 === 1
+    unpaddedLength(attachmentData.data) % 4 === 1
   ) {
     throw new Error('Gmail attachment contains invalid base64url data')
   }

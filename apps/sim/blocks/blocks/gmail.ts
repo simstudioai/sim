@@ -1,7 +1,7 @@
 import { ClipboardList } from '@sim/emcn/icons'
 import { GmailIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   blockFieldOrToolArg,
@@ -704,6 +704,16 @@ const SPAM_TRASH_OPERATIONS = ['search_gmail', 'list_threads_gmail']
 const LABEL_MODIFY_OPERATIONS = ['batch_modify_gmail', 'modify_thread_gmail']
 const LABEL_TARGET_FIELD = ['labelTarget', 'manualLabelTarget'] as const
 
+/** The block's label-ID field, else the model's `labelIds` arg, trimmed; `undefined` when blank. */
+function labelIdsParam(
+  context: BlockToolParamsContext | undefined,
+  blockValue: unknown,
+  toolValue: unknown
+): string | undefined {
+  const labelIds = blockFieldOrToolArg(context, blockValue, toolValue)
+  return labelIds ? String(labelIds).trim() : undefined
+}
+
 /** Operations only the V2 block exposes; their tools exist only in a `_v2` version. */
 const GMAIL_V2_OPERATION_TOOLS: Record<string, string> = {
   list_labels_gmail: 'gmail_list_labels_v2',
@@ -1163,6 +1173,8 @@ export const GmailV2Block: BlockConfig = {
       params: (params, context) => {
         const operation = mapperOperation(params, context)
         const mapped = GmailBlock.tools?.config?.params?.(params, context) ?? params
+        // The v1 mapper strips these from `mapped`, so the model's raw args come from `params`.
+        const { addLabelIds: toolAddLabelIds, removeLabelIds: toolRemoveLabelIds } = params
         const {
           labelName,
           targetThreadId,
@@ -1194,22 +1206,20 @@ export const GmailV2Block: BlockConfig = {
         }
         if (LIST_OPERATIONS.includes(operation)) {
           rest.query = listQuery || toolCallArg(context, rest.query) || undefined
-          const labelIds = threadLabelIds || toolCallArg(context, rest.labelIds)
-          rest.labelIds = labelIds ? String(labelIds).trim() : undefined
+          rest.labelIds = labelIdsParam(context, threadLabelIds, rest.labelIds)
         }
         if (operation === 'search_gmail') {
-          const labelIds = blockFieldOrToolArg(context, searchLabelIds, rest.labelIds)
-          rest.labelIds = labelIds ? String(labelIds).trim() : undefined
+          rest.labelIds = labelIdsParam(context, searchLabelIds, rest.labelIds)
         }
         if (SPAM_TRASH_OPERATIONS.includes(operation)) {
           rest.includeSpamTrash = parseOptionalBooleanInput(includeSpamTrash)
         }
         if (LABEL_MODIFY_OPERATIONS.includes(operation)) {
-          rest.addLabelIds = blockFieldOrToolArg(context, modifyAddLabelIds, params.addLabelIds)
+          rest.addLabelIds = blockFieldOrToolArg(context, modifyAddLabelIds, toolAddLabelIds)
           rest.removeLabelIds = blockFieldOrToolArg(
             context,
             modifyRemoveLabelIds,
-            params.removeLabelIds
+            toolRemoveLabelIds
           )
         }
         if (operation === 'batch_modify_gmail') {

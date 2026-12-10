@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { clampGmailMaxResults, GMAIL_API_BASE, parseGmailIdList } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -91,7 +92,7 @@ export const gmailListThreadsV2Tool: ToolConfig<GmailListThreadsParams, GmailLis
         for (const labelId of parseGmailIdList(params.labelIds)) {
           searchParams.append('labelIds', labelId)
         }
-        if (String(params.includeSpamTrash) === 'true') {
+        if (toBooleanFromInput(params.includeSpamTrash)) {
           searchParams.append('includeSpamTrash', 'true')
         }
         const qs = searchParams.toString()

@@ -37,6 +37,12 @@ function buildBatchModifyBody(params: GmailBatchModifyParams) {
   if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
     throw new Error('Provide at least one label ID to add or remove')
   }
+  return { ids, addLabelIds, removeLabelIds }
+}
+
+/** The request body Gmail expects: empty label arrays are omitted. */
+function toBatchModifyRequestBody(params: GmailBatchModifyParams) {
+  const { ids, addLabelIds, removeLabelIds } = buildBatchModifyBody(params)
   return {
     ids,
     ...(addLabelIds.length > 0 ? { addLabelIds } : {}),
@@ -92,21 +98,20 @@ export const gmailBatchModifyV2Tool: ToolConfig<GmailBatchModifyParams, GmailBat
         Authorization: `Bearer ${params.accessToken}`,
         'Content-Type': 'application/json',
       }),
-      body: (params: GmailBatchModifyParams) => buildBatchModifyBody(params),
+      body: (params: GmailBatchModifyParams) => toBatchModifyRequestBody(params),
     },
 
     transformResponse: async (response, params) => {
       await response.body?.cancel()
-      const body = params
-        ? buildBatchModifyBody(params)
-        : { ids: [], addLabelIds: [], removeLabelIds: [] }
+      if (!params) throw new Error('Gmail batch modify params are required')
+      const { ids, addLabelIds, removeLabelIds } = buildBatchModifyBody(params)
       return {
         success: true,
         output: {
-          messageIds: body.ids,
-          addedLabelIds: body.addLabelIds ?? [],
-          removedLabelIds: body.removeLabelIds ?? [],
-          modifiedCount: body.ids.length,
+          messageIds: ids,
+          addedLabelIds: addLabelIds,
+          removedLabelIds: removeLabelIds,
+          modifiedCount: ids.length,
         },
       }
     },

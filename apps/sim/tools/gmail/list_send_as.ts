@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { GMAIL_API_BASE } from '@/tools/gmail/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -60,14 +61,13 @@ export const gmailListSendAsV2Tool: ToolConfig<GmailListSendAsParams, GmailListS
     const aliases: Array<Record<string, unknown>> = Array.isArray(data.sendAs) ? data.sendAs : []
     const sendAs = aliases.map((alias) => ({
       sendAsEmail: typeof alias.sendAsEmail === 'string' ? alias.sendAsEmail : '',
-      displayName: typeof alias.displayName === 'string' ? alias.displayName : null,
-      replyToAddress: typeof alias.replyToAddress === 'string' ? alias.replyToAddress : null,
-      signature: typeof alias.signature === 'string' ? alias.signature : null,
+      displayName: toStringOrNull(alias.displayName),
+      replyToAddress: toStringOrNull(alias.replyToAddress),
+      signature: toStringOrNull(alias.signature),
       isPrimary: alias.isPrimary === true,
       isDefault: alias.isDefault === true,
       treatAsAlias: alias.treatAsAlias === true,
-      verificationStatus:
-        typeof alias.verificationStatus === 'string' ? alias.verificationStatus : null,
+      verificationStatus: toStringOrNull(alias.verificationStatus),
     }))
     return {
       success: true,
