@@ -111,6 +111,14 @@ describe('workspace source apply', () => {
           .select({ action: auditLog.action, metadata: auditLog.metadata })
           .from(auditLog)
           .where(eq(auditLog.workspaceId, workspaceId))
+        expect(
+          rows.filter(
+            (row) =>
+              !isRecordLike(row.metadata) ||
+              (row.metadata.correlationId !== first.applyId &&
+                row.metadata.correlationId !== second.applyId)
+          )
+        ).toEqual([])
         const grouped = (applyId: string | undefined) =>
           rows
             .filter((row) => isRecordLike(row.metadata) && row.metadata.correlationId === applyId)

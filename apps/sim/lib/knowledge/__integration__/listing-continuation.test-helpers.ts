@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { db } from '@sim/db'
-import { user, workspace } from '@sim/db/schema'
+import { organization, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, vi } from 'vitest'
@@ -81,6 +81,7 @@ export function useListingContinuationFixture(
     await deleteWorkspaceFixture(db, eq(workspace.id, ids.workspaceId))
     await db.delete(user).where(eq(user.id, ids.aliceId))
     await db.delete(user).where(eq(user.id, ids.bobId))
+    await db.delete(organization).where(eq(organization.id, ids.organizationId))
     await rm(fixture.storageRoot, { recursive: true, force: true })
     await db.$client.end()
     vi.restoreAllMocks()

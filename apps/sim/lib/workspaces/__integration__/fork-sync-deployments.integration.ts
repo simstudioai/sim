@@ -101,8 +101,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
   })
 
   it('admits one immutable deployment when the parent pushes to its child', async () => {
-    const childId = createdWorkspaceIds[0]
-    expect(childId).toBeTruthy()
+    const childId = await createChild()
     const input = {
       workspaceId: sourceWorkspaceId,
       otherWorkspaceId: childId,
