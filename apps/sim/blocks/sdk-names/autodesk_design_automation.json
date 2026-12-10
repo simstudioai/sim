@@ -1,0 +1,19 @@
+{
+  "namespace": "autodeskDesignAutomation",
+  "methods": {
+    "cancel_work_item": "cancelWorkItem",
+    "get_activity": "getActivity",
+    "get_engine": "getEngine",
+    "get_nickname": "getAppNickname",
+    "get_work_item": "getWorkItemStatus",
+    "list_activities": "listActivities",
+    "list_activity_aliases": "listActivityAliases",
+    "list_engines": "listEngines",
+    "run_work_item": "runWorkItem"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

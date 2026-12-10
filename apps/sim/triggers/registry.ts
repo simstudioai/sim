@@ -43,6 +43,15 @@ import {
   attioWorkspaceMemberCreatedTrigger,
 } from '@/triggers/attio'
 import {
+  autodeskDocsFolderAddedTrigger,
+  autodeskDocsVersionAddedTrigger,
+  autodeskDocsVersionDeletedTrigger,
+  autodeskDocsVersionModifiedTrigger,
+  autodeskFormaIssueCreatedTrigger,
+  autodeskFormaIssueUpdatedTrigger,
+  autodeskModelDerivativeTranslationFinishedTrigger,
+} from '@/triggers/autodesk'
+import {
   azureDevOpsBuildFailedTrigger,
   azureDevOpsWebhookTrigger,
   azureDevOpsWorkItemCreatedTrigger,
@@ -725,6 +734,13 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   attio_list_updated: attioListUpdatedTrigger,
   attio_list_deleted: attioListDeletedTrigger,
   attio_workspace_member_created: attioWorkspaceMemberCreatedTrigger,
+  autodesk_docs_folder_added: autodeskDocsFolderAddedTrigger,
+  autodesk_docs_version_added: autodeskDocsVersionAddedTrigger,
+  autodesk_docs_version_deleted: autodeskDocsVersionDeletedTrigger,
+  autodesk_docs_version_modified: autodeskDocsVersionModifiedTrigger,
+  autodesk_forma_issue_created: autodeskFormaIssueCreatedTrigger,
+  autodesk_forma_issue_updated: autodeskFormaIssueUpdatedTrigger,
+  autodesk_model_derivative_translation_finished: autodeskModelDerivativeTranslationFinishedTrigger,
   bitbucket_push: bitbucketPushTrigger,
   bitbucket_repository_forked: bitbucketRepositoryForkedTrigger,
   bitbucket_repository_updated: bitbucketRepositoryUpdatedTrigger,

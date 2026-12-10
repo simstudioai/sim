@@ -1,0 +1,20 @@
+{
+  "namespace": "autodeskOss",
+  "methods": {
+    "create_bucket": "createBucket",
+    "create_signed_url": "createSignedUrl",
+    "delete_bucket": "deleteBucket",
+    "delete_object": "deleteObject",
+    "download_object": "downloadObject",
+    "get_bucket": "getBucket",
+    "get_object": "getObject",
+    "list_buckets": "listBuckets",
+    "list_objects": "listObjects",
+    "upload_object": "uploadObject"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

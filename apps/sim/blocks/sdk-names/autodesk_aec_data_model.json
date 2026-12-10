@@ -1,0 +1,18 @@
+{
+  "namespace": "autodeskAecDataModel",
+  "methods": {
+    "custom_query": "customGraphQlQuery",
+    "get_distinct_property_values": "getDistinctPropertyValues",
+    "get_element": "getElement",
+    "list_element_groups": "listElementGroups",
+    "list_hubs": "listHubs",
+    "list_projects": "listProjects",
+    "list_property_definitions": "listPropertyDefinitions",
+    "query_elements": "queryElements"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

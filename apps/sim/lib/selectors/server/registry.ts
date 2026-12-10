@@ -3,6 +3,8 @@ import { internalSelectorAttachments } from '@/lib/selectors/server/internal'
 import { airtableSelectorAttachments } from '@/lib/selectors/server/providers/airtable'
 import { asanaSelectorAttachments } from '@/lib/selectors/server/providers/asana'
 import { attioSelectorAttachments } from '@/lib/selectors/server/providers/attio'
+import { autodeskSelectorAttachments } from '@/lib/selectors/server/providers/autodesk'
+import { autodeskFormaSelectorAttachments } from '@/lib/selectors/server/providers/autodesk-forma'
 import { bigQuerySelectorAttachments } from '@/lib/selectors/server/providers/bigquery'
 import { bitbucketSelectorAttachments } from '@/lib/selectors/server/providers/bitbucket'
 import { calcomSelectorAttachments } from '@/lib/selectors/server/providers/calcom'
@@ -51,6 +53,8 @@ export const serverSelectorRegistry = {
   ...airtableSelectorAttachments,
   ...asanaSelectorAttachments,
   ...attioSelectorAttachments,
+  ...autodeskSelectorAttachments,
+  ...autodeskFormaSelectorAttachments,
   ...bigQuerySelectorAttachments,
   ...bitbucketSelectorAttachments,
   ...calcomSelectorAttachments,

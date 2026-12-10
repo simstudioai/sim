@@ -3149,6 +3149,7 @@ export type CreateCredentialConnectionBody =
         | 'pipedrive'
         | 'ramp'
         | 'helpscout'
+        | 'autodesk'
         | 'hubspot'
         | 'apollo'
         | 'linkedin'
@@ -8971,6 +8972,10 @@ export type GetSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -13544,6 +13549,10 @@ export type ListSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -24431,6 +24440,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -26976,6 +26989,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',

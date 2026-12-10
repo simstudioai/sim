@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { airtableHandler } from '@/lib/webhooks/providers/airtable'
 import { ashbyHandler } from '@/lib/webhooks/providers/ashby'
 import { attioHandler } from '@/lib/webhooks/providers/attio'
+import { autodeskHandler } from '@/lib/webhooks/providers/autodesk'
 import { azureDevOpsHandler } from '@/lib/webhooks/providers/azure-devops'
 import { bitbucketHandler } from '@/lib/webhooks/providers/bitbucket'
 import { calcomHandler } from '@/lib/webhooks/providers/calcom'
@@ -78,6 +79,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   airtable: airtableHandler,
   ashby: ashbyHandler,
   attio: attioHandler,
+  autodesk: autodeskHandler,
   azure_devops: azureDevOpsHandler,
   bitbucket: bitbucketHandler,
   calendly: calendlyHandler,

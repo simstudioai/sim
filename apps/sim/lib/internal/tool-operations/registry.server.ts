@@ -882,6 +882,22 @@ const ASANA_TOOL_IDS = [
   'asana_update_task',
 ] as const
 
+const AUTODESK_DOCS_TOOL_IDS = ['autodesk_docs_download_file', 'autodesk_docs_upload_file'] as const
+
+const AUTODESK_FORMA_TOOL_IDS = ['autodesk_forma_export_sheets'] as const
+
+const AUTODESK_MODEL_DERIVATIVE_TOOL_IDS = [
+  'autodesk_model_derivative_download_derivative',
+  'autodesk_model_derivative_get_object_tree',
+  'autodesk_model_derivative_get_properties',
+  'autodesk_model_derivative_query_properties',
+] as const
+
+const AUTODESK_OSS_TOOL_IDS = [
+  'autodesk_oss_download_object',
+  'autodesk_oss_upload_object',
+] as const
+
 const DOCUSIGN_TOOL_IDS = [
   'docusign_create_from_template',
   'docusign_download_document',
@@ -1738,6 +1754,19 @@ registerFamily(handlerLoaders, SSH_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, ASANA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/asana/execute-tool')).executeAsanaTool
+})
+registerFamily(handlerLoaders, AUTODESK_DOCS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-docs/execute-tool')).executeAutodeskDocsTool
+})
+registerFamily(handlerLoaders, AUTODESK_FORMA_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-forma/execute-tool')).executeAutodeskFormaTool
+})
+registerFamily(handlerLoaders, AUTODESK_MODEL_DERIVATIVE_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-model-derivative/execute-tool'))
+    .executeAutodeskModelDerivativeTool
+})
+registerFamily(handlerLoaders, AUTODESK_OSS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-oss/execute-tool')).executeAutodeskOssTool
 })
 registerFamily(handlerLoaders, DOCUSIGN_TOOL_IDS, async () => {
   return (await import('@/lib/internal/docusign/execute-tool')).executeDocuSignTool

@@ -1,0 +1,35 @@
+{
+  "namespace": "autodeskDocs",
+  "methods": {
+    "create_folder": "createFolder",
+    "download_file": "downloadFile",
+    "get_folder": "getFolder",
+    "get_hub": "getHub",
+    "get_item": "getItem",
+    "get_item_tip": "getLatestVersion",
+    "get_project": "getProject",
+    "get_version": "getVersion",
+    "list_folder_contents": "listFolderContents",
+    "list_hubs": "listHubs",
+    "list_item_versions": "listItemVersions",
+    "list_projects": "listProjects",
+    "list_top_folders": "listTopFolders",
+    "rename_item": "renameItem",
+    "search_folder": "searchFolder",
+    "upload_file": "uploadFile"
+  },
+  "triggers": {
+    "autodesk_docs_folder_added": "folderAdded",
+    "autodesk_docs_version_added": "versionAdded",
+    "autodesk_docs_version_deleted": "versionDeleted",
+    "autodesk_docs_version_modified": "versionModified"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "oauthCredential": "credential"
+    }
+  }
+}

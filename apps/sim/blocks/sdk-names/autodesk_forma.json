@@ -1,0 +1,39 @@
+{
+  "namespace": "autodeskForma",
+  "methods": {
+    "add_issue_comment": "addIssueComment",
+    "create_issue": "createIssue",
+    "create_rfi": "createRfi",
+    "export_sheets": "exportSheetsToPdf",
+    "get_issue": "getIssue",
+    "get_rfi": "getRfi",
+    "get_sheet_export": "getSheetExport",
+    "get_submittal_item": "getSubmittalItem",
+    "list_account_projects": "listAccountProjects",
+    "list_companies": "listCompanies",
+    "list_issue_attribute_definitions": "listIssueCustomAttributes",
+    "list_issue_comments": "listIssueComments",
+    "list_issue_root_causes": "listIssueRootCauses",
+    "list_issue_types": "listIssueTypes",
+    "list_issues": "listIssues",
+    "list_project_users": "listProjectUsers",
+    "list_sheets": "listSheets",
+    "list_submittal_items": "listSubmittalItems",
+    "list_version_sets": "listVersionSets",
+    "search_rfis": "searchRfis",
+    "update_issue": "updateIssue",
+    "update_rfi": "updateRfi"
+  },
+  "triggers": {
+    "autodesk_forma_issue_created": "issueCreated",
+    "autodesk_forma_issue_updated": "issueUpdated"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "oauthCredential": "credential"
+    }
+  }
+}

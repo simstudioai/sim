@@ -1,0 +1,19 @@
+{
+  "namespace": "autodeskManufacturingDataModel",
+  "methods": {
+    "custom_query": "customGraphQlQuery",
+    "get_assembly": "getAssembly",
+    "get_bom": "getBom",
+    "get_design": "getDesign",
+    "get_physical_properties": "getPhysicalProperties",
+    "list_folders": "listFolders",
+    "list_hubs": "listHubs",
+    "list_items": "listItems",
+    "list_projects": "listProjects"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}
