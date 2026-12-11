@@ -1,0 +1,8 @@
+{
+  "namespace": "floo",
+  "methods": {
+    "create_app": "createApp",
+    "list_apps": "listApps",
+    "list_deploys": "listDeploys"
+  }
+}
