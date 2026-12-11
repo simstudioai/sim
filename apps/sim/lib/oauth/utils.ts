@@ -401,6 +401,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'Files.Read.All': 'Read all files you can access, including SharePoint libraries',
   'Files.ReadWrite.All': 'Read and write files you have access to, including SharePoint libraries',
   'Tasks.ReadWrite': 'Read and manage Planner tasks',
+  'Notes.ReadWrite': 'Read, create, edit, and delete your OneNote notebooks, sections, and pages',
   'Sites.Read.All': 'Read documents and list items in all SharePoint sites',
   'Sites.ReadWrite.All':
     'Create, edit, and delete documents and list items in all SharePoint sites',

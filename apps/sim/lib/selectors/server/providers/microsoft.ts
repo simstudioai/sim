@@ -24,6 +24,7 @@ import {
 } from '@/lib/selectors/server/types'
 import type { SafeSelectorOption } from '@/lib/selectors/types'
 import { GRAPH_ID_PATTERN, getItemBasePath } from '@/tools/microsoft_excel/utils'
+import { ONENOTE_BASE_URL } from '@/tools/microsoft_onenote/utils'
 import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 
 type MicrosoftSelectorKey = Extract<
@@ -35,6 +36,9 @@ type MicrosoftSelectorKey = Extract<
   | 'microsoft.chats'
   | 'microsoft.channels'
   | 'microsoft.planner'
+  | 'microsoft.onenote.notebooks'
+  | 'microsoft.onenote.sections'
+  | 'microsoft.onenote.pages'
   | 'onedrive.files'
   | 'onedrive.folders'
   | 'microsoft.excel.sheets'
@@ -599,6 +603,79 @@ async function executePlannerTasks(args: ExecuteServerSelectorArgs) {
   return listSelectorResult(page.items, page.nextCursor)
 }
 
+interface OneNoteNamedItem {
+  id: string
+  displayName?: string
+  title?: string
+  parentNotebook?: { id?: string }
+  parentSection?: { id?: string }
+}
+
+function oneNoteLabel(item: OneNoteNamedItem): string {
+  return item.displayName || item.title || item.id
+}
+
+/**
+ * Lists one level of the user's OneNote hierarchy. A section or page is shown
+ * by detail only when it still belongs to the chosen parent, so a stale choice
+ * cannot survive switching notebooks or sections.
+ */
+async function executeOneNote(
+  args: ExecuteServerSelectorArgs,
+  level: {
+    collectionUrl: string
+    itemUrl: (id: string) => string
+    belongsToParent?: (item: OneNoteNamedItem) => boolean
+  }
+) {
+  if (args.request.kind === 'detail') {
+    const id = requireGraphId(args.request.id, 'id')
+    const item = await fetchGraphDetail<OneNoteNamedItem>({
+      args,
+      serviceId: 'microsoft-onenote',
+      url: level.itemUrl(id),
+    })
+    if (level.belongsToParent && !level.belongsToParent(item)) return detailSelectorResult(null)
+    return detailSelectorResult({ id: item.id, label: oneNoteLabel(item) })
+  }
+  const page = await fetchGraphPage<OneNoteNamedItem>({
+    args,
+    serviceId: 'microsoft-onenote',
+    initialUrl: level.collectionUrl,
+  })
+  return listSelectorResult(
+    page.items.map((item) => ({ id: item.id, label: oneNoteLabel(item) })),
+    page.nextCursor
+  )
+}
+
+async function executeOneNoteNotebooks(args: ExecuteServerSelectorArgs) {
+  return executeOneNote(args, {
+    collectionUrl: `${ONENOTE_BASE_URL}/notebooks?$select=id,displayName`,
+    itemUrl: (id) =>
+      `${ONENOTE_BASE_URL}/notebooks/${encodeURIComponent(id)}?$select=id,displayName`,
+  })
+}
+
+async function executeOneNoteSections(args: ExecuteServerSelectorArgs) {
+  const notebookId = requireGraphId(args.context.notebookId, 'notebookId')
+  return executeOneNote(args, {
+    collectionUrl: `${ONENOTE_BASE_URL}/notebooks/${encodeURIComponent(notebookId)}/sections?$select=id,displayName`,
+    itemUrl: (id) =>
+      `${ONENOTE_BASE_URL}/sections/${encodeURIComponent(id)}?$select=id,displayName&$expand=parentNotebook`,
+    belongsToParent: (section) => section.parentNotebook?.id === notebookId,
+  })
+}
+
+async function executeOneNotePages(args: ExecuteServerSelectorArgs) {
+  const sectionId = requireGraphId(args.context.sectionId, 'sectionId')
+  return executeOneNote(args, {
+    collectionUrl: `${ONENOTE_BASE_URL}/sections/${encodeURIComponent(sectionId)}/pages?$top=100&$select=id,title`,
+    itemUrl: (id) => `${ONENOTE_BASE_URL}/pages/${encodeURIComponent(id)}`,
+    belongsToParent: (page) => page.parentSection?.id === sectionId,
+  })
+}
+
 const plannerCredential = microsoftCredential('microsoft-planner')
 const outlookCredential = microsoftCredential('outlook')
 const teamsCredential = microsoftCredential('microsoft-teams')
@@ -611,6 +688,7 @@ const oneDriveFolderCredential: SelectorCredentialPolicy = {
 }
 const excelCredential = microsoftCredential('microsoft-excel')
 const wordCredential = microsoftCredential('microsoft-word')
+const oneNoteCredential = microsoftCredential('microsoft-onenote')
 
 export const microsoftSelectorAttachments = {
   'microsoft.planner.plans': {
@@ -622,6 +700,21 @@ export const microsoftSelectorAttachments = {
     credential: plannerCredential,
     destination: 'fixed',
     execute: executePlannerTasks,
+  },
+  'microsoft.onenote.notebooks': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNoteNotebooks,
+  },
+  'microsoft.onenote.sections': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNoteSections,
+  },
+  'microsoft.onenote.pages': {
+    credential: oneNoteCredential,
+    destination: 'fixed',
+    execute: executeOneNotePages,
   },
   'outlook.folders': {
     credential: outlookCredential,

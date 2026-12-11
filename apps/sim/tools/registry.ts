@@ -3825,6 +3825,17 @@ import {
   microsoftExcelWriteV2Tool,
 } from '@/tools/microsoft_excel'
 import {
+  microsoftOneNoteCreateNotebookTool,
+  microsoftOneNoteCreatePageTool,
+  microsoftOneNoteCreateSectionTool,
+  microsoftOneNoteDeletePageTool,
+  microsoftOneNoteGetPageContentTool,
+  microsoftOneNoteListNotebooksTool,
+  microsoftOneNoteListPagesTool,
+  microsoftOneNoteListSectionsTool,
+  microsoftOneNoteUpdatePageTool,
+} from '@/tools/microsoft_onenote'
+import {
   microsoftPlannerCreateBucketTool,
   microsoftPlannerCreatePlanTool,
   microsoftPlannerCreateTaskTool,
@@ -12434,6 +12445,15 @@ export const tools: Record<string, ExecutableToolConfig> = {
   microsoft_excel_worksheet_add: microsoftExcelWorksheetAddTool,
   microsoft_excel_write: microsoftExcelWriteTool,
   microsoft_excel_write_v2: microsoftExcelWriteV2Tool,
+  microsoft_onenote_create_notebook: microsoftOneNoteCreateNotebookTool,
+  microsoft_onenote_create_page: microsoftOneNoteCreatePageTool,
+  microsoft_onenote_create_section: microsoftOneNoteCreateSectionTool,
+  microsoft_onenote_delete_page: microsoftOneNoteDeletePageTool,
+  microsoft_onenote_get_page_content: microsoftOneNoteGetPageContentTool,
+  microsoft_onenote_list_notebooks: microsoftOneNoteListNotebooksTool,
+  microsoft_onenote_list_pages: microsoftOneNoteListPagesTool,
+  microsoft_onenote_list_sections: microsoftOneNoteListSectionsTool,
+  microsoft_onenote_update_page: microsoftOneNoteUpdatePageTool,
   microsoft_planner_create_task: microsoftPlannerCreateTaskTool,
   microsoft_planner_read_task: microsoftPlannerReadTaskTool,
   microsoft_planner_update_task: microsoftPlannerUpdateTaskTool,

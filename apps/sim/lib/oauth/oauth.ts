@@ -112,6 +112,7 @@ import {
   MicrosoftExcelIcon,
   MicrosoftIcon,
   MicrosoftOneDriveIcon,
+  MicrosoftOneNoteIcon,
   MicrosoftPlannerIcon,
   MicrosoftSharepointIcon,
   MicrosoftSqlIcon,
@@ -809,6 +810,27 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
           'DeviceManagementManagedDevices.PrivilegedOperations.All',
           'offline_access',
         ],
+      },
+      'microsoft-onenote': {
+        name: 'Microsoft OneNote',
+        description: 'Connect to Microsoft OneNote and manage notebooks, sections, and pages.',
+        providerId: 'microsoft-onenote',
+        icon: MicrosoftOneNoteIcon,
+        baseProviderIcon: MicrosoftIcon,
+        /**
+         * Delegated only, with no service-account variant: Microsoft retired
+         * app-only access to the OneNote API on March 31, 2025.
+         *
+         * `Notes.ReadWrite` covers the signed-in user's own notebooks and works
+         * for personal Microsoft accounts. `Notes.ReadWrite.All` (group and
+         * SharePoint notebooks) is work or school only, and Microsoft does not
+         * document what consent does when a personal account is asked for it, so
+         * it is left out rather than risk personal sign-in.
+         *
+         * @see https://learn.microsoft.com/en-us/graph/integrate-with-onenote
+         * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+         */
+        scopes: ['openid', 'profile', 'email', 'Notes.ReadWrite', 'offline_access'],
       },
       'microsoft-planner': {
         name: 'Microsoft Planner',

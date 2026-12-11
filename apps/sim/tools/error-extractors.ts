@@ -27,6 +27,7 @@ import {
   explainGoogleCalendarOwnerError,
 } from '@/tools/google_calendar/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
 export interface ErrorInfo {
@@ -465,6 +466,19 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     explicitOnly: true,
   },
   {
+    id: 'microsoft-onenote-errors',
+    description:
+      'Microsoft Graph OneNote errors, with advice for full sections (507), oversized requests (413), throttling (429, sent without Retry-After), and OneNote error codes. See https://learn.microsoft.com/en-us/graph/onenote-error-codes',
+    examples: ['Microsoft OneNote'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const graphMessage = parseGraphErrorFromData(errorInfo?.data)
+      const advice = describeOneNoteError(errorInfo?.status, errorInfo?.data?.error?.code)
+      if (!advice) return graphMessage
+      return graphMessage ? `${advice} (${graphMessage})` : advice
+    },
+  },
+  {
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
     examples: ['Airtable', 'Google APIs'],
@@ -842,6 +856,7 @@ export const ErrorExtractorId = {
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
   OUTLOOK_OPTIONAL_SCOPE_ERRORS: 'outlook-optional-scope-errors',
   MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
+  MICROSOFT_ONENOTE_ERRORS: 'microsoft-onenote-errors',
   GRAPHQL_ERRORS: 'graphql-errors',
   TWITTER_ERRORS: 'twitter-errors',
   DETAILS_ARRAY: 'details-array',

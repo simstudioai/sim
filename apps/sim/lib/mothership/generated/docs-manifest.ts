@@ -247,6 +247,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/microsoft_dataverse.mdx',
   'integrations/microsoft_dynamics_365.mdx',
   'integrations/microsoft_excel.mdx',
+  'integrations/microsoft_onenote.mdx',
   'integrations/microsoft_planner.mdx',
   'integrations/microsoft_teams.mdx',
   'integrations/microsoft_word.mdx',

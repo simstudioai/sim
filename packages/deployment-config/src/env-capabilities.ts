@@ -1901,6 +1901,7 @@ const MICROSOFT_OAUTH_SERVICES = new Set([
   'microsoft-dataverse',
   'microsoft-excel',
   'microsoft-intune',
+  'microsoft-onenote',
   'microsoft-teams',
   'microsoft-planner',
   'microsoft-powerbi',

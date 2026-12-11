@@ -1,0 +1,249 @@
+---
+title: Microsoft OneNote
+description: Read and write OneNote notebooks, sections, and pages
+integration:
+  type: "microsoft_onenote"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Microsoft OneNote](https://www.microsoft.com/en-us/microsoft-365/onenote/digital-note-taking-app) is Microsoft's note-taking app, organized into notebooks, sections, and pages.
+
+With the Microsoft OneNote block, you can:
+
+- **Organize notebooks**: list your notebooks and sections, and create new ones
+- **Write pages**: create a page from HTML or plain text, or append, insert, and replace content on an existing page
+- **Read pages**: list the pages in a section and read a page's content as HTML
+- **Clean up**: delete pages you no longer need
+
+Connect with a Microsoft account, work or school or personal. The block works on your own notebooks; notebooks that belong to a Microsoft 365 group or SharePoint site are not available yet. OneNote has no app-only access, so the block always acts as the person who connected the account.
+
+Microsoft limits OneNote to 120 requests per minute and 400 per hour for each person, and each request to 4 MB. A section holds a limited number of pages; when one is full, create the page in another section.
+
+In Sim, the Microsoft OneNote block lets your agents prepare pages before meetings, save summaries and action items after them, and answer questions from what your team has written down.
+{/* MANUAL-CONTENT-END */}
+
+## OAuth scopes [#oauth-scopes]
+
+Sim requests these scopes when someone connects a Microsoft OneNote account. For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
+
+| Setting | Value |
+| ------- | ----- |
+| Redirect URI | `<NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/microsoft-onenote` |
+| Environment variables | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
+
+| Scope | Description |
+| ----- | ----------- |
+| `openid` | Standard authentication |
+| `profile` | Access profile information |
+| `email` | Access email address |
+| `Notes.ReadWrite` | Read, create, edit, and delete your OneNote notebooks, sections, and pages |
+| `offline_access` | Access account when not using the application |
+
+## Use the block [#usage-instructions]
+
+Work with the signed-in user's OneNote: list and create notebooks and sections, create pages from HTML or text, read page content, append or replace content on a page, and delete pages.
+
+## Actions
+
+### List OneNote Notebooks
+
+List the signed-in user's OneNote notebooks, sorted by name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `top` | number | No | Maximum number of notebooks to return, from 1 to 100 |
+| `skip` | number | No | Number of notebooks to skip, for reading the next batch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `notebooks` | array | The user's notebooks |
+| `hasMore` | boolean | Whether more notebooks exist; raise skip by the number returned to read them |
+
+</ReferenceDetails>
+
+### Create OneNote Notebook
+
+Create a notebook in the signed-in user's OneNote
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `displayName` | string | Yes | Notebook name: unique among your notebooks, up to 128 characters, without ? * / : &lt; &gt; \| ' or " |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `notebook` | object | The created notebook |
+
+</ReferenceDetails>
+
+### List OneNote Sections
+
+List the sections in a OneNote notebook, sorted by name
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `notebookId` | string | Yes | ID of the notebook whose sections to list \(e.g., "1-6d2b5f8e-..."\) |
+| `top` | number | No | Maximum number of sections to return, from 1 to 100 |
+| `skip` | number | No | Number of sections to skip, for reading the next batch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sections` | array | Sections in the notebook |
+| `hasMore` | boolean | Whether more sections exist; raise skip by the number returned to read them |
+
+</ReferenceDetails>
+
+### Create OneNote Section
+
+Create a section in a OneNote notebook
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `notebookId` | string | Yes | ID of the notebook to add the section to |
+| `displayName` | string | Yes | Section name: unique in the notebook, up to 50 characters, without ? * / : &lt; &gt; \| & # ' " % or ~ |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `section` | object | The created section |
+
+</ReferenceDetails>
+
+### List OneNote Pages
+
+List the pages in a OneNote section, most recently changed first
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section whose pages to list |
+| `top` | number | No | Maximum number of pages to return, from 1 to 100. Defaults to 20 |
+| `skip` | number | No | Number of pages to skip, for reading the next batch |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pages` | array | Pages in the section |
+| `hasMore` | boolean | Whether more pages exist; raise skip by the number returned to read them |
+
+</ReferenceDetails>
+
+### Create OneNote Page
+
+Create a page in a OneNote section from HTML or plain text
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `sectionId` | string | Yes | ID of the section to add the page to |
+| `title` | string | No | Page title |
+| `content` | string | Yes | Page body. As HTML: paragraphs, headings, lists, tables, and images by public URL. As text: escaped, one paragraph per line. Up to 4 MB |
+| `contentFormat` | string | No | How to read content: "html" \(default\) or "text" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `page` | object | The created page |
+
+</ReferenceDetails>
+
+### Get OneNote Page Content
+
+Read the HTML content of a OneNote page
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | ID of the page to read |
+| `includeIds` | boolean | No | Include the generated element IDs that Update Page needs to replace specific elements |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | ID of the page that was read |
+| `content` | string | The page content as HTML |
+
+</ReferenceDetails>
+
+### Update OneNote Page
+
+Append, insert, or replace content on a OneNote page
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | ID of the page to update |
+| `changes` | json | Yes | JSON array of changes, each \{target, action, position, content\}. target is "body", "title", "#data-id", or a generated element ID from Get Page Content with includeIds. action is append, insert, prepend, or replace; position is after \(default\) or before; content is HTML. Example: \[\{"target":"body","action":"append","content":"&lt;p&gt;Follow-up&lt;/p&gt;"\}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | ID of the updated page |
+| `updated` | boolean | Whether OneNote accepted the changes |
+
+</ReferenceDetails>
+
+### Delete OneNote Page
+
+Delete a OneNote page
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageId` | string | Yes | ID of the page to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pageId` | string | ID of the deleted page |
+| `deleted` | boolean | Whether the page was deleted |
+
+</ReferenceDetails>
+
+
