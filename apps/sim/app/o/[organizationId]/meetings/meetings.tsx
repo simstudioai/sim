@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Avatar, Chip, ChipLink, ChipSwitch, toast } from '@sim/emcn'
+import { Avatar, Chip, ChipLink, ChipSwitch, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -99,9 +99,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
               <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
                 {view === 'deleted' ? (
                   <>
-                    <span className='truncate' title={meeting.title}>
-                      {meeting.title}
-                    </span>
+                    <OverflowText label={meeting.title} />
                     <RestoreMeeting organizationId={organizationId} meeting={meeting} />
                   </>
                 ) : (
@@ -110,10 +108,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
                       href={meetingHref(meeting.id)}
                       prefetch={false}
                       onClick={(event) => event.stopPropagation()}
-                      className='min-w-0 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
-                      title={meeting.title}
+                      className='min-w-0 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
                     >
-                      {meeting.title}
+                      <OverflowText label={meeting.title} focusTarget='nearest-interactive' />
                     </Link>
                     <MeetingStatus status={meeting.status} />
                   </>

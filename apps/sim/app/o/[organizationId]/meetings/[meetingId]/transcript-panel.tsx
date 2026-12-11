@@ -15,7 +15,15 @@ import { Duplicate, Loader, Search, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
+import type { Meeting } from '@/lib/api/contracts/meetings'
+import {
+  lineKey,
+  matchingRows,
+  microphoneName,
+  type TranscriptRow,
+  transcriptRows,
+  transcriptText,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
 import { formatOffset } from '@/app/o/[organizationId]/meetings/format'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -32,62 +40,6 @@ const UNAVAILABLE = {
   sharing_off: "Your organization doesn't share transcripts",
   retention: 'This transcript has been deleted',
 } as const
-
-const TRACK_NAMES = { me: 'Me', others: 'Others' } as const
-
-function speakerName({ track, speakerLabel }: TranscriptLine): string {
-  return speakerLabel ?? TRACK_NAMES[track]
-}
-
-type TranscriptRow =
-  | { kind: 'resumed'; key: string }
-  | { kind: 'gap'; key: string; line: TranscriptLine }
-  /** `speaker` is null when the same voice is still talking. */
-  | { kind: 'speech'; key: string; line: TranscriptLine; speaker: string | null }
-
-/** The whole transcript as it is read, with where it was resumed and who is speaking. */
-function transcriptRows(lines: readonly TranscriptLine[]): TranscriptRow[] {
-  const rows: TranscriptRow[] = []
-  let capture = lines[0]?.capture
-  let speaking: string | null = null
-  for (const line of lines) {
-    if (line.capture !== capture) {
-      rows.push({ kind: 'resumed', key: `resumed-${line.capture}` })
-      capture = line.capture
-      speaking = null
-    }
-    const key = `line-${line.seq}`
-    if (line.kind === 'gap') {
-      rows.push({ kind: 'gap', key, line })
-      speaking = null
-      continue
-    }
-    const speaker = speakerName(line)
-    rows.push({ kind: 'speech', key, line, speaker: speaker === speaking ? null : speaker })
-    speaking = speaker
-  }
-  return rows
-}
-
-/** Only the lines with every word of the search. */
-function matchingRows(lines: readonly TranscriptLine[], terms: readonly string[]): TranscriptRow[] {
-  return lines.flatMap((line) => {
-    const text = line.text.toLowerCase()
-    return line.kind === 'speech' && terms.every((term) => text.includes(term))
-      ? [{ kind: 'speech' as const, key: `line-${line.seq}`, line, speaker: speakerName(line) }]
-      : []
-  })
-}
-
-function transcriptText(lines: readonly TranscriptLine[]): string {
-  return lines
-    .map((line) =>
-      line.kind === 'gap'
-        ? `[${formatOffset(line.startMs)}] (not transcribed)`
-        : `[${formatOffset(line.startMs)}] ${speakerName(line)}: ${line.text}`
-    )
-    .join('\n')
-}
 
 interface TranscriptRowContentProps {
   row: TranscriptRow
@@ -162,7 +114,7 @@ function TranscriptList({
     overscan: ROW_OVERSCAN,
     getItemKey: (index) => rows[index].key,
   })
-  const selectedKey = line === null ? null : `line-${line}`
+  const selectedKey = line === null ? null : lineKey(line)
   const selectedIndex = useMemo(
     () => rows.findIndex(({ key }) => key === selectedKey),
     [rows, selectedKey]
@@ -227,10 +179,11 @@ export function TranscriptPanel({
   const [copying, setCopying] = useState(false)
 
   const query = search.trim()
+  const microphone = microphoneName(meeting)
   const lines = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
   const rows = useMemo(
-    () => (query ? matchingRows(lines, query.toLowerCase().split(/\s+/)) : transcriptRows(lines)),
-    [lines, query]
+    () => (query ? matchingRows(lines, microphone, query) : transcriptRows(lines, microphone)),
+    [lines, microphone, query]
   )
 
   const lastSeq = lines.at(-1)?.seq ?? -1
@@ -255,7 +208,7 @@ export function TranscriptPanel({
         if (result.error) throw result.error
       }
       await writeTextToClipboard(
-        transcriptText(result.data?.pages.flatMap((page) => page.lines) ?? [])
+        transcriptText(result.data?.pages.flatMap((page) => page.lines) ?? [], microphone)
       )
       toast.success('Transcript copied')
     } catch (error) {
