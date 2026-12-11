@@ -16,6 +16,7 @@ import type {
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
 import { generateId, isValidUuid } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import type { Session } from 'electron'
@@ -25,6 +26,7 @@ import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
 import { AccessWatch, type MeetingAccess } from '@/main/meetings/access'
 import { createMeetingCapture } from '@/main/meetings/capture-window'
 import { createMeetingClient, MeetingRequestError } from '@/main/meetings/client'
+import type { Organization } from '@/main/meetings/organizations'
 import {
   createMeetingOutbox,
   type MeetingOutbox,
@@ -36,6 +38,7 @@ import { probeSession, readSessionUserId } from '@/main/session-lifecycle'
 const logger = createLogger('MeetingService')
 
 const ACCOUNT_RETRY_MS = 30_000
+const QUIT_MS = 3_000
 /** How long an answered reminder holds, if the recording then did not start at once. */
 const CONSENT_HOLDS_MS = 2 * 60_000
 
@@ -47,8 +50,13 @@ interface MeetingServiceDeps {
   readOrganizationId(): Promise<string | null>
   /** False while account data is being torn down or cannot be stored. */
   accountDataAvailable: () => boolean
-  /** Reminds the person to tell the others; whether they chose to continue. */
-  askConsent(signal: AbortSignal): Promise<boolean>
+  /** The organizations the person belongs to; none when they cannot be read. */
+  readOrganizations(): Promise<Organization[]>
+  /**
+   * Reminds the person to tell the others; whether they chose to continue. Names the organization
+   * the meeting will be kept in, when there is more than one it could be.
+   */
+  askConsent(signal: AbortSignal, organization: string | null): Promise<boolean>
   onRecording(recording: DesktopMeetingRecording | null): void
   /** This person can now record meetings there, or nowhere. */
   onAccess(access: MeetingAccess | null): void
@@ -92,7 +100,8 @@ export function createMeetingService(deps: MeetingServiceDeps) {
   const capture = createMeetingCapture({
     onEvent: (event) => account?.recorder.heard(event),
     onCrash: () => account?.recorder.captureCrashed(),
-    openSpeechSession: async (track) => (await account?.recorder.openSpeechSession(track)) ?? null,
+    openSpeechSession: async (track) =>
+      (await account?.recorder.openSpeechSession(track)) ?? { retryAfterMs: null },
   })
 
   /** Names this install to Sim, which lets only the Mac that recorded a meeting resume it. */
@@ -165,10 +174,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       return
     }
     const recorder = new MeetingRecorder({
-      client: createMeetingClient({
-        origin: () => origin,
-        fetch: (url, init) => deps.appSession().fetch(url, init),
-      }),
+      client,
       outbox,
       capture,
       deviceId,
@@ -222,8 +228,15 @@ export function createMeetingService(deps: MeetingServiceDeps) {
       if (!held) {
         const { canRecord, consentReminder } = await readPolicy(organizationId)
         if (!canRecord) return { ok: false, reason: 'access_removed' }
-        if (consentReminder && !(await deps.askConsent(reminder.signal))) {
-          return { ok: false, reason: 'cancelled' }
+        if (consentReminder) {
+          const organizations = await deps.readOrganizations()
+          const name =
+            organizations.length > 1
+              ? (organizations.find(({ id }) => id === organizationId)?.name ?? null)
+              : null
+          if (!(await deps.askConsent(reminder.signal, name))) {
+            return { ok: false, reason: 'cancelled' }
+          }
         }
         consent = { organizationId, until: Date.now() + CONSENT_HOLDS_MS }
       }
@@ -276,7 +289,21 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     stop: (notice: DesktopMeetingNotice | null = null) => account?.recorder.stop(notice),
     flush: () => account?.recorder.flush(),
     keepRecording: () => account?.recorder.keepRecording(),
+    askStillRecording: () => account?.recorder.askStillRecording(),
+    callWentOn: () => account?.recorder.callWentOn(),
     retryTrack: (track: DesktopMeetingTrack) => account?.recorder.retryTrack(track),
+    /** Whether a recording is under way, or still being put away. */
+    hasUnfinished(): boolean {
+      const phase = account?.recorder.state()?.phase
+      return phase !== undefined && phase !== 'stopped'
+    },
+    /** Ends any recording before Sim quits, so far as that takes no more than a moment. */
+    async quit(): Promise<void> {
+      if (!account) return
+      const { recorder, outbox } = account
+      const ended = recorder.stop().then(() => outbox.saved())
+      await Promise.race([ended, sleep(QUIT_MS)])
+    },
     /** Ends any recording and deletes everything unsent, whoever's it is. */
     async signOut(): Promise<void> {
       generation += 1

@@ -14,6 +14,8 @@ import {
   type CaptureCommand,
   type CaptureEvent,
   MEETING_TRACKS,
+  type NoSpeechSession,
+  PAUSE_LINGER_MS,
   type SpeechSession,
 } from '@/shared/meeting-capture'
 
@@ -25,12 +27,13 @@ const SPEECH_HOSTS = { urls: ['wss://*.elevenlabs.io/*'] }
 const PAGE_URL = localPageUrl('recorder.html')
 /** Longer than the page itself waits for the last words. */
 const HALT_TIMEOUT_MS = 4_000
-const REOPEN_DELAY_MS = 1_000
+/** How long the page of a paused meeting is kept past the sessions it holds. */
+const LINGER_MS = PAUSE_LINGER_MS + HALT_TIMEOUT_MS
 
 interface CaptureWindowDeps {
   onEvent(event: CaptureEvent): void
   onCrash(): void
-  openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | null>
+  openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
 }
 
 /**
@@ -99,6 +102,7 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
   let loaded: Promise<void> = Promise.resolve()
   let hearing = false
   let halted: (() => void)[] = []
+  let lingering: NodeJS.Timeout | null = null
 
   function settleHalts(): void {
     const waiting = halted
@@ -118,10 +122,10 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
     if (event.type === 'halted') {
       settleHalts()
     } else if (event.type === 'lost') {
-      const { track } = event
+      const { track, retryInMs } = event
       setTimeout(() => {
         if (hearing) command({ type: 'retry', track })
-      }, REOPEN_DELAY_MS)
+      }, retryInMs)
     } else {
       deps.onEvent(event)
     }
@@ -158,11 +162,29 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
       }
     })
     webContents.ipc.handle('recorder:speech-session', (event, track: unknown) => {
-      if (win !== opened || !isShellWindowSender(opened, PAGE_URL, event)) return null
-      return isTrack(track) ? deps.openSpeechSession(track) : null
+      const mine = win === opened && isShellWindowSender(opened, PAGE_URL, event)
+      if (!mine || !isTrack(track)) throw new Error('Untrusted recorder sender')
+      return deps.openSpeechSession(track)
     })
     loaded = opened.loadURL(PAGE_URL)
     return opened
+  }
+
+  async function halt(pausing: boolean): Promise<void> {
+    if (!win) return
+    hearing = false
+    const done = new Promise<void>((resolve) => halted.push(resolve))
+    const timeout = setTimeout(settleHalts, HALT_TIMEOUT_MS)
+    command({ type: 'halt', pausing })
+    await done
+    clearTimeout(timeout)
+    if (lingering) clearTimeout(lingering)
+    // Resumed meanwhile, or soon to be.
+    const close = () => {
+      if (!hearing) destroy()
+    }
+    if (pausing) lingering = setTimeout(close, LINGER_MS)
+    else close()
   }
 
   /** Runs as a user gesture, without which Chromium refuses the sound of this Mac. */
@@ -183,12 +205,10 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
 
   return {
     start(elapsedMs) {
+      if (lingering) clearTimeout(lingering)
       win ??= open()
       hearing = true
       command({ type: 'start', elapsedMs })
-    },
-    sync(elapsedMs) {
-      if (hearing) command({ type: 'sync', elapsedMs })
     },
     retry(track) {
       command({ type: 'retry', track })
@@ -201,17 +221,8 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
         // Best effort: what is being said arrives by itself soon enough.
         .catch(() => {})
     },
-    async halt() {
-      if (!win) return
-      hearing = false
-      const done = new Promise<void>((resolve) => halted.push(resolve))
-      const timeout = setTimeout(settleHalts, HALT_TIMEOUT_MS)
-      command({ type: 'halt' })
-      await done
-      clearTimeout(timeout)
-      // Resumed meanwhile, or the next thing to be heard is not yet known.
-      if (!hearing) destroy()
-    },
+    pause: () => halt(true),
+    halt: () => halt(false),
     abort: destroy,
   }
 }

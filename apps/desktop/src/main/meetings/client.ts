@@ -14,6 +14,8 @@ const REQUEST_TIMEOUT_MS = 15_000
 /** A session's length when Sim does not give one. */
 const SPEECH_SESSION_MS = 15 * 60_000
 
+const MAX_RETRY_AFTER_MS = 5 * 60_000
+
 const CONFLICT_REASONS = [
   'recording_elsewhere',
   'stopped_elsewhere',
@@ -57,11 +59,13 @@ interface ActiveMeeting {
 
 /**
  * - `unreachable`: no answer from Sim, whether nothing came back or something else answered.
+ * - `unavailable`: Sim cannot do this now, as when meeting notes are off; nothing is lost yet.
  * - `failed`: Sim answered, and may answer differently later.
  * - `rate_limited`, `signed_out`, `out_of_usage`, `forbidden`, `gone`, `conflict`: as Sim said.
  */
 export type MeetingRequestFailure =
   | 'unreachable'
+  | 'unavailable'
   | 'failed'
   | 'rate_limited'
   | 'signed_out'
@@ -69,6 +73,13 @@ export type MeetingRequestFailure =
   | 'forbidden'
   | 'gone'
   | 'conflict'
+
+const TRANSIENT: ReadonlySet<MeetingRequestFailure> = new Set([
+  'unreachable',
+  'unavailable',
+  'failed',
+  'rate_limited',
+])
 
 export class MeetingRequestError extends Error {
   constructor(
@@ -86,9 +97,7 @@ export class MeetingRequestError extends Error {
 
   /** Worth sending again unchanged. */
   get transient(): boolean {
-    return (
-      this.failure === 'unreachable' || this.failure === 'failed' || this.failure === 'rate_limited'
-    )
+    return TRANSIENT.has(this.failure)
   }
 }
 
@@ -125,13 +134,13 @@ async function refusal(response: Response): Promise<MeetingRequestError> {
   if (!isRecordLike(body) || typeof body.error !== 'string') {
     return new MeetingRequestError('unreachable', `HTTP ${response.status}`)
   }
-  const failure = FAILURES[response.status] ?? 'failed'
+  const failure = FAILURES[response.status] ?? (response.status >= 500 ? 'unavailable' : 'failed')
   const reason = CONFLICT_REASONS.find((known) => known === body.reason)
   if (failure === 'conflict' && !reason) return new MeetingRequestError('failed', body.error)
   return new MeetingRequestError(failure, body.error, {
     reason,
     activeMeeting: parseActiveMeeting(body.activeMeeting),
-    retryAfterMs: parseRetryAfter(response.headers.get('retry-after')),
+    retryAfterMs: parseRetryAfter(response.headers.get('retry-after'), MAX_RETRY_AFTER_MS),
   })
 }
 

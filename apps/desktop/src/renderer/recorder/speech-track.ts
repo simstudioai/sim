@@ -1,4 +1,5 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { generateShortId } from '@sim/utils/id'
 import { AudioTimeline } from '@/renderer/recorder/audio-timeline'
 import type {
   SpeechConnection,
@@ -9,6 +10,7 @@ import type {
 import {
   type CaptureEvent,
   MEETING_SAMPLE_RATE,
+  type NoSpeechSession,
   type SpeechSession,
 } from '@/shared/meeting-capture'
 
@@ -17,7 +19,19 @@ const MINUTE_MS = 60_000
 const MAX_HELD_MS = 30_000
 const CONNECT_TIMEOUT_MS = 10_000
 const RETRY_MS = 1_000
-const MAX_RETRY_MS = 10_000
+const MAX_RETRY_MS = 30_000
+/** A session lost sooner than this counts against the next one, which waits longer. */
+const STABLE_MS = 30_000
+/** What was held is sent at five times the speed of speech, as far as the network takes it. */
+const PUMP_MS = 100
+const PUMPED_SOUND_MS = 500
+const MAX_BACKLOG_BYTES = 64 * 1024
+/** A network that has taken nothing for this long has gone away without saying so. */
+const STALLED_MS = 10_000
+/** Sound whose loudest sample, out of 32,768, is below this holds no speech. */
+const SILENCE_PEAK = 160
+/** How many silent chunks are kept from before something is said. */
+const SILENT_LEAD = 2
 /** How much of a session's allowed length is used, leaving time to fail at replacing it. */
 const ROTATE_AFTER_SHARE = 0.75
 const ROTATE_RETRY_MS = MINUTE_MS
@@ -34,18 +48,21 @@ interface HeldChunk {
   startMs: number
   endMs: number
   samples: Int16Array
+  silent: boolean
   sent: boolean
 }
 
 interface SpeechTrackDeps {
   track: DesktopMeetingTrack
-  openSession(track: DesktopMeetingTrack): Promise<SpeechSession | null>
+  openSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
   connect(url: string, events: SpeechSessionEvents): SpeechConnection
   emit(event: CaptureEvent): void
 }
 
 /** A session, with the part of the meeting that is its own to transcribe. */
 class Listener {
+  /** Unlike any other session's, so nothing said of one is ever taken for another. */
+  readonly id = generateShortId()
   readonly timeline = new AudioTimeline()
   connection: SpeechConnection | null = null
   ready = false
@@ -57,12 +74,27 @@ class Listener {
   /** When what is now being said began. */
   segmentStartMs: number | null = null
   onSettled: (() => void) | null = null
-
-  constructor(readonly number: number) {}
+  /** How long Sim asked to be left alone, when it had no session to give. */
+  retryAfterMs = 0
+  private stalledSince: number | null = null
+  private lastBacklog = 0
 
   send(chunk: HeldChunk): void {
     this.timeline.add(chunk.startMs, chunk.endMs - chunk.startMs)
     this.connection?.sendAudio(chunk.samples)
+  }
+
+  /** Whether the network is taking what is sent: `stalled` once it no longer seems to be there. */
+  get room(): 'yes' | 'no' | 'stalled' {
+    const backlog = this.connection?.backlog ?? 0
+    if (backlog < MAX_BACKLOG_BYTES) {
+      this.stalledSince = null
+      return 'yes'
+    }
+    const now = performance.now()
+    if (this.stalledSince === null || backlog < this.lastBacklog) this.stalledSince = now
+    this.lastBacklog = backlog
+    return now - this.stalledSince < STALLED_MS ? 'no' : 'stalled'
   }
 
   /** The words of a segment that are this session's to report. */
@@ -80,11 +112,12 @@ const normalized = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-let sessionsOpened = 0
+const isSilent = (samples: Int16Array) => samples.every((sample) => Math.abs(sample) < SILENCE_PEAK)
 
 /**
- * Turns one track's sound into lines. It keeps a speech-to-text session open, replaces it when it
- * drops or grows old, and repeats to the new one whatever the old one had not settled.
+ * Turns one track's sound into lines. It opens a speech-to-text session once there is something to
+ * hear, replaces it when it drops or grows old, and repeats to the new one whatever the old one
+ * had not settled.
  */
 export class SpeechTrack {
   private held: HeldChunk[] = []
@@ -94,36 +127,88 @@ export class SpeechTrack {
   /** The session about to replace `listener`. */
   private successor: Listener | null = null
   private readonly retiring = new Set<Listener>()
-  private lastLine: { text: string; endMs: number; session: number } | null = null
+  private lastLine: { text: string; endMs: number; session: string } | null = null
   private failures = 0
+  /** Waiting to try for a session again. */
+  private waiting = false
+  /** Waiting to send more of what is held. */
+  private pumping = false
+  /** Said to be reconnecting. */
+  private troubled = false
   private over = false
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
 
-  constructor(private readonly deps: SpeechTrackDeps) {
-    void this.reconnect()
-  }
+  constructor(private readonly deps: SpeechTrackDeps) {}
 
   /** Takes the next sound heard. */
   push(samples: Int16Array, startMs: number): void {
     if (this.over) return
     const endMs = startMs + (samples.length / MEETING_SAMPLE_RATE) * 1_000
-    const chunk: HeldChunk = { startMs, endMs, samples, sent: false }
-    this.held.push(chunk)
-    if (this.listener?.ready) {
+    this.held.push({ startMs, endMs, samples, silent: isSilent(samples), sent: false })
+    this.letGo()
+    if (this.listener) this.pump()
+    else this.wake()
+  }
+
+  /** Lets go of what is held in vain: silence before anything is said, and what does not fit. */
+  private letGo(): void {
+    const { held } = this
+    const endMs = held.at(-1)?.endMs ?? 0
+    while (held.length > 0 && endMs - held[0].startMs > MAX_HELD_MS) {
+      const dropped = held.shift()
+      if (dropped && !dropped.sent && !dropped.silent) this.lose(dropped)
+    }
+    while (held.length > SILENT_LEAD && held.slice(0, SILENT_LEAD + 1).every((c) => c.silent)) {
+      held.shift()
+    }
+  }
+
+  /** Sends what is held and unsent, as fast as it should go, and the rest in a moment. */
+  private pump(soundMs = PUMPED_SOUND_MS): void {
+    const { listener } = this
+    if (!listener?.ready || this.pumping) return
+    let leftMs = soundMs
+    for (const chunk of this.held) {
+      if (chunk.sent) continue
+      const { room } = listener
+      if (room === 'stalled') {
+        this.lostListener(listener)
+        return
+      }
+      if (leftMs <= 0 || room === 'no') {
+        this.pumping = true
+        this.after(PUMP_MS, () => {
+          this.pumping = false
+          this.pump()
+        })
+        return
+      }
       chunk.sent = true
-      this.listener.send(chunk)
+      listener.send(chunk)
       if (this.successor?.ready) this.successor.send(chunk)
+      leftMs -= chunk.endMs - chunk.startMs
     }
-    while (this.held.length > 0 && endMs - this.held[0].startMs > MAX_HELD_MS) {
-      const dropped = this.held.shift()
-      if (dropped && !dropped.sent) this.lose(dropped)
-    }
+  }
+
+  /** Opens a session, if there is something for one to hear. */
+  private wake(): void {
+    if (this.over || this.listener || this.held.every((chunk) => chunk.silent)) return
+    if (this.waiting) this.trouble()
+    else void this.reconnect()
+  }
+
+  private trouble(): void {
+    if (this.troubled) return
+    this.troubled = true
+    this.deps.emit({ type: 'track', track: this.deps.track, status: 'reconnecting' })
   }
 
   /** Settles what is being said right now, if anything is. */
   async flush(): Promise<void> {
     const { listener } = this
-    if (listener?.ready && listener.segmentStartMs !== null) await this.lastWords(listener)
+    if (!listener?.ready) return
+    this.pumpAll()
+    if (listener.segmentStartMs !== null) await this.lastWords(listener)
   }
 
   /** Ends the track once its last words are in. */
@@ -131,18 +216,21 @@ export class SpeechTrack {
     if (this.over) return
     this.over = true
     const { listener } = this
-    if (listener?.ready) await this.lastWords(listener)
+    if (listener?.ready) {
+      this.pumpAll()
+      await this.lastWords(listener)
+    }
     for (const chunk of this.held) {
-      if (!chunk.sent) this.lose(chunk)
+      if (!chunk.sent && !chunk.silent) this.lose(chunk)
     }
     this.reportLoss()
     this.close()
   }
 
-  /** Ends the track now. */
-  abort(): void {
-    this.over = true
-    this.close()
+  /** Sends all that the network will take. */
+  private pumpAll(): void {
+    this.pumping = false
+    this.pump(Number.POSITIVE_INFINITY)
   }
 
   private close(): void {
@@ -184,20 +272,24 @@ export class SpeechTrack {
   }
 
   private async reconnect(): Promise<void> {
-    const listener = new Listener(++sessionsOpened)
+    const listener = new Listener()
     this.listener = listener
-    if (await this.connect(listener, () => this.lostListener(listener))) {
-      this.failures = 0
-      this.deps.emit({ type: 'track', track: this.deps.track, status: 'live' })
-      this.reportLoss()
-      for (const chunk of this.held) {
-        chunk.sent = true
-        listener.send(chunk)
-      }
-      this.after(listener.rotateAfterMs, () => void this.rotate(listener))
-    } else {
+    const opened = await this.connect(listener, () => this.lostListener(listener))
+    if (this.listener !== listener) return
+    if (!opened) {
       this.lostListener(listener)
+      return
     }
+    if (this.troubled) {
+      this.troubled = false
+      this.deps.emit({ type: 'track', track: this.deps.track, status: 'live' })
+    }
+    this.reportLoss()
+    this.pump()
+    this.after(STABLE_MS, () => {
+      if (this.listener === listener) this.failures = 0
+    })
+    this.after(listener.rotateAfterMs, () => void this.rotate(listener))
   }
 
   private lostListener(listener: Listener): void {
@@ -205,18 +297,29 @@ export class SpeechTrack {
     this.drop(listener)
     // One begun to replace it has not heard what it missed, so a new one is told instead.
     if (this.successor) this.drop(this.successor)
-    this.deps.emit({ type: 'track', track: this.deps.track, status: 'reconnecting' })
     // None of what is held was settled, so the next session hears it all.
     for (const chunk of this.held) chunk.sent = false
+    this.letGo()
     const delayMs = Math.min(RETRY_MS * 2 ** this.failures, MAX_RETRY_MS)
     this.failures += 1
-    this.after(delayMs, () => void this.reconnect())
+    this.waiting = true
+    this.wake()
+    this.after(Math.max(delayMs, listener.retryAfterMs), () => {
+      this.waiting = false
+      this.wake()
+    })
   }
 
   /** Opens a session for a listener; false when none could be had. */
   private async connect(listener: Listener, onClosed: () => void): Promise<boolean> {
-    const session = await this.deps.openSession(this.deps.track).catch(() => null)
-    if (!session || this.over) return false
+    const session = await this.deps
+      .openSession(this.deps.track)
+      .catch((): NoSpeechSession => ({ retryAfterMs: null }))
+    if (this.over) return false
+    if (!('url' in session)) {
+      listener.retryAfterMs = session.retryAfterMs ?? 0
+      return false
+    }
     listener.rotateAfterMs = session.maxDurationMs * ROTATE_AFTER_SHARE
     return new Promise((resolve) => {
       const timeout = setTimeout(() => {
@@ -257,21 +360,35 @@ export class SpeechTrack {
           this.settle(listener, segment)
           listener.onSettled?.()
         },
-        onSpeaker: (index, speakerLabel) =>
-          this.deps.emit({ type: 'speaker', ref: this.ref(listener, index), speakerLabel }),
+        onSpeaker: (index, speaker) =>
+          this.deps.emit({
+            type: 'speaker',
+            ref: this.ref(listener, index),
+            session: this.name(listener),
+            speaker,
+          }),
       })
       listener.connection = connection
     })
   }
 
+  private name(listener: Listener): string {
+    return `${this.deps.track}:${listener.id}`
+  }
+
   private ref(listener: Listener, index: number): string {
-    return `${this.deps.track}:${listener.number}:${index}`
+    return `${this.name(listener)}:${index}`
   }
 
   /** Hands over to a new session, both listening for a moment so that no word is cut in two. */
   private async rotate(old: Listener): Promise<void> {
     if (this.over || this.listener !== old || !old.ready) return
-    const next = new Listener(++sessionsOpened)
+    if (old.segmentStartMs === null && this.held.every((chunk) => chunk.silent)) {
+      // Nobody is talking, so there is nothing to hand over: the next words open a new one.
+      this.drop(old)
+      return
+    }
+    const next = new Listener()
     this.successor = next
     const opened = await this.connect(next, () => {
       if (this.listener === next) this.lostListener(next)
@@ -280,7 +397,7 @@ export class SpeechTrack {
     if (this.over || this.listener !== old) return
     if (!opened) {
       if (this.successor === next) this.successor = null
-      this.after(ROTATE_RETRY_MS, () => void this.rotate(old))
+      this.after(Math.max(ROTATE_RETRY_MS, next.retryAfterMs), () => void this.rotate(old))
       return
     }
     const boundaryMs = old.timeline.endMs + OVERLAP_MS / 2
@@ -293,6 +410,9 @@ export class SpeechTrack {
         this.after(ROTATE_RETRY_MS, () => void this.rotate(old))
         return
       }
+      // A network that was slow may not have taken the old one as far as was agreed.
+      old.untilMs = Math.min(boundaryMs, old.timeline.endMs)
+      next.fromMs = old.untilMs
       this.listener = next
       this.successor = null
       this.retiring.add(old)
@@ -346,7 +466,7 @@ export class SpeechTrack {
     }
     if (!text || this.isRepeat(listener, text, startMs)) return
     endMs = Math.max(startMs, endMs)
-    this.lastLine = { text: normalized(text), endMs, session: listener.number }
+    this.lastLine = { text: normalized(text), endMs, session: listener.id }
     this.held = this.held.filter((chunk) => !chunk.sent || chunk.endMs > endMs)
     const { track } = this.deps
     this.deps.emit({
@@ -365,7 +485,7 @@ export class SpeechTrack {
     const { lastLine } = this
     return (
       lastLine !== null &&
-      lastLine.session !== listener.number &&
+      lastLine.session !== listener.id &&
       lastLine.text === normalized(text) &&
       startMs < lastLine.endMs + SAME_TIME_MS
     )

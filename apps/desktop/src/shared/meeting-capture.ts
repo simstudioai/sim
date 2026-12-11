@@ -4,13 +4,14 @@ import type { DesktopMeetingTrack, DesktopMeetingTrackStatus } from '@sim/deskto
 export const MEETING_SAMPLE_RATE = 16_000
 export const MEETING_TRACKS = ['me', 'others'] as const satisfies readonly DesktopMeetingTrack[]
 
+/** How long a paused meeting keeps its speech-to-text sessions, which end by themselves after 15 s. */
+export const PAUSE_LINGER_MS = 10_000
+
 export type CaptureCommand =
   /** Opens both tracks; `elapsedMs` is the meeting time now. */
   | { type: 'start'; elapsedMs: number }
-  /** Corrects the page's meeting time, after the Mac slept. */
-  | { type: 'sync'; elapsedMs: number }
   /** Closes both tracks, sends what was still being said, and answers `halted`. */
-  | { type: 'halt' }
+  | { type: 'halt'; pausing: boolean }
   /** Settles what is being said right now, and finishes once it has. */
   | { type: 'flush' }
   /** Opens a failed track again. */
@@ -31,12 +32,18 @@ export type CaptureEvent =
   | { type: 'track'; track: DesktopMeetingTrack; status: DesktopMeetingTrackStatus }
   | { type: 'line'; line: HeardLine }
   | { type: 'partial'; track: DesktopMeetingTrack; text: string }
-  | { type: 'speaker'; ref: string; speakerLabel: string }
-  /** A track's sound stopped by itself, and it should be opened again. */
-  | { type: 'lost'; track: DesktopMeetingTrack }
+  /** Who spoke a line, as its session names them; another session's names are other people's. */
+  | { type: 'speaker'; ref: string; session: string; speaker: string }
+  /** A track's sound stopped by itself, and it should be opened again in a moment. */
+  | { type: 'lost'; track: DesktopMeetingTrack; retryInMs: number }
   | { type: 'halted' }
 
-/** A speech-to-text session to connect to, or null when there is none to be had now. */
+/** Why there is no speech-to-text session to be had now, and how long Sim asked to be left alone. */
+export interface NoSpeechSession {
+  retryAfterMs: number | null
+}
+
+/** A speech-to-text session to connect to. */
 export interface SpeechSession {
   protocol: 'elevenlabs-realtime'
   url: string
@@ -46,6 +53,6 @@ export interface SpeechSession {
 
 /** The recorder page's only way out, injected by its preload. */
 export interface CapturePageApi {
-  openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | null>
+  openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
   send(event: CaptureEvent): void
 }

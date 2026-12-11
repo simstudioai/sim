@@ -196,7 +196,7 @@ On macOS 14.2 and later the shell records meetings (`src/main/meetings/`). The m
 
 - `feature.ts` puts the rest around it: the recording pill, the consent reminder, tray items, notifications, shortcuts and call detection. All of it stays hidden until Sim says this person may record (`access.ts`).
 - `window.ts` hosts the meeting's floating window, the web app's `/o/<organization>/meetings/<meeting>/live`. Its preload gives that page `window.simMeetingWindow` (see `SimMeetingWindowApi`) and nothing else; where the page does not exist, the meeting's own page opens in a full window instead.
-- `native/microphone-use.mm` lists the processes using a microphone, from Core Audio. It hears nothing and needs no permission. `call-watcher.ts` decides what is a call; if the module cannot load, nothing else is affected.
+- `native/audio-use.mm` lists the processes using a microphone or playing sound, from Core Audio. It hears nothing and needs no permission. `call-watcher.ts` decides what is a call; if the module cannot load, nothing else is affected.
 
 `bun run capture-test` finds out how call-audio capture behaves on a Mac. It packages a small app under its own bundle id, because macOS gives audio permissions to whichever process is responsible for the request: an unpackaged run from a terminal would test the terminal's.
 

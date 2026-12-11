@@ -23,7 +23,7 @@ export const APP_ENTRY_ROUTE = '/home'
 const SETTINGS_ENTRY_ROUTE = '/workspace?redirect=settings'
 
 /** Workspace id from the last visited route, or null when it carries none. */
-function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
+export function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
   if (isSafeInternalPath(lastRoute)) {
     const match = /^\/workspace\/([^/?#]+)/.exec(lastRoute)
     if (match) {

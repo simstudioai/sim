@@ -12,6 +12,7 @@ const MAX_SESSION_MS = 15 * MINUTE
 /** A speech-to-text session, spoken for by the test in its own time: seconds of sound sent. */
 class FakeSession {
   sentMs = 0
+  backlog = 0
   closed = false
   commits = 0
 
@@ -44,8 +45,11 @@ let sessions: FakeSession[]
 let events: CaptureEvent[]
 let available: boolean
 let asked: number
+let retryAfterMs: number | null
 let connects: boolean
 let nowMs: number
+/** How loud the meeting is now. */
+let loudness: number
 let track: SpeechTrack
 
 const lines = (): HeardLine[] => events.flatMap((e) => (e.type === 'line' ? [e.line] : []))
@@ -55,7 +59,8 @@ const summary = () =>
 /** Lets the meeting go on, sound and all. */
 async function listen(ms: number): Promise<void> {
   for (let left = ms; left > 0; left -= CHUNK_MS) {
-    track.push(new Int16Array((MEETING_SAMPLE_RATE * CHUNK_MS) / 1_000), nowMs)
+    const sound = new Int16Array((MEETING_SAMPLE_RATE * CHUNK_MS) / 1_000).fill(loudness)
+    track.push(sound, nowMs)
     nowMs += CHUNK_MS
     await vi.advanceTimersByTimeAsync(CHUNK_MS)
   }
@@ -67,8 +72,10 @@ beforeEach(async () => {
   events = []
   available = true
   asked = 0
+  retryAfterMs = null
   connects = true
   nowMs = 0
+  loudness = 5_000
   track = new SpeechTrack({
     track: 'me',
     openSession: async () => {
@@ -79,7 +86,7 @@ beforeEach(async () => {
             url: 'wss://x.elevenlabs.io',
             maxDurationMs: MAX_SESSION_MS,
           }
-        : null
+        : { retryAfterMs }
     },
     connect: (_url, sessionEvents) => {
       const session = new FakeSession(sessionEvents)
@@ -93,7 +100,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  track.abort()
+  void track.finish()
   vi.useRealTimers()
 })
 
@@ -148,6 +155,7 @@ describe('reconnecting', () => {
   })
 
   it('gives up on a connection that never becomes ready', async () => {
+    await listen(SECOND)
     connects = false
     sessions[0].die()
     await listen(12 * SECOND)
@@ -158,12 +166,78 @@ describe('reconnecting', () => {
   })
 
   it('asks less often the longer an outage lasts', async () => {
+    await listen(SECOND)
     available = false
     asked = 0
     sessions[0].die()
     await listen(60 * SECOND)
     expect(asked).toBeGreaterThan(3)
-    expect(asked).toBeLessThan(12)
+    expect(asked).toBeLessThan(8)
+  })
+
+  it('backs off from sessions that end as soon as they begin', async () => {
+    asked = 0
+    for (let i = 0; i < 600; i += 1) {
+      await listen(CHUNK_MS)
+      if (sessions.at(-1)?.closed === false && i % 2 === 1) sessions.at(-1)?.die()
+    }
+    expect(asked).toBeLessThan(10)
+  })
+
+  it('leaves Sim alone for as long as it asked', async () => {
+    available = false
+    retryAfterMs = 3 * MINUTE
+    await listen(3 * MINUTE)
+    expect(asked).toBe(1)
+    await listen(2 * SECOND)
+    expect(asked).toBe(2)
+  })
+
+  it('gives up on a network that takes nothing, and tells the next session what it missed', async () => {
+    await listen(2 * SECOND)
+    sessions[0].hear(['settled', 0, 2_000])
+    sessions[0].backlog = 1_000_000
+    await listen(15 * SECOND)
+    expect(sessions[0].closed).toBe(true)
+    expect(sessions).toHaveLength(2)
+    await listen(8 * SECOND)
+    expect(sessions[1].sentMs).toBeGreaterThan(14 * SECOND)
+    expect(lines().filter(({ kind }) => kind === 'gap')).toEqual([])
+  })
+})
+
+describe('silence', () => {
+  it('opens no session, and what comes before the first words is not missed', async () => {
+    loudness = 20
+    await listen(10 * MINUTE)
+    expect(asked).toBe(0)
+    loudness = 5_000
+    await listen(SECOND)
+    expect(asked).toBe(1)
+    sessions[0].hear(['hello', 600, 900])
+    expect(lines()[0].startMs).toBe(10 * MINUTE + 100)
+  })
+
+  it('outlasts the provider hanging up, without another session or a gap', async () => {
+    await listen(5 * SECOND)
+    sessions[0].hear(['before', 0, 5_000])
+    loudness = 0
+    for (let i = 0; i < 20; i += 1) {
+      await listen(30 * SECOND)
+      sessions.at(-1)?.die()
+    }
+    expect(asked).toBe(1)
+    expect(events.filter(({ type }) => type === 'track')).toEqual([])
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('needs no new session when one grows old', async () => {
+    await listen(SECOND)
+    sessions[0].hear(['said', 0, 1_000])
+    loudness = 0
+    await listen(30 * MINUTE)
+    expect(sessions[0].closed).toBe(true)
+    expect(asked).toBe(1)
   })
 })
 
@@ -194,7 +268,7 @@ describe('rotating', () => {
     expect(lines()[0].endMs).toBeLessThanOrEqual(lines()[1].startMs)
     await listen(2 * SECOND)
     expect(sessions[0].closed).toBe(true)
-    expect(events.filter((e) => e.type === 'track')).toHaveLength(1)
+    expect(events.filter((e) => e.type === 'track')).toEqual([])
   })
 
   it('replaces every session before its time is up, even when the first try fails', async () => {
