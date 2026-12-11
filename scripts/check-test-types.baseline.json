@@ -1393,9 +1393,6 @@
     "TS2339": 1,
     "TS2345": 1
   },
-  "apps/sim/lib/internal/sharepoint/operations.test.ts": {
-    "TS2739": 1
-  },
   "apps/sim/lib/internal/slack/execute-tool.test.ts": {
     "TS2339": 2
   },
