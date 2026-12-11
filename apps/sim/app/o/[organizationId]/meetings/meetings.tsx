@@ -42,6 +42,8 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
   const { mutate: restore, isPending } = useRestoreMeeting(organizationId)
   return (
     <Chip
+      variant='border'
+      className='shrink-0'
       disabled={isPending}
       aria-label={`Restore ${meeting.title}`}
       onClick={() => restore(meeting.id, { onError: (error) => toast.error(error.message) })}
@@ -91,25 +93,33 @@ export function Meetings({ organizationId }: MeetingsProps) {
       page.meetings.map((meeting) => ({
         id: meeting.id,
         cells: {
-          title:
-            view === 'deleted'
-              ? { label: meeting.title }
-              : {
-                  content: (
-                    <span className='flex min-w-0 items-center gap-2'>
-                      <Link
-                        href={meetingHref(meeting.id)}
-                        prefetch={false}
-                        onClick={(event) => event.stopPropagation()}
-                        className='min-w-0 truncate rounded-sm text-[var(--text-body)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
-                        title={meeting.title}
-                      >
-                        {meeting.title}
-                      </Link>
-                      <MeetingStatus status={meeting.status} />
+          title: {
+            content: (
+              <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
+                {view === 'deleted' ? (
+                  <>
+                    <span className='truncate' title={meeting.title}>
+                      {meeting.title}
                     </span>
-                  ),
-                },
+                    <RestoreMeeting organizationId={organizationId} meeting={meeting} />
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href={meetingHref(meeting.id)}
+                      prefetch={false}
+                      onClick={(event) => event.stopPropagation()}
+                      className='min-w-0 truncate rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+                      title={meeting.title}
+                    >
+                      {meeting.title}
+                    </Link>
+                    <MeetingStatus status={meeting.status} />
+                  </>
+                )}
+              </span>
+            ),
+          },
           summary: { label: meeting.gist },
           owner: {
             icon: <Avatar size='xs' name={meeting.owner.name} aria-hidden />,
@@ -118,9 +128,6 @@ export function Meetings({ organizationId }: MeetingsProps) {
           date: { label: formatMeetingDate(meeting.startedAt) },
           length: { label: formatMeetingLength(meeting.startedAt, meeting.endedAt) },
           deleted: { label: meeting.deletedAt && formatMeetingDate(meeting.deletedAt) },
-          restore: {
-            content: <RestoreMeeting organizationId={organizationId} meeting={meeting} />,
-          },
         },
       }))
     )
