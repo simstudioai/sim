@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { bambooHRCallbackContract } from '@/lib/api/contracts/oauth-connections'
 import { parseRequest } from '@/lib/api/server'
@@ -46,7 +45,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     })
     return NextResponse.redirect(returnUrl)
   } catch (error) {
-    logger.error('BambooHR OAuth callback failed', { error: getErrorMessage(error) })
+    logger.error('BambooHR OAuth callback failed', { error })
     return redirectWithError('bamboohr_callback_error')
   }
 })

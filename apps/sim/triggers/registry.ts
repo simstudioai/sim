@@ -48,6 +48,11 @@ import {
   azureDevOpsWorkItemCreatedTrigger,
 } from '@/triggers/azure_devops'
 import {
+  bamboohrEmployeeCreatedTrigger,
+  bamboohrEmployeeDeletedTrigger,
+  bamboohrEmployeeUpdatedTrigger,
+} from '@/triggers/bamboohr'
+import {
   bitbucketBuildStatusCreatedTrigger,
   bitbucketBuildStatusUpdatedTrigger,
   bitbucketCommitCommentCreatedTrigger,
@@ -725,6 +730,9 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   attio_list_updated: attioListUpdatedTrigger,
   attio_list_deleted: attioListDeletedTrigger,
   attio_workspace_member_created: attioWorkspaceMemberCreatedTrigger,
+  bamboohr_employee_created: bamboohrEmployeeCreatedTrigger,
+  bamboohr_employee_deleted: bamboohrEmployeeDeletedTrigger,
+  bamboohr_employee_updated: bamboohrEmployeeUpdatedTrigger,
   bitbucket_push: bitbucketPushTrigger,
   bitbucket_repository_forked: bitbucketRepositoryForkedTrigger,
   bitbucket_repository_updated: bitbucketRepositoryUpdatedTrigger,

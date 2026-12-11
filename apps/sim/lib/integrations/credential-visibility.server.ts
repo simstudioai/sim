@@ -94,14 +94,26 @@ export function createIntegrationCredentialVisibility({
     })
   }
 
+  /** A preview block this viewer can see. The generated catalog has no availability entry for it. */
+  const isRevealedPreview = (blockType: string): boolean => {
+    const block = getBlock(blockType)
+    return Boolean(
+      block?.preview && !block.hideFromToolbar && !isHiddenUnder(blockVisibility, block)
+    )
+  }
+
   const isOAuthServiceVisible = (service: OAuthServiceMetadata): boolean => {
     if (service.authType !== 'oauth' || !isServiceAllowed(service)) return false
     const integrationTypes = getIntegrationTypesForOAuthServiceId(service.serviceId)
     if (integrationTypes.length === 0) {
       return isOAuthServiceDeploymentAvailable(service.providerId)
     }
-    return visibleAvailability(service).some(
-      (availability) => availability.state === 'ready' && availability.oauthAvailable
+    return (
+      visibleAvailability(service).some(
+        (availability) => availability.state === 'ready' && availability.oauthAvailable
+      ) ||
+      (integrationTypes.some(isRevealedPreview) &&
+        isOAuthServiceDeploymentAvailable(service.providerId))
     )
   }
 

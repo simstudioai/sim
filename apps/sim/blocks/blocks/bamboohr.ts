@@ -1,0 +1,468 @@
+import { BambooHRIcon } from '@/components/icons'
+import { getScopesForService } from '@/lib/oauth/utils'
+import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+import {
+  mapperOperation,
+  parseOptionalBooleanInput,
+  parseOptionalNumberInput,
+} from '@/blocks/utils'
+import { getTrigger } from '@/triggers'
+
+const EMPLOYEE_ID_OPERATIONS = [
+  'bamboohr_get_employee',
+  'bamboohr_update_employee',
+  'bamboohr_get_table_rows',
+  'bamboohr_create_table_row',
+  'bamboohr_update_table_row',
+]
+const TABLE_OPERATIONS = [
+  'bamboohr_get_table_rows',
+  'bamboohr_create_table_row',
+  'bamboohr_update_table_row',
+  'bamboohr_list_changed_table_rows',
+]
+const VALUES_OPERATIONS = [
+  'bamboohr_update_employee',
+  'bamboohr_create_table_row',
+  'bamboohr_update_table_row',
+]
+const SINCE_OPERATIONS = ['bamboohr_list_changed_employees', 'bamboohr_list_changed_table_rows']
+const DATASET_OPERATIONS = ['bamboohr_query_dataset', 'bamboohr_list_dataset_fields']
+const FUTURE_OPERATIONS = ['bamboohr_get_employee', 'bamboohr_get_directory']
+const PAGE_OPERATIONS = [
+  'bamboohr_query_dataset',
+  'bamboohr_list_dataset_fields',
+  'bamboohr_list_reports',
+  'bamboohr_get_report',
+]
+
+export const BambooHRBlock: BlockConfig = {
+  type: 'bamboohr',
+  name: 'BambooHR',
+  description: 'Read and update employees in BambooHR',
+  longDescription:
+    'Read, create, and update BambooHR employees and their job and status history, find recent changes, and query reports and datasets. Start workflows when employees are created, updated, or deleted.',
+  docsLink: 'https://docs.sim.ai/integrations/bamboohr',
+  category: 'tools',
+  integrationType: IntegrationType.HR,
+  authMode: AuthMode.OAuth,
+  bgColor: '#FFFFFF',
+  icon: BambooHRIcon,
+  preview: true,
+  canvasPresentation: {
+    defaultTitle: 'BambooHR',
+    sentences: {
+      byOperation: {
+        bamboohr_list_employees: ['List employees', { text: 'matching', field: 'filters' }],
+        bamboohr_get_employee: [{ text: 'Read employee', field: 'employeeId', core: true }],
+        bamboohr_create_employee: [
+          { text: 'Create employee', field: 'firstName', core: true },
+          { field: 'lastName' },
+        ],
+        bamboohr_update_employee: [{ text: 'Update employee', field: 'employeeId', core: true }],
+        bamboohr_list_changed_employees: [
+          { text: 'List employees changed since', field: 'since', core: true },
+        ],
+        bamboohr_get_table_rows: [
+          { text: 'Read rows of', field: 'table', core: true },
+          { text: 'for employee', field: 'employeeId' },
+        ],
+        bamboohr_create_table_row: [
+          { text: 'Add a row to', field: 'table', core: true },
+          { text: 'for employee', field: 'employeeId' },
+        ],
+        bamboohr_update_table_row: [
+          { text: 'Update a row of', field: 'table', core: true },
+          { text: 'for employee', field: 'employeeId' },
+        ],
+        bamboohr_list_changed_table_rows: [
+          { text: 'List rows of', field: 'table', core: true },
+          { text: 'changed since', field: 'since' },
+        ],
+        bamboohr_get_directory: ['Read the company directory'],
+        bamboohr_query_dataset: [
+          { text: 'Query', field: 'dataset', core: true },
+          { text: 'where', field: 'filter' },
+        ],
+        bamboohr_list_datasets: ['List datasets'],
+        bamboohr_list_dataset_fields: [{ text: 'List fields of', field: 'dataset', core: true }],
+        bamboohr_list_reports: ['List saved reports'],
+        bamboohr_get_report: [{ text: 'Run report', field: 'reportId', core: true }],
+        bamboohr_list_fields: ['List employee fields'],
+        bamboohr_list_tables: ['List employee tables'],
+        bamboohr_list_field_options: ['List the allowed values of every list field'],
+        bamboohr_list_users: ['List users', { text: 'that are', field: 'userStatus' }],
+      },
+    },
+  },
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [
+        { label: 'List Employees', id: 'bamboohr_list_employees' },
+        { label: 'Get Employee', id: 'bamboohr_get_employee' },
+        { label: 'Create Employee', id: 'bamboohr_create_employee' },
+        { label: 'Update Employee', id: 'bamboohr_update_employee' },
+        { label: 'List Changed Employees', id: 'bamboohr_list_changed_employees' },
+        { label: 'Get Table Rows', id: 'bamboohr_get_table_rows' },
+        { label: 'Create Table Row', id: 'bamboohr_create_table_row' },
+        { label: 'Update Table Row', id: 'bamboohr_update_table_row' },
+        { label: 'List Changed Table Rows', id: 'bamboohr_list_changed_table_rows' },
+        { label: 'Get Directory', id: 'bamboohr_get_directory' },
+        { label: 'Query Dataset', id: 'bamboohr_query_dataset' },
+        { label: 'List Datasets', id: 'bamboohr_list_datasets' },
+        { label: 'List Dataset Fields', id: 'bamboohr_list_dataset_fields' },
+        { label: 'List Reports', id: 'bamboohr_list_reports' },
+        { label: 'Get Report', id: 'bamboohr_get_report' },
+        { label: 'List Fields', id: 'bamboohr_list_fields' },
+        { label: 'List Tables', id: 'bamboohr_list_tables' },
+        { label: 'List Field Options', id: 'bamboohr_list_field_options' },
+        { label: 'List Users', id: 'bamboohr_list_users' },
+      ],
+      value: () => 'bamboohr_list_employees',
+    },
+    {
+      id: 'credential',
+      title: 'BambooHR Account',
+      type: 'oauth-input',
+      serviceId: 'bamboohr',
+      canonicalParamId: 'oauthCredential',
+      mode: 'basic',
+      requiredScopes: getScopesForService('bamboohr'),
+      placeholder: 'Select BambooHR account',
+      required: true,
+    },
+    {
+      id: 'manualCredential',
+      title: 'BambooHR Account',
+      type: 'short-input',
+      canonicalParamId: 'oauthCredential',
+      mode: 'advanced',
+      placeholder: 'Enter credential ID',
+      required: true,
+    },
+    {
+      id: 'employeeId',
+      title: 'Employee ID',
+      type: 'short-input',
+      placeholder: 'Enter the internal employee ID, like 123',
+      condition: { field: 'operation', value: EMPLOYEE_ID_OPERATIONS },
+      required: { field: 'operation', value: EMPLOYEE_ID_OPERATIONS },
+    },
+    {
+      id: 'firstName',
+      title: 'First Name',
+      type: 'short-input',
+      placeholder: 'Enter first name',
+      condition: { field: 'operation', value: 'bamboohr_create_employee' },
+      required: { field: 'operation', value: 'bamboohr_create_employee' },
+    },
+    {
+      id: 'lastName',
+      title: 'Last Name',
+      type: 'short-input',
+      placeholder: 'Enter last name',
+      condition: { field: 'operation', value: 'bamboohr_create_employee' },
+      required: { field: 'operation', value: 'bamboohr_create_employee' },
+    },
+    {
+      id: 'table',
+      title: 'Table',
+      canvasNoun: 'a table',
+      type: 'short-input',
+      placeholder: 'jobInfo or employmentStatus',
+      condition: { field: 'operation', value: TABLE_OPERATIONS },
+      required: { field: 'operation', value: TABLE_OPERATIONS },
+    },
+    {
+      id: 'rowId',
+      title: 'Row ID',
+      type: 'short-input',
+      placeholder: 'Enter the row ID from Get Table Rows',
+      condition: { field: 'operation', value: 'bamboohr_update_table_row' },
+      required: { field: 'operation', value: 'bamboohr_update_table_row' },
+    },
+    {
+      id: 'values',
+      title: 'Values',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"workEmail": "ana@acme.com", "department": "Sales"}',
+      condition: {
+        field: 'operation',
+        value: ['bamboohr_create_employee', ...VALUES_OPERATIONS],
+      },
+      required: { field: 'operation', value: VALUES_OPERATIONS },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON object of BambooHR field names and values for an employee record or table row. Use dates in YYYY-MM-DD format. Return ONLY the JSON object.',
+        placeholder: 'Describe the values to set...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'dataset',
+      title: 'Dataset',
+      type: 'short-input',
+      placeholder: 'employee',
+      condition: { field: 'operation', value: DATASET_OPERATIONS },
+      required: { field: 'operation', value: DATASET_OPERATIONS },
+    },
+    {
+      id: 'reportId',
+      title: 'Report ID',
+      type: 'short-input',
+      placeholder: 'Enter the report ID from List Reports',
+      condition: { field: 'operation', value: 'bamboohr_get_report' },
+      required: { field: 'operation', value: 'bamboohr_get_report' },
+    },
+    {
+      id: 'since',
+      title: 'Changed Since',
+      canvasNoun: 'a time',
+      type: 'short-input',
+      placeholder: '2026-01-31T00:00:00Z',
+      condition: { field: 'operation', value: SINCE_OPERATIONS },
+      required: { field: 'operation', value: SINCE_OPERATIONS },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 UTC timestamp for the time described. Return ONLY the timestamp string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'fields',
+      title: 'Fields',
+      type: 'short-input',
+      placeholder: 'workEmail, hireDate',
+      description: 'Comma-separated. The values appear in run logs, so list only what you need.',
+      condition: {
+        field: 'operation',
+        value: ['bamboohr_list_employees', 'bamboohr_get_employee', 'bamboohr_query_dataset'],
+      },
+      required: {
+        field: 'operation',
+        value: ['bamboohr_get_employee', 'bamboohr_query_dataset'],
+      },
+    },
+    {
+      id: 'filters',
+      title: 'Filters',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"status": "active"}',
+      condition: { field: 'operation', value: 'bamboohr_list_employees' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON object of BambooHR employee filters, all of which must match, such as {"status": "active", "departmentName": "Sales"}. Return ONLY the JSON object.',
+        placeholder: 'Describe the employees to find...',
+        generationType: 'json-object',
+      },
+    },
+    {
+      id: 'filter',
+      title: 'Filter',
+      type: 'short-input',
+      placeholder: "hireDate ge duration'-P30D'",
+      condition: { field: 'operation', value: 'bamboohr_query_dataset' },
+    },
+    {
+      id: 'userStatus',
+      title: 'User Status',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Enabled', id: 'enabled' },
+        { label: 'Disabled', id: 'disabled' },
+      ],
+      condition: { field: 'operation', value: 'bamboohr_list_users' },
+    },
+    {
+      id: 'changeType',
+      title: 'Change Type',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Inserted', id: 'inserted' },
+        { label: 'Updated', id: 'updated' },
+        { label: 'Deleted', id: 'deleted' },
+      ],
+      condition: { field: 'operation', value: 'bamboohr_list_changed_employees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'includeFuture',
+      title: 'Include Future-Dated',
+      type: 'switch',
+      condition: { field: 'operation', value: FUTURE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'sort',
+      title: 'Sort',
+      type: 'short-input',
+      placeholder: 'lastName, -status',
+      condition: { field: 'operation', value: 'bamboohr_list_employees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'limit',
+      title: 'Limit',
+      type: 'short-input',
+      placeholder: 'Defaults to 250, up to 2500',
+      condition: { field: 'operation', value: 'bamboohr_list_employees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'after',
+      title: 'Next Page Cursor',
+      type: 'short-input',
+      placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: 'bamboohr_list_employees' },
+      mode: 'advanced',
+    },
+    {
+      id: 'orderBy',
+      title: 'Order By',
+      type: 'short-input',
+      placeholder: 'lastName asc',
+      condition: { field: 'operation', value: 'bamboohr_query_dataset' },
+      mode: 'advanced',
+    },
+    {
+      id: 'page',
+      title: 'Page',
+      type: 'short-input',
+      placeholder: 'Defaults to 1',
+      condition: { field: 'operation', value: PAGE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'pageSize',
+      title: 'Page Size',
+      type: 'short-input',
+      placeholder: 'Up to 1000',
+      condition: { field: 'operation', value: PAGE_OPERATIONS },
+      mode: 'advanced',
+    },
+    ...getTrigger('bamboohr_employee_created').subBlocks,
+    ...getTrigger('bamboohr_employee_updated').subBlocks,
+    ...getTrigger('bamboohr_employee_deleted').subBlocks,
+  ],
+  tools: {
+    access: [
+      'bamboohr_list_employees',
+      'bamboohr_get_employee',
+      'bamboohr_create_employee',
+      'bamboohr_update_employee',
+      'bamboohr_list_changed_employees',
+      'bamboohr_get_table_rows',
+      'bamboohr_create_table_row',
+      'bamboohr_update_table_row',
+      'bamboohr_list_changed_table_rows',
+      'bamboohr_get_directory',
+      'bamboohr_query_dataset',
+      'bamboohr_list_datasets',
+      'bamboohr_list_dataset_fields',
+      'bamboohr_list_reports',
+      'bamboohr_get_report',
+      'bamboohr_list_fields',
+      'bamboohr_list_tables',
+      'bamboohr_list_field_options',
+      'bamboohr_list_users',
+    ],
+    config: {
+      tool: (params) => params.operation,
+      /** Numbers are parsed only for the operation that shows them, so a stale value cannot fail another. */
+      params: (params, context) => {
+        const operation = mapperOperation(params, context)
+        const isPaged = PAGE_OPERATIONS.includes(operation)
+        const integer = { integer: true, min: 1 }
+        return {
+          ...params,
+          includeFuture: parseOptionalBooleanInput(params.includeFuture),
+          limit:
+            operation === 'bamboohr_list_employees'
+              ? parseOptionalNumberInput(params.limit, 'Limit', { ...integer, max: 2500 })
+              : undefined,
+          page: isPaged ? parseOptionalNumberInput(params.page, 'Page', integer) : undefined,
+          pageSize: isPaged
+            ? parseOptionalNumberInput(params.pageSize, 'Page Size', { ...integer, max: 1000 })
+            : undefined,
+        }
+      },
+    },
+  },
+  inputs: {
+    operation: { type: 'string', description: 'Operation to perform' },
+    oauthCredential: { type: 'string', description: 'BambooHR credential ID' },
+    employeeId: { type: 'string', description: 'Internal employee ID' },
+    firstName: { type: 'string', description: 'First name' },
+    lastName: { type: 'string', description: 'Last name' },
+    table: { type: 'string', description: 'Employee table name' },
+    rowId: { type: 'string', description: 'Table row ID' },
+    values: { type: 'json', description: 'Field values to set' },
+    dataset: { type: 'string', description: 'Dataset name' },
+    reportId: { type: 'string', description: 'Report ID' },
+    since: { type: 'string', description: 'Only changes after this ISO 8601 timestamp' },
+    fields: { type: 'string', description: 'Comma-separated fields to return' },
+    filters: { type: 'json', description: 'Employee filters' },
+    filter: { type: 'string', description: 'Dataset filter expression' },
+    userStatus: { type: 'string', description: 'User status to list' },
+    changeType: { type: 'string', description: 'Kind of change to list' },
+    includeFuture: { type: 'boolean', description: 'Include future-dated values' },
+    sort: { type: 'string', description: 'Employee sort fields' },
+    limit: { type: 'number', description: 'Employees per page' },
+    after: { type: 'string', description: 'Next page cursor' },
+    orderBy: { type: 'string', description: 'Dataset sort rules' },
+    page: { type: 'number', description: 'Page number' },
+    pageSize: { type: 'number', description: 'Items per page' },
+  },
+  outputs: {
+    employeeId: { type: 'string', description: 'Internal employee ID' },
+    employee: { type: 'json', description: 'Requested employee fields, by name' },
+    missingFields: { type: 'json', description: 'Requested fields BambooHR did not return' },
+    employees: {
+      type: 'json',
+      description:
+        'List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields',
+    },
+    total: { type: 'number', description: 'Employees matching the filters' },
+    nextCursor: { type: 'string', description: 'Cursor for the next page of employees' },
+    latest: { type: 'string', description: 'Time of the newest change' },
+    changes: { type: 'json', description: 'Changes (employeeId, action, lastChanged)' },
+    table: { type: 'string', description: 'Table that was written' },
+    rows: {
+      type: 'json',
+      description: 'Table or report rows, or dataset rows (fields, restrictedFields)',
+    },
+    fields: { type: 'json', description: 'Field definitions' },
+    tables: { type: 'json', description: 'Employee tables (alias, fields)' },
+    lists: { type: 'json', description: 'List fields (fieldId, name, alias, multiple, options)' },
+    datasets: { type: 'json', description: 'Datasets (name, label)' },
+    reports: { type: 'json', description: 'Saved reports (id, name)' },
+    users: {
+      type: 'json',
+      description: 'Users (id, employeeId, firstName, lastName, email, status, lastLogin)',
+    },
+    pagination: { type: 'json', description: 'Page position (page, totalPages, totalItems)' },
+    eventType: { type: 'string', description: 'Trigger event, such as employee.updated' },
+    timestamp: { type: 'string', description: 'When the trigger event happened' },
+    companyId: { type: 'string', description: 'BambooHR company the trigger event is from' },
+    changedFields: { type: 'json', description: 'Watched fields that changed' },
+    payload: { type: 'json', description: 'Complete trigger payload' },
+  },
+  triggers: {
+    enabled: true,
+    available: [
+      'bamboohr_employee_created',
+      'bamboohr_employee_updated',
+      'bamboohr_employee_deleted',
+    ],
+  },
+}

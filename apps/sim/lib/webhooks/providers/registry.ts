@@ -4,6 +4,7 @@ import { airtableHandler } from '@/lib/webhooks/providers/airtable'
 import { ashbyHandler } from '@/lib/webhooks/providers/ashby'
 import { attioHandler } from '@/lib/webhooks/providers/attio'
 import { azureDevOpsHandler } from '@/lib/webhooks/providers/azure-devops'
+import { bamboohrHandler } from '@/lib/webhooks/providers/bamboohr'
 import { bitbucketHandler } from '@/lib/webhooks/providers/bitbucket'
 import { calcomHandler } from '@/lib/webhooks/providers/calcom'
 import { calendlyHandler } from '@/lib/webhooks/providers/calendly'
@@ -79,6 +80,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   ashby: ashbyHandler,
   attio: attioHandler,
   azure_devops: azureDevOpsHandler,
+  bamboohr: bamboohrHandler,
   bitbucket: bitbucketHandler,
   calendly: calendlyHandler,
   calcom: calcomHandler,

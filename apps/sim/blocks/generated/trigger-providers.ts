@@ -9,6 +9,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'ashby',
   'azure_devops',
   'attio',
+  'bamboohr',
   'bitbucket',
   'calendly',
   'calcom',

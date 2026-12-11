@@ -38,6 +38,7 @@ import {
   AttioIcon,
   AzureDataExplorerIcon,
   AzureIcon,
+  BambooHRIcon,
   BitbucketIcon,
   BoxCompanyIcon,
   BrainIcon,
@@ -584,6 +585,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#0078D4',
     icon: AzureIcon,
     hideFromToolbar: false,
+  },
+  bamboohr: {
+    type: 'bamboohr',
+    name: 'BambooHR',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: BambooHRIcon,
+    preview: true,
   },
   bitbucket: {
     type: 'bitbucket',

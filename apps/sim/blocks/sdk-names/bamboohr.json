@@ -1,0 +1,37 @@
+{
+  "namespace": "bamboohr",
+  "methods": {
+    "bamboohr_create_employee": "createEmployee",
+    "bamboohr_create_table_row": "createTableRow",
+    "bamboohr_get_directory": "getDirectory",
+    "bamboohr_get_employee": "getEmployee",
+    "bamboohr_get_report": "getReport",
+    "bamboohr_get_table_rows": "getTableRows",
+    "bamboohr_list_changed_employees": "listChangedEmployees",
+    "bamboohr_list_changed_table_rows": "listChangedTableRows",
+    "bamboohr_list_dataset_fields": "listDatasetFields",
+    "bamboohr_list_datasets": "listDatasets",
+    "bamboohr_list_employees": "listEmployees",
+    "bamboohr_list_field_options": "listFieldOptions",
+    "bamboohr_list_fields": "listFields",
+    "bamboohr_list_reports": "listReports",
+    "bamboohr_list_tables": "listTables",
+    "bamboohr_list_users": "listUsers",
+    "bamboohr_query_dataset": "queryDataset",
+    "bamboohr_update_employee": "updateEmployee",
+    "bamboohr_update_table_row": "updateTableRow"
+  },
+  "triggers": {
+    "bamboohr_employee_created": "employeeCreated",
+    "bamboohr_employee_deleted": "employeeDeleted",
+    "bamboohr_employee_updated": "employeeUpdated"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "oauthCredential": "credential"
+    }
+  }
+}

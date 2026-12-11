@@ -276,6 +276,28 @@ describe('integration credential visibility', () => {
     )
   })
 
+  it('governs a preview block, which the catalog omits, by allowlist, reveal, and OAuth client', () => {
+    getBlockMock.mockImplementation((type: string) => ({ type, preview: true }) as never)
+    integrationsAvailabilityMockFns.mockIsOAuthServiceDeploymentAvailable.mockReturnValue(true)
+    const isVisible = (allowed: string[] | null, revealed: string[]) =>
+      createIntegrationCredentialVisibility({
+        allowedIntegrationTypes: allowed && new Set(allowed),
+        blockVisibility: {
+          revealed: new Set(revealed),
+          previewTagged: new Set(),
+          disabled: new Set(),
+        },
+        oauthServices: getAllOAuthServices(),
+      }).isCredentialVisible({ providerId: 'bamboohr', type: 'oauth' })
+
+    expect(isVisible(null, ['bamboohr'])).toBe(true)
+    expect(isVisible(['bamboohr'], ['bamboohr'])).toBe(true)
+    expect(isVisible(['slack_v2'], ['bamboohr'])).toBe(false)
+    expect(isVisible(null, [])).toBe(false)
+    integrationsAvailabilityMockFns.mockIsOAuthServiceDeploymentAvailable.mockReturnValue(false)
+    expect(isVisible(null, ['bamboohr'])).toBe(false)
+  })
+
   it('leaves non-integration credentials visible', () => {
     const visibility = createIntegrationCredentialVisibility({
       allowedIntegrationTypes: new Set(),
