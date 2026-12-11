@@ -1,14 +1,18 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { generateId } from '@sim/utils/id'
 import { tasks } from '@trigger.dev/sdk'
 import {
   type BillingAttributionSnapshot,
   refreshAttributionPeriod,
 } from '@/lib/billing/core/attribution'
-import { recordUsage, stableEventKey } from '@/lib/billing/core/usage-log'
+import { readMidRunUsageVerdict, runCapEnforcement } from '@/lib/billing/core/mid-run-usage'
+import { releaseSpendHold } from '@/lib/billing/core/spend-holds'
+import { type BillingEntity, recordUsage, stableEventKey } from '@/lib/billing/core/usage-log'
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
 import { env } from '@/lib/core/config/env'
 import { isBillingEnabled, isHosted, isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { isServiceUsageDelivered } from '@/lib/mothership/billing/service-store'
 import { type FalAICostMetadata, getFalAIBillingReceipt } from '@/lib/tools/falai-pricing'
 
 const logger = createLogger('FalAICostSettlement')
@@ -24,6 +28,70 @@ export const MOTHERSHIP_FAL_AT_COST_MULTIPLIER = 1
 /** Ledger sources a hosted fal charge can be billed under. */
 type FalAISettlementSource = 'workflow' | 'copilot' | 'api-tool'
 
+/** A capped payer's hold on a hosted fal generation's highest list price. */
+export interface FalAISpendHold {
+  holderId: string
+  payer: BillingEntity
+}
+
+/** A generation refused before fal starts it, with the copy Chat shows. */
+export class FalAISpendRefusedError extends Error {
+  constructor(
+    message: string,
+    /** Whether the same request can succeed later: only when the allowance could not be read. */
+    readonly retryable: boolean
+  ) {
+    super(message)
+    this.name = 'FalAISpendRefusedError'
+  }
+}
+
+/**
+ * Sets a hosted fal generation's highest list price aside for a capped payer before fal starts
+ * it. fal records a generation's charge minutes after it finishes, so without the hold every
+ * parallel generation passes the limit check against the same stale total. A generation whose
+ * price, with the payer's other holds, would pass the payer's limit is refused, and so is one
+ * whose allowance cannot be read, since nothing pays for a capped payer's spend past its limit.
+ * Settlement releases the hold once it bills fal's receipt; one never released expires on its
+ * own. Any other payer's spend past its limit is billed, so it holds nothing, and a blocked
+ * account is left to its next admission, as a workflow run is.
+ */
+export async function holdFalAISpend(
+  attribution: BillingAttributionSnapshot | undefined,
+  maxCostDollars: number,
+  subject: string
+): Promise<FalAISpendHold | undefined> {
+  if (!isHosted || !isBillingEnabled || !attribution) return undefined
+  if (runCapEnforcement(attribution) !== 'strict') return undefined
+  const hold = { holderId: `fal:${generateId()}`, payer: attribution.billingEntity }
+  const verdict = await readMidRunUsageVerdict(attribution, maxCostDollars, {
+    uncachedForCappedPayer: true,
+    hold: { holderId: hold.holderId, amount: () => maxCostDollars },
+  })
+  if (verdict.status === 'within') return hold
+  if (verdict.status === 'blocked') return undefined
+  if (verdict.status === 'unknown') {
+    throw new FalAISpendRefusedError(
+      `Couldn't check the remaining usage allowance before starting. Try again in a moment.`,
+      true
+    )
+  }
+  throw new FalAISpendRefusedError(
+    `${subject} could cost up to $${maxCostDollars.toFixed(2)}, more than the remaining usage allowance covers, counting any generations still under way. A shorter or lower-resolution one may fit.`,
+    false
+  )
+}
+
+/** Ends a generation's hold once its spend is billed, or once it ended without spending. */
+export async function releaseFalAISpendHold(hold: FalAISpendHold): Promise<void> {
+  await releaseSpendHold(hold.payer, hold.holderId).catch((error) =>
+    logger.warn('fal spend hold could not be released; it expires on its own', {
+      holderId: hold.holderId,
+      error: getErrorMessage(error),
+    })
+  )
+}
+
 /**
  * Everything a settlement needs once the generation's run is gone. The hosted key travels as
  * its env var name, never its value, so the task reads the same key that created the request.
@@ -35,6 +103,13 @@ export interface FalAICostSettlementPayload {
   /** The provider cost billed at completion, before markup. */
   billedProviderCostDollars: number
   markupMultiplier: number
+  /** The capped payer's hold on the generation, released once fal's charge is billed. */
+  spendHoldId?: string
+  /**
+   * The metered receipt of the caller's own charge for the generation, which reaches the ledger
+   * only once delivered; the hold waits for it.
+   */
+  chargeReceiptId?: string
   ledger: {
     source: FalAISettlementSource
     workflowId?: string
@@ -44,8 +119,12 @@ export interface FalAICostSettlementPayload {
   }
 }
 
-/** The outcome of one settlement attempt. `pending` means fal has not recorded the charge yet. */
-type FalAICostSettlementOutcome = 'pending' | 'charged' | 'exact' | 'overbilled'
+/**
+ * The outcome of one settlement attempt. `pending` means fal has not recorded the charge yet;
+ * `undelivered` means fal's charge is billed but the caller's own charge has not been delivered,
+ * so the generation's hold still stands in for it.
+ */
+type FalAICostSettlementOutcome = 'pending' | 'undelivered' | 'charged' | 'exact' | 'overbilled'
 
 interface ScheduleFalAICostSettlementParams {
   cost: Pick<FalAICostMetadata, 'endpointId' | 'requestId' | 'costDollars' | 'source'>
@@ -54,22 +133,28 @@ interface ScheduleFalAICostSettlementParams {
   source: FalAISettlementSource
   /** The run's payer; a run without one is billed on its estimate. */
   billingAttribution: BillingAttributionSnapshot | undefined
+  /** The generation's hold, which the scheduled settlement then releases. */
+  spendHold?: FalAISpendHold
+  /** The metered receipt of the caller's own charge, which the hold's release waits on. */
+  chargeReceiptId?: string
   workflowId?: string
   executionId?: string
 }
 
 /**
  * Schedules the exact-cost settlement for a hosted fal generation billed on an estimate. A
- * generation billed from its own receipt is already exact and schedules nothing. Settlement only
- * adds what the estimate missed, so a failure here leaves the estimate billed and never fails
- * the generation.
+ * generation billed from its own receipt is already exact and schedules nothing, unless it holds
+ * spend: its caller bills that receipt through its own path, which can land after the generation
+ * ends, so the hold waits for the settlement. Settlement only adds what the estimate missed, so a
+ * failure here leaves the estimate billed, and a hold that settlement was meant to release
+ * expires on its own; it never fails the generation.
  */
 export async function scheduleFalAICostSettlement(
   params: ScheduleFalAICostSettlementParams
 ): Promise<void> {
-  const { cost, billingAttribution } = params
-  if (!isHosted || !isBillingEnabled) return
-  if (cost.source === 'billing_events' || !billingAttribution) return
+  const { cost, billingAttribution, spendHold } = params
+  if (!isHosted || !isBillingEnabled || !billingAttribution) return
+  if (cost.source === 'billing_events' && !spendHold) return
   if (!isTriggerDevEnabled || !env.TRIGGER_SECRET_KEY) {
     logger.warn('Trigger.dev not configured; fal charge stays on its estimate', {
       endpointId: cost.endpointId,
@@ -84,6 +169,8 @@ export async function scheduleFalAICostSettlement(
     requestId: cost.requestId,
     billedProviderCostDollars: cost.costDollars,
     markupMultiplier: params.markupMultiplier,
+    spendHoldId: spendHold?.holderId,
+    chargeReceiptId: params.chargeReceiptId,
     ledger: {
       source: params.source,
       workflowId: params.workflowId,
@@ -109,12 +196,29 @@ export async function scheduleFalAICostSettlement(
 
 /**
  * Bills the difference between fal's exact charge for a request and the estimate billed at
- * completion. The ledger row's event key is the request, so a retried settlement never bills
- * twice. An estimate above the exact charge is left as billed: the ledger records charges only.
- * A settlement that outlives the run's billing period bills the payer's current period, since
- * the ended one may already be closed and invoiced.
+ * completion, then releases the generation's spend hold once the caller's own charge has been
+ * delivered too: until both are in the ledger, the hold stands in for what is missing. The ledger
+ * row's event key is the request, so a retried settlement never bills twice. An estimate above
+ * the exact charge is left as billed: the ledger records charges only. A settlement that outlives
+ * the run's billing period bills the payer's current period, since the ended one may already be
+ * closed and invoiced.
  */
 export async function settleFalAICost(
+  payload: FalAICostSettlementPayload
+): Promise<FalAICostSettlementOutcome> {
+  const outcome = await billExactCostShortfall(payload)
+  if (outcome === 'pending' || !payload.spendHoldId) return outcome
+  if (payload.chargeReceiptId && !(await isServiceUsageDelivered(payload.chargeReceiptId))) {
+    return 'undelivered'
+  }
+  await releaseFalAISpendHold({
+    holderId: payload.spendHoldId,
+    payer: payload.ledger.billingAttribution.billingEntity,
+  })
+  return outcome
+}
+
+async function billExactCostShortfall(
   payload: FalAICostSettlementPayload
 ): Promise<FalAICostSettlementOutcome> {
   const { envVarName, endpointId, requestId, billedProviderCostDollars, markupMultiplier, ledger } =
