@@ -27,6 +27,8 @@ const logger = createLogger('ConnectionReconnectNotices')
 interface ReconnectNotice {
   /** Credential id for managed notices, account id for personal ones. */
   id: string
+  /** The marker value this run wrote, so a release gives back only its own claim. */
+  claim: Date | string
   ownerId: string
   providerName: string
   connectionName?: string
@@ -46,10 +48,11 @@ const managedNoticeOwed = and(
 
 /**
  * Claims the managed connections owed a notice that their owner can reconnect, with where to do
- * it: an OAuth grant's connect page, or an organization MCP connection's Integrations page. One
- * broken by its option's removal, its MCP server being turned off, or its group being disabled has
- * nothing to reconnect, so it stays unclaimed. A reconnect moves `granted_at` past the marker,
- * so the next break is announced again.
+ * it: the organization's Integrations page, which marks the broken account and offers its
+ * Reconnect, or for a workspace-owned group its connect page. One broken by its option's removal,
+ * its MCP server being turned off, or its group being disabled has nothing to reconnect, so it
+ * stays unclaimed. A reconnect moves `granted_at` past the marker, so the next break is announced
+ * again.
  */
 async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNotice[]> {
   const candidates = await db
@@ -59,10 +62,10 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
       providerId: credential.providerId,
       displayName: credential.displayName,
       optionId: credential.credentialGroupOptionId,
+      organizationId: credentialGroup.organizationId,
       publicId: credentialGroup.publicId,
       options: credentialGroup.options,
       mcpServerName: mcpServers.name,
-      mcpOrganizationId: mcpServers.organizationId,
       mcpServerLive: sql<boolean>`${mcpServers.enabled} AND ${mcpServers.deletedAt} IS NULL`,
     })
     .from(credential)
@@ -79,18 +82,23 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
         eq(credentialGroup.status, 'active')
       )
     )
+  const claimedAt = new Date()
   const baseUrl = getBaseUrl()
   const reconnectable = candidates.flatMap((row): ReconnectNotice[] => {
     if (!row.ownerId) return []
+    const organizationIntegrations = row.organizationId
+      ? `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
+      : null
     if (row.mcpServerName) {
-      if (!row.mcpOrganizationId || !row.mcpServerLive) return []
+      if (!row.mcpServerLive || !organizationIntegrations) return []
       return [
         {
           id: row.id,
+          claim: claimedAt,
           ownerId: row.ownerId,
           providerName: row.mcpServerName,
           connectionName: row.displayName,
-          reconnectLink: `${baseUrl}${organizationRoutes(row.mcpOrganizationId).integrations}`,
+          reconnectLink: organizationIntegrations,
         },
       ]
     }
@@ -99,13 +107,13 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
     return [
       {
         id: row.id,
+        claim: claimedAt,
         ownerId: row.ownerId,
         providerName: option.label,
         connectionName: row.displayName,
-        reconnectLink: buildCredentialGroupConnectUrl({
-          publicId: row.publicId,
-          provider: row.providerId,
-        }),
+        reconnectLink:
+          organizationIntegrations ??
+          buildCredentialGroupConnectUrl({ publicId: row.publicId, provider: row.providerId }),
       },
     ]
   })
@@ -113,7 +121,7 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
 
   const claimed = await db
     .update(credential)
-    .set({ reauthNotifiedAt: new Date() })
+    .set({ reauthNotifiedAt: claimedAt })
     .where(
       and(
         inArray(
@@ -145,67 +153,85 @@ async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotic
         sql`${account.refreshRevokedNotifiedHash} IS DISTINCT FROM ${account.refreshRevokedTokenHash}`
       )
     )
-    .returning({ id: account.id, ownerId: account.userId, providerId: account.providerId })
-  if (claimed.length === 0) return []
-
-  const credentials = await db
-    .selectDistinctOn([credential.accountId], {
-      id: credential.id,
-      accountId: credential.accountId,
-      displayName: credential.displayName,
-      workspaceId: credential.workspaceId,
-      organizationId: credential.organizationId,
+    .returning({
+      id: account.id,
+      ownerId: account.userId,
+      providerId: account.providerId,
+      claim: account.refreshRevokedNotifiedHash,
     })
-    .from(credential)
-    .where(
-      and(
-        inArray(
-          credential.accountId,
-          claimed.map((row) => row.id)
-        ),
-        eq(credential.type, 'oauth')
+  if (claimed.length === 0) return []
+  try {
+    const credentials = await db
+      .selectDistinctOn([credential.accountId], {
+        id: credential.id,
+        accountId: credential.accountId,
+        displayName: credential.displayName,
+        workspaceId: credential.workspaceId,
+        organizationId: credential.organizationId,
+      })
+      .from(credential)
+      .where(
+        and(
+          inArray(
+            credential.accountId,
+            claimed.map((row) => row.id)
+          ),
+          eq(credential.type, 'oauth')
+        )
       )
-    )
-    .orderBy(credential.accountId, desc(credential.updatedAt))
-  const credentialByAccount = new Map(credentials.map((row) => [row.accountId, row]))
+      .orderBy(credential.accountId, desc(credential.updatedAt))
+    const credentialByAccount = new Map(credentials.map((row) => [row.accountId, row]))
 
-  const baseUrl = getBaseUrl()
-  return claimed.flatMap((row): ReconnectNotice[] => {
-    const saved = credentialByAccount.get(row.id)
-    const path = saved?.workspaceId
-      ? `/workspace/${saved.workspaceId}/integrations/connected/${encodeURIComponent(saved.id)}`
-      : saved?.organizationId
-        ? organizationRoutes(saved.organizationId).integrations
-        : null
-    if (!saved || !path) return []
-    return [
-      {
-        id: row.id,
-        ownerId: row.ownerId,
-        providerName: getServiceConfigByProviderId(row.providerId)?.name ?? row.providerId,
-        connectionName: saved.displayName,
-        reconnectLink: `${baseUrl}${path}`,
-      },
-    ]
-  })
+    const baseUrl = getBaseUrl()
+    return claimed.flatMap((row): ReconnectNotice[] => {
+      const saved = credentialByAccount.get(row.id)
+      const path = saved?.workspaceId
+        ? `/workspace/${saved.workspaceId}/integrations/connected/${encodeURIComponent(saved.id)}`
+        : saved?.organizationId
+          ? organizationRoutes(saved.organizationId).integrations
+          : null
+      if (!saved || !path || !row.claim) return []
+      return [
+        {
+          id: row.id,
+          claim: row.claim,
+          ownerId: row.ownerId,
+          providerName: getServiceConfigByProviderId(row.providerId)?.name ?? row.providerId,
+          connectionName: saved.displayName,
+          reconnectLink: `${baseUrl}${path}`,
+        },
+      ]
+    })
+  } catch (error) {
+    await releaseClaims(
+      'account',
+      claimed.flatMap((row) => (row.claim ? [{ id: row.id, claim: row.claim }] : []))
+    )
+    throw error
+  }
 }
 
-/** Gives back the claims whose email failed, so the outbox retry sends them. */
-async function releaseClaims(kind: ConnectionReconnectNoticePayload['kind'], ids: string[]) {
-  if (ids.length === 0) return
-  if (kind === 'managed') {
-    await db.update(credential).set({ reauthNotifiedAt: null }).where(inArray(credential.id, ids))
-    return
+/**
+ * Gives back claims whose email was not sent, so the outbox retry sends them. Each release matches
+ * the marker its own run wrote, so it never clears a newer break's notice.
+ */
+async function releaseClaims(
+  kind: ConnectionReconnectNoticePayload['kind'],
+  claims: Pick<ReconnectNotice, 'id' | 'claim'>[]
+): Promise<void> {
+  for (const { id, claim } of claims) {
+    if (kind === 'managed' && claim instanceof Date) {
+      await db
+        .update(credential)
+        .set({ reauthNotifiedAt: null })
+        .where(and(eq(credential.id, id), eq(credential.reauthNotifiedAt, claim)))
+    } else if (kind === 'account' && typeof claim === 'string') {
+      await db
+        .update(account)
+        .set({ refreshRevokedNotifiedHash: null })
+        .where(and(eq(account.id, id), eq(account.refreshRevokedNotifiedHash, claim)))
+    }
   }
-  await db
-    .update(account)
-    .set({ refreshRevokedNotifiedHash: null })
-    .where(
-      and(
-        inArray(account.id, ids),
-        eq(account.refreshRevokedNotifiedHash, account.refreshRevokedTokenHash)
-      )
-    )
 }
 
 function parsePayload(payload: unknown): ConnectionReconnectNoticePayload {
@@ -221,8 +247,8 @@ function parsePayload(payload: unknown): ConnectionReconnectNoticePayload {
 
 /**
  * Emails each owner once per break. A claim is taken before sending, so concurrent events for the
- * same connection send one email; a failed send gives its claim back and fails the event, so the
- * outbox retry sends only what is still owed.
+ * same connection send one email. Every claim not followed by a sent email is given back and the
+ * event fails, so the outbox retry sends only what is still owed.
  */
 async function sendConnectionReconnectNotices(rawPayload: unknown): Promise<void> {
   const payload = parsePayload(rawPayload)
@@ -232,50 +258,67 @@ async function sendConnectionReconnectNotices(rawPayload: unknown): Promise<void
       : await claimAccountNotices(payload.ids)
   if (notices.length === 0) return
 
-  const owners = await db
-    .select({ id: user.id, email: user.email, name: user.name })
-    .from(user)
-    .where(
-      inArray(
-        user.id,
-        notices.map((notice) => notice.ownerId)
+  const unsent = new Map(notices.map((notice) => [notice.id, notice]))
+  try {
+    const owners = await db
+      .select({ id: user.id, email: user.email, name: user.name })
+      .from(user)
+      .where(
+        inArray(
+          user.id,
+          notices.map((notice) => notice.ownerId)
+        )
       )
-    )
-  const ownerById = new Map(owners.map((owner) => [owner.id, owner]))
-  const subject = getEmailSubject('connection-needs-reconnect')
+    const ownerById = new Map(owners.map((owner) => [owner.id, owner]))
+    const subject = getEmailSubject('connection-needs-reconnect')
 
-  const failedIds: string[] = []
-  for (const notice of notices) {
-    const owner = ownerById.get(notice.ownerId)
-    if (!owner) continue
-    try {
-      const html = await renderConnectionNeedsReconnectEmail({
-        recipientName: owner.name || undefined,
-        providerName: notice.providerName,
-        connectionName:
-          notice.connectionName && notice.connectionName !== notice.providerName
-            ? notice.connectionName
-            : undefined,
-        reconnectLink: notice.reconnectLink,
-      })
-      const result = await sendEmail({ to: owner.email, subject, html, emailType: 'notifications' })
-      if (result.success) continue
-      logger.error('Reconnect email was not sent', { kind: payload.kind, message: result.message })
-    } catch (error) {
-      logger.error('Failed to send reconnect email', error, { kind: payload.kind })
+    for (const notice of notices) {
+      const owner = ownerById.get(notice.ownerId)
+      if (!owner) {
+        unsent.delete(notice.id)
+        continue
+      }
+      try {
+        const html = await renderConnectionNeedsReconnectEmail({
+          recipientName: owner.name || undefined,
+          providerName: notice.providerName,
+          connectionName:
+            notice.connectionName && notice.connectionName !== notice.providerName
+              ? notice.connectionName
+              : undefined,
+          reconnectLink: notice.reconnectLink,
+        })
+        const result = await sendEmail({
+          to: owner.email,
+          subject,
+          html,
+          emailType: 'notifications',
+        })
+        if (result.success) {
+          unsent.delete(notice.id)
+          continue
+        }
+        logger.error('Reconnect email was not sent', {
+          kind: payload.kind,
+          message: result.message,
+        })
+      } catch (error) {
+        logger.error('Failed to send reconnect email', error, { kind: payload.kind })
+      }
     }
-    failedIds.push(notice.id)
+  } finally {
+    await releaseClaims(payload.kind, [...unsent.values()])
   }
-  await releaseClaims(payload.kind, failedIds)
 
   logger.info('Sent reconnect emails', {
     kind: payload.kind,
-    sent: notices.length - failedIds.length,
-    failed: failedIds.length,
+    sent: notices.length - unsent.size,
+    failed: unsent.size,
   })
-  if (failedIds.length > 0) throw new Error(`${failedIds.length} reconnect emails were not sent`)
+  if (unsent.size > 0) throw new Error(`${unsent.size} reconnect emails were not sent`)
 }
 
+/** The outbox handler that sends {@link CONNECTION_RECONNECT_NOTICE_EVENT}. */
 export const connectionReconnectNoticeOutboxHandlers = {
   [CONNECTION_RECONNECT_NOTICE_EVENT]: sendConnectionReconnectNotices,
 } as const

@@ -44,7 +44,7 @@ vi.mock('@/components/emails', async (importOriginal) => ({
 
 import { closeRedisConnection, getRedisClient } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
-import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import { getBaseUrl } from '@/lib/core/utils/urls'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { connectionReconnectNoticeOutboxHandlers } from '@/lib/credentials/reconnect-notices'
@@ -325,7 +325,7 @@ describe('reconnect emails for personal accounts', () => {
 })
 
 describe('reconnect emails for managed grants', () => {
-  it('emails the owner once, linking the connect page, however often it is queued', async () => {
+  it('emails the owner once, linking Integrations, however often it is queued', async () => {
     await breakManagedGrant()
     await breakManagedGrant()
     await deliverPendingNotices()
@@ -333,10 +333,7 @@ describe('reconnect emails for managed grants', () => {
     expect(mail.sent).toEqual([
       {
         to: ownerEmail,
-        html: buildCredentialGroupConnectUrl({
-          publicId,
-          provider: PROVIDER_ID,
-        }),
+        html: `${getBaseUrl()}/o/${organizationId}/integrations`,
       },
     ])
   })

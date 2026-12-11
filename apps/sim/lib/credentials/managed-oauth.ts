@@ -464,7 +464,7 @@ async function resolveManagedOAuthAccessToken(
       error instanceof ManagedOAuthCredentialError &&
       error.code === 'MANAGED_CREDENTIAL_NEEDS_REAUTH'
     ) {
-      await markManagedCredentialNeedsReauth(db, initial.id, new Date())
+      await db.transaction((tx) => markManagedCredentialNeedsReauth(tx, initial.id, new Date()))
     }
     throw error
   }

@@ -190,6 +190,7 @@ export async function renderScheduleDisabledEmail(params: {
   return await render(ScheduleDisabledEmail(params))
 }
 
+/** Renders the email telling an owner that a connected account stopped working. */
 export async function renderConnectionNeedsReconnectEmail(params: {
   recipientName?: string
   providerName: string
