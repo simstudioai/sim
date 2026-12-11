@@ -233,6 +233,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     const last = mockSecureFetchWithPinnedIP.mock.calls.at(-1)
     expect(last?.[0]).toBe(UPLOAD_URL)
     expect(last?.[2].method).toBe('DELETE')
+    expect(last?.[2].signal.aborted).toBe(false)
   })
 
   it('uses the simple upload when the stored object is under the limit despite a larger recorded size', async () => {
