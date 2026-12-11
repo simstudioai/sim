@@ -590,6 +590,33 @@ describe('a meeting that changes while it is summarized', () => {
     expect(await summary(id)).toMatchObject({ gist: 'With the rest.', version: 2 })
   })
 
+  it('is asked for with the late lines or not at all, so sending them again asks again', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answers(draft())
+    await run(id)
+
+    outbox.failAfterEnqueue = true
+    await expect(append(id, [line(40)])).rejects.toThrow('connection lost')
+    outbox.failAfterEnqueue = false
+    expect((await state(id)).status).toBe('ready')
+    await append(id, [line(40)])
+    expect((await state(id)).status).toBe('processing')
+  })
+
+  it('is asked for once by late lines that arrive together', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answers(draft())
+    await run(id)
+    const batches = Array.from({ length: 6 }, (_, index) => [line(40 + index)])
+    const results = await Promise.all(batches.map((batch) => append(id, batch)))
+    expect(results.flatMap(({ accepted }) => accepted).sort()).toEqual([40, 41, 42, 43, 44, 45])
+    expect(await requests(id)).toMatchObject([{ status: 'pending' }])
+  })
+
   it('is left alone by lines sent again after its summary was written', async () => {
     const id = await start()
     await append(id, lines(14))
