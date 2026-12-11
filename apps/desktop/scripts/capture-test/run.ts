@@ -4,19 +4,22 @@
  * survives a device change and sleep.
  *
  *   bun run capture-test            # build the test app, run it, print the report
- *   bun run capture-test --denied   # then again, clicking Don't Allow on every prompt
- *   bun run capture-test --check    # build it and check it starts; asks for and records nothing
+ *   bun run capture-test --denied   # the same, for clicking Don't Allow on every prompt
+ *   bun run capture-test --check    # check that the app starts; asks for and records nothing
  *
  * macOS gives audio permissions to the process responsible for the request, so an app started
  * from a terminal would test the terminal. This packages one with its own name and bundle id and
- * opens it through Launch Services, which makes it responsible for itself. Its permissions are
- * reset first, so every run starts from macOS's first prompt. It needs no secrets, blocks all
- * network access, and keeps only levels and counts, never sound.
+ * opens it through Launch Services, which makes it responsible for itself. Every run starts from
+ * macOS's first prompt and leaves nothing behind but its report, however it ends. It needs no
+ * secrets, blocks all network access, and keeps only levels and counts, never sound.
  */
-import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { sleep } from '@sim/utils/helpers'
 
 const BUNDLE_ID = 'ai.sim.desktop.capture-test'
 const NAME = 'Sim Capture Test'
@@ -24,14 +27,22 @@ const MIC_REASON = 'Sim Capture Test measures how loud your microphone is. It sa
 const AUDIO_REASON =
   'Sim Capture Test measures how loud the sound on this Mac is. It saves no sound.'
 
+const FLAGS = { '--check': 'check', '--denied': 'denied' } as const
+const [flag, ...extra] = process.argv.slice(2)
+const mode = flag === undefined ? 'full' : FLAGS[flag as keyof typeof FLAGS]
+
 const DESKTOP_DIR = join(import.meta.dirname, '..', '..')
 const OUT_DIR = join(DESKTOP_DIR, 'dist', 'capture-test')
 const APP_PATH = join(OUT_DIR, `${NAME}.app`)
-const REPORT_PATH = join(OUT_DIR, 'report.json')
-const SUMMARY_PATH = join(OUT_DIR, 'report.md')
+const USER_DATA = join(OUT_DIR, 'user-data')
+/** The app works this out from where it is, so that it still can if macOS reopens it. */
+const REPORT_PATH = join(OUT_DIR, `report-${mode}.json`)
+const SUMMARY_PATH = join(OUT_DIR, `report-${mode}.md`)
+const MODE_PATH = join(APP_PATH, 'Contents', 'Resources', 'app', 'mode.json')
 
+/** Runs a tool that has nothing to say unless it fails. */
 function quietly(command: string, args: string[]): void {
-  execFileSync(command, args, { stdio: ['ignore', 'ignore', 'inherit'] })
+  execFileSync(command, args, { stdio: ['ignore', 'ignore', 'pipe'] })
 }
 
 /** The unpackaged Electron this workspace is pinned to, downloaded if it is not here yet. */
@@ -48,13 +59,13 @@ function setPlist(plist: string, key: string, type: '-string' | '-bool', value: 
 }
 
 function buildApp(): void {
-  rmSync(OUT_DIR, { recursive: true, force: true })
   mkdirSync(OUT_DIR, { recursive: true })
   quietly('cp', ['-Rc', electronApp(), APP_PATH])
 
   const contents = join(APP_PATH, 'Contents')
   rmSync(join(contents, 'Resources', 'default_app.asar'))
   cpSync(join(import.meta.dirname, 'app'), join(contents, 'Resources', 'app'), { recursive: true })
+  writeFileSync(MODE_PATH, JSON.stringify({ mode }))
 
   const plist = join(contents, 'Info.plist')
   setPlist(plist, 'CFBundleIdentifier', '-string', BUNDLE_ID)
@@ -73,44 +84,77 @@ function buildApp(): void {
     '-bool',
     'true'
   )
-  execFileSync('codesign', [
+  quietly('codesign', [
     ...['--force', '--deep', '--options', 'runtime'],
     ...['--entitlements', entitlements, '--sign', '-', APP_PATH],
   ])
+  rmSync(entitlements)
 }
 
-const mode = process.argv.slice(2).find((arg) => arg === '--check' || arg === '--denied')
-
-if (process.platform !== 'darwin') {
-  console.error('The capture test runs on macOS only.')
-  process.exit(1)
+/** Closes the app if it is open, this run's or one left by a run that was killed. */
+function closeApp(): void {
+  // By path, which no other app has.
+  spawnSync('pkill', ['-f', join(APP_PATH, 'Contents', 'MacOS')])
+  while (spawnSync('pgrep', ['-f', APP_PATH]).status === 0) spawnSync('sleep', ['0.2'])
 }
 
-// A rebuilt app is a different app to macOS, so `--denied` reuses the one already built.
-if (mode !== '--denied' || !existsSync(APP_PATH)) buildApp()
-for (const path of [REPORT_PATH, SUMMARY_PATH]) rmSync(path, { force: true })
-// Fails when macOS has never heard of the app, which is the state being asked for.
-spawnSync('tccutil', ['reset', 'All', BUNDLE_ID], { stdio: 'ignore' })
+/** Removes the app and everything macOS keeps for it, permissions included. */
+function cleanUp(): void {
+  closeApp()
+  // Each fails when there is nothing to remove. Permissions go first, while macOS knows the app.
+  spawnSync('tccutil', ['reset', 'All', BUNDLE_ID], { stdio: 'ignore' })
+  spawnSync('defaults', ['delete', BUNDLE_ID], { stdio: 'ignore' })
+  const library = join(homedir(), 'Library')
+  for (const path of [
+    APP_PATH,
+    USER_DATA,
+    join(library, 'Preferences', `${BUNDLE_ID}.plist`),
+    join(library, 'Saved Application State', `${BUNDLE_ID}.savedState`),
+  ]) {
+    rmSync(path, { recursive: true, force: true })
+  }
+}
 
-if (!mode) {
-  console.log(`
+const FULL_STEPS = `
 Before you start:
   1. Use the Mac's own speakers, at about half volume, with other sound off.
   2. Have AirPods (or any other headset) nearby, not connected.
 
 The app then tells you what to do, one step at a time. It plays some speech and takes about
-five minutes. Read each macOS prompt, then answer the question about it in the app. Allow
-everything. If macOS asks to quit and reopen the app, choose Later.
-`)
+five minutes. Read each macOS prompt, allow it, then answer the question about it in the app.
+If macOS asks to quit and reopen the app, choose Later.
+`
+const DENIED_STEPS = `
+Click Don't Allow on every macOS prompt. It takes about a minute.
+`
+
+if (process.platform !== 'darwin' || !mode || extra.length > 0) {
+  console.error('Usage, on macOS: bun run capture-test [--check | --denied]')
+  process.exit(1)
 }
 
-execFileSync('open', [
-  ...['-W', '-n', ...(mode === '--check' ? ['-g', '-j'] : []), '-a', APP_PATH, '--args'],
-  ...[`--report=${REPORT_PATH}`, ...(mode ? [mode] : [])],
-])
+cleanUp()
+for (const path of [REPORT_PATH, SUMMARY_PATH]) rmSync(path, { force: true })
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+  process.on(signal, () => {
+    cleanUp()
+    process.exit(1)
+  })
+}
+try {
+  buildApp()
+  if (mode !== 'check') console.log(mode === 'full' ? FULL_STEPS : DENIED_STEPS)
+  const background = mode === 'check' ? ['-g', '-j'] : []
+  const opened = spawn('open', ['-W', '-n', ...background, APP_PATH], { stdio: 'inherit' })
+  await once(opened, 'exit')
+  // macOS itself may have quit it, to open it again with a new permission.
+  while (spawnSync('pgrep', ['-f', APP_PATH]).status === 0) await sleep(500)
+} finally {
+  cleanUp()
+}
 
 if (!existsSync(SUMMARY_PATH)) {
-  console.error('The app closed without writing a report. Run the command again.')
+  console.error('The app closed before finishing a step. Run the same command again.')
   process.exit(1)
 }
 console.log(readFileSync(SUMMARY_PATH, 'utf8'))

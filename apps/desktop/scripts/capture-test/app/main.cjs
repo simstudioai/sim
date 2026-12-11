@@ -1,5 +1,5 @@
 const { spawn } = require('node:child_process')
-const { readFileSync, writeFileSync } = require('node:fs')
+const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const { extname, join } = require('node:path')
 const {
   app,
@@ -18,12 +18,17 @@ const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript' }
 const SPEECH =
   'This is the other side of the call. The quarterly numbers look good, and the launch is on Tuesday. Please send the notes to everyone after the meeting.'
 
-const reportPath = process.argv.find((arg) => arg.startsWith('--report='))?.slice(9)
-const checkOnly = process.argv.includes('--check')
-const denied = process.argv.includes('--denied')
+const { mode } = JSON.parse(readFileSync(join(__dirname, 'mode.json'), 'utf8'))
+const checkOnly = mode === 'check'
+
+/** The folder the app was built in. */
+const OUT_DIR = join(app.getAppPath(), '..', '..', '..', '..')
+const reportPath = join(OUT_DIR, `report-${mode}.json`)
+app.setPath('userData', join(OUT_DIR, 'user-data'))
 
 const report = {
-  mode: checkOnly ? 'check' : denied ? 'denied' : 'full',
+  mode,
+  finished: false,
   startedAt: new Date().toISOString(),
   macos: process.getSystemVersion(),
   arch: process.arch,
@@ -32,6 +37,12 @@ const report = {
   permissionRequests: [],
   power: [],
   steps: [],
+}
+
+/** macOS may quit the app and open it again for a new permission; what was done so far stays. */
+if (existsSync(reportPath)) {
+  const { steps, permissionRequests } = JSON.parse(readFileSync(reportPath, 'utf8'))
+  Object.assign(report, { steps, permissionRequests, reopened: true })
 }
 
 // The same privileges the app's own bundled pages have.
@@ -96,6 +107,8 @@ function summary() {
     `macOS ${report.macos} (${report.arch}), Electron ${report.electron}, Chromium ${report.chromium}`,
     '',
   ]
+  if (!report.finished) lines.push('**Stopped before the end.**', '')
+  if (report.reopened) lines.push('macOS quit and reopened the app.', '')
   for (const { title, answer, result } of report.steps) {
     lines.push(`## ${title}`)
     if (answer) lines.push(`macOS asked: ${answer}`)
@@ -110,7 +123,6 @@ function summary() {
 }
 
 function save() {
-  if (!reportPath) return
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
   writeFileSync(reportPath.replace(/\.json$/, '.md'), summary())
 }
@@ -120,7 +132,7 @@ function stopSpeech() {
   speech = null
 }
 
-ipcMain.handle('mode', () => report.mode)
+ipcMain.handle('mode', () => mode)
 ipcMain.handle('method', (_event, next) => {
   method = next
 })
@@ -135,6 +147,7 @@ ipcMain.handle('step', (_event, step) => {
   save()
 })
 ipcMain.handle('done', () => {
+  report.finished = true
   save()
   app.quit()
 })
@@ -161,8 +174,6 @@ app.whenReady().then(() => {
     // Every screen-share request is refused before any capture starts, so nothing is asked for.
     win.webContents.once('did-finish-load', async () => {
       await win.webContents.executeJavaScript('window.runCheck()', true)
-      save()
-      app.quit()
     })
   }
   void win.loadURL(`${ORIGIN}/page.html`)
