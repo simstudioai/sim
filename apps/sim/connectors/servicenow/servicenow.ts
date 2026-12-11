@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { validateServiceNowInstanceUrl } from '@/lib/core/security/input-validation'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
@@ -17,11 +18,8 @@ const NEWEST_FIRST = 'ORDERBYDESCsys_updated_on^ORDERBYsys_id'
 /** How far past an apparent end to look for a readable record: the Table API's own default limit. */
 const END_PROBE_ROWS = 10_000
 
-/** How many pages with readable records to reread for ones saved during the listing. */
-const MAX_REREAD_PAGES = 10
-
-/** The largest drop in the total that rereading still makes progress over. */
-const MAX_REWIND_ROWS = PAGE_SIZE / 2
+/** How many records to reread at most for ones saved during the listing. */
+const MAX_REREAD_RECORDS = 1_000
 
 /**
  * ServiceNow sys_id whitelist: 32-character lowercase hex strings.
@@ -218,31 +216,22 @@ function resolveMaxItems(value: unknown): number {
   return parsed
 }
 
-/** Where a listing is, and what later pages need to notice records moving past them. */
-interface ListingPosition {
-  offset: number
+/** What a page needs from the pages before it to notice records moving past them. */
+interface ListingEvidence {
   /** The `X-Total-Count` of the page before. */
-  total?: number
+  total: number
   /** The raw `sys_updated_on` of the first record read, the newest when the listing started. */
   newestUpdate?: string
 }
 
-/** Reads a listing cursor. One saved by an earlier version is a bare offset. */
-function parseCursor(cursor: string | undefined): ListingPosition {
-  if (!cursor) return { offset: 0 }
-  const [offset, total, newestUpdate] = cursor.split('|')
-  if (!NUMERIC_ID_PATTERN.test(offset)) throw new Error('Invalid ServiceNow listing cursor')
+/** The evidence saved with this cursor, absent on the first page or when an older version saved it. */
+function readListingEvidence(syncContext?: Record<string, unknown>): ListingEvidence | undefined {
+  const state = syncContext?.listingState
+  if (!isRecordLike(state) || typeof state.total !== 'number') return undefined
   return {
-    offset: Number(offset),
-    total: total ? Number(total) : undefined,
-    newestUpdate: newestUpdate || undefined,
+    total: state.total,
+    newestUpdate: typeof state.newestUpdate === 'string' ? state.newestUpdate : undefined,
   }
-}
-
-function formatCursor({ offset, total, newestUpdate }: ListingPosition): string {
-  return total === undefined && newestUpdate === undefined
-    ? String(offset)
-    : [offset, total ?? '', newestUpdate ?? ''].join('|')
 }
 
 /** A record's `sys_updated_on` in the raw form, which sorts as text in time order. */
@@ -635,8 +624,8 @@ export const servicenowConnector: ConnectorConfig = {
     const maxItems = resolveMaxItems(sourceConfig.maxItems)
     const authHeader = buildAuthHeader(accessToken, sourceConfig)
 
-    const position = parseCursor(cursor)
-    const { offset } = position
+    const offset = cursor ? Number(cursor) : 0
+    const evidence = readListingEvidence(syncContext)
     const remaining = maxItems - offset
     if (remaining <= 0) {
       /**
@@ -703,42 +692,15 @@ export const servicenowConnector: ConnectorConfig = {
     const { result, totalCount } = await fetchWindow(offset, limit)
     const documents = toDocuments(result)
     const end = offset + limit
-    const newestUpdate = position.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
+    const newestUpdate = evidence?.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
 
     /**
-     * Records leaving the result set move later ones back over the page
-     * boundary, where this page misses them. The total falling by `left` since
-     * the page before bounds how far they moved.
-     */
-    const left =
-      totalCount === undefined || position.total === undefined
-        ? 0
-        : Math.max(0, position.total - totalCount)
-    const missedRows =
-      totalCount !== undefined && offset > 0 && left > 0 && totalCount > offset - left
-    const totalIsCredible = totalCount !== undefined && totalCount >= offset + result.length
-    const rewind = missedRows && left <= MAX_REWIND_ROWS && (result.length === 0 || totalIsCredible)
-
-    /**
-     * Absence deletes documents, so a listing that cannot rule out having
-     * missed a record must not count as proof of it.
+     * Absence deletes documents, so a listing that may have missed a record
+     * must not count as proof of it. Records leaving the result set move later
+     * ones back over the page boundary unread, which a falling total reveals.
      */
     const mayHaveMissed =
-      totalCount === undefined ||
-      (offset > 0 && position.total === undefined) ||
-      (result.length > 0 && !totalIsCredible) ||
-      (missedRows && !rewind)
-    const reconciliation = mayHaveMissed ? { reconciliationSafe: false } : {}
-
-    if (rewind) {
-      const nextCursor = formatCursor({
-        offset: Math.max(0, offset - left),
-        total: totalCount,
-        newestUpdate,
-      })
-      logger.info('Rereading ServiceNow records that moved during the listing', { nextCursor })
-      return { documents, nextCursor, hasMore: true, ...reconciliation }
-    }
+      offset > 0 && (!evidence || totalCount === undefined || totalCount < evidence.total)
 
     /**
      * ServiceNow applies `sysparm_limit` before ACL evaluation, so a page in the
@@ -748,11 +710,10 @@ export const servicenowConnector: ConnectorConfig = {
      * the user cannot read.
      */
     const atCap = end >= maxItems
-    const expectsMore = result.length >= limit || (totalCount !== undefined && end < totalCount)
     const hasMore =
-      expectsMore && !atCap
-        ? true
-        : (await fetchWindow(end, END_PROBE_ROWS, 'sys_id')).result.length > 0
+      (totalCount !== undefined && end < totalCount) ||
+      (result.length >= limit && !atCap) ||
+      (await fetchWindow(end, END_PROBE_ROWS, 'sys_id')).result.length > 0
 
     if (hasMore && atCap) {
       /**
@@ -765,23 +726,35 @@ export const servicenowConnector: ConnectorConfig = {
     }
 
     if (hasMore) {
-      const nextCursor = formatCursor({ offset: end, total: totalCount, newestUpdate })
+      const nextCursor = String(end)
       logger.info('Fetched ServiceNow documents', { count: documents.length, hasMore, nextCursor })
-      return { documents, nextCursor, hasMore, ...reconciliation }
+      return {
+        documents,
+        nextCursor,
+        hasMore,
+        reconciliationSafe: !mayHaveMissed,
+        listingState:
+          mayHaveMissed || totalCount === undefined
+            ? undefined
+            : { total: totalCount, newestUpdate },
+      }
     }
 
     /**
      * Newest first, a record saved before its page was reached jumps ahead of
-     * the pages already read. Rereading from the top down to where the listing
-     * started picks up every such record.
+     * the pages already read. Past the first page, rereading from the top down to
+     * where the listing started picks up every such record.
      */
     const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
-    let reachedStart = offset === 0 && result.length === 0
-    let readablePages = 0
-    for (let from = 0; !mayHaveMissed && !reachedStart && from < end; from += PAGE_SIZE) {
-      if (readablePages === MAX_REREAD_PAGES) break
+    let reachedStart = offset === 0
+    let rereadRecords = 0
+    for (
+      let from = 0;
+      !mayHaveMissed && !reachedStart && from < end && rereadRecords < MAX_REREAD_RECORDS;
+      from += PAGE_SIZE
+    ) {
       const reread = (await fetchWindow(from, PAGE_SIZE)).result
-      if (reread.length > 0) readablePages++
+      rereadRecords += reread.length
       for (const doc of toDocuments(reread)) byId.set(doc.externalId, doc)
       reachedStart = reread.some((record) => {
         const updatedOn = rawUpdatedOn(record)

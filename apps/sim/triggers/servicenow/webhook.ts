@@ -23,7 +23,7 @@ export const servicenowWebhookTrigger: TriggerConfig = {
   subBlocks: buildTriggerSubBlocks({
     triggerId: 'servicenow_webhook',
     triggerOptions: servicenowTriggerOptions,
-    setupInstructions: servicenowSetupInstructions('Insert, Update, or Delete'),
+    setupInstructions: servicenowSetupInstructions('the events you want (Insert, Update, Delete)'),
     extraFields: buildServiceNowExtraFields('servicenow_webhook'),
   }),
 

@@ -215,6 +215,7 @@ async function listAll(afterPage?: (page: number) => void, maxItems = '2000') {
     if (list.reconciliationSafe === false || syncContext.listingCapped) mayDelete = false
     if (!list.hasMore) return { listed, mayDelete }
     cursor = list.nextCursor
+    syncContext.listingState = list.listingState
     afterPage?.(page)
   }
   throw new Error('the listing never ended')
@@ -268,53 +269,46 @@ describe('servicenowConnector listing end', () => {
     expect(mayDelete).toBe(false)
   })
 
-  it('rereads records that move back a page as others leave the result set', async () => {
+  it('deletes nothing when records leaving the result set move others back a page', async () => {
     const rows = fakeRows(350)
     serveTable(rows)
 
     const { listed, mayDelete } = await listAll((page) => {
       if (page === 1) rows.splice(0, 5)
-    })
-
-    expect(listed.size).toBe(350)
-    expect(mayDelete).toBe(true)
-  })
-
-  it('keeps reading from the top while records go on leaving the result set', async () => {
-    const rows = fakeRows(500)
-    serveTable(rows)
-
-    const { listed, mayDelete } = await listAll((page) => {
-      if (page < 6) rows.splice(0, 40)
-    })
-
-    expect([...visibleIds(rows)].filter((id) => !listed.has(id))).toEqual([])
-    expect(mayDelete).toBe(true)
-  })
-
-  it('deletes nothing on resuming from a cursor saved before this evidence was kept', async () => {
-    serveTable(fakeRows(150))
-
-    const list = await servicenowConnector.listDocuments('key', { ...KB_CONFIG }, '100')
-
-    expect(list).toMatchObject({ hasMore: false, reconciliationSafe: false })
-  })
-
-  it('deletes nothing when too many records leave to reread', async () => {
-    const rows = fakeRows(350)
-    serveTable(rows)
-
-    const { listed, mayDelete } = await listAll((page) => {
-      if (page === 0) rows.splice(0, 60)
-      if (page === 1) {
+      if (page === 2) {
         rows.unshift(
-          ...Array.from({ length: 60 }, (_, i) => ({ id: 900 + i, updatedOn: stamp(900) }))
+          ...Array.from({ length: 5 }, (_, i) => ({ id: 900 + i, updatedOn: stamp(900) }))
         )
       }
     })
 
-    expect(listed.has(rowSysId(110))).toBe(false)
+    expect(listed.has(rowSysId(200))).toBe(false)
     expect(mayDelete).toBe(false)
+  })
+
+  it('hands an older version a cursor it reads as the offset, and is safe to take back', async () => {
+    serveTable(fakeRows(250))
+    const first = await servicenowConnector.listDocuments('key', { ...KB_CONFIG }, undefined, {})
+
+    /** How versions before this one parsed the cursor. They also drop `listingState`. */
+    const olderOffset = Number(first.nextCursor)
+    expect(olderOffset).toBe(100)
+
+    const resumed = await servicenowConnector.listDocuments(
+      'key',
+      { ...KB_CONFIG },
+      String(olderOffset + 100),
+      {}
+    )
+    expect(resumed).toMatchObject({ hasMore: false, reconciliationSafe: false })
+  })
+
+  it('records a page it cannot vouch for, in case an older version finishes the listing', async () => {
+    serveTable(fakeRows(350))
+
+    const list = await servicenowConnector.listDocuments('key', { ...KB_CONFIG }, '100', {})
+
+    expect(list).toMatchObject({ hasMore: true, reconciliationSafe: false })
   })
 
   it('ends but deletes nothing when the total only counts the page', async () => {

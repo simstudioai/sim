@@ -55,6 +55,27 @@ describe('durable connector listing checkpoints', () => {
     expect(f.saved().cursor).toBe('page-2')
   })
 
+  it('hands the state saved with a cursor to the page it belongs to', async () => {
+    const f = fixture()
+    f.listDocuments.mockResolvedValueOnce({
+      documents: [doc],
+      hasMore: true,
+      nextCursor: 'page-2',
+      listingState: { total: 7 },
+    })
+    await runResumableListing({ ...f.input, maxPages: 1 })
+
+    const resumed = readListingCheckpoint(f.saved(), fingerprint)
+    const seen: unknown[] = []
+    f.listDocuments.mockImplementation(async (_token, _config, _cursor, syncContext) => {
+      seen.push(syncContext.listingState)
+      return { documents: [], hasMore: seen.length < 2, nextCursor: 'page-3' }
+    })
+    await runResumableListing({ ...f.input, syncContext: {}, checkpoint: resumed! })
+
+    expect(seen).toEqual([{ total: 7 }, undefined])
+  })
+
   it('does not save a cursor after its write lease is lost', async () => {
     const f = fixture()
     f.listDocuments.mockResolvedValue({ documents: [doc], hasMore: true, nextCursor: 'page-2' })
