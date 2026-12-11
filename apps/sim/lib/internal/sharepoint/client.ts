@@ -302,8 +302,40 @@ export class SharePointClient {
             'SharePoint upload session error response',
             this.signal
           )
+      // The final fragment commits the file, and its stored item can't be recovered from the session.
+      const isFinalFragment = end === totalBytes - 1
+      if (
+        response.status === 416 &&
+        attempt > 1 &&
+        !isFinalFragment &&
+        (await this.fragmentStored(uploadUrl, end))
+      ) {
+        return { ok: true, status: 202, data: {} }
+      }
       return { ok: response.ok, status: response.status, data }
     }
+  }
+
+  /**
+   * Whether the session already holds every byte through `end`. A retried fragment that Graph
+   * stored before failing the first attempt comes back 416; the session status says so.
+   */
+  private async fragmentStored(uploadUrl: string, end: number): Promise<boolean> {
+    const response = await secureFetchWithValidation(
+      uploadUrl,
+      { profile: 'contentFetch', method: 'GET', signal: this.signal },
+      'uploadSessionUrl'
+    )
+    const status = await readJsonOrEmpty<{ nextExpectedRanges?: unknown }>(
+      response,
+      'SharePoint upload session status',
+      this.signal
+    )
+    if (!response.ok || !Array.isArray(status.nextExpectedRanges)) return false
+    const next = status.nextExpectedRanges[0]
+    if (typeof next !== 'string') return false
+    const nextStart = Number.parseInt(next.split('-')[0], 10)
+    return Number.isFinite(nextStart) && nextStart > end
   }
 
   /** Best-effort cancel so an abandoned session does not hold a partial file. */

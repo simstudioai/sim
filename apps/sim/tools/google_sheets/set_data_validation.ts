@@ -32,10 +32,30 @@ export interface GoogleSheetsV2SetDataValidationResponse extends ToolResponse {
   }
 }
 
-/** The list items: an array as given, or a comma-separated string split and trimmed. */
+/**
+ * The list items: an array as given, a JSON array string parsed, or a comma-separated string
+ * split. Each item is trimmed and blanks dropped.
+ */
 function listItems(values: string[] | string | undefined): string[] {
-  const items = Array.isArray(values) ? values.map(String) : (values ?? '').split(',')
+  const items = Array.isArray(values)
+    ? values.map(String)
+    : (parseJsonList(values) ?? (values ?? '').split(','))
   return items.map((item) => item.trim()).filter(Boolean)
+}
+
+/** A string holding a JSON array of strings or numbers, as its items; otherwise undefined. */
+function parseJsonList(values: string | undefined): string[] | undefined {
+  if (!values?.trim().startsWith('[')) return undefined
+  try {
+    const parsed: unknown = JSON.parse(values)
+    if (
+      Array.isArray(parsed) &&
+      parsed.every((item) => typeof item === 'string' || typeof item === 'number')
+    ) {
+      return parsed.map(String)
+    }
+  } catch {}
+  return undefined
 }
 
 /** The `DataValidationRule` for `params`, or undefined to clear validation from the range. */

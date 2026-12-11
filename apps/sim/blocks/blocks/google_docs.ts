@@ -15,6 +15,18 @@ const TABLE_DIMENSION_OPERATIONS = [
   'delete_table_column',
 ]
 
+/** Operations that gained tab support; their own tab field keeps a stale insert Tab ID from redirecting them. */
+const RANGE_TAB_OPERATIONS = [
+  'update_text_style',
+  'update_paragraph_style',
+  'create_paragraph_bullets',
+  'delete_paragraph_bullets',
+  'delete_content_range',
+  'create_named_range',
+  'delete_named_range',
+  'replace_named_range_content',
+]
+
 /**
  * The tool params that operations fill from their own fields: Copy's title, a tab's title and ID,
  * and a named range's replacement text each have a field of their own, so a value typed for
@@ -39,7 +51,18 @@ function operationFields(
     case 'delete_tab':
       return { tabId: blockFieldOrToolArg(context, fields.targetTabId, fields.tabId) }
     case 'replace_named_range_content':
-      return { text: blockFieldOrToolArg(context, fields.namedRangeText, fields.text) }
+      return {
+        text: blockFieldOrToolArg(context, fields.namedRangeText, fields.text),
+        tabId: blockFieldOrToolArg(context, fields.rangeTabId, fields.tabId),
+      }
+    case 'update_text_style':
+    case 'update_paragraph_style':
+    case 'create_paragraph_bullets':
+    case 'delete_paragraph_bullets':
+    case 'delete_content_range':
+    case 'create_named_range':
+    case 'delete_named_range':
+      return { tabId: blockFieldOrToolArg(context, fields.rangeTabId, fields.tabId) }
     default:
       return {}
   }
@@ -648,7 +671,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
       id: 'fileName',
       title: 'File Name',
       type: 'short-input',
-      placeholder: 'Name of the exported file (default: the document ID)',
+      placeholder: 'Name of the exported file (default: the document title)',
       condition: { field: 'operation', value: 'export_document' },
       mode: 'advanced',
     },
@@ -751,7 +774,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
       id: 'tabId',
       title: 'Tab ID',
       type: 'short-input',
-      placeholder: 'Tab ID (empty: first tab; for Find & Replace and named ranges: all tabs)',
+      placeholder: 'Tab ID (empty: first tab; for Find & Replace: all tabs)',
       condition: {
         field: 'operation',
         value: [
@@ -761,20 +784,20 @@ Return ONLY the text to insert - no explanations, no extra text.`,
           'insert_table',
           'insert_image',
           'insert_page_break',
-          'update_text_style',
-          'update_paragraph_style',
-          'create_paragraph_bullets',
-          'delete_paragraph_bullets',
-          'delete_content_range',
-          'create_named_range',
-          'delete_named_range',
-          'replace_named_range_content',
           ...TABLE_DIMENSION_OPERATIONS,
           'replace_image',
           'create_header',
           'create_footer',
         ],
       },
+      mode: 'advanced',
+    },
+    {
+      id: 'rangeTabId',
+      title: 'Tab ID',
+      type: 'short-input',
+      placeholder: 'Tab ID (empty: first tab; for delete/replace named ranges: all tabs)',
+      condition: { field: 'operation', value: RANGE_TAB_OPERATIONS },
       mode: 'advanced',
     },
     // Shared insertion index (advanced) for the insert operations
@@ -901,6 +924,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
           tabTitle,
           namedRangeText,
           targetTabId,
+          rangeTabId,
           ...rest
         } = params
         const operation = mapperOperation(params, context)
@@ -945,6 +969,7 @@ Return ONLY the text to insert - no explanations, no extra text.`,
             tabTitle,
             namedRangeText,
             targetTabId,
+            rangeTabId,
             title: rest.title,
             text: rest.text,
             tabId: rest.tabId,
@@ -996,6 +1021,10 @@ Return ONLY the text to insert - no explanations, no extra text.`,
     tabTitle: { type: 'string', description: 'Title of the tab to add or rename to' },
     namedRangeText: { type: 'string', description: 'Replacement text for a named range' },
     targetTabId: { type: 'string', description: 'ID of the tab to rename or delete' },
+    rangeTabId: {
+      type: 'string',
+      description: 'Tab for range, style, bullet and named-range operations',
+    },
     searchByRegex: { type: 'boolean', description: 'Treat find text as a regular expression' },
     segmentId: { type: 'string', description: 'Header or footer ID to insert text into' },
     exportFormat: { type: 'string', description: 'Format to export the document to' },
