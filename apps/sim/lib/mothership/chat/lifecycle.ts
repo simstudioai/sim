@@ -15,6 +15,7 @@ import {
   chatEffortSelection,
   conversationModeSelection,
 } from '@/lib/mothership/chat/intent'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import {
   authorizeOrganizationChat,
   authorizeOrganizationChatCancellation,
@@ -617,7 +618,8 @@ export async function resolveOrCreateChat(params: {
         return { chatId, chat: null, isNew: false }
       }
 
-      if (type && chat.type !== type) {
+      const asked = type === 'mothership' ? isConversation(chat.type) : chat.type === type
+      if (type && !asked) {
         logger.warn('Copilot chat type mismatch', {
           chatId,
           userId,

@@ -298,7 +298,12 @@ export async function prePersistClientExecutableToolCall(
   }
 
   // The server refuses it as it would run it, so nothing asks the person about it or hands it to them.
-  if (!isToolAllowed(execContext?.chatPolicy, data.execName ?? data.toolName)) {
+  if (
+    !(await isToolAllowed(
+      data.execName ?? data.toolName,
+      execContext ?? { chatId: context.chatId }
+    ))
+  ) {
     if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
     return
   }
@@ -1056,7 +1061,7 @@ async function dispatchToolExecution(
     return fireToolExecution()
   }
 
-  if (!isToolAllowed(execContext.chatPolicy, toolCall.execName ?? toolName)) {
+  if (!(await isToolAllowed(toolCall.execName ?? toolName, execContext))) {
     registerPendingToolPromise(context, toolCallId, fireToolExecution())
     return
   }

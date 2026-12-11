@@ -8,6 +8,7 @@ import { authorizeOrganizationOperation } from '@/lib/core/application/organizat
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
+import { conversations } from '@/lib/mothership/chat/kind'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
 import type { MeetingChatMark } from '@/lib/mothership/chat/policy'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
@@ -157,7 +158,7 @@ export async function createOrganizationChatRecord(
         undefined,
         tx
       ),
-      type: 'mothership',
+      type: mark && 'meeting' in mark ? 'meeting' : 'mothership',
       config: { conversationMode: mode, ...mark },
       model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
       lastSeenAt: new Date(),
@@ -275,7 +276,7 @@ export const authorizeOrganizationChatDelegation = {
           eq(copilotChats.id, principal.resourceScope.chatId),
           eq(copilotChats.organizationId, context.organizationId),
           eq(copilotChats.userId, context.userId),
-          eq(copilotChats.type, 'mothership'),
+          conversations(),
           isNull(copilotChats.deletedAt)
         )
       )

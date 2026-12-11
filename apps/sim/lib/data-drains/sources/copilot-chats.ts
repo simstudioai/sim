@@ -13,8 +13,8 @@ import {
 } from '@/lib/data-drains/sources/cursor'
 import { readBoundedSourcePage, workspaceInOrganization } from '@/lib/data-drains/sources/helpers'
 import type { Cursor, DrainSource, SourcePageInput } from '@/lib/data-drains/types'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
-import { isNotMeetingChat } from '@/lib/mothership/chat/policy'
 
 /**
  * The transcript no longer lives on `copilot_chats.messages` — it is assembled
@@ -79,7 +79,7 @@ async function* pages(input: SourcePageInput): AsyncIterable<CopilotChatRow[]> {
             eq(copilotChats.organizationId, input.organizationId)
           )
         ),
-        isNotMeetingChat(),
+        notAboutMeeting(),
         timeCursorStabilityBound(copilotChats.createdAt),
         cursorClause
       ),

@@ -806,10 +806,7 @@ async function executeToolAndReportInner(
   let executionCall = { ...toolCall, params: structuredClone(toolCall.params ?? {}) }
   const executableName = toolCall.execName ?? toolCall.name
   let assistantAction: AssistantActionBinding | undefined
-  let bindingRefusal: OrchestrationError | null = isToolAllowed(
-    execContext.chatPolicy,
-    executableName
-  )
+  let bindingRefusal: OrchestrationError | null = (await isToolAllowed(executableName, execContext))
     ? null
     : new OrchestrationError('forbidden', TOOL_NOT_ALLOWED_MESSAGE)
   if (

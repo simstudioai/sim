@@ -4,6 +4,7 @@ import {
   type DataRetentionSettings,
   meeting,
   meetingChat,
+  meetingPassage,
   meetingSegment,
   organization,
 } from '@sim/db/schema'
@@ -83,7 +84,7 @@ async function withdrawTranscript(tx: DbTransaction, meetingId: string): Promise
     .where(and(eq(meeting.id, meetingId), isNull(meeting.transcriptDeletedAt)))
 }
 
-/** Deletes a withdrawn transcript a batch at a time, so no statement holds many rows. */
+/** Deletes a withdrawn transcript. A run that is cut short is taken up by the next one. */
 async function deleteTranscript(meetingId: string): Promise<void> {
   await deleteLines(meetingId)
   await cleanupDb
@@ -92,7 +93,9 @@ async function deleteTranscript(meetingId: string): Promise<void> {
     .where(eq(meeting.id, meetingId))
 }
 
+/** Lines go a batch at a time, so no statement holds many rows; their search passages go with them. */
 async function deleteLines(meetingId: string): Promise<void> {
+  await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
   for (;;) {
     const deleted = await cleanupDb
       .delete(meetingSegment)
@@ -155,7 +158,13 @@ async function listMeetingChats(
     cleanupDb
       .select({ ...chat, meetingId: mark })
       .from(copilotChats)
-      .where(and(eq(copilotChats.organizationId, organizationId), inArray(mark, meetingIds))),
+      .where(
+        and(
+          eq(copilotChats.organizationId, organizationId),
+          eq(copilotChats.type, 'meeting'),
+          inArray(mark, meetingIds)
+        )
+      ),
   ])
   return [...new Map([...linked, ...marked].map((row) => [row.chatId, row])).values()]
 }

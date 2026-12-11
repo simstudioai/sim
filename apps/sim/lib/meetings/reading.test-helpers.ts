@@ -3,6 +3,7 @@ import {
   meeting,
   meetingAttendee,
   meetingNote,
+  meetingPassage,
   meetingSegment,
   meetingShare,
   meetingSummary,
@@ -11,7 +12,8 @@ import {
   user,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 
 interface MeetingFixture {
   title?: string
@@ -111,6 +113,12 @@ export async function meetingOrganization() {
           endMs: (from + index) * 1_000 + 500,
         }))
       )
+      await db.execute(sql`
+        INSERT INTO ${meetingPassage} (meeting_id, passage, search)
+        SELECT meeting_id, seq / ${MEETING_PASSAGE_LINES}::int AS passage,
+          to_tsvector('simple', string_agg(text, ' '))
+        FROM ${meetingSegment} WHERE meeting_id = ${meetingId} GROUP BY 1, 2
+        ON CONFLICT (meeting_id, passage) DO UPDATE SET search = excluded.search`)
     },
     async cleanUp(): Promise<void> {
       await db.delete(organization).where(eq(organization.id, organizationId))

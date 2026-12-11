@@ -138,7 +138,7 @@ export const appendMeetingLinesContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      /** Stored, and safe to discard. */
+      /** Safe to discard: stored, or past what one meeting's transcript keeps. */
       accepted: z.array(seq),
       /** Numbers already holding a different line; send these again under new numbers. */
       reused: z.array(seq),

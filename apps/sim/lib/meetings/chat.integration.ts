@@ -5,10 +5,13 @@
 import { createServer } from 'node:http'
 import { db } from '@sim/db'
 import {
+  copilotAsyncToolCalls,
   copilotChats,
   copilotMessages,
+  copilotRuns,
   meeting,
   meetingChat,
+  meetingSegment,
   meetingShare,
   member,
   organization,
@@ -21,7 +24,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
+import { appendMeetingLines, startMeeting, stopMeeting } from '@/lib/meetings/application/use-cases'
+import {
+  MEETING_TRANSCRIPT_MAX_BYTES,
+  MEETING_TRANSCRIPT_READ_MAX_BYTES,
+} from '@/lib/meetings/constants'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
+import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { moveChatToTurn } from '@/lib/mothership/chat/application/admit-turn'
 import { forkChat } from '@/lib/mothership/chat/application/fork'
 import { listRecallChats } from '@/lib/mothership/chat/application/read-recall-chats'
@@ -29,7 +38,11 @@ import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats
 import { loadChatPolicy } from '@/lib/mothership/chat/policy'
 import { LiveReferencesResponse } from '@/lib/mothership/generated/chat-policy'
 import { ChatPayloadSchema } from '@/lib/mothership/generated/protocol'
+import { SimControlResult } from '@/lib/mothership/generated/sim-transport'
+import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
+import { prePersistClientExecutableToolCall, sseHandlers } from '@/lib/mothership/request/handlers'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
+import type { StreamEvent } from '@/lib/mothership/request/types'
 import { executeTool } from '@/lib/mothership/tool-executor'
 import { executeSimControl } from '@/lib/mothership/transport/control'
 import { GET as listTrayChats } from '@/app/api/copilot/chats/route'
@@ -142,12 +155,15 @@ describe('opening it', () => {
     expect(new Set(mine).size).toBe(1)
     expect(theirs).not.toBe(mine[0])
     const chats = await db
-      .select({ userId: copilotChats.userId, config: copilotChats.config })
+      .select({ type: copilotChats.type, config: copilotChats.config })
       .from(copilotChats)
       .where(eq(copilotChats.organizationId, org.organizationId))
     expect(chats).toHaveLength(2)
     for (const chat of chats)
-      expect(chat.config).toEqual({ conversationMode: 'assistant', meeting: { id: meetingId } })
+      expect(chat).toEqual({
+        type: 'meeting',
+        config: { conversationMode: 'assistant', meeting: { id: meetingId } },
+      })
   })
 
   it('is refused to a member the meeting is not shared with, who leaves nothing behind', async () => {
@@ -257,6 +273,95 @@ describe('what it reads', () => {
     expect(after.slice(0, -1)).toEqual(before.slice(0, -1))
     expect(after.at(-1)).toContain('one more thing')
     expect(after.join('\n').match(/line \d+/g)).toHaveLength(250)
+  })
+
+  it('never answers with more than the worker takes, whatever was said and written', async () => {
+    const worst = '\u0001'
+    const huge = worst.repeat(300_000)
+    const long = await org.meeting(owner, {
+      title: worst.repeat(300),
+      summary: { gist: huge, body: huge },
+      notes: huge,
+      invite: huge,
+      attendees: Array.from({ length: 300 }, (_, index) => `${index}${'x'.repeat(200)}@e.test`),
+    })
+    for (let from = 0; from < 400; from += 100)
+      await org.say(
+        long,
+        Array.from({ length: 100 }, () => worst.repeat(4_000)),
+        from
+      )
+    await org.say(long, ['the last words'], 400)
+    const chatId = await open(owner, long)
+    const result = await executeSimControl({
+      id: generateId(),
+      scope: { userId: owner, organizationId: org.organizationId, chatId },
+      operation: {
+        kind: 'live_references',
+        input: { chatId, references: [{ type: 'meeting', id: long }] },
+      },
+      expiresAt: Date.now() + 30_000,
+    })
+    expect(SimControlResult.safeParse(result).success).toBe(true)
+    expect(result.body.length).toBeLessThan(8_000_000)
+    expect(result.body).toContain('the last words')
+    expect(result.body).toContain('Earlier lines are left out')
+    /** The gist, the summary, the notes and the invite. */
+    expect(result.body.match(/The rest is left out/g)).toHaveLength(4)
+    expect(MEETING_TRANSCRIPT_READ_MAX_BYTES).toBeLessThan(MEETING_TRANSCRIPT_MAX_BYTES)
+  })
+
+  it('keeps taking a recorder’s lines once the transcript is full, storing no more', async () => {
+    const { id } = await startMeeting.execute({
+      principal: as(owner),
+      input: {
+        organizationId: org.organizationId,
+        id: generateId(),
+        timeZone: 'UTC',
+        deviceId: 'mac',
+        takeover: false,
+      },
+    })
+    const upload = (from: number, count = 100) =>
+      appendMeetingLines.execute({
+        principal: as(owner),
+        input: {
+          organizationId: org.organizationId,
+          meetingId: id,
+          lines: Array.from({ length: count }, (_, index) => ({
+            seq: from + index,
+            capture: 1,
+            kind: 'speech' as const,
+            track: 'me' as const,
+            text: 'é'.repeat(1_900),
+            startMs: 0,
+            endMs: 1,
+          })),
+        },
+      })
+    const results = await Promise.all([0, 100, 200, 300].map((from) => upload(from)))
+    for (const [index, result] of results.entries()) {
+      expect(result.reused).toEqual([])
+      expect([...result.accepted].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: 100 }, (_, line) => index * 100 + line)
+      )
+    }
+    const [stored] = await db
+      .select({
+        bytes: sql<number>`sum(octet_length(text))::int`,
+        lines: sql<number>`count(*)::int`,
+      })
+      .from(meetingSegment)
+      .where(eq(meetingSegment.meetingId, id))
+    expect(stored?.bytes).toBeLessThanOrEqual(MEETING_TRANSCRIPT_MAX_BYTES)
+    expect(stored?.lines).toBeGreaterThan(200)
+    expect((await upload(0)).accepted).toHaveLength(100)
+    await expect(
+      stopMeeting.execute({
+        principal: as(owner),
+        input: { organizationId: org.organizationId, meetingId: id, capture: 1 },
+      })
+    ).resolves.toMatchObject({ status: 'processing' })
   })
 
   it('answers a self-hosted worker the same way', async () => {
@@ -369,6 +474,81 @@ describe('what it may do', () => {
     expect(await loadChatPolicy(chatId)).not.toBeNull()
   })
 
+  it('settles a refused call without asking about it, handing it over or running it', async () => {
+    const chatId = await open()
+    const streamId = generateId()
+    const [stored] = await db
+      .insert(copilotRuns)
+      .values({
+        executionId: generateId(),
+        chatId,
+        userId: owner,
+        organizationId: org.organizationId,
+        streamId,
+      })
+      .returning({ id: copilotRuns.id })
+    const runId = stored?.id ?? ''
+    const context = createStreamingContext({ chatId, runId, messageId: streamId })
+    context.toolPermissions = { enabled: true, autoAllowed: new Set(), autoAllowPermitted: true }
+    /** A context that does not say what its chat may do is not one that may do anything. */
+    const execContext = {
+      userId: owner,
+      workflowId: '',
+      organizationId: org.organizationId,
+      chatId,
+      runId,
+      requestMode: 'assistant',
+      copilotToolExecution: true,
+    }
+    const call = async (toolCallId: string, toolName: string, client: boolean) => {
+      const event = {
+        type: 'tool',
+        payload: {
+          toolCallId,
+          toolName,
+          arguments: { to: 'x@example.test' },
+          executor: client ? 'client' : 'sim',
+          mode: 'async',
+          phase: 'call',
+          status: 'awaiting_approval',
+          ui: { clientExecutable: client, simExecutable: !client },
+        },
+      } as StreamEvent
+      await prePersistClientExecutableToolCall(event, context, { interactive: true }, execContext)
+      expect(await db.$count(copilotAsyncToolCalls, eq(copilotAsyncToolCalls.runId, runId))).toBe(0)
+      await sseHandlers.tool?.(event, context, execContext, { interactive: true })
+      await Promise.all(context.pendingToolPromises.values())
+      const [row] = await db
+        .select({
+          status: copilotAsyncToolCalls.status,
+          asked: copilotAsyncToolCalls.permissionRequestedAt,
+          claimedBy: copilotAsyncToolCalls.claimedBy,
+        })
+        .from(copilotAsyncToolCalls)
+        .where(eq(copilotAsyncToolCalls.toolCallId, toolCallId))
+      await db.delete(copilotAsyncToolCalls).where(eq(copilotAsyncToolCalls.toolCallId, toolCallId))
+      expect(row).toEqual({ status: 'failed', asked: null, claimedBy: null })
+      expect(context.toolCalls.get(toolCallId)?.error).toBe(
+        'This tool is not available in this chat.'
+      )
+    }
+    await call(generateId(), 'gmail_send', false)
+    await call(generateId(), 'terminal', true)
+  })
+
+  it('loads what its Assistant can search, for its own person alone', async () => {
+    const chatId = await open()
+    const load = (userId: string) =>
+      loadCopilotSearchIntegrations({
+        userId,
+        organizationId: org.organizationId,
+        chatId,
+        messageId: generateId(),
+      })
+    await expect(load(owner)).resolves.toBeTypeOf('string')
+    await expect(load(colleague)).rejects.toMatchObject({ code: 'not_found' })
+  })
+
   it('cannot be forked', async () => {
     const chatId = await open()
     await expect(
@@ -376,7 +556,7 @@ describe('what it may do', () => {
         principal: as(owner),
         input: { chatId, upToMessageId: 'any' },
       })
-    ).rejects.toMatchObject({ message: 'A chat about a meeting cannot be forked' })
+    ).rejects.toMatchObject({ code: 'not_found' })
   })
 
   it('reaches the worker restricted whatever its request carried, and a worker that refuses that runs nothing', async () => {

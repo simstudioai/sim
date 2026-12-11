@@ -8,6 +8,7 @@ import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
+import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { loadChatPolicy } from '@/lib/mothership/chat/policy'
 import type { LiveReference } from '@/lib/mothership/generated/chat-policy'
 import type { FirstPartySearchSourceId } from '@/lib/sim-search/live/first-party-catalog'
@@ -56,7 +57,7 @@ const SEARCH_TIMEOUT_MS = 2_500
  * its deployer, a Slack conversation is answered where others read it, and a benchmark runs as
  * someone else. Decided by the principal and its chat, never by what the caller says it is.
  */
-export async function firstPartyReader(
+async function firstPartyReader(
   principal: Principal,
   owner: ResourceOwner
 ): Promise<FirstPartyReader | null> {
@@ -80,7 +81,11 @@ export async function firstPartyReader(
   }
 }
 
-/** Whether the person's own chat is answered only to them, in Sim. */
+/**
+ * Whether the person's own chat is answered only to them, in Sim, and forgets what it read: an
+ * agent's or a plan's turns save what they find to private memory, which no unsharing or purge of
+ * a meeting reaches.
+ */
 async function isPrivateChat(chatId: string, userId: string, organizationId: string) {
   const [chat] = await db
     .select({ id: copilotChats.id })
@@ -92,6 +97,7 @@ async function isPrivateChat(chatId: string, userId: string, organizationId: str
         eq(copilotChats.organizationId, organizationId),
         isNull(copilotChats.deletedAt),
         isNull(copilotChats.externalConversationKey),
+        sql`${conversationModeSelection} = 'assistant'`,
         sql`${copilotChats.config}->'benchmark' IS NULL`
       )
     )
@@ -109,7 +115,8 @@ interface FirstPartySearchResult {
 
 /** Searches every available source, or the one the filters name. A source that fails only adds nothing. */
 export async function searchFirstParty(
-  reader: FirstPartyReader | null,
+  principal: Principal,
+  owner: ResourceOwner,
   query: Omit<FirstPartyQuery, 'timeoutMs'>,
   signal: AbortSignal
 ): Promise<FirstPartySearchResult> {
@@ -119,13 +126,13 @@ export async function searchFirstParty(
     guidance: [],
     failed: [],
   }
-  if (!reader) return result
   const named = query.filters?.source
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)])
   await Promise.all(
     SOURCES.filter(({ id }) => !named || named === id).map(async (source) => {
       try {
-        if (!(await waitWithAbort(source.isAvailable(reader), deadline))) return
+        const reader = await waitWithAbort(firstPartyReader(principal, owner), deadline)
+        if (!reader || !(await waitWithAbort(source.isAvailable(reader), deadline))) return
         result.searched.push(source.id)
         const found = await waitWithAbort(
           source.search(reader, { ...query, timeoutMs: SEARCH_TIMEOUT_MS }),
@@ -146,11 +153,24 @@ export async function searchFirstParty(
   return result
 }
 
+/** The sources a search for this person includes, beside their connected accounts. */
+export async function availableFirstParty(
+  principal: Principal,
+  owner: ResourceOwner
+): Promise<FirstPartySearchSourceId[]> {
+  const reader = await firstPartyReader(principal, owner)
+  if (!reader) return []
+  const available = await Promise.all(SOURCES.map((source) => source.isAvailable(reader)))
+  return SOURCES.flatMap(({ id }, index) => (available[index] ? [id] : []))
+}
+
 /** The document a reference names, as the person may read it now. */
 export async function readFirstParty(
-  reader: FirstPartyReader | null,
+  principal: Principal,
+  owner: ResourceOwner,
   reference: FirstPartyReference
 ): Promise<NativeDocument> {
+  const reader = await firstPartyReader(principal, owner)
   const source = SOURCES.find(({ id }) => id === reference.source)
   if (!reader || !source || !(await source.isAvailable(reader)))
     throw new OrchestrationError('not_found', 'Document not found')

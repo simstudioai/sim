@@ -1,10 +1,9 @@
 import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MothershipChat, MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
-import { isListedChat } from '@/lib/mothership/chat/policy'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
 
 /**
@@ -43,7 +42,7 @@ export async function listMothershipChats(
           ? eq(copilotChats.workspaceId, owner)
           : eq(copilotChats.organizationId, owner.organizationId),
         eq(copilotChats.type, 'mothership'),
-        isListedChat(),
+        sql`${copilotChats.config}->'benchmark' IS NULL`,
         scope === 'archived' ? isNotNull(copilotChats.deletedAt) : isNull(copilotChats.deletedAt)
       )
     )

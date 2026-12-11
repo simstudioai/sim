@@ -3,12 +3,12 @@ import {
   meeting,
   meetingAttendee,
   meetingNote,
+  meetingPassage,
   meetingSegment,
   meetingSummary,
   user,
 } from '@sim/db/schema'
 import { and, eq, gte, lt, ne, or, type SQL, sql } from 'drizzle-orm'
-import { textArrayLiteral } from '@/lib/db/arrays'
 import {
   loadMeetingReader,
   type MeetingActor,
@@ -16,13 +16,12 @@ import {
   readableMeetings,
   transcriptUnavailable,
 } from '@/lib/meetings/access'
+import { MEETING_PASSAGE_LINES } from '@/lib/meetings/constants'
 import { formatMeetingLine, type MeetingLine } from '@/lib/meetings/content'
 import { significantTerms } from '@/lib/sim-search/live/text-match'
 
 /** A meeting has at most this many passages of its transcript in one search. */
 const PASSAGES_PER_MEETING = 2
-/** Transcript lines one passage covers: a match, with what was said around it. */
-const PASSAGE_LINES = 12
 /** Two letters can name a thing, such as `AI` or `Q3`. */
 const MIN_TERM_LENGTH = 2
 /** Characters of a summary or of notes a search reads, to show the part that matched. */
@@ -71,8 +70,8 @@ interface MatchRow extends Record<string, unknown> {
 
 /** The words worth looking for, as the `simple` text search configuration splits them. */
 function searchTerms(query: string): string[] {
-  const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-  return [...new Set(wordsOf(significantTerms(query, MIN_TERM_LENGTH).join(' ') || query))]
+  const words = significantTerms(query, MIN_TERM_LENGTH).join(' ').toLowerCase()
+  return [...new Set(words.match(/[\p{L}\p{N}]+/gu) ?? [])]
 }
 
 function involves(reader: MeetingReader, person: string): SQL | undefined {
@@ -143,7 +142,7 @@ export async function searchMeetings(
           FROM (
             SELECT * FROM ${meetingSegment} around
             WHERE around.meeting_id = found.id AND around.seq >= found.seq
-            ORDER BY around.seq LIMIT ${PASSAGE_LINES}
+            ORDER BY around.seq LIMIT ${MEETING_PASSAGE_LINES}
           ) l
           WHERE found.kind = 'transcript'
         ) passage ON true
@@ -175,9 +174,11 @@ const LISTING = sql`SELECT ${RESULT}, 'summary' AS kind, NULL::int AS seq, 0 AS 
 
 /** What holds any of the terms, scored by how many of them it holds. */
 function matching(terms: string[]): SQL {
-  const words = textArrayLiteral(terms)
   const held = (vector: SQL) =>
-    sql`(SELECT count(*)::int FROM unnest(${words}) word WHERE ${vector} @@ to_tsquery('simple', word))`
+    sql.join(
+      terms.map((term) => sql`(${vector} @@ to_tsquery('simple', ${term}))::int`),
+      sql` + `
+    )
   return sql`
     SELECT ${RESULT}, CASE WHEN shared > 0 THEN 'summary' ELSE 'note' END AS kind,
       NULL::int AS seq, greatest(shared, noted) AS score
@@ -190,17 +191,15 @@ function matching(terms: string[]): SQL {
     ) described
     WHERE shared > 0 OR noted > 0
     UNION ALL
-    SELECT ${RESULT}, 'transcript', first_seq, held
+    SELECT ${RESULT}, 'transcript', passage * ${MEETING_PASSAGE_LINES}, held
     FROM (
-      SELECT *, row_number() OVER (PARTITION BY meeting_id ORDER BY held DESC, first_seq) AS nth
+      SELECT meeting_id, passage, held,
+        row_number() OVER (PARTITION BY meeting_id ORDER BY held DESC, passage) AS nth
       FROM (
-        SELECT line.meeting_id, line.seq / ${PASSAGE_LINES} AS passage,
-          min(line.seq) AS first_seq, count(DISTINCT word)::int AS held
-        FROM ${meetingSegment} line
-        JOIN unnest(${words}) word ON line.search @@ to_tsquery('simple', word)
-        WHERE line.meeting_id = ANY(ARRAY(SELECT id FROM readable WHERE transcript_readable))
-          AND line.search @@ to_tsquery('simple', ${terms.join(' | ')})
-        GROUP BY 1, 2
+        SELECT p.meeting_id, p.passage, ${held(sql`p.search`)} AS held
+        FROM ${meetingPassage} p
+        WHERE p.meeting_id = ANY(ARRAY(SELECT id FROM readable WHERE transcript_readable))
+          AND p.search @@ to_tsquery('simple', ${terms.join(' | ')})
       ) spoken
     ) passages
     JOIN readable ON readable.id = passages.meeting_id

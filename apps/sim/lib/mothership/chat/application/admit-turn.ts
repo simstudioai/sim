@@ -14,13 +14,13 @@ import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/a
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
   buildPersistedUserMessage,
   type UserMessageParams,
 } from '@/lib/mothership/chat/persisted-message'
-import { isNotMeetingChat } from '@/lib/mothership/chat/policy'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
 import {
@@ -100,7 +100,7 @@ export async function moveChatToTurn(
           ? eq(copilotChats.organizationId, chat.organizationId)
           : isNull(copilotChats.organizationId),
         isNull(copilotChats.deletedAt),
-        turn.mode === 'assistant' ? undefined : isNotMeetingChat()
+        turn.mode === 'assistant' ? undefined : notAboutMeeting()
       )
     )
     .returning({ model: copilotChats.model })
