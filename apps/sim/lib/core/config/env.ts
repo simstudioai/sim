@@ -606,6 +606,8 @@ export const env = createEnv({
     LINKEDIN_CLIENT_SECRET:                z.string().optional(),                  // LinkedIn OAuth client secret
     INSTAGRAM_CLIENT_ID:                   z.string().optional(),                  // Instagram App ID (Business Login)
     INSTAGRAM_CLIENT_SECRET:               z.string().optional(),                  // Instagram App Secret (Business Login)
+    BAMBOOHR_CLIENT_ID:                    z.string().optional(),                  // BambooHR OAuth client ID
+    BAMBOOHR_CLIENT_SECRET:                z.string().optional(),                  // BambooHR OAuth client secret
     SHOPIFY_CLIENT_ID:                     z.string().optional(),                  // Shopify OAuth client ID
     SHOPIFY_CLIENT_SECRET:                 z.string().optional(),                  // Shopify OAuth client secret
     ZOOM_SEARCH:                           z.boolean().optional(),

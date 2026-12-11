@@ -28,6 +28,7 @@ import {
   AzureDevOpsBlockMeta,
   AzureDevOpsV2Block,
 } from '@/blocks/blocks/azure_devops'
+import { BambooHRBlock } from '@/blocks/blocks/bamboohr'
 import { BitbucketBlock, BitbucketBlockMeta } from '@/blocks/blocks/bitbucket'
 import { BoxBlock, BoxBlockMeta, BoxV2Block } from '@/blocks/blocks/box'
 import { BrandfetchBlock, BrandfetchBlockMeta } from '@/blocks/blocks/brandfetch'
@@ -524,6 +525,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   azure_data_explorer_v2: AzureDataExplorerV2Block,
   azure_devops: AzureDevOpsBlock,
   azure_devops_v2: AzureDevOpsV2Block,
+  bamboohr: BambooHRBlock,
   bitbucket: BitbucketBlock,
   box: BoxBlock,
   box_v2: BoxV2Block,

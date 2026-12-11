@@ -3135,6 +3135,7 @@ export type CreateCredentialConnectionBody =
         | 'monday'
         | 'box'
         | 'dropbox'
+        | 'bamboohr'
         | 'shopify'
         | 'slack'
         | 'reddit'

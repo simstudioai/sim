@@ -24,6 +24,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   attio: 'Attio',
   azure_data_explorer_v2: 'Azure Data Explorer',
   azure_devops_v2: 'Azure DevOps',
+  bamboohr: 'BambooHR',
   bitbucket: 'Bitbucket',
   box_v2: 'Box',
   brandfetch: 'Brandfetch',

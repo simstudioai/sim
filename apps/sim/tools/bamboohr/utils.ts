@@ -1,0 +1,176 @@
+import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { isRecordLike, omit, toArray, toRecord } from '@sim/utils/object'
+import { getBambooHROrigin } from '@/lib/oauth/bamboohr'
+import type {
+  BambooHRAuthParams,
+  BambooHREmployee,
+  BambooHRPagination,
+} from '@/tools/bamboohr/types'
+import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
+
+/** Hidden params the executor fills from the selected BambooHR credential. */
+export const BAMBOOHR_AUTH_PARAMS = {
+  accessToken: {
+    type: 'string',
+    required: true,
+    visibility: 'hidden',
+    description: 'OAuth access token of the selected BambooHR credential',
+  },
+  domain: {
+    type: 'string',
+    required: true,
+    visibility: 'hidden',
+    description: 'Company domain bound to the selected BambooHR credential',
+  },
+} as const satisfies ToolConfig['params']
+
+/** `domain` picks the host the token is sent to, so only the credential may supply it. */
+export const BAMBOOHR_OAUTH = {
+  required: true,
+  provider: 'bamboohr',
+  authoritativeParams: ['domain'],
+} as const
+
+/** BambooHR answers 429 with `Retry-After` when throttled. Only reads are sent again. */
+export const BAMBOOHR_READ_RETRY: ToolRetryConfig = {
+  enabled: true,
+  maxRetries: 2,
+  initialDelayMs: 1000,
+  maxDelayMs: 10_000,
+  retryIdempotentOnly: true,
+}
+
+export const BAMBOOHR_PAGINATION_OUTPUT = {
+  type: 'object',
+  description: 'Page position',
+  properties: {
+    page: { type: 'number', description: 'Current page', nullable: true },
+    totalPages: { type: 'number', description: 'Number of pages', nullable: true },
+    totalItems: { type: 'number', description: 'Number of items', nullable: true },
+  },
+} as const satisfies OutputProperty
+
+/** Builds a URL on the credential's own company account. */
+export function bambooHRUrl(
+  params: BambooHRAuthParams,
+  path: string,
+  query: Record<string, string | number | boolean | undefined> = {}
+): string {
+  const url = new URL(path, getBambooHROrigin(params.domain))
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
+  }
+  return url.toString()
+}
+
+/** Several endpoints answer in XML unless JSON is asked for. */
+export function bambooHRHeaders(
+  params: Pick<BambooHRAuthParams, 'accessToken'>
+): Record<string, string> {
+  return { Authorization: `Bearer ${params.accessToken}`, Accept: 'application/json' }
+}
+
+export function bambooHRJsonHeaders(
+  params: Pick<BambooHRAuthParams, 'accessToken'>
+): Record<string, string> {
+  return { ...bambooHRHeaders(params), 'Content-Type': 'application/json' }
+}
+
+/**
+ * Validates a numeric BambooHR id. Beyond keeping the value inside its path segment, this refuses
+ * the `all` BambooHR accepts for an employee, which would return every employee's rows at once.
+ */
+export function bambooHRId(value: string | number, label: string): string {
+  const id = String(value ?? '').trim()
+  if (!/^\d+$/.test(id)) throw new Error(`${label} must be a BambooHR ID, which is a number`)
+  return id
+}
+
+/** Reads a list of names from an array, a JSON array, or comma-separated text. */
+export function parseBambooHRNames(value: unknown): string[] {
+  let items: unknown = value
+  if (typeof value === 'string') {
+    const text = value.trim()
+    items = text.startsWith('[') ? JSON.parse(text) : text.split(',')
+  }
+  return toArray(items)
+    .map((item) => String(item).trim())
+    .filter(Boolean)
+}
+
+/** Reads a JSON object from an object or JSON text. Blank input is an empty object. */
+export function parseBambooHRObject(value: unknown, label: string): Record<string, unknown> {
+  if (value === undefined || value === null || value === '') return {}
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error(`${label} must be a JSON object`)
+    }
+  }
+  if (!isRecordLike(parsed)) throw new Error(`${label} must be a JSON object`)
+  return parsed
+}
+
+/** Reads the fields a write sends, which must name at least one. */
+export function parseBambooHRValues(value: unknown, label: string): Record<string, unknown> {
+  const values = parseBambooHRObject(value, label)
+  if (Object.keys(values).length === 0) throw new Error(`${label} must set at least one field`)
+  return values
+}
+
+/** Fields that belong to the employment status table. BambooHR ignores them on the record itself. */
+const STATUS_TABLE_FIELDS = ['terminationDate', 'employmentType']
+
+/** Refuses fields BambooHR would silently drop, so a termination is never reported as saved. */
+export function assertBambooHRRecordFields(values: Record<string, unknown>): void {
+  const ignored = STATUS_TABLE_FIELDS.filter((field) => Object.hasOwn(values, field))
+  if (ignored.length > 0) {
+    throw new Error(
+      `BambooHR ignores ${ignored.join(' and ')} on the employee record. Add a row to the employmentStatus table instead.`
+    )
+  }
+}
+
+/** An id BambooHR sends as a string on some endpoints and a number on others. */
+export function bambooHRIdOrNull(value: unknown): string | null {
+  return typeof value === 'number' ? String(value) : toStringOrNull(value)
+}
+
+/** The `pagination` object of reports and dataset fields. */
+export function mapBambooHRPagination(value: unknown): BambooHRPagination {
+  const pagination = toRecord(value)
+  return {
+    page: toNumberOrNull(pagination.current_page),
+    totalPages: toNumberOrNull(pagination.total_pages),
+    totalItems: toNumberOrNull(pagination.total_records),
+  }
+}
+
+/** `photoUrl` is left out: BambooHR always sends it, and it opens the photo without signing in. */
+const EMPLOYEE_DEFAULT_FIELDS = [
+  'employeeId',
+  'firstName',
+  'lastName',
+  'preferredName',
+  'photoUrl',
+  'jobTitleName',
+  'status',
+  '_restrictedFields',
+]
+
+/** Maps one List Employees record, keeping the fields the caller asked for apart. */
+export function mapBambooHREmployee(value: unknown): BambooHREmployee {
+  const employee = toRecord(value)
+  return {
+    employeeId: bambooHRIdOrNull(employee.employeeId),
+    firstName: toStringOrNull(employee.firstName),
+    lastName: toStringOrNull(employee.lastName),
+    preferredName: toStringOrNull(employee.preferredName),
+    jobTitleName: toStringOrNull(employee.jobTitleName),
+    status: toStringOrNull(employee.status),
+    fields: omit(employee, EMPLOYEE_DEFAULT_FIELDS),
+    restrictedFields: toArray(employee._restrictedFields).map(String),
+  }
+}

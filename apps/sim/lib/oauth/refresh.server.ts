@@ -14,6 +14,8 @@ import {
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { APOLLO_TOKEN_URL } from '@/lib/oauth/apollo'
+import { getBambooHRTokenUrl, parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
+import { getBambooHRRedirectUri } from '@/lib/oauth/bamboohr-token.server'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import {
   GITHUB_TOKEN_URL,
@@ -67,6 +69,8 @@ interface ProviderAuthConfig {
    * TikTok requires `client_key` instead.
    */
   clientIdParamName?: string
+  /** Body params the provider requires beyond the standard refresh grant. */
+  extraBodyParams?: Record<string, string>
   /** Greenhouse requires grant parameters in the query string, with credentials in Basic auth. */
   refreshParamsInQuery?: boolean
 }
@@ -88,7 +92,8 @@ function getConfiguredClientCredentials<const TCapabilityId extends OAuthClientC
  */
 function getProviderAuthConfig(
   provider: string,
-  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>,
+  providerAccountId?: string | null
 ): ProviderAuthConfig {
   if (clientOverride && provider !== 'quickbooks') {
     throw new Error(`OAuth client override is not supported for provider ${provider}`)
@@ -562,6 +567,22 @@ function getProviderAuthConfig(
         supportsRefreshTokenRotation: true,
       }
     }
+    case 'bamboohr': {
+      const { clientId, clientSecret } = getConfiguredClientCredentials(
+        'bamboohr',
+        'BAMBOOHR_CLIENT_ID',
+        'BAMBOOHR_CLIENT_SECRET'
+      )
+      return {
+        tokenEndpoint: getBambooHRTokenUrl(parseBambooHRAccountId(providerAccountId)),
+        clientId,
+        clientSecret,
+        useBasicAuth: false,
+        useJsonBody: true,
+        extraBodyParams: { redirect_uri: getBambooHRRedirectUri() },
+        supportsRefreshTokenRotation: true,
+      }
+    }
     case 'shopify':
       throw new Error('Shopify refresh requires its persisted installation context')
     case 'zoom': {
@@ -697,6 +718,7 @@ function buildAuthRequest(
 
   const bodyParams: Record<string, string> = {
     grant_type: 'refresh_token',
+    ...config.extraBodyParams,
   }
 
   // Handle refresh token placement
@@ -858,18 +880,20 @@ async function refreshInstagramLongLivedToken(
  * leaves through the current outbound scope, so an organization with a dedicated
  * egress gateway refreshes from its own static IPs. An unavailable egress route
  * throws its `OutboundRoutingError` rather than reporting a failed refresh, so it
- * is never read as the provider rejecting the token.
+ * is never read as the provider rejecting the token. `providerAccountId` is the stored
+ * `account.accountId`, for a provider whose token endpoint is per tenant.
  */
 export async function refreshOAuthToken(
   providerId: string,
   refreshToken: string,
-  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>
+  clientOverride?: Pick<QuickBooksOAuthClientConfig, 'clientId' | 'clientSecret'>,
+  providerAccountId?: string | null
 ): Promise<RefreshTokenResult> {
   const exactSecrets = [refreshToken]
   try {
     const provider = getBaseProviderForService(providerId)
 
-    const config = getProviderAuthConfig(provider, clientOverride)
+    const config = getProviderAuthConfig(provider, clientOverride, providerAccountId)
     if (config.clientSecret) exactSecrets.push(config.clientSecret)
 
     if (config.refreshStrategy === 'instagram_long_lived') {

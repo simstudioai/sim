@@ -10185,6 +10185,25 @@ export function PlanetScaleIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Neutral placeholder, not the BambooHR logo. */
+export function BambooHRIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='2'
+      strokeLinecap='round'
+      xmlns='http://www.w3.org/2000/svg'
+    >
+      <rect x='3' y='3' width='18' height='18' rx='4' />
+      <circle cx='12' cy='10' r='2.5' />
+      <path d='M7.5 17.5c.7-2 2.4-3 4.5-3s3.8 1 4.5 3' />
+    </svg>
+  )
+}
+
 export function YouComIcon(props: SVGProps<SVGSVGElement>) {
   const id = useId()
   const gradientId = `youcom_gradient_${id}`

@@ -29,6 +29,8 @@ const deploymentGatedIntegrationTypes = new Set(
 const integrationTypesByOAuthServiceId = new Map<string, readonly string[]>()
 /** Search authorization shares GitHub's integration policy while its workflow tools retain PAT auth. */
 integrationTypesByOAuthServiceId.set('github-repositories', ['github_v3'])
+/** The generated catalog omits preview blocks, which integration allowlists must still govern. */
+integrationTypesByOAuthServiceId.set('bamboohr', ['bamboohr'])
 const previewServiceAccountProvidersByIntegrationType = new Map<string, string>()
 for (const integration of INTEGRATION_METADATA) {
   if (!integration.oauthServiceId) continue

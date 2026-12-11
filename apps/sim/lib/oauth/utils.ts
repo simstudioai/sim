@@ -635,6 +635,19 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
   ramp: {
     'users:read': 'View Ramp users and roles',
   },
+  bamboohr: {
+    'public.user': 'Act with your own BambooHR permissions',
+    employee: 'View non-sensitive employee information',
+    'employee.write': 'Create and update non-sensitive employee information',
+    'employee:job': 'View employee job information',
+    'employee:job.write': 'Update employee job information',
+    employee_directory: 'View the employee directory',
+    field: 'View fields, tables, and lists',
+    report: 'Run reports and query datasets',
+    user: 'View BambooHR users',
+    webhooks: 'View webhooks Sim created',
+    'webhooks.write': 'Create and delete webhooks',
+  },
   /**
    * Word documents are ordinary drive items, so the integration asks for the
    * generic Files permissions. The shared labels name OneDrive specifically,

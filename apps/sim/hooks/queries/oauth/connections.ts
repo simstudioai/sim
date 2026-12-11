@@ -191,9 +191,9 @@ export function useConnectOAuthService() {
         return { success: true }
       }
 
-      if (providerId === 'quickbooks') {
+      if (providerId === 'quickbooks' || providerId === 'bamboohr') {
         if (!draftId) {
-          throw new Error('QuickBooks authorization requires a credential connection draft.')
+          throw new Error('Authorization requires a credential connection draft.')
         }
         const authorizeUrl = new URL('/api/auth/oauth2/authorize', window.location.origin)
         authorizeUrl.searchParams.set('draftId', draftId)
