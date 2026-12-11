@@ -98,7 +98,7 @@ function isInlinable(node: Node | null | undefined, allowed: Allowed): node is E
   }
 }
 
-/** A declarator's value without `as const` or `satisfies T`, which change only its type. */
+/** A declarator's value without `as const` or `satisfies T`, which change only its type, as a `: T` annotation does. */
 function unwrapType(node: Node | null | undefined): Node | null | undefined {
   return node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression'
     ? unwrapType(node.expression)
@@ -210,7 +210,7 @@ export function inlineLiteralConsts(
     const values = new Map<string, Expression>()
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
-      if (declarator.id.type !== 'Identifier' || declarator.id.typeAnnotation) return null
+      if (declarator.id.type !== 'Identifier') return null
       if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, { tags, references, counts }))
         return null
       values.set(declarator.id.name, init)

@@ -690,7 +690,10 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
-  const { over: overBudget, removed } = inlineLiteralConsts(ast, limits.maxTotalBytes)
+  const { over: overBudget, removed } = inlineLiteralConsts(
+    ast,
+    Math.max(0, limits.maxTotalBytes - utf8ByteLength(text, limits.maxTotalBytes))
+  )
   if (overBudget) {
     reporter.report(
       'E_LIMIT_EXCEEDED',

@@ -5,16 +5,17 @@ import { type CompileResult, compileWorkflow } from './index'
 const IMPORTS =
   "import { agent, api, credential, loop, ref, t, trigger, workflow } from '@sim/workflow-sdk'"
 
+function source(top: string, body: string, imports = IMPORTS): string {
+  return `// @sim-sdk 1\n${imports}\n${top}\nexport default workflow('Test', {}, () => {\n${body}\n})\n`
+}
+
 function compile(
   top: string,
   body: string,
   { imports = IMPORTS, limits }: { imports?: string; limits?: { maxTotalBytes: number } } = {}
 ): CompileResult {
   return compileWorkflow({
-    entry: {
-      path: 'workflow.ts',
-      text: `// @sim-sdk 1\n${imports}\n${top}\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
-    },
+    entry: { path: 'workflow.ts', text: source(top, body, imports) },
     files: new Map(),
     catalog: TEST_CATALOG,
     sdkMajor: 1,
@@ -158,6 +159,25 @@ describe('literal consts', () => {
     )
     expect(result.workflow).toBeNull()
     expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it('counts the values written in place against the room the file leaves under the limit', () => {
+    const top = `const LONG = '${'x'.repeat(40)}'`
+    const body = `${START}\nconst a = api('A', { url: LONG, body: LONG })`
+    const result = compile(top, body, {
+      limits: { maxTotalBytes: source(top, body).length + 60 },
+    })
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it('stores a const with a type annotation as the literal written there', () => {
+    const typed = compile(
+      "const URL: string = 'https://x'",
+      `${START}\nconst a = api('A', { url: URL })`
+    )
+    const written = compile('', `${START}\nconst a = api('A', { url: 'https://x' })`)
+    expect(typed.workflow).not.toBeNull()
+    expect(typed.workflow).toEqual(written.workflow)
   })
 
   it('stores a template const written with an aliased SDK tag', () => {

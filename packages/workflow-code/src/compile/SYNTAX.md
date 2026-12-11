@@ -54,7 +54,7 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   `legacy.<path>` for hidden legacy versions. An unknown path is `E_UNKNOWN_BUILDER` with a
   did-you-mean.
 - A `const` holding only literals (a string, a backtick string with no `${}`, a number, a boolean,
-  `null`, an SDK template with no `${}`, or arrays and objects of those; `as const` is ignored),
+  `null`, an SDK template with no `${}`, or arrays and objects of those; `as const`, `satisfies T` and a `: T` annotation are ignored),
   whose name binds nothing else in the file, compiles as that value written at each read of it
   (inside a template, a string is spliced as text), and the declaration is dropped: the printed
   source writes the value there; a comment on the declaration moves to the nearest anchor
