@@ -14,7 +14,7 @@ const QUICK_RETRIES = 12
 const SLOW_RETRY_MS = 30_000
 
 /** The request Sim refused, and the lines it was about. */
-export interface RefusedUpload {
+interface RefusedUpload {
   meetingId: string
   request: 'lines' | 'stop'
   seqs: number[]

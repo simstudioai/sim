@@ -36,6 +36,11 @@ import type {
   DesktopExecutorDevice,
   DesktopLocalFileRequest,
   DesktopLocalFileResponse,
+  DesktopMeetingActionResult,
+  DesktopMeetingRecording,
+  DesktopMeetingStart,
+  DesktopMeetingTrack,
+  DesktopMeetingTranscriptEvent,
   DesktopNotificationPayload,
   DesktopOAuthConnectResult,
   DesktopOAuthConnectScope,
@@ -253,6 +258,36 @@ const api: SimDesktopApi = {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
       ipcRenderer.invoke('desktop-executor:get-device'),
   },
+  ...(features.meetings
+    ? {
+        meetings: {
+          getRecording: (): Promise<DesktopMeetingRecording | null> =>
+            ipcRenderer.invoke('meetings:get-recording'),
+          start: (input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> =>
+            ipcRenderer.invoke('meetings:start', input),
+          pause: (): Promise<void> => ipcRenderer.invoke('meetings:pause'),
+          resume: (): Promise<DesktopMeetingActionResult> => ipcRenderer.invoke('meetings:resume'),
+          stop: (): Promise<void> => ipcRenderer.invoke('meetings:stop'),
+          keepRecording: (): Promise<void> => ipcRenderer.invoke('meetings:keep-recording'),
+          retryTrack: (track: DesktopMeetingTrack): Promise<void> =>
+            ipcRenderer.invoke('meetings:retry-track', track),
+          openCallAudioSettings: (): Promise<boolean> =>
+            ipcRenderer.invoke('meetings:open-call-audio-settings'),
+          onRecording: (callback: (recording: DesktopMeetingRecording | null) => void) => {
+            const listener = (_event: unknown, recording: DesktopMeetingRecording | null) =>
+              callback(recording)
+            ipcRenderer.on('meetings:recording', listener)
+            return () => ipcRenderer.removeListener('meetings:recording', listener)
+          },
+          onTranscript: (callback: (event: DesktopMeetingTranscriptEvent) => void) => {
+            const listener = (_event: unknown, event: DesktopMeetingTranscriptEvent) =>
+              callback(event)
+            ipcRenderer.on('meetings:transcript', listener)
+            return () => ipcRenderer.removeListener('meetings:transcript', listener)
+          },
+        },
+      }
+    : {}),
   updates: {
     getState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('desktop:updates:get-state'),
     check: (): void => {

@@ -2,7 +2,7 @@ const bridge = window.captureTest
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
 
 const element = (id) => document.getElementById(id)
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const wait = (ms) => scheduler.postTask(() => {}, { delay: ms })
 const round = (value) => Number(value.toFixed(5))
 
 /** Shows one screen and resolves with the label of the button pressed. */

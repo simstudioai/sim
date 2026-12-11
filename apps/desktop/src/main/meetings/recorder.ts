@@ -7,6 +7,7 @@ import type {
   DesktopMeetingTrack,
   DesktopMeetingTranscriptEvent,
 } from '@sim/desktop-bridge'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import {
   type MeetingClient,
@@ -387,7 +388,7 @@ export class MeetingRecorder {
         // This Mac has already stopped that one, and only has yet to say so.
         if (!takeover && inTheWay && this.deps.outbox.get(inTheWay)) takeover = true
         else if (error.failure !== 'unreachable' || tries >= START_ATTEMPTS) throw error
-        else await new Promise((resolve) => setTimeout(resolve, START_RETRY_MS))
+        else await sleep(START_RETRY_MS)
       }
     }
   }

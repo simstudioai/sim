@@ -5,7 +5,7 @@
  */
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { getErrorMessage } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
 import type { SpeechSession } from '@/shared/meeting-capture'
 
@@ -21,7 +21,7 @@ const CONFLICT_REASONS = [
 type ConflictReason = (typeof CONFLICT_REASONS)[number]
 
 /** A meeting as Sim has it while it is being recorded. */
-export interface Recording {
+interface Recording {
   id: string
   title: string
   capture: number
@@ -228,7 +228,7 @@ export function createMeetingClient(options: {
     },
     async append(meeting, lines) {
       const answer = await post(meeting.organizationId, path(meeting, 'segments'), { lines })
-      const body = isRecordLike(answer) ? answer : {}
+      const body = toRecord(answer)
       return {
         accepted: understood(parseSeqs(body.accepted)),
         reused: understood(parseSeqs(body.reused)),

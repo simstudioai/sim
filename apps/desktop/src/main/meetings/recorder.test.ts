@@ -27,12 +27,20 @@ interface SimMeeting {
   lines: Map<number, TranscriptLine>
 }
 
+interface RequestBody {
+  id: string
+  takeover: boolean
+  lines: TranscriptLine[]
+  capture: number
+  status: 'recording' | 'paused'
+}
+
 type Fault = 'offline' | 'reply_lost' | 'error_page' | { status: number; body: unknown }
 
 /** Sim's side of the recorder routes, keeping the rules `lib/meetings/recording.ts` keeps. */
 class FakeSim {
   meetings = new Map<string, SimMeeting>()
-  requests: { action: string; body: Record<string, unknown> }[] = []
+  requests: { action: string }[] = []
   /** Consulted before each request; a fault answers in Sim's place. */
   fault: (action: string) => Fault | null = () => null
   /** Heartbeats take effect only after it. */
@@ -42,12 +50,12 @@ class FakeSim {
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const [, id = '', action = 'start'] =
       /\/meetings(?:\/([^/]+)\/([^/]+))?$/.exec(new URL(url).pathname) ?? []
-    const body = JSON.parse(String(init.body))
+    const body: RequestBody = JSON.parse(String(init.body))
     const fault = this.fault(action)
     if (fault === 'offline') throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
     if (fault === 'error_page') return new Response('<h1>Forbidden</h1>', { status: 403 })
     if (fault && fault !== 'reply_lost') return Response.json(fault.body, { status: fault.status })
-    this.requests.push({ action, body })
+    this.requests.push({ action })
     if (action === 'heartbeat') await this.delayHeartbeat
     const [status, answer] = this.answer(action, id, body)
     if (fault === 'reply_lost') throw new TypeError('net::ERR_CONNECTION_RESET')
@@ -72,7 +80,7 @@ class FakeSim {
     Object.assign(meeting, { status: 'processing', endedBy, endedAt: Date.now() })
   }
 
-  private answer(action: string, id: string, body: any): [number, unknown] {
+  private answer(action: string, id: string, body: RequestBody): [number, unknown] {
     const conflict = (reason: string, more = {}): [number, unknown] => [
       409,
       { error: reason, reason, ...more },
@@ -125,7 +133,7 @@ class FakeSim {
     const over = () => conflict(meeting.endedBy === 'takeover' ? 'stopped_elsewhere' : 'stopped')
     switch (action) {
       case 'segments': {
-        const taken = (body.lines as TranscriptLine[]).filter(
+        const taken = body.lines.filter(
           (line) =>
             isActive(meeting) ||
             meeting.endedBy === 'watchdog' ||

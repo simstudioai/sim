@@ -116,8 +116,12 @@
         "src/main/index.ts",
         "src/preload/*.ts",
         "src/preload/browser/index.ts",
-        "src/renderer/*/index.tsx",
+        "src/renderer/*/index.{ts,tsx}",
+        "src/renderer/recorder/worklet.ts",
         "scripts/*.ts",
+        // run.ts copies app/ whole into the Electron app it builds.
+        "scripts/capture-test/run.ts",
+        "scripts/capture-test/app/*.{cjs,js}",
         "e2e/fixtures/updater.ts",
         // The native permission test launches this Electron fixture by filename.
         "native/computer-use/tests/electron-fixture/*.cjs"

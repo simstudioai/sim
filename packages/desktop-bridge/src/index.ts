@@ -1400,6 +1400,29 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
   | { type: 'speaker'; seq: number; speakerLabel: string }
 )
 
+/** Recording meetings on this Mac. One recording at a time, which no page owns or can interrupt. */
+interface SimDesktopMeetingsApi {
+  /** The meeting being recorded, or the last one, as {@link SimDesktopMeetingsApi.onRecording} sends it. */
+  getRecording(): Promise<DesktopMeetingRecording | null>
+  /** Starts recording. Call it from a click, after showing the consent reminder. */
+  start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult>
+  pause(): Promise<void>
+  /**
+   * Goes on after a pause, or after a stop while `resumableUntil` allows. Call it from a click;
+   * after a stop, show the consent reminder first.
+   */
+  resume(): Promise<DesktopMeetingActionResult>
+  stop(): Promise<void>
+  /** Answers the `still_recording` prompt. */
+  keepRecording(): Promise<void>
+  /** Opens a failed track again. */
+  retryTrack(track: DesktopMeetingTrack): Promise<void>
+  /** Opens the macOS settings where Sim is allowed to hear the call. */
+  openCallAudioSettings(): Promise<boolean>
+  onRecording(callback: (recording: DesktopMeetingRecording | null) => void): () => void
+  onTranscript(callback: (event: DesktopMeetingTranscriptEvent) => void): () => void
+}
+
 /** The operating systems a desktop shell runs on. */
 export const DESKTOP_PLATFORMS = ['darwin', 'win32', 'linux'] as const
 
@@ -1465,6 +1488,8 @@ export interface SimDesktopApi {
    * desktop tools to the chat view.
    */
   desktopExecutor?: SimDesktopExecutorApi
+  /** Records meetings. Present only where the shell can: macOS 14.2 or later. */
+  meetings?: SimDesktopMeetingsApi
   /** Reads and selects Terminal.app or iTerm2 color profiles. Present only on macOS. */
   terminalThemes?: SimDesktopTerminalThemesApi
 }

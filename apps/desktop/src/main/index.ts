@@ -100,6 +100,7 @@ import {
   localPageUrl,
   registerLocalPageScheme,
 } from '@/main/local-pages'
+import { createMeetingService, type MeetingService } from '@/main/meetings/service'
 import { installApplicationMenu } from '@/main/menu'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import { createEventLog, installMainProcessFailureObservers } from '@/main/observability'
@@ -361,6 +362,12 @@ function main(): void {
     }
   }
 
+  /** The pages of Sim's own that are open in full windows. */
+  const appPages = () =>
+    getWindows()
+      .map((win) => win.webContents)
+      .filter((contents) => isAppOrigin(contents.getURL(), appOrigin()))
+
   /** Restore/show/focus one full Sim window and activate the app. */
   function showMainWindow(target?: BrowserWindow | null): void {
     const win = target ?? getMainWindow()
@@ -474,6 +481,7 @@ function main(): void {
               await desktopExecutor.signOut()
             },
           },
+          { label: 'meeting recording', clear: () => meetings?.signOut() },
           {
             label: 'terminal sessions',
             // Agent commands are stopped by their own process groups first: closing a shell only
@@ -879,6 +887,22 @@ function main(): void {
     }),
   })
 
+  /** The meeting recorder, where this Mac can record. */
+  const meetings: MeetingService | undefined = desktopFeatures(process.platform).meetings
+    ? createMeetingService({
+        userDataPath,
+        origin: appOrigin,
+        appSession: ensureAppSession,
+        accountDataAvailable,
+        onRecording: (recording) => {
+          for (const page of appPages()) page.send('meetings:recording', recording)
+        },
+        onTranscript: (event) => {
+          for (const page of appPages()) page.send('meetings:transcript', event)
+        },
+      })
+    : undefined
+
   const serverWindow = createServerWindow({
     config,
     defaultOrigin: DEFAULT_ORIGIN,
@@ -954,6 +978,7 @@ function main(): void {
       computerUseApp: computerUseActivity ? (computerUseActivity.appName ?? '') : null,
       browserToolRunning: isBrowserToolRunning(),
       agentWorkRunning,
+      meetingRecording: meetings?.isRecording() ?? false,
       downloadCount: countProgressingBrowserDownloads() + countProgressingAppDownloads(),
       ...windows,
     })
@@ -1123,6 +1148,7 @@ function main(): void {
               { label: 'sign-in handoff state', clear: () => handoff.clear() },
               { label: 'browser sign-in handoffs', clear: clearSignIns },
               { label: 'background executor', clear: () => desktopExecutor.signOut() },
+              { label: 'meeting recording', clear: () => meetings?.signOut() },
               {
                 label: 'terminal sessions',
                 clear: async () => {
@@ -1305,13 +1331,17 @@ function main(): void {
         setOrigin: (origin) => serverWindow.setOrigin(origin),
       },
       getExecutorDevice: () => desktopExecutor.getDevice(),
+      meetings,
     })
     if (accountDataAvailable()) {
       // A sign-in, or a session rotation, binds the device to the new session.
       ensureAppSession().cookies.on('changed', (_event, cookie, _cause, removed) => {
-        if (!removed && isSessionCookieName(cookie.name)) desktopExecutor.refreshRegistration()
+        if (removed || !isSessionCookieName(cookie.name)) return
+        desktopExecutor.refreshRegistration()
+        void meetings?.refreshAccount()
       })
       desktopExecutor.start()
+      meetings?.start()
     }
     // Opened by the OS at login: start in the background rather than in front of whatever the
     // user opened first, hidden in the menu bar when the tray is on.
