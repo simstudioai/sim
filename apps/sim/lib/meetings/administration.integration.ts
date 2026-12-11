@@ -47,10 +47,12 @@ import {
   GET as readSettings,
 } from '@/app/api/organizations/[id]/meeting-settings/route'
 import { POST as heartbeatRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/heartbeat/route'
+import { POST as resumeRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/resume/route'
 import { POST as segmentsRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/segments/route'
+import { POST as speechRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/speech-session/route'
 import { POST as stopRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/stop/route'
 import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meetings/recording-policy/route'
-import { GET as listRoute } from '@/app/api/organizations/[id]/meetings/route'
+import { GET as listRoute, POST as startRoute } from '@/app/api/organizations/[id]/meetings/route'
 import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
 const HOUR_MS = 3_600_000
@@ -304,16 +306,38 @@ describe('where meeting notes are off', () => {
     })
   })
 
+  it('has a recording under way wait, rather than lose what was said, and lets it stop', async () => {
+    const { id: meetingId } = await start()
+    const post = (handler: unknown, body: unknown) =>
+      call(handler, recorder, { method: 'POST', meetingId, body })
+    const requests = [
+      [heartbeatRoute, { capture: 1, status: 'paused' }],
+      [segmentsRoute, { lines: [line] }],
+      [speechRoute, { capture: 1, track: 'me' }],
+      [resumeRoute, { capture: 2, deviceId: MAC }],
+    ] as const
+    state.meetings = false
+    for (const [handler, body] of requests) {
+      expect(await post(handler, body)).toMatchObject({
+        status: 503,
+        body: { error: 'Not available right now' },
+      })
+    }
+    state.meetings = true
+    expect(await post(segmentsRoute, { lines: [line] })).toMatchObject({ body: { accepted: [1] } })
+    state.meetings = false
+    expect(await post(stopRoute, { capture: 1 })).toMatchObject({ status: 200 })
+  })
+
   it('answers as if there were no such thing', async () => {
     state.meetings = false
     const answers = [
       await call(readSettings, admin),
       await patch({ transcriptSharing: false }),
       await call(listRoute, recorder),
-      await call(heartbeatRoute, recorder, {
+      await call(startRoute, recorder, {
         method: 'POST',
-        meetingId: generateId(),
-        body: { capture: 1, status: 'recording' },
+        body: { id: generateId(), timeZone: 'UTC', deviceId: MAC },
       }),
     ]
     for (const { status, body } of answers) {

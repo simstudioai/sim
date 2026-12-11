@@ -2,7 +2,7 @@ import { listMeetingsContract, startMeetingContract } from '@/lib/api/contracts/
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {
   meetingReadRoutePolicy,
-  meetingRecorderRoutePolicy,
+  meetingStartRoutePolicy,
   presentRecording,
 } from '@/lib/api/server/meeting-routes'
 import { defineInternalJsonRoute } from '@/lib/api/server/routes'
@@ -49,7 +49,7 @@ export const GET = defineInternalJsonRoute({
 })
 
 export const POST = defineInternalJsonRoute({
-  ...meetingRecorderRoutePolicy,
+  ...meetingStartRoutePolicy,
   contract: startMeetingContract,
   operation: startMeeting.operation,
   useCase: startMeeting,

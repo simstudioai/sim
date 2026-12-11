@@ -22,6 +22,14 @@ export class MeetingGoneError extends OrchestrationError {
   }
 }
 
+/** Meeting notes are off for the organization, or whether they are could not be read. */
+export class MeetingsOffError extends OrchestrationError {
+  constructor() {
+    super('not_found', 'Not found')
+    this.name = 'MeetingsOffError'
+  }
+}
+
 /** The organization has spent what it may, so nothing more is transcribed for it. */
 export class MeetingUsageExceededError extends Error {
   constructor(message: string) {
