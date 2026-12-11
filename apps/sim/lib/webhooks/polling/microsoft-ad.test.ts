@@ -89,6 +89,20 @@ describe('microsoftAdPollingHandler', () => {
     expect(events().map((event) => event.eventType)).toEqual(['created', 'updated'])
   })
 
+  it('never reports an object as created twice after more creations than it remembers', async () => {
+    const users = Array.from({ length: 2001 }, (_, index) => ({
+      id: `u${index}`,
+      createdDateTime: ago(60_000 + index),
+    }))
+    respond({ value: users, '@odata.deltaLink': `${LINK}2` })
+    await poll(watching())
+    mockProcess.mockClear()
+    respond({ value: [users[0], users[2000]], '@odata.deltaLink': `${LINK}3` })
+    await poll(watching(saved()))
+
+    expect(events().map((event) => event.eventType)).toEqual(['updated', 'updated'])
+  })
+
   it('reports a user created before the trigger watched as updated', async () => {
     respond({
       value: [{ id: 'u1', createdDateTime: ago(2 * HOUR_MS) }],

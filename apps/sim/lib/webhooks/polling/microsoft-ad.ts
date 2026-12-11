@@ -261,7 +261,7 @@ async function processChanges(
         deltaCursor: cursor,
         deltaCursorSavedAt: new Date(now).toISOString(),
         ...(hasMore ? {} : { caughtUpAt: new Date(now).toISOString() }),
-        recentlyCreated: Object.fromEntries([...recentlyCreated].slice(-MAX_RECENTLY_CREATED)),
+        ...capRecentlyCreated(recentlyCreated),
       },
       logger
     )
@@ -269,6 +269,23 @@ async function processChanges(
   }
 
   return { processedCount, failedCount }
+}
+
+/**
+ * The newest reported creations, up to the limit. Dropping any moves `watchingSince` past them, so
+ * a forgotten object is later reported as updated rather than as created twice.
+ */
+function capRecentlyCreated(
+  recentlyCreated: ReadonlyMap<string, string>
+): Pick<MicrosoftAdWebhookConfig, 'recentlyCreated' | 'watchingSince'> {
+  const newestFirst = [...recentlyCreated].sort(([, a], [, b]) => Date.parse(b) - Date.parse(a))
+  const newestDropped = newestFirst.at(MAX_RECENTLY_CREATED)
+  return {
+    recentlyCreated: Object.fromEntries(newestFirst.slice(0, MAX_RECENTLY_CREATED)),
+    ...(newestDropped && {
+      watchingSince: new Date(Date.parse(newestDropped[1]) + 1).toISOString(),
+    }),
+  }
 }
 
 /**
