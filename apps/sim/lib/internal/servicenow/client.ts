@@ -1,9 +1,10 @@
-import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike } from '@sim/utils/object'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
   secureFetchWithValidation,
 } from '@/lib/core/security/input-validation.server'
 import { ServiceNowOperationError } from '@/lib/internal/servicenow/errors'
+import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
 import type { ServiceNowAttachment, ServiceNowAuthParams } from '@/tools/servicenow/types'
 import { serviceNowAuthorization } from '@/tools/servicenow/utils'
 
@@ -43,11 +44,10 @@ export async function uploadServiceNowAttachment(
   )
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const error = isRecordLike(data) ? toRecordOrNull(data.error) : null
-    const message =
-      error && typeof error.message === 'string'
-        ? error.message
-        : `ServiceNow API error: ${response.status} ${response.statusText}`
+    const message = extractErrorMessage(
+      { status: response.status, statusText: response.statusText, data },
+      ErrorExtractorId.SERVICENOW_ERRORS
+    )
     throw new ServiceNowOperationError(message, response.status)
   }
   if (!isRecordLike(data) || !isRecordLike(data.result)) return null

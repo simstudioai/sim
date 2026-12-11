@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { ServiceNowBlock } from '@/blocks/blocks/servicenow'
+import { extractErrorMessage } from '@/tools/error-extractors'
 import * as servicenowTools from '@/tools/servicenow'
 import { aggregateTool } from '@/tools/servicenow/aggregate'
 import { DEFAULT_DISPLAY_VALUE } from '@/tools/servicenow/constants'
@@ -15,6 +16,7 @@ import { deleteRecordTool } from '@/tools/servicenow/delete_record'
 import { getChangeNextStatesTool } from '@/tools/servicenow/get_change_next_states'
 import { getIncidentTool } from '@/tools/servicenow/get_incident'
 import { listIncidentsTool } from '@/tools/servicenow/list_incidents'
+import { orderCatalogItemTool } from '@/tools/servicenow/order_catalog_item'
 import { readRecordTool } from '@/tools/servicenow/read_record'
 import { searchKnowledgeTool } from '@/tools/servicenow/search_knowledge'
 import type { ServiceNowDeleteParams, ServiceNowReadParams } from '@/tools/servicenow/types'
@@ -785,5 +787,30 @@ describe('ServiceNow URL path segments', () => {
       deleteUrl({ ...auth, tableName: 'incident', sysId: '../../sys_user/abc' })
     ).toThrow()
     expect(() => readUrl({ ...auth, tableName: '..', sysId: 'abc' })).toThrow()
+  })
+})
+
+describe('order_catalog_item', () => {
+  const order = (result: unknown) =>
+    orderCatalogItemTool.transformResponse?.(Response.json({ result }) as never, undefined as never)
+
+  it('fails when the instance returned no request', async () => {
+    await expect(order({ cart_id: 'c1', items: [] })).rejects.toThrow(/returned no request/)
+  })
+
+  it('still accepts a response naming only the request number', async () => {
+    await expect(order({ request_number: 'REQ0010012' })).resolves.toMatchObject({ success: true })
+  })
+})
+
+describe('a refused call', () => {
+  it("reports ServiceNow's reason, not just its generic message", () => {
+    const data = {
+      error: { message: 'Operation Failed', detail: 'Change is missing an assignment group' },
+      status: 'failure',
+    }
+    expect(extractErrorMessage({ status: 403, data }, updateRecordTool.errorExtractor)).toBe(
+      'Operation Failed: Change is missing an assignment group'
+    )
   })
 })

@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { SERVICENOW_TABLES } from '@/tools/servicenow/constants'
 import {
   additionalFieldsParam,
@@ -30,6 +31,7 @@ export const updateChangeRequestTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,

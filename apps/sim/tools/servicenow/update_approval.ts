@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { APPROVAL_STATE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
 import { authParams, recordOutputs, writeParams } from '@/tools/servicenow/params'
 import type {
@@ -26,6 +27,7 @@ export const updateApprovalTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,

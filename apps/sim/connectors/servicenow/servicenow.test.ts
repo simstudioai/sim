@@ -151,6 +151,184 @@ describe('servicenowConnector.listDocuments', () => {
   })
 })
 
+/** One row of the fake instance, newest update first as the connector orders its listing. */
+interface FakeRow {
+  id: number
+  updatedOn: string
+  hidden?: boolean
+}
+
+function stamp(secondsAfterStart: number): string {
+  return new Date(Date.UTC(2026, 0, 1) + secondsAfterStart * 1000)
+    .toISOString()
+    .slice(0, 19)
+    .replace('T', ' ')
+}
+
+/** `count` rows, the newest first, each updated a second after the next. */
+function fakeRows(count: number): FakeRow[] {
+  return Array.from({ length: count }, (_, id) => ({ id, updatedOn: stamp(count - id) }))
+}
+
+const rowSysId = (id: number) => id.toString(16).padStart(32, '0')
+
+/**
+ * Serves `rows` the way the Table API documents: the limit and offset select a
+ * window first, and rows the user cannot read are then left out of it.
+ */
+function serveTable(rows: FakeRow[], headers?: (rowCount: number) => Record<string, string>) {
+  mockFetch.mockImplementation(async (input: string) => {
+    const params = new URL(input).searchParams
+    const offset = Number(params.get('sysparm_offset'))
+    const window = rows.slice(offset, offset + Number(params.get('sysparm_limit')))
+    return jsonResponse(
+      {
+        result: window
+          .filter((row) => !row.hidden)
+          .map((row) => ({
+            ...kbRecord(rowSysId(row.id), 'published'),
+            sys_updated_on: field(row.updatedOn),
+          })),
+      },
+      { headers: headers ? headers(rows.length) : { 'X-Total-Count': String(rows.length) } }
+    )
+  })
+}
+
+/** Runs a listing to its end the way the sync engine does. */
+async function listAll(afterPage?: (page: number) => void, maxItems = '1000') {
+  const syncContext: Record<string, unknown> = {}
+  const listed = new Set<string>()
+  let cursor: string | undefined
+  let mayDelete = true
+  for (let page = 0; page < 15; page++) {
+    const list = await servicenowConnector.listDocuments(
+      'key',
+      { ...KB_CONFIG, maxItems },
+      cursor,
+      syncContext
+    )
+    for (const doc of list.documents) listed.add(doc.externalId)
+    if (list.reconciliationSafe === false || syncContext.listingCapped) mayDelete = false
+    if (!list.hasMore) return { listed, mayDelete }
+    cursor = list.nextCursor
+    afterPage?.(page)
+  }
+  throw new Error('the listing never ended')
+}
+
+describe('servicenowConnector listing end', () => {
+  it('reads past short and empty pages of rows the user cannot see', async () => {
+    const rows = fakeRows(350)
+    for (const row of rows) row.hidden = row.id < 3 || (row.id >= 100 && row.id < 200)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll()
+
+    expect(listed).toEqual(new Set(rows.filter((r) => !r.hidden).map((r) => rowSysId(r.id))))
+    expect(mayDelete).toBe(true)
+  })
+
+  it.each<[string, (rowCount: number) => Record<string, string>]>([
+    ['no total', () => ({})],
+    [
+      'a next page',
+      (rowCount) => ({ 'X-Total-Count': String(rowCount), Link: '<https://x/>;rel="next"' }),
+    ],
+  ])('ends but deletes nothing when the instance reports %s', async (_name, headers) => {
+    const rows = fakeRows(150)
+    rows[3].hidden = true
+    serveTable(rows, headers)
+
+    const { listed, mayDelete } = await listAll()
+
+    expect(listed.size).toBe(149)
+    expect(mayDelete).toBe(false)
+  })
+
+  it('deletes nothing when rows leave the result set while it is read', async () => {
+    const rows = fakeRows(250)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page === 0) rows.splice(0, 5)
+      if (page === 1) {
+        rows.unshift(
+          ...Array.from({ length: 5 }, (_, i) => ({ id: 900 + i, updatedOn: stamp(900) }))
+        )
+      }
+    })
+
+    expect(listed.has(rowSysId(102))).toBe(false)
+    expect(mayDelete).toBe(false)
+  })
+
+  it('treats a total that only counts the page as no proof the cap was not hit', async () => {
+    serveTable(fakeRows(300), () => ({ 'X-Total-Count': '100' }))
+
+    const { mayDelete } = await listAll(undefined, '200')
+
+    expect(mayDelete).toBe(false)
+  })
+
+  it('treats a short page at the item cap as truncated', async () => {
+    const rows = fakeRows(300)
+    rows[5].hidden = true
+    serveTable(rows)
+
+    const { mayDelete } = await listAll(undefined, '200')
+
+    expect(mayDelete).toBe(false)
+  })
+
+  it('still lists a record edited before its page was reached', async () => {
+    const rows = fakeRows(250)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page !== 0) return
+      const [edited] = rows.splice(220, 1)
+      rows.unshift({ ...edited, updatedOn: stamp(10_000) })
+    })
+
+    expect(listed.size).toBe(250)
+    expect(mayDelete).toBe(true)
+  })
+
+  it('deletes nothing when more records were edited than the newest page holds', async () => {
+    const rows = fakeRows(500)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page > 1) return
+      const edited = rows.splice(440, 60)
+      rows.unshift(...edited.map((row) => ({ ...row, updatedOn: stamp(10_000 + page) })))
+    })
+
+    expect(listed.size).toBe(480)
+    expect(mayDelete).toBe(false)
+  })
+})
+
+describe('incident content', () => {
+  it('keeps email addresses and line breaks in plain text', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        result: [
+          { sys_id: field(SYS_ID_A), description: field('From Jo <jo@acme.com>\nStep 1\nStep 2') },
+        ],
+      })
+    )
+
+    const { documents } = await servicenowConnector.listDocuments('key', {
+      ...KB_CONFIG,
+      contentType: 'incident',
+    })
+
+    expect(documents[0].content).toContain('From Jo <jo@acme.com>\nStep 1\nStep 2')
+  })
+})
+
 describe('servicenowConnector.getDocument', () => {
   it('rejects a malformed sys_id without issuing a request', async () => {
     const doc = await servicenowConnector.getDocument('key', { ...KB_CONFIG }, '../../secrets')

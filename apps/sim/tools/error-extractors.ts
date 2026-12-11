@@ -113,6 +113,17 @@ function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
   return undefined
 }
 
+/** An `error` object's `message` joined with the `detail` that explains it. */
+function extractErrorMessageWithDetail(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error || typeof error !== 'object') return undefined
+  const message = typeof error.message === 'string' ? error.message.trim() : ''
+  const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
+  if (!message) return detail || undefined
+  if (!detail || detail === message) return message
+  return `${message}: ${detail}`
+}
+
 const PITCHBOOK_UNAUTHORIZED_MESSAGE =
   'PitchBook rejected the API key. Check that the key is active and has API access.'
 
@@ -476,15 +487,16 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     description:
       'Bitbucket error envelope: {type:"error", error:{message, detail}}. `message` is the class of failure and `detail` names the offending branch, file, or property, which the bare message does not',
     examples: ['Bitbucket Cloud REST API v2'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error || typeof error !== 'object') return undefined
-      const message = typeof error.message === 'string' ? error.message.trim() : ''
-      const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
-      if (!message) return detail || undefined
-      if (!detail || detail === message) return message
-      return `${message}: ${detail}`
-    },
+    extract: extractErrorMessageWithDetail,
+  },
+  {
+    id: 'servicenow-errors',
+    description:
+      'ServiceNow error envelope: {error: {message, detail}, status: "failure"}. `message` is often generic ("Operation Failed"); `detail` carries the reason',
+    examples: ['ServiceNow'],
+    explicitOnly: true,
+    extract: (errorInfo) =>
+      extractErrorMessageWithDetail(errorInfo) ?? extractErrorMessage(errorInfo),
   },
   {
     id: 'dynatrace-errors',
@@ -869,6 +881,7 @@ export const ErrorExtractorId = {
   WIZA_ERRORS: 'wiza-errors',
   CRUNCHBASE_ERRORS: 'crunchbase-errors',
   PITCHBOOK_ERRORS: 'pitchbook-errors',
+  SERVICENOW_ERRORS: 'servicenow-errors',
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
