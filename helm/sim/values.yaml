@@ -1761,6 +1761,18 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
+    # Ends recordings whose Mac has gone silent, so a crash or a closed laptop still produces
+    # meeting notes.
+    meetingsWatchdog:
+      enabled: true
+      name: meetings-watchdog
+      description: "Ends meeting recordings whose Mac has gone silent for ten minutes"
+      schedule: "*/1 * * * *"
+      path: "/api/cron/meetings-watchdog"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
     # Processes the transactional outbox (deployment side-effects retry / dead-letter)
     # and reaps stale workspace-fork background-work rows. Both are safety nets behind
     # the immediate post-commit processing, so frequent runs keep retries timely.
