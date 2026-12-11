@@ -3,6 +3,10 @@
 import { act } from 'react'
 import type { DesktopMeetingRecording, DesktopMeetingTranscriptEvent } from '@sim/desktop-bridge'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
+import {
+  organizationProviderMock,
+  organizationProviderMockFns,
+} from '@sim/testing/mocks/organization-provider.mock'
 import { noop } from '@sim/utils/helpers'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,12 +23,7 @@ vi.mock('@/hooks/queries/meetings', () => ({
   useMeeting,
   isRefused: (error: unknown) => error instanceof ApiClientError && error.status === 403,
 }))
-vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => ({
-  useOrganizationContext: () => ({
-    mothershipAvailable: true,
-    searchAccess: { memberScoped: true },
-  }),
-}))
+vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel', () => ({
   TranscriptPanel: transcript,
 }))
@@ -66,6 +65,10 @@ const press = (name: string) => act(async () => button(name)?.click())
 const panel = () => transcript.mock.lastCall?.[0]
 
 beforeEach(async () => {
+  organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+    mothershipAvailable: true,
+    searchAccess: { memberScoped: true },
+  })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   transcript.mockReturnValue(null)
   ask.mockReturnValue(null)
