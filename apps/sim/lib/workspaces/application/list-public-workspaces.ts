@@ -85,13 +85,16 @@ export const listPublicWorkspaces: OperationUseCase<
       candidates,
       WORKSPACE_CAPABILITY_CONCURRENCY,
       async ({ workspace }) => {
-        const personalCredentialsWithheld = await isWorkspaceCapabilityWithheld(
-          principal.userId,
-          workspace.id,
-          'personal_api_key.use',
-          workspace.organizationId
+        if (
+          principal.kind === 'personal_api_key' &&
+          (await isWorkspaceCapabilityWithheld(
+            principal.userId,
+            workspace.id,
+            'personal_api_key.use',
+            workspace.organizationId
+          ))
         )
-        if (personalCredentialsWithheld) return null
+          return null
 
         /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
         if (

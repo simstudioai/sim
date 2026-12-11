@@ -4,6 +4,7 @@ import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
+import { OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
 function configWith(overrides: Partial<PermissionGroupConfig>): PermissionGroupConfig {
   return { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...overrides }
@@ -56,47 +57,67 @@ describe('computer use capability rule', () => {
 
 describe('OAuth app capability rule', () => {
   const client = CAPABILITY_RULES['oauth_apps.client']
-  const web = 'https://claude.ai/api/mcp/auth_callback'
-  const loopback = 'http://127.0.0.1:33418/callback'
-  const appScheme = 'cursor://anysphere.cursor-mcp/oauth/callback'
+  const claude = 'https://claude.ai/api/mcp/auth_callback'
+  const commandLine = 'http://127.0.0.1:33418/callback'
+  const cursorScheme = 'cursor://anysphere.cursor-mcp/oauth/callback'
+  const cursorLoopback = 'http://localhost:8787/callback'
+  const allowing = (allowedOAuthApps: string[]) => configWith({ allowedOAuthApps })
 
   it('allows every callback while nothing is restricted', () => {
-    for (const uri of [web, loopback, appScheme])
-      expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, uri)).toBe(false)
+    for (const uri of [claude, commandLine, cursorScheme, 'vscode://app/callback', 'not a url'])
+      expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, uri), uri).toBe(false)
   })
 
-  it('reads web callbacks by origin: null allows all, a list only its origins, empty none', () => {
-    const listed = configWith({ allowedOAuthClientOrigins: ['https://claude.ai'] })
-    expect(client.deniedBy(listed, web)).toBe(false)
-    expect(client.deniedBy(listed, 'https://claude.ai.evil.example/callback')).toBe(true)
-    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), web)).toBe(true)
+  it('allows a named app by its callback origin, never a look-alike, and none when empty', () => {
+    expect(client.deniedBy(allowing(['claude']), claude)).toBe(false)
+    expect(client.deniedBy(allowing(['claude']), 'https://claude.ai.evil.example/cb')).toBe(true)
+    expect(client.deniedBy(allowing(['chatgpt']), claude)).toBe(true)
+    expect(client.deniedBy(allowing(['devin']), 'https://api.devin.ai/mcp/oauth/callback')).toBe(
+      false
+    )
+    expect(client.deniedBy(allowing([]), claude)).toBe(true)
   })
 
-  it('treats loopback hosts on any port and app schemes as one local group', () => {
-    const withheld = configWith({ disableLocalOAuthClients: true })
-    for (const uri of [loopback, 'https://localhost/callback', 'http://[::1]/cb', appScheme])
-      expect(client.deniedBy(withheld, uri)).toBe(true)
-    expect(client.deniedBy(withheld, web)).toBe(false)
-    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), loopback)).toBe(false)
+  it('separates Cursor from other command-line apps', () => {
+    const commandLineOnly = allowing(['command-line'])
+    expect(client.deniedBy(commandLineOnly, commandLine)).toBe(false)
+    expect(client.deniedBy(commandLineOnly, 'http://localhost:51234/callback')).toBe(false)
+    expect(client.deniedBy(commandLineOnly, cursorScheme)).toBe(true)
+    expect(client.deniedBy(commandLineOnly, cursorLoopback)).toBe(true)
+    const cursorOnly = allowing(['cursor'])
+    expect(client.deniedBy(cursorOnly, cursorScheme)).toBe(false)
+    expect(client.deniedBy(cursorOnly, cursorLoopback)).toBe(false)
+    expect(client.deniedBy(cursorOnly, commandLine)).toBe(true)
   })
 
-  it('treats every address that reaches the member device as local', () => {
-    const withheld = configWith({ disableLocalOAuthClients: true })
+  it('treats every address that reaches the member device as a command-line app', () => {
     for (const uri of [
       'https://127.0.0.2/callback',
       'https://127.1/callback',
+      'https://0x7f.1/callback',
+      'https://[0:0:0:0:0:ffff:127.0.0.3]/callback',
       'https://[::ffff:127.0.0.1]/callback',
       'https://localhost./callback',
       'http://app.localhost:3000/callback',
       'http://0.0.0.0:3000/callback',
-    ])
-      expect(client.deniedBy(withheld, uri), uri).toBe(true)
+      'http://[::1]/callback',
+    ]) {
+      expect(client.deniedBy(allowing(['claude']), uri), uri).toBe(true)
+      expect(client.deniedBy(allowing(['command-line']), uri), uri).toBe(false)
+    }
   })
 
-  it('refuses an unreadable callback while any restriction is set', () => {
-    expect(client.deniedBy(DEFAULT_PERMISSION_GROUP_CONFIG, 'not a url')).toBe(false)
-    expect(client.deniedBy(configWith({ disableLocalOAuthClients: true }), 'not a url')).toBe(true)
-    expect(client.deniedBy(configWith({ allowedOAuthClientOrigins: [] }), 'not a url')).toBe(true)
+  it('allows a custom app only from its exact HTTPS origin', () => {
+    const custom = allowing(['https://partner.example'])
+    expect(client.deniedBy(custom, 'https://partner.example/oauth/callback')).toBe(false)
+    expect(client.deniedBy(custom, 'https://other.partner.example/callback')).toBe(true)
+    expect(client.deniedBy(custom, 'http://partner.example/callback')).toBe(true)
+  })
+
+  it('refuses an unknown app link or an unreadable callback while restricted', () => {
+    const everyNamedApp = allowing([...OAUTH_APP_IDS])
+    expect(client.deniedBy(everyNamedApp, 'vscode://app/callback')).toBe(true)
+    expect(client.deniedBy(everyNamedApp, 'not a url')).toBe(true)
   })
 })
 

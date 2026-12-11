@@ -65,7 +65,7 @@ For an agent that only reads, create a **Read only** key: it reaches the operati
 
 ## Organization policy
 
-Organization policy can restrict personal credentials in affected workspaces. The **Personal API Keys** policy applies to personal API-key and OAuth requests; OAuth requests also require **OAuth App Access**, and the app must be allowed by its web address or, for apps that sign in on the member's device, by **Local OAuth Apps**. These checks apply to Sim Search and the Sim MCP server alike; personal API keys are governed only by **Personal API Keys**. OAuth approval and refresh remain subject to organization policy. See [Permission groups](/platform/enterprise/access-control) for policy resolution.
+Organization policy can restrict personal credentials in affected workspaces. Personal API keys are governed by the **Personal API Keys** policy. OAuth requests are governed by **OAuth App Access** and its list of allowed apps, which names apps such as Claude, ChatGPT, Devin, Cursor, and command-line apps, or adds others by their HTTPS address. These checks apply to Sim Search and the Sim MCP server alike. Turning off personal API keys leaves allowed OAuth apps working, so an organization can limit Sim to the apps it lists. OAuth approval and refresh remain subject to organization policy. See [Permission groups](/platform/enterprise/access-control) for policy resolution.
 
 ## Related docs
 

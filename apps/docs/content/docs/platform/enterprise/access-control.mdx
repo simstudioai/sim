@@ -105,18 +105,17 @@ Most platform restrictions refuse the protected operation at the server as well 
 | Credentials & Access | Integrations | Prevents viewing, adding, or removing integration connections. |
 | Credentials & Access | Secrets | Prevents reading, adding, or changing workspace environment variables. |
 | Credentials & Access | API Keys | Prevents listing, creating, or revoking workspace API keys. |
-| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. |
+| Credentials & Access | Personal API Keys | Prevents using personal API keys against the workspace. OAuth apps follow **OAuth App Access** instead. |
 | Credentials & Access | Personal Credentials | Prevents connecting personal credentials, leaving workspace-shared credentials available. |
 | Credentials & Access | CLI Access | Prevents CLI login approval and use of CLI OAuth tokens for the public API. API keys retain their separate policies. |
 | Credentials & Access | OAuth App Access | Prevents OAuth apps from accessing governed workspaces. |
-| Credentials & Access | Local OAuth Apps | Prevents apps that sign in through a callback on the member's own device, such as Claude Code, Codex, and Cursor. |
 
 Additional lists narrow selected capabilities:
 
 - **Knowledge Base** has a connector allowlist. Leave it unrestricted to allow all connectors, or select permitted sources.
 - **Public Sharing** has an auth-mode allowlist: Anyone with link, Password, Email, and SSO.
 - **Chat Deployment** has an auth-mode allowlist: Public, Password, Email, and SSO.
-- **OAuth App Access** has an allowlist of web apps. Leave it on **Any web app**, or choose **Only these web apps** and enter each app's HTTPS address, such as `https://claude.ai`. A pasted callback URL is saved as its address. An app is allowed only when every callback it registered is allowed, and removing an app ends its existing grants on their next request.
+- **OAuth App Access** has a list of allowed apps. Leave it on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Devin, Command-line apps, and Cursor. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address. Sim recognizes each app by where it receives its sign-in code, not by the name it registers. Apps that sign in on the member's own device can't be told apart, so Claude Code, Codex CLI, Devin CLI, and other command-line apps are allowed together; Cursor is listed separately by its app link and fixed local port. An app is allowed only when every callback it registered is allowed, and removing an app ends its existing grants on their next request. Members' Sim Search setup page shows only the allowed apps.
 - **Project Issues** restricts issue access for the checked projects. Governed teammates must have workspace access to every active environment in a selected project.
 
 Restricting **Tool Auto-Approval** prevents remembering approval for future calls. It does not undo approval of the current call or force confirmation for tools that do not require it. Future calls that require confirmation prompt again.
@@ -125,7 +124,7 @@ Restricting **Tool Auto-Approval** prevents remembering approval for future call
 
 **Workspace Creation** and **Member Directory** read only the organization default, because those actions have no workspace scope. Other groups show them as inactive with an **Organization** tag, and **Set shown to…** skips them. With **Member Directory** withheld, people granted access to a workspace still see each other there, but not organization owners and admins who only inherit access to it. A newly created workspace uses the organization default until you add it to a workspace group.
 
-**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, **OAuth App Access**, and **Local OAuth Apps** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI login, authorizing or refreshing OAuth, and account-level billing or audit reads.
+**Integrations**, **API Keys**, **Invitations**, **Personal API Keys**, **CLI Access**, and **OAuth App Access** use the selected workspace group for workspace operations. Account-level operations use the organization default: minting a personal key, sending organization invitations, approving CLI login, authorizing or refreshing OAuth, and account-level billing or audit reads.
 
 ## How enforcement applies
 

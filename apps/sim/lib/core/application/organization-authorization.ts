@@ -107,7 +107,10 @@ export async function requireOrganizationSubjectMembership(
       : options.executor
         ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
         : await getUserPermissionConfigForOrganization(organizationId)
-  if (userCredential && capabilityDeniedBy('personal_api_key.use', config))
+  if (
+    userCredential?.kind === 'personal_api_key' &&
+    capabilityDeniedBy('personal_api_key.use', config)
+  )
     refuseCapability('personal_api_key.use')
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */

@@ -58,7 +58,7 @@ import { getAllBlocks } from '@/blocks'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
-import { OAuthClientOrigins } from '@/ee/access-control/components/oauth-client-origins'
+import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
   BlockToolRow,
   PermissionBulkSelect,
@@ -700,11 +700,11 @@ export function GroupDetail({
       />
     ),
     'disable-oauth-app-access': (
-      <OAuthClientOrigins
-        value={editingConfig.allowedOAuthClientOrigins}
-        savedValue={viewingGroup.config.allowedOAuthClientOrigins}
-        onChange={(allowedOAuthClientOrigins) =>
-          setEditingConfig((previous) => ({ ...previous, allowedOAuthClientOrigins }))
+      <OAuthAppAllowlist
+        value={editingConfig.allowedOAuthApps}
+        savedValue={viewingGroup.config.allowedOAuthApps}
+        onChange={(allowedOAuthApps) =>
+          setEditingConfig((previous) => ({ ...previous, allowedOAuthApps }))
         }
         disabled={editingConfig.disableOAuthAppAccess}
       />

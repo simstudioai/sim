@@ -1,4 +1,4 @@
-import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import type { AuditLogOperation, AuditLogPrincipal } from '@/lib/audit-logs/application/operations'
 import { copilotAuditLogOperations } from '@/lib/audit-logs/application/operations'
 import {
@@ -23,7 +23,10 @@ import {
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 interface AuthorizedAuditLogContext {
@@ -134,13 +137,13 @@ export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperatio
         targetOrganizationId = workspace.workspaceOrganizationId
       }
       if (
-        isUserCredentialPrincipal(principal) &&
+        principal.kind === 'personal_api_key' &&
         (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use'))
       ) {
         throw new PersonalApiKeysDisabledError()
       }
       /**
-       * permission-group-enforced: personal_api_key.use, cli.use, oauth_apps.use — this path
+       * permission-group-enforced: personal_api_key.use, cli.use, oauth_apps.use, oauth_apps.client — this path
        * authorizes against an organization rather than a workspace, so the
        * workspace-keyed funnel never runs. The user-global form is the policy
        * that applies when there is no workspace key.
@@ -157,6 +160,12 @@ export function defineAuthorizedAuditLogUseCase<const O extends AuditLogOperatio
         (await isCapabilityWithheldForUser(actorUserId, 'cli.use'))
       ) {
         refuseCapability('cli.use')
+      }
+      if (
+        principal.kind === 'oauth_access_token' &&
+        (await isOAuthClientWithheldForUser(actorUserId, principal.clientId))
+      ) {
+        refuseCapability('oauth_apps.client')
       }
       const organizationId = await resolveOperationOrganizationId(
         actorUserId,

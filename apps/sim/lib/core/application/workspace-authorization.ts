@@ -239,7 +239,7 @@ async function requireCapability(
  * authorization skip the consent endpoint, and a refresh token keeps minting
  * access tokens for a month. Withdrawing the capability has to stop the
  * credential in use, not only the next fresh grant, so it is asked again here,
- * on the request. Without an explicit executor, the personal-key check that runs
+ * on the request. Without an explicit executor, the `oauth_apps.use` check that runs
  * just before this one has already cached the group config, so it costs no extra query.
  *
  * Three surfaces authorize themselves instead of entering through the funnel.
@@ -275,21 +275,22 @@ export async function requireUserCredentialCapabilities(
   context: WorkspaceAuthorizationContext,
   executor?: DbOrTx
 ): Promise<void> {
-  await requirePersonalApiKeysAllowed(principal.userId, context, executor)
-  if (principal.kind === 'oauth_access_token') {
-    /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
-    if (context.workspaceOrganizationId !== null) {
-      await assertWorkspaceCapability(
-        principal.userId,
-        context.workspaceId,
-        'oauth_apps.use',
-        context.workspaceOrganizationId,
-        executor
-      )
-    }
-    await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
-    await requireOAuthClientAllowed(principal, context, executor)
+  if (principal.kind === 'personal_api_key') {
+    await requirePersonalApiKeysAllowed(principal.userId, context, executor)
+    return
   }
+  /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
+  if (context.workspaceOrganizationId !== null) {
+    await assertWorkspaceCapability(
+      principal.userId,
+      context.workspaceId,
+      'oauth_apps.use',
+      context.workspaceOrganizationId,
+      executor
+    )
+  }
+  await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
+  await requireOAuthClientAllowed(principal, context, executor)
 }
 
 /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */

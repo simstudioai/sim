@@ -336,46 +336,40 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
   it.each([
     ['no restriction', ['https://claude.ai/api/mcp/auth_callback'], {}, true],
     [
-      'a listed origin',
+      'Claude listed',
       ['https://claude.ai/api/mcp/auth_callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      { allowedOAuthApps: ['claude'] },
       true,
     ],
     [
       'an unlisted origin',
       ['https://evil.example/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      { allowedOAuthApps: ['claude'] },
       false,
     ],
+    ['an empty list', ['https://claude.ai/api/mcp/auth_callback'], { allowedOAuthApps: [] }, false],
     [
-      'an empty list',
-      ['https://claude.ai/api/mcp/auth_callback'],
-      { allowedOAuthClientOrigins: [] },
-      false,
-    ],
-    ['a loopback callback with local apps allowed', ['http://127.0.0.1/callback'], {}, true],
-    [
-      'a loopback callback with local apps withheld',
-      ['http://localhost:33418/callback'],
-      { disableLocalOAuthClients: true },
-      false,
+      'a command-line callback with command-line apps listed',
+      ['http://127.0.0.1:33418/callback'],
+      { allowedOAuthApps: ['command-line'] },
+      true,
     ],
     [
-      'an app scheme with local apps withheld',
+      "Cursor's app link with only command-line apps listed",
       ['cursor://anysphere.cursor-mcp/oauth/callback'],
-      { disableLocalOAuthClients: true },
+      { allowedOAuthApps: ['command-line'] },
       false,
     ],
     [
-      'a listed origin beside a loopback callback with local apps withheld',
+      'Claude beside a loopback callback with only Claude listed',
       ['https://claude.ai/api/mcp/auth_callback', 'http://127.0.0.1/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'], disableLocalOAuthClients: true },
+      { allowedOAuthApps: ['claude'] },
       false,
     ],
     [
-      'a loopback callback with only web origins listed',
-      ['http://127.0.0.1/callback'],
-      { allowedOAuthClientOrigins: ['https://claude.ai'] },
+      'a listed custom origin',
+      ['https://partner.example/oauth/callback'],
+      { allowedOAuthApps: ['https://partner.example'] },
       true,
     ],
   ] as const)('judges an app with %s', async (_, redirectUris, config, allowed) => {
@@ -408,13 +402,13 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       .where(eq(schema.oauthClient.clientId, clientId))
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: ['https://claude.ai'] } })
+      .set({ config: { allowedOAuthApps: ['claude'] } })
       .where(eq(schema.permissionGroup.id, groupId))
     const family = await issueFamily()
 
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: ['https://api.devin.ai'] } })
+      .set({ config: { allowedOAuthApps: ['devin'] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
     await expect(
@@ -424,6 +418,27 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       })
     ).resolves.toMatchObject({ success: false, error: 'invalid_grant' })
     expect(await attemptAsClient()).toEqual({ authorize: false, issue: false, request: false })
+  })
+
+  it('governs personal API keys apart from OAuth apps', async () => {
+    const { db, schema, eq } = runtime
+    const groupId = await createDefaultGroup()
+    await grantConsent()
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { disablePersonalApiKeys: true } })
+      .where(eq(schema.permissionGroup.id, groupId))
+
+    expect(await attemptAsClient()).toEqual({ authorize: true, issue: true, request: true })
+    if (!organizationId) throw new Error('The organization fixture was not created')
+    await expect(
+      runtime.requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', {
+        kind: 'personal_api_key',
+        userId,
+        keyId: generateId(),
+        access: 'read',
+      })
+    ).rejects.toMatchObject({ capability: 'personal_api_key.use' })
   })
 
   it('leaves the Sim CLI to its own CLI access setting', async () => {
@@ -449,7 +464,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     const groupId = await createDefaultGroup()
     await db
       .update(schema.permissionGroup)
-      .set({ config: { allowedOAuthClientOrigins: [], disableLocalOAuthClients: true } })
+      .set({ config: { allowedOAuthApps: [] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
     expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(false)

@@ -28,8 +28,21 @@ describe('Search MCP client connection', () => {
     container.remove()
   })
 
-  async function render(endpoint = ENDPOINT) {
-    await act(async () => root.render(<SearchMcpConnection endpoint={endpoint} />))
+  async function render(endpoint = ENDPOINT, allowedApps: string[] | null = null) {
+    await act(async () =>
+      root.render(<SearchMcpConnection endpoint={endpoint} allowedApps={allowedApps} />)
+    )
+  }
+
+  async function offeredClients() {
+    const trigger = container.querySelector<HTMLButtonElement>('[aria-label^="MCP app: "]')
+    if (!trigger) throw new Error('The app picker did not render')
+    await act(async () => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    return Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')).map(
+      (element) => element.textContent?.trim()
+    )
   }
 
   async function selectClient(label: string) {
@@ -63,5 +76,15 @@ describe('Search MCP client connection', () => {
     expect(await copyConfiguration()).toBe(
       "claude mcp add --transport http sim-search 'https://sim.fixture.test/api/mcp/search/organizations/org'\\''$(example)'"
     )
+  })
+
+  it('offers only the apps the organization allows, and Databricks only by its own address', async () => {
+    await render(ENDPOINT, ['claude', 'command-line'])
+    expect(await offeredClients()).toEqual(['Claude', 'Codex', 'Claude Code'])
+
+    await act(async () => root.unmount())
+    root = createRoot(container)
+    await render(ENDPOINT, ['devin', 'https://example.cloud.databricks.com'])
+    expect(await offeredClients()).toEqual(['Devin', 'Databricks'])
   })
 })

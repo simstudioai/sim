@@ -67,8 +67,9 @@ export interface PersonalApiKeyPrincipal {
 /**
  * A person acting through an OAuth access token a registered client obtained
  * with their consent. The same authorization class as a personal API key — a
- * human subject, governed by their permission group and by the workspace's
- * personal-key policy — narrowed by `scopes` and bounded by `expiresAt`.
+ * human subject, governed by their permission group's OAuth app settings and by
+ * the workspace's personal-key setting — narrowed by `scopes` and bounded by
+ * `expiresAt`.
  */
 export interface OAuthAccessTokenPrincipal {
   kind: 'oauth_access_token'

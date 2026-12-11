@@ -23,7 +23,7 @@ export async function isOAuthClientDenied(
   executor: DbOrTx = db
 ): Promise<boolean> {
   if (!config || clientId === SIM_CLI_CLIENT_ID) return false
-  if (config.allowedOAuthClientOrigins === null && !config.disableLocalOAuthClients) return false
+  if (config.allowedOAuthApps === null) return false
   const [client] = await executor
     .select({ redirectUris: oauthClient.redirectUris })
     .from(oauthClient)

@@ -166,12 +166,15 @@ const fixtures: readonly CoercionFixture[] = [
       deniedPartialAccessProjectIssues: ['project-a'],
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
-      allowedOAuthClientOrigins: [
-        'https://claude.ai',
-        'https://claude.ai/callback',
+      allowedOAuthApps: [
+        'claude',
+        'command-line',
+        'https://partner.example',
+        'https://partner.example/callback',
         'http://x.example',
+        'https://127.0.0.2',
+        'terminal',
       ],
-      disableLocalOAuthClients: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -220,8 +223,7 @@ const fixtures: readonly CoercionFixture[] = [
       deniedAccessRequests: ['feature:hideTablesTab'],
       disableComputerUse: true,
       defaultAgentModel: null,
-      allowedOAuthClientOrigins: ['https://claude.ai'],
-      disableLocalOAuthClients: true,
+      allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
     },
   },
 ]

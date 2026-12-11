@@ -18,7 +18,11 @@ export function OrganizationSearchMcp() {
 
   return (
     <div className='flex max-w-xl flex-col gap-4'>
-      <SearchMcpConnection key={organization.id} endpoint={endpoint} />
+      <SearchMcpConnection
+        key={organization.id}
+        endpoint={endpoint}
+        allowedApps={viewer.allowedOAuthApps}
+      />
     </div>
   )
 }

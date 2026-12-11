@@ -32,6 +32,7 @@ const hoisted = vi.hoisted(() => ({
   decodeAuditLogCursor: vi.fn(),
   queryAuditLogs: vi.fn(),
   isCapabilityWithheldForUser: vi.fn(),
+  isOAuthClientWithheldForUser: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
@@ -39,6 +40,7 @@ vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
 vi.mock('@/lib/permission-groups/user-scope.server', () => ({
   isCapabilityWithheldForUser: hoisted.isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser: hoisted.isOAuthClientWithheldForUser,
 }))
 
 vi.mock('@/lib/audit-logs/authorization', () => ({
@@ -78,6 +80,7 @@ describe('audit-log application use cases', () => {
   beforeEach(() => {
     resetDbChainMock()
     mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(false)
     mocks.resolveDefaultOrganization.mockResolvedValue({
       kind: 'resolved',
       organizationId: 'organization-1',
@@ -214,6 +217,23 @@ describe('audit-log application use cases', () => {
       expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
     }
   )
+
+  it('refuses an audit token from an OAuth app the group no longer allows', async () => {
+    mocks.isOAuthClientWithheldForUser.mockResolvedValue(true)
+    const principal = {
+      kind: 'oauth_access_token',
+      userId: 'admin-1',
+      clientId: 'partner-app',
+      tokenId: 'token-1',
+      scopes: ['api:read'],
+      expiresAt: new Date('2099-01-01T00:00:00Z'),
+    } as const
+    await expect(
+      listAuditLogs.execute({ principal, input: { ...listInput, organizationId: undefined } })
+    ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
+    expect(mocks.isOAuthClientWithheldForUser).toHaveBeenCalledWith('admin-1', 'partner-app')
+    expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
+  })
 
   it('keeps audit sessions and personal API keys independent of the OAuth app restriction', async () => {
     mocks.isCapabilityWithheldForUser.mockImplementation(

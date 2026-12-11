@@ -7447,8 +7447,7 @@
                             "defaultAgentModel": null,
                             "deniedAccessRequests": [],
                             "disableComputerUse": false,
-                            "allowedOAuthClientOrigins": null,
-                            "disableLocalOAuthClients": false
+                            "allowedOAuthApps": null
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7611,8 +7610,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthClientOrigins": null,
-                          "disableLocalOAuthClients": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7775,8 +7773,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthClientOrigins": null,
-                          "disableLocalOAuthClients": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7947,8 +7944,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthClientOrigins": null,
-                          "disableLocalOAuthClients": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -23577,7 +23573,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -23694,23 +23690,27 @@
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
               },
-              "allowedOAuthClientOrigins": {
+              "allowedOAuthApps": {
                 "anyOf": [
                   {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps with web callbacks are limited to those whose every callback is on an origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableLocalOAuthClients": {
-                "type": "boolean",
-                "description": "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "required": [
@@ -23760,8 +23760,7 @@
               "defaultAgentModel",
               "deniedAccessRequests",
               "disableComputerUse",
-              "allowedOAuthClientOrigins",
-              "disableLocalOAuthClients"
+              "allowedOAuthApps"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -23896,8 +23895,7 @@
                   "defaultAgentModel": null,
                   "deniedAccessRequests": [],
                   "disableComputerUse": false,
-                  "allowedOAuthClientOrigins": null,
-                  "disableLocalOAuthClients": false
+                  "allowedOAuthApps": null
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -23977,8 +23975,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthClientOrigins": null,
-                "disableLocalOAuthClients": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24153,7 +24150,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24267,23 +24264,27 @@
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
               },
-              "allowedOAuthClientOrigins": {
+              "allowedOAuthApps": {
                 "anyOf": [
                   {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps with web callbacks are limited to those whose every callback is on an origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableLocalOAuthClients": {
-                "type": "boolean",
-                "description": "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -24380,8 +24381,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthClientOrigins": null,
-                "disableLocalOAuthClients": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24459,8 +24459,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthClientOrigins": null,
-                "disableLocalOAuthClients": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24642,7 +24641,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24756,23 +24755,27 @@
                 "type": "boolean",
                 "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
               },
-              "allowedOAuthClientOrigins": {
+              "allowedOAuthApps": {
                 "anyOf": [
                   {
                     "type": "array",
                     "items": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "OAuth apps with web callbacks are limited to those whose every callback is on an origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableLocalOAuthClients": {
-                "type": "boolean",
-                "description": "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together."
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -28384,7 +28387,7 @@
                   },
                   "disablePersonalApiKeys": {
                     "type": "boolean",
-                    "description": "Prevent members from using a personal API key against this workspace."
+                    "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
                   },
                   "disableLogExport": {
                     "type": "boolean",
@@ -28501,23 +28504,27 @@
                     "type": "boolean",
                     "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
                   },
-                  "allowedOAuthClientOrigins": {
+                  "allowedOAuthApps": {
                     "anyOf": [
                       {
                         "type": "array",
                         "items": {
-                          "type": "string"
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
                         }
                       },
                       {
                         "type": "null"
                       }
                     ],
-                    "description": "OAuth apps with web callbacks are limited to those whose every callback is on an origin in this list. Null permits every value; an empty list permits none."
-                  },
-                  "disableLocalOAuthClients": {
-                    "type": "boolean",
-                    "description": "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together."
+                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
                   }
                 },
                 "required": [
@@ -28567,8 +28574,7 @@
                   "defaultAgentModel",
                   "deniedAccessRequests",
                   "disableComputerUse",
-                  "allowedOAuthClientOrigins",
-                  "disableLocalOAuthClients"
+                  "allowedOAuthApps"
                 ],
                 "additionalProperties": false
               },
@@ -29329,8 +29335,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableLocalOAuthClients"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -29643,8 +29648,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableLocalOAuthClients"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30045,8 +30049,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableLocalOAuthClients"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30445,8 +30448,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableLocalOAuthClients"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30803,8 +30805,7 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse",
-                          "disableLocalOAuthClients"
+                          "disableComputerUse"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -31063,7 +31064,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 46,
+            "maxItems": 45,
             "type": "array",
             "items": {
               "type": "object",
@@ -31115,8 +31116,7 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthClientOrigins",
-                    "disableLocalOAuthClients"
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -31370,8 +31370,7 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse",
-                          "disableLocalOAuthClients"
+                          "disableComputerUse"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -31630,7 +31629,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 46,
+            "maxItems": 45,
             "type": "array",
             "items": {
               "type": "object",
@@ -31682,8 +31681,7 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthClientOrigins",
-                    "disableLocalOAuthClients"
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
