@@ -221,8 +221,9 @@ describe('SharePoint operations', () => {
           expect.objectContaining({ error: 'File changed size while it was being uploaded' }),
         ])
         for (const { start, length } of sentRanges()) {
-          // The range that would commit the file is never sent.
+          // Neither the range that would commit the file nor an incomplete final range is sent.
           expect(start + length).toBeLessThan(declared)
+          expect(length % FRAGMENT_MULTIPLE).toBe(0)
         }
         expect(cancelledSessions()).toEqual(['https://contoso.sharepoint.com/upload?s=1'])
       }

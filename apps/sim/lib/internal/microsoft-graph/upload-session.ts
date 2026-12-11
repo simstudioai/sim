@@ -190,11 +190,13 @@ export async function uploadToGraphSession({
     let start = 0
     for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
       const end = start + next.value.length
-      // Graph commits the file on the fragment that reaches the declared total, so confirm nothing
-      // follows it before sending it.
-      if (end > totalBytes || (end === totalBytes && !(await fragments.next()).done)) {
+      // Graph refuses a short fragment anywhere but the end of the file.
+      if (end > totalBytes || (end < totalBytes && next.value.length < fragmentBytes)) {
         throw changedSize()
       }
+      // Graph commits the file on the fragment that reaches the declared total, so confirm nothing
+      // follows it before sending it.
+      if (end === totalBytes && !(await fragments.next()).done) throw changedSize()
       const completed = await sendFragment(next.value, start)
       if (completed) return completed
       start = end
