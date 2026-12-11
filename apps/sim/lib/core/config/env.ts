@@ -241,7 +241,7 @@ export const env = createEnv({
     EMAIL_DOMAIN:                          z.string().min(1).optional(),           // Domain for sending emails (fallback when FROM_EMAIL_ADDRESS not set)
     AZURE_ACS_CONNECTION_STRING:           z.string().optional(),                  // Azure Communication Services connection string
     AWS_SES_REGION:                        z.string().min(1).optional(),           // AWS region for SES (credentials resolved via default SDK provider chain)
-    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock agent blocks that name none (AWS_REGION in GovCloud, else us-east-1)
+    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock calls that name none, knowledge-base embeddings included (AWS_REGION in GovCloud, else us-east-1)
     SMTP_HOST:                             z.string().min(1).optional(),           // SMTP server hostname
     SMTP_PORT:                             z.coerce.number().int().min(1).max(65535).optional(),
     SMTP_USER:                             z.string().min(1).optional(),           // SMTP username
@@ -315,7 +315,7 @@ export const env = createEnv({
     AZURE_ANTHROPIC_API_KEY:               z.string().min(1).optional(),           // Azure Anthropic API key
     AZURE_ANTHROPIC_API_VERSION:           z.string().min(1).optional(),           // Azure Anthropic API version (e.g. 2023-06-01)
     KB_OPENAI_MODEL_NAME:                  z.string().optional(),                  // Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set).
-    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids, or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
+    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids (amazon.titan-embed-text-v2:0 runs on Bedrock with the deployment's AWS credentials), or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
     KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.

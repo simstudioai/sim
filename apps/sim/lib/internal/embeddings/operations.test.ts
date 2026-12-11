@@ -1,3 +1,4 @@
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { embeddingsMock, embeddingsMockFns } from '@sim/testing/mocks/embeddings.mock'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -38,5 +39,20 @@ describe('embedding operation admission limits', () => {
     expect(response.status).toBe(400)
     expect((await response.json()).error).toContain(`${MAX_EMBEDDING_TOTAL_CHARS}`)
     expect(mockEmbed).not.toHaveBeenCalled()
+  })
+})
+
+describe('Bedrock embeddings on hosted Sim', () => {
+  /** Hosted Sim's AWS credentials are Sim's own, so a Bedrock call must bring the caller's keys. */
+  it('refuses a call without AWS keys before any provider dispatch', async () => {
+    setEnvFlags({ isHosted: true })
+    try {
+      const response = await executeEmbedding({ provider: 'bedrock', input: 'hello' }, {})
+      expect(response.status).toBe(400)
+      expect((await response.json()).error).toContain('AWS access keys are required')
+      expect(mockEmbed).not.toHaveBeenCalled()
+    } finally {
+      resetEnvFlagsMock()
+    }
   })
 })

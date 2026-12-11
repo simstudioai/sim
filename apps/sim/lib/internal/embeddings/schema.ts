@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import type { EmbeddingCatalogProvider, EmbeddingTaskType } from '@/lib/embeddings/types'
 
 type EmbeddingToolProvider = EmbeddingCatalogProvider | 'openrouter'
@@ -10,6 +11,7 @@ const embeddingProviders = [
   'cohere',
   'mistral',
   'ollama',
+  'bedrock',
 ] as const satisfies readonly EmbeddingToolProvider[]
 
 const embeddingTaskTypes = [
@@ -78,6 +80,27 @@ export const embeddingsInputSchema = z.discriminatedUnion('provider', [
     provider: z.literal('ollama'),
     model: z.string().min(1, 'model cannot be empty'),
   }),
+  /**
+   * Bedrock signs with AWS credentials in an AWS Region. Both keys or neither:
+   * without them a self-hosted deployment signs with its own AWS credentials.
+   */
+  z
+    .object({
+      ...commonShape,
+      provider: z.literal('bedrock'),
+      bedrockAccessKeyId: z.string().min(1).optional(),
+      bedrockSecretKey: z.string().min(1).optional(),
+      bedrockRegion: z
+        .string()
+        .min(1)
+        .refine((value) => validateAwsRegion(value).isValid, {
+          message: 'bedrockRegion must be a valid AWS region',
+        })
+        .optional(),
+    })
+    .refine((value) => Boolean(value.bedrockAccessKeyId) === Boolean(value.bedrockSecretKey), {
+      message: 'bedrockAccessKeyId and bedrockSecretKey must be provided together',
+    }),
 ])
 
 export type EmbeddingsInput = z.output<typeof embeddingsInputSchema>

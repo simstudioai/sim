@@ -17,6 +17,7 @@ const PROVIDERS_BY_TOOL_ID: Record<string, EmbeddingProvider> = {
   embeddings_cohere: 'cohere',
   embeddings_mistral: 'mistral',
   embeddings_ollama: 'ollama',
+  embeddings_bedrock: 'bedrock',
 }
 
 /** @internal Exported so the registry's family list can be pinned against it. */

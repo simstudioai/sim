@@ -6,6 +6,7 @@ import { EmbeddingsIcon } from '@/components/icons'
  * catalog data may cross this boundary.
  */
 import {
+  DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   EMBEDDING_CATALOG_PROVIDERS,
   EMBEDDING_MODELS,
@@ -21,6 +22,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 
 export const EMBEDDING_BLOCK_PROVIDERS = [
   ...EMBEDDING_CATALOG_PROVIDERS,
+  'bedrock',
   'openrouter',
   'ollama',
 ] as const
@@ -34,6 +36,7 @@ const TOOL_ID_BY_PROVIDER: Record<EmbeddingBlockProvider, string> = {
   cohere: 'embeddings_cohere',
   mistral: 'embeddings_mistral',
   ollama: 'embeddings_ollama',
+  bedrock: 'embeddings_bedrock',
 }
 
 const PROVIDER_LABELS: Record<EmbeddingBlockProvider, string> = {
@@ -43,10 +46,22 @@ const PROVIDER_LABELS: Record<EmbeddingBlockProvider, string> = {
   cohere: 'Cohere',
   mistral: 'Mistral',
   ollama: 'Ollama',
+  bedrock: 'AWS Bedrock',
 }
 
 /** Providers whose models are the deployment's to install, not Sim's to catalogue. */
 const KEYLESS_PROVIDERS = ['ollama'] as const satisfies readonly EmbeddingBlockProvider[]
+
+/**
+ * Explicit `undefined`s, not omissions: the executor merges a provider's params
+ * over the saved inputs, so AWS keys saved while Bedrock was selected would
+ * otherwise ride along into another provider's request.
+ */
+const CLEARED_BEDROCK_PARAMS = {
+  bedrockAccessKeyId: undefined,
+  bedrockSecretKey: undefined,
+  bedrockRegion: undefined,
+} as const
 
 const TASK_TYPE_LABELS: Record<EmbeddingTaskType, string> = {
   document: 'Document',
@@ -74,6 +89,16 @@ const MODEL_SUB_BLOCKS: SubBlockConfig[] = EMBEDDING_CATALOG_PROVIDERS.map((prov
     condition: { field: 'provider', value: provider },
     dependsOn: ['provider'],
   }
+})
+
+MODEL_SUB_BLOCKS.push({
+  id: 'model',
+  title: 'Model',
+  type: 'dropdown',
+  options: getModelsForProvider('bedrock').map((id) => ({ label: EMBEDDING_MODELS[id].label, id })),
+  value: () => DEFAULT_BEDROCK_EMBEDDING_MODEL,
+  condition: { field: 'provider', value: 'bedrock' },
+  dependsOn: ['provider'],
 })
 
 MODEL_SUB_BLOCKS.push({
@@ -164,7 +189,7 @@ export const EmbeddingsBlock: BlockConfig = {
   description: 'Generate embeddings',
   authMode: AuthMode.ApiKey,
   longDescription:
-    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, and Mistral embedding models, plus embedding models on a self-hosted Ollama.',
+    'Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.',
   category: 'tools',
   integrationType: IntegrationType.AI,
   docsLink: 'https://docs.sim.ai/integrations/embeddings',
@@ -215,7 +240,11 @@ export const EmbeddingsBlock: BlockConfig = {
       placeholder: 'Enter your provider API key',
       password: true,
       required: true,
-      condition: { field: 'provider', value: [...KEYLESS_PROVIDERS, 'openrouter'], not: true },
+      condition: {
+        field: 'provider',
+        value: [...KEYLESS_PROVIDERS, 'bedrock', 'openrouter'],
+        not: true,
+      },
       connectionDroppable: false,
       hideWhenHosted: true,
     },
@@ -229,6 +258,41 @@ export const EmbeddingsBlock: BlockConfig = {
       condition: { field: 'provider', value: 'openrouter' },
       connectionDroppable: false,
     },
+    /**
+     * The same ids the agent block's Bedrock fields use. Hidden when the
+     * deployment signs Bedrock calls with its own AWS credentials (an IAM role
+     * in GovCloud, for one), and then the call needs no keys.
+     */
+    {
+      id: 'bedrockAccessKeyId',
+      title: 'AWS Access Key ID',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Access Key ID',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: { field: 'provider', value: 'bedrock' },
+    },
+    {
+      id: 'bedrockSecretKey',
+      title: 'AWS Secret Access Key',
+      type: 'short-input',
+      password: true,
+      placeholder: 'Enter your AWS Secret Access Key',
+      connectionDroppable: false,
+      required: true,
+      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      condition: { field: 'provider', value: 'bedrock' },
+    },
+    {
+      id: 'bedrockRegion',
+      title: 'AWS Region',
+      type: 'short-input',
+      placeholder: 'Defaults to the deployment Region',
+      connectionDroppable: false,
+      condition: { field: 'provider', value: 'bedrock' },
+    },
   ],
   tools: {
     access: [
@@ -238,6 +302,7 @@ export const EmbeddingsBlock: BlockConfig = {
       'embeddings_cohere',
       'embeddings_mistral',
       'embeddings_ollama',
+      'embeddings_bedrock',
     ],
     config: {
       /**
@@ -293,6 +358,38 @@ export const EmbeddingsBlock: BlockConfig = {
             openRouterApiKey: undefined,
             taskType: undefined,
             dimensions: undefined,
+            ...CLEARED_BEDROCK_PARAMS,
+          }
+        }
+
+        /**
+         * Bedrock signs with AWS credentials, so the other providers' keys are
+         * cleared and the AWS fields forwarded. Titan has no task conditioning.
+         */
+        if (provider === 'bedrock') {
+          const savedModel = params.model as string | undefined
+          const model =
+            savedModel && EMBEDDING_MODELS[savedModel]?.provider === 'bedrock'
+              ? savedModel
+              : DEFAULT_BEDROCK_EMBEDDING_MODEL
+          const requested =
+            params.dimensions !== undefined && params.dimensions !== ''
+              ? Number(params.dimensions)
+              : undefined
+          return {
+            input: params.input,
+            model,
+            apiKey: undefined,
+            openRouterApiKey: undefined,
+            taskType: undefined,
+            dimensions:
+              requested !== undefined &&
+              EMBEDDING_MODELS[model]?.supportedDimensions?.includes(requested)
+                ? requested
+                : undefined,
+            bedrockAccessKeyId: params.bedrockAccessKeyId,
+            bedrockSecretKey: params.bedrockSecretKey,
+            bedrockRegion: params.bedrockRegion,
           }
         }
 
@@ -316,6 +413,7 @@ export const EmbeddingsBlock: BlockConfig = {
             model,
             taskType: undefined,
             dimensions: undefined,
+            ...CLEARED_BEDROCK_PARAMS,
           }
         }
 
@@ -351,6 +449,7 @@ export const EmbeddingsBlock: BlockConfig = {
           model,
           taskType,
           dimensions,
+          ...CLEARED_BEDROCK_PARAMS,
         }
       },
     },
@@ -366,6 +465,9 @@ export const EmbeddingsBlock: BlockConfig = {
       type: 'string',
       description: 'OpenRouter API key',
     },
+    bedrockAccessKeyId: { type: 'string', description: 'AWS access key ID for Bedrock' },
+    bedrockSecretKey: { type: 'string', description: 'AWS secret access key for Bedrock' },
+    bedrockRegion: { type: 'string', description: 'AWS Region for Bedrock' },
   },
   outputs: {
     embeddings: { type: 'json', description: 'Generated embeddings' },

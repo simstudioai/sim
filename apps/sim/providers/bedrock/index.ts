@@ -16,8 +16,9 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { getAwsCredentials } from '@/lib/core/config/aws'
-import { env } from '@/lib/core/config/env'
+import { getAwsCredentials, getDefaultBedrockRegion } from '@/lib/core/config/aws'
+import { isHosted } from '@/lib/core/config/env-flags'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
@@ -186,6 +187,15 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
       createRequestHandler: customerRequestHandler,
     }
   }
+  /**
+   * On hosted Sim the deployment's credentials are Sim's own AWS account, which a
+   * Bedrock call never borrows: choosing Bedrock means the caller's AWS account.
+   */
+  if (isHosted) {
+    throw new UserFailure(
+      'AWS Bedrock needs your AWS access keys or a saved AWS credential. To run Claude without an AWS account, choose the Anthropic model instead.'
+    )
+  }
   // The deployment's own credentials stay on Sim's network, never an organization's route.
   return {
     credentials: getAwsCredentials(),
@@ -207,11 +217,7 @@ export const bedrockProvider: ProviderConfig = {
   ): Promise<ProviderResponse | StreamingExecution> => {
     const { credentials, credentialKey, createRequestHandler } =
       resolveBedrockClientCredentials(request)
-    // GovCloud credentials cannot sign for a commercial Region, so GovCloud defaults to its own.
-    const region =
-      request.bedrockRegion ||
-      env.AWS_BEDROCK_REGION ||
-      (env.AWS_REGION?.startsWith('us-gov-') ? env.AWS_REGION : 'us-east-1')
+    const region = request.bedrockRegion || getDefaultBedrockRegion()
 
     // The AWS SDK interpolates the region into the Bedrock endpoint hostname, so an
     // unvalidated value can redirect the signed request to an attacker-chosen host.

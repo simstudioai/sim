@@ -10,6 +10,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getDefaultBedrockRegion } from '@/lib/core/config/aws'
 import { env, envNumber } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
@@ -20,6 +21,7 @@ import {
   waitForProviderAdmission,
 } from '@/lib/core/rate-limiter/provider-admission'
 import { ProviderCapacityDeferredError } from '@/lib/core/rate-limiter/provider-capacity-error'
+import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseJsonWithLimit,
@@ -328,7 +330,7 @@ function isWorthRetrying(error: unknown): boolean {
 export function isTransientEmbeddingError(error: unknown): boolean {
   if (error instanceof EmbeddingAPIError) {
     if (error.quotaExhausted) return true
-    return error.status === 429 || error.status >= 500
+    return error.status === 408 || error.status === 429 || error.status >= 500
   }
   if (error instanceof Error && error.name === 'AbortError') return true
   return isRetryableError(error)
@@ -363,6 +365,50 @@ function resolveAzureOverride(info: EmbeddingModelInfo, model: string) {
    * convention where deployments are named after the model they host.
    */
   return { apiKey, endpoint, apiVersion, deployment: env.KB_OPENAI_MODEL_NAME || model }
+}
+
+/**
+ * Bedrock signs with AWS credentials in an AWS Region. A caller's access keys
+ * sign as the caller, a BYOK credential; without them the request signs with
+ * the deployment's own AWS credentials, which only a self-hosted deployment may
+ * lend out (on hosted Sim they are Sim's). Those are the operator's, like the
+ * Azure OpenAI override or a self-hosted OpenAI key: a rejection reads as a
+ * deployment problem rather than a customer key to replace, and the tokens are
+ * recorded as usage, which is charged only where the operator enables billing.
+ */
+function resolveBedrockProvider(
+  model: string,
+  info: EmbeddingModelInfo,
+  dimensions: number,
+  options: Omit<EmbedOptions, 'projectInputs'>
+): ResolvedProvider {
+  const accessKeys = options.bedrockAccessKeys
+  if (!accessKeys && isHosted) {
+    throw new EmbeddingConfigurationError()
+  }
+  const region = options.bedrockRegion || getDefaultBedrockRegion()
+  /** The SDK puts the Region into the endpoint hostname, so it is validated first. */
+  const regionValidation = validateAwsRegion(region, 'bedrockRegion')
+  if (!regionValidation.isValid) {
+    throw new Error(`Invalid Bedrock region: ${regionValidation.error}`)
+  }
+  const credentialIdentity = accessKeys
+    ? `${region}:${accessKeys.accessKeyId}:${accessKeys.secretAccessKey}`
+    : `${region}:deployment`
+  return {
+    adapter: getAdapterFactory('bedrock')({
+      modelName: model,
+      nativeDimensions: info.nativeDimensions,
+      region,
+      accessKeys,
+    }),
+    info,
+    providerId: 'bedrock',
+    quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('bedrock', credentialIdentity),
+    modelName: model,
+    dimensions,
+    isBYOK: Boolean(accessKeys),
+  }
 }
 
 async function resolveProvider(
@@ -425,6 +471,10 @@ async function resolveProvider(
       /** Local inference costs Sim nothing, so none of its tokens are billable. */
       isBYOK: true,
     }
+  }
+
+  if (info.provider === 'bedrock') {
+    return resolveBedrockProvider(model, info, dimensions, options)
   }
 
   if (!options.apiKey) {
@@ -560,6 +610,7 @@ async function callEmbeddingAPI(
             (sum, text) => sum + estimateTokenCount(text, tokenizerProvider).count,
             0
           ),
+          requestCost: adapter.callPerInput ? inputs.length : 1,
           signal: operationSignal,
           maxWaitMs: Math.min(admissionWaitMs, Math.max(0, deadlineAt - Date.now())),
           bulk,
@@ -584,12 +635,14 @@ async function callEmbeddingAPI(
       const timeout = setTimeout(() => controller.abort(), EMBEDDING_REQUEST_TIMEOUT_MS)
 
       try {
-        const response = await requestFetch(request.apiUrl, {
-          method: 'POST',
-          headers: request.headers,
-          body: JSON.stringify(request.body),
-          signal: controller.signal,
-        })
+        const response = adapter.send
+          ? await adapter.send(request, controller.signal)
+          : await requestFetch(request.apiUrl, {
+              method: 'POST',
+              headers: request.headers,
+              body: JSON.stringify(request.body),
+              signal: controller.signal,
+            })
 
         if (!response.ok) {
           const classificationBody = await readEmbeddingErrorBody(response, controller.signal)
@@ -1224,7 +1277,7 @@ async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hoste
       }
     },
     /**
-     * Gemini and Ollama are declared on the capability because they serve
+     * Gemini, Ollama, and Bedrock are declared on the capability because they serve
      * knowledge embeddings, but never through this chain: it is built only for
      * OpenAI models (the guard above returns for everything else), and the
      * capability's own family gating marks them inactive here for the same
@@ -1234,6 +1287,7 @@ async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hoste
      */
     gemini: () => null,
     ollama: () => null,
+    bedrock: () => null,
   } satisfies FallbackFactories<typeof KNOWLEDGE_EMBEDDINGS_CAPABILITY, ResolvedProvider>
 
   return wireFallback<typeof KNOWLEDGE_EMBEDDINGS_CAPABILITY, ResolvedProvider>({

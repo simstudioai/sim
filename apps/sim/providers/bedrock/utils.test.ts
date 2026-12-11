@@ -67,6 +67,19 @@ describe('getBedrockInferenceProfileId', () => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
   })
 
+  /**
+   * GovCloud's own routing: a Claude geo-profile model, a model whose only
+   * commercial profile is the US one, and a model GovCloud runs in-Region only.
+   */
+  it.each([
+    ['anthropic.claude-sonnet-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-sonnet-5-5'],
+    ['anthropic.claude-fable-5-2', 'us-gov-east-1', 'us-gov.anthropic.claude-fable-5-2'],
+    ['openai.gpt-5.6-terra', 'us-gov-east-1', 'us-gov.openai.gpt-5.6-terra'],
+    ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
+  ])('calls %s in %s as %s', (model, region, expected) => {
+    expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(expected)
+  })
+
   it.concurrent('returns the bare model ID for models without geo profile support', () => {
     expect(
       getBedrockInferenceProfileId('bedrock/mistral.mistral-large-3-675b-instruct', 'us-east-1')
