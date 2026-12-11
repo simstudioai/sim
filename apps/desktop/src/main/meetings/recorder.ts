@@ -1,0 +1,875 @@
+import type {
+  DesktopMeetingActionResult,
+  DesktopMeetingNotice,
+  DesktopMeetingRecording,
+  DesktopMeetingRefusal,
+  DesktopMeetingStart,
+  DesktopMeetingTrack,
+  DesktopMeetingTranscriptEvent,
+} from '@sim/desktop-bridge'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
+import { sleep } from '@sim/utils/helpers'
+import { generateId } from '@sim/utils/id'
+import {
+  type MeetingClient,
+  MeetingRequestError,
+  type MeetingRequestFailure,
+} from '@/main/meetings/client'
+import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
+import { MeetingUploader } from '@/main/meetings/uploader'
+import {
+  type CaptureEvent,
+  MEETING_TRACKS,
+  type NoSpeechSession,
+  type SpeechSession,
+} from '@/shared/meeting-capture'
+import { MeetingClock } from '@/shared/meeting-clock'
+
+const logger = createLogger('MeetingRecorder')
+
+const MINUTE_MS = 60_000
+/** A meeting spans at most this long from its first start, pauses and resumes included. */
+const MAX_DURATION_MS = 180 * MINUTE_MS
+const STOPPING_SOON_MS = MAX_DURATION_MS - 10 * MINUTE_MS
+/** After its calendar event ends, when the recording asks whether to go on. */
+const STILL_RECORDING_AFTER_MS = 8 * MINUTE_MS
+/** How long "Still recording?" waits for an answer. */
+const ANSWER_MS = 2 * MINUTE_MS
+/** How long Sim lets a stopped meeting be resumed. */
+const RESUME_WINDOW_MS = 30 * MINUTE_MS
+/** A Mac asleep this long was not just closed for a moment. */
+const LONG_SLEEP_MS = 10 * MINUTE_MS
+const TRANSCRIPTION_OUTAGE_MS = 2 * MINUTE_MS
+/** The most sound the recorder page holds that has yet to become lines. */
+const HELD_SOUND_MS = 30_000
+
+const HEARTBEAT_MS = 30_000
+const TICK_MS = 5_000
+const START_ATTEMPTS = 3
+const FLUSH_MS = 1_000
+const START_RETRY_MS = 1_000
+
+const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
+  unreachable: 'offline',
+  unavailable: 'failed',
+  failed: 'failed',
+  rate_limited: 'rate_limited',
+  signed_out: 'signed_out',
+  out_of_usage: 'out_of_usage',
+  forbidden: 'access_removed',
+  gone: 'failed',
+  conflict: 'failed',
+}
+
+/** Hears the meeting. The way it captures sound is its own business. */
+export interface MeetingCapture {
+  start(elapsedMs: number): void
+  /** Has what is being said right now reported. */
+  flush(): Promise<void>
+  /** Stops hearing, as {@link halt} does, but may well start again in a moment. */
+  pause(): Promise<void>
+  /** Stops hearing, once what was still being said has been reported. */
+  halt(): Promise<void>
+  /** Stops hearing at once. */
+  abort(): void
+  retry(track: DesktopMeetingTrack): void
+}
+
+interface RecorderDeps {
+  client: MeetingClient
+  outbox: MeetingOutbox
+  capture: MeetingCapture
+  deviceId: string
+  /** Whether the person really is signed out, when Sim says so. */
+  isSignedOut(): Promise<boolean>
+  onState(recording: DesktopMeetingRecording | null): void
+  onTranscript(event: DesktopMeetingTranscriptEvent): void
+}
+
+interface Meeting {
+  organizationId: string
+  id: string
+  title: string
+  startedAt: string
+  capture: number
+  phase: DesktopMeetingRecording['phase']
+  clock: MeetingClock
+  /** How long it had gone on when it was stopped. */
+  stoppedAtMs: number | null
+  tracks: DesktopMeetingRecording['tracks']
+  notice: DesktopMeetingNotice | null
+  prompt: DesktopMeetingRecording['prompt']
+  /** When its calendar event ends, until the person says to keep recording. */
+  eventEndsAt: number | null
+  /** The "Still recording?" nobody has answered yet. */
+  asking: {
+    notice: 'calendar_event_ended' | 'call_ended'
+    askedAtMs: number
+    stopsAt: number
+    /** Whether someone speaking has already put the end off. */
+    putOff: boolean
+  } | null
+  /** The person said to keep recording, so is not asked again. */
+  keeps: boolean
+  /** How a stopped meeting can go on, and until when. */
+  resumable: { until: number; nextSeq: number; nextSpeaker: number } | null
+  /** Since when a track cannot be transcribed, and nothing else has been either. */
+  outageSince: number | null
+  lastCrashAt: number | null
+  /** Until when each track's sound has become lines, in meeting time. */
+  heardUntilMs: Record<DesktopMeetingTrack, number>
+  seqByRef: Map<string, number>
+  /** The number given to each person each speech-to-text session tells apart. */
+  speakers: Map<string, number>
+  /** Who spoke each line, by that number. */
+  speakerBySeq: Map<number, number>
+}
+
+const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
+
+function connectionAfter({ failure }: MeetingRequestError): 'failing' | 'offline' {
+  return failure === 'unreachable' ? 'offline' : 'failing'
+}
+
+function refuse(error: MeetingRequestError): DesktopMeetingActionResult {
+  const { reason, activeMeeting } = error.detail
+  if (reason === 'recording_elsewhere') return { ok: false, reason, activeMeeting }
+  if (reason === 'not_resumable') return { ok: false, reason }
+  return { ok: false, reason: FAILED_TO_START[error.failure] }
+}
+
+/**
+ * Records one person's meetings: at most one at a time, for the account that is signed in. It
+ * follows what Sim says about the meeting, and hands every line to the outbox, which outlives it.
+ */
+export class MeetingRecorder {
+  private meeting: Meeting | null = null
+  /** A start or resume under way, which Sim has yet to answer. */
+  private opening: Promise<DesktopMeetingActionResult> | null = null
+  /** Sim answered as it should, answered that it cannot, or did not answer. */
+  private connection: 'online' | 'failing' | 'offline' = 'online'
+  private asleepSince: number | null = null
+  private disposed = false
+  private beating: Promise<void> = Promise.resolve()
+  /** The last recording being heard out, which must be over before another is heard. */
+  private ending: Promise<void> = Promise.resolve()
+  /** The session is over; its account starts again, with another recorder, once it is back. */
+  private signedOut = false
+  private heartbeatTimer: NodeJS.Timeout | null = null
+  private tickTimer: NodeJS.Timeout | null = null
+  /** A start Sim may have accepted without this Mac hearing so; sent again under the same id. */
+  private unansweredStart: { organizationId: string; id: string; at: number } | null = null
+  private readonly uploader: MeetingUploader
+
+  constructor(private readonly deps: RecorderDeps) {
+    this.uploader = new MeetingUploader({
+      client: deps.client,
+      outbox: deps.outbox,
+      onRefused: (error, { meetingId, request, seqs }) =>
+        this.handleRefusal(error, meetingId, request, seqs),
+      onRenumbered: (meetingId, renumbered) => {
+        if (this.meeting?.id !== meetingId) return
+        for (const [ref, seq] of this.meeting.seqByRef) {
+          this.meeting.seqByRef.set(ref, renumbered.get(seq) ?? seq)
+        }
+        for (const [seq, renumberedTo] of renumbered) {
+          const number = this.meeting.speakerBySeq.get(seq)
+          if (number === undefined) continue
+          this.meeting.speakerBySeq.delete(seq)
+          this.meeting.speakerBySeq.set(renumberedTo, number)
+        }
+        this.tellRenumbered(meetingId, renumbered)
+      },
+      onPass: (error) => {
+        this.connection = error ? connectionAfter(error) : 'online'
+        this.changed()
+      },
+      onSettled: (meeting, resumable) => this.settled(meeting, resumable),
+    })
+  }
+
+  /** Sends what an earlier run left behind. */
+  restore(): void {
+    void this.uploader.sendNow()
+  }
+
+  state(): DesktopMeetingRecording | null {
+    const { meeting } = this
+    if (!meeting) return null
+    const { phase, resumable } = meeting
+    return {
+      organizationId: meeting.organizationId,
+      meetingId: meeting.id,
+      title: meeting.title,
+      phase,
+      startedAt: meeting.startedAt,
+      elapsedMs: Math.round(meeting.stoppedAtMs ?? meeting.clock.now()),
+      capture: meeting.capture,
+      tracks: { ...meeting.tracks },
+      connection: this.connection === 'online' ? 'online' : 'reconnecting',
+      unsentLines: this.deps.outbox.get(meeting.id)?.lines.length ?? 0,
+      cannotSave: this.deps.outbox.cannotSave(),
+      notice: meeting.notice,
+      prompt: meeting.prompt,
+      resumableUntil:
+        phase === 'stopped' && resumable ? new Date(resumable.until).toISOString() : null,
+    }
+  }
+
+  /** Whether Sim no longer takes anything from it, as its session is over. */
+  isSignedOut(): boolean {
+    return this.signedOut
+  }
+
+  isRecording(): boolean {
+    return this.live() !== null
+  }
+
+  async start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
+    return this.begin(() => this.startMeeting(input))
+  }
+
+  pause(notice: DesktopMeetingNotice | null = null): void {
+    const meeting = this.live()
+    if (meeting?.phase !== 'recording') return
+    meeting.phase = 'paused'
+    meeting.notice = notice
+    meeting.outageSince = null
+    void this.deps.capture.pause()
+    this.beat()
+    this.changed()
+  }
+
+  /** Goes on after a pause, or after a Stop if that is still allowed. */
+  async resume(): Promise<DesktopMeetingActionResult> {
+    const { meeting } = this
+    if (meeting?.phase === 'paused') {
+      meeting.phase = 'recording'
+      meeting.notice = null
+      this.beat()
+      this.hear(meeting)
+      return { ok: true }
+    }
+    if (meeting?.phase === 'recording') return { ok: false, reason: 'already_recording' }
+    if (meeting?.phase !== 'stopped' || !meeting.resumable) {
+      return { ok: false, reason: 'not_resumable' }
+    }
+    return this.begin(() => this.resumeMeeting(meeting))
+  }
+
+  /** Ends the recording; its lines, and then the Stop itself, follow as Sim can be reached. */
+  async stop(notice: DesktopMeetingNotice | null = null): Promise<void> {
+    if (this.opening) await this.opening.catch(() => {})
+    await this.finish('stopping', notice)
+  }
+
+  /** Asks whether to go on, now that the call seems to be over, and stops without an answer. */
+  askStillRecording(): void {
+    this.ask('call_ended')
+  }
+
+  /** The call is not over after all. */
+  callWentOn(): void {
+    const { meeting } = this
+    if (meeting?.asking?.notice !== 'call_ended') return
+    meeting.asking = null
+    this.updatePrompt(meeting)
+  }
+
+  keepRecording(): void {
+    const meeting = this.live()
+    if (!meeting?.asking) return
+    meeting.asking = null
+    meeting.keeps = true
+    this.updatePrompt(meeting)
+  }
+
+  retryTrack(track: DesktopMeetingTrack): void {
+    const { meeting } = this
+    if (meeting?.phase !== 'recording' || meeting.tracks[track] !== 'failed') return
+    meeting.tracks[track] = 'starting'
+    this.deps.capture.retry(track)
+    this.changed()
+  }
+
+  /** Has Sim store what is being said right now, as far as that takes no more than a second. */
+  async flush(): Promise<void> {
+    if (this.meeting?.phase !== 'recording') return
+    const stored = this.deps.capture.flush().then(() => this.uploader.sendNow())
+    await Promise.race([stored, sleep(FLUSH_MS)])
+  }
+
+  /** The Mac is about to sleep. Whoever wakes it has not asked for it to listen. */
+  suspend(): void {
+    this.asleepSince ??= Date.now()
+    this.meeting?.clock.suspend()
+    this.pause('sleep_paused')
+  }
+
+  /** The Mac is awake again. */
+  wake(): void {
+    const asleepMs = this.asleepSince === null ? 0 : Date.now() - this.asleepSince
+    this.asleepSince = null
+    this.meeting?.clock.resume()
+    if (asleepMs >= LONG_SLEEP_MS) {
+      void this.stop('sleep_stopped')
+    } else {
+      const { meeting } = this
+      // Nobody could have answered meanwhile.
+      if (meeting?.asking) meeting.asking.stopsAt = performance.now() + ANSWER_MS
+      this.tick()
+      if (this.live()) this.beat()
+    }
+    void this.uploader.sendNow()
+  }
+
+  /** Lets go of the account at once. What the outbox holds is for the caller to keep or delete. */
+  dispose(): void {
+    this.disposed = true
+    this.stopTimers()
+    this.uploader.dispose()
+    this.deps.capture.abort()
+    this.meeting = null
+    this.deps.onState(null)
+  }
+
+  /** What the recorder page hears. */
+  heard(event: CaptureEvent): void {
+    const { meeting } = this
+    if (!meeting || this.disposed) return
+    const meetingId = meeting.id
+    switch (event.type) {
+      case 'line': {
+        const { ref, ...line } = event.line
+        const numbered = this.deps.outbox.addLine(meetingId, line)
+        if (!numbered) return
+        if (ref) meeting.seqByRef.set(ref, numbered.seq)
+        meeting.heardUntilMs[line.track] = Math.max(meeting.heardUntilMs[line.track], line.endMs)
+        if (line.kind === 'speech') meeting.outageSince = null
+        if (line.track === 'others' && line.kind === 'speech') this.putOffEnd(meeting, line.endMs)
+        this.deps.onTranscript({ meetingId, type: 'line', ...numbered })
+        this.uploader.schedule()
+        break
+      }
+      case 'partial':
+        meeting.outageSince = null
+        this.deps.onTranscript({ meetingId, ...event })
+        break
+      case 'speaker': {
+        const seq = meeting.seqByRef.get(event.ref)
+        if (seq === undefined) return
+        const number = this.speakerNumber(meeting, `${event.session}:${event.speaker}`)
+        if (number === null) return
+        this.label(meeting, seq, number)
+        break
+      }
+      case 'speakers-merged':
+        this.mergeSpeakers(
+          meeting,
+          `${event.session}:${event.from}`,
+          `${event.session}:${event.to}`
+        )
+        break
+      case 'track':
+        if (meeting.phase !== 'recording') return
+        meeting.tracks[event.track] = event.status
+        if (Object.values(meeting.tracks).every((status) => status === 'failed')) {
+          void this.stop('capture_failed')
+        }
+        this.changed()
+        break
+    }
+  }
+
+  /** The recorder page died. It is opened again, unless it keeps dying. */
+  captureCrashed(): void {
+    const { meeting } = this
+    if (meeting?.phase !== 'recording') return
+    const endMs = Math.round(meeting.clock.now())
+    for (const track of MEETING_TRACKS) {
+      const startMs = Math.max(meeting.heardUntilMs[track], endMs - HELD_SOUND_MS)
+      if (startMs >= endMs) continue
+      this.heard({ type: 'line', line: { track, kind: 'gap', text: '', startMs, endMs } })
+    }
+    const now = performance.now()
+    const again = meeting.lastCrashAt !== null && now - meeting.lastCrashAt < MINUTE_MS
+    meeting.lastCrashAt = now
+    if (again) void this.stop('capture_failed')
+    else this.hear(meeting)
+  }
+
+  /** A speech-to-text session for a track, if there is one to be had. */
+  async openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession> {
+    // Sim refuses a paused meeting, and may not have heard yet that this one no longer is.
+    await this.beating
+    const meeting = this.live()
+    if (meeting?.phase !== 'recording') return { retryAfterMs: null }
+    const { capture, id } = meeting
+    try {
+      return await this.deps.client.openSpeechSession(meeting, { track, capture })
+    } catch (error) {
+      if (!(error instanceof MeetingRequestError) || this.disposed) return { retryAfterMs: null }
+      if (error.failure === 'unreachable') this.connection = 'offline'
+      // Sim has it as paused, or gave it up while this Mac was offline; a heartbeat corrects that.
+      if (error.detail.reason === 'not_recording') this.beat()
+      else if (!error.transient) await this.handleRefusal(error, id, 'speech')
+      return { retryAfterMs: error.detail.retryAfterMs ?? null }
+    }
+  }
+
+  private live(): Meeting | null {
+    const { meeting } = this
+    return meeting && (meeting.phase === 'recording' || meeting.phase === 'paused') ? meeting : null
+  }
+
+  private changed(): void {
+    if (!this.disposed) this.deps.onState(this.state())
+  }
+
+  private async begin(
+    open: () => Promise<DesktopMeetingActionResult>
+  ): Promise<DesktopMeetingActionResult> {
+    if (this.signedOut) return { ok: false, reason: 'signed_out' }
+    if (this.opening || this.live()) return { ok: false, reason: 'already_recording' }
+    this.opening = this.ending.then(open)
+    try {
+      return await this.opening
+    } catch (error) {
+      if (error instanceof MeetingRequestError) return refuse(error)
+      throw error
+    } finally {
+      this.opening = null
+    }
+  }
+
+  private async startMeeting(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {
+    const { organizationId } = input
+    const unanswered =
+      this.unansweredStart?.organizationId === organizationId ? this.unansweredStart : null
+    const attempt = unanswered ?? { organizationId, id: generateId(), at: Date.now() }
+    let started: Awaited<ReturnType<MeetingClient['start']>>
+    try {
+      started = await this.requestStart(attempt, input)
+    } catch (error) {
+      const lost =
+        error instanceof MeetingRequestError &&
+        (error.failure === 'unreachable' || error.failure === 'unavailable')
+      this.unansweredStart = lost ? attempt : null
+      throw error
+    }
+    this.unansweredStart = null
+    if (this.disposed) return { ok: false, reason: 'signed_out' }
+    if (!started.active) {
+      // The earlier start went through, and Sim has since given up on that meeting.
+      return unanswered ? this.startMeeting(input) : { ok: false, reason: 'failed' }
+    }
+    const { title, startedAt, capture, ageMs } = started
+    const { id, at } = attempt
+    // Sim may have started it at any of the requests it has not been heard to answer, or only now.
+    const elapsedMs = Math.max(0, Math.min(ageMs, Date.now() - at))
+    const zeroAt = Date.now() - elapsedMs
+    const eventEndsAt = input.scheduledEndAt ? Date.parse(input.scheduledEndAt) : Number.NaN
+    this.deps.outbox.add({ organizationId, id, title, startedAt, capture, zeroAt })
+    this.record({
+      organizationId,
+      id,
+      title,
+      startedAt,
+      capture,
+      clock: new MeetingClock(elapsedMs),
+      eventEndsAt: Number.isNaN(eventEndsAt) ? null : eventEndsAt,
+    })
+    return { ok: true }
+  }
+
+  private async requestStart(
+    attempt: { organizationId: string; id: string },
+    input: DesktopMeetingStart
+  ): ReturnType<MeetingClient['start']> {
+    let takeover = input.takeover ?? false
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await this.deps.client.start(attempt, {
+          ...(input.title ? { title: input.title } : {}),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          deviceId: this.deps.deviceId,
+          takeover,
+        })
+      } catch (error) {
+        if (!(error instanceof MeetingRequestError) || this.disposed) throw error
+        const inTheWay = error.detail.activeMeeting?.id
+        const ours = inTheWay && (this.deps.outbox.get(inTheWay) || this.meeting?.id === inTheWay)
+        // This Mac has already stopped that one, whatever Sim has heard of it.
+        if (!takeover && ours) takeover = true
+        else if (error.failure !== 'unreachable' || tries >= START_ATTEMPTS) throw error
+        else await sleep(START_RETRY_MS)
+      }
+    }
+  }
+
+  private async resumeMeeting(meeting: Meeting): Promise<DesktopMeetingActionResult> {
+    const { deviceId, client, outbox } = this.deps
+    const { resumable } = meeting
+    if (!resumable) return { ok: false, reason: 'not_resumable' }
+    try {
+      const resumed = await client.resume(meeting, { capture: meeting.capture + 1, deviceId })
+      if (this.disposed) return { ok: false, reason: 'signed_out' }
+      const { organizationId, id, startedAt, clock } = meeting
+      const { title, capture } = resumed
+      const { nextSeq, nextSpeaker } = resumable
+      const zeroAt = Math.round(Date.now() - clock.now())
+      outbox.add({
+        ...{ organizationId, id, title, startedAt, capture, zeroAt },
+        ...{ nextSeq, nextSpeaker },
+      })
+      this.record({ organizationId, id, title, startedAt, capture, clock, eventEndsAt: null })
+      return { ok: true }
+    } catch (error) {
+      if (error instanceof MeetingRequestError && error.detail.reason === 'not_resumable') {
+        meeting.resumable = null
+        this.changed()
+      }
+      throw error
+    }
+  }
+
+  private record(
+    meeting: Pick<
+      Meeting,
+      'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock' | 'eventEndsAt'
+    >
+  ): void {
+    this.meeting = {
+      ...this.idle(meeting),
+      phase: 'recording',
+      stoppedAtMs: null,
+      eventEndsAt: meeting.eventEndsAt,
+    }
+    this.connection = 'online'
+    this.stopTimers()
+    this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
+    this.tickTimer = setInterval(() => this.tick(), TICK_MS)
+    this.hear(this.meeting)
+  }
+
+  private idle(
+    meeting: Pick<Meeting, 'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock'>
+  ): Meeting {
+    return {
+      ...meeting,
+      phase: 'stopped',
+      stoppedAtMs: meeting.clock.now(),
+      tracks: { ...OPENING },
+      notice: null,
+      prompt: null,
+      eventEndsAt: null,
+      asking: null,
+      keeps: false,
+      resumable: null,
+      outageSince: null,
+      lastCrashAt: null,
+      heardUntilMs: { me: 0, others: 0 },
+      seqByRef: new Map(),
+      speakers: new Map(),
+      speakerBySeq: new Map(),
+    }
+  }
+
+  private hear(meeting: Meeting): void {
+    const elapsedMs = meeting.clock.now()
+    meeting.tracks = { ...OPENING }
+    meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
+    this.deps.capture.start(elapsedMs)
+    this.changed()
+  }
+
+  private stopTimers(): void {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
+    if (this.tickTimer) clearInterval(this.tickTimer)
+    this.heartbeatTimer = null
+    this.tickTimer = null
+  }
+
+  /** Tells Sim the meeting goes on, and whether it is paused, after any heartbeat under way. */
+  private beat(): void {
+    this.beating = this.beating
+      .then(() => this.sendHeartbeat())
+      .catch((error: unknown) => {
+        logger.error('A heartbeat failed', { error: getErrorMessage(error) })
+      })
+  }
+
+  private async sendHeartbeat(): Promise<void> {
+    const meeting = this.live()
+    if (!meeting || this.disposed) return
+    const { id, capture } = meeting
+    const status = meeting.phase === 'paused' ? 'paused' : 'recording'
+    try {
+      const { title } = await this.deps.client.heartbeat(meeting, { capture, status })
+      if (this.disposed || this.live() !== meeting) return
+      const before = this.connection
+      this.connection = 'online'
+      meeting.title = title
+      this.changed()
+      if (before !== 'online') void this.uploader.sendNow()
+    } catch (error) {
+      if (!(error instanceof MeetingRequestError) || this.disposed) return
+      // Answers a recording that has since ended, or ended and resumed.
+      if (this.live()?.capture !== capture || this.live()?.id !== id) return
+      if (error.transient) this.connection = connectionAfter(error)
+      else await this.handleRefusal(error, id, 'heartbeat')
+      this.changed()
+    }
+  }
+
+  private tick(): void {
+    const meeting = this.live()
+    if (!meeting) return
+    if (meeting.clock.now() >= MAX_DURATION_MS) {
+      void this.stop('time_limit')
+      return
+    }
+    if (
+      meeting.eventEndsAt !== null &&
+      Date.now() - meeting.eventEndsAt >= STILL_RECORDING_AFTER_MS
+    ) {
+      meeting.eventEndsAt = null
+      this.ask('calendar_event_ended')
+    }
+    if (meeting.asking && performance.now() >= meeting.asking.stopsAt) {
+      void this.stop(meeting.asking.notice)
+      return
+    }
+    this.updatePrompt(meeting)
+    this.watchTranscription(meeting)
+  }
+
+  private ask(notice: 'calendar_event_ended' | 'call_ended'): void {
+    const meeting = this.live()
+    if (!meeting || meeting.asking || meeting.keeps) return
+    const stopsAt = performance.now() + ANSWER_MS
+    meeting.asking = { notice, askedAtMs: meeting.clock.now(), stopsAt, putOff: false }
+    this.updatePrompt(meeting)
+  }
+
+  /** Someone in the call still speaking puts the end of it off, though only once. */
+  private putOffEnd({ asking }: Meeting, spokenUntilMs: number): void {
+    if (asking?.notice !== 'call_ended' || asking.putOff || spokenUntilMs < asking.askedAtMs) return
+    asking.putOff = true
+    asking.stopsAt = performance.now() + ANSWER_MS
+  }
+
+  private updatePrompt(meeting: Meeting): void {
+    const prompt = meeting.asking
+      ? 'still_recording'
+      : meeting.clock.now() >= STOPPING_SOON_MS
+        ? 'stopping_soon'
+        : null
+    if (prompt === meeting.prompt) return
+    meeting.prompt = prompt
+    this.changed()
+  }
+
+  /** The same for everything one person says within one speech-to-text session. */
+  private speakerNumber(meeting: Meeting, speaker: string): number | null {
+    const known = meeting.speakers.get(speaker)
+    if (known !== undefined) return known
+    const number = this.deps.outbox.numberSpeaker(meeting.id)
+    if (number !== null) meeting.speakers.set(speaker, number)
+    return number
+  }
+
+  private label(meeting: Meeting, seq: number, speaker: number): void {
+    const speakerLabel = `Speaker ${speaker}`
+    meeting.speakerBySeq.set(seq, speaker)
+    this.deps.outbox.addSpeaker(meeting.id, { seq, label: speakerLabel })
+    this.uploader.schedule()
+    this.deps.onTranscript({ meetingId: meeting.id, type: 'speaker', seq, speakerLabel })
+  }
+
+  /** Two people turned out to be one, who keeps the second's number in all that either said. */
+  private mergeSpeakers(meeting: Meeting, from: string, to: string): void {
+    const merged = meeting.speakers.get(from)
+    if (merged === undefined) return
+    const kept = meeting.speakers.get(to) ?? merged
+    for (const [speaker, number] of meeting.speakers) {
+      if (number === merged) meeting.speakers.set(speaker, kept)
+    }
+    meeting.speakers.set(to, kept)
+    if (kept === merged) return
+    for (const [seq, number] of meeting.speakerBySeq) {
+      if (number === merged) this.label(meeting, seq, kept)
+    }
+  }
+
+  /** Pauses when speech-to-text has been down for long, rather than lose more of the meeting. */
+  private watchTranscription(meeting: Meeting): void {
+    const down =
+      meeting.phase === 'recording' &&
+      this.connection !== 'offline' &&
+      Object.values(meeting.tracks).includes('reconnecting')
+    if (!down) {
+      meeting.outageSince = null
+      return
+    }
+    meeting.outageSince ??= performance.now()
+    if (performance.now() - meeting.outageSince >= TRANSCRIPTION_OUTAGE_MS) {
+      this.pause('transcription_unavailable')
+    }
+  }
+
+  /**
+   * Acts on Sim refusing something for a meeting, whether it is being recorded or only still
+   * being sent. False when there is nothing to do but try again.
+   */
+  private async handleRefusal(
+    error: MeetingRequestError,
+    meetingId: string,
+    request: 'lines' | 'labels' | 'stop' | 'heartbeat' | 'speech',
+    seqs: readonly number[] = []
+  ): Promise<boolean> {
+    const { outbox } = this.deps
+    switch (error.failure) {
+      case 'signed_out':
+        if (!(await this.deps.isSignedOut())) return false
+        if (this.disposed) return true
+        // What is unsent stays for the person's return, and nobody else may send it.
+        this.signedOut = true
+        this.uploader.dispose()
+        this.cutOff('signed_out')
+        return true
+      case 'gone':
+        outbox.remove(meetingId)
+        if (this.meeting?.id === meetingId) this.cutOff('deleted')
+        return true
+      case 'forbidden': {
+        // Sim still takes the Stop, so what it has is summarized.
+        const unsent = outbox.get(meetingId)
+        if (unsent && request !== 'stop') {
+          outbox.discardLines(
+            meetingId,
+            [...unsent.lines, ...unsent.speakers].map(({ seq }) => seq)
+          )
+          outbox.setStage(meetingId, 'stopping')
+        } else {
+          outbox.remove(meetingId)
+        }
+        if (this.meeting?.id === meetingId) this.cutOff('access_removed')
+        return true
+      }
+      case 'out_of_usage':
+        if (this.live()?.id !== meetingId) return false
+        await this.finish('stopping', 'out_of_usage')
+        return true
+      case 'conflict': {
+        outbox.discardLines(meetingId, seqs)
+        if (request === 'stop') {
+          const entry = outbox.get(meetingId)
+          outbox.remove(meetingId)
+          if (entry) this.settled(entry, false)
+          return true
+        }
+        const elsewhere = error.detail.reason === 'stopped_elsewhere'
+        const over = elsewhere || error.detail.reason === 'superseded'
+        if (this.live()?.id === meetingId) {
+          await this.finish(over ? 'ended' : 'stopping', elsewhere ? 'stopped_elsewhere' : 'ended')
+        } else if (over) {
+          outbox.setStage(meetingId, 'ended')
+        }
+        return true
+      }
+      default:
+        return false
+    }
+  }
+
+  /** Says again what was said of lines under the numbers they used to have. */
+  private tellRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void {
+    const { lines = [], speakers = [] } = this.deps.outbox.get(meetingId) ?? {}
+    for (const [replacesSeq, seq] of renumbered) {
+      const line = lines.find((candidate) => candidate.seq === seq)
+      if (!line) continue
+      const { heardAt: _heardAt, ...told } = line
+      this.deps.onTranscript({ meetingId, type: 'line', ...told, replacesSeq })
+      const speaker = speakers.find((candidate) => candidate.seq === seq)
+      if (!speaker) continue
+      this.deps.onTranscript({ meetingId, type: 'speaker', seq, speakerLabel: speaker.label })
+    }
+  }
+
+  /** Ends the recording after hearing it out; `stage` is what Sim is then still owed. */
+  private async finish(
+    stage: 'stopping' | 'ended',
+    notice: DesktopMeetingNotice | null
+  ): Promise<void> {
+    const meeting = this.live()
+    if (!meeting) return this.ending
+    this.close(meeting, 'saving', notice)
+    this.ending = this.hearOut(meeting, stage)
+    await this.ending
+  }
+
+  private async hearOut(meeting: Meeting, stage: 'stopping' | 'ended'): Promise<void> {
+    await this.deps.capture.halt()
+    if (this.disposed) return
+    if (!this.deps.outbox.get(meeting.id)) {
+      // Cut off while it was being heard out.
+      meeting.phase = 'stopped'
+      this.changed()
+      return
+    }
+    this.deps.outbox.setStage(meeting.id, stage)
+    void this.uploader.sendNow()
+  }
+
+  /** Ends the recording at once, keeping nothing more of it. */
+  private cutOff(notice: DesktopMeetingNotice): void {
+    const { meeting } = this
+    if (!meeting || meeting.phase === 'stopped') return
+    this.deps.capture.abort()
+    this.close(meeting, 'stopped', notice)
+    void this.uploader.sendNow()
+  }
+
+  private close(
+    meeting: Meeting,
+    phase: 'saving' | 'stopped',
+    notice: DesktopMeetingNotice | null
+  ): void {
+    this.stopTimers()
+    meeting.phase = phase
+    meeting.stoppedAtMs = meeting.clock.now()
+    meeting.notice = notice
+    meeting.prompt = null
+    meeting.asking = null
+    this.changed()
+  }
+
+  /** Sim has everything there was to send for a meeting. */
+  private settled(entry: OutboxMeeting, resumes: boolean): void {
+    const { meeting } = this
+    if (meeting?.id === entry.id) {
+      meeting.phase = 'stopped'
+      meeting.resumable =
+        resumes && meeting.notice !== 'access_removed' ? this.resumable(entry) : null
+      this.changed()
+    } else if (resumes && !meeting && !this.opening) {
+      // Cut off by a crash or a quit, and only now over.
+      const resumable = this.resumable(entry)
+      if (!resumable) return
+      const clock = new MeetingClock(Math.max(0, Date.now() - entry.zeroAt))
+      const { organizationId, id, title, startedAt, capture } = entry
+      this.meeting = {
+        ...this.idle({ organizationId, id, title, startedAt, capture, clock }),
+        resumable,
+      }
+      this.changed()
+    }
+  }
+
+  private resumable({ zeroAt, nextSeq, nextSpeaker }: OutboxMeeting): Meeting['resumable'] {
+    const until = Math.min(Date.now() + RESUME_WINDOW_MS, zeroAt + MAX_DURATION_MS)
+    return until > Date.now() ? { until, nextSeq, nextSpeaker } : null
+  }
+}

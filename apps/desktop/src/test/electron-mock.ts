@@ -35,6 +35,7 @@ export const app = {
   requestSingleInstanceLock: vi.fn(() => true),
   whenReady: vi.fn(() => Promise.resolve()),
   startAccessingSecurityScopedResource: vi.fn(() => vi.fn()),
+  getAppMetrics: vi.fn(() => []),
   getLoginItemSettings: vi.fn(() => ({ openAtLogin: false })),
   setLoginItemSettings: vi.fn(),
   dock: { downloadFinished: vi.fn() },
