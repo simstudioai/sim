@@ -80,7 +80,7 @@ interface BYOKKeyManagerBaseProps {
   /** Optional subtitle shown above the provider list. */
   description?: string
   /** Optional security copy shown in the add/update modal. */
-  keyUsageDescription?: string
+  keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
   lastKeyDeleteMessage?: string
   /** Show the provider search box (hidden when there are only a couple). */
@@ -211,6 +211,10 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
 
   const showNoResults = searchTerm.trim() !== '' && filteredProviders.length === 0
   const editingMeta = providers.find((p) => p.id === editing?.providerId)
+  const resolvedKeyUsageDescription =
+    typeof keyUsageDescription === 'function'
+      ? keyUsageDescription(editing?.providerId ?? '')
+      : keyUsageDescription
   const deleteMeta = providers.find((p) => p.id === deleteConfirm?.providerId)
   const managingMeta = providers.find((p) => p.id === managingProviderId) ?? null
   const isUpdatingExistingKey = props.multiKey
@@ -422,8 +426,10 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           )}
         </ChipModalHeader>
         <ChipModalBody>
-          {keyUsageDescription && (
-            <p className='px-2 text-[var(--text-secondary)] text-sm'>{keyUsageDescription}</p>
+          {resolvedKeyUsageDescription && (
+            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+              {resolvedKeyUsageDescription}
+            </p>
           )}
           {editingEndpoint && (
             <ChipModalField

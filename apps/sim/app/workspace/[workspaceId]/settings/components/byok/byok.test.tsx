@@ -126,14 +126,20 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
     >
     capabilities: { add: boolean; update: boolean; delete: boolean }
     description?: string
-    keyUsageDescription?: string
+    keyUsageDescription?: string | ((providerId: string) => string | undefined)
   }) => (
     <section
       aria-label='BYOK manager'
       data-capabilities={`${capabilities.add}:${capabilities.update}:${capabilities.delete}`}
     >
       {description && <p>{description}</p>}
-      {keyUsageDescription && <p>{keyUsageDescription}</p>}
+      {keyUsageDescription && (
+        <p>
+          {typeof keyUsageDescription === 'function'
+            ? keyUsageDescription('anthropic')
+            : keyUsageDescription}
+        </p>
+      )}
       {providers.map((provider) => (
         <div key={provider.id}>
           {provider.name}
@@ -235,7 +241,7 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'false:false:true'
     )
-    expect(container.textContent).toContain('requires an active organization plan')
+    expect(container.textContent).toContain('Not in use without an active organization plan')
 
     mocks.hostContext.current.viewer.isHostOrganizationAdmin = false
     act(() => root.render(<BYOK />))

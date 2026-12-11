@@ -176,7 +176,7 @@ export function SandboxStatus({
   if (strategy === 'runtime') {
     return (
       <p className='text-[var(--text-muted)] text-caption'>
-        Packages you add install on every run, which slows startup.
+        Anything you add here installs on every run, which slows startup.
       </p>
     )
   }

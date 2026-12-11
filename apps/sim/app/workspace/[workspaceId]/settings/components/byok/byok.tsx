@@ -80,6 +80,7 @@ import {
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
+import { isPiSupportedProvider } from '@/providers/pi-providers'
 
 const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
   {
@@ -559,14 +560,17 @@ export function BYOK() {
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Used by every workspace without its own key. Adding or updating keys requires an active organization plan.'
+      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
       : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'
       : undefined
 
   const keyUsageDescription = isOrganizationScope
-    ? 'Pi coding agents can read this key in workspaces without their own.'
+    ? (providerId: string) =>
+        isPiSupportedProvider(providerId)
+          ? 'Pi coding agents can read this key in workspaces without their own.'
+          : undefined
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope

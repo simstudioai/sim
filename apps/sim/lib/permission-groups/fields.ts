@@ -493,7 +493,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-webhook-triggers',
     label: 'Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent members from deploying webhook triggers.',
+    hint: 'Prevent members from exposing workflows through inbound webhooks.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',
