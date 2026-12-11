@@ -119,15 +119,20 @@ describe('text match clauses', () => {
   })
 
   describe('withoutStopwords', () => {
-    it('keeps filters, operators and acronyms while dropping common words', () => {
-      expect(withoutStopwords('how is IT handling the path:src/ cache | redis -legacy?')).toBe(
-        'IT handling path:src/ cache | redis -legacy'
+    it('keeps qualifiers, exclusions and acronyms while dropping common words and punctuation', () => {
+      expect(withoutStopwords('how is IT handling the path:src/ cache for r1. -legacy?')).toBe(
+        'IT handling path:src/ cache r1 -legacy'
       )
     })
 
-    it('keeps a query that quotes a phrase, or holds only stopwords, as written', () => {
-      expect(withoutStopwords('"how to" in the docs')).toBe('"how to" in the docs')
-      expect(withoutStopwords('how to')).toBe('how to')
+    it('keeps a query using search syntax as written', () => {
+      for (const query of ['"how to" in the docs', 'on | off', '(the cache)', 'cache NOT the old'])
+        expect(withoutStopwords(query)).toBe(query)
+    })
+
+    it('keeps a query left with no positive search term as written', () => {
+      for (const query of ['how to', 'repo:org/repo is:issue how to', 'how -legacy'])
+        expect(withoutStopwords(query)).toBe(query)
     })
   })
 })

@@ -33,6 +33,7 @@ const GITLAB_PROSE_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
   'issues',
   'merge_requests',
   'wiki',
+  'commits',
 ])
 
 /**

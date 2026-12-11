@@ -15,6 +15,7 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
+import { withoutStopwords } from '@/lib/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,
@@ -318,6 +319,12 @@ export const exceedsGitHubTextLimit = (query: string) =>
     .filter((token) => !GITHUB_QUALIFIER.test(token))
     .join(' ').length > GITHUB_TEXT_CHARACTERS
 
+/**
+ * Kinds whose text is prose. GitHub finds only items holding every word, stopwords included, so
+ * their searches drop stopwords; code keeps them, since `if` or `for` can be what is searched for.
+ */
+const GITHUB_PROSE_KINDS: ReadonlySet<GitHubKind> = new Set<GitHubKind>(['issues', 'commits'])
+
 export async function searchGitHub(
   client: NativeClient,
   input: NativeSearchInput
@@ -434,7 +441,9 @@ export async function searchGitHub(
       'GitHub code search does not provide file modification dates. Date-filtered coverage includes issues and pull requests, not code.'
     )
   const dates = nativeDateBounds(input)
-  const text = nativeText(input)
+  const text = GITHUB_PROSE_KINDS.has(kind)
+    ? withoutStopwords(nativeText(input))
+    : nativeText(input)
   /**
    * GitHub ORs repeated qualifiers, so both bounds share one range qualifier, and a query that
    * already bounds the same date keeps its own range; results are still checked against the filters.
