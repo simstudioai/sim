@@ -38,11 +38,17 @@ vi.mock('@/lib/messaging/email/mailer', () => ({
   },
 }))
 
-const gates = vi.hoisted(() => ({ memberSearch: true }))
+const gates = vi.hoisted(() => ({ memberSearch: true, integrationsHidden: false }))
 
 vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
   isKnowledgeMemberAccessAvailable: async () => gates.memberSearch,
+}))
+
+vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/permission-groups/capability-assertions')>()),
+  isOrganizationCapabilityWithheld: async () => gates.integrationsHidden,
+  isWorkspaceCapabilityWithheld: async () => gates.integrationsHidden,
 }))
 
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
@@ -235,6 +241,7 @@ beforeEach(async () => {
   mail.sent = []
   mail.failWith = null
   gates.memberSearch = true
+  gates.integrationsHidden = false
   await expireRedisFlags()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, CONNECTION_RECONNECT_NOTICE_EVENT))
   await db
@@ -404,6 +411,15 @@ describe('reconnect emails for personal accounts', () => {
     ])
   })
 
+  it('emails nobody whose workspace withholds Integrations from them', async () => {
+    gates.integrationsHidden = true
+
+    await revokePersonalAccount()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([])
+  })
+
   it('emails nobody for an account only an organization connection uses', async () => {
     await db
       .update(credential)
@@ -445,6 +461,16 @@ describe('reconnect emails for managed grants', () => {
         html: `${getBaseUrl()}/o/${organizationId}/integrations`,
       },
     ])
+  })
+
+  it('emails nobody, and leaves the grant unclaimed, while Integrations is withheld', async () => {
+    gates.integrationsHidden = true
+
+    await breakManagedGrant()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([])
+    expect(await managedMarker()).toBeNull()
   })
 
   it('links the connect page where the organization has no Integrations page', async () => {

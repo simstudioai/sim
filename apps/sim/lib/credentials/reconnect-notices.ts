@@ -25,6 +25,10 @@ import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availab
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
+import {
+  isOrganizationCapabilityWithheld,
+  isWorkspaceCapabilityWithheld,
+} from '@/lib/permission-groups/capability-assertions'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('ConnectionReconnectNotices')
@@ -76,6 +80,7 @@ async function managedReconnectLink(
   if (row.organizationId) {
     const { organizationId } = row
     if (!row.ownerMembership) return null
+    if (await isOrganizationCapabilityWithheld(organizationId, 'integrations.manage')) return null
     if (await isKnowledgeMemberAccessAvailable({ organizationId })) {
       return { url: `${baseUrl}${organizationRoutes(organizationId).integrations}`, providerName }
     }
@@ -101,9 +106,10 @@ async function managedReconnectLink(
  * organization's Integrations page, which offers Reconnect on the broken account, or on the
  * group's connect page where that page is unavailable (Organization Search off, or a
  * workspace-owned group). An MCP connection reconnects only from Integrations. An owner who left
- * the organization or workspace is skipped, as is an invited outsider, whose enrollment looks the
- * same as a former member's. Anything skipped stays unclaimed. A reconnect moves `granted_at` past
- * the marker, so the next break is announced again.
+ * the organization or workspace, or from whom the organization withholds Integrations, is skipped,
+ * as is an invited outsider, whose enrollment looks the same as a former member's. Anything skipped
+ * stays unclaimed. A reconnect moves `granted_at` past the marker, so the next break is announced
+ * again.
  */
 async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNotice[]> {
   const candidates = await db
@@ -180,8 +186,9 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
  * The newest of an account's saved workspace credentials its owner can still reconnect, with its
  * page: one in a workspace they administer, or one they hold an active admin membership on (the
  * detail page offers Reconnect only to a credential admin). A credential in a workspace they left,
- * or one they were removed from, is skipped. An organization connection is managed by its admins in
- * organization settings, not from the member pages, so it is never linked.
+ * one that withholds Integrations from them, or one they were removed from, is skipped. An
+ * organization connection is managed by its admins in organization settings, not from the member
+ * pages, so it is never linked.
  */
 async function firstReconnectableCredentialPath(
   saved: { id: string; displayName: string; workspaceId: string | null }[],
@@ -191,6 +198,15 @@ async function firstReconnectableCredentialPath(
     if (!candidate.workspaceId) continue
     const access = await checkWorkspaceAccess(candidate.workspaceId, ownerId)
     if (!access.hasAccess) continue
+    if (
+      await isWorkspaceCapabilityWithheld(
+        ownerId,
+        candidate.workspaceId,
+        'integrations.manage',
+        access.workspace?.organizationId
+      )
+    )
+      continue
     if (!access.canAdmin) {
       const [membership] = await db
         .select({ id: credentialMember.id })
