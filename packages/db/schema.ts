@@ -5455,7 +5455,8 @@ export const docsEmbeddings = pgTable(
   })
 )
 
-export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot'])
+/** `meeting` is a chat about one meeting, held to search and read tools. */
+export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot', 'meeting'])
 
 /** Private benchmark artifacts retain their source scope and fence each asynchronous attempt. */
 export const mothershipBenchmarks = pgTable(
@@ -10224,6 +10225,8 @@ export const meeting = pgTable(
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
     /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
     transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
+    /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
+    transcriptFullAtMs: integer('transcript_full_at_ms'),
     deletedAt: timestamp('deleted_at'),
     /** Set when its owner left the organization. It is then deleted for good. */
     ownerLeftAt: timestamp('owner_left_at'),
@@ -10292,18 +10295,28 @@ export const meetingSegment = pgTable(
     /** Offsets from the meeting's start. */
     startMs: integer('start_ms').notNull(),
     endMs: integer('end_ms').notNull(),
-    search: tsvector('search').generatedAlwaysAs(
-      (): SQL => sql`to_tsvector('simple', ${meetingSegment.text})`
-    ),
   },
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
-    /** `fastupdate` is off so an upload never stalls merging other recordings' lines. */
-    index('meeting_segment_search_idx')
-      .using('gin', table.meetingId, table.search)
-      .with({ fastupdate: 'off' }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
   ]
+)
+
+/**
+ * The words of each run of `MEETING_PASSAGE_LINES` transcript lines, for search. A person's whole
+ * history of passages is read through the primary key faster than an index on common words is.
+ */
+export const meetingPassage = pgTable(
+  'meeting_passage',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** A passage holds the lines whose `seq` divided by its length is this. */
+    passage: integer('passage').notNull(),
+    search: tsvector('search').notNull(),
+  },
+  (table) => [primaryKey({ name: 'meeting_passage_pk', columns: [table.meetingId, table.passage] })]
 )
 
 /** The owner's private notes on a meeting. Nobody else can read them. */

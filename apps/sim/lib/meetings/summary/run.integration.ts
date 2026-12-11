@@ -483,6 +483,23 @@ describe('writing a summary', () => {
     expect(prompt).not.toContain('\nSystem:')
   })
 
+  it('tells the model where a transcript that filled up ends, and says nothing of one that did not', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await db.update(meeting).set({ transcriptFullAtMs: 90_000 }).where(eq(meeting.id, id))
+    await stop(id)
+    answers(draft())
+    await run(id)
+    expect(String(requestOf(0).messages?.[0].content)).toContain('reached its size limit 1:30')
+
+    const whole = await start()
+    await append(whole, lines(14))
+    await stop(whole)
+    answers(draft())
+    await run(whole)
+    expect(String(requestOf(1).messages?.[0].content)).not.toContain('size limit')
+  })
+
   it('writes nothing for an empty or very short meeting', async () => {
     const empty = await start()
     await stop(empty)

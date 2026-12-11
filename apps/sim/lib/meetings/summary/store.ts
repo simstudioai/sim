@@ -111,6 +111,7 @@ export async function loadSummarySource(request: SummaryRequest) {
       calendarEvent: meeting.calendarEvent,
       ownerUserId: meeting.ownerUserId,
       ownerName: user.name,
+      transcriptFullAtMs: meeting.transcriptFullAtMs,
       organizationId: meeting.organizationId,
       notes: meetingNote.content,
       editedByOwnerAt: meetingSummary.editedByOwnerAt,

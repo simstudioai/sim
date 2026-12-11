@@ -26,6 +26,7 @@ import {
   updateRunStatus,
 } from '@/lib/mothership/async-runs/repository'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
+import { loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   TOOL_WATCHDOG_RESUME_GRACE_MS,
@@ -401,6 +402,9 @@ export async function runCopilotLifecycle(
     workerRoute = '/api/copilot',
   } = options
   const isContinuation = Boolean(options.recovery) || workerRoute === '/api/tools/resume'
+  const chatPolicy = chatId ? await loadChatPolicy(chatId) : null
+  if (chatPolicy && workerRoute !== '/api/tools/resume')
+    requestPayload = restrictTurn(chatPolicy, requestPayload)
   const payloadMode = nonBlankString(requestPayload.mode)
   const requestMode = options.recovery
     ? payloadMode
@@ -504,6 +508,7 @@ export async function runCopilotLifecycle(
     execContext.secretMountPolicy = secretAuthority.secretMountPolicy
     execContext.secretActorUserId = secretAuthority.secretActorUserId
     execContext.benchmark = options.benchmark
+    execContext.chatPolicy = chatPolicy
     if (lifecycleOptions.copilotResourceAdmission)
       execContext.copilotResourceAdmission = lifecycleOptions.copilotResourceAdmission
     if (options.recovery?.userTimezone) execContext.userTimezone = options.recovery.userTimezone

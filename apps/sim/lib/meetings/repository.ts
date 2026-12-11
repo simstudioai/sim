@@ -103,6 +103,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       ownerName: user.name,
       recorderDeviceId: meeting.recorderDeviceId,
       transcriptUnavailable: transcriptUnavailable(reader),
+      transcriptFullAtMs: meeting.transcriptFullAtMs,
       gist: meetingSummary.gist,
       body: meetingSummary.body,
     })

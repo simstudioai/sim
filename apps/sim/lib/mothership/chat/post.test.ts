@@ -154,6 +154,12 @@ vi.mock('@/lib/credentials/application/personal-credentials', () => ({
   listPersonalCredentials: { execute: listPersonal },
 }))
 
+const { loadChatPolicy } = vi.hoisted(() => ({ loadChatPolicy: vi.fn() }))
+vi.mock('@/lib/mothership/chat/policy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/mothership/chat/policy')>()),
+  loadChatPolicy,
+}))
+
 vi.mock('@/lib/mothership/entitlements', () => ({ computeWorkspaceEntitlements }))
 
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
@@ -256,6 +262,7 @@ describe('handleUnifiedChatPost', () => {
     flags.models.mockResolvedValue(true)
     flags.plan.mockResolvedValue(false)
     resetDbChainMock()
+    loadChatPolicy.mockResolvedValue(null)
     atomicallyClaimChatSend.mockResolvedValue({
       claimed: true,
       normalizedKey: 'chat-send:user-message:msg-1:userId=user-1',
@@ -428,6 +435,58 @@ describe('handleUnifiedChatPost', () => {
         }),
       })
     )
+  })
+
+  describe('a chat held to a policy', () => {
+    const policy = {
+      tools: ['search_workspace'],
+      guidance: [],
+      references: [{ type: 'meeting', id: 'meeting-1' }],
+    }
+    const send = (body: object) =>
+      handleUnifiedChatPost(
+        new NextRequest('http://localhost/api/mothership/chat', {
+          method: 'POST',
+          body: JSON.stringify({
+            message: 'What was decided?',
+            organizationId: 'org-1',
+            chatId: 'chat-1',
+            mode: 'assistant',
+            ...body,
+          }),
+        })
+      )
+    beforeEach(() => loadChatPolicy.mockResolvedValue(policy))
+
+    it.each([
+      ['agent mode', { mode: 'agent' }],
+      [
+        'a file',
+        {
+          fileAttachments: [
+            { id: 'f', key: 'k', filename: 'a.png', media_type: 'image/png', size: 1 },
+          ],
+        },
+      ],
+      ['context', { contexts: [{ kind: 'docs', label: 'Docs' }] }],
+      ['an open tab', { resourceAttachments: [{ type: 'file', id: 'f', title: 'a' }] }],
+    ])('refuses a turn with %s', async (_name, widened) => {
+      expect((await send(widened)).status).toBe(400)
+      expect(admitTurn).not.toHaveBeenCalled()
+      expect(createSSEStream).not.toHaveBeenCalled()
+    })
+
+    it('admits a question restricted, so a recovered turn is too', async () => {
+      buildCopilotRequestPayload.mockResolvedValue({
+        message: 'What was decided?',
+        mode: 'assistant',
+        integrationCatalog: { mcpServerIds: [] },
+      })
+      expect((await send({})).status).toBe(200)
+      const request = admitTurn.mock.calls[0]?.[0].input.recovery.request
+      expect(request).toMatchObject({ mode: 'assistant', chatPolicy: policy })
+      expect(request).not.toHaveProperty('integrationCatalog')
+    })
   })
 
   it.each([

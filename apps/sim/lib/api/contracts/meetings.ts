@@ -138,7 +138,7 @@ export const appendMeetingLinesContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      /** Stored, and safe to discard. */
+      /** Safe to discard: stored, or past what one meeting's transcript keeps. */
       accepted: z.array(seq),
       /** Numbers already holding a different line; send these again under new numbers. */
       reused: z.array(seq),
@@ -224,6 +224,8 @@ const meetingDetailSchema = z.object({
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['sharing_off', 'retention']).nullable(),
+  /** Where the transcript reached its size limit and ends; null when it did not. */
+  transcriptFullAtMs: z.number().int().nullable(),
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })

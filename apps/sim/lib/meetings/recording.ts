@@ -1,9 +1,10 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingShare } from '@sim/db/schema'
+import { meeting, meetingPassage, meetingSegment, meetingShare } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
-import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
-import { isEqual } from 'es-toolkit'
+import { and, eq, inArray, isNull, lt, max, ne, notInArray, sql } from 'drizzle-orm'
+import { isEqual, partition } from 'es-toolkit'
+import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
@@ -14,10 +15,13 @@ import {
 } from '@/lib/meetings/access'
 import {
   MEETING_HEARTBEAT_MAX_MS,
+  MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
+  MEETING_PASSAGE_LINES,
   MEETING_RESUME_WINDOW_MS,
   MEETING_STALE_AFTER_MS,
   MEETING_STT_MODEL,
+  MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
@@ -43,6 +47,7 @@ const recordingColumns = {
   lastHeartbeatAt: meeting.lastHeartbeatAt,
   recordedMs: meeting.recordedMs,
   billedMs: meeting.billedMs,
+  transcriptFullAtMs: meeting.transcriptFullAtMs,
   recorderDeviceId: meeting.recorderDeviceId,
   deletedAt: meeting.deletedAt,
 } as const
@@ -452,6 +457,75 @@ async function storeLines(
   return { accepted, reused, added: inserted.length }
 }
 
+/**
+ * Splits a batch where the transcript would pass its size limit. Uploads of one meeting take
+ * turns here, so together they cannot pass it either.
+ */
+async function splitAtLimit(
+  tx: DbTransaction,
+  { id: meetingId, transcriptFullAtMs }: Recording,
+  lines: TranscriptLine[]
+): Promise<{ kept: TranscriptLine[]; dropped: TranscriptLine[] }> {
+  if (lines.length === 0) return { kept: [], dropped: [] }
+  if (transcriptFullAtMs !== null) return { kept: [], dropped: lines }
+  await acquireAdvisoryXactLock(tx, 'meeting_upload', `meeting-upload:${meetingId}`)
+  const [held] = await tx
+    .select({
+      bytes: sql<number>`coalesce(sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}), 0)::int`,
+    })
+    .from(meetingSegment)
+    .where(
+      and(
+        eq(meetingSegment.meetingId, meetingId),
+        /** Lines sent again are counted as part of the batch. */
+        notInArray(
+          meetingSegment.seq,
+          lines.map((line) => line.seq)
+        )
+      )
+    )
+  let room = MEETING_TRANSCRIPT_MAX_BYTES - (held?.bytes ?? 0)
+  const [kept, dropped] = partition(lines, (line) => {
+    room -= Buffer.byteLength(line.text) + MEETING_LINE_OVERHEAD_BYTES
+    return room >= 0
+  })
+  return { kept, dropped }
+}
+
+/** Says on the meeting where its transcript ends. The first line to be dropped decides. */
+async function markTranscriptFull(meetingId: string, dropped: TranscriptLine[]): Promise<void> {
+  const [marked] = await db
+    .update(meeting)
+    .set({ transcriptFullAtMs: Math.min(...dropped.map((line) => line.startMs)) })
+    .where(and(eq(meeting.id, meetingId), isNull(meeting.transcriptFullAtMs)))
+    .returning({ id: meeting.id })
+  if (marked) logger.warn('Transcript is full', { meetingId })
+}
+
+/** Rebuilds the search passages new lines belong to, in the turn {@link splitAtLimit} gave them. */
+async function indexPassages(
+  tx: DbTransaction,
+  meetingId: string,
+  lines: TranscriptLine[]
+): Promise<void> {
+  const passages = [...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES)))]
+  for (const passage of passages) {
+    const first = passage * MEETING_PASSAGE_LINES
+    const search = sql<string>`(
+      SELECT coalesce(strip(to_tsvector('simple', string_agg(text, ' '))), ''::tsvector)
+      FROM ${meetingSegment}
+      WHERE meeting_id = ${meetingId} AND seq >= ${first} AND seq < ${first + MEETING_PASSAGE_LINES}
+    )`
+    await tx
+      .insert(meetingPassage)
+      .values({ meetingId, passage, search })
+      .onConflictDoUpdate({
+        target: [meetingPassage.meetingId, meetingPassage.passage],
+        set: { search: sql`excluded.search` },
+      })
+  }
+}
+
 /** Whether a meeting still takes anything from its recorder. */
 function takesUploads(row: Recording): boolean {
   return isActive(row) || (row.endedBy !== null && AFTER_END[row.endedBy].lines !== 'none')
@@ -493,7 +567,7 @@ async function tryAppend(
   reader: MeetingReader,
   input: AppendInput,
   strength: 'share' | 'update'
-): Promise<AppendResult | null> {
+): Promise<(AppendResult & { dropped: TranscriptLine[] }) | null> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, reader, input.meetingId, strength)
     if (strength === 'share' && !isActive(row)) return null
@@ -501,13 +575,13 @@ async function tryAppend(
     const lines = input.lines.filter((line) => takesLine(row, line))
     const refused = input.lines.length > 0 ? lines.length === 0 : !takesUploads(row)
     if (refused) throw ended(row)
-    const { added, ...result } =
-      lines.length > 0
-        ? await storeLines(tx, row.id, lines)
-        : { accepted: [], reused: [], added: 0 }
+    const { kept, dropped } = await splitAtLimit(tx, row, lines)
+    const { accepted, reused, added } =
+      kept.length > 0 ? await storeLines(tx, row.id, kept) : { accepted: [], reused: [], added: 0 }
+    await indexPassages(tx, row.id, kept)
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
     if (added > 0 && !isActive(row)) await summarizeLateLines(tx, row.id)
-    return result
+    return { accepted, reused, dropped }
   })
 }
 
@@ -522,7 +596,11 @@ export async function appendLines(
   const appended =
     (await tryAppend(reader, input, 'share')) ?? (await tryAppend(reader, input, 'update'))
   if (!appended) throw new Error('An upload holding the meeting alone was turned away')
-  return appended
+  const { accepted, reused, dropped } = appended
+  /** Not under the lock uploads share. If it fails, the recorder sends the lines again. */
+  if (dropped.length > 0) await markTranscriptFull(input.meetingId, dropped)
+  /** A line that does not fit is accepted too, so the recorder is never left holding it. */
+  return { accepted: [...accepted, ...dropped.map((line) => line.seq)], reused }
 }
 
 interface HeartbeatInput {

@@ -2541,6 +2541,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'sttModel',
     'transcriptDeletedAt',
     'transcriptDeleting',
+    'transcriptFullAtMs',
     'deletedAt',
     'ownerLeftAt',
     'purgeStartedAt',
@@ -2557,8 +2558,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'text',
     'startMs',
     'endMs',
-    'search',
   ],
+  meetingPassage: ['meetingId', 'passage', 'search'],
   meetingNote: ['meetingId', 'content', 'version', 'updatedAt', 'search'],
   meetingSummary: [
     'meetingId',
@@ -2670,7 +2671,7 @@ export const GENERATED_SCHEMA_ENUMS = {
     'unknown',
   ],
   permissionTypeEnum: ['admin', 'write', 'read'],
-  chatTypeEnum: ['mothership', 'copilot'],
+  chatTypeEnum: ['mothership', 'copilot', 'meeting'],
   copilotRunStatusEnum: [
     'active',
     'paused_waiting_for_tool',
