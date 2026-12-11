@@ -7,7 +7,7 @@ import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
+import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
 
 interface MeetingSummaryProps {
   organizationId: string
@@ -31,10 +31,8 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
 function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
   if (transcript.isLoading) return <LoadingStatus>Loading meeting…</LoadingStatus>
-  const heard = transcript.data?.pages.some((page) =>
-    page.lines.some(({ kind }) => kind === 'speech')
-  )
-  return transcript.isSuccess && !heard ? (
+  if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
+  return transcript.isSuccess ? (
     <EmptyState
       title='Nothing was transcribed'
       description='Sim may not have been allowed to use the microphone, or it was muted or the wrong one.'

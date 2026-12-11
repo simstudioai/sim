@@ -18,7 +18,14 @@ import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { isRefused, useDeleteMeeting, useMeeting, useRenameMeeting } from '@/hooks/queries/meetings'
+import {
+  hasSpeech,
+  isRefused,
+  useDeleteMeeting,
+  useMeeting,
+  useMeetingTranscript,
+  useRenameMeeting,
+} from '@/hooks/queries/meetings'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 
 interface MeetingTab {
@@ -95,8 +102,14 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         rename.mutateAsync(title, { onError: (error) => toast.error(error.message) }),
     })
 
-  const transcriptOpen = panel === 'transcript' || line !== null
-  const closeTranscript = () => void setPanel({ panel: null, line: null })
+  const unsummarized = meeting.status === 'ready' && !meeting.summary
+  const transcript = useMeetingTranscript(organizationId, meeting, unsummarized)
+  // A meeting too short to summarize is its transcript.
+  const opensByDefault = unsummarized && hasSpeech(transcript)
+  const transcriptOpen =
+    panel === 'transcript' || line !== null || (panel === null && opensByDefault)
+  const closeTranscript = () =>
+    void setPanel({ panel: opensByDefault ? 'closed' : null, line: null })
   const stopped = meeting.status !== 'recording' && meeting.status !== 'paused'
   const { Content } = (meeting.isOwner && TABS.find(({ value }) => value === tab)) || TABS[0]
   const description = describeMeeting(meeting)
