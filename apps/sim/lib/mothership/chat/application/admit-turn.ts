@@ -20,6 +20,7 @@ import {
   buildPersistedUserMessage,
   type UserMessageParams,
 } from '@/lib/mothership/chat/persisted-message'
+import { isNotMeetingChat } from '@/lib/mothership/chat/policy'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import type { MothershipEffort } from '@/lib/mothership/model-options'
 import {
@@ -71,7 +72,8 @@ interface TurnChat {
 /**
  * Makes an admitted turn its chat's current conversation, inside the admission's transaction:
  * the chat's conversation mode follows the turn's, and a send's effort pick stays as the chat's
- * choice. A chat deleted or moved since its context was resolved is `not_found`.
+ * choice. A chat deleted or moved since its context was resolved is `not_found`, and so is a chat
+ * about a meeting for any turn but an Assistant one: it never leaves Assistant mode.
  */
 export async function moveChatToTurn(
   tx: DbTransaction,
@@ -97,7 +99,8 @@ export async function moveChatToTurn(
         chat.organizationId
           ? eq(copilotChats.organizationId, chat.organizationId)
           : isNull(copilotChats.organizationId),
-        isNull(copilotChats.deletedAt)
+        isNull(copilotChats.deletedAt),
+        turn.mode === 'assistant' ? undefined : isNotMeetingChat()
       )
     )
     .returning({ model: copilotChats.model })

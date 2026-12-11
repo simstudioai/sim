@@ -18,6 +18,7 @@ import { FileOwnerContext } from "./file-owner";
 
 import { z } from "zod";
 import { AssistantImage, AssistantSearch, AssistantSearchLevel } from "./assistant";
+import { ChatPolicy } from "./chat-policy";
 import { IntegrationCatalogContext } from "./integration-catalog";
 import { ResourceAddress } from "./resources";
 import { SimConnection } from "./sim-transport";
@@ -183,6 +184,8 @@ export const ChatPayloadSchema = z
     assistantFast: z.boolean().optional(),
     assistantSearchLevel: AssistantSearchLevel.optional(),
     assistantImages: z.array(AssistantImage).max(5).optional(),
+    /** Restricts an Assistant chat; nothing that would widen it may come with it. */
+    chatPolicy: ChatPolicy.optional(),
     /** Workflow-scoped chats (the workflow-page copilot): the agent anchors to this workflow. */
     workflowId: z.string().optional(),
     integrationCatalog: IntegrationCatalogContext.optional(),
@@ -255,6 +258,17 @@ export const ChatPayloadSchema = z
       ctx.addIssue({
         code: "custom",
         message: "Search level cannot include another model selection or Fast flag",
+      });
+    if (
+      value.chatPolicy &&
+      (value.mode !== "assistant" ||
+        value.context.length > 0 ||
+        value.assistantImages?.length ||
+        value.integrationCatalog)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "A restricted chat takes Assistant turns without attachments or integrations",
       });
     if (value.assistantFast !== undefined && value.mode !== "assistant")
       ctx.addIssue({ code: "custom", message: "Fast Search requires Assistant mode" });
@@ -391,6 +405,7 @@ export interface ChatRequest extends StreamResponseReceipt {
   assistantFast?: boolean | undefined;
   assistantSearchLevel?: AssistantSearchLevel | undefined;
   assistantImages?: AssistantImage[] | undefined;
+  chatPolicy?: ChatPolicy | undefined;
   /** Workflow-scoped chats (the workflow-page copilot): the agent anchors to this workflow. */
   workflowId?: string | undefined;
   /** Authorized discovery selectors; schemas stay in Sim's catalog. */

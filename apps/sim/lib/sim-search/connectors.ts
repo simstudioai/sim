@@ -7,6 +7,10 @@ import {
   getServiceConfigByProviderId,
   getServiceConfigByServiceId,
 } from '@/lib/oauth'
+import {
+  FIRST_PARTY_SEARCH_SOURCES,
+  isFirstPartySearchSource,
+} from '@/lib/sim-search/live/first-party-catalog'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
 
@@ -120,7 +124,9 @@ export function connectorDisplayName(connectorType: string): string {
   return (
     CONNECTOR_META_REGISTRY[connectorType]?.name ??
     getServiceConfigByServiceId(connectorType)?.name ??
-    connectorType
+    (isFirstPartySearchSource(connectorType)
+      ? FIRST_PARTY_SEARCH_SOURCES[connectorType].title
+      : connectorType)
   )
 }
 

@@ -205,7 +205,9 @@ export const workspaceSearchFiltersSchema = z.object({
     .min(1, 'Source cannot be empty')
     .max(100)
     .optional()
-    .describe('Connector type or upload source; narrows the selected search scope.'),
+    .describe(
+      'Connector type or upload source, or sim_meetings for meetings the person recorded in Sim or was given access to; narrows the selected search scope.'
+    ),
   modifiedAfter: z
     .string()
     .datetime({ offset: true })
