@@ -19,7 +19,10 @@ export function microphoneName({ isOwner, owner }: Pick<Meeting, 'isOwner' | 'ow
   return `${firstName}${/s$/i.test(firstName) ? "'" : "'s"} mic`
 }
 
-function speakerName({ track, speakerLabel }: TranscriptLine, microphone: string): string {
+export function speakerName(
+  { track, speakerLabel }: Pick<TranscriptLine, 'track' | 'speakerLabel'>,
+  microphone: string
+): string {
   return track === 'me' ? microphone : (speakerLabel ?? 'Others')
 }
 

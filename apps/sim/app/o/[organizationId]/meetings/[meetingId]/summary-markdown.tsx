@@ -3,6 +3,7 @@
 import { type ComponentProps, type ReactNode, useMemo } from 'react'
 import Link from 'next/link'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
+import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-link'
 
 /** Meeting text is untrusted, so the plugin that turns raw HTML into elements is left out. */
 const REHYPE_PLUGINS = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden]
@@ -65,13 +66,6 @@ const COMPONENTS = {
   img: ({ alt }: ComponentProps<'img'>) => <>{alt}</>,
 }
 
-/** The transcript line a link names, if it is a link to this meeting. */
-function linkedLine(url: URL, meetingPath: string): number | null {
-  if (url.pathname !== meetingPath) return null
-  const line = url.searchParams.get('line')
-  return line !== null && /^\d{1,7}$/.test(line) ? Number(line) : null
-}
-
 interface SummaryLinkProps {
   href: string | undefined
   meetingPath: string
@@ -84,7 +78,7 @@ function SummaryLink({ href, meetingPath, children }: SummaryLinkProps) {
     href && URL.canParse(href, window.location.origin)
       ? new URL(href, window.location.origin)
       : null
-  const line = url && linkedLine(url, meetingPath)
+  const line = href ? linkedLine(href, meetingPath) : null
   if (line !== null)
     return (
       <Link href={`${meetingPath}?line=${line}`} scroll={false} className={LINK_CLASS}>
