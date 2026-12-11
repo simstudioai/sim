@@ -66,12 +66,13 @@ describe('durable connector listing checkpoints', () => {
     await runResumableListing({ ...f.input, maxPages: 1 })
 
     const resumed = readListingCheckpoint(f.saved(), fingerprint)
+    if (!resumed) throw new Error('the saved checkpoint could not be read')
     const seen: unknown[] = []
     f.listDocuments.mockImplementation(async (_token, _config, _cursor, syncContext) => {
       seen.push(syncContext.listingState)
       return { documents: [], hasMore: seen.length < 2, nextCursor: 'page-3' }
     })
-    await runResumableListing({ ...f.input, syncContext: {}, checkpoint: resumed! })
+    await runResumableListing({ ...f.input, syncContext: {}, checkpoint: resumed })
 
     expect(seen).toEqual([{ total: 7 }, undefined])
   })
