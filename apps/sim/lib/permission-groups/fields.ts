@@ -121,14 +121,14 @@ function tolerantArray<TItem extends z.ZodType, TFallback extends z.infer<TItem>
   })
 }
 
-interface BooleanRestrictionField {
+interface BooleanRestrictionField<TFeature extends PlatformFeatureMeta> {
   readonly kind: 'boolean-restriction'
   readonly writeSchema: z.ZodOptional<z.ZodBoolean>
   readonly readSchema: z.ZodBoolean
   readonly tolerantSchema: z.ZodType<boolean>
   readonly default: boolean
   readonly enforcement: PermissionGroupEnforcement
-  readonly feature: PlatformFeatureMeta
+  readonly feature: TFeature
 }
 
 interface AllowlistField<TItem extends z.ZodType = z.ZodType> {
@@ -167,10 +167,10 @@ type PermissionGroupField = {
   readonly enforcement: PermissionGroupEnforcement
 }
 
-function booleanRestriction(
+function booleanRestriction<const TFeature extends PlatformFeatureMeta>(
   enforcement: PermissionGroupEnforcement,
-  feature: PlatformFeatureMeta
-): BooleanRestrictionField {
+  feature: TFeature
+): BooleanRestrictionField<TFeature> {
   const schema = z.boolean().describe(feature.hint)
   return {
     kind: 'boolean-restriction',
@@ -635,6 +635,36 @@ export const permissionGroupConfigSchema = z.object(permissionGroupWriteShape)
 
 /** The wire shape: every key present, denylists defaulted. */
 export const permissionGroupReadShape = collectFieldProperty('readSchema')
+
+/** The keys of features still behind a feature flag, which the public API does not name. */
+type UnreleasedConfigKey = {
+  [K in PermissionGroupConfigKey]: PermissionGroupFields[K] extends {
+    feature: { flag: FeatureFlagName }
+  }
+    ? K
+    : never
+}[PermissionGroupConfigKey]
+
+export function isReleasedConfigKey(key: PermissionGroupConfigKey): boolean {
+  const field = PERMISSION_GROUP_FIELDS[key]
+  return !('feature' in field && 'flag' in field.feature)
+}
+
+/**
+ * A config shape as the public API has it. Typed by {@link UnreleasedConfigKey} and filtered by
+ * {@link isReleasedConfigKey}, which read the same property.
+ */
+function releasedShape<S extends Record<PermissionGroupConfigKey, z.ZodType>>(
+  shape: S
+): Omit<S, UnreleasedConfigKey> {
+  const entries = Object.entries(shape).filter(([key]) =>
+    isReleasedConfigKey(key as PermissionGroupConfigKey)
+  )
+  return Object.fromEntries(entries) as Omit<S, UnreleasedConfigKey>
+}
+
+export const releasedPermissionGroupWriteShape = releasedShape(permissionGroupWriteShape)
+export const releasedPermissionGroupReadShape = releasedShape(permissionGroupReadShape)
 
 const tolerantConfigSchema = z.object(collectFieldProperty('tolerantSchema'))
 
