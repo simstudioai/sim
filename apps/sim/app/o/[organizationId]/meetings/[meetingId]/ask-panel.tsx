@@ -1,7 +1,7 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, ComposerActionButton, toast } from '@sim/emcn'
+import { Button, Chip, ComposerActionButton, cn, toast } from '@sim/emcn'
 import { ArrowUp, StopFilled, X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import type { Meeting } from '@/lib/api/contracts/meetings'
@@ -20,7 +20,7 @@ import {
   useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
 import { useMeetingChat } from '@/hooks/queries/meeting-chat'
-import { isInProgress } from '@/hooks/queries/meetings'
+import { isRecording } from '@/hooks/queries/meetings'
 
 const CATCH_ME_UP = 'Catch me up on the last 2 minutes.'
 
@@ -113,7 +113,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   const lastQuestion = useRef('')
-  const live = isInProgress(meeting.status) && meeting.status !== 'processing'
+  const live = isRecording(meeting.status)
   const answering = chat.isSending || chat.isReconnecting
 
   const ask = async (text: string) => {
@@ -216,14 +216,19 @@ export function Ask(props: AskProps) {
 }
 
 interface AskPanelProps extends AskProps {
+  /** Where the panel shows, and how wide. */
+  className?: string
   onClose: () => void
 }
 
-export function AskPanel({ onClose, ...props }: AskPanelProps) {
+export function AskPanel({ className, onClose, ...props }: AskPanelProps) {
   return (
     <aside
       aria-label='Ask'
-      className='flex min-h-0 @max-3xl:w-full w-[400px] shrink-0 flex-col border-[var(--border)] @3xl:border-l'
+      className={cn(
+        'flex min-h-0 @max-3xl:w-full w-[400px] shrink-0 flex-col border-[var(--border)] @3xl:border-l',
+        className
+      )}
     >
       <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
         <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Ask</h2>

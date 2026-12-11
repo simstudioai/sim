@@ -146,7 +146,10 @@ export function TranscriptPanel({
   }
 
   const saying = TRACKS.some((track) => partials[track])
-  const loadingLive = live && hasNextPage && !isFetchNextPageError
+  // A live transcript shows once it is all here, and stays as more of it comes.
+  const [caughtUp, setCaughtUp] = useState(!live)
+  if (!caughtUp && !transcript.isPending && (!hasNextPage || isFetchNextPageError))
+    setCaughtUp(true)
   const copyButton = lines.length > 0 && meeting.transcriptUnavailable === null && (
     <Button
       variant='quiet'
@@ -180,7 +183,7 @@ export function TranscriptPanel({
       )}
       {meeting.transcriptUnavailable ? (
         <EmptyState title={UNAVAILABLE[meeting.transcriptUnavailable]} />
-      ) : transcript.isPending || loadingLive ? (
+      ) : transcript.isPending || !caughtUp ? (
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : lines.length > 0 || saying ? (
         <>
