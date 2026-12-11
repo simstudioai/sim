@@ -172,13 +172,22 @@ describe('uploadToGraphSession', () => {
 
   it('sends the same range again when the connection drops during the answer', async () => {
     const { outcome, requests } = await answerWith([
-      brokenBody(503, () => dropped('ERR_STREAM_PREMATURE_CLOSE')),
+      brokenBody(202, () => dropped('ERR_STREAM_PREMATURE_CLOSE')),
       accepted(),
       created(),
     ])
     expect(outcome).toEqual({ item: { id: 'item-1' } })
     expect(requests).toEqual([first, first, last])
   })
+
+  it.each([401, 403, 507])(
+    'does not retry a %d when the connection drops before its message is read',
+    async (status) => {
+      const { outcome, requests } = await answerWith([brokenBody(status, dropped), cancelled()])
+      expect(outcome).toMatchObject({ error: { status } })
+      expect(requests).toEqual([first, 'DELETE'])
+    }
+  )
 
   it('continues when a dropped range turns out to be stored already', async () => {
     const { outcome, requests } = await answerWith([

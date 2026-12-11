@@ -168,7 +168,9 @@ export async function uploadToGraphSession({
           body: fragment,
           signal,
         })
-        body = parseJson(await response.text())
+        // A refusal stands on its status alone, so losing its message is not a dropped upload.
+        const text = response.ok ? response.text() : response.text().catch(() => '')
+        body = parseJson(await text)
       } catch (error) {
         if (!isRetryableNetworkError(error) || attempt >= MAX_FRAGMENT_ATTEMPTS) throw error
         mayBeStored = true
