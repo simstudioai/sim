@@ -24,7 +24,7 @@ export const worksheetAddTool: ToolConfig<
   description: 'Create a new worksheet (sheet) in a Microsoft Excel workbook',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

@@ -263,6 +263,29 @@ const MICROSOFT_AD_OPTIONAL_SCOPES = [
 ]
 
 /**
+ * Excel's own grant. `Files.ReadWrite` covers only the signed-in user's own files and
+ * `Sites.Read.All` is read-only, so together they read SharePoint workbooks but cannot write them.
+ */
+const MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Files.Read',
+  'Files.ReadWrite',
+  'Sites.Read.All',
+  'offline_access',
+]
+
+/**
+ * Lets Excel write workbooks in SharePoint libraries the user can open. Optional, so an account
+ * connected before Sim requested it stays valid; only a SharePoint write fails for it, with an
+ * error that asks for a reconnect. User-consentable, like Word's grant of the same scope.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES = ['Files.ReadWrite.All']
+
+/**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
  * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
  */
@@ -764,14 +787,11 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: MicrosoftExcelIcon,
         baseProviderIcon: MicrosoftIcon,
         scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Files.Read',
-          'Files.ReadWrite',
-          'Sites.Read.All',
-          'offline_access',
+          ...MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES,
+          ...MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES,
         ],
+        defaultToolScopes: MICROSOFT_EXCEL_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_EXCEL_SHAREPOINT_WRITE_SCOPES,
       },
       'microsoft-intune': {
         name: 'Microsoft Intune',
@@ -796,15 +816,7 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'microsoft-planner',
         icon: MicrosoftPlannerIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Group.ReadWrite.All',
-          'Group.Read.All',
-          'Tasks.ReadWrite',
-          'offline_access',
-        ],
+        scopes: ['openid', 'profile', 'email', 'Tasks.ReadWrite', 'offline_access'],
       },
       'microsoft-powerbi': {
         name: 'Power BI',

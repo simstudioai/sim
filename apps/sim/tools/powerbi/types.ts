@@ -1,3 +1,4 @@
+import type { UserFile } from '@/executor/types'
 import type { OutputProperty, ToolResponse } from '@/tools/types'
 
 interface PowerBIAuthParams {
@@ -31,6 +32,25 @@ type PowerBINotifyOption = 'NoNotification' | 'MailOnFailure' | 'MailOnCompletio
 
 export interface PowerBIRefreshDatasetParams extends PowerBIDatasetParams {
   notifyOption?: PowerBINotifyOption
+}
+
+export interface PowerBIExportReportParams extends PowerBIGetReportParams {
+  format: string
+  pageNames?: string[]
+  reportLevelFilter?: string
+  locale?: string
+  includeHiddenPages?: boolean
+  fileName?: string
+  timeoutSeconds?: number
+}
+
+export interface PowerBIExportReportResponse extends ToolResponse {
+  output: {
+    file: UserFile
+    exportId: string
+    reportName: string | null
+    format: string
+  }
 }
 
 export interface PowerBIGetRefreshHistoryParams extends PowerBIDatasetParams {

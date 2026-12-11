@@ -74,6 +74,50 @@ export function parseGraphErrorFromData(data: unknown): string | undefined {
   return undefined
 }
 
+/** Top-level Graph error code followed by each nested innerError code, capped at depth 5 like {@link parseGraphErrorFromData}. */
+function collectGraphErrorCodes(data: unknown): string[] {
+  const codes: string[] = []
+  const root = toRecord(toRecord(data).error)
+  if (typeof root.code === 'string' && root.code.trim()) codes.push(root.code.trim())
+  let inner: unknown = root.innererror ?? root.innerError
+  for (let depth = 0; inner && typeof inner === 'object' && depth < 5; depth++) {
+    const record = toRecord(inner)
+    if (typeof record.code === 'string' && record.code.trim()) codes.push(record.code.trim())
+    inner = record.innererror ?? record.innerError
+  }
+  return codes
+}
+
+/**
+ * Explains Excel workbook errors in plain words, keeping the provider message.
+ * Session codes are listed at https://learn.microsoft.com/en-us/graph/workbook-error-handling:
+ * every `invalidSession*` code means this session cannot be used again. A new session resumes the
+ * work after `invalidSessionReCreatable` (a missing, expired, or transiently broken session) and
+ * may after `invalidSessionUnexpected` or `invalidSessionAuthentication`; for the rest, such as a
+ * locked or unsupported workbook, it would not help, so only the provider message is shown.
+ */
+export function formatExcelGraphError(data: unknown, status?: number): string | undefined {
+  const providerMessage = parseGraphErrorFromData(data)
+  const codes = collectGraphErrorCodes(data).map((code) => code.toLowerCase())
+  let hint: string | undefined
+  if (codes.includes('invalidsessionrecreatable')) {
+    hint =
+      'The workbook session expired or hit a temporary error. Sessions expire after about 5 minutes without requests (about 7 minutes when changes are not saved). Create a new session, or omit Session ID.'
+  } else if (
+    codes.includes('invalidsessionunexpected') ||
+    codes.includes('invalidsessionauthentication')
+  ) {
+    hint = 'The workbook session can no longer be used. Create a new session, or omit Session ID.'
+  } else if (codes.some((code) => code.startsWith('invalidsession'))) {
+    hint = 'The workbook session can no longer be used; see the Microsoft Graph message.'
+  } else if (status === 403 && codes.includes('accessdenied')) {
+    hint =
+      'If this workbook is in a SharePoint library and the Excel account was connected before Sim asked for SharePoint write access, reconnect it to grant that access.'
+  }
+  if (!hint) return providerMessage
+  return providerMessage ? `${hint} Microsoft Graph: ${providerMessage}` : hint
+}
+
 /**
  * Parse a Microsoft Graph error response body into a string message.
  * Used by API routes that have a Response object rather than parsed data.
@@ -103,6 +147,21 @@ export function parseGraphErrorMessage(
   }
 
   return statusText ? `${status} ${statusText}` : `Microsoft Graph request failed (${status})`
+}
+
+/** Error-body text variant of {@link formatExcelGraphError} for requests made inside a tool. */
+export function formatExcelGraphErrorText(
+  status: number,
+  statusText: string,
+  errorText: string
+): string {
+  const fallback = parseGraphErrorMessage(status, statusText, errorText)
+  try {
+    const data: unknown = JSON.parse(errorText)
+    const message = formatExcelGraphError(data, status)
+    if (message && message !== parseGraphErrorFromData(data)) return message
+  } catch {}
+  return fallback
 }
 
 /**

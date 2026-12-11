@@ -26,7 +26,7 @@ import {
   explainGoogleCalendarError,
   explainGoogleCalendarOwnerError,
 } from '@/tools/google_calendar/errors'
-import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
+import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
 export interface ErrorInfo {
@@ -457,6 +457,14 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'microsoft-excel-errors',
+    description:
+      'Microsoft Graph error format plus plain explanations for expired or unusable Excel workbook sessions and SharePoint file access denials. See https://learn.microsoft.com/en-us/graph/workbook-error-handling',
+    examples: ['Microsoft Excel'],
+    extract: (errorInfo) => formatExcelGraphError(errorInfo?.data, errorInfo?.status),
+    explicitOnly: true,
+  },
+  {
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
     examples: ['Airtable', 'Google APIs'],
@@ -833,6 +841,7 @@ export const ErrorExtractorId = {
   ATLASSIAN_ERRORS: 'atlassian-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
   OUTLOOK_OPTIONAL_SCOPE_ERRORS: 'outlook-optional-scope-errors',
+  MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
   GRAPHQL_ERRORS: 'graphql-errors',
   TWITTER_ERRORS: 'twitter-errors',
   DETAILS_ARRAY: 'details-array',

@@ -1,4 +1,5 @@
 export { powerbiExecuteQueryTool } from '@/tools/powerbi/execute-query'
+export { powerbiExportReportTool } from '@/tools/powerbi/export-report'
 export { powerbiGetDatasetTool } from '@/tools/powerbi/get-dataset'
 export { powerbiGetRefreshHistoryTool } from '@/tools/powerbi/get-refresh-history'
 export { powerbiGetReportTool } from '@/tools/powerbi/get-report'

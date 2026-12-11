@@ -191,6 +191,8 @@ const LONG_RUNNING_TOOL_IDS: ReadonlySet<string> = new Set([
   Ffmpeg.id,
   ApplyFileEdit.id,
   PrepareFileEdit.id,
+  // Waits for Power BI's asynchronous export job under its own timeout (up to an hour).
+  'powerbi_export_report',
 ])
 
 export function toolWatchdogTimeoutMs(toolName: string | undefined): number {

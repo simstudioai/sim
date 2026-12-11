@@ -2,6 +2,7 @@
   "namespace": "powerbi",
   "methods": {
     "powerbi_execute_query": "executeDaxQuery",
+    "powerbi_export_report": "exportReport",
     "powerbi_get_dataset": "getSemanticModel",
     "powerbi_get_refresh_history": "getRefreshHistory",
     "powerbi_get_report": "getReport",
