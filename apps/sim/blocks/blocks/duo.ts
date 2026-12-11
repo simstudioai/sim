@@ -298,8 +298,13 @@ export const DuoBlock: BlockConfig = {
     {
       id: 'waitForResponse',
       title: 'Wait for Response',
-      type: 'switch',
-      defaultValue: true,
+      type: 'dropdown',
+      options: [
+        { label: 'Default (Yes)', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
       condition: { field: 'operation', value: 'duo_send_push' },
     },
     {
@@ -307,10 +312,11 @@ export const DuoBlock: BlockConfig = {
       title: 'Method',
       type: 'dropdown',
       options: [
+        { label: 'Default (Push)', id: '' },
         { label: 'Push', id: 'push' },
         { label: 'Phone Call', id: 'phone' },
       ],
-      value: () => 'push',
+      value: () => '',
       condition: { field: 'operation', value: 'duo_send_push' },
       mode: 'advanced',
     },
@@ -559,10 +565,11 @@ export const DuoBlock: BlockConfig = {
       title: 'Action',
       type: 'dropdown',
       options: [
+        { label: 'Not Set', id: '' },
         { label: 'Quarantine', id: 'true' },
         { label: 'Restore', id: 'false' },
       ],
-      value: () => 'true',
+      value: () => '',
       condition: { field: 'operation', value: 'duo_set_phone_quarantine' },
       required: { field: 'operation', value: 'duo_set_phone_quarantine' },
     },
