@@ -365,9 +365,7 @@ export function Forks() {
                   </div>
                 ) : (
                   <SettingsEmptyState variant='inline'>
-                    {searchTerm.trim()
-                      ? `No forks found matching "${searchTerm}"`
-                      : 'No forks yet — click "Create fork" above to get started'}
+                    {searchTerm.trim() ? `No forks found matching "${searchTerm}"` : 'No forks yet'}
                   </SettingsEmptyState>
                 )}
               </SettingsSection>

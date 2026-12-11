@@ -365,9 +365,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
     try {
       if (shouldUseOrganizationBillingContext && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
 
       const nextLimit = isOnDemandActive
@@ -402,7 +400,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (context === 'organization' && !billingOrganizationId) {
       portalWindow?.close()
       toast.error('Billing unavailable', {
-        description: 'Organization billing context is unavailable. Please refresh and try again.',
+        description: 'Billing is unavailable. Refresh and try again.',
       })
       return
     }
@@ -438,9 +436,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.cancel) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       const returnUrl = getBaseUrl() + window.location.pathname
@@ -466,9 +462,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.restore) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       await betterAuthSubscription.restore({ referenceId: referenceId || '' })

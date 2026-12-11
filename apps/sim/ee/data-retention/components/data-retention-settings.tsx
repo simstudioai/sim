@@ -1031,9 +1031,7 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
   }
 
   if (billingEnabled && !data.isEnterprise) {
-    return (
-      <SettingsEmptyState>Data retention is available on Enterprise plans only.</SettingsEmptyState>
-    )
+    return <SettingsEmptyState>Data retention requires an Enterprise plan.</SettingsEmptyState>
   }
 
   return <DataRetentionForm key={orgId} initialData={data} orgId={orgId} workspaces={workspaces} />

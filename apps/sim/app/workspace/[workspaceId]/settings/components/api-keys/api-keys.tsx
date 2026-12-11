@@ -274,7 +274,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
             {getErrorMessage(apiKeysError, 'Failed to load API keys')}
           </SettingsEmptyState>
         ) : isLoading ? null : personalKeys.length === 0 && workspaceKeys.length === 0 ? (
-          <SettingsEmptyState>Click "Create API key" above to get started</SettingsEmptyState>
+          <SettingsEmptyState>No API keys yet</SettingsEmptyState>
         ) : (
           <div className='flex flex-col gap-6'>
             {showsWorkspaceKeys && !searchTerm.trim() ? (
@@ -437,7 +437,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
           { text: deleteKey?.name ?? 'this key', bold: true },
           ' ',
           { text: 'will immediately revoke access for any integrations using it.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

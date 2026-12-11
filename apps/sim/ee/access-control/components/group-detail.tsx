@@ -1265,11 +1265,11 @@ export function GroupDetail({
         srTitle='Delete Permission Group'
         title='Delete Permission Group'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: viewingGroup.name, bold: true },
           '? ',
           { text: 'All members will be removed from this group.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

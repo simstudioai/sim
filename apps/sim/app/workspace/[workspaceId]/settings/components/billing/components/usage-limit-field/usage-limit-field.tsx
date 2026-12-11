@@ -132,7 +132,7 @@ export function UsageLimitField({
     if (context === 'organization') {
       if (!organizationId) {
         toast.error("Couldn't update usage limit", {
-          description: 'Organization billing context is unavailable. Please refresh and try again.',
+          description: 'Billing is unavailable. Refresh and try again.',
         })
         return
       }

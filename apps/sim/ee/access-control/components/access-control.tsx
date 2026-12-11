@@ -245,9 +245,7 @@ export function AccessControl({
           action={<ChipLink href={requestsHref}>Review requests</ChipLink>}
         >
           {permissionGroups.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              No permission groups yet. Click "Create group" to get started.
-            </SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No permission groups yet</SettingsEmptyState>
           ) : filteredGroups.length === 0 ? (
             <SettingsEmptyState variant='inline'>
               No groups found matching "{searchTerm}"

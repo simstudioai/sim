@@ -232,11 +232,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
         onOpenChange={setShowDeleteConfirm}
         srTitle='Delete drain'
         title='Delete drain'
-        text={[
-          'Are you sure you want to delete ',
-          { text: drain.name, bold: true },
-          '? This action cannot be undone.',
-        ]}
+        text={['Delete ', { text: drain.name, bold: true }, '? This cannot be undone.']}
         confirm={{ label: 'Delete', onClick: handleConfirmDelete }}
       />
     </>

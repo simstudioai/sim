@@ -125,9 +125,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   }
 
   if (billingEnabled && !billing.data?.data.hasEnterprisePlan) {
-    return (
-      <SettingsEmptyState>Single Sign-On is available on Enterprise plans only.</SettingsEmptyState>
-    )
+    return <SettingsEmptyState>Single sign-on requires an Enterprise plan.</SettingsEmptyState>
   }
 
   return (

@@ -523,13 +523,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         srTitle='Delete API Key'
         title='Delete API Key'
         text={[
-          'Are you sure you want to delete the ',
+          'Delete the ',
           { text: deleteMeta?.name ?? 'selected', bold: true },
           ' API key? ',
           isDeletingLastKey
             ? { text: lastKeyDeleteMessage, error: true }
             : `Requests will continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

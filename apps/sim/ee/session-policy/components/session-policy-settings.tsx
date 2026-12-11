@@ -160,9 +160,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
   if (billingEnabled && !initialData.isEnterprise) {
     return (
       <SettingsPanel>
-        <SettingsEmptyState>
-          Session policies are available on Enterprise plans only.
-        </SettingsEmptyState>
+        <SettingsEmptyState>Session policies require an Enterprise plan.</SettingsEmptyState>
       </SettingsPanel>
     )
   }

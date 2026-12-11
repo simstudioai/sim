@@ -156,7 +156,7 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
       </div>
       {changesAllMembersPolicy && (
         <p className='text-[var(--text-muted)] text-caption'>
-          This group will apply only to mapped members. This can’t be undone.
+          This group will apply only to mapped members. This cannot be undone.
         </p>
       )}
     </div>
