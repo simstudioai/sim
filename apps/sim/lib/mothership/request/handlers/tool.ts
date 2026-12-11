@@ -16,6 +16,7 @@ import {
   type AsyncTerminalCompletionSnapshot,
 } from '@/lib/mothership/async-runs/lifecycle'
 import { getAsyncToolCall, upsertAsyncToolCall } from '@/lib/mothership/async-runs/repository'
+import { isToolAllowed } from '@/lib/mothership/chat/policy'
 import {
   CLIENT_TOOL_RESULT_TIMEOUT_MS,
   COPILOT_WORKFLOW_TOOL_CLIENT_GRACE_MS,
@@ -292,6 +293,12 @@ export async function prePersistClientExecutableToolCall(
   const isPartial = data.partial === true || isGenerating
   // Only a live, complete call can be held behind a prompt; drop the stamp on any other frame.
   if (data.replay || isPartial) {
+    if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
+    return
+  }
+
+  // The server refuses it as it would run it, so nothing asks the person about it or hands it to them.
+  if (!isToolAllowed(execContext?.chatPolicy, data.execName ?? data.toolName)) {
     if (data.status === TOOL_AWAITING_APPROVAL_STATUS) data.status = undefined
     return
   }
@@ -1047,6 +1054,11 @@ async function dispatchToolExecution(
     if (options.autoExecuteTools === false) return null
     if (abortPendingToolIfStreamDead(toolCall, toolCallId, options, context)) return null
     return fireToolExecution()
+  }
+
+  if (!isToolAllowed(execContext.chatPolicy, toolCall.execName ?? toolName)) {
+    registerPendingToolPromise(context, toolCallId, fireToolExecution())
+    return
   }
 
   const assistantAction =

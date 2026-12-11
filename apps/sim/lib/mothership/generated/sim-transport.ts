@@ -2,6 +2,7 @@
 // Regenerate with `bun run contracts:sync` in the worker.
 
 import { z } from "zod";
+import { LiveReferencesRequest } from "./chat-policy";
 import { RecallChatsRequest } from "./chat-recall";
 import { IntegrationCatalogRequest } from "./integration-catalog";
 import { MemoryNotesAccessInput } from "./memory-notes-access";
@@ -39,6 +40,7 @@ export const SimControlOperation = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("workspace_context"), input: z.object({ workspaceId: z.uuid() }) }),
   z.object({ kind: z.literal("integration_catalog"), input: IntegrationCatalogRequest }),
   z.object({ kind: z.literal("recall_chats"), input: RecallChatsRequest }),
+  z.object({ kind: z.literal("live_references"), input: LiveReferencesRequest }),
 ]);
 export type SimControlOperation = z.infer<typeof SimControlOperation>;
 

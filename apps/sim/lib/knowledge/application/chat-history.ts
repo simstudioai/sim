@@ -23,6 +23,7 @@ import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citation
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
 import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
+import { isListedChat } from '@/lib/mothership/chat/policy'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -156,7 +157,7 @@ function answerExcerpt(content: string | null): string | undefined {
  * Assistant and agent chats in the organization (including those asked through the Slack app and
  * Search MCP `chat`), and home chats in the organization's workspaces the caller can still open.
  * Deleted conversations and messages, automated task and job turns, inbox email turns, workflow
- * copilot chats and benchmark runs are left out. The caller is always the authenticated person;
+ * copilot chats, benchmark runs and questions asked on a meeting are left out. The caller is always the authenticated person;
  * no input names anyone else.
  */
 export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
@@ -236,7 +237,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
             )
           ),
           isNull(copilotChats.deletedAt),
-          sql`${copilotChats.config}->'benchmark' IS NULL`
+          isListedChat()
         )
       )
     if (!chats.length)

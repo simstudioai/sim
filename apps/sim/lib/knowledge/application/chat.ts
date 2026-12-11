@@ -34,6 +34,7 @@ import {
   type PersistedMessage,
   stripToolResultOutput,
 } from '@/lib/mothership/chat/persisted-message'
+import { isListedChat } from '@/lib/mothership/chat/policy'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
 import {
@@ -112,6 +113,7 @@ async function findConversation(chatId: string, userId: string, organizationId: 
         eq(copilotChats.organizationId, organizationId),
         eq(copilotChats.type, 'mothership'),
         isNull(copilotChats.deletedAt),
+        isListedChat(),
         sql`${conversationModeSelection} = 'assistant'`
       )
     )

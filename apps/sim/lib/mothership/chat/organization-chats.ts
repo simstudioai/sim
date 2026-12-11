@@ -7,7 +7,9 @@ import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
+import type { MeetingChatMark } from '@/lib/mothership/chat/policy'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
@@ -132,26 +134,37 @@ export const createOrganizationChat = {
   },
 }
 
-/** Called after canonical membership and mode authorization by ordinary chat or benchmark orchestration. */
+/** What binds a chat to something else for good; a marked chat is never among a person's own. */
+type OrganizationChatMark =
+  | { benchmark: { id: string; operatorUserId: string } }
+  | { meeting: MeetingChatMark }
+
+/** Called after canonical membership and mode authorization by the operation that needs the chat. */
 export async function createOrganizationChatRecord(
   context: { userId: string; organizationId: string },
   mode: 'agent' | 'assistant' | 'plan',
-  benchmark?: { id: string; operatorUserId: string }
+  mark?: OrganizationChatMark,
+  tx?: DbTransaction
 ) {
-  const [chat] = await db
+  const [chat] = await (tx ?? db)
     .insert(copilotChats)
     .values({
       userId: context.userId,
       organizationId: context.organizationId,
-      memorySpaceId: await selectedMemorySpaceForNewChat(context.userId, context.organizationId),
+      memorySpaceId: await selectedMemorySpaceForNewChat(
+        context.userId,
+        context.organizationId,
+        undefined,
+        tx
+      ),
       type: 'mothership',
-      config: { conversationMode: mode, ...(benchmark ? { benchmark } : {}) },
+      config: { conversationMode: mode, ...mark },
       model: MOTHERSHIP_CHAT_DEFAULT_MODEL,
       lastSeenAt: new Date(),
     })
     .returning({ id: copilotChats.id })
   if (!chat) throw new Error('Failed to create organization conversation')
-  if (!benchmark) publishChatStatusChanged(context, { chatId: chat.id, type: 'created' })
+  if (!mark) publishChatStatusChanged(context, { chatId: chat.id, type: 'created' })
   return chat
 }
 

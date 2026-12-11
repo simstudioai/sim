@@ -86,8 +86,8 @@ const STOPWORDS = new Set([
  * The query's distinctive terms, longest first, each counted once whatever its case. Fewer than
  * two means an any-term query would match the same pages as the all-terms one.
  */
-export function significantTerms(query: string): string[] {
-  return distinctTerms(query, (term) => term.toLowerCase())
+export function significantTerms(query: string, minLength?: number): string[] {
+  return distinctTerms(query, (term) => term.toLowerCase(), minLength)
 }
 
 /** A two-letter word written in capitals, such as `IT` or `US`, is an acronym, not a stopword. */
