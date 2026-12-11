@@ -8,7 +8,10 @@ import {
   isCanonicalPair,
   resolveCanonicalMode,
 } from '@sim/workflow-code/catalog/canonical-index'
-import { isHosted as isHostedDeployment } from '@/lib/core/config/env-flags'
+import {
+  getAllowedModelProvidersFromEnv,
+  isHosted as isHostedDeployment,
+} from '@/lib/core/config/env-flags'
 import { isOllamaAvailable } from '@/lib/core/utils/urls'
 import { isIntegrationDeploymentAvailableForVisibility } from '@/lib/integrations/availability.server'
 import { mcpOperationPolicySchema } from '@/lib/mcp/operation-policy'
@@ -546,14 +549,12 @@ function validateRouterRouteEntry(route: unknown, index: number): string | null 
 }
 
 /**
- * Validates one fallback-model row. Returns an error string or null when valid.
- *
- * Refuses rather than repairs: an unknown model, sim-auto, or a raw key is an
- * authoring mistake the caller must see. A missing React-key `id` is the one
- * thing filled in, since it carries no meaning.
+ * The model ids a field's saved value names (the value itself, or each fallback row's model),
+ * which stay writable once `ALLOWED_MODEL_PROVIDERS` hides them. Empty when the allowlist is
+ * unset, so validation without one is exactly what it was.
  */
-/** The model ids a field's saved value names: the value itself, or each fallback row's model. */
 function savedModelIds(savedValue: unknown): ReadonlySet<string> {
+  if (getAllowedModelProvidersFromEnv() === null) return new Set()
   if (typeof savedValue === 'string') return new Set([savedValue.trim()])
   if (!Array.isArray(savedValue)) return new Set()
   return new Set(
@@ -563,6 +564,13 @@ function savedModelIds(savedValue: unknown): ReadonlySet<string> {
   )
 }
 
+/**
+ * Validates one fallback-model row. Returns an error string or null when valid.
+ *
+ * Refuses rather than repairs: an unknown model, sim-auto, or a raw key is an
+ * authoring mistake the caller must see. A missing React-key `id` is the one
+ * thing filled in, since it carries no meaning.
+ */
 function validateFallbackModelEntry(
   item: any,
   index: number,
@@ -582,7 +590,7 @@ function validateFallbackModelEntry(
   if (isEvaluationModel(model)) {
     return `${where}: ${model} is an evaluation model and cannot serve as a chat fallback`
   }
-  if (!isRunnableModelId(model)) {
+  if (!isRunnableModelId(model) && !savedModels.has(model)) {
     const suggestions = suggestModelIdsForUnknownModel(model)
     const suggestionText =
       suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''
@@ -628,8 +636,9 @@ function isRunnableModelId(model: string): boolean {
 
 /**
  * The refusal for writing a model the deployment keeps out of its pickers, or null when it offers
- * it. A model the field already holds (`savedModels`) is exempt, so a saved workflow that names a
- * model the deployment has since hidden can still be edited and re-saved; it is refused when it
+ * it. With an allowlist set, a model the field already holds (`savedModels`) is exempt, here and
+ * from the runnable-id check, so a saved workflow that names a model the deployment has since hidden (an Ollama name
+ * once Ollama is no longer allowed, say) can still be edited and re-saved; it is refused when it
  * runs, as before.
  */
 function hiddenModelError(model: string, savedModels: ReadonlySet<string>): string | null {
@@ -1073,7 +1082,7 @@ export function validateValueForSubBlockType(
             },
           }
         }
-        if (trimmed !== '' && !isRunnableModelId(trimmed)) {
+        if (trimmed !== '' && !isRunnableModelId(trimmed) && !savedModels.has(trimmed)) {
           const suggestions = suggestModelIdsForUnknownModel(trimmed)
           const suggestionText =
             suggestions.length > 0 ? ` Valid options include: ${suggestions.join(', ')}.` : ''

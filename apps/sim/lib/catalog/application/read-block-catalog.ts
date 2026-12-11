@@ -6,7 +6,7 @@ import {
   resolveCatalogGate,
   withCatalogBlockScope,
 } from '@/lib/catalog/application/context'
-import { withoutHiddenModels } from '@/lib/catalog/application/model-visibility'
+import { withDeploymentModels } from '@/lib/catalog/application/deployment-models'
 import { catalogOperations } from '@/lib/catalog/application/operations'
 import { projectBlockDetail } from '@/lib/catalog/projection/block-detail'
 import { CONTAINER_BLOCK_DETAILS } from '@/lib/catalog/projection/container-blocks'
@@ -32,7 +32,7 @@ export const readBlockCatalog = defineAuthorizedWorkspaceUseCase({
           ...getAllBlocks()
             .filter((block) => !block.sunset && isBlockVisibleToCaller(block, gate))
             .map((block) =>
-              withoutHiddenModels(
+              withDeploymentModels(
                 projectBlockDetail(block, { deployment: { hostedKeys: isHosted } }),
                 block
               )

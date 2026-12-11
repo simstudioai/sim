@@ -43,7 +43,10 @@ import {
   ollamaEmbeddingModelName,
   resolveDimensions,
 } from '@/lib/embeddings/catalog'
-import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
+import {
+  EmbeddingConfigurationError,
+  EmbeddingProviderNotAllowedError,
+} from '@/lib/embeddings/configuration-error'
 import { getEmbeddingResponseDiagnostic } from '@/lib/embeddings/error-diagnostics'
 import { resolveProviderKey } from '@/lib/embeddings/keys'
 import { DEFAULT_OPENROUTER_EMBEDDING_MODEL } from '@/lib/embeddings/openrouter-models'
@@ -391,8 +394,13 @@ function resolveKeyedProvider(
  */
 function assertEmbeddingProviderAllowed(provider: EmbeddingProviderKind): void {
   if (isEmbeddingProviderAllowed(provider, getAllowedModelProvidersFromEnv())) return
-  throw new EmbeddingConfigurationError(
-    `Embeddings from ${provider} are unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}.`
+  throw new EmbeddingProviderNotAllowedError(provider, EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
+}
+
+/** Whether the deployment configures an Azure OpenAI override for OpenAI embedding models. */
+function isAzureEmbeddingConfigured(): boolean {
+  return Boolean(
+    env.AZURE_OPENAI_API_KEY && env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_VERSION
   )
 }
 
@@ -1265,12 +1273,35 @@ function resolveEnvironmentOpenAIKey(): string {
   return getRotatingApiKey('openai')
 }
 
+/**
+ * The providers that can embed knowledge with `model` on this deployment: its catalog provider,
+ * and for an OpenAI model the Azure OpenAI override when it is configured and, off hosted Sim
+ * with `OPENROUTER_API_KEY` set, the OpenRouter fallback chain. Knowledge-base creation asks it whether
+ * `ALLOWED_MODEL_PROVIDERS` leaves the model any route.
+ */
+export function knowledgeEmbeddingProviders(
+  model: string,
+  hosted: boolean
+): EmbeddingProviderKind[] {
+  const { provider } = getEmbeddingModelInfo(model)
+  if (provider !== 'openai') return [provider]
+  return [
+    'openai',
+    ...(isAzureEmbeddingConfigured() ? (['azure-openai'] as const) : []),
+    ...(!hosted && env.OPENROUTER_API_KEY ? (['openrouter'] as const) : []),
+  ]
+}
+
 async function resolveKnowledgeFallback(options: KnowledgeProviderOptions, hosted: boolean) {
   const model = options.model ?? DEFAULT_EMBEDDING_MODEL
+  if (!knowledgeEmbeddingProviders(model, hosted).includes('openrouter')) return null
   const info = getEmbeddingModelInfo(model)
-  if (hosted || !env.OPENROUTER_API_KEY || info.provider !== 'openai') return null
   const dimensions = resolveDimensions(info, options.dimensions)
-  const workspaceKey = options.workspaceId ? await getBYOKKey(options.workspaceId, 'openai') : null
+  /** A workspace's OpenAI key is never read when `ALLOWED_MODEL_PROVIDERS` leaves OpenAI out. */
+  const workspaceKey =
+    options.workspaceId && isEmbeddingProviderAllowed('openai', getAllowedModelProvidersFromEnv())
+      ? await getBYOKKey(options.workspaceId, 'openai')
+      : null
   const capabilityValues = {
     ...env,
     /**

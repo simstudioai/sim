@@ -549,17 +549,29 @@ async function parseDocument(
 }> {
   const isPDF = mimeType === 'application/pdf'
   const isImage = OCR_IMAGE_MIME_TYPES.has(mimeType)
-  const mistralApiKey = await getMistralApiKey(workspaceId)
+  /**
+   * A Mistral that `ALLOWED_MODEL_PROVIDERS` leaves out never has a workspace's key read for it.
+   * The deployment's own key still lets OCR selection resolve to it, and an explicit
+   * `OCR_PROVIDER=mistral` selects it without a key, so the refusal below names the setting.
+   */
+  const mistralAllowed = isModelProviderAllowlisted('mistral')
+  const mistralApiKey = mistralAllowed
+    ? await getMistralApiKey(workspaceId)
+    : env.MISTRAL_API_KEY || null
   access.signal?.throwIfAborted()
 
   if (isPDF || isImage) {
-    const ocrProvider = requireCapability(OCR_CAPABILITY, {
-      OCR_PROVIDER: env.OCR_PROVIDER,
-      OCR_AZURE_API_KEY: env.OCR_AZURE_API_KEY,
-      OCR_AZURE_ENDPOINT: env.OCR_AZURE_ENDPOINT,
-      OCR_AZURE_MODEL_NAME: env.OCR_AZURE_MODEL_NAME,
-      MISTRAL_API_KEY: mistralApiKey,
-    }).providerId
+    const selectsRefusedMistral =
+      !mistralAllowed && env.OCR_PROVIDER?.trim().toLowerCase() === 'mistral'
+    const ocrProvider = selectsRefusedMistral
+      ? 'mistral'
+      : requireCapability(OCR_CAPABILITY, {
+          OCR_PROVIDER: env.OCR_PROVIDER,
+          OCR_AZURE_API_KEY: env.OCR_AZURE_API_KEY,
+          OCR_AZURE_ENDPOINT: env.OCR_AZURE_ENDPOINT,
+          OCR_AZURE_MODEL_NAME: env.OCR_AZURE_MODEL_NAME,
+          MISTRAL_API_KEY: mistralApiKey,
+        }).providerId
     /**
      * An OCR vendor `ALLOWED_MODEL_PROVIDERS` leaves out is never called, a workspace's own Mistral
      * key included: PDFs fall back to the local parser, and images, which only OCR can read, fail.

@@ -11,6 +11,7 @@ import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
+import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
@@ -172,9 +173,9 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
         )
       }
       /**
-       * The saved state, read once and only for a model field: a model the workflow already holds
-       * stays writable after the deployment hides it, so a whole-state replace of a saved
-       * workflow is not refused for a block it leaves as it was.
+       * The saved state, read once and only for a model field with an allowlist set: a model the
+       * workflow already holds stays writable after `ALLOWED_MODEL_PROVIDERS` hides it, so a
+       * whole-state replace of a saved workflow is not refused for a block it leaves as it was.
        */
       let saved = previous
       const savedValueOf = async (blockId: string, blockType: string, fieldId: string) => {
@@ -209,7 +210,8 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
             field.id,
             block.type,
             blockId,
-            isCatalogModelField(field) || field.type === 'model-fallback-list'
+            getAllowedModelProvidersFromEnv() !== null &&
+              (isCatalogModelField(field) || field.type === 'model-fallback-list')
               ? await savedValueOf(blockId, block.type, fieldId)
               : undefined
           )

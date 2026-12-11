@@ -1,4 +1,4 @@
-import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { mockEnvObject } from '@sim/testing/mocks/env.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -36,9 +36,37 @@ describe('getConfiguredKbEmbedding', () => {
 
     mockEnvObject.KB_EMBEDDING_MODEL = undefined
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['azure-openai'])
-    await expect(getConfiguredKbEmbedding()).resolves.toMatchObject({
-      model: 'text-embedding-3-small',
+    await expect(getConfiguredKbEmbedding()).rejects.toMatchObject({ code: 'conflict' })
+    Object.assign(mockEnvObject, {
+      AZURE_OPENAI_API_KEY: 'azure-key',
+      AZURE_OPENAI_ENDPOINT: 'https://example.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-10-21',
     })
+    try {
+      await expect(getConfiguredKbEmbedding()).resolves.toMatchObject({
+        model: 'text-embedding-3-small',
+      })
+    } finally {
+      Object.assign(mockEnvObject, {
+        AZURE_OPENAI_API_KEY: undefined,
+        AZURE_OPENAI_ENDPOINT: undefined,
+        AZURE_OPENAI_API_VERSION: undefined,
+      })
+    }
+  })
+
+  it('counts OpenRouter as a route only where the knowledge fallback chain can use it', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openrouter'])
+    mockEnvObject.OPENROUTER_API_KEY = 'or-key'
+    try {
+      await expect(getConfiguredKbEmbedding()).resolves.toMatchObject({
+        model: 'text-embedding-3-small',
+      })
+      setEnvFlags({ isHosted: true })
+      await expect(getConfiguredKbEmbedding()).rejects.toMatchObject({ code: 'conflict' })
+    } finally {
+      mockEnvObject.OPENROUTER_API_KEY = undefined
+    }
   })
 
   it('accepts any storable width from a model on the deployment’s own Ollama', async () => {

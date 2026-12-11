@@ -8,17 +8,17 @@ import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import { env, envNumber } from '@/lib/core/config/env'
-import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
+import { getAllowedModelProvidersFromEnv, isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { embedKnowledge } from '@/lib/embeddings'
 import { getKbEligibleModels, isOllamaEmbeddingModel } from '@/lib/embeddings/catalog'
-import { EmbeddingInputLimitError } from '@/lib/embeddings/client'
+import { EmbeddingInputLimitError, knowledgeEmbeddingProviders } from '@/lib/embeddings/client'
 import {
   getOllamaEmbeddingModelMetadata,
   OllamaEmbeddingModelNotFoundError,
   OllamaEmbeddingWidthUnknownError,
 } from '@/lib/embeddings/ollama-model-catalog.server'
-import type { EmbeddingBatchCheckpoints, EmbeddingProviderKind } from '@/lib/embeddings/types'
+import type { EmbeddingBatchCheckpoints } from '@/lib/embeddings/types'
 import { PermanentDocumentProcessingError } from '@/lib/knowledge/documents/processing-error'
 import {
   assertKbEmbeddingModel,
@@ -48,16 +48,20 @@ export interface KbEmbeddingTarget {
 }
 
 /**
- * `model`, when `ALLOWED_MODEL_PROVIDERS` lets some provider embed with it: an OpenAI model also
- * runs through Azure OpenAI or OpenRouter. Otherwise creation is refused up front, the same way an
+ * `model`, when `ALLOWED_MODEL_PROVIDERS` lets one of the providers that would embed with it here
+ * (`knowledgeEmbeddingProviders`) do so. Otherwise creation is refused up front, the same way an
  * unsupported `KB_EMBEDDING_MODEL` is, rather than every document failing once indexing starts.
  */
 function allowedKbEmbeddingModel(model: string): string {
   const { provider } = getEmbeddingModelInfo(model)
-  const providers: EmbeddingProviderKind[] =
-    provider === 'openai' ? ['openai', 'azure-openai', 'openrouter'] : [provider]
   const allowed = getAllowedModelProvidersFromEnv()
-  if (providers.some((candidate) => isEmbeddingProviderAllowed(candidate, allowed))) return model
+  if (
+    knowledgeEmbeddingProviders(model, isHosted).some((candidate) =>
+      isEmbeddingProviderAllowed(candidate, allowed)
+    )
+  ) {
+    return model
+  }
   logger.error(
     'ALLOWED_MODEL_PROVIDERS leaves out the provider of the knowledge-base embedding model',
     {

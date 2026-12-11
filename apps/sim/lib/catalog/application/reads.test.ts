@@ -9,6 +9,7 @@ import {
   customBlockOperationsMock,
   customBlockOperationsMockFns,
 } from '@sim/testing/mocks/custom-block-operations.mock'
+import { setEnv } from '@sim/testing/mocks/env.mock'
 import {
   integrationsAvailabilityMock,
   integrationsAvailabilityMockFns,
@@ -65,6 +66,7 @@ import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
 import { getAllBlocks, getBlock, getBlockMeta, getLatestBlockForViewer } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
 import { getModelOptions } from '@/blocks/utils'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
 
@@ -317,6 +319,35 @@ describe('catalog block and tool reads', () => {
       }
     } finally {
       envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockReturnValue(null)
+    }
+  })
+
+  it('advertises the deployment default model in the bulk catalog as in the block read', async () => {
+    const modelBlock = block({
+      type: 'model_block',
+      subBlocks: [
+        {
+          id: 'model',
+          type: 'combobox',
+          title: 'Model',
+          options: getModelOptions,
+          defaultValue: DEFAULT_BLOCK_MODEL,
+        },
+      ],
+    })
+    mocks.getAllBlocks.mockReturnValue([modelBlock])
+    setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+    try {
+      const { blocks } = await readBlockCatalog.execute({
+        principal: session,
+        input: { workspaceId: WORKSPACE_ID },
+      })
+      const field = blocks
+        .find((entry) => entry.id === 'model_block')
+        ?.inputSchema.find((entry) => entry.id === 'model')
+      expect(field?.defaultValue).toBe('bedrock/anthropic.claude-sonnet-5-5')
+    } finally {
+      setEnv({ DEFAULT_MODEL: undefined })
     }
   })
 

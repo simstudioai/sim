@@ -537,7 +537,11 @@ describe('ALLOWED_MODEL_PROVIDERS', () => {
         projectInputs: null,
       }).catch((e) => e)
       expect(error).toBeInstanceOf(EmbeddingConfigurationError)
-      expect(error.message).toContain('ALLOWED_MODEL_PROVIDERS')
+      expect(error).toMatchObject({
+        reason: 'provider_not_allowed',
+        recovery: expect.stringContaining('ALLOWED_MODEL_PROVIDERS'),
+        message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS'),
+      })
     }
     await expect(
       embedOpenRouter(['hello'], {
@@ -548,6 +552,29 @@ describe('ALLOWED_MODEL_PROVIDERS', () => {
       })
     ).rejects.toBeInstanceOf(EmbeddingConfigurationError)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('never reads a workspace OpenAI key for the knowledge chain when OpenAI is left out', async () => {
+    allowProviders('openrouter')
+    setEnv({ OPENROUTER_API_KEY: 'or-test' })
+    mockGetBYOKKey.mockResolvedValue({ apiKey: 'workspace-openai-test', isBYOK: true })
+    fetchMock.mockImplementation(async () => jsonResponse(openAICompatibleBody([[1, 2]])))
+
+    await embedKnowledgeForDeployment(
+      ['hello'],
+      {
+        model: 'text-embedding-3-small',
+        dimensions: 1536,
+        projectInputs: null,
+        workspaceId: 'workspace-1',
+      },
+      false
+    )
+
+    expect(mockGetBYOKKey).not.toHaveBeenCalledWith('workspace-1', 'openai')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://openrouter.ai/api/v1/embeddings',
+    ])
   })
 
   it('embeds with OpenAI rather than an Azure override the list leaves out', async () => {
