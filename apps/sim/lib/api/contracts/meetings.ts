@@ -46,8 +46,9 @@ const recordingResponse = {
 }
 
 /**
- * A line as the recorder heard it. Malformed lines are repaired rather than refused: a refused
- * batch can never be uploaded, and the recorder waits for every line before it ends a meeting.
+ * A line as the recorder heard it. Text and offsets come from speech-to-text, so they are repaired
+ * rather than refused: the recorder waits for every line before it ends a meeting. The fields the
+ * recorder itself writes must be right.
  */
 const lineSchema = z
   .object({

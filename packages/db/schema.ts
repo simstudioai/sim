@@ -10249,6 +10249,7 @@ export const meetingAttendee = pgTable(
   (table) => [
     primaryKey({ name: 'meeting_attendee_pk', columns: [table.meetingId, table.email] }),
     index('meeting_attendee_email_idx').on(table.email),
+    check('meeting_attendee_email_check', sql`${table.email} = lower(${table.email})`),
   ]
 )
 

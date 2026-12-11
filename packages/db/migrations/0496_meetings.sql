@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS "meeting_attendee" (
 	"email" text NOT NULL,
 	"name" text,
 	"is_organizer" boolean DEFAULT false NOT NULL,
-	CONSTRAINT "meeting_attendee_pk" PRIMARY KEY("meeting_id","email")
+	CONSTRAINT "meeting_attendee_pk" PRIMARY KEY("meeting_id","email"),
+	CONSTRAINT "meeting_attendee_email_check" CHECK ("meeting_attendee"."email" = lower("meeting_attendee"."email"))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "meeting_chat" (

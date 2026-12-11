@@ -1,5 +1,5 @@
 {
-  "id": "76565f92-d232-42d9-97fe-7ce05d0763d8",
+  "id": "5976bd21-875c-4047-bfc0-4d04419c360d",
   "prevId": "81b6515a-6c85-4ee9-ae12-9c1572a06dc4",
   "version": "7",
   "dialect": "postgresql",
@@ -16134,7 +16134,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "meeting_attendee_email_check": {
+          "name": "meeting_attendee_email_check",
+          "value": "\"meeting_attendee\".\"email\" = lower(\"meeting_attendee\".\"email\")"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.meeting_chat": {
