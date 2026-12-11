@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { meeting, meetingShare, user } from '@sim/db/schema'
 import { and, asc, eq, isNull } from 'drizzle-orm'
+import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -54,6 +55,7 @@ export async function shareMeeting(
 ) {
   const recipients = [...new Set(userIds)]
   return db.transaction(async (tx) => {
+    await acquireSharedOrganizationMutationLock(tx, actor.organizationId)
     await holdMembership(tx, actor)
     const members = await holdMembers(tx, actor.organizationId, recipients)
     const [own] = await selectOwnMeeting(tx, actor, meetingId).for('update')
@@ -82,15 +84,21 @@ export async function shareMeeting(
 /** Ends a person's access, telling whether they had it. */
 export async function unshareMeeting(
   actor: MeetingActor,
-  { meetingId, userId }: { meetingId: string; userId: string }
+  { meetingId, userId }: { meetingId: string; userId: string },
+  /** Runs in the transaction that ends the access, if they had it. */
+  onRemoved: (tx: DbTransaction) => Promise<void>
 ): Promise<boolean> {
-  const [own] = await selectOwnMeeting(db, actor, meetingId)
-  if (!own) throw new MeetingNotFoundError()
-  const removed = await db
-    .delete(meetingShare)
-    .where(and(eq(meetingShare.meetingId, meetingId), eq(meetingShare.userId, userId)))
-    .returning({ userId: meetingShare.userId })
-  return removed.length > 0
+  return db.transaction(async (tx) => {
+    const [own] = await selectOwnMeeting(tx, actor, meetingId)
+    if (!own) throw new MeetingNotFoundError()
+    const removed = await tx
+      .delete(meetingShare)
+      .where(and(eq(meetingShare.meetingId, meetingId), eq(meetingShare.userId, userId)))
+      .returning({ userId: meetingShare.userId })
+    if (removed.length === 0) return false
+    await onRemoved(tx)
+    return true
+  })
 }
 
 /** Someone the owner's meeting is shared with. */

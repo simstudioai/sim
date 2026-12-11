@@ -34,6 +34,18 @@ import { MEETING_STT_MODEL } from '@/lib/meetings/constants'
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
+const audit = vi.hoisted(() => ({ fail: false }))
+vi.mock('@sim/audit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sim/audit')>()
+  return {
+    ...actual,
+    recordAuditOnce: async (...args: Parameters<typeof actual.recordAuditOnce>) => {
+      if (audit.fail) throw new Error('connection lost')
+      return actual.recordAuditOnce(...args)
+    },
+  }
+})
+
 const { mockSendEmail, mockHasEmailService } = emailMailerMockFns
 const MAC = 'mac-1'
 
@@ -179,6 +191,7 @@ async function whileHeld<T>(
 }
 
 beforeEach(async () => {
+  audit.fail = false
   organizationId = await addOrganization()
   owner = await addMember()
   colleague = await addMember()
@@ -329,6 +342,21 @@ describe('sharing at the same moment as', () => {
   })
 })
 
+it('an admin it is shared with removing the owner, without either waiting for the other', async () => {
+  await db.update(member).set({ role: 'admin' }).where(eq(member.userId, colleague))
+  const id = await addMeeting()
+  const [membership] = await db.select().from(member).where(eq(member.userId, owner))
+  const removal = { userId: owner, organizationId, memberId: membership.id, actorUserId: colleague }
+  const sharing = vi.fn()
+  const removed = await whileHeld(
+    (tx) => tx.select().from(member).where(eq(member.userId, colleague)).for('update'),
+    () => removeUserFromOrganization({ ...removal, skipBillingLogic: true }),
+    () => share(id).catch(sharing)
+  )
+  expect(removed).toMatchObject({ success: true })
+  expect(sharing).toHaveBeenCalledWith(expect.objectContaining({ code: 'not_found' }))
+})
+
 describe('unsharing', () => {
   it('ends access at once, and again without complaint', async () => {
     const id = await addMeeting()
@@ -339,6 +367,15 @@ describe('unsharing', () => {
     await expect(unshare(id)).resolves.toEqual({ removed: false })
     await expect(resend(id)).rejects.toMatchObject({ code: 'not_found' })
   })
+})
+
+it('ends no access that it could not record', async () => {
+  const id = await addMeeting()
+  await share(id)
+  audit.fail = true
+  await expect(unshare(id)).rejects.toThrow('connection lost')
+  audit.fail = false
+  expect(await sharedWith(id)).toEqual([colleague])
 })
 
 describe('email', () => {
@@ -427,8 +464,8 @@ it('audits who gained and lost access, without the meeting’s title', async () 
       .select()
       .from(auditLog)
       .where(and(eq(auditLog.resourceId, id), eq(auditLog.resourceType, 'meeting')))
-  await vi.waitFor(async () => expect(await entries()).toHaveLength(3))
   const rows = await entries()
+  expect(rows).toHaveLength(3)
   expect(rows.map((row) => row.action).sort()).toEqual([
     'meeting.shared',
     'meeting.shared',

@@ -4,6 +4,7 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
+import type { DbTransaction } from '@/lib/db/types'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { sendShareEmails } from '@/lib/meetings/share-email'
@@ -24,15 +25,31 @@ interface PersonInput extends MeetingInput {
 const requireEnabled = <I extends MeetingInput>({ input }: OrganizationUseCaseContext<I>) =>
   requireMeetingsEnabled(input.organizationId)
 
-/** Leaves out the meeting's title: admins read the audit log but cannot open meetings. */
-function auditShare(shared: boolean, meetingId: string, targetUserId: string) {
-  return {
-    action: shared ? AuditAction.MEETING_SHARED : AuditAction.MEETING_UNSHARED,
-    resourceType: AuditResourceType.MEETING,
-    resourceId: meetingId,
-    description: shared ? 'Shared a meeting' : 'Stopped sharing a meeting',
-    metadata: { targetUserId },
-  }
+/**
+ * Records a change of who can open a meeting, in the transaction that makes it. Leaves out the
+ * title: admins read the audit log but cannot open meetings.
+ */
+function auditShare(
+  tx: DbTransaction,
+  { principal, request, input }: OrganizationUseCaseContext<MeetingInput>,
+  { shared, targetUserId }: { shared: boolean; targetUserId: string }
+): Promise<void> {
+  return recordUseCaseAuditTx(
+    tx,
+    {
+      operation: shared ? meetingOperations.share : meetingOperations.unshare,
+      organizationId: input.organizationId,
+      principal,
+      request,
+    },
+    {
+      action: shared ? AuditAction.MEETING_SHARED : AuditAction.MEETING_UNSHARED,
+      resourceType: AuditResourceType.MEETING,
+      resourceId: input.meetingId,
+      description: shared ? 'Shared a meeting' : 'Stopped sharing a meeting',
+      metadata: { targetUserId },
+    }
+  )
 }
 
 export const listMeetingShares = defineAuthorizedOrganizationUseCase({
@@ -50,18 +67,10 @@ export const shareMeeting = defineAuthorizedOrganizationUseCase({
     await requireMeetingsEnabled(input.organizationId)
     await requireOrganizationMemberDirectory(input.organizationId, context.role)
   },
-  async execute({ principal, request, input, context }: OrganizationUseCaseContext<ShareInput>) {
-    const { people, added } = await shares.shareMeeting(context, input, (tx, userId) =>
-      recordUseCaseAuditTx(
-        tx,
-        {
-          operation: meetingOperations.share,
-          organizationId: input.organizationId,
-          principal,
-          request,
-        },
-        auditShare(true, input.meetingId, userId)
-      )
+  async execute(call: OrganizationUseCaseContext<ShareInput>) {
+    const { input, context } = call
+    const { people, added } = await shares.shareMeeting(context, input, (tx, targetUserId) =>
+      auditShare(tx, call, { shared: true, targetUserId })
     )
     const emailFailedFor = await sendShareEmails(context, input.meetingId, added)
     return { people, emailFailedFor }
@@ -71,11 +80,13 @@ export const shareMeeting = defineAuthorizedOrganizationUseCase({
 export const unshareMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.unshare,
   authorizeResource: requireEnabled,
-  async execute({ input, context }: OrganizationUseCaseContext<PersonInput>) {
-    return { removed: await shares.unshareMeeting(context, input) }
+  async execute(call: OrganizationUseCaseContext<PersonInput>) {
+    const { input, context } = call
+    const removed = await shares.unshareMeeting(context, input, (tx) =>
+      auditShare(tx, call, { shared: false, targetUserId: input.userId })
+    )
+    return { removed }
   },
-  projectAudit: ({ input, result }) =>
-    result.removed ? auditShare(false, input.meetingId, input.userId) : [],
 })
 
 export const resendMeetingShareEmail = defineAuthorizedOrganizationUseCase({
