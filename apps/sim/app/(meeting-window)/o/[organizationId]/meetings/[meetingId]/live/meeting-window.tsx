@@ -1,7 +1,11 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
-import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
+import {
+  type DesktopMeetingRecording,
+  MEETING_REFUSALS,
+  type SimMeetingWindowApi,
+} from '@sim/desktop-bridge'
 import { Badge, Button, Chip, ChipLink, ChipSwitch, cn, OverflowText, toast } from '@sim/emcn'
 import { Minus, PanelLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
@@ -14,11 +18,7 @@ import { Ask } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { useLiveTranscript } from '@/app/o/[organizationId]/meetings/[meetingId]/use-live-transcript'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import {
-  REFUSALS,
-  type RecordingRemedy,
-  recordingMessage,
-} from '@/app/o/[organizationId]/meetings/recording'
+import { type RecordingRemedy, recordingMessage } from '@/app/o/[organizationId]/meetings/recording'
 import { useElapsed, useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -54,7 +54,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
 
   const resume = async () => {
     const result = await meetings.resume()
-    const message = result.ok ? undefined : REFUSALS[result.reason]
+    const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
     if (message) toast.error(message)
   }
 
@@ -78,8 +78,8 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
   }
   return (
     <div className='flex items-center gap-1'>
-      <Badge variant='gray' className='mr-auto whitespace-nowrap'>
-        {phase === 'saving' ? 'Saving transcript' : 'Stopped'}
+      <Badge variant='gray' className='mr-auto whitespace-nowrap tabular-nums'>
+        {phase === 'saving' ? 'Saving transcript' : `Stopped ${formatOffset(elapsed)}`}
       </Badge>
       {recording.resumableUntil && <Chip onClick={() => void resume()}>Resume</Chip>}
       <ChipLink variant='primary' href={pageHref} target='_blank'>

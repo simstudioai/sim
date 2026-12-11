@@ -1,13 +1,9 @@
 import {
   type DesktopMeetingRecording,
   describeRecording,
-  MEETING_REFUSALS,
   type MeetingMessage,
   type MeetingRemedy,
 } from '@sim/desktop-bridge'
-
-/** Why a recording could not start or resume, where that is worth saying. */
-export const REFUSALS = MEETING_REFUSALS
 
 /** Why a page without a recorder cannot record. */
 export const NO_RECORDER = {

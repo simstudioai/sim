@@ -21,9 +21,13 @@ function stored(seq: number, overrides: Partial<TranscriptLine> = {}): Transcrip
   }
 }
 
-function said(seq: number, text = `line ${seq}`): DesktopMeetingTranscriptEvent {
+function said(
+  seq: number,
+  text = `line ${seq}`,
+  replacesSeq?: number
+): DesktopMeetingTranscriptEvent {
   const { speakerLabel: _, ...line } = stored(seq, { text })
-  return { meetingId: 'meeting', type: 'line', ...line }
+  return { meetingId: 'meeting', type: 'line', ...line, replacesSeq }
 }
 
 function speaker(seq: number, speakerLabel: string): DesktopMeetingTranscriptEvent {
@@ -71,5 +75,63 @@ describe('a live transcript', () => {
     })
     const { partials } = heard(partial('me', 'and I'), partial('others', 'line'), said(0))
     expect(partials).toEqual({ me: 'and I', others: undefined })
+  })
+
+  describe('when a line was first sent under a number Sim had another line under', () => {
+    const theirs = stored(5, { text: 'theirs', speakerLabel: 'Speaker 1' })
+    const ours = stored(9, { text: 'ours' })
+    const first = [said(5, 'ours'), speaker(5, 'Speaker 2')]
+    const again = said(9, 'ours', 5)
+    const named = speaker(9, 'Speaker 2')
+    const shown = (...args: Parameters<typeof withHeard>) =>
+      withHeard(...args).map(({ seq, text, speakerLabel }) => [seq, text, speakerLabel])
+
+    it.each([
+      ['none of it is', [], [[9, 'ours', 'Speaker 2']]],
+      [
+        'the other line is',
+        [theirs],
+        [
+          [5, 'theirs', 'Speaker 1'],
+          [9, 'ours', 'Speaker 2'],
+        ],
+      ],
+      [
+        'both lines are',
+        [theirs, ours],
+        [
+          [5, 'theirs', 'Speaker 1'],
+          [9, 'ours', 'Speaker 2'],
+        ],
+      ],
+    ])('shows it once, under its new number, when %s stored', (_name, lines, expected) => {
+      expect(shown(lines, heard(...first, again, named))).toEqual(expected)
+      expect(shown(lines, heard(...first, named, again))).toEqual(expected)
+    })
+
+    it('follows it from one number to the next', () => {
+      const transcript = heard(
+        ...first,
+        again,
+        named,
+        said(12, 'ours', 9),
+        speaker(12, 'Speaker 2')
+      )
+      expect(shown([theirs, { ...ours, text: 'also theirs' }], transcript)).toEqual([
+        [5, 'theirs', 'Speaker 1'],
+        [9, 'also theirs', null],
+        [12, 'ours', 'Speaker 2'],
+      ])
+      expect(shown([], transcript)).toEqual([[12, 'ours', 'Speaker 2']])
+    })
+
+    it('leaves alone what is being said meanwhile', () => {
+      const { partials } = heard(
+        ...first,
+        { meetingId: 'meeting', type: 'partial', track: 'others', text: 'and then' },
+        again
+      )
+      expect(partials.others).toBe('and then')
+    })
   })
 })

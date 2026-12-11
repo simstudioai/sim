@@ -1,22 +1,22 @@
 'use client'
 
 import { useState } from 'react'
-import type { DesktopMeetingActionResult } from '@sim/desktop-bridge'
+import { type DesktopMeetingActionResult, MEETING_REFUSALS } from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
-import { NO_RECORDER, REFUSALS } from '@/app/o/[organizationId]/meetings/recording'
+import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
 
 function explainRefusal(result: DesktopMeetingActionResult): void {
-  const message = result.ok ? undefined : REFUSALS[result.reason]
+  const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
   if (message) toast.error(message)
 }
 
-async function tellNoRecorder(): Promise<void> {
-  const reason = await explainNoRecorder()
+function tellNoRecorder(): void {
+  const reason = explainNoRecorder()
   toast.info(NO_RECORDER[reason], {
     action:
       reason === 'browser'
@@ -66,7 +66,7 @@ export function useRecordMeeting(organizationId: string) {
           icon: Mic,
           variant: 'primary',
           disabled: forbidden,
-          tooltip: forbidden ? REFUSALS.access_removed : undefined,
+          tooltip: forbidden ? MEETING_REFUSALS.access_removed : undefined,
           onSelect: () => void start(),
         }
 

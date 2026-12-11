@@ -23,14 +23,17 @@ export function hear(heard: LiveTranscript, event: DesktopMeetingTranscriptEvent
     case 'speaker':
       return { ...heard, speakers: new Map(heard.speakers).set(event.seq, event.speakerLabel) }
     case 'line': {
-      const { seq, capture, kind, track, text, startMs, endMs } = event
+      const { seq, capture, kind, track, text, startMs, endMs, replacesSeq } = event
       const line = { seq, capture, kind, track, speakerLabel: null, text, startMs, endMs }
-      return {
-        ...heard,
-        lines: new Map(heard.lines).set(seq, line),
+      const lines = new Map(heard.lines).set(seq, line)
+      if (replacesSeq === undefined) {
         // The line is what was being said.
-        partials: { ...heard.partials, [track]: undefined },
+        return { ...heard, lines, partials: { ...heard.partials, [track]: undefined } }
       }
+      const speakers = new Map(heard.speakers)
+      lines.delete(replacesSeq)
+      speakers.delete(replacesSeq)
+      return { ...heard, lines, speakers }
     }
   }
 }
