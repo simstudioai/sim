@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSummary, user } from '@sim/db/schema'
-import { and, asc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
+import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -24,6 +24,7 @@ import {
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { isActive } from '@/lib/meetings/recording'
+import { purgeCutoff } from '@/lib/meetings/retention'
 
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
@@ -175,14 +176,24 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
   })
 }
 
-/** Brings a deleted meeting back, with the people it was shared with who are still members. */
+/**
+ * Brings a deleted meeting back, with the people it was shared with who are still members. One due
+ * to be purged stays gone, because the purge may already have begun.
+ */
 export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await holdMembership(tx, actor)
+    const [owner] = await tx
+      .select({ retention: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, actor.organizationId))
+    if (!owner) throw new MeetingNotFoundError()
     const restored = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
-      .where(and(ownMeeting(actor, meetingId), isNotNull(meeting.deletedAt)))
+      .where(
+        and(ownMeeting(actor, meetingId), gte(meeting.deletedAt, purgeCutoff(owner.retention)))
+      )
       .returning({ id: meeting.id })
     if (restored.length === 0) throw new MeetingNotFoundError()
   })

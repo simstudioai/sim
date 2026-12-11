@@ -1,0 +1,274 @@
+/**
+ * The meeting sweeps against real PostgreSQL: abandoned recordings, expired transcripts and purged
+ * meetings, at their exact boundaries, when a run stops partway, and what they must leave alone.
+ */
+import { db, runOutsideTransactionContext } from '@sim/db'
+import { copilotChats, meeting, meetingChat, meetingSummary, outboxEvent } from '@sim/db/schema'
+import { sleep } from '@sim/utils/helpers'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CHAT_BACKEND_CLEANUP_EVENT } from '@/lib/cleanup/chat-backend-cleanup-event'
+import { readMeetingTranscript, restoreMeeting } from '@/lib/meetings/application/use-cases'
+import { cleanUpMeetings } from '@/lib/meetings/cleanup'
+import {
+  addMeeting,
+  addMember,
+  addOrganization,
+  ago,
+  as,
+  HOUR_MS,
+  lineCount,
+  MINUTE_MS,
+  meetingRow,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
+import { endAbandonedRecordings } from '@/lib/meetings/recording'
+
+const deletion = vi.hoisted(() => ({ fail: null as null | ((chatId: string) => boolean) }))
+vi.hoisted(() => {
+  vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('COPILOT_API_KEY', 'fixture')
+})
+vi.mock('@/lib/mothership/chat/deletion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/mothership/chat/deletion')>()
+  return {
+    ...actual,
+    deleteCopilotChat: (chat: Parameters<typeof actual.deleteCopilotChat>[0]) => {
+      if (deletion.fail?.(chat.chatId)) throw new Error('crashed')
+      return actual.deleteCopilotChat(chat)
+    },
+  }
+})
+
+const DAY_MS = 24 * HOUR_MS
+const BUDGET_MS = 60_000
+
+let organizationId: string
+let owner: { userId: string; organizationId: string }
+
+async function addChat(
+  options: { meetingId?: string; linked?: boolean; deleted?: boolean; userId?: string } = {}
+) {
+  const { meetingId, linked = meetingId !== undefined, userId = owner.userId } = options
+  const [chat] = await db
+    .insert(copilotChats)
+    .values({
+      userId,
+      organizationId,
+      type: 'mothership',
+      config: meetingId ? { meeting: { id: meetingId } } : null,
+      deletedAt: options.deleted ? new Date() : null,
+    })
+    .returning({ id: copilotChats.id })
+  if (meetingId && linked) {
+    await db.insert(meetingChat).values({ meetingId, userId, chatId: chat.id })
+  }
+  return chat.id
+}
+async function survivingChats(ids: string[]) {
+  const rows = await db
+    .select({ id: copilotChats.id })
+    .from(copilotChats)
+    .where(inArray(copilotChats.id, ids))
+  return rows.map(({ id }) => id)
+}
+async function backendPurges(chatId: string) {
+  const events = await db
+    .select({ payload: outboxEvent.payload })
+    .from(outboxEvent)
+    .where(eq(outboxEvent.eventType, CHAT_BACKEND_CLEANUP_EVENT))
+  return events.filter(({ payload }) => JSON.stringify(payload).includes(chatId))
+}
+
+beforeEach(async () => {
+  deletion.fail = null
+  organizationId = await addOrganization()
+  owner = { userId: await addMember(organizationId), organizationId }
+})
+afterEach(async () => {
+  vi.useRealTimers()
+  await removeFixtures()
+})
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('abandoned recordings', () => {
+  const live = { status: 'recording' as const }
+
+  it('ends those silent for over ten minutes and no others', async () => {
+    const others = await Promise.all([addMember(organizationId), addMember(organizationId)])
+    const stale = await addMeeting(owner, { ...live, startedAt: ago(10 * MINUTE_MS + 1_000) })
+    const fresh = await addMeeting(
+      { organizationId, userId: others[0] },
+      { ...live, startedAt: ago(10 * MINUTE_MS - 5_000) }
+    )
+    const paused = await addMeeting(
+      { organizationId, userId: others[1] },
+      { status: 'paused', startedAt: ago(HOUR_MS) }
+    )
+    expect(await endAbandonedRecordings()).toEqual({ ended: 2, failed: 0 })
+    expect(await meetingRow(stale)).toMatchObject({ status: 'processing', endedBy: 'watchdog' })
+    expect(await meetingRow(paused)).toMatchObject({ status: 'processing', endedBy: 'watchdog' })
+    expect((await meetingRow(fresh)).status).toBe('recording')
+  })
+
+  it('leaves alone one that comes back while the sweep is waiting for it', async () => {
+    const id = await addMeeting(owner, { ...live, startedAt: ago(HOUR_MS) })
+    let sweep: ReturnType<typeof endAbandonedRecordings> | undefined
+    await db.transaction(async (tx) => {
+      await tx.update(meeting).set({ lastHeartbeatAt: new Date() }).where(eq(meeting.id, id))
+      sweep = runOutsideTransactionContext(endAbandonedRecordings)
+      await sleep(500)
+    })
+    expect(await sweep).toEqual({ ended: 0, failed: 0 })
+    expect((await meetingRow(id)).status).toBe('recording')
+  })
+
+  it('ends each once when sweeps overlap', async () => {
+    await addMeeting(owner, { ...live, startedAt: ago(HOUR_MS) })
+    const results = await Promise.all([endAbandonedRecordings(), endAbandonedRecordings()])
+    expect(results.reduce((sum, { ended }) => sum + ended, 0)).toBe(1)
+  })
+})
+
+describe('transcript retention', () => {
+  beforeEach(async () => {
+    organizationId = await addOrganization({ meetingTranscriptRetentionHours: 24 })
+    owner = { userId: await addMember(organizationId), organizationId }
+  })
+
+  it('removes a transcript past its time, keeping the meeting, and no other', async () => {
+    const expired = await addMeeting(owner, { startedAt: ago(DAY_MS + 1_000) }, 3)
+    const kept = await addMeeting(owner, { startedAt: ago(DAY_MS - 10_000) }, 3)
+    const elsewhere = await addOrganization()
+    const unlimited = await addMeeting(
+      { organizationId: elsewhere, userId: owner.userId },
+      { startedAt: ago(400 * DAY_MS) },
+      3
+    )
+    await db.insert(meetingSummary).values({
+      meetingId: expired,
+      gist: 'Gist',
+      body: 'Body',
+      model: 'test',
+      generatedAt: new Date(),
+    })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 0 })
+    expect(await lineCount(expired)).toBe(0)
+    expect((await meetingRow(expired)).transcriptDeletedAt).not.toBeNull()
+    expect(await db.$count(meetingSummary, eq(meetingSummary.meetingId, expired))).toBe(1)
+    for (const id of [kept, unlimited]) {
+      expect(await lineCount(id)).toBe(3)
+      expect((await meetingRow(id)).transcriptDeletedAt).toBeNull()
+    }
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0 })
+  })
+
+  it('keeps a transcript to the very moment readers lose it', async () => {
+    const now = new Date()
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    const id = await addMeeting(owner, { startedAt: ago(DAY_MS) }, 1)
+    const open = () =>
+      readMeetingTranscript.execute({
+        principal: as(owner.userId),
+        input: { organizationId, meetingId: id },
+      })
+    await cleanUpMeetings(BUDGET_MS)
+    expect((await open()).lines).toHaveLength(1)
+    vi.setSystemTime(now.getTime() + 1)
+    await expect(open()).rejects.toMatchObject({ code: 'forbidden' })
+    await cleanUpMeetings(BUDGET_MS)
+    expect(await lineCount(id)).toBe(0)
+  })
+
+  it('takes up a long transcript that an earlier run left part of', async () => {
+    const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 2_500)
+    await cleanUpMeetings(0)
+    expect(await lineCount(id)).toBe(2_500)
+    await cleanUpMeetings(BUDGET_MS)
+    expect(await lineCount(id)).toBe(0)
+  })
+
+  it('does not let one organization with a bad setting stop the rest', async () => {
+    await addOrganization({ meetingTranscriptRetentionHours: -1 })
+    const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 1)
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 1 })
+    expect(await lineCount(id)).toBe(0)
+  })
+})
+
+describe('purging deleted meetings', () => {
+  const restore = (meetingId: string) =>
+    restoreMeeting.execute({ principal: as(owner.userId), input: { organizationId, meetingId } })
+
+  it('purges after thirty days, or after the organization’s own time, and not before', async () => {
+    const due = await addMeeting(owner, { deletedAt: ago(30 * DAY_MS + 1_000) }, 3)
+    const recent = await addMeeting(owner, { deletedAt: ago(30 * DAY_MS - 10_000) }, 3)
+    const live = await addMeeting(owner, { startedAt: ago(90 * DAY_MS) }, 3)
+    const strict = await addOrganization({ softDeleteRetentionHours: 48 })
+    const inStrict = (deletedAt: Date) =>
+      addMeeting({ organizationId: strict, userId: owner.userId }, { deletedAt })
+    const strictDue = await inStrict(ago(2 * DAY_MS + 1_000))
+    const strictRecent = await inStrict(ago(2 * DAY_MS - 10_000))
+
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 2, failed: 0 })
+    for (const id of [due, strictDue]) expect(await meetingRow(id)).toBeUndefined()
+    for (const id of [recent, live, strictRecent]) expect(await meetingRow(id)).toBeDefined()
+    expect(await lineCount(recent)).toBe(3)
+    expect(await lineCount(live)).toBe(3)
+  })
+
+  it('purges every chat about the meeting, Mothership’s copy included, and no other', async () => {
+    const due = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) })
+    const kept = await addMeeting(owner)
+    const colleague = await addMember(organizationId)
+    const doomed = [
+      await addChat({ meetingId: due }),
+      await addChat({ meetingId: due, userId: colleague }),
+      await addChat({ meetingId: due, linked: false, deleted: true }),
+    ]
+    const others = [await addChat({ meetingId: kept }), await addChat()]
+    await cleanUpMeetings(BUDGET_MS)
+    expect(await survivingChats([...doomed, ...others])).toEqual(expect.arrayContaining(others))
+    expect(await survivingChats(doomed)).toEqual([])
+    for (const id of doomed) expect(await backendPurges(id)).toHaveLength(1)
+    for (const id of others) expect(await backendPurges(id)).toEqual([])
+  })
+
+  it('finishes what a run that failed partway began', async () => {
+    const id = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) }, 3)
+    const other = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) })
+    const chats = [
+      await addChat({ meetingId: id }),
+      await addChat({ meetingId: id, userId: await addMember(organizationId) }),
+    ]
+    let deletions = 0
+    deletion.fail = () => ++deletions === 2
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1, failed: 1 })
+    expect(await meetingRow(id)).toBeDefined()
+    expect(await survivingChats(chats)).toHaveLength(1)
+    expect(await meetingRow(other)).toBeUndefined()
+
+    deletion.fail = null
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1, failed: 0 })
+    expect(await meetingRow(id)).toBeUndefined()
+    expect(await survivingChats(chats)).toEqual([])
+  })
+
+  it('can be restored to the very moment it is due, and not once its purge may have begun', async () => {
+    const now = new Date()
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    const deletedAt = ago(30 * DAY_MS)
+    const [restored, due] = [
+      await addMeeting(owner, { deletedAt }),
+      await addMeeting(owner, { deletedAt }),
+    ]
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 0 })
+    await expect(restore(restored)).resolves.toMatchObject({ id: restored })
+    vi.setSystemTime(now.getTime() + 1)
+    await expect(restore(due)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1 })
+    expect(await meetingRow(restored)).toBeDefined()
+  })
+})
