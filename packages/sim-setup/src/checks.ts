@@ -23,6 +23,7 @@ import { REGISTRATION_MODES, resolveRegistrationMode } from '@sim/deployment-con
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { toRecordOrNull } from '@sim/utils/object'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { getSetupCommand } from './capability-config'
 import { composeFileRequiresPostgresPassword } from './compose-database'
 import { listComposeProjects } from './compose-project'
@@ -488,7 +489,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
   if (appUrl) {
     try {
       const host = new URL(appUrl).hostname
-      if (host === 'sim.ai' || host.endsWith('.sim.ai')) {
+      if (isSimHostedHostname(host)) {
         findings.push({
           group: 'coherence',
           status: 'warn',
