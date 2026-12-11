@@ -9,7 +9,7 @@ import {
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
   FRESHSERVICE_TICKET_PROPERTIES,
-  freshserviceNextPage,
+  freshserviceNextPageOf,
   freshserviceNumber,
   freshservicePage,
   freshserviceQuery,
@@ -60,7 +60,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
         page: freshservicePage(params).page,
       }),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
     return {
       success: true,
@@ -69,7 +69,7 @@ export const freshserviceSearchTicketsTool: ToolConfig<
           mapFreshservice(entry, FRESHSERVICE_TICKET_PROPERTIES)
         ),
         total: typeof data.total === 'number' ? data.total : null,
-        nextPage: freshserviceNextPage(response),
+        nextPage: freshserviceNextPageOf(data.total, params?.page),
       },
     }
   },

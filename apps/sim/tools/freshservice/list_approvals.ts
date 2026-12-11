@@ -10,7 +10,7 @@ import {
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
   freshserviceId,
-  freshserviceNextPage,
+  freshserviceNextPageOf,
   freshserviceNumber,
   freshservicePage,
   freshserviceUrl,
@@ -97,7 +97,7 @@ export const freshserviceListApprovalsTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) => freshserviceUrl(params.domain, '/approvals', approvalFilter(params)),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
     return {
       success: true,
@@ -106,7 +106,7 @@ export const freshserviceListApprovalsTool: ToolConfig<
           mapFreshservice(entry, FRESHSERVICE_APPROVAL_PROPERTIES)
         ),
         total: typeof data.total === 'number' ? data.total : null,
-        nextPage: freshserviceNextPage(response),
+        nextPage: freshserviceNextPageOf(data.total, params?.page),
       },
     }
   },
