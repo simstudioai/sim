@@ -11654,6 +11654,7 @@ export type ListBillingLogsQuery = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
+    | 'meeting'
   workspaceId?: string
   period?: '1d' | '7d' | '30d' | 'all' | 'custom'
   startDate?: string
@@ -11676,6 +11677,7 @@ type ListBillingLogsResponseRef0 = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
+    | 'meeting'
   workspaceId: string | null
   workflow: {
     id: string
@@ -13071,6 +13073,7 @@ export type ListOrganizationUsageEventsQuery = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
+    | 'meeting'
   limit?: number
   cursor?: string
   sortBy?: 'createdAt'
@@ -13091,6 +13094,7 @@ type ListOrganizationUsageEventsResponseRef0 = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
+    | 'meeting'
   description: string
   workflowName: string | null
   credits: number
@@ -25134,6 +25138,7 @@ export const V2_OPERATIONS = {
           'enrichment',
           'voice-output',
           'api-tool',
+          'meeting',
         ] as const,
         describe: 'Restrict results to one usage source.',
       },
@@ -26522,6 +26527,7 @@ export const V2_OPERATIONS = {
           'enrichment',
           'voice-output',
           'api-tool',
+          'meeting',
         ] as const,
         describe: 'Restrict events to one product surface.',
       },

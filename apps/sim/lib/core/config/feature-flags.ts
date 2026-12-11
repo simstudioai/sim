@@ -78,6 +78,12 @@ const FEATURE_FLAGS = {
       'Supports organization rollout; disabled by default.',
     fallback: 'MEETINGS',
   },
+  'meetings-included': {
+    description:
+      'Include meeting notes in an organization’s plan: its usage is recorded at no cost and never ' +
+      'counts against, or is stopped by, a usage limit. Organization targeting only; AppConfig-only.',
+    fallback: null,
+  },
   'mothership-model-selector': {
     description:
       'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +

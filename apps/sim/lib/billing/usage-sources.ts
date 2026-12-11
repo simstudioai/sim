@@ -11,6 +11,7 @@ export const INTERNAL_USAGE_LOG_SOURCES = [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ] as const
 
 export type InternalUsageLogSource = (typeof INTERNAL_USAGE_LOG_SOURCES)[number]
@@ -26,6 +27,7 @@ export const BILLING_USAGE_LOG_SOURCES = [
   'enrichment',
   'voice-output',
   'api-tool',
+  'meeting',
 ] as const
 
 export type BillingUsageLogSource = (typeof BILLING_USAGE_LOG_SOURCES)[number]
@@ -43,6 +45,7 @@ const INTERNAL_TO_BILLING_SOURCE = {
   'voice-output': 'voice-output',
   'api-tool': 'api-tool',
   'workflow-test': 'workflow',
+  meeting: 'meeting',
 } as const satisfies Record<InternalUsageLogSource, BillingUsageLogSource>
 
 const INTERNAL_USAGE_LOG_SOURCE_SET = new Set<string>(INTERNAL_USAGE_LOG_SOURCES)
@@ -58,6 +61,7 @@ const BILLING_TO_INTERNAL_SOURCES = {
   enrichment: ['enrichment'],
   'voice-output': ['voice-output'],
   'api-tool': ['api-tool'],
+  meeting: ['meeting'],
 } as const satisfies Record<BillingUsageLogSource, readonly InternalUsageLogSource[]>
 
 /**
@@ -80,6 +84,7 @@ export const BILLING_USAGE_LOG_SOURCE_LABELS = {
   enrichment: 'Enrichment',
   'voice-output': 'Voice output',
   'api-tool': 'API tool call',
+  meeting: 'Meetings',
 } as const satisfies Record<BillingUsageLogSource, string>
 
 export function toBillingUsageLogSource(source: InternalUsageLogSource): BillingUsageLogSource {

@@ -177,7 +177,8 @@
                 "voice-input",
                 "enrichment",
                 "voice-output",
-                "api-tool"
+                "api-tool",
+                "meeting"
               ]
             }
           },
@@ -843,7 +844,8 @@
               "voice-input",
               "enrichment",
               "voice-output",
-              "api-tool"
+              "api-tool",
+              "meeting"
             ],
             "description": "Product surface that consumed credits. The legacy `mothership_block` value identifies the Agent block; `sim-chat` identifies Sim Chat."
           },

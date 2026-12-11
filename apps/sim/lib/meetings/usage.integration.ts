@@ -1,0 +1,336 @@
+/**
+ * What a meeting costs, against real PostgreSQL: how heartbeats add up to recorded time, that each
+ * stretch is billed once however its capture ends and reopens, and when speech is refused.
+ */
+import { db } from '@sim/db'
+import { outboxEvent, usageLog } from '@sim/db/schema'
+import { authMock, authMockFns, createMockRequest } from '@sim/testing'
+import { generateId } from '@sim/utils/id'
+import { eq } from 'drizzle-orm'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const flags = vi.hoisted(() => ({ included: false }))
+const limits = vi.hoisted(() => ({ check: vi.fn() }))
+vi.hoisted(() => {
+  vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
+})
+vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
+  return {
+    ...actual,
+    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
+      args[0] === 'meetings-included'
+        ? Promise.resolve(flags.included)
+        : actual.isFeatureEnabled(...args),
+  }
+})
+vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
+  checkAttributedUsageLimits: limits.check,
+}))
+
+import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import {
+  recordMeetingHeartbeat,
+  startMeeting,
+  stopMeeting,
+} from '@/lib/meetings/application/use-cases'
+import {
+  addMember,
+  addOrganization,
+  ago,
+  as,
+  backdate,
+  deliver,
+  HOUR_MS,
+  MINUTE_MS,
+  meetingRow,
+  outboxEvents,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
+import { endAbandonedRecordings } from '@/lib/meetings/recording'
+import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
+import { POST } from '@/app/api/organizations/[id]/meetings/[meetingId]/speech-session/route'
+
+const SECOND_MS = 1_000
+
+let organizationId: string
+let owner: string
+
+const start = async (deviceId = 'mac-1', takeover = false) =>
+  (
+    await startMeeting.execute({
+      principal: as(owner),
+      input: { organizationId, id: generateId(), timeZone: 'UTC', deviceId, takeover },
+    })
+  ).id
+const beat = (meetingId: string, status: 'recording' | 'paused' = 'recording') =>
+  recordMeetingHeartbeat.execute({
+    principal: as(owner),
+    input: { organizationId, meetingId, capture: 1, status },
+  })
+const stop = (meetingId: string) =>
+  stopMeeting.execute({ principal: as(owner), input: { organizationId, meetingId, capture: 1 } })
+/** Moves the last heartbeat back, as if this much time had passed since it. */
+const silence = (meetingId: string, ms: number) => backdate(meetingId, { lastHeartbeatAt: ago(ms) })
+const seconds = (ms: number) => Math.floor(ms / SECOND_MS)
+const recordedSeconds = async (id: string) => seconds((await meetingRow(id)).recordedMs)
+const usageEvents = (meetingId: string) => outboxEvents(MEETING_USAGE_EVENT, 'meetingId', meetingId)
+async function usageOf(meetingId: string) {
+  for (const event of await usageEvents(meetingId)) await deliver(event.id, MEETING_USAGE_EVENT)
+  return db.select().from(usageLog).where(eq(usageLog.userId, owner))
+}
+
+function openSession(
+  meetingId: string,
+  body: { capture?: number; track?: 'me' | 'others' } = {},
+  userId = owner
+) {
+  authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId }, session: { id: 'session' } })
+  return POST(createMockRequest('POST', { capture: 1, track: 'me', ...body }), {
+    params: Promise.resolve({ id: organizationId, meetingId }),
+  })
+}
+
+beforeEach(async () => {
+  flags.included = false
+  limits.check.mockReset().mockResolvedValue({ isExceeded: false })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ token: 'single-use' }))
+  )
+  organizationId = await addOrganization()
+  await addMember(organizationId, 'owner')
+  owner = await addMember(organizationId)
+})
+
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_USAGE_EVENT))
+  await removeFixtures()
+})
+
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('recorded time', () => {
+  it('adds the time between heartbeats, but never much for ones that were missed', async () => {
+    const id = await start()
+    await silence(id, 30 * SECOND_MS)
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(30)
+    await silence(id, 5 * MINUTE_MS)
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(90)
+  })
+
+  it('counts up to a pause and nothing while paused', async () => {
+    const id = await start()
+    await silence(id, 20 * SECOND_MS)
+    await beat(id, 'paused')
+    await silence(id, 40 * SECOND_MS)
+    await beat(id, 'paused')
+    await silence(id, 40 * SECOND_MS)
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(20)
+    await silence(id, 10 * SECOND_MS)
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(30)
+  })
+
+  it('counts nothing while its Mac was gone', async () => {
+    const id = await start()
+    await silence(id, 11 * MINUTE_MS)
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(0)
+    await silence(id, 11 * MINUTE_MS)
+    await endAbandonedRecordings()
+    await beat(id)
+    expect(await recordedSeconds(id)).toBe(0)
+  })
+})
+
+describe('billing', () => {
+  it('bills both tracks of a stopped recording once, however often its record is delivered', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS, lastHeartbeatAt: new Date() })
+    await stop(id)
+    await stop(id)
+    const [first, ...rest] = await usageOf(id)
+    expect(rest).toEqual([])
+    expect(first).toMatchObject({
+      source: 'meeting',
+      category: 'fixed',
+      billingEntityType: 'organization',
+      billingEntityId: organizationId,
+      workspaceId: null,
+    })
+    expect(Number(first.cost)).toBeCloseTo(0.44, 3)
+
+    await db
+      .update(outboxEvent)
+      .set({ status: 'pending' })
+      .where(eq(outboxEvent.eventType, MEETING_USAGE_EVENT))
+    expect(await usageOf(id)).toHaveLength(1)
+  })
+
+  it('bills only the new time of a capture that was closed, reopened and closed again', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: 10 * MINUTE_MS, lastHeartbeatAt: ago(11 * MINUTE_MS) })
+    await endAbandonedRecordings()
+    await beat(id)
+    await silence(id, 30 * SECOND_MS)
+    await stop(id)
+    await usageOf(id)
+    const stretches = (await usageEvents(id)).map(({ payload }) => payload)
+    expect(stretches).toEqual([
+      expect.objectContaining({ fromMs: 0, toMs: 10 * MINUTE_MS }),
+      expect.objectContaining({ fromMs: 10 * MINUTE_MS }),
+    ])
+    const { recordedMs } = await meetingRow(id)
+    expect(seconds(recordedMs)).toBe(630)
+    const total = (await usageOf(id)).reduce((sum, { cost }) => sum + Number(cost), 0)
+    expect(total).toBeCloseTo((recordedMs / HOUR_MS) * 0.44, 6)
+  })
+
+  it('bills once when a Stop races the watchdog', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS, lastHeartbeatAt: ago(11 * MINUTE_MS) })
+    await Promise.all([stop(id), endAbandonedRecordings(), endAbandonedRecordings()])
+    expect(await usageEvents(id)).toHaveLength(1)
+  })
+
+  it('bills a recording its owner moved to another Mac', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    await start('mac-2', true)
+    expect(await usageEvents(id)).toHaveLength(1)
+  })
+
+  it('bills a recording whose owner was removed from the organization', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    const membership = await db.query.member.findFirst({
+      columns: { id: true },
+      where: (member, { eq }) => eq(member.userId, owner),
+    })
+    await removeUserFromOrganization({
+      userId: owner,
+      organizationId,
+      memberId: membership?.id ?? '',
+      skipBillingLogic: true,
+    })
+    expect(await usageOf(id)).toHaveLength(1)
+  })
+
+  it('bills nothing for a recording with no time in it', async () => {
+    const id = await start()
+    await beat(id, 'paused')
+    await backdate(id, { recordedMs: 0 })
+    await stop(id)
+    expect(await usageEvents(id)).toEqual([])
+  })
+
+  it('records included usage at no cost', async () => {
+    flags.included = true
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    await stop(id)
+    expect(await usageOf(id)).toEqual([
+      expect.objectContaining({ category: 'model_unbilled', cost: '0', source: 'meeting' }),
+    ])
+  })
+
+  it('lets go of usage whose organization is gone', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    await stop(id)
+    const [event] = await usageEvents(id)
+    await removeFixtures()
+    expect(await deliver(event.id, MEETING_USAGE_EVENT)).toBe('completed')
+  })
+})
+
+describe('speech sessions', () => {
+  it('opens one the desktop can use as it is, capped at the time the meeting has left', async () => {
+    const id = await start()
+    await backdate(id, { startedAt: ago(2 * HOUR_MS) })
+    const response = await openSession(id, { track: 'others' })
+    expect(response.status).toBe(200)
+    const session = await response.json()
+    expect(session).toMatchObject({ protocol: 'elevenlabs-realtime', sampleRate: 16_000 })
+    const url = new URL(session.url)
+    expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      model_id: 'scribe_v3_live',
+      audio_format: 'pcm_16000',
+      commit_strategy: 'vad',
+      include_timestamps: 'true',
+      multilang_mode: 'true',
+      enable_logging: 'false',
+      diarize: 'true',
+      token: 'single-use',
+    })
+    const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
+    const cap = Number(requested.searchParams.get('max_session_duration_seconds'))
+    expect(cap).toBeGreaterThan(3_590)
+    expect(cap).toBeLessThanOrEqual(3_600)
+  })
+
+  it('separates speakers only on the track that has several', async () => {
+    const { url } = await (await openSession(await start())).json()
+    expect(new URL(url).searchParams.has('diarize')).toBe(false)
+  })
+
+  it.each([
+    ['paused', { status: 'paused' as const }],
+    ['ended', { status: 'processing' as const, endedBy: 'owner' as const }],
+    ['past three hours', { startedAt: ago(3 * HOUR_MS + 1) }],
+  ])('refuses a recording that is %s', async (_name, values) => {
+    const id = await start()
+    await backdate(id, values)
+    const response = await openSession(id)
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ reason: 'stopped' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses an earlier capture, and anyone else’s meeting', async () => {
+    const id = await start()
+    await backdate(id, { capture: 2 })
+    expect(await (await openSession(id)).json()).toMatchObject({ reason: 'superseded' })
+    const colleague = await addMember(organizationId)
+    expect((await openSession(id, { capture: 2 }, colleague)).status).toBe(404)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('refuses an organization out of usage, unless its meetings are included', async () => {
+    const id = await start()
+    limits.check.mockResolvedValue({ isExceeded: true, message: 'Out of usage' })
+    const refused = await openSession(id)
+    expect(refused.status).toBe(402)
+    expect(await refused.json()).toMatchObject({ error: 'Out of usage' })
+    expect(fetch).not.toHaveBeenCalled()
+
+    limits.check.mockClear()
+    flags.included = true
+    expect((await openSession(id)).status).toBe(200)
+    expect(limits.check).not.toHaveBeenCalled()
+  })
+
+  it('does not report usage it could not read as used up', async () => {
+    limits.check.mockResolvedValue({ isExceeded: true, reason: 'usage_unavailable' })
+    expect((await openSession(await start())).status).toBe(503)
+  })
+
+  it('limits each track alone', async () => {
+    const id = await start()
+    const statuses: number[] = []
+    for (let attempt = 0; attempt < 13; attempt++) statuses.push((await openSession(id)).status)
+    expect(statuses).toEqual([...Array(12).fill(200), 429])
+    expect((await openSession(id, { track: 'others' })).status).toBe(200)
+  })
+})

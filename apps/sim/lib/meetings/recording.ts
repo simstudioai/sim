@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import { meeting, meetingSegment, meetingShare } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { getPostgresConstraintName } from '@sim/utils/errors'
-import { and, eq, inArray, isNull, max, ne } from 'drizzle-orm'
+import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
+import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -13,16 +13,20 @@ import {
   transcriptUnavailable,
 } from '@/lib/meetings/access'
 import {
+  MEETING_HEARTBEAT_MAX_MS,
   MEETING_MAX_DURATION_MS,
   MEETING_RESUME_WINDOW_MS,
   MEETING_STALE_AFTER_MS,
   MEETING_STT_MODEL,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
+import { queueMeetingUsage } from '@/lib/meetings/usage'
 
 const logger = createLogger('MeetingRecording')
 
-export const ACTIVE_STATUSES = ['recording', 'paused'] as const
+const ACTIVE_STATUSES = ['recording', 'paused'] as const
+/** Far more recordings than go silent in the minute between sweeps. */
+const WATCHDOG_BATCH_SIZE = 100
 type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
 
 const recordingColumns = {
@@ -36,6 +40,8 @@ const recordingColumns = {
   endedAt: meeting.endedAt,
   endedBy: meeting.endedBy,
   lastHeartbeatAt: meeting.lastHeartbeatAt,
+  recordedMs: meeting.recordedMs,
+  billedMs: meeting.billedMs,
   recorderDeviceId: meeting.recorderDeviceId,
   deletedAt: meeting.deletedAt,
 } as const
@@ -191,13 +197,34 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
   )
 }
 
-/** Ends the current capture and leaves the meeting waiting for its summary. */
+/** Recording time up to `now`. A Mac gone long enough to be abandoned recorded nothing since. */
+function recordedMsBy(row: Recording, now: Date): number {
+  if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
+  const sinceHeartbeat = Math.max(now.getTime() - row.lastHeartbeatAt.getTime(), 0)
+  return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
+}
+
+/**
+ * Ends the current capture of a meeting the caller has locked, and leaves it waiting for its
+ * summary. Recorded time not yet billed is billed now, so a capture that ends, reopens and ends
+ * again is billed for each stretch once.
+ */
 async function endCapture(
   tx: DbTransaction,
   row: Recording,
   endedBy: EndedBy,
   now: Date
 ): Promise<Recording> {
+  const recordedMs = recordedMsBy(row, now)
+  if (recordedMs > row.billedMs) {
+    await queueMeetingUsage(tx, {
+      meetingId: row.id,
+      ownerUserId: row.ownerUserId,
+      organizationId: row.organizationId,
+      fromMs: row.billedMs,
+      toMs: recordedMs,
+    })
+  }
   const endedAt = endedBy === 'watchdog' ? await lastActivityAt(tx, row) : now
   const [closed] = await tx
     .update(meeting)
@@ -205,6 +232,8 @@ async function endCapture(
       status: 'processing',
       endedBy,
       endedAt: endedAt < row.startedAt ? row.startedAt : endedAt,
+      recordedMs,
+      billedMs: recordedMs,
       updatedAt: now,
     })
     .where(eq(meeting.id, row.id))
@@ -402,8 +431,8 @@ export async function heartbeat(
 ): Promise<Recording> {
   const { alive, row } = await db
     .transaction(async (tx) => {
-      const now = new Date()
       const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
+      const now = new Date()
       requireCurrentCapture(row, input.capture)
       if (isSpent(row, now)) {
         return { row: isActive(row) ? await endCapture(tx, row, 'watchdog', now) : row }
@@ -417,6 +446,7 @@ export async function heartbeat(
         .set({
           status: input.status,
           lastHeartbeatAt: now,
+          recordedMs: recordedMsBy(row, now),
           endedAt: null,
           endedBy: null,
           updatedAt: now,
@@ -453,6 +483,70 @@ export async function stopRecording(
       .returning(recordingColumns)
     return confirmed
   })
+}
+
+function abandoned(now: Date) {
+  return and(
+    /** Spelled out to match `meeting_one_active_recording_idx`, which holds only live recordings. */
+    sql`${meeting.status} IN ('recording', 'paused')`,
+    isNull(meeting.deletedAt),
+    lt(meeting.lastHeartbeatAt, new Date(now.getTime() - MEETING_STALE_AFTER_MS))
+  )
+}
+
+/** The lock is taken only if the recording is still abandoned once any heartbeat has committed. */
+async function endIfAbandoned(meetingId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const now = new Date()
+    const [row] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(and(eq(meeting.id, meetingId), abandoned(now)))
+      .for('update')
+    if (!row) return false
+    await endCapture(tx, row, 'watchdog', now)
+    return true
+  })
+}
+
+/** Ends recordings whose Mac has gone silent, the longest silent first. */
+export async function endAbandonedRecordings(): Promise<{ ended: number; failed: number }> {
+  const candidates = await db
+    .select({ id: meeting.id })
+    .from(meeting)
+    .where(abandoned(new Date()))
+    .orderBy(meeting.lastHeartbeatAt)
+    .limit(WATCHDOG_BATCH_SIZE)
+  let endedCount = 0
+  let failed = 0
+  for (const { id } of candidates) {
+    try {
+      if (await endIfAbandoned(id)) endedCount++
+    } catch (error) {
+      failed++
+      logger.error('Failed to end an abandoned recording', {
+        meetingId: id,
+        error: getErrorMessage(error),
+      })
+    }
+  }
+  return { ended: endedCount, failed }
+}
+
+/** Ends what a person leaving the organization is recording there. */
+export async function endRecordingOnLeaving(
+  tx: DbTransaction,
+  actor: MeetingActor,
+  now: Date
+): Promise<void> {
+  const [active] = await tx
+    .select(recordingColumns)
+    .from(meeting)
+    .where(
+      and(ownedMeetings(actor), inArray(meeting.status, ACTIVE_STATUSES), isNull(meeting.deletedAt))
+    )
+    .for('update')
+  if (active) await endCapture(tx, active, 'access_lost', now)
 }
 
 /** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */
