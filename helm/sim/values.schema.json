@@ -230,6 +230,10 @@
               "type": "string",
               "description": "Region for Agent blocks on Bedrock that name none. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
             },
+            "DEFAULT_MODEL": {
+              "type": "string",
+              "description": "Model new Agent, Router and Evaluator blocks start on, and that a block with no model runs, e.g. 'bedrock/anthropic.claude-sonnet-5-5'. Empty uses 'claude-sonnet-5-5'; an unknown or blacklisted id falls back to it with a warning."
+            },
             "AZURE_ACS_CONNECTION_STRING": {
               "type": "string",
               "description": "Azure Communication Services connection string (email provider — used when Resend/SES/SMTP are not configured)."

@@ -23,6 +23,7 @@ import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 
 export interface CurationViewer {
   workspaceId: string
@@ -79,7 +80,8 @@ async function curatePermittedBlockDetail(
 /**
  * The model a new block of this viewer's actually starts on, as block creation decides it
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
- * the group denies it, which leaves the field to the declared default.
+ * the group denies it, which leaves the field to the deployment's default. A published
+ * default that is the built-in one stands for the deployment's default.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -88,9 +90,12 @@ function withViewerModelDefault(
   const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
   if (typeof field?.defaultValue !== 'string') return detail
   const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
+  const deploymentDefault = resolveDeploymentDefaultModel()
+  const publishedDefault =
+    field.defaultValue === DEFAULT_BLOCK_MODEL ? deploymentDefault : field.defaultValue
   const viewerDefault =
     groupDefault ??
-    (createModelAccessGate(config)(field.defaultValue) ? field.defaultValue : DEFAULT_BLOCK_MODEL)
+    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : deploymentDefault)
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,

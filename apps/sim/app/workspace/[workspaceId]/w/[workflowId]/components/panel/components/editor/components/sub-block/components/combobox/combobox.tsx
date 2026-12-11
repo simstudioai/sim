@@ -323,24 +323,33 @@ export const ComboBox = memo(function ComboBox({
     return typeof option === 'string' ? option : option.id
   }, [])
 
+  const deploymentDefaultModel = deploymentShape.defaultModel ?? DEFAULT_BLOCK_MODEL
+
   /**
    * Determines the default option value to use.
-   * Priority: explicit defaultValue > DEFAULT_BLOCK_MODEL for model field > first option.
+   * Priority: explicit defaultValue > the deployment's default model for model field > first
+   * option. A model field declaring the built-in default runs the deployment's default instead.
    * Names the model an empty field runs on; a new block's Auto start is seeded at creation.
    */
   const defaultOptionValue = useMemo(() => {
-    if (defaultValue !== undefined) {
+    const declaredDefault =
+      subBlockId === 'model' && defaultValue === DEFAULT_BLOCK_MODEL
+        ? deploymentDefaultModel
+        : defaultValue
+    if (declaredDefault !== undefined) {
       // Validate that the default value exists in the available (filtered) options
-      const defaultInOptions = evaluatedOptions.find((opt) => getOptionValue(opt) === defaultValue)
+      const defaultInOptions = evaluatedOptions.find(
+        (opt) => getOptionValue(opt) === declaredDefault
+      )
       if (defaultInOptions) {
-        return defaultValue
+        return declaredDefault
       }
       // Default not available (e.g. provider disabled) — fall through to other fallbacks
     }
 
     if (subBlockId === 'model') {
       const defaultModelOption = evaluatedOptions.find(
-        (opt) => getOptionValue(opt) === DEFAULT_BLOCK_MODEL
+        (opt) => getOptionValue(opt) === deploymentDefaultModel
       )
       if (defaultModelOption) {
         return getOptionValue(defaultModelOption)
@@ -363,7 +372,14 @@ export const ComboBox = memo(function ComboBox({
     }
 
     return undefined
-  }, [defaultValue, evaluatedOptions, subBlockId, getOptionValue, config.emptyIsValid])
+  }, [
+    defaultValue,
+    deploymentDefaultModel,
+    evaluatedOptions,
+    subBlockId,
+    getOptionValue,
+    config.emptyIsValid,
+  ])
 
   /**
    * Resolve the user-facing text for the current stored value.

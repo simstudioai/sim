@@ -1,3 +1,4 @@
+import { LLM_KEY_POOLS } from '@sim/deployment-config/env-capabilities'
 import { z } from 'zod'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { SummaryError } from '@/lib/meetings/summary/errors'
@@ -12,11 +13,10 @@ import {
 import { renderSummary } from '@/lib/meetings/summary/render'
 import { type SummaryAnswer, summarySchema } from '@/lib/meetings/summary/schema'
 import { executeProviderRequest } from '@/providers'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import type { ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 
-const MODEL = DEFAULT_BLOCK_MODEL
 /** Includes thinking. A three-hour meeting's notes take a fifth of it. */
 const MAX_OUTPUT_TOKENS = 20_000
 const CHARS_PER_TOKEN = 4
@@ -37,6 +37,15 @@ interface SummaryServices {
   onUsage: (call: string, response: ProviderResponse) => Promise<void>
 }
 
+/**
+ * The platform key for a provider with a key pool (Google's pool is `gemini`). A provider
+ * without one, such as Bedrock on the AWS credential chain, signs requests on its own.
+ */
+function platformKeyFor(provider: string): string | undefined {
+  const pool = provider === 'google' ? 'gemini' : provider
+  return pool in LLM_KEY_POOLS ? getRotatingApiKey(pool) : undefined
+}
+
 /** One answer from the model. It is given no tools, so nothing said in a meeting can make it act. */
 async function ask<T>(
   call: string,
@@ -45,11 +54,12 @@ async function ask<T>(
   prompt: string,
   { signal, onUsage }: SummaryServices
 ): Promise<T> {
-  const provider = getProviderFromModel(MODEL)
+  const model = resolveDeploymentDefaultModel()
+  const provider = getProviderFromModel(model)
   const { $schema: _draft, ...jsonSchema } = z.toJSONSchema(schema)
   const response = await executeProviderRequest(provider, {
-    model: MODEL,
-    apiKey: getRotatingApiKey(provider),
+    model,
+    apiKey: platformKeyFor(provider),
     systemPrompt,
     messages: [{ role: 'user', content: prompt }],
     responseFormat: { name: 'meeting_summary', schema: jsonSchema, strict: true },
@@ -114,5 +124,6 @@ export async function writeSummary(
   input: SummaryInput,
   services: SummaryServices
 ): Promise<WrittenSummary> {
-  return { ...renderSummary(await answer(input, services), input), model: MODEL }
+  const model = resolveDeploymentDefaultModel()
+  return { ...renderSummary(await answer(input, services), input), model }
 }

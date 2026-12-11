@@ -1,0 +1,69 @@
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
+import { afterEach, describe, expect, it } from 'vitest'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+
+const BEDROCK_SONNET = 'bedrock/anthropic.claude-sonnet-5-5'
+const warn = getMockLogger('DeploymentDefaultModel').warn
+
+afterEach(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
+
+describe('resolveDeploymentDefaultModel', () => {
+  it('runs the built-in default when DEFAULT_MODEL is unset or blank', () => {
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    setEnv({ DEFAULT_MODEL: '   ' })
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('runs a gateway model named by its namespace', () => {
+    setEnv({ DEFAULT_MODEL: 'ollama/llama3.1:8b' })
+    expect(resolveDeploymentDefaultModel()).toBe('ollama/llama3.1:8b')
+  })
+
+  it('runs the configured catalog model, in the catalog spelling', () => {
+    setEnv({ DEFAULT_MODEL: ` ${BEDROCK_SONNET} ` })
+    expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
+    setEnv({ DEFAULT_MODEL: 'Bedrock/Anthropic.Claude-Sonnet-5-5' })
+    expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
+  })
+
+  it.each([
+    'claude-sonnet-99',
+    'sim-auto',
+    'https://models.example.com/v1',
+    'litellm/https://user:token@models.internal.example.com',
+  ])('falls back to the built-in default, warning once, for an unknown id: %s', (configured) => {
+    setEnv({ DEFAULT_MODEL: configured })
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back when BLACKLISTED_PROVIDERS hides the model', () => {
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET })
+    envFlagsMockFns.getBlacklistedProvidersFromEnv.mockReturnValue(['bedrock'])
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['bedrock/anthropic.*', BEDROCK_SONNET])(
+    'falls back when BLACKLISTED_MODELS hides the model: %s',
+    (blacklisted) => {
+      setEnv({ DEFAULT_MODEL: BEDROCK_SONNET, BLACKLISTED_MODELS: blacklisted })
+      expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+      expect(warn).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('answers afresh when a setting changes', () => {
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET, BLACKLISTED_MODELS: 'gpt-*' })
+    expect(resolveDeploymentDefaultModel()).toBe(BEDROCK_SONNET)
+    setEnv({ DEFAULT_MODEL: BEDROCK_SONNET, BLACKLISTED_MODELS: 'bedrock/*' })
+    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+  })
+})
