@@ -129,7 +129,8 @@ export async function readProjectFileForAgent(
       // Default visual selection uses the authorized artifact's MIME, not earlier discovery metadata.
       const type = normalizeMimeType(resolveEffectiveMimeType(artifact.contentType, file.name))
       const visual = explicitVisual || (!textRange && isDefaultVisualMediaType(type))
-      if (visual && hasPossibleSecrets(artifact.secretProvenance))
+      const hasSecrets = hasPossibleSecrets(artifact.secretProvenance)
+      if (visual && hasSecrets)
         throw new OrchestrationError('forbidden', MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE)
       result = await observePrivateFile(
         {
@@ -139,10 +140,15 @@ export async function readProjectFileForAgent(
           fileId: file.id,
           path: fileOwnerVfsPath(file.owner, workspaceFileVfsPath(file)),
           source: 'project',
+          hasRecordedSecrets: hasSecrets,
         },
         flags,
         { ...query.data, visual },
-        context.signal
+        {
+          workspaceId: context.workspaceId,
+          billingAttribution: context.billingAttribution,
+          signal: context.signal,
+        }
       )
     }
     const resource = {

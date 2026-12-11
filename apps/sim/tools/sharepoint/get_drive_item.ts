@@ -1,9 +1,6 @@
-import type {
-  SharepointDriveItem,
-  SharepointGetDriveItemResponse,
-  SharepointToolParams,
-} from '@/tools/sharepoint/types'
-import { graphPathSegment, optionalTrim } from '@/tools/sharepoint/utils'
+import { DRIVE_ITEM_OUTPUT_PROPERTIES } from '@/tools/sharepoint/outputs'
+import type { SharepointGetDriveItemResponse, SharepointToolParams } from '@/tools/sharepoint/types'
+import { driveItemUrl, mapDriveItem } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const getDriveItemTool: ToolConfig<SharepointToolParams, SharepointGetDriveItemResponse> = {
@@ -40,13 +37,7 @@ export const getDriveItemTool: ToolConfig<SharepointToolParams, SharepointGetDri
   },
 
   request: {
-    url: (params) => {
-      const driveId = optionalTrim(params.driveId)
-      const driveItemId = optionalTrim(params.driveItemId)
-      if (!driveId) throw new Error('driveId must be provided')
-      if (!driveItemId) throw new Error('driveItemId must be provided')
-      return `https://graph.microsoft.com/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/items/${graphPathSegment(driveItemId, 'driveItemId')}`
-    },
+    url: (params) => driveItemUrl(params.driveId, params.driveItemId),
     method: 'GET',
     headers: (params) => ({
       Authorization: `Bearer ${params.accessToken}`,
@@ -56,64 +47,14 @@ export const getDriveItemTool: ToolConfig<SharepointToolParams, SharepointGetDri
 
   transformResponse: async (response: Response) => {
     const data: Record<string, unknown> = await response.json()
-
-    const driveItem: SharepointDriveItem = {
-      id: data.id as string,
-      name: data.name as string,
-      webUrl: data.webUrl as string | undefined,
-      size: data.size as number | undefined,
-      createdDateTime: data.createdDateTime as string | undefined,
-      lastModifiedDateTime: data.lastModifiedDateTime as string | undefined,
-      file: (data.file as SharepointDriveItem['file']) ?? null,
-      folder: (data.folder as SharepointDriveItem['folder']) ?? null,
-      parentReference: (data.parentReference as SharepointDriveItem['parentReference']) ?? null,
-      createdBy: (data.createdBy as SharepointDriveItem['createdBy']) ?? null,
-      lastModifiedBy: (data.lastModifiedBy as SharepointDriveItem['lastModifiedBy']) ?? null,
-    }
-
-    return {
-      success: true,
-      output: { driveItem },
-    }
+    return { success: true, output: { driveItem: mapDriveItem(data) } }
   },
 
   outputs: {
     driveItem: {
       type: 'object',
       description: 'Metadata for the SharePoint file or folder',
-      properties: {
-        id: { type: 'string', description: 'The unique ID of the drive item' },
-        name: { type: 'string', description: 'The name of the file or folder' },
-        webUrl: { type: 'string', description: 'The URL to access the item' },
-        size: { type: 'number', description: 'The size of the item in bytes', optional: true },
-        createdDateTime: { type: 'string', description: 'When the item was created' },
-        lastModifiedDateTime: { type: 'string', description: 'When the item was last modified' },
-        file: {
-          type: 'object',
-          description: 'Present if the item is a file (contains mimeType)',
-          optional: true,
-        },
-        folder: {
-          type: 'object',
-          description: 'Present if the item is a folder (contains childCount)',
-          optional: true,
-        },
-        parentReference: {
-          type: 'object',
-          description: 'Reference to the parent folder/drive',
-          optional: true,
-        },
-        createdBy: {
-          type: 'object',
-          description: 'Identity set of the creator (e.g. user.displayName, user.email)',
-          optional: true,
-        },
-        lastModifiedBy: {
-          type: 'object',
-          description: 'Identity set of the last modifier (e.g. user.displayName, user.email)',
-          optional: true,
-        },
-      },
+      properties: DRIVE_ITEM_OUTPUT_PROPERTIES,
     },
   },
 }

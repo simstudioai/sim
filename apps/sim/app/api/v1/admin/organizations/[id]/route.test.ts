@@ -7,17 +7,14 @@ import {
 } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
-const {
-  mockDetachOrganizationWorkspacesTx,
-  mockEnqueueResourceCleanup,
-  mockAuthenticateAdminRequest,
-} = vi.hoisted(() => ({
+const { mockDetachOrganizationWorkspacesTx, mockEnqueueResourceCleanup } = vi.hoisted(() => ({
   mockDetachOrganizationWorkspacesTx: vi.fn(),
   mockEnqueueResourceCleanup: vi.fn(),
-  mockAuthenticateAdminRequest: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
@@ -28,16 +25,14 @@ vi.mock('@/lib/organizations/resource-cleanup', () => ({
   enqueueOrganizationResourceCleanup: mockEnqueueResourceCleanup,
 }))
 
-vi.mock('@/app/api/v1/admin/auth', () => ({
-  authenticateAdminRequest: mockAuthenticateAdminRequest,
-}))
-
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@sim/audit', () => auditMock)
 
 import { DELETE } from '@/app/api/v1/admin/organizations/[id]/route'
 
 const { mockRecordAudit: recordAudit, mockRecordAuditBatch: recordAuditBatch } = auditMockFns
 
+const ADMIN_KEY = 'test-admin-key'
 const ORG_ID = 'org-1'
 const routeContext = createRouteContext({ id: ORG_ID })
 
@@ -46,7 +41,7 @@ function deleteRequest(confirmSlug?: string) {
   return createMockRequest(
     'DELETE',
     undefined,
-    {},
+    { 'x-admin-key': ADMIN_KEY },
     `http://localhost:3000/api/v1/admin/organizations/${ORG_ID}${query}`
   )
 }
@@ -59,10 +54,7 @@ function queueOrganization(slug = 'acme-inc') {
 describe('admin organization DELETE', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mockAuthenticateAdminRequest.mockReturnValue({
-      authenticated: true,
-      principal: { kind: 'admin', credential: { kind: 'environment' }, access: 'write' },
-    })
+    setEnv({ ADMIN_API_KEY: ADMIN_KEY })
     mockDetachOrganizationWorkspacesTx.mockResolvedValue({
       detachedWorkspaceIds: ['ws-1', 'ws-2'],
       billedAccountUserId: 'user-1',
@@ -72,7 +64,10 @@ describe('admin organization DELETE', () => {
     mockEnqueueResourceCleanup.mockResolvedValue(undefined)
   })
 
-  afterAll(resetDbChainMock)
+  afterAll(() => {
+    resetDbChainMock()
+    resetEnvMock()
+  })
 
   it('refuses when confirmSlug does not match the organization slug', async () => {
     queueOrganization('acme-inc')

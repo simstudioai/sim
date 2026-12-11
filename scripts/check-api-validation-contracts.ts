@@ -36,7 +36,7 @@ const BOUNDARY_POLICY_BASELINE = {
   clientHookRawFetches: 0,
   clientSameOriginApiFetches: 0,
   doubleCasts: 4,
-  rawJsonReads: 5,
+  rawJsonReads: 4,
   untypedResponses: 0,
   annotationsMissingReason: 0,
 } as const

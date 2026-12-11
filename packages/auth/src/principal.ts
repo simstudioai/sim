@@ -14,7 +14,7 @@ export type Principal =
   | SlackAppPrincipal
 
 /** Platform administration access, separate from workspace ownership. */
-export type AdminCredentialAccess = 'read' | 'write'
+type AdminCredentialAccess = 'read' | 'write'
 
 /** Authenticated platform operator or service, never a fabricated human identity. */
 export interface AdminPrincipal {
