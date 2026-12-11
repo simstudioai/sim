@@ -1,34 +1,36 @@
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 
 const member = { minimumRole: 'member', principalKinds: ['session'] } as const
+const admin = { minimumRole: 'admin', principalKinds: ['session'] } as const
 
 /**
  * A meeting belongs to the person who recorded it, so membership only admits the caller; each
  * query decides which meetings they reach.
  */
 export const meetingOperations = {
-  // permission-group-exempt: the organization's `meetings` flag gates recording.
   start: defineOrganizationOperation({
     id: 'organization.meetings.start',
-    capability: 'none',
+    capability: 'meetings.record',
     ...member,
   }),
-  // permission-group-exempt: the organization's `meetings` flag gates recording.
   append: defineOrganizationOperation({
     id: 'organization.meetings.append',
-    capability: 'none',
+    capability: 'meetings.record',
     ...member,
   }),
-  // permission-group-exempt: the organization's `meetings` flag gates recording.
   heartbeat: defineOrganizationOperation({
     id: 'organization.meetings.heartbeat',
-    capability: 'none',
+    capability: 'meetings.record',
     ...member,
   }),
-  // permission-group-exempt: the organization's `meetings` flag gates recording.
   resume: defineOrganizationOperation({
     id: 'organization.meetings.resume',
-    capability: 'none',
+    capability: 'meetings.record',
+    ...member,
+  }),
+  readRecordingPolicy: defineOrganizationOperation({
+    id: 'organization.meetings.recording_policy.read',
+    capability: 'meetings.record',
     ...member,
   }),
   // permission-group-exempt: a recording can always be ended, even once recording is withdrawn.
@@ -73,11 +75,22 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
-  // permission-group-exempt: the organization's `meetings` flag gates recording.
   openSpeechSession: defineOrganizationOperation({
     id: 'organization.meetings.speech_session.open',
-    capability: 'none',
+    capability: 'meetings.record',
     ...member,
+  }),
+  // permission-group-exempt: meeting settings use administrator authority.
+  readSettings: defineOrganizationOperation({
+    id: 'organization.meetings.settings.read',
+    capability: 'none',
+    ...admin,
+  }),
+  // permission-group-exempt: meeting settings use administrator authority.
+  updateSettings: defineOrganizationOperation({
+    id: 'organization.meetings.settings.update',
+    capability: 'none',
+    ...admin,
   }),
   // permission-group-exempt: people change only meetings they recorded.
   retrySummary: defineOrganizationOperation({

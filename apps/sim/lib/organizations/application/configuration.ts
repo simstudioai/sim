@@ -18,12 +18,14 @@ import {
   isOrganizationFeatureEntitled,
   isOrganizationOnEnterprisePlan,
 } from '@/lib/billing/core/subscription'
-import { getForeignWorkspaceTargetsReason } from '@/lib/billing/retention'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { coercePiiLanguage } from '@/lib/guardrails/pii-entities'
+import { DELETED_MEETING_RETENTION_HOURS } from '@/lib/meetings/constants'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationConfigurationOperations } from '@/lib/organizations/application/configuration-operations'
+import { saveDataRetention } from '@/lib/organizations/data-retention'
 
 const logger = createLogger('OrganizationConfiguration')
 
@@ -46,25 +48,39 @@ function configuredSessionPolicy(settings: SessionPolicySettings | null | undefi
   }
 }
 
-function retentionDefaults(): OrganizationRetentionValues {
+/** How long meetings are kept, with the default in place of a period never chosen. */
+function meetingRetention(settings: DataRetentionSettings | null | undefined) {
+  return {
+    meetingTranscriptRetentionHours: settings?.meetingTranscriptRetentionHours ?? null,
+    deletedMeetingRetentionHours:
+      settings?.deletedMeetingRetentionHours === undefined
+        ? DELETED_MEETING_RETENTION_HOURS
+        : settings.deletedMeetingRetentionHours,
+  }
+}
+
+function retentionDefaults(meetingsEnabled: boolean): OrganizationRetentionValues {
   return {
     logRetentionHours: CLEANUP_CONFIG['cleanup-logs'].defaults.enterprise,
     softDeleteRetentionHours: CLEANUP_CONFIG['cleanup-soft-deletes'].defaults.enterprise,
     taskCleanupHours: CLEANUP_CONFIG['cleanup-tasks'].defaults.enterprise,
     fileVersionRetentionHours: CLEANUP_CONFIG['cleanup-file-versions'].defaults.enterprise,
+    ...(meetingsEnabled ? meetingRetention(null) : {}),
     piiRedaction: null,
     retentionOverrides: null,
   }
 }
 
 function configuredRetention(
-  settings: DataRetentionSettings | null | undefined
+  settings: DataRetentionSettings | null | undefined,
+  meetingsEnabled: boolean
 ): OrganizationRetentionValues {
   return {
     logRetentionHours: settings?.logRetentionHours ?? null,
     softDeleteRetentionHours: settings?.softDeleteRetentionHours ?? null,
     taskCleanupHours: settings?.taskCleanupHours ?? null,
     fileVersionRetentionHours: settings?.fileVersionRetentionHours ?? null,
+    ...(meetingsEnabled ? meetingRetention(settings) : {}),
     piiRedaction: settings?.piiRedaction?.rules
       ? {
           rules: settings.piiRedaction.rules.map((rule) => ({
@@ -174,9 +190,14 @@ export const getOrganizationDataRetention = defineOrganizationConfigurationUseCa
     const current = requireOrganization(row)
     const isEnterprise =
       !isBillingEnabled || (await isOrganizationOnEnterprisePlan(input.organizationId))
-    const configured = configuredRetention(current.settings)
-    const defaults = retentionDefaults()
-    return { isEnterprise, defaults, configured, effective: isEnterprise ? configured : defaults }
+    const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
+    const configured = configuredRetention(current.settings, meetingsEnabled)
+    const defaults = retentionDefaults(meetingsEnabled)
+    /** How long meetings are kept is followed whatever the plan is now. */
+    const effective = isEnterprise
+      ? configured
+      : { ...defaults, ...(meetingsEnabled ? meetingRetention(current.settings) : {}) }
+    return { isEnterprise, defaults, configured, effective }
   },
 })
 
@@ -190,45 +211,21 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
         'Data Retention is available on Enterprise plans only'
       )
     }
-    const [row] = await db
-      .select({ name: organization.name, settings: organization.dataRetentionSettings })
-      .from(organization)
-      .where(eq(organization.id, input.organizationId))
-      .limit(1)
-    const current = requireOrganization(row)
-    const merged: DataRetentionSettings = {
-      ...current.settings,
-      ...configuredRetention(current.settings),
-    }
-    const body = input.settings
-    if (body.logRetentionHours !== undefined) merged.logRetentionHours = body.logRetentionHours
-    if (body.softDeleteRetentionHours !== undefined)
-      merged.softDeleteRetentionHours = body.softDeleteRetentionHours
-    if (body.taskCleanupHours !== undefined) merged.taskCleanupHours = body.taskCleanupHours
-    if (body.fileVersionRetentionHours !== undefined)
-      merged.fileVersionRetentionHours = body.fileVersionRetentionHours
-    if (body.piiRedaction !== undefined) merged.piiRedaction = body.piiRedaction
-    if (body.retentionOverrides !== undefined) merged.retentionOverrides = body.retentionOverrides
-    const reason = await getForeignWorkspaceTargetsReason({
-      organizationId: input.organizationId,
-      retentionOverrides: body.retentionOverrides,
-      piiRedaction: body.piiRedaction,
-    })
-    if (reason) throw new OrchestrationError('validation', reason)
-    const [updated] = await db
-      .update(organization)
-      .set({ dataRetentionSettings: merged, updatedAt: new Date() })
-      .where(eq(organization.id, input.organizationId))
-      .returning({ settings: organization.dataRetentionSettings })
-    const configured = configuredRetention(requireOrganization(updated).settings)
+    const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
+    const { organizationName, settings } = await saveDataRetention(
+      input.organizationId,
+      input.settings,
+      { meetingsEnabled }
+    )
+    const configured = configuredRetention(settings, meetingsEnabled)
     return {
       data: {
         isEnterprise: true,
-        defaults: retentionDefaults(),
+        defaults: retentionDefaults(meetingsEnabled),
         configured,
         effective: configured,
       },
-      organizationName: current.name,
+      organizationName,
     }
   },
   projectAudit: ({ input, result }) => ({

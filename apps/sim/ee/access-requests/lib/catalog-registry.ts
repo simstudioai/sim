@@ -10,6 +10,7 @@ import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
@@ -153,5 +154,6 @@ export async function loadAccessRequestRegistryCatalog(
     models,
     tools: [...tools.values()],
     knowledgeConnectors,
+    unavailableFeatures: await listUnavailableFeatures(context.organizationId),
   })
 }

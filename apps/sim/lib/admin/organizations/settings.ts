@@ -1,6 +1,6 @@
 import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { type DataRetentionSettings, organization } from '@sim/db/schema'
+import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
@@ -12,9 +12,10 @@ import type {
 } from '@/lib/api/contracts/v1/admin/organizations'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
-import { getForeignWorkspaceTargetsReason } from '@/lib/billing/retention'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
+import { saveDataRetention } from '@/lib/organizations/data-retention'
 
 const settingsUpdated = (organizationId: string) => ({
   data: { success: true as const, organizationId },
@@ -30,42 +31,9 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     settings: ContractBody<typeof adminV1UpdateOrganizationDataRetentionContract>
   }>) => {
     const { organizationId, settings } = input
-    const existing = await requireAdminOrganization(organizationId, {
-      name: organization.name,
-      dataRetentionSettings: organization.dataRetentionSettings,
+    const { organizationName } = await saveDataRetention(organizationId, settings, {
+      meetingsEnabled: await isMeetingsEnabled(organizationId),
     })
-
-    const merged: DataRetentionSettings = { ...(existing.dataRetentionSettings ?? {}) }
-    if (settings.logRetentionHours !== undefined) {
-      merged.logRetentionHours = settings.logRetentionHours
-    }
-    if (settings.softDeleteRetentionHours !== undefined) {
-      merged.softDeleteRetentionHours = settings.softDeleteRetentionHours
-    }
-    if (settings.taskCleanupHours !== undefined) merged.taskCleanupHours = settings.taskCleanupHours
-    if (settings.fileVersionRetentionHours !== undefined) {
-      merged.fileVersionRetentionHours = settings.fileVersionRetentionHours
-    }
-    if (settings.piiRedaction !== undefined) merged.piiRedaction = settings.piiRedaction
-    if (settings.retentionOverrides !== undefined) {
-      merged.retentionOverrides = settings.retentionOverrides
-    }
-
-    /**
-     * Same ownership check the settings UI applies: neither `workspaceId` field is a foreign key,
-     * so without it an override could name another organization's workspace.
-     */
-    const foreignTargetsReason = await getForeignWorkspaceTargetsReason({
-      organizationId,
-      retentionOverrides: settings.retentionOverrides,
-      piiRedaction: settings.piiRedaction,
-    })
-    if (foreignTargetsReason) throw new OrchestrationError('validation', foreignTargetsReason)
-
-    await db
-      .update(organization)
-      .set({ dataRetentionSettings: merged, updatedAt: new Date() })
-      .where(eq(organization.id, organizationId))
 
     recordAudit({
       workspaceId: null,
@@ -73,8 +41,8 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
       action: AuditAction.ORGANIZATION_UPDATED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
-      resourceName: existing.name,
-      description: `Admin API updated data retention for "${existing.name}"`,
+      resourceName: organizationName,
+      description: `Admin API updated data retention for "${organizationName}"`,
       metadata: { fields: Object.keys(settings) },
       request,
     })

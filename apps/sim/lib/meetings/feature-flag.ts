@@ -1,7 +1,7 @@
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { MeetingsOffError } from '@/lib/meetings/errors'
 
-function isMeetingsEnabled(organizationId: string): Promise<boolean> {
+export function isMeetingsEnabled(organizationId: string): Promise<boolean> {
   return isFeatureEnabled('meetings', { orgId: organizationId })
 }
 
