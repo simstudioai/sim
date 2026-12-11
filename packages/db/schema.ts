@@ -10223,6 +10223,8 @@ export const meeting = pgTable(
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
     /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
     transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
+    /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
+    transcriptFullAtMs: integer('transcript_full_at_ms'),
     deletedAt: timestamp('deleted_at'),
     /** Set when its owner left the organization. It is then deleted for good. */
     ownerLeftAt: timestamp('owner_left_at'),
@@ -10285,16 +10287,9 @@ export const meetingSegment = pgTable(
     /** Offsets from the meeting's start. */
     startMs: integer('start_ms').notNull(),
     endMs: integer('end_ms').notNull(),
-    search: tsvector('search').generatedAlwaysAs(
-      (): SQL => sql`to_tsvector('simple', ${meetingSegment.text})`
-    ),
   },
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
-    /** `fastupdate` is off so an upload never stalls merging other recordings' lines. */
-    index('meeting_segment_search_idx')
-      .using('gin', table.meetingId, table.search)
-      .with({ fastupdate: 'off' }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
   ]
 )

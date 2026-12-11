@@ -1,5 +1,5 @@
 {
-  "id": "72817469-9bc9-4026-826a-984483f34eed",
+  "id": "e4f6f7f7-0dae-4b9b-a465-417c58a86af4",
   "prevId": "e357964b-9803-4a7f-bfbe-0765ad8d7e18",
   "version": "7",
   "dialect": "postgresql",
@@ -15920,6 +15920,12 @@
           "notNull": true,
           "default": false
         },
+        "transcript_full_at_ms": {
+          "name": "transcript_full_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "deleted_at": {
           "name": "deleted_at",
           "type": "timestamp",
@@ -16477,43 +16483,9 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "search": {
-          "name": "search",
-          "type": "tsvector",
-          "primaryKey": false,
-          "notNull": false,
-          "generated": {
-            "as": "to_tsvector('simple', \"meeting_segment\".\"text\")",
-            "type": "stored"
-          }
         }
       },
-      "indexes": {
-        "meeting_segment_search_idx": {
-          "name": "meeting_segment_search_idx",
-          "columns": [
-            {
-              "expression": "meeting_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "search",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {
-            "fastupdate": "off"
-          }
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "meeting_segment_meeting_id_meeting_id_fk": {
           "name": "meeting_segment_meeting_id_meeting_id_fk",

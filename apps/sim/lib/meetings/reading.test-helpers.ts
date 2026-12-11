@@ -116,7 +116,7 @@ export async function meetingOrganization() {
       await db.execute(sql`
         INSERT INTO ${meetingPassage} (meeting_id, passage, search)
         SELECT meeting_id, seq / ${MEETING_PASSAGE_LINES}::int AS passage,
-          to_tsvector('simple', string_agg(text, ' '))
+          strip(to_tsvector('simple', string_agg(text, ' ')))
         FROM ${meetingSegment} WHERE meeting_id = ${meetingId} GROUP BY 1, 2
         ON CONFLICT (meeting_id, passage) DO UPDATE SET search = excluded.search`)
     },

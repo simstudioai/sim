@@ -29,6 +29,8 @@ export interface SummaryInput {
   /** The owner's private notes. */
   notes: string | null
   lines: SummaryLine[]
+  /** Where the transcript reached its size limit, if it did: the meeting may have gone on. */
+  transcriptFullAtMs: number | null
   /** The meeting's own page, which next steps link back to. */
   url: string
 }
@@ -95,6 +97,10 @@ function about(input: SummaryInput): string {
     block('title', singleLine(input.title)),
     block('recorded-by', singleLine(input.ownerName)),
   ]
+  if (input.transcriptFullAtMs !== null)
+    sections.push(
+      `The transcript is incomplete: it reached its size limit ${formatOffset(input.transcriptFullAtMs)} into the meeting, and nothing said after that is known. Say so in the gist, and do not present the last thing in it as how the meeting ended.`
+    )
   if (input.description)
     sections.push(
       block('calendar-invite', truncateAtCodePoint(input.description, CONTEXT_MAX_CHARS))

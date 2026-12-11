@@ -10,7 +10,20 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import { departedCutoff, purgeCutoff, transcriptCutoff } from '@/lib/meetings/retention'
 import { deleteCopilotChatTx } from '@/lib/mothership/chat/deletion'
@@ -235,6 +248,23 @@ async function sweepOrganizations(
 }
 
 async function expireTranscripts(sweep: Sweep): Promise<void> {
+  /** A version that knows nothing of passages leaves them when it deletes the lines. */
+  await sweepMeetings(
+    sweep,
+    and(
+      isNotNull(meeting.transcriptDeletedAt),
+      exists(
+        cleanupDb
+          .select({ passage: meetingPassage.passage })
+          .from(meetingPassage)
+          .where(eq(meetingPassage.meetingId, meeting.id))
+      )
+    ),
+    async () => async (meetingId) => {
+      await cleanupDb.delete(meetingPassage).where(eq(meetingPassage.meetingId, meetingId))
+      return false
+    }
+  )
   await sweepMeetings(
     sweep,
     eq(meeting.transcriptDeleting, true),

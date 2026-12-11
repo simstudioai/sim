@@ -79,15 +79,13 @@ export const meetingsSource: FirstPartySource = {
   },
   async read(reader, { id, kind, position }) {
     if (inView(reader).includes(id)) throw new OrchestrationError('not_found', SAME_CHAT_MESSAGE)
-    const content = await readMeetingContent(await loadMeetingReader(reader), id)
     const transcript = kind === KINDS.transcript
-    const lines = transcript
-      ? content.lines.filter(({ seq }) => seq >= (position ?? 0))
-      : content.lines
-    const spoken = formatTranscript({
-      lines,
-      earlierLeftOut: content.earlierLeftOut && lines.length === content.lines.length,
-    }).join('\n')
+    const content = await readMeetingContent(
+      await loadMeetingReader(reader),
+      id,
+      transcript ? position : undefined
+    )
+    const spoken = formatTranscript(content).join('\n')
     return documentOf(content, {
       kind: kind ?? KINDS.summary,
       url: meetingUrl(reader.organizationId, id, transcript ? position : undefined),
