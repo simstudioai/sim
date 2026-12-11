@@ -1,11 +1,10 @@
 import { createHash, createHmac, createSign } from 'crypto'
 import { db } from '@sim/db'
 import { account, credential } from '@sim/db/schema'
-import { sealedTextEquals } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { withLeaderLock } from '@/lib/concurrency/leader-lock'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { env } from '@/lib/core/config/env'
@@ -1303,17 +1302,16 @@ async function recordRefreshRevocation(
 ): Promise<boolean> {
   const revokedTokenHash = refreshTokenFingerprint(rejectedRefreshToken)
   return db.transaction(async (tx) => {
-    const marked = await tx
-      .update(account)
-      .set({
-        refreshRevokedAt: new Date(),
-        refreshRevokedCode: errorCode,
-        refreshRevokedTokenHash: revokedTokenHash,
+    const chain = await tx
+      .select({
+        id: account.id,
+        refreshToken: account.refreshToken,
+        notifiedHash: account.refreshRevokedNotifiedHash,
       })
+      .from(account)
       .where(
         and(
           chainRowsFilter(scope.accountId, scope.slackTeamId),
-          sealedTextEquals(account.refreshToken, rejectedRefreshToken),
           // Raw sql params skip drizzle's column mapping, so the Date is serialized explicitly;
           // truncation keeps a version read back at millisecond precision comparable. A row that
           // vanished before it could be read has no version and matches nothing anyway.
@@ -1322,12 +1320,29 @@ async function recordRefreshRevocation(
             : undefined
         )
       )
-      .returning({ id: account.id, notifiedHash: account.refreshRevokedNotifiedHash })
+      .orderBy(account.id)
+      .for('no key update')
+    const revoked = chain.filter((row) => row.refreshToken === rejectedRefreshToken)
+    if (revoked.length === 0) return false
+
+    await tx
+      .update(account)
+      .set({
+        refreshRevokedAt: new Date(),
+        refreshRevokedCode: errorCode,
+        refreshRevokedTokenHash: revokedTokenHash,
+      })
+      .where(
+        inArray(
+          account.id,
+          revoked.map((row) => row.id)
+        )
+      )
     await enqueueConnectionReconnectNotices(tx, {
       kind: 'account',
-      ids: marked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
+      ids: revoked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
     })
-    return marked.length > 0
+    return true
   })
 }
 
@@ -1576,6 +1591,28 @@ interface StoredChain extends RevocableChain {
   accessToken: string | null
   accessTokenExpiresAt: Date | null
   updatedAt: Date
+}
+
+/**
+ * Writes a refreshed chain only if the account still holds the refresh token the refresh started
+ * from, compared as plaintext under a row lock. False when another writer rotated first or the
+ * account is gone.
+ */
+async function rotateIfChainUnchanged(
+  accountId: string,
+  startedFrom: string,
+  updateData: Record<string, unknown>
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ refreshToken: account.refreshToken })
+      .from(account)
+      .where(eq(account.id, accountId))
+      .for('no key update')
+    if (current?.refreshToken !== startedFrom) return false
+    await tx.update(account).set(updateData).where(eq(account.id, accountId))
+    return true
+  })
 }
 
 /** The chain an account row holds now, or nothing when the account is gone. */
@@ -1844,17 +1881,8 @@ async function performCoalescedRefresh({
                * matches, another writer rotated first: its chain is the live one, so this
                * caller uses what is stored and never retries the provider.
                */
-              const rotated = await db
-                .update(account)
-                .set(updateData)
-                .where(
-                  and(
-                    eq(account.id, accountId),
-                    sealedTextEquals(account.refreshToken, refreshToken)
-                  )
-                )
-                .returning({ id: account.id })
-              if (rotated.length === 0) {
+              const rotated = await rotateIfChainUnchanged(accountId, refreshToken, updateData)
+              if (!rotated) {
                 const stored = await readStoredChain(accountId)
                 if (!stored) {
                   logger.warn('Rotation write found no account; the credential is gone', logContext)

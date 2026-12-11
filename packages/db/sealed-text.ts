@@ -1,7 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
 import { toRecord } from '@sim/utils/object'
-import { type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 
 /** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
@@ -100,9 +99,8 @@ export function openText(stored: string, context: string): string {
 /**
  * A `text` column whose values are sealed at rest (see `seal` in `@sim/security/encryption`) and
  * bound to `<table>.<column>`, so a sealed value cannot be moved to another column. Drizzle reads
- * return plaintext. Never compare the column with `eq`: a bound parameter is sealed on
- * write-enabled processes and misses unsealed rows; use {@link sealedTextEquals}
- * (`check:sealed-columns` enforces both).
+ * return plaintext. Never compare the column in SQL: the same token can be stored in several forms.
+ * Select the row under a lock and compare the plaintext (`check:sealed-columns` enforces this).
  */
 export function sealedText(table: string, column: string) {
   const context = `${table}.${column}`
@@ -118,16 +116,4 @@ export function sealedText(table: string, column: string) {
       return openText(value, context)
     },
   })(column, { context })
-}
-
-/**
- * Matches rows whose sealed-text `column` holds `plaintext`, stored sealed or not. Sealing is
- * deterministic, so equality stays a single atomic predicate. Without a usable key nothing can have
- * been sealed, so only the plaintext form is compared.
- */
-export function sealedTextEquals(column: AnyPgColumn, plaintext: string): SQL {
-  const key = readEncryptionKeyOrNull()
-  return key && !isSealed(plaintext)
-    ? sql`${column} IN (${plaintext}, ${seal(plaintext, key, sealedTextContext(column))})`
-    : sql`${column} = ${plaintext}`
 }
