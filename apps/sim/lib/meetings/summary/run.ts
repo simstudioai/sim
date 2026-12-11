@@ -9,6 +9,7 @@ import {
   type SummarySource,
   saveSummary,
 } from '@/lib/meetings/summary/store'
+import { lookUpTerms } from '@/lib/meetings/summary/terms'
 import { openSummaryBilling, recordSummaryUsage } from '@/lib/meetings/summary/usage'
 import { type WrittenSummary, writeSummary } from '@/lib/meetings/summary/write'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -48,6 +49,7 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
       {
         signal,
         onUsage: (response) => recordSummaryUsage(billing, source.id, response),
+        lookUp: (terms, stop) => lookUpTerms(source, terms, stop),
       }
     )
   } catch (error) {

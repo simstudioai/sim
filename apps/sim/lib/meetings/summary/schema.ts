@@ -21,4 +21,12 @@ export const summarySchema = z.object({
   ),
 })
 
+/** The answer, with the terms in it worth looking up. */
+export const draftSchema = summarySchema.extend({ misheardTerms: z.array(z.string()) })
+
+export const correctionsSchema = z.object({
+  corrections: z.array(z.object({ term: z.string(), correction: z.string() })),
+})
+
 export type SummaryAnswer = z.output<typeof summarySchema>
+export type SummaryDraft = z.output<typeof draftSchema>
