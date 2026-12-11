@@ -4900,9 +4900,9 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
   meta: {
     id: 'meta',
     name: 'Meta',
-    description: "Meta's Muse Spark models via the Meta Model API (OpenAI-compatible)",
+    description: "Meta's Muse models via the Meta Model API (OpenAI-compatible)",
     defaultModel: 'muse-spark-1.3',
-    modelPatterns: [/^muse-spark/],
+    modelPatterns: [/^muse-(?:wonder|spark|ember)-\d/],
     icon: MetaIcon,
     color: '#0082FB',
     capabilities: {
@@ -4910,6 +4910,22 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
       toolUsageControl: true,
     },
     models: [
+      {
+        id: 'muse-wonder-1.0',
+        pricing: {
+          input: 4.0,
+          cachedInput: 0.2,
+          output: 20.0,
+          updatedAt: '2026-12-10',
+        },
+        capabilities: {
+          reasoningEffort: {
+            values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+          },
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-10-12',
+      },
       {
         id: 'muse-spark-1.3',
         pricing: {
@@ -4942,6 +4958,42 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-07-09',
+      },
+      {
+        id: 'muse-ember-1.1',
+        pricing: {
+          input: 0.07,
+          cachedInput: 0.002,
+          output: 0.35,
+          updatedAt: '2026-12-10',
+        },
+        capabilities: {
+          reasoningEffort: {
+            values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          maxOutputTokens: 524288,
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-12-08',
+        speedOptimized: true,
+      },
+      {
+        id: 'muse-ember-1.0',
+        pricing: {
+          input: 0.1,
+          cachedInput: 0.004,
+          output: 0.5,
+          tiers: [{ aboveInputTokens: 200000, input: 0.3, cachedInput: 0.012, output: 1.5 }],
+          updatedAt: '2026-12-10',
+        },
+        capabilities: {
+          reasoningEffort: {
+            values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+          },
+          maxOutputTokens: 524288,
+        },
+        contextWindow: 1048576,
+        releaseDate: '2026-11-09',
       },
     ],
   },
