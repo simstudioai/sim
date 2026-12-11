@@ -1054,6 +1054,7 @@ try {
       await page.goto(
         `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
       )
+      await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
       const claude = page.getByRole('checkbox', { name: /^Claude Claude on the web/ })
       const commandLine = page.getByRole('checkbox', { name: /^Command-line apps/ })
       const cursor = page.getByRole('checkbox', { name: /^Cursor/ })
