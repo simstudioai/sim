@@ -1,4 +1,10 @@
-import { createPartFromUri, GoogleGenAI, type Part, ThinkingLevel } from '@google/genai'
+import {
+  createPartFromUri,
+  type GenerateContentResponse,
+  GoogleGenAI,
+  type Part,
+  ThinkingLevel,
+} from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -8,7 +14,10 @@ import {
 } from '@/lib/billing/core/hosted-key-access'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { resolveGeminiImageKey } from '@/lib/knowledge/documents/image-extraction-gemini'
-import { recordServiceCost } from '@/lib/mothership/billing/service-observer'
+import {
+  recordServiceCost,
+  recordServiceMeteringFailure,
+} from '@/lib/mothership/billing/service-observer'
 import { getContentType } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import { type ProviderFileRemoval, uploadGeminiBlob } from '@/providers/file-attachments.server'
@@ -88,7 +97,8 @@ type MediaObservation = ({ ok: true } & ObservedMedia) | { ok: false; reason: st
  * speech. Uses the workspace's own Gemini key when it has one; Sim's hosted key only for a paid
  * payer, metered to the running tool call. The size, key and plan are checked before `load` runs,
  * so a read that cannot be answered never downloads the file. Never throws for a file Gemini
- * cannot read, a missing key, or a provider failure.
+ * cannot read, a missing key, or a provider failure; a metering failure after a hosted read
+ * propagates as itself.
  */
 export async function observeMedia(
   file: {
@@ -143,6 +153,7 @@ export async function observeMedia(
   const mimeType = normalizeMimeType(file.type)
   const ai = new GoogleGenAI({ apiKey: key.apiKey, httpOptions: { fetch: outboundFetch } })
   const removals: ProviderFileRemoval[] = []
+  let response: GenerateContentResponse
   try {
     const media: Part =
       buffer.length <= INLINE_ATTACHMENT_MAX_BYTES
@@ -159,7 +170,7 @@ export async function observeMedia(
             mimeType
           )
     scope.signal?.throwIfAborted()
-    const response = await ai.models.generateContent({
+    response = await ai.models.generateContent({
       model: MEDIA_UNDERSTANDING_MODEL,
       contents: [{ role: 'user', parts: [media, { text: prompt }] }],
       config: {
@@ -168,37 +179,45 @@ export async function observeMedia(
         abortSignal: scope.signal,
       },
     })
-    const usage = response.usageMetadata
-    if (!key.isBYOK && usage) {
-      const { total } = calculateCost(
-        MEDIA_UNDERSTANDING_MODEL,
-        usage.promptTokenCount ?? 0,
-        (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0)
-      )
-      await recordServiceCost(MEDIA_SERVICE, total)
-    }
-    const candidate = response.candidates?.[0]
-    const text = response.text?.trim() ?? ''
-    if (!text) {
-      const blocked = candidate?.finishReason ?? response.promptFeedback?.blockReason
-      return {
-        ok: false,
-        reason: blocked ? `Gemini returned no text (${blocked}).` : 'Gemini returned no text.',
-      }
-    }
-    return {
-      ok: true,
-      text,
-      truncated: candidate?.finishReason === 'MAX_TOKENS',
-      model: MEDIA_UNDERSTANDING_MODEL,
-      derivedFrom,
-    }
   } catch (error) {
     scope.signal?.throwIfAborted()
     logger.warn('Gemini could not read a media file', { kind, error: getErrorMessage(error) })
     return { ok: false, reason: `Gemini could not read this ${kind} file.` }
   } finally {
     for (const remove of removals) void remove()
+  }
+
+  if (!key.isBYOK) {
+    const usage = response.usageMetadata
+    if (usage) {
+      const { total } = calculateCost(
+        MEDIA_UNDERSTANDING_MODEL,
+        usage.promptTokenCount ?? 0,
+        (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0)
+      )
+      await recordServiceCost(MEDIA_SERVICE, total)
+    } else {
+      await recordServiceMeteringFailure(
+        `Hosted ${MEDIA_SERVICE} ${MEDIA_UNDERSTANDING_MODEL}: response had no usage metadata; reconciliation required`
+      )
+    }
+  }
+
+  const candidate = response.candidates?.[0]
+  const text = response.text?.trim() ?? ''
+  if (!text) {
+    const blocked = candidate?.finishReason ?? response.promptFeedback?.blockReason
+    return {
+      ok: false,
+      reason: blocked ? `Gemini returned no text (${blocked}).` : 'Gemini returned no text.',
+    }
+  }
+  return {
+    ok: true,
+    text,
+    truncated: candidate?.finishReason === 'MAX_TOKENS',
+    model: MEDIA_UNDERSTANDING_MODEL,
+    derivedFrom,
   }
 }
 
