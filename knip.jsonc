@@ -123,6 +123,8 @@
         "scripts/capture-test/run.ts",
         "scripts/capture-test/app/*.{cjs,js}",
         "e2e/fixtures/updater.ts",
+        // apps/sim's recorder.integration.ts runs build.ts, which bundles the rest by path.
+        "e2e/recorder-host/*.{ts,cjs}",
         // The native permission test launches this Electron fixture by filename.
         "native/computer-use/tests/electron-fixture/*.cjs"
       ],
