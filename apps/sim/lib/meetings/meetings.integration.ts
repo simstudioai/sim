@@ -7,8 +7,8 @@ import { db } from '@sim/db'
 import { meeting, meetingSegment, meetingShare, member, organization, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq, inArray } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   appendMeetingLines,
@@ -38,11 +38,15 @@ const OTHER_MAC = 'mac-2'
 let organizationId: string
 let owner: string
 let colleague: string
+/** Deleting these takes everything else with them. */
+const createdOrganizations: string[] = []
+const createdUsers: string[] = []
 
 const as = (userId: string) => createSessionPrincipal({ userId })
 
 async function addMember(): Promise<string> {
   const id = generateId()
+  createdUsers.push(id)
   await db.insert(user).values({
     id,
     name: `Person ${id}`,
@@ -153,16 +157,24 @@ async function abandoned(): Promise<string> {
   return id
 }
 
+async function addOrganization(): Promise<string> {
+  const id = generateId()
+  createdOrganizations.push(id)
+  await db
+    .insert(organization)
+    .values({ id, slug: id, name: 'Meetings fixture', createdAt: new Date() })
+  return id
+}
+
 beforeEach(async () => {
-  organizationId = generateId()
-  await db.insert(organization).values({
-    id: organizationId,
-    slug: organizationId,
-    name: 'Meetings fixture',
-    createdAt: new Date(),
-  })
+  organizationId = await addOrganization()
   owner = await addMember()
   colleague = await addMember()
+})
+
+afterEach(async () => {
+  await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
+  await db.delete(user).where(inArray(user.id, createdUsers.splice(0)))
 })
 
 describe('one recording per person', () => {
@@ -463,13 +475,7 @@ describe('who can read', () => {
 
   it('never reaches a meeting from another organization its owner has moved to', async () => {
     const id = await finished()
-    const elsewhere = generateId()
-    await db.insert(organization).values({
-      id: elsewhere,
-      slug: elsewhere,
-      name: 'Elsewhere',
-      createdAt: new Date(),
-    })
+    const elsewhere = await addOrganization()
     await db.update(member).set({ organizationId: elsewhere }).where(eq(member.userId, owner))
     organizationId = elsewhere
     for (const attempt of [
