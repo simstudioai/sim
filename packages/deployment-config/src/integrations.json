@@ -11127,9 +11127,89 @@
         {
           "name": "Remove Label",
           "description": "Remove label(s) from a Gmail message"
+        },
+        {
+          "name": "List Labels",
+          "description": "List all labels in a Gmail account"
+        },
+        {
+          "name": "Create Label",
+          "description": "Create a new label in Gmail"
+        },
+        {
+          "name": "Update Label",
+          "description": "Update a Gmail label in place (rename or change visibility) without recreating it"
+        },
+        {
+          "name": "Delete Label",
+          "description": "Delete a label from Gmail"
+        },
+        {
+          "name": "List Drafts",
+          "description": "List all drafts in a Gmail account"
+        },
+        {
+          "name": "Get Draft",
+          "description": "Get a specific draft from Gmail by its ID"
+        },
+        {
+          "name": "Delete Draft",
+          "description": "Delete a specific draft from Gmail"
+        },
+        {
+          "name": "List Threads",
+          "description": "List email threads in a Gmail account"
+        },
+        {
+          "name": "Get Thread",
+          "description": "Get a specific email thread from Gmail, including all messages in the thread"
+        },
+        {
+          "name": "Trash Thread",
+          "description": "Move an email thread to trash in Gmail"
+        },
+        {
+          "name": "Untrash Thread",
+          "description": "Remove an email thread from trash in Gmail"
+        },
+        {
+          "name": "Modify Thread Labels",
+          "description": "Add or remove labels on every message in a Gmail thread"
+        },
+        {
+          "name": "Batch Modify Labels",
+          "description": "Add or remove labels on up to 1000 Gmail messages in one request (e.g., archive by removing INBOX, mark read by removing UNREAD)"
+        },
+        {
+          "name": "Get Attachment",
+          "description": "Download a single attachment from a Gmail message by its attachment ID and return it as a file"
+        },
+        {
+          "name": "Send Draft",
+          "description": "Send an existing Gmail draft to the recipients already on it"
+        },
+        {
+          "name": "List History",
+          "description": "List changes to the mailbox (messages added or deleted, labels added or removed) since a history ID, for incremental sync"
+        },
+        {
+          "name": "Get Profile",
+          "description": "Get the connected Gmail account's email address, message and thread totals, and current history ID"
+        },
+        {
+          "name": "List Filters",
+          "description": "List the message filters configured on the Gmail account"
+        },
+        {
+          "name": "Get Vacation Settings",
+          "description": "Get the Gmail account's vacation auto-reply settings"
+        },
+        {
+          "name": "List Send-As Aliases",
+          "description": "List the addresses the Gmail account can send from (primary address and send-as aliases)"
         }
       ],
-      "operationCount": 13,
+      "operationCount": 33,
       "triggers": [
         {
           "id": "gmail_poller",
@@ -11143,7 +11223,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["google-workspace", "messaging"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "gong_v2",

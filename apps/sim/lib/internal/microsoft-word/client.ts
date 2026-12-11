@@ -1,8 +1,12 @@
-import type { EgressProfile } from '@/lib/core/security/egress/profiles'
 import {
   secureFetchWithPinnedIP,
   validateUrlWithDNS,
 } from '@/lib/core/security/input-validation.server'
+import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
+  GraphUploadSessionError,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
 import { DOCX_MIME_TYPE } from '@/lib/microsoft-word/document.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { parseGraphErrorMessage } from '@/tools/microsoft_excel/utils'
@@ -43,16 +47,18 @@ export class GraphRequestError extends Error {
 async function graphFetch(
   url: string,
   paramName: string,
-  options: Omit<NonNullable<Parameters<typeof secureFetchWithPinnedIP>[2]>, 'profile'>,
-  profile: EgressProfile = 'configuredEndpoint'
+  options: Omit<NonNullable<Parameters<typeof secureFetchWithPinnedIP>[2]>, 'profile'>
 ) {
   options.signal?.throwIfAborted()
-  const validation = await validateUrlWithDNS(url, paramName, profile)
+  const validation = await validateUrlWithDNS(url, paramName, 'configuredEndpoint')
   options.signal?.throwIfAborted()
   if (!validation.isValid) {
     throw new GraphRequestError(validation.error || `Invalid ${paramName}`, 400)
   }
-  return secureFetchWithPinnedIP(url, validation.resolvedIP, { ...options, profile })
+  return secureFetchWithPinnedIP(url, validation.resolvedIP, {
+    ...options,
+    profile: 'configuredEndpoint',
+  })
 }
 
 /** Reads a Graph error body and raises it as a {@link GraphRequestError}. */
@@ -257,72 +263,19 @@ export async function replaceContentIfUnchanged(
     throw new GraphRequestError('Microsoft Graph did not return an upload URL', 502)
   }
 
-  return uploadSessionBytes(uploadUrl, content, signal)
-}
-
-/**
- * Byte size of each upload fragment.
- *
- * Graph caps a single upload request below 60 MiB, and requires every fragment
- * of a split upload to be a multiple of 320 KiB — 10 MiB is both (327,680 × 32)
- * and is inside the 5–10 MiB range Microsoft recommends. Documents are read
- * under a 100 MB ceiling, so a single request would not always be enough.
- */
-const UPLOAD_FRAGMENT_BYTES = 10 * 1024 * 1024
-
-/**
- * Sends the package to a session's upload URL, splitting it into sequential
- * fragments. Graph answers `202 Accepted` for every fragment but the last, and
- * returns the finished driveItem with the one that completes the file.
- *
- * The URL is preauthenticated and on another host; Graph documents that sending
- * `Authorization` here can itself fail the request with a 401, so no bearer
- * token is attached. It comes out of a Graph response rather than from
- * configuration, so it is judged under the `contentFetch` provenance.
- *
- * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
- */
-async function uploadSessionBytes(
-  uploadUrl: string,
-  content: Buffer,
-  signal?: AbortSignal
-): Promise<GraphDriveItem> {
-  const total = content.length
-
-  for (let start = 0; start < total; start += UPLOAD_FRAGMENT_BYTES) {
-    const end = Math.min(start + UPLOAD_FRAGMENT_BYTES, total) - 1
-    const fragment = content.subarray(start, end + 1)
-
-    const response = await graphFetch(
+  try {
+    return await uploadToGraphSession({
       uploadUrl,
-      'documentUploadSessionUrl',
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Length': String(fragment.length),
-          'Content-Range': `bytes ${start}-${end}/${total}`,
-        },
-        body: fragment,
-        maxResponseBytes: MAX_GRAPH_JSON_BYTES,
-        signal,
-      },
-      // The upload URL is named by a Graph response rather than configured, so
-      // it is judged as content: preauthenticated, public, and https-only.
-      'contentFetch'
-    )
-
-    if (response.status === 412 || response.status === 409) {
-      throw documentChangedError()
-    }
-    if (!response.ok) await raiseGraphError(response)
-
-    /** Every fragment but the last is acknowledged with 202 and no item body. */
-    if (end === total - 1) {
-      return (await response.json()) as GraphDriveItem
-    }
+      content: [content],
+      totalBytes: content.length,
+      fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
+      signal,
+    })
+  } catch (error) {
+    if (!(error instanceof GraphUploadSessionError)) throw error
+    if (error.status === 412 || error.status === 409) throw documentChangedError()
+    throw new GraphRequestError(error.message, error.status)
   }
-
-  throw new GraphRequestError('Microsoft Graph did not complete the document upload', 502)
 }
 
 /**
