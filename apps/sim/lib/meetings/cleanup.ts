@@ -9,9 +9,23 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
+import type { DbTransaction } from '@/lib/db/types'
 import { purgeCutoff, transcriptCutoff } from '@/lib/meetings/retention'
-import { deleteCopilotChat } from '@/lib/mothership/chat/deletion'
+import { deleteCopilotChatTx } from '@/lib/mothership/chat/deletion'
+import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 
 const logger = createLogger('MeetingCleanup')
 const cleanupDb = dbFor('cleanup')
@@ -19,33 +33,66 @@ const cleanupDb = dbFor('cleanup')
 const MEETING_PAGE_SIZE = 100
 const LINE_BATCH_SIZE = 1_000
 
-interface CleanupTarget {
-  id: string
-  organizationId: string
-  cutoff: Date
+interface MeetingChat {
+  meetingId: string
+  chatId: string
+  userId: string
 }
 
-interface CleanupPass {
-  /** The organizations with something this pass might remove. */
-  organizations: SQL | undefined
-  /** Null when the organization's settings keep everything. */
-  cutoff(settings: DataRetentionSettings | null, now: Date): Date | null
-  /** The meetings to remove something from, given the cutoff. */
-  due(cutoff: Date): SQL | undefined
-  clean(target: CleanupTarget): Promise<void>
+interface LockedMeeting {
+  startedAt: Date
+  deletedAt: Date | null
+  settings: DataRetentionSettings | null
 }
 
-interface MeetingCleanupResult {
-  expiredTranscripts: number
-  purgedMeetings: number
-  failed: number
+function isTranscriptDue({ startedAt, settings }: LockedMeeting): boolean {
+  const cutoff = transcriptCutoff(settings)
+  return cutoff !== null && startedAt < cutoff
 }
 
-const isTranscriptDue = (cutoff: Date) =>
-  and(isNull(meeting.transcriptDeletedAt), lt(meeting.startedAt, cutoff))
-const isPurgeDue = (cutoff: Date) => lt(meeting.deletedAt, cutoff)
+function isPurgeDue({ deletedAt, settings }: LockedMeeting): boolean {
+  const cutoff = purgeCutoff(settings)
+  return deletedAt !== null && cutoff !== null && deletedAt < cutoff
+}
 
-/** Deletes a transcript a batch at a time, so no statement holds many rows. */
+/**
+ * Does one irreversible step with the meeting locked, so nothing can change it first, and only if
+ * the organization's settings, as they are now, still call for it. Null when they do not.
+ */
+async function whileDue<T>(
+  meetingId: string,
+  isDue: (locked: LockedMeeting) => boolean,
+  step: (tx: DbTransaction) => Promise<T>
+): Promise<{ result: T } | null> {
+  return cleanupDb.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        organizationId: meeting.organizationId,
+        startedAt: meeting.startedAt,
+        deletedAt: meeting.deletedAt,
+      })
+      .from(meeting)
+      .where(eq(meeting.id, meetingId))
+      .for('update')
+    if (!row) return null
+    const [owner] = await tx
+      .select({ settings: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, row.organizationId))
+    if (!owner || !isDue({ ...row, settings: owner.settings })) return null
+    return { result: await step(tx) }
+  })
+}
+
+/** Hides a transcript from every reader and refuses it new lines. Nothing takes this back. */
+async function withdrawTranscript(tx: DbTransaction, meetingId: string): Promise<void> {
+  await tx
+    .update(meeting)
+    .set({ transcriptDeletedAt: new Date() })
+    .where(and(eq(meeting.id, meetingId), isNull(meeting.transcriptDeletedAt)))
+}
+
+/** Deletes a withdrawn transcript a batch at a time, so no statement holds many rows. */
 async function deleteLines(meetingId: string): Promise<void> {
   for (;;) {
     const deleted = await cleanupDb
@@ -68,140 +115,191 @@ async function deleteLines(meetingId: string): Promise<void> {
   }
 }
 
-/**
- * The stamp comes last and only over an empty transcript, so a run that stops partway is taken up
- * again by the next. Readers are refused from the cutoff itself, and uploads once it is stamped.
- */
-async function expireTranscript({ id, cutoff }: CleanupTarget): Promise<void> {
-  await deleteLines(id)
-  await cleanupDb.transaction(async (tx) => {
-    const [due] = await tx
-      .select({ id: meeting.id })
-      .from(meeting)
-      .where(and(eq(meeting.id, id), isTranscriptDue(cutoff)))
-      .for('update')
-    if (!due) return
-    await tx.delete(meetingSegment).where(eq(meetingSegment.meetingId, id))
-    await tx.update(meeting).set({ transcriptDeletedAt: new Date() }).where(eq(meeting.id, id))
-  })
-}
-
-/**
- * Every chat about the meeting: each person's current one, and any they deleted before asking
- * again, which only its own mark still ties to the meeting.
- */
-async function listMeetingChats({ id, organizationId }: CleanupTarget) {
-  const columns = { chatId: copilotChats.id, userId: copilotChats.userId }
-  const [linked, marked] = await Promise.all([
-    cleanupDb
-      .select(columns)
-      .from(meetingChat)
-      .innerJoin(copilotChats, eq(copilotChats.id, meetingChat.chatId))
-      .where(eq(meetingChat.meetingId, id)),
-    cleanupDb
-      .select(columns)
-      .from(copilotChats)
-      .where(
-        and(
-          eq(copilotChats.organizationId, organizationId),
-          sql`${copilotChats.config} -> 'meeting' ->> 'id' = ${id}`
-        )
-      ),
-  ])
-  return new Map([...linked, ...marked].map((chat) => [chat.chatId, chat])).values()
+async function expireTranscript(meetingId: string): Promise<boolean> {
+  const withdrawn = await whileDue(meetingId, isTranscriptDue, (tx) =>
+    withdrawTranscript(tx, meetingId)
+  )
+  if (!withdrawn) return false
+  await deleteLines(meetingId)
+  return true
 }
 
 /** The meeting goes last, so a run that stops partway finds it, and what is left of it, again. */
-async function purgeMeeting(target: CleanupTarget): Promise<void> {
-  for (const chat of await listMeetingChats(target)) await deleteCopilotChat(chat)
-  await deleteLines(target.id)
-  await cleanupDb.delete(meeting).where(and(eq(meeting.id, target.id), isPurgeDue(target.cutoff)))
-}
-
-const EXPIRE_TRANSCRIPTS: CleanupPass = {
-  organizations: sql`${organization.dataRetentionSettings} ->> 'meetingTranscriptRetentionHours' IS NOT NULL`,
-  cutoff: transcriptCutoff,
-  due: isTranscriptDue,
-  clean: expireTranscript,
-}
-
-const PURGE_DELETED: CleanupPass = {
-  organizations: inArray(
-    organization.id,
-    db.select({ id: meeting.organizationId }).from(meeting).where(isNotNull(meeting.deletedAt))
-  ),
-  cutoff: purgeCutoff,
-  due: isPurgeDue,
-  clean: purgeMeeting,
-}
-
-/** One meeting's, or one organization's, trouble is logged and counted, and stops no other's. */
-async function runPass(pass: CleanupPass, deadline: number) {
-  let cleaned = 0
-  let failed = 0
-  const attempt = async (work: () => Promise<void>, subject: Record<string, string>) => {
-    try {
-      await work()
-    } catch (error) {
-      failed++
-      logger.error('Meeting cleanup failed', { ...subject, error: getErrorMessage(error) })
-    }
+async function purgeMeeting(meetingId: string, chats: MeetingChat[]): Promise<boolean> {
+  const step = <T>(work: (tx: DbTransaction) => Promise<T>) => whileDue(meetingId, isPurgeDue, work)
+  for (const chat of chats) {
+    const removed = await step((tx) => deleteCopilotChatTx(tx, chat))
+    if (!removed) return false
+    if (removed.result) deliverRunStops(removed.result.stoppedRuns)
   }
+  if (!(await step((tx) => withdrawTranscript(tx, meetingId)))) return false
+  await deleteLines(meetingId)
+  return (await step((tx) => tx.delete(meeting).where(eq(meeting.id, meetingId)))) !== null
+}
 
-  const cleanOrganization = async (
-    organizationId: string,
-    settings: DataRetentionSettings | null
-  ) => {
-    const cutoff = pass.cutoff(settings, new Date())
-    if (!cutoff) return
-    let afterId = ''
-    for (;;) {
-      const page = await cleanupDb
-        .select({ id: meeting.id })
-        .from(meeting)
-        .where(
-          and(eq(meeting.organizationId, organizationId), pass.due(cutoff), gt(meeting.id, afterId))
-        )
-        .orderBy(asc(meeting.id))
-        .limit(MEETING_PAGE_SIZE)
-      for (const { id } of page) {
-        if (Date.now() >= deadline) return
-        await attempt(
-          async () => {
-            await pass.clean({ id, organizationId, cutoff })
-            cleaned++
-          },
-          { organizationId, meetingId: id }
-        )
-        afterId = id
-      }
-      if (page.length < MEETING_PAGE_SIZE) return
-    }
+/**
+ * Every chat about these meetings: each person's current one, and any they deleted before asking
+ * again, which only its own mark still ties to the meeting.
+ */
+async function listMeetingChats(
+  organizationId: string,
+  meetingIds: string[]
+): Promise<MeetingChat[]> {
+  const mark = sql<string>`${copilotChats.config} -> 'meeting' ->> 'id'`
+  const chat = { chatId: copilotChats.id, userId: copilotChats.userId }
+  const [linked, marked] = await Promise.all([
+    cleanupDb
+      .select({ ...chat, meetingId: meetingChat.meetingId })
+      .from(meetingChat)
+      .innerJoin(copilotChats, eq(copilotChats.id, meetingChat.chatId))
+      .where(inArray(meetingChat.meetingId, meetingIds)),
+    cleanupDb
+      .select({ ...chat, meetingId: mark })
+      .from(copilotChats)
+      .where(and(eq(copilotChats.organizationId, organizationId), inArray(mark, meetingIds))),
+  ])
+  return [...new Map([...linked, ...marked].map((row) => [row.chatId, row])).values()]
+}
+
+/** One job's share of a run: what it has done, and when it must stop starting more. */
+interface Sweep {
+  deadline: number
+  cleaned: number
+  failed: number
+}
+
+const isOver = ({ deadline }: Sweep) => Date.now() >= deadline
+
+/** One organization's, or one meeting's, trouble is logged and counted, and stops no other's. */
+async function attempt(
+  sweep: Sweep,
+  subject: Record<string, string>,
+  work: () => Promise<void>
+): Promise<void> {
+  try {
+    await work()
+  } catch (error) {
+    sweep.failed++
+    logger.error('Meeting cleanup failed', { ...subject, error: getErrorMessage(error) })
   }
+}
 
+async function sweepMeetings(
+  sweep: Sweep,
+  where: SQL | undefined,
+  cleanPage: (meetingIds: string[]) => Promise<(meetingId: string) => Promise<boolean>>
+): Promise<void> {
+  let afterId = ''
+  while (!isOver(sweep)) {
+    const page = await cleanupDb
+      .select({ id: meeting.id })
+      .from(meeting)
+      .where(and(where, gt(meeting.id, afterId)))
+      .orderBy(asc(meeting.id))
+      .limit(MEETING_PAGE_SIZE)
+    if (page.length === 0) return
+    const clean = await cleanPage(page.map(({ id }) => id))
+    for (const { id } of page) {
+      if (isOver(sweep)) return
+      await attempt(sweep, { meetingId: id }, async () => {
+        if (await clean(id)) sweep.cleaned++
+      })
+      afterId = id
+    }
+    if (page.length < MEETING_PAGE_SIZE) return
+  }
+}
+
+async function sweepOrganizations(
+  sweep: Sweep,
+  where: SQL | undefined,
+  clean: (organizationId: string, settings: DataRetentionSettings | null) => Promise<void>
+): Promise<void> {
   const organizations = await cleanupDb
     .select({ id: organization.id, settings: organization.dataRetentionSettings })
     .from(organization)
-    .where(pass.organizations)
+    .where(where)
+    .orderBy(asc(organization.id))
   for (const { id, settings } of organizations) {
-    if (Date.now() >= deadline) break
-    await attempt(() => cleanOrganization(id, settings), { organizationId: id })
+    if (isOver(sweep)) return
+    await attempt(sweep, { organizationId: id }, () => clean(id, settings))
   }
-  return { cleaned, failed }
+}
+
+const isWithdrawnUnfinished = () =>
+  and(
+    isNotNull(meeting.transcriptDeletedAt),
+    exists(
+      db
+        .select({ seq: meetingSegment.seq })
+        .from(meetingSegment)
+        .where(eq(meetingSegment.meetingId, meeting.id))
+    )
+  )
+
+async function expireTranscripts(sweep: Sweep): Promise<void> {
+  await sweepMeetings(sweep, isWithdrawnUnfinished(), async () => async (meetingId) => {
+    await deleteLines(meetingId)
+    return true
+  })
+  await sweepOrganizations(
+    sweep,
+    sql`${organization.dataRetentionSettings} ->> 'meetingTranscriptRetentionHours' IS NOT NULL`,
+    async (organizationId, settings) => {
+      const cutoff = transcriptCutoff(settings)
+      if (!cutoff) return
+      const due = and(
+        eq(meeting.organizationId, organizationId),
+        isNull(meeting.transcriptDeletedAt),
+        lt(meeting.startedAt, cutoff)
+      )
+      await sweepMeetings(sweep, due, async () => expireTranscript)
+    }
+  )
+}
+
+async function purgeMeetings(sweep: Sweep): Promise<void> {
+  const withDeletedMeetings = db
+    .select({ id: meeting.organizationId })
+    .from(meeting)
+    .where(isNotNull(meeting.deletedAt))
+  await sweepOrganizations(
+    sweep,
+    inArray(organization.id, withDeletedMeetings),
+    async (organizationId, settings) => {
+      const cutoff = purgeCutoff(settings)
+      if (!cutoff) return
+      const due = and(eq(meeting.organizationId, organizationId), lt(meeting.deletedAt, cutoff))
+      await sweepMeetings(sweep, due, async (meetingIds) => {
+        const chats = await listMeetingChats(organizationId, meetingIds)
+        return (meetingId) =>
+          purgeMeeting(
+            meetingId,
+            chats.filter((chat) => chat.meetingId === meetingId)
+          )
+      })
+    }
+  )
 }
 
 /**
  * Removes transcripts past their organization's retention and meetings deleted too long ago to be
- * restored. Stops starting work after `budgetMs`; what is left is done by the next run. Safe to
- * overlap itself.
+ * restored. Each has `budgetMs` of its own to start work in, so a backlog of one never starves the
+ * other, and the next run does what is left. Safe to overlap itself.
  */
-export async function cleanUpMeetings(budgetMs: number): Promise<MeetingCleanupResult> {
-  const deadline = Date.now() + budgetMs
-  const purged = await runPass(PURGE_DELETED, deadline)
-  const expired = await runPass(EXPIRE_TRANSCRIPTS, deadline)
+export async function cleanUpMeetings(
+  budgetMs: number
+): Promise<{ expiredTranscripts: number; purgedMeetings: number; failed: number }> {
+  const run = async (job: (sweep: Sweep) => Promise<void>) => {
+    const sweep: Sweep = { deadline: Date.now() + budgetMs, cleaned: 0, failed: 0 }
+    await attempt(sweep, { job: job.name }, () => job(sweep))
+    return sweep
+  }
+  const expired = await run(expireTranscripts)
+  const purged = await run(purgeMeetings)
   return {
     expiredTranscripts: expired.cleaned,
     purgedMeetings: purged.cleaned,
-    failed: purged.failed + expired.failed,
+    failed: expired.failed + purged.failed,
   }
 }
