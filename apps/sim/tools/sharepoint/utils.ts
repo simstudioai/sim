@@ -1,6 +1,15 @@
 import { createLogger } from '@sim/logger'
-import type { CanvasLayout, SharepointListItem } from '@/tools/sharepoint/types'
-import type { OutputProperty } from '@/tools/types'
+import { toBooleanFromInput } from '@sim/utils/coerce'
+import { toArray } from '@sim/utils/object'
+import type {
+  CanvasLayout,
+  SharepointChangesResponse,
+  SharepointDriveItem,
+  SharepointListItem,
+  SharepointPermission,
+  SharepointToolParams,
+} from '@/tools/sharepoint/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 const logger = createLogger('SharepointUtils')
@@ -62,7 +71,9 @@ export function assertGraphNextPageUrlForCollection(
 ): string {
   const url = new URL(assertGraphNextPageUrl(nextPageUrl))
   const segments = url.pathname.split('/').filter(Boolean)
-  const collection = segments[segments.length - 1]
+  // A function-call segment such as `search(q='…')` names its collection before the arguments.
+  const last = segments[segments.length - 1]
+  const collection = last && decodeURIComponent(last).replace(/\(.*\)$/, '')
   // Graph matches path segments case-insensitively, so a nextLink may not echo the request's casing.
   const expected = expectedSegments.map((segment) => segment.toLowerCase())
   if (!collection || !expected.includes(collection.toLowerCase())) {
@@ -234,4 +245,149 @@ export const LIST_ITEM_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
     description: 'Identity set of the last modifier (e.g. user.displayName, user.email)',
     optional: true,
   },
+}
+
+const GRAPH_ROOT = 'https://graph.microsoft.com/v1.0'
+
+/** `…/drives/{driveId}`, rejecting a missing or path-traversing id. */
+export function driveUrl(driveId: unknown): string {
+  const id = optionalTrim(driveId)
+  if (!id) throw new Error('driveId must be provided')
+  return `${GRAPH_ROOT}/drives/${graphPathSegment(id, 'driveId')}`
+}
+
+/** `…/drives/{driveId}/items/{itemId}`, rejecting a missing or path-traversing id. */
+export function driveItemUrl(driveId: unknown, itemId: unknown): string {
+  const id = optionalTrim(itemId)
+  if (!id) throw new Error('driveItemId must be provided')
+  return `${driveUrl(driveId)}/items/${graphPathSegment(id, 'driveItemId')}`
+}
+
+/** `…/sites/{siteId}/lists/{listId}`, rejecting a missing or path-traversing id. */
+export function siteListUrl(siteId: unknown, listId: unknown): string {
+  const site = optionalTrim(siteId)
+  const list = optionalTrim(listId)
+  if (!site) throw new Error('siteId must be provided')
+  if (!list) throw new Error('listId must be provided')
+  return `${GRAPH_ROOT}/sites/${graphPathSegment(site, 'siteId')}/lists/${graphPathSegment(list, 'listId')}`
+}
+
+/**
+ * Parses an optional whole-number param, rejecting a value Graph would refuse rather than
+ * letting it fail the request with an opaque error.
+ */
+export function optionalInteger(
+  value: unknown,
+  name: string,
+  range: { min: number; max?: number }
+): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const parsed = Number(value)
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < range.min ||
+    (range.max !== undefined && parsed > range.max)
+  ) {
+    throw new Error(
+      range.max === undefined
+        ? `${name} must be a whole number of ${range.min} or more`
+        : `${name} must be a whole number between ${range.min} and ${range.max}`
+    )
+  }
+  return parsed
+}
+
+/** Reads an optional choice param case-insensitively, rejecting anything outside `allowed`. */
+export function oneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  name: string
+): T | undefined {
+  const trimmed = optionalTrim(value)?.toLowerCase()
+  if (!trimmed) return undefined
+  const match = allowed.find((option) => option.toLowerCase() === trimmed)
+  if (!match) throw new Error(`${name} must be one of: ${allowed.join(', ')}`)
+  return match
+}
+
+/** Params shared by the tools that read a Graph delta (changes) feed. */
+export const DELTA_PARAMS: ToolConfig['params'] = {
+  deltaLink: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'The deltaLink (or nextPageUrl) from a previous run. Leave empty to start from the current state',
+  },
+  startFromLatest: {
+    type: 'boolean',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'When no deltaLink is given, skip existing items and return only a deltaLink to track changes from now on',
+  },
+}
+
+/**
+ * The request URL for a delta feed: the saved continuation, or a fresh start at `startUrl()`
+ * (built only when there is no continuation, so its own ids are not required then).
+ */
+export function deltaRequestUrl(params: SharepointToolParams, startUrl: () => string): string {
+  const continuation = optionalTrim(params.deltaLink)
+  if (continuation) return assertGraphNextPageUrlForCollection(continuation, ['delta'])
+  return `${startUrl()}${toBooleanFromInput(params.startFromLatest) ? '?token=latest' : ''}`
+}
+
+export async function transformDeltaResponse(
+  response: Response
+): Promise<SharepointChangesResponse> {
+  const data: Record<string, unknown> = await response.json()
+  const deltaLink = data['@odata.deltaLink']
+  return {
+    success: true,
+    output: {
+      items: toArray<Record<string, unknown>>(data.value),
+      nextPageUrl: getGraphNextPageUrl(data),
+      deltaLink: typeof deltaLink === 'string' ? deltaLink : undefined,
+    },
+  }
+}
+
+/** Projects a Graph driveItem onto the fields every SharePoint file tool returns. */
+export function mapDriveItem(data: Record<string, unknown>): SharepointDriveItem {
+  return {
+    id: data.id as string,
+    name: data.name as string,
+    webUrl: data.webUrl as string | undefined,
+    size: data.size as number | undefined,
+    createdDateTime: data.createdDateTime as string | undefined,
+    lastModifiedDateTime: data.lastModifiedDateTime as string | undefined,
+    file: (data.file as SharepointDriveItem['file']) ?? null,
+    folder: (data.folder as SharepointDriveItem['folder']) ?? null,
+    parentReference: (data.parentReference as SharepointDriveItem['parentReference']) ?? null,
+    createdBy: (data.createdBy as SharepointDriveItem['createdBy']) ?? null,
+    lastModifiedBy: (data.lastModifiedBy as SharepointDriveItem['lastModifiedBy']) ?? null,
+  }
+}
+
+/** Projects a Graph permission onto the fields the sharing tools return. */
+export function mapPermission(data: Record<string, unknown>): SharepointPermission {
+  const link = data.link as Record<string, unknown> | undefined
+  return {
+    id: data.id as string,
+    roles: toArray<string>(data.roles),
+    link: link
+      ? {
+          type: link.type as string | undefined,
+          scope: link.scope as string | undefined,
+          webUrl: link.webUrl as string | undefined,
+        }
+      : null,
+    grantedToV2: (data.grantedToV2 as Record<string, unknown> | undefined) ?? null,
+    grantedToIdentitiesV2: toArray<Record<string, unknown>>(data.grantedToIdentitiesV2),
+    inheritedFrom: (data.inheritedFrom as Record<string, unknown> | undefined) ?? null,
+    invitation: (data.invitation as Record<string, unknown> | undefined) ?? null,
+    expirationDateTime: (data.expirationDateTime as string | undefined) ?? null,
+    hasPassword: (data.hasPassword as boolean | undefined) ?? null,
+  }
 }

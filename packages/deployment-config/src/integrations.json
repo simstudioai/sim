@@ -26877,9 +26877,77 @@
         {
           "name": "Delete File",
           "description": "Delete a file (or folder) from a SharePoint document library"
+        },
+        {
+          "name": "List Document Libraries",
+          "description": "List the document libraries (drives) of a SharePoint site"
+        },
+        {
+          "name": "List Folder",
+          "description": "List the files and folders in a SharePoint document library folder (the library root by default)"
+        },
+        {
+          "name": "Search Library",
+          "description": "Search one SharePoint document library for files and folders by name, metadata and content"
+        },
+        {
+          "name": "Search SharePoint",
+          "description": "Search across every SharePoint site the account can access for files, list items, lists, sites or libraries"
+        },
+        {
+          "name": "Get Library Changes",
+          "description": "List files and folders added, changed or deleted in a SharePoint document library since a previous run"
+        },
+        {
+          "name": "Get List Changes",
+          "description": "List items added, changed or deleted in a SharePoint list since a previous run"
+        },
+        {
+          "name": "Create Sharing Link",
+          "description": "Create a view or edit sharing link for a file or folder in a SharePoint library"
+        },
+        {
+          "name": "Grant Access",
+          "description": "Give people read or write access to a file or folder in a SharePoint library"
+        },
+        {
+          "name": "List Permissions",
+          "description": "List who has access to a file or folder in a SharePoint library. Non-owners see only the permissions that apply to them"
+        },
+        {
+          "name": "Remove Permission",
+          "description": "Remove a sharing permission or link from a file or folder. Inherited permissions cannot be removed"
+        },
+        {
+          "name": "Check Out File",
+          "description": "Check out a file in a SharePoint library so others cannot edit it until it is checked in"
+        },
+        {
+          "name": "Check In File",
+          "description": "Check in a checked-out file in a SharePoint library so others can see and edit it"
+        },
+        {
+          "name": "List File Versions",
+          "description": "List the previous versions of a file in a SharePoint library"
+        },
+        {
+          "name": "Restore File Version",
+          "description": "Restore a previous version of a file in a SharePoint library as the current version"
+        },
+        {
+          "name": "Copy File or Folder",
+          "description": "Copy a file or folder to a folder in the same or another SharePoint document library. The copy finishes in the background"
+        },
+        {
+          "name": "Move or Rename",
+          "description": "Move a file or folder to another folder in the same SharePoint document library, rename it, or both"
+        },
+        {
+          "name": "Add List Column",
+          "description": "Add a column to a SharePoint list"
         }
       ],
-      "operationCount": 16,
+      "operationCount": 33,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -26887,7 +26955,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "content-management", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "shopify",
