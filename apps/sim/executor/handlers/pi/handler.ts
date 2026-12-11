@@ -14,6 +14,7 @@ import { parseOptionalNumberInput } from '@/blocks/utils'
 import {
   assertPermissionsAllowed,
   ToolNotAllowedError,
+  validateModelProvider,
 } from '@/ee/access-control/utils/permission-check'
 import { BlockType } from '@/executor/constants'
 import { runCloudBranchPi, runCloudPi } from '@/executor/handlers/pi/cloud/authoring/backend'
@@ -216,7 +217,12 @@ export class PiBlockHandler implements BlockHandler {
     }
     const task = taskProjection.value.task
     const configuredModel = asOptString(inputs.model) ?? DEFAULT_MODEL
-    const model = getModelSuccessor(configuredModel) ?? configuredModel
+    const successor = getModelSuccessor(configuredModel)
+    // Pi runs only what its pinned catalog lists, so a successor it lacks would fail the check below.
+    const model =
+      successor && resolvePiModelId(getProviderFromModel(successor), successor)
+        ? successor
+        : configuredModel
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -228,6 +234,8 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
+    // The configured model, so a retired one is also judged by the successor it runs on.
+    await validateModelProvider(ctx.userId, ctx.workspaceId, configuredModel, ctx)
     noticeDeprecatedModel(ctx, configuredModel)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({

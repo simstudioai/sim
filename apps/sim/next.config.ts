@@ -455,9 +455,9 @@ const nextConfig: NextConfig = {
      * catalog by `scripts/generate-model-docs.ts`. Pages that changed on the
      * way get their own rules ahead of the wildcard (first match wins), so
      * every indexed URL lands on its page in one hop: the interactive pricing
-     * calculator and token counter became reference pages, and
-     * claude-sonnet-4-5's comparison moved to the nearest current Sonnet when
-     * the model was retired.
+     * calculator and token counter became reference pages, and the
+     * gpt-5-vs-claude-sonnet-4-5 comparison lands on GPT-5's own page, since
+     * both models are retired and their comparisons were dropped.
      */
     redirects.push(
       {
