@@ -32,7 +32,7 @@ function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
   if (transcript.isLoading) return <LoadingStatus>Loading meeting…</LoadingStatus>
   if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
-  return transcript.isSuccess ? (
+  return transcript.isSuccess && !transcript.hasNextPage ? (
     <EmptyState
       title='Nothing was transcribed'
       description='Sim may not have been allowed to use the microphone, or it was muted or the wrong one.'
