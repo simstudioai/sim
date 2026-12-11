@@ -1,0 +1,111 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Chip, Loader, toast } from '@sim/emcn'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import type { Meeting } from '@/lib/api/contracts/meetings'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
+import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
+import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
+
+interface MeetingSummaryProps {
+  organizationId: string
+  meeting: Meeting
+}
+
+function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
+  const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
+  return (
+    <Chip
+      variant='border'
+      disabled={isPending}
+      onClick={() => retry(undefined, { onError: (error) => toast.error(error.message) })}
+    >
+      {isPending ? 'Retrying' : 'Retry'}
+    </Chip>
+  )
+}
+
+/** Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. */
+function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
+  const transcript = useMeetingTranscript(organizationId, meeting)
+  if (transcript.isLoading) return <LoadingStatus>Loading meeting…</LoadingStatus>
+  if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
+  return transcript.isSuccess ? (
+    <EmptyState
+      title='Nothing was transcribed'
+      description='Sim may not have been allowed to use the microphone, or it was muted or the wrong one.'
+    />
+  ) : (
+    <EmptyState title='No summary' />
+  )
+}
+
+/** What to show in place of a summary that isn't there yet. */
+function MissingSummary(props: MeetingSummaryProps) {
+  const { meeting } = props
+  switch (meeting.status) {
+    case 'recording':
+    case 'paused':
+      return (
+        <EmptyState
+          title={meeting.status === 'recording' ? 'Recording' : 'Recording paused'}
+          description='The summary is written when the recording stops.'
+        />
+      )
+    case 'processing':
+      return (
+        <div role='status' className='flex flex-1'>
+          <EmptyState graphic={<Loader animate />} title='Writing the summary' />
+        </div>
+      )
+    case 'failed':
+      return (
+        <EmptyState
+          title="The summary couldn't be written"
+          action={meeting.isOwner ? <RetrySummary {...props} /> : undefined}
+        />
+      )
+    case 'ready':
+      return <NoSummary {...props} />
+  }
+}
+
+interface SummaryNoticeProps {
+  children: string
+  action?: ReactNode
+}
+
+/** A line above a summary that is about to be, or failed to be, replaced. */
+function SummaryNotice({ children, action }: SummaryNoticeProps) {
+  return (
+    <div
+      role='status'
+      className='mb-4 flex min-h-[30px] items-center justify-between gap-2 text-[var(--text-muted)] text-small'
+    >
+      {children}
+      {action}
+    </div>
+  )
+}
+
+export function MeetingSummary(props: MeetingSummaryProps) {
+  const { organizationId, meeting } = props
+  if (!meeting.summary) return <MissingSummary {...props} />
+  const { gist, body } = meeting.summary
+  return (
+    <>
+      {meeting.status === 'processing' && <SummaryNotice>Writing the summary…</SummaryNotice>}
+      {meeting.status === 'failed' && (
+        <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
+          The summary couldn't be updated
+        </SummaryNotice>
+      )}
+      <p className='break-words text-[var(--text-primary)] text-base leading-relaxed'>{gist}</p>
+      <SummaryMarkdown meetingPath={organizationRoutes(organizationId).meeting(meeting.id)}>
+        {body}
+      </SummaryMarkdown>
+    </>
+  )
+}

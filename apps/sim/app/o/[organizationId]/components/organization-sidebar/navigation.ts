@@ -1,8 +1,15 @@
-import { ChartColumn, Home, Integration, Link, Search, Users } from '@sim/emcn/icons'
+import { ChartColumn, Home, Integration, Link, Mic, Search, Users } from '@sim/emcn/icons'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SidebarNavItemData } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 
-type OrganizationNavRoute = 'home' | 'search' | 'people' | 'integrations' | 'simLinks' | 'benchmark'
+type OrganizationNavRoute =
+  | 'home'
+  | 'search'
+  | 'meetings'
+  | 'people'
+  | 'integrations'
+  | 'simLinks'
+  | 'benchmark'
 
 interface OrganizationNavEntry {
   id: string
@@ -18,6 +25,7 @@ interface OrganizationNavEntry {
 const ORGANIZATION_NAV_ENTRIES: readonly OrganizationNavEntry[] = [
   { id: 'home', label: 'Home', icon: Home, route: 'home' },
   { id: 'search', label: 'Search', icon: Search, route: 'search' },
+  { id: 'meetings', label: 'Meetings', icon: Mic, route: 'meetings' },
   { id: 'people', label: 'People', icon: Users, route: 'people' },
   { id: 'integrations', label: 'Integrations', icon: Integration, route: 'integrations' },
   { id: 'sim-links', label: 'Links', icon: Link, route: 'simLinks' },
@@ -30,6 +38,7 @@ interface OrganizationNavAvailability {
   benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
+  meetingsEnabled?: boolean
 }
 
 export function buildOrganizationNavItems(
@@ -40,12 +49,14 @@ export function buildOrganizationNavItems(
     benchmarkEnabled = false,
     simLinksEnabled = false,
     peopleEnabled = false,
+    meetingsEnabled = false,
   }: OrganizationNavAvailability
 ): SidebarNavItemData[] {
   const routes = organizationRoutes(organizationId)
   const available: Record<OrganizationNavRoute, boolean> = {
     home: mothershipAvailable,
     search: searchAvailable,
+    meetings: meetingsEnabled,
     people: peopleEnabled,
     integrations: searchAvailable,
     simLinks: simLinksEnabled,
