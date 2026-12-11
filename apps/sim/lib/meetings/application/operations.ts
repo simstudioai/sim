@@ -79,4 +79,28 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people share only meetings they recorded.
+  listShares: defineOrganizationOperation({
+    id: 'organization.meetings.shares.list',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people share only meetings they recorded.
+  share: defineOrganizationOperation({
+    id: 'organization.meetings.shares.add',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people share only meetings they recorded.
+  unshare: defineOrganizationOperation({
+    id: 'organization.meetings.shares.remove',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people share only meetings they recorded.
+  resendShareEmail: defineOrganizationOperation({
+    id: 'organization.meetings.shares.resend_email',
+    capability: 'none',
+    ...member,
+  }),
 } as const
