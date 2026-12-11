@@ -196,7 +196,9 @@ export class SpeechTrack {
 
   /** Opens a session, if there is something for one to hear. */
   private wake(): void {
-    if (this.over || this.listener || this.held.every((chunk) => chunk.silent)) return
+    if (this.over || this.listener) return
+    // Once it is trying to get one back it goes on, so that a lull does not look like an outage.
+    if (!this.troubled && this.held.every((chunk) => chunk.silent)) return
     if (this.waiting) this.trouble()
     else void this.reconnect()
   }
@@ -204,7 +206,13 @@ export class SpeechTrack {
   private trouble(): void {
     if (this.troubled) return
     this.troubled = true
-    this.deps.emit({ type: 'track', track: this.deps.track, status: 'reconnecting' })
+    this.report()
+  }
+
+  /** Says whether what is heard is being transcribed. */
+  report(): void {
+    const status = this.troubled ? 'reconnecting' : 'live'
+    this.deps.emit({ type: 'track', track: this.deps.track, status })
   }
 
   /** Settles what is being said right now, if anything is. */
@@ -287,7 +295,7 @@ export class SpeechTrack {
     }
     if (this.troubled) {
       this.troubled = false
-      this.deps.emit({ type: 'track', track: this.deps.track, status: 'live' })
+      this.report()
     }
     this.reportLoss()
     this.pump()

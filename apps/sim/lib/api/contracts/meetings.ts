@@ -161,7 +161,14 @@ export const stopMeetingContract = defineRouteContract({
   path: '/api/organizations/[id]/meetings/[meetingId]/stop',
   params: meetingParams,
   body: z.object({ capture }),
-  response: recordingResponse,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      meeting: recordingSchema,
+      /** Whether it can still go on, which depends on how it ended. */
+      resumable: z.boolean(),
+    }),
+  },
   error: recorderError,
 })
 

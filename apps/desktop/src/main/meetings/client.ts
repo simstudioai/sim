@@ -202,7 +202,8 @@ export interface MeetingClient {
     meeting: MeetingTarget,
     body: { capture: number; status: 'recording' | 'paused' }
   ): Promise<Recording>
-  stop(meeting: MeetingTarget, capture: number): Promise<void>
+  /** Ends it, and says whether it can still be resumed. */
+  stop(meeting: MeetingTarget, capture: number): Promise<{ resumable: boolean }>
   readConsentReminder(organizationId: string): Promise<boolean>
   resume(meeting: MeetingTarget, body: { capture: number; deviceId: string }): Promise<Recording>
   openSpeechSession(
@@ -276,7 +277,8 @@ export function createMeetingClient(options: {
     },
     async stop(meeting, capture) {
       const answer = await post(meeting.organizationId, path(meeting, 'stop'), { capture })
-      understood(parseRecording(answer))
+      const { resumable } = toRecord(answer)
+      return understood(typeof resumable === 'boolean' ? { resumable } : null)
     },
     async readConsentReminder(organizationId) {
       const { policy } = toRecord(await request('GET', organizationId, '/recording-policy'))

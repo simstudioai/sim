@@ -12,12 +12,14 @@ interface AccessWatchDeps {
   /** The organization the person is in, or null when they are in none or it cannot be known. */
   readOrganizationId(): Promise<string | null>
   client: Pick<MeetingClient, 'readConsentReminder'>
+  isRecording(): boolean
   onChange(access: MeetingAccess | null): void
 }
 
 /**
  * Keeps an eye on whether this person can record meetings at all. Only Sim's own yes shows
- * anything, and only its own no takes it away again, so a lost connection changes nothing.
+ * anything, and only its own no takes it away again, so a lost connection changes nothing. A
+ * recording under way can always be stopped, so it is never taken away during one.
  */
 export class AccessWatch {
   private access: MeetingAccess | null = null
@@ -38,6 +40,7 @@ export class AccessWatch {
     const allowed = await this.ask(organizationId)
     if (check !== this.checks) return
     if (allowed) this.set({ organizationId })
+    else if (this.deps.isRecording()) return
     else if (allowed === false || this.access?.organizationId !== organizationId) this.set(null)
   }
 

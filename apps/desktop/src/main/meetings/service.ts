@@ -94,6 +94,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
   const access = new AccessWatch({
     readOrganizationId: deps.readOrganizationId,
     client,
+    isRecording: () => account?.recorder.isRecording() ?? false,
     onChange: deps.onAccess,
   })
 

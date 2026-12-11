@@ -74,6 +74,7 @@ async function simFetch(url: string, init?: RequestInit): Promise<Response> {
       capture: body.capture ?? 1,
       startedAt: new Date().toISOString(),
     },
+    resumable: true,
   })
 }
 
