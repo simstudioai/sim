@@ -53,4 +53,17 @@ describe('ServiceNow attachment upload sign-in', () => {
       `Basic ${Buffer.from('integration.user:saved-password').toString('base64')}`
     )
   })
+
+  it("reports ServiceNow's reason when an upload is refused", async () => {
+    secureFetch.mockResolvedValue(
+      Response.json({ error: { message: 'Forbidden', detail: 'ACL on incident' } }, { status: 403 })
+    )
+
+    await expect(
+      uploadServiceNowAttachment(
+        { ...UPLOAD, username: 'integration.user', password: 'saved-password' },
+        Buffer.from('hi')
+      )
+    ).rejects.toThrow('Forbidden: ACL on incident')
+  })
 })

@@ -14,6 +14,78 @@ export const servicenowTriggerOptions = [
 ]
 
 /**
+ * The Business Rule script customers paste. It sends every named output the triggers declare, plus
+ * the table and operation they filter on, so one script serves every ServiceNow trigger; a field
+ * the table lacks is sent empty. The full `record` is opt-in, because it can hold personal or
+ * confidential columns and everything sent is kept in the run's logs. `executeAsync` keeps a slow
+ * delivery from holding up the user's save.
+ */
+const BUSINESS_RULE_SCRIPT = `(function executeRule(current, previous) {
+  var sendFullRecord = false;
+  function value(name) {
+    var v = current.isValidField(name) ? current.getValue(name) : null;
+    return v === null || v === undefined ? "" : String(v);
+  }
+  function label(name) {
+    var v = current.isValidField(name) ? current.getDisplayValue(name) : null;
+    return v === null || v === undefined ? "" : String(v);
+  }
+  function record() {
+    var all = {};
+    var fields = current.getElements ? current.getElements() : current.getFields();
+    var count = fields.size ? fields.size() : fields.length;
+    for (var i = 0; i < count; i++) {
+      var name = String((fields.get ? fields.get(i) : fields[i]).getName());
+      all[name] = value(name);
+    }
+    return all;
+  }
+  try {
+    var r = new sn_ws.RESTMessageV2();
+    r.setEndpoint("<webhook_url>");
+    r.setHttpMethod("POST");
+    r.setRequestHeader("Content-Type", "application/json");
+    r.setRequestHeader("Authorization", "Bearer <your_webhook_secret>");
+    r.setRequestBody(JSON.stringify({
+      tableName: String(current.getTableName()),
+      eventType: String(current.operation()),
+      sysId: value("sys_id"),
+      number: value("number"),
+      shortDescription: value("short_description"),
+      description: value("description"),
+      state: value("state"),
+      priority: value("priority"),
+      urgency: value("urgency"),
+      impact: value("impact"),
+      category: value("category"),
+      subcategory: value("subcategory"),
+      assignedTo: label("assigned_to"),
+      assignmentGroup: label("assignment_group"),
+      caller: label("caller_id"),
+      resolvedBy: label("resolved_by"),
+      resolvedAt: value("resolved_at"),
+      closeNotes: value("close_notes"),
+      type: value("type"),
+      risk: value("risk"),
+      approval: value("approval"),
+      startDate: value("start_date"),
+      endDate: value("end_date"),
+      createdBy: value("sys_created_by"),
+      createdOn: value("sys_created_on"),
+      updatedBy: value("sys_updated_by"),
+      updatedOn: value("sys_updated_on"),
+      record: sendFullRecord ? record() : undefined
+    }));
+    r.executeAsync();
+  } catch (e) {
+    gs.error("Sim webhook: " + e);
+  }
+})(current, previous);`
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
  * Generates setup instructions for ServiceNow webhooks.
  * ServiceNow uses Business Rules with RESTMessageV2 for outbound webhooks.
  */
@@ -21,10 +93,10 @@ export function servicenowSetupInstructions(eventType: string): string {
   const instructions = [
     '<strong>Note:</strong> You need admin or developer permissions in your ServiceNow instance to create Business Rules.',
     'Navigate to <strong>System Definition > Business Rules</strong> and create a new Business Rule.',
-    `Set the table (e.g., <strong>incident</strong>, <strong>change_request</strong>), set <strong>When</strong> to <strong>after</strong>, and check <strong>${eventType}</strong>.`,
+    `Set the table (e.g., <strong>incident</strong>, <strong>change_request</strong>), set <strong>When</strong> to <strong>after</strong>, and check only <strong>${eventType}</strong>.`,
     'Check the <strong>Advanced</strong> checkbox to enable the script editor.',
     'Copy the <strong>Webhook URL</strong> above and generate a <strong>Webhook Secret</strong> (any strong random string). Paste the secret in the <strong>Webhook Secret</strong> field here.',
-    `In the script, use <strong>RESTMessageV2</strong> to POST the record data as JSON to the <strong>Webhook URL</strong> above. Include the secret as <code>Authorization: Bearer &lt;your secret&gt;</code> or <code>X-Sim-Webhook-Secret: &lt;your secret&gt;</code>. Example:<br/><code style="font-size: 0.85em; display: block; margin-top: 4px; white-space: pre-wrap;">var r = new sn_ws.RESTMessageV2();\nr.setEndpoint("&lt;webhook_url&gt;");\nr.setHttpMethod("POST");\nr.setRequestHeader("Content-Type", "application/json");\nr.setRequestHeader("Authorization", "Bearer &lt;your_webhook_secret&gt;");\nr.setRequestBody(JSON.stringify({\n  sysId: current.sys_id.toString(),\n  number: current.number.toString(),\n  shortDescription: current.short_description.toString(),\n  state: current.state.toString(),\n  priority: current.priority.toString()\n}));\nr.execute();</code>`,
+    `Replace the rule's script with the one below, then put your <strong>Webhook URL</strong> and secret in place of <code>&lt;webhook_url&gt;</code> and <code>&lt;your_webhook_secret&gt;</code>. Everything it sends is kept in the workflow's run logs, so remove any field you don't want there. To also get the <code>record</code> output, with every column of the record, set <code>sendFullRecord</code> to <code>true</code>. The secret can also be sent as <code>X-Sim-Webhook-Secret: &lt;your secret&gt;</code>.<br/><code style="font-size: 0.85em; display: block; margin-top: 4px; white-space: pre-wrap;">${escapeHtml(BUSINESS_RULE_SCRIPT)}</code>`,
     'Activate the Business Rule and click "Save" above to activate your trigger.',
   ]
 
@@ -90,9 +162,15 @@ function buildRecordOutputs(): Record<string, TriggerOutput> {
     assignedTo: { type: 'string', description: 'User assigned to this record' },
     assignmentGroup: { type: 'string', description: 'Group assigned to this record' },
     createdBy: { type: 'string', description: 'User who created the record' },
-    createdOn: { type: 'string', description: 'When the record was created (ISO 8601)' },
+    createdOn: {
+      type: 'string',
+      description: 'When the record was created (UTC, YYYY-MM-DD HH:mm:ss)',
+    },
     updatedBy: { type: 'string', description: 'User who last updated the record' },
-    updatedOn: { type: 'string', description: 'When the record was last updated (ISO 8601)' },
+    updatedOn: {
+      type: 'string',
+      description: 'When the record was last updated (UTC, YYYY-MM-DD HH:mm:ss)',
+    },
   }
 }
 
@@ -110,7 +188,10 @@ export function buildIncidentOutputs(): Record<string, TriggerOutput> {
     resolvedBy: { type: 'string', description: 'User who resolved the incident' },
     resolvedAt: { type: 'string', description: 'When the incident was resolved' },
     closeNotes: { type: 'string', description: 'Notes added when the incident was closed' },
-    record: { type: 'json', description: 'Full incident record data' },
+    record: {
+      type: 'json',
+      description: 'Full incident record data, if the Business Rule sends it',
+    },
   }
 }
 
@@ -127,7 +208,10 @@ export function buildChangeRequestOutputs(): Record<string, TriggerOutput> {
     startDate: { type: 'string', description: 'Planned start date' },
     endDate: { type: 'string', description: 'Planned end date' },
     category: { type: 'string', description: 'Change category' },
-    record: { type: 'json', description: 'Full change request record data' },
+    record: {
+      type: 'json',
+      description: 'Full change request record data, if the Business Rule sends it',
+    },
   }
 }
 
@@ -269,6 +353,6 @@ export function buildServiceNowWebhookOutputs(): Record<string, TriggerOutput> {
       description: 'The type of event that triggered this workflow (e.g., insert, update, delete)',
     },
     category: { type: 'string', description: 'Record category' },
-    record: { type: 'json', description: 'Full record data from the webhook payload' },
+    record: { type: 'json', description: 'Full record data, if the Business Rule sends it' },
   }
 }

@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { authParams } from '@/tools/servicenow/params'
 import type {
   ServiceNowOrderCatalogItemParams,
@@ -25,6 +26,7 @@ export const orderCatalogItemTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,
@@ -92,6 +94,13 @@ export const orderCatalogItemTool: ToolConfig<
   transformResponse: async (response: Response) => {
     const data = await parseServiceNowResponse(response)
     const result = toRecordObject(data.result)
+    if (
+      !['sys_id', 'number', 'request_id', 'request_number'].some((key) => readString(result, key))
+    ) {
+      throw new Error(
+        'ServiceNow accepted the call but returned no request, so the item may not have been ordered. An instance that uses two-step checkout may only have added it to the cart.'
+      )
+    }
 
     return {
       success: true,

@@ -1,15 +1,25 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { validateServiceNowInstanceUrl } from '@/lib/core/security/input-validation'
 import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_ITEMS, servicenowConnectorMeta } from '@/connectors/servicenow/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { htmlToPlainText, parseTagDate } from '@/connectors/utils'
+import { htmlToPlainText, looksLikeHtml, parseTagDate } from '@/connectors/utils'
 
 const logger = createLogger('ServiceNowConnector')
 
 const PAGE_SIZE = 100
+
+/** Newest first; `sys_id` fixes the order of records saved in the same second, so none falls between pages. */
+const NEWEST_FIRST = 'ORDERBYDESCsys_updated_on^ORDERBYsys_id'
+
+/** How far past an apparent end to look for a readable record: the Table API's own default limit. */
+const END_PROBE_ROWS = 10_000
+
+/** How many records to reread at most for ones saved during the listing. */
+const MAX_REREAD_RECORDS = 1_000
 
 /**
  * ServiceNow sys_id whitelist: 32-character lowercase hex strings.
@@ -197,15 +207,37 @@ function buildAuthHeader(accessToken: string, sourceConfig: Record<string, unkno
  * Coerces the user-supplied `maxItems` into a usable positive integer.
  *
  * A non-numeric value would otherwise make `maxItems` `NaN`, which poisons every
- * downstream comparison: `sysparm_limit` becomes `NaN`, `resultCount >= limit`
- * is `false` so `nextOffset` is never produced, and — worst — the cap check is
- * gated on `nextOffset`, so `listingCapped` is never set and the sync engine
- * hard-deletes every document missing from the broken listing.
+ * downstream comparison: `sysparm_limit` becomes `NaN` and the cap is never
+ * seen to be reached.
  */
 function resolveMaxItems(value: unknown): number {
   const parsed = Math.floor(Number(value))
   if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_MAX_ITEMS
   return parsed
+}
+
+/** What a page needs from the pages before it to notice records moving past them. */
+interface ListingEvidence {
+  /** The `X-Total-Count` of the page before. */
+  total: number
+  /** The raw `sys_updated_on` of the first record read, the newest when the listing started. */
+  newestUpdate?: string
+}
+
+/** The evidence saved with this cursor, absent on the first page or when an older version saved it. */
+function readListingEvidence(syncContext?: Record<string, unknown>): ListingEvidence | undefined {
+  const state = syncContext?.listingState
+  if (!isRecordLike(state) || typeof state.total !== 'number') return undefined
+  return {
+    total: state.total,
+    newestUpdate: typeof state.newestUpdate === 'string' ? state.newestUpdate : undefined,
+  }
+}
+
+/** A record's `sys_updated_on` in the raw form, which sorts as text in time order. */
+function rawUpdatedOn(record: Record<string, unknown>): string | undefined {
+  const value = rawValue(record.sys_updated_on)
+  return value && SERVICENOW_DATETIME_PATTERN.test(value) ? value : undefined
 }
 
 /** The `YYYY-MM-DD HH:mm:ss` shape a glide_date_time takes in its raw form. */
@@ -242,7 +274,7 @@ async function serviceNowApiGet(
   authHeader: string,
   params: Record<string, string>,
   retryOptions?: Parameters<typeof fetchWithRetry>[2]
-): Promise<{ result: Record<string, unknown>[]; nextOffset?: number; totalCount?: number }> {
+): Promise<{ result: Record<string, unknown>[]; totalCount?: number }> {
   const queryParams = new URLSearchParams(params)
   const url = `${instanceUrl}/api/now/table/${tableName}?${queryParams.toString()}`
 
@@ -264,21 +296,15 @@ async function serviceNowApiGet(
     throw new Error(`ServiceNow API error (${response.status}): ${errorText}`)
   }
 
-  const data = (await response.json()) as { result: Record<string, unknown>[] }
+  const data = (await response.json()) as { result?: Record<string, unknown>[] }
 
-  const totalCountHeader = response.headers.get('X-Total-Count')
-  const totalCount = totalCountHeader ? Number(totalCountHeader) : undefined
-
-  const offset = Number(params.sysparm_offset || '0')
-  const limit = Number(params.sysparm_limit || String(PAGE_SIZE))
-  const resultCount = data.result?.length ?? 0
-
-  const nextOffset = resultCount >= limit ? offset + limit : undefined
-
+  const totalCountHeader = response.headers.get('X-Total-Count')?.trim()
   return {
-    result: data.result || [],
-    nextOffset,
-    totalCount,
+    result: Array.isArray(data.result) ? data.result : [],
+    totalCount:
+      totalCountHeader && NUMERIC_ID_PATTERN.test(totalCountHeader)
+        ? Number(totalCountHeader)
+        : undefined,
   }
 }
 
@@ -449,6 +475,11 @@ function kbArticleToDocument(article: KBArticle, instanceUrl: string): ExternalD
   }
 }
 
+/** Incident text fields are plain text, where `<jo@acme.com>` and line breaks are content. */
+function incidentText(value: string): string {
+  return looksLikeHtml(value) ? htmlToPlainText(value) : value
+}
+
 /**
  * Converts an incident record to an ExternalDocument.
  */
@@ -464,7 +495,7 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const description = rawValue(incident.description)
   if (description) {
-    parts.push(`Description: ${htmlToPlainText(description)}`)
+    parts.push(`Description: ${incidentText(description)}`)
   }
   const state = rawValue(incident.state)
   const priority = rawValue(incident.priority)
@@ -482,11 +513,11 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const resolutionNotes = rawValue(incident.resolution_notes)
   if (resolutionNotes) {
-    parts.push(`Resolution Notes: ${htmlToPlainText(resolutionNotes)}`)
+    parts.push(`Resolution Notes: ${incidentText(resolutionNotes)}`)
   }
   const closeNotes = rawValue(incident.close_notes)
   if (closeNotes) {
-    parts.push(`Close Notes: ${htmlToPlainText(closeNotes)}`)
+    parts.push(`Close Notes: ${incidentText(closeNotes)}`)
   }
 
   const content = parts.join('\n')
@@ -545,7 +576,7 @@ function buildKBQuery(sourceConfig: Record<string, unknown>): string {
     }
   }
 
-  parts.push('ORDERBYDESCsys_updated_on')
+  parts.push(NEWEST_FIRST)
   return parts.join('^')
 }
 
@@ -575,7 +606,7 @@ function buildIncidentQuery(sourceConfig: Record<string, unknown>): string {
     }
   }
 
-  parts.push('ORDERBYDESCsys_updated_on')
+  parts.push(NEWEST_FIRST)
   return parts.join('^')
 }
 
@@ -594,6 +625,7 @@ export const servicenowConnector: ConnectorConfig = {
     const authHeader = buildAuthHeader(accessToken, sourceConfig)
 
     const offset = cursor ? Number(cursor) : 0
+    const evidence = readListingEvidence(syncContext)
     const remaining = maxItems - offset
     if (remaining <= 0) {
       /**
@@ -615,96 +647,133 @@ export const servicenowConnector: ConnectorConfig = {
       ? 'sys_id,short_description,text,wiki,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
       : 'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
 
-    const params: Record<string, string> = {
-      sysparm_limit: String(limit),
-      sysparm_offset: String(offset),
-      sysparm_query: query,
-      sysparm_fields: fields,
-      sysparm_display_value: 'all',
-      sysparm_exclude_reference_link: 'true',
+    const fetchWindow = (windowOffset: number, windowLimit: number, windowFields = fields) =>
+      serviceNowApiGet(instanceUrl, tableName, authHeader, {
+        sysparm_limit: String(windowLimit),
+        sysparm_offset: String(windowOffset),
+        sysparm_query: query,
+        sysparm_fields: windowFields,
+        sysparm_display_value: 'all',
+        sysparm_exclude_reference_link: 'true',
+      })
+
+    const toDocuments = (records: Record<string, unknown>[]): ExternalDocument[] => {
+      const documents: ExternalDocument[] = []
+      for (const record of records) {
+        if (!isServiceNowRecord(record)) {
+          logger.warn('Skipping ServiceNow record without sys_id', { table: tableName })
+          continue
+        }
+
+        /**
+         * Retired articles are dropped here, not via the encoded query, so records
+         * with no `workflow_state` are never lost to ServiceNow's
+         * negative-operator semantics. Paging stays derived from the API result,
+         * never from the post-filter document count, so filtering never shifts
+         * the offset window.
+         */
+        if (isKB && !shouldIngestKBArticle(record, sourceConfig.workflowState)) {
+          continue
+        }
+
+        const doc = isKB
+          ? kbArticleToDocument(record, instanceUrl)
+          : incidentToDocument(record, instanceUrl)
+
+        if (doc.content.trim()) {
+          documents.push(doc)
+        }
+      }
+      return documents
     }
 
-    logger.info('Fetching ServiceNow records', {
-      table: tableName,
-      offset,
-      limit,
-      query,
-    })
+    logger.info('Fetching ServiceNow records', { table: tableName, offset, limit, query })
 
-    const { result, nextOffset, totalCount } = await serviceNowApiGet(
-      instanceUrl,
-      tableName,
-      authHeader,
-      params
-    )
-
-    const documents: ExternalDocument[] = []
-    for (const record of result) {
-      if (!isServiceNowRecord(record)) {
-        logger.warn('Skipping ServiceNow record without sys_id', { table: tableName })
-        continue
-      }
-
-      /**
-       * Retired articles are dropped here, not via the encoded query, so records
-       * with no `workflow_state` are never lost to ServiceNow's
-       * negative-operator semantics. Paging stays derived from the API result
-       * count (see `serviceNowApiGet`), never from the post-filter document
-       * count, so filtering never shifts the offset window.
-       */
-      if (isKB && !shouldIngestKBArticle(record, sourceConfig.workflowState)) {
-        continue
-      }
-
-      const doc = isKB
-        ? kbArticleToDocument(record, instanceUrl)
-        : incidentToDocument(record, instanceUrl)
-
-      if (doc.content.trim()) {
-        documents.push(doc)
-      }
-    }
-
-    const hasMore = nextOffset !== undefined && nextOffset < maxItems
-    const nextCursor = hasMore ? String(nextOffset) : undefined
+    const { result, totalCount } = await fetchWindow(offset, limit)
+    const documents = toDocuments(result)
+    const end = offset + limit
+    const newestUpdate = evidence?.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
 
     /**
-     * Records exist past the `maxItems` cap. See the `remaining <= 0` branch
-     * above — the listing is knowingly incomplete, so reconciliation must not
-     * treat the untraversed tail as removed at the source.
-     *
-     * A full page landing exactly on the cap is ambiguous: `nextOffset` is set
-     * whenever a page comes back full, so it cannot distinguish "more rows
-     * follow" from "the table ended on a page boundary". `X-Total-Count`
-     * resolves it when present. The Table API documents that header only as
-     * "Total count of records returned by the query", without stating that it
-     * ignores `sysparm_limit`/`sysparm_offset`; sibling APIs on the same platform
-     * state the stronger semantic outright — the Case API describes it as "the
-     * total number of records matching the request when the `sysparm_limit` or
-     * `sysparm_offset` query parameters are specified". When the header is absent
-     * the ambiguity resolves conservatively (assume truncated), since
-     * over-flagging only defers a purge whereas under-flagging deletes live
-     * documents. Note the asymmetry: that fallback covers only an *absent*
-     * header. A page-scoped count would equal the page size, never exceed the
-     * cap, and so suppress the flag — the one way this check can under-flag.
+     * Absence deletes documents, so a listing that may have missed a record
+     * must not count as proof of it. Records leaving the result set move later
+     * ones back over the page boundary unread, which a falling total reveals.
      */
-    if (nextOffset !== undefined && !hasMore && syncContext) {
-      if (totalCount === undefined || totalCount > maxItems) {
-        syncContext.listingCapped = true
+    const mayHaveMissed =
+      offset > 0 && (!evidence || totalCount === undefined || totalCount < evidence.total)
+
+    /**
+     * ServiceNow applies `sysparm_limit` before ACL evaluation, so a page in the
+     * middle of the table can be short, or empty, when the user cannot read some
+     * rows. The end is past both the last full page and the total, and has nothing
+     * readable after it: ServiceNow does not say whether the total counts rows
+     * the user cannot read.
+     */
+    const atCap = end >= maxItems
+    const hasMore =
+      (totalCount !== undefined && end < totalCount) ||
+      (result.length >= limit && !atCap) ||
+      (await fetchWindow(end, END_PROBE_ROWS, 'sys_id')).result.length > 0
+
+    if (hasMore && atCap) {
+      /**
+       * Records exist past the `maxItems` cap. See the `remaining <= 0` branch
+       * above: the listing is knowingly incomplete, so reconciliation must not
+       * treat the untraversed tail as removed at the source.
+       */
+      if (syncContext) syncContext.listingCapped = true
+      return { documents, hasMore: false }
+    }
+
+    if (hasMore) {
+      const nextCursor = String(end)
+      logger.info('Fetched ServiceNow documents', { count: documents.length, hasMore, nextCursor })
+      return {
+        documents,
+        nextCursor,
+        hasMore,
+        reconciliationSafe: !mayHaveMissed,
+        listingState:
+          mayHaveMissed || totalCount === undefined
+            ? undefined
+            : { total: totalCount, newestUpdate },
       }
     }
 
-    logger.info('Fetched ServiceNow documents', {
-      count: documents.length,
-      hasMore,
-      nextCursor,
-    })
-
-    return {
-      documents,
-      nextCursor,
-      hasMore,
+    /**
+     * Newest first, a record saved before its page was reached jumps ahead of
+     * the pages already read. Past the first page, rereading from the top down to
+     * where the listing started picks up every such record.
+     */
+    const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
+    let reachedStart = offset === 0
+    let rereadRecords = 0
+    for (
+      let from = 0;
+      !mayHaveMissed && !reachedStart && from < end && rereadRecords < MAX_REREAD_RECORDS;
+      from += PAGE_SIZE
+    ) {
+      const reread = (await fetchWindow(from, PAGE_SIZE)).result
+      rereadRecords += reread.length
+      for (const doc of toDocuments(reread)) byId.set(doc.externalId, doc)
+      reachedStart = reread.some((record) => {
+        const updatedOn = rawUpdatedOn(record)
+        return updatedOn !== undefined && newestUpdate !== undefined && updatedOn <= newestUpdate
+      })
     }
+
+    const reconciliationSafe = !mayHaveMissed && reachedStart
+    if (!reconciliationSafe) {
+      logger.warn('ServiceNow listing could not be confirmed complete', {
+        table: tableName,
+        offset,
+        totalCount,
+        reachedStart,
+      })
+    }
+    logger.info('Fetched ServiceNow documents', { count: byId.size, hasMore })
+
+    return { documents: [...byId.values()], hasMore: false, reconciliationSafe }
   },
 
   /**

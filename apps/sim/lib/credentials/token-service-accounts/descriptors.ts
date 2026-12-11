@@ -2686,9 +2686,9 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl: 'https://docs.sim.ai/integrations/servicenow',
     helpText:
-      "Use a dedicated integration user with the roles your workflows need and without multi-factor authentication. Enter your instance's https URL, like acme.service-now.com or a custom instance URL. The instance must be reachable from the internet.",
+      "Use a dedicated integration user with the roles your workflows need and without multi-factor authentication. Enter your instance's https URL, like acme.service-now.com or a custom instance URL. The instance must be reachable from the internet. ServiceNow plans to retire password sign-in for APIs, so prefer OAuth client credentials.",
     invalidCredentialsHelp:
-      'ServiceNow rejected this username and password. Check the instance URL, and that the user is active, not locked out, and not required to use multi-factor authentication.',
+      'ServiceNow rejected this username and password. Check the instance URL, and that the user is active, not locked out, not required to use multi-factor authentication, and still allowed to sign in with a password: when Basic Auth Restriction is on, an admin must make it a web service access only account or grant it the snc_basic_auth_api_access role.',
     clientCredentials: {
       label: 'OAuth client credentials',
       tokenLabel: 'Username and password',
