@@ -20,9 +20,9 @@ export function supabaseBaseUrl(projectId: string): string {
  * Matches supabase-js (`isNewApiKey` in `lib/fetch.ts`).
  */
 export function supabaseAuthHeaders(apiKey: string): Record<string, string> {
-  if (apiKey.startsWith('sb_publishable_') || apiKey.startsWith('sb_secret_'))
-    return { apikey: apiKey }
-  return { apikey: apiKey, Authorization: `Bearer ${apiKey}` }
+  const key = apiKey.trim()
+  if (key.startsWith('sb_publishable_') || key.startsWith('sb_secret_')) return { apikey: key }
+  return { apikey: key, Authorization: `Bearer ${key}` }
 }
 
 /**
