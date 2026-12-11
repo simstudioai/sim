@@ -57,7 +57,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   `null`, an SDK template with no `${}`, or arrays and objects of those; `as const` is ignored),
   whose name binds nothing else in the file, compiles as that value written at each read of it
   (inside a template, a string is spliced as text), and the declaration is dropped: the printed
-  source writes the value there. In a body (not at the top level, which sees no block), an SDK
+  source writes the value there; a comment on the declaration moves to the nearest anchor
+  (`W_COMMENT_MOVED`). In a body (not at the top level, which sees no block), an SDK
   template may also read outputs (`` const ask = t`Answer ${start.question}` ``). Any other value
   const is `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that

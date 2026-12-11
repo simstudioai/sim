@@ -5,15 +5,20 @@ import { type CompileResult, compileWorkflow } from './index'
 const IMPORTS =
   "import { agent, api, credential, loop, ref, t, trigger, workflow } from '@sim/workflow-sdk'"
 
-function compile(top: string, body: string): CompileResult {
+function compile(
+  top: string,
+  body: string,
+  { imports = IMPORTS, limits }: { imports?: string; limits?: { maxTotalBytes: number } } = {}
+): CompileResult {
   return compileWorkflow({
     entry: {
       path: 'workflow.ts',
-      text: `// @sim-sdk 1\n${IMPORTS}\n${top}\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
+      text: `// @sim-sdk 1\n${imports}\n${top}\nexport default workflow('Test', {}, () => {\n${body}\n})\n`,
     },
     files: new Map(),
     catalog: TEST_CATALOG,
     sdkMajor: 1,
+    ...(limits && { limits }),
   })
 }
 
@@ -144,37 +149,45 @@ describe('literal consts', () => {
       { length: 40 },
       (_, index) => `const c${index + 1} = t\`\${c${index}}\${c${index}}\``
     )
-    const result = compileWorkflow({
-      entry: {
-        path: 'workflow.ts',
-        text: `// @sim-sdk 1\n${IMPORTS}\nexport default workflow('Test', {}, () => {\n${[
-          START,
-          'const c0 = t`${start.input}`',
-          ...doubling,
-          "const a = api('A', { url: c40 })",
-        ].join('\n')}\n})\n`,
-      },
-      files: new Map(),
-      catalog: TEST_CATALOG,
-      sdkMajor: 1,
-      limits: { maxTotalBytes: 100_000 },
-    })
+    const result = compile(
+      '',
+      [START, 'const c0 = t`${start.input}`', ...doubling, "const a = api('A', { url: c40 })"].join(
+        '\n'
+      ),
+      { limits: { maxTotalBytes: 100_000 } }
+    )
     expect(result.workflow).toBeNull()
     expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
   })
 
   it('stores a template const written with an aliased SDK tag', () => {
-    const aliased = compileWorkflow({
-      entry: {
-        path: 'workflow.ts',
-        text: `// @sim-sdk 1\nimport { api, t as text, trigger, workflow } from '@sim/workflow-sdk'\nconst HOST = text\`x.io\`\nexport default workflow('Test', {}, () => {\n${START}\nconst a = api('A', { url: HOST })\n})\n`,
-      },
-      files: new Map(),
-      catalog: TEST_CATALOG,
-      sdkMajor: 1,
-    })
+    const aliased = compile(
+      'const HOST = text`x.io`',
+      `${START}\nconst a = api('A', { url: HOST })`,
+      {
+        imports: "import { api, t as text, trigger, workflow } from '@sim/workflow-sdk'",
+      }
+    )
     const written = compile('', `${START}\nconst a = api('A', { url: t\`x.io\` })`)
     expect(aliased.workflow).toEqual(written.workflow)
+  })
+
+  it('warns that the comments a written-in const carried move on the next print', () => {
+    const result = compile(
+      '',
+      [
+        START,
+        '// the auth header',
+        "const H = { Authorization: 'x' } // sent on every call",
+        'const P = {\n  // the version\n  v: 1 }',
+        "const a = api('A', { url: 'u', headers: H, body: P })",
+      ].join('\n')
+    )
+    expect(result.workflow).not.toBeNull()
+    // The comment above H (line 6), the one after it (7) and the one inside P's value (9).
+    expect(
+      result.diagnostics.filter((d) => d.code === 'W_COMMENT_MOVED').map((d) => d.span?.line)
+    ).toEqual([6, 7, 9])
   })
 
   it('still refuses a const whose name is bound twice', () => {

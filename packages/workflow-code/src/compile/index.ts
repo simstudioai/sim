@@ -57,7 +57,7 @@ import {
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
-import { inlineLiteralConsts } from './inline-consts'
+import { inlineLiteralConsts, reportRemovedComments } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
@@ -690,7 +690,7 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
-  const overBudget = inlineLiteralConsts(ast, limits.maxTotalBytes)
+  const { over: overBudget, removed } = inlineLiteralConsts(ast, limits.maxTotalBytes)
   if (overBudget) {
     reporter.report(
       'E_LIMIT_EXCEEDED',
@@ -966,9 +966,11 @@ function compileEntry(
     )
   }
 
-  ctx.comments.assign(
-    (ast.comments ?? []).filter((comment) => (comment.start ?? 0) >= parsed.headerEnd)
+  const comments = (ast.comments ?? []).filter(
+    (comment) => (comment.start ?? 0) >= parsed.headerEnd
   )
+  reportRemovedComments(file, reporter, comments, removed)
+  ctx.comments.assign(comments)
   recordSpan(ctx, { kind: 'footer' }, { start: text.length, end: text.length })
 
   const spans: Partial<Record<AnchorKey, SourceSpan>> = {}
