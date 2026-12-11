@@ -1306,6 +1306,100 @@ interface SimDesktopExecutorApi {
   getDevice(): Promise<DesktopExecutorDevice | null>
 }
 
+/** One side of a meeting: this Mac's microphone, or the sound of everyone else in the call. */
+export type DesktopMeetingTrack = 'me' | 'others'
+
+/**
+ * - `starting`: being opened.
+ * - `live`: being transcribed.
+ * - `reconnecting`: heard, but speech-to-text is out of reach.
+ * - `failed`: not heard at all; the recording goes on with the other track.
+ */
+export type DesktopMeetingTrackStatus = 'starting' | 'live' | 'reconnecting' | 'failed'
+
+/** Why a recording ended or paused by itself. */
+export type DesktopMeetingNotice =
+  | 'signed_out'
+  | 'out_of_usage'
+  | 'access_removed'
+  | 'stopped_elsewhere'
+  | 'deleted'
+  | 'ended'
+  | 'capture_failed'
+  | 'time_limit'
+  | 'calendar_event_ended'
+  | 'transcription_unavailable'
+
+/** The meeting this Mac is recording, or the last one it recorded. */
+export interface DesktopMeetingRecording {
+  organizationId: string
+  meetingId: string
+  title: string
+  /** `saving` while the Mac still holds lines Sim has not stored. */
+  phase: 'recording' | 'paused' | 'saving' | 'stopped'
+  startedAt: string
+  /** Time since the meeting first started, when this state was sent. */
+  elapsedMs: number
+  /** Goes up each time the meeting is resumed after a stop. */
+  capture: number
+  tracks: Record<DesktopMeetingTrack, DesktopMeetingTrackStatus>
+  /** Whether lines are reaching Sim; they are kept on this Mac until they do. */
+  connection: 'online' | 'reconnecting'
+  unsentLines: number
+  notice: DesktopMeetingNotice | null
+  /** `still_recording` is answered with `keepRecording`; `stopping_soon` only informs. */
+  prompt: 'still_recording' | 'stopping_soon' | null
+  /** Until when a stopped meeting can be resumed, or null when it cannot. */
+  resumableUntil: string | null
+}
+
+/** Why a recording could not be started or resumed. */
+export type DesktopMeetingRefusal =
+  | 'already_recording'
+  | 'recording_elsewhere'
+  | 'not_resumable'
+  | 'signed_out'
+  | 'out_of_usage'
+  | 'access_removed'
+  | 'rate_limited'
+  | 'offline'
+  | 'failed'
+
+export type DesktopMeetingActionResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason: DesktopMeetingRefusal
+      /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
+      activeMeeting?: { id: string; title: string; startedAt: string; onThisDevice: boolean }
+    }
+
+export interface DesktopMeetingStart {
+  organizationId: string
+  title?: string
+  /** Ends the recording in the way. */
+  takeover?: boolean
+  /** When the calendar event it was started from ends, as an ISO time. */
+  scheduledEndAt?: string
+}
+
+/** What the recorder hears, as it hears it. */
+export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
+  | { type: 'partial'; track: DesktopMeetingTrack; text: string }
+  | {
+      type: 'line'
+      seq: number
+      capture: number
+      kind: 'speech' | 'gap'
+      track: DesktopMeetingTrack
+      text: string
+      startMs: number
+      endMs: number
+    }
+  /** Who spoke a line already sent. */
+  | { type: 'speaker'; seq: number; speakerLabel: string }
+)
+
 /** The operating systems a desktop shell runs on. */
 export const DESKTOP_PLATFORMS = ['darwin', 'win32', 'linux'] as const
 
