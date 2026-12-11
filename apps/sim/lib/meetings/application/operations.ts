@@ -80,6 +80,30 @@ export const meetingOperations = {
     capability: 'meetings.record',
     ...member,
   }),
+  // permission-group-exempt: people share only meetings they recorded.
+  listShares: defineOrganizationOperation({
+    id: 'organization.meetings.shares.list',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
+  share: defineOrganizationOperation({
+    id: 'organization.meetings.shares.add',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people share only meetings they recorded.
+  unshare: defineOrganizationOperation({
+    id: 'organization.meetings.shares.remove',
+    capability: 'none',
+    ...member,
+  }),
+  // permission-group-exempt: people share only meetings they recorded.
+  resendShareEmail: defineOrganizationOperation({
+    id: 'organization.meetings.shares.resend_email',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: meeting settings use administrator authority.
   readSettings: defineOrganizationOperation({
     id: 'organization.meetings.settings.read',

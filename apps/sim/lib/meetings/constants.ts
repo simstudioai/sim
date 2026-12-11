@@ -33,5 +33,8 @@ export const DELETED_MEETING_RETENTION_HOURS = 30 * 24
 /** How long what someone recorded outlives their leaving the organization, whatever it chooses. */
 export const DEPARTED_MEETING_RETENTION_HOURS = 30 * 24
 
+/** The most people one request can share a meeting with. */
+export const MEETING_SHARE_BATCH_MAX = 50
+
 /** The model new meetings are transcribed with. */
 export const MEETING_STT_MODEL = 'scribe_v3_live'
