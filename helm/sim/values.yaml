@@ -1763,6 +1763,20 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
+    # Applies meeting transcript retention and purges deleted meetings. Runs on its own, apart
+    # from the product-data retention jobs, which are off by default.
+    cleanupMeetings:
+      enabled: true
+      name: cleanup-meetings
+      description: "Deletes expired meeting transcripts and purges deleted meetings"
+      schedule: "15 4 * * *"
+      path: "/api/cron/cleanup-meetings"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
     # Processes the transactional outbox (deployment side-effects retry / dead-letter)
     # and reaps stale workspace-fork background-work rows. Both are safety nets behind
     # the immediate post-commit processing, so frequent runs keep retries timely.

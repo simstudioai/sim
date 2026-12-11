@@ -220,6 +220,7 @@ Persist the same value as `CRON_SECRET` on the application and its scheduler. Ea
 | Workspace source staging cleanup | `GET /api/cron/cleanup-source-staging` | Hourly | Yes |
 | Retention: activity history | `GET /api/cron/cleanup-activity-history` | Daily | Yes |
 | Abandoned meeting recordings | `GET /api/cron/meetings-watchdog` | Every minute | Yes |
+| Retention: meetings | `GET /api/cron/cleanup-meetings` | Daily | Yes |
 
 Included schedules still require the cron service to be configured and running. For an external scheduler, a request looks like:
 
@@ -229,7 +230,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 <Callout type="warn">
-  Configuring retention windows and enabling deletion are separate actions. Set `DATA_RETENTION_ENABLED=true` to allow retention cleanup, and schedule the four retention endpoints yourself, for example through Helm's `cronjobs.jobs`. Neither the flag alone nor the shipped cron schedules expire retained product data. Billing-disabled deployments use only explicitly configured windows, without hosted-plan defaults.
+  Configuring retention windows and enabling deletion are separate actions. Set `DATA_RETENTION_ENABLED=true` to allow retention cleanup, and schedule the four retention endpoints yourself, for example through Helm's `cronjobs.jobs`. Neither the flag alone nor the shipped cron schedules expire retained product data, except meetings: the included `cleanup-meetings` job applies their retention without the flag. Billing-disabled deployments use only explicitly configured windows, without hosted-plan defaults.
 </Callout>
 
 Retention and data-drain work use the configured job backend. Without Trigger.dev, they have in-process execution paths; with Trigger.dev configured, external workers run the jobs. SCIM reconciliation runs directly through its authenticated cron endpoint and does not require Trigger.dev. See [Background jobs](/platform/self-hosting/background-jobs) for operational setup and [Data retention](/platform/enterprise/data-retention) for effective policy.

@@ -5,11 +5,9 @@ import { z } from 'zod'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-
-const HOUR_MS = 3_600_000
+import { transcriptCutoff } from '@/lib/meetings/retention'
 
 const settingsSchema = z.object({ transcriptSharing: z.boolean().default(true) })
-const transcriptRetentionSchema = z.number().positive().nullish()
 
 /** An organization's rules for reading its meetings, as they stand now. */
 interface MeetingPolicy {
@@ -53,12 +51,9 @@ async function loadMeetingPolicy(organizationId: string): Promise<MeetingPolicy>
     .where(eq(organization.id, organizationId))
     .limit(1)
   if (!row) throw new MeetingNotFoundError()
-  const retentionHours = transcriptRetentionSchema.parse(
-    row.retention?.meetingTranscriptRetentionHours
-  )
   return {
     ...settingsSchema.parse(row.settings ?? {}),
-    transcriptCutoff: retentionHours ? new Date(Date.now() - retentionHours * HOUR_MS) : null,
+    transcriptCutoff: transcriptCutoff(row.retention),
   }
 }
 
