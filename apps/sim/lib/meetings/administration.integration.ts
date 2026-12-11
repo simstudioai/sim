@@ -229,7 +229,13 @@ describe('where meeting notes are off', () => {
     JSON.stringify(
       await discoverAccessRequests.execute({
         principal: as(recorder),
-        input: { kind: 'organization', organizationId, targetKind: 'feature', limit: 50 },
+        input: {
+          kind: 'organization',
+          organizationId,
+          targetKind: 'feature',
+          limit: 50,
+          offset: 0,
+        },
       })
     )
 
