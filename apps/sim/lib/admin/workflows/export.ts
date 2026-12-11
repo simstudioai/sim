@@ -150,13 +150,14 @@ export const exportAdminWorkflow = defineAdminUseCase(
     return { data: toExportPayload(row, state) }
   },
   {
+    /** A workflow with no workspace has no state to load, so the export answers 404 for it too. */
     async authorize({ input }) {
       const [row] = await db
-        .select({ id: workflow.id })
+        .select({ workspaceId: workflow.workspaceId })
         .from(workflow)
         .where(eq(workflow.id, input.workflowId))
         .limit(1)
-      if (!row) throw new OrchestrationError('not_found', 'Workflow not found')
+      if (!row?.workspaceId) throw new OrchestrationError('not_found', 'Workflow not found')
     },
   }
 )

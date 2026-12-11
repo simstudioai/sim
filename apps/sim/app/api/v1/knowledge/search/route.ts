@@ -306,7 +306,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
         const loaded = await getDocumentTagDefinitionsByKnowledgeBaseIds(uncachedKbIds)
         for (const [kbId, tagDefs] of loaded) tagDefsCache.set(kbId, tagDefs)
       } catch (error) {
-        logger.warn('Tag definitions read failed; labelling results by tag slot', {
+        logger.error('Tag definitions read failed; labelling results by tag slot', {
           error,
           knowledgeBaseIds: uncachedKbIds,
         })

@@ -59,8 +59,15 @@ describe('Admin export authorize', () => {
     ).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('refuses a workflow outside a workspace as not found', async () => {
+    queueTableRows(workflow, [{ id: 'workflow-1', workspaceId: null }])
+    await expect(
+      exportAdminWorkflow.authorize?.({ principal: admin, input: { workflowId: 'workflow-1' } })
+    ).rejects.toMatchObject({ code: 'not_found' })
+  })
+
   it('admits an existing workflow', async () => {
-    queueTableRows(workflow, [{ id: 'workflow-1' }])
+    queueTableRows(workflow, [{ id: 'workflow-1', workspaceId: 'workspace-1' }])
     await expect(
       exportAdminWorkflow.authorize?.({ principal: admin, input: { workflowId: 'workflow-1' } })
     ).resolves.toBeUndefined()
