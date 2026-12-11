@@ -36,6 +36,16 @@ const fake = vi.hoisted(() => ({
   recording: null as unknown,
   access: null as unknown,
   calls: [] as string[],
+  /** What Sim answers the next starts with; a start goes through once these run out. */
+  answers: [] as unknown[],
+}))
+/** What the person is told, and how they answer. */
+const dialogs = vi.hoisted(() => ({ shown: [] as string[], answer: 1 }))
+vi.mock('@/main/dialogs', () => ({
+  showShellDialog: async ({ message }: { message: string }) => {
+    dialogs.shown.push(message)
+    return { response: dialogs.answer, checkboxChecked: false }
+  },
 }))
 vi.mock('@/main/meetings/service', () => ({
   createMeetingService: (deps: typeof fake.deps) => {
@@ -51,7 +61,11 @@ vi.mock('@/main/meetings/service', () => ({
         ['recording', 'paused'].includes(
           (fake.recording as { phase?: string } | null)?.phase ?? ''
         ),
-      record: call('record'),
+      record: async (input: { organizationId: string; takeover?: boolean }) => {
+        const taking = input.takeover ? ', taking over' : ''
+        fake.calls.push(`record in ${input.organizationId}${taking}`)
+        return fake.answers.shift() ?? { ok: true }
+      },
       resume: call('resume'),
       pause: call('pause'),
       stop: call('stop'),
@@ -127,6 +141,7 @@ const RECORDING: DesktopMeetingRecording = {
 
 let settings: Record<string, unknown>
 let trayShown: boolean
+/** The organization of what is on screen; `unknown` when it cannot be read. */
 let onScreen: string | null
 let meetings: ReturnType<typeof createMeetings>
 
@@ -150,6 +165,9 @@ beforeEach(() => {
   fake.recording = null
   fake.access = null
   fake.calls = []
+  fake.answers = []
+  dialogs.shown = []
+  dialogs.answer = 1
   pill.visible = false
   floating.visible = false
   trayShown = true
@@ -161,7 +179,10 @@ beforeEach(() => {
     origin: () => 'https://sim.test',
     appPages: () => [],
     onTrayChanged: () => {},
-    readOrganizationId: async () => onScreen,
+    readOrganizationId: async () => {
+      if (onScreen === 'unknown') throw new Error('The workspace could not be read')
+      return onScreen
+    },
     isTrayShown: () => trayShown,
     preferences: () => ({ notificationsEnabled: true, notificationSounds: false }),
     panelHost: {},
@@ -242,6 +263,49 @@ it('records for the organization on screen when asked, not the one found earlier
   keys.bound.get(RECORD)?.()
   await vi.advanceTimersByTimeAsync(0)
   expect(fake.calls).toEqual(['record in org-2'])
+})
+
+describe('recording', () => {
+  const press = async () => {
+    keys.bound.get(RECORD)?.()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+
+  it('records into no organization when it cannot tell which is on screen, and says so', async () => {
+    allow(true)
+    onScreen = 'unknown'
+    await press()
+    expect(fake.calls).toEqual([])
+    expect(dialogs.shown).toEqual(["Can't reach Sim. Check your connection and try again."])
+  })
+
+  it.each([
+    [false, "You're recording on another Mac."],
+    [true, "You're already recording on this Mac."],
+  ])('asks before ending a recording in the way (on this Mac: %s)', async (onThisDevice, asked) => {
+    allow(true)
+    const inTheWay = { id: 'm', title: 'Standup', startedAt: RECORDING.startedAt, onThisDevice }
+    fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
+    await press()
+    expect(dialogs.shown).toEqual([asked])
+    expect(fake.calls).toEqual(['record in org-1'])
+
+    fake.answers = [{ ok: false, reason: 'recording_elsewhere', activeMeeting: inTheWay }]
+    dialogs.answer = 0
+    await press()
+    expect(fake.calls).toEqual([
+      'record in org-1',
+      'record in org-1',
+      'record in org-1, taking over',
+    ])
+  })
+
+  it('says why it could not start', async () => {
+    allow(true)
+    fake.answers = [{ ok: false, reason: 'out_of_usage' }]
+    await press()
+    expect(dialogs.shown).toEqual(['Your organization is out of Sim usage.'])
+  })
 })
 
 describe('the pill', () => {

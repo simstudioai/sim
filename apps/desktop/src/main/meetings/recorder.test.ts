@@ -55,6 +55,8 @@ class FakeSim {
   /** Heartbeats take effect only after it. */
   delayHeartbeat: Promise<void> | null = null
   reused = 0
+  /** Every line Sim was sent, however many times. */
+  received = 0
 
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const [, id = '', action = 'start'] =
@@ -146,6 +148,11 @@ class FakeSim {
     const over = () => conflict(meeting.endedBy === 'takeover' ? 'stopped_elsewhere' : 'stopped')
     switch (action) {
       case 'segments': {
+        // As Sim's own route refuses them.
+        if (body.lines.length > 200 || (body.speakers?.length ?? 0) > 1_000) {
+          return [400, { error: 'lines: too big' }]
+        }
+        this.received += body.lines.length
         const taken = body.lines.filter(
           (line) =>
             isActive(meeting) ||
@@ -326,6 +333,25 @@ afterEach(() => {
 })
 
 describe('uploading', () => {
+  it('sends a backlog of hours, in batches Sim takes, in order, once, with who said what', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    for (let i = 0; i < 450; i += 1) {
+      const ref = `others:a:${i}`
+      say(`line ${i}`, { track: 'others', ref, startMs: i * SECOND, endMs: i * SECOND + 500 })
+      recorder.heard({ type: 'speaker', ref, session: 'others:a', speaker: `s${i % 3}` })
+    }
+    await advance(MINUTE)
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(Array.from({ length: 450 }, (_, i) => `line ${i}`))
+    expect(sim.received).toBe(450)
+    const labels = [...sim.only().speakers.entries()].sort(([a], [b]) => a - b)
+    expect(labels.map(([, label]) => label)).toEqual(
+      Array.from({ length: 450 }, (_, i) => `Speaker ${(i % 3) + 1}`)
+    )
+  })
+
   it('sends Stop only after every line is stored, however long that takes', async () => {
     await startRecording()
     say('one')
