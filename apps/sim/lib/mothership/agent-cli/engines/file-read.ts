@@ -194,6 +194,7 @@ export const fileReadCommand: AgentCliEngine = {
               size: file.size,
               type,
               load: () => loadWorkspaceMedia(principal, file, runtime),
+              maxBytes: query.data.maxBytes,
             },
             mediaKind,
             runtime

@@ -4,12 +4,17 @@ import {
   type MediaObservationScope,
   type ObservedMedia,
   observeMedia,
+  SECRET_MEDIA_REASON,
   understandableMediaKind,
   withMediaReason,
 } from '@/lib/mothership/agent-cli/engines/observe-media'
 import type { AgentCliFlags } from '@/lib/mothership/agent-cli/types'
 import { agentCliOk } from '@/lib/mothership/agent-cli/types'
-import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
+import {
+  getFileExtension,
+  getMimeTypeFromExtension,
+  resolveEffectiveMimeType,
+} from '@/lib/uploads/utils/file'
 import {
   type ExtractedFileText,
   extractFileTextFromBytes,
@@ -99,16 +104,18 @@ export async function observePrivateFile(
     return presentObservedText(metadata, extracted)
   }
   if (textRange) throw new OrchestrationError('validation', 'This file has no text decoder')
-  const mediaKind = understandableMediaKind(type)
-  /** Bytes holding resolved secrets never leave for a provider; they stay binary as before. */
+  const mediaType = resolveEffectiveMimeType(type, file.name)
+  const mediaKind = understandableMediaKind(mediaType)
   const media =
-    mediaKind && scope && !file.hasRecordedSecrets
-      ? await observeMedia(
-          { size: file.buffer.length, type, load: async () => file.buffer },
-          mediaKind,
-          scope
-        )
-      : null
+    !mediaKind || !scope
+      ? null
+      : file.hasRecordedSecrets
+        ? SECRET_MEDIA_REASON
+        : await observeMedia(
+            { size: file.buffer.length, type: mediaType, load: async () => file.buffer },
+            mediaKind,
+            scope
+          )
   if (media?.ok) return presentObservedMedia(metadata, file.buffer.length, media)
   return agentCliOk(
     JSON.stringify({

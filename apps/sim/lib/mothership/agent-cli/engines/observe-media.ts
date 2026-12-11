@@ -64,7 +64,8 @@ export function understandableMediaKind(type: string): MediaKind | null {
 
 /** Who pays for a hosted read, and where its abort comes from. */
 export interface MediaObservationScope {
-  workspaceId: string
+  /** Absent for organization chats: no workspace key, and only an admitted payer may use Sim's. */
+  workspaceId?: string
   billingAttribution?: BillingAttributionSnapshot
   signal?: AbortSignal
 }
@@ -92,12 +93,21 @@ type MediaObservation = ({ ok: true } & ObservedMedia) | { ok: false; reason: st
  * cannot read, a missing key, or a provider failure.
  */
 export async function observeMedia(
-  file: { size: number; type: string; load: () => Promise<Buffer | null> },
+  file: {
+    size: number
+    type: string
+    load: () => Promise<Buffer | null>
+    /** The caller's own byte ceiling, when it asked for less than the media limit. */
+    maxBytes?: number
+  },
   kind: MediaKind,
   scope: MediaObservationScope
 ): Promise<MediaObservation> {
   const { prompt, verb, action, derivedFrom } = MEDIA_KINDS[kind]
   if (file.size === 0) return { ok: false, reason: 'The file is empty.' }
+  if (file.maxBytes !== undefined && file.size > file.maxBytes) {
+    return { ok: false, reason: `The file is larger than the requested ${file.maxBytes} bytes.` }
+  }
   if (file.size > MEDIA_MAX_BYTES) {
     return {
       ok: false,
@@ -105,11 +115,21 @@ export async function observeMedia(
     }
   }
 
-  const key = await resolveGeminiImageKey(scope.workspaceId)
-  if (!key)
-    return { ok: false, reason: 'No Gemini API key is configured to listen to or watch files.' }
-  if (!key.isBYOK && !(await mayUseHostedKey(scope.workspaceId, scope.billingAttribution))) {
-    return { ok: false, reason: new HostedKeyRequiresPaidPlanError(action).message }
+  let key: Awaited<ReturnType<typeof resolveGeminiImageKey>>
+  try {
+    key = await resolveGeminiImageKey(scope.workspaceId)
+    if (!key)
+      return { ok: false, reason: 'No Gemini API key is configured to listen to or watch files.' }
+    if (!key.isBYOK && !(await mayUseHostedKey(scope.workspaceId, scope.billingAttribution))) {
+      return { ok: false, reason: new HostedKeyRequiresPaidPlanError(action).message }
+    }
+  } catch (error) {
+    scope.signal?.throwIfAborted()
+    logger.warn('Gemini access for a media file could not be resolved', {
+      kind,
+      error: getErrorMessage(error),
+    })
+    return { ok: false, reason: `Access to Gemini could not be checked for this ${kind} file.` }
   }
 
   const buffer = await file.load()
@@ -176,6 +196,12 @@ export async function observeMedia(
   } finally {
     for (const remove of removals) void remove()
   }
+}
+
+/** Bytes holding resolved secrets never leave for a provider. */
+export const SECRET_MEDIA_REASON: MediaObservation = {
+  ok: false,
+  reason: 'Not sent for transcription or description because the file may contain secrets.',
 }
 
 /** The binary answer's note, led by why the media was not transcribed or described. */

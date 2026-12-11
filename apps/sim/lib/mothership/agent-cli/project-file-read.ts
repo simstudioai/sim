@@ -144,13 +144,11 @@ export async function readProjectFileForAgent(
         },
         flags,
         { ...query.data, visual },
-        context.workspaceId
-          ? {
-              workspaceId: context.workspaceId,
-              billingAttribution: context.billingAttribution,
-              signal: context.signal,
-            }
-          : undefined
+        {
+          workspaceId: context.workspaceId,
+          billingAttribution: context.billingAttribution,
+          signal: context.signal,
+        }
       )
     }
     const resource = {

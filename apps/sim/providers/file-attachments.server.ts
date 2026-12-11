@@ -345,7 +345,8 @@ export async function uploadGeminiBlob(
       throw new Error(`Gemini file processing timed out for "${label}"`)
     }
     await sleep(GEMINI_POLL_INTERVAL_MS)
-    uploaded = await ai.files.get({ name: uploadedName })
+    signal?.throwIfAborted()
+    uploaded = await ai.files.get({ name: uploadedName, config: { abortSignal: signal } })
   }
 
   if (uploaded.state === FileState.FAILED || !uploaded.uri) {

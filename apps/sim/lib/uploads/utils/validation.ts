@@ -199,8 +199,6 @@ export const MOTHERSHIP_ACCEPT_ATTRIBUTE = [
   CHAT_ACCEPT_ATTRIBUTE,
   ...SUPPORTED_ARCHIVE_MIME_TYPES,
   ...SUPPORTED_ARCHIVE_EXTENSIONS.map((ext) => `.${ext}`),
-  'audio/*',
-  'video/*',
   ...new Set(
     [...SUPPORTED_AUDIO_EXTENSIONS, ...SUPPORTED_VIDEO_EXTENSIONS].map((ext) => `.${ext}`)
   ),
