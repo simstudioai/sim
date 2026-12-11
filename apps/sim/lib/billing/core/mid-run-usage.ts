@@ -158,11 +158,18 @@ function limitReachedWith(
   return undefined
 }
 
+/**
+ * How many times a reservation reads the ledger before it gives up on other runs' releases landing
+ * between its read and its hold. Each release bumps the payer's epoch, so a payer whose runs keep
+ * finishing could otherwise stop a run that is well within its limit.
+ */
+const MAX_STALE_HOLD_READS = 4
+
 async function readGateVerdict(
   attribution: BillingAttributionSnapshot,
   unrecordedCost: number,
   options: MidRunUsageReadOptions,
-  retryStaleHold = true
+  staleReadsLeft = MAX_STALE_HOLD_READS
 ): Promise<MidRunUsageVerdict> {
   const capped = runCapEnforcement(attribution) === 'strict'
   const hold = capped ? options.hold : undefined
@@ -202,8 +209,8 @@ async function readGateVerdict(
     }
     // Another run recorded its spend and released its hold after this read: read both again.
     if (outcome === 'stale') {
-      return retryStaleHold
-        ? readGateVerdict(attribution, unrecordedCost, options, false)
+      return staleReadsLeft > 1
+        ? readGateVerdict(attribution, unrecordedCost, options, staleReadsLeft - 1)
         : { status: 'unknown' }
     }
     return outcome === 'granted' ? { status: 'within' } : { status: 'exceeded', scope: 'payer' }

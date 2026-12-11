@@ -38,7 +38,10 @@ import type { WorkflowState } from '@/lib/logs/types'
 import type { ExecutionContext } from '@/executor/types'
 import { executeProviderRequest } from '@/providers'
 import { prepareConversationGeneration } from '@/providers/conversation-generation'
-import { bindConversationRequestContext } from '@/providers/conversation-history'
+import {
+  bindConversationRequestContext,
+  captureProviderConversationStep,
+} from '@/providers/conversation-history'
 import { RunUsageLimitError } from '@/providers/run-usage-limit'
 import type { ProviderRequest } from '@/providers/types'
 
@@ -205,7 +208,7 @@ async function startRun(payer: Payer): Promise<ExecutionContext> {
 async function startModelCall(
   run: ExecutionContext,
   options: { attachmentBytes?: number; promptCharacters?: number } = {}
-): Promise<void> {
+): Promise<ProviderRequest> {
   const attachmentUrl = 'https://files.example.test/report.pdf'
   const request: ProviderRequest = {
     model: MODEL,
@@ -249,6 +252,7 @@ async function startModelCall(
     ],
     max_tokens: MAX_OUTPUT_TOKENS,
   })
+  return request
 }
 
 /** The run's log completing, which records `spent` in the payer's ledger. */
@@ -301,7 +305,7 @@ describe('a capped payer’s concurrent runs', () => {
     const payer = await createPayer(1)
     const run = await startRun(payer)
 
-    await expect(startModelCall(run)).resolves.toBeUndefined()
+    await expect(startModelCall(run)).resolves.toBeDefined()
   })
 
   it('stops a run whose call would pass the limit with another run’s call under way, and admits it once that run’s log records its spend', async () => {
@@ -313,7 +317,7 @@ describe('a capped payer’s concurrent runs', () => {
     await expect(startModelCall(second)).rejects.toBeInstanceOf(RunUsageLimitError)
     await completeRun(payer, first, 0.5)
 
-    await expect(startModelCall(second)).resolves.toBeUndefined()
+    await expect(startModelCall(second)).resolves.toBeDefined()
   })
 
   it('holds every call a run has under way, so its parallel branches do not replace each other', async () => {
@@ -363,7 +367,22 @@ describe('a capped payer’s concurrent runs', () => {
     ).rejects.toThrow('Provider unavailable')
     providerCall.fails = false
 
-    await expect(startModelCall(second)).resolves.toBeUndefined()
+    await expect(startModelCall(second)).resolves.toBeDefined()
+  })
+
+  it('lowers a settled call’s hold to what it cost, so another run is not refused between calls', async () => {
+    const payer = await createPayer()
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    const call = await startModelCall(first)
+    await captureProviderConversationStep(
+      call,
+      'anthropic',
+      { content: [] },
+      { input: 10, output: 10 }
+    )
+    await expect(startModelCall(second)).resolves.toBeDefined()
   })
 
   it('reads the headroom again when another run records its spend between the read and the hold', async () => {
