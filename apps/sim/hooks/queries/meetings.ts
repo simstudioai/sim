@@ -54,6 +54,13 @@ export function isInProgress(status: Meeting['status']): boolean {
   return status !== 'ready' && status !== 'failed'
 }
 
+/** Whether what has loaded of a transcript has any words in it. */
+export function hasSpeech(transcript: ReturnType<typeof useMeetingTranscript>): boolean {
+  return Boolean(
+    transcript.data?.pages.some((page) => page.lines.some(({ kind }) => kind === 'speech'))
+  )
+}
+
 /** Whether the server refused the reader, rather than failing to answer. */
 export function isRefused(error: unknown): boolean {
   return isApiClientError(error) && (error.status === 403 || error.status === 404)
@@ -109,11 +116,12 @@ export function useMeeting(organizationId: string, meetingId: string) {
  */
 export function useMeetingTranscript(
   organizationId: string,
-  meeting: Pick<Meeting, 'id' | 'status' | 'transcriptUnavailable'>
+  meeting: Pick<Meeting, 'id' | 'status' | 'transcriptUnavailable'>,
+  enabled = true
 ) {
   return useInfiniteQuery({
     queryKey: meetingKeys.transcript(organizationId, meeting.id),
-    enabled: meeting.transcriptUnavailable === null,
+    enabled: enabled && meeting.transcriptUnavailable === null,
     initialPageParam: undefined as number | undefined,
     queryFn: ({ signal, pageParam }) =>
       requestJson(readMeetingTranscriptContract, {
