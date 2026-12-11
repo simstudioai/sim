@@ -9,7 +9,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
-import { loadChatPolicy } from '@/lib/mothership/chat/policy'
+import { chatPolicyOf } from '@/lib/mothership/chat/policy'
 import type { LiveReference } from '@/lib/mothership/generated/chat-policy'
 import type { FirstPartySearchSourceId } from '@/lib/sim-search/live/first-party-catalog'
 import { meetingsSource } from '@/lib/sim-search/live/first-party-meetings'
@@ -72,9 +72,9 @@ async function firstPartyReader(
     case 'organization_delegated': {
       if (principal.serviceId !== 'copilot') return null
       const { chatId } = principal.resourceScope
-      if (!(await isPrivateChat(chatId, userId, organizationId))) return null
-      const policy = await loadChatPolicy(chatId)
-      return { userId, organizationId, inView: policy?.references ?? [] }
+      const chat = await readPrivateChat(chatId, userId, organizationId)
+      if (!chat) return null
+      return { userId, organizationId, inView: chatPolicyOf(chat)?.references ?? [] }
     }
     default:
       return null
@@ -82,13 +82,13 @@ async function firstPartyReader(
 }
 
 /**
- * Whether the person's own chat is answered only to them, in Sim, and forgets what it read: an
+ * The person's own chat, if it is answered only to them, in Sim, and forgets what it read: an
  * agent's or a plan's turns save what they find to private memory, which no unsharing or purge of
  * a meeting reaches.
  */
-async function isPrivateChat(chatId: string, userId: string, organizationId: string) {
+async function readPrivateChat(chatId: string, userId: string, organizationId: string) {
   const [chat] = await db
-    .select({ id: copilotChats.id })
+    .select({ type: copilotChats.type, mark: sql<unknown>`${copilotChats.config}->'meeting'` })
     .from(copilotChats)
     .where(
       and(
@@ -102,7 +102,7 @@ async function isPrivateChat(chatId: string, userId: string, organizationId: str
       )
     )
     .limit(1)
-  return Boolean(chat)
+  return chat
 }
 
 /**

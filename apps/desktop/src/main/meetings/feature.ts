@@ -45,7 +45,7 @@ export interface MeetingsDeps {
   origin: () => string
   appSession: () => Session
   accountDataAvailable: () => boolean
-  readOrganizationId: () => Promise<string | null>
+  readOrganizationId: (sessionOrganizationId?: string | null) => Promise<string | null>
   readOrganizations: () => Promise<Organization[]>
   /** Whether Sim's icon is in the menu bar, where a recording shows. */
   isTrayShown: () => boolean
@@ -99,7 +99,7 @@ export function createMeetings(deps: MeetingsDeps) {
 
   const calls = new CallWatcher({
     isRecording: () => service.isRecording(),
-    isSim: (pid) => app.getAppMetrics().some((process) => process.pid === pid),
+    simPids: () => new Set(app.getAppMetrics().map((process) => process.pid)),
     onCall: (name) =>
       notifier.show({
         title: "Looks like you're in a call. Record?",

@@ -4,21 +4,15 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { loadMeetingReader } from '@/lib/meetings/access'
+import {
+  type MeetingInput,
+  type OrganizationInput,
+  requireEnabled,
+} from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
 import { startSummary } from '@/lib/meetings/summary/start'
-
-interface OrganizationInput {
-  organizationId: string
-}
-interface MeetingInput extends OrganizationInput {
-  meetingId: string
-}
-
-const requireEnabled = <I extends OrganizationInput>({ input }: OrganizationUseCaseContext<I>) =>
-  requireMeetingsEnabled(input.organizationId)
 
 /** The name a meeting has until it is given one. */
 function defaultTitle(timeZone: string): string {

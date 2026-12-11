@@ -289,7 +289,10 @@ export function escapeTableCell(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
 }
 
-/** Jobs of features not released yet. They run, but the guide does not name them. */
+/**
+ * Jobs of features not released yet. They run, but the guide does not name them.
+ * meetings-launch: drop the meeting jobs at launch.
+ */
 const UNRELEASED_JOBS = new Set(['meetings-watchdog', 'cleanup-meetings'])
 
 export function renderCronTable(jobs: readonly CronJob[]): string {

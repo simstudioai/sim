@@ -5,25 +5,19 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import type { DbTransaction } from '@/lib/db/types'
+import { type MeetingInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { sendShareEmails } from '@/lib/meetings/share-email'
 import * as shares from '@/lib/meetings/shares'
 import { requireOrganizationMemberDirectory } from '@/lib/organizations/application/reads'
 
-interface MeetingInput {
-  organizationId: string
-  meetingId: string
-}
 interface ShareInput extends MeetingInput {
   userIds: string[]
 }
 interface PersonInput extends MeetingInput {
   userId: string
 }
-
-const requireEnabled = <I extends MeetingInput>({ input }: OrganizationUseCaseContext<I>) =>
-  requireMeetingsEnabled(input.organizationId)
 
 /**
  * Records a change of who can open a meeting, in the transaction that makes it. Leaves out the

@@ -1,7 +1,7 @@
 import { dbReplica } from '@sim/db'
 import { usageLog, user, workflow, workspace } from '@sim/db/schema'
 import { assertValidTimezone } from '@sim/utils/timezone'
-import { and, eq, inArray, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import {
   buildUsageAnalyticsScope,
   mergeRowsByKey,
@@ -130,14 +130,11 @@ function breakdownConditions(scope: SQL[], dimension: UsageBreakdownDimension): 
   /**
    * `description` holds a model name only for the model categories; a tool or fixed
    * row would otherwise appear as a phantom "model". The two model dimensions split
-   * on who paid: `model` is what Sim charged for, `byok` is the customer's own key.
+   * on who paid: `model` is what Sim charged for, `byok` is the customer's own key. A `model`
+   * row at no cost is usage the payer's plan includes, which nobody was charged for.
    */
-  if (dimension === 'model') conditions.push(eq(usageLog.category, 'model'))
-  if (dimension === 'byok') {
-    conditions.push(eq(usageLog.category, 'model_unbilled'))
-    /** Unbilled because the organization's plan includes them, on Sim's keys. */
-    conditions.push(ne(usageLog.source, 'meeting'))
-  }
+  if (dimension === 'model') conditions.push(eq(usageLog.category, 'model'), gt(usageLog.cost, '0'))
+  if (dimension === 'byok') conditions.push(eq(usageLog.category, 'model_unbilled'))
   /**
    * Only `source = 'workflow'` rows ever carry a `workflow_id` — Chat, Agent block,
    * Wand, knowledge base, and voice have none by construction, not by omission. So a
@@ -350,8 +347,8 @@ export async function readUsageBreakdown(
        * As a `HAVING` on the aggregate rather than a `category` predicate on purpose:
        * `category` is not in `usage_log_billing_entity_created_at_cost_idx`, so
        * filtering on it would force a heap fetch on `member` and `source` — the two
-       * dimensions that are index-only today. `cost` is in that index, and only an
-       * unbilled row can sum to zero, since `recordUsage` admits nothing else at zero.
+       * dimensions that are index-only today. `cost` is in that index, and only rows
+       * nobody was charged for sum to zero: unbilled ones, and those a plan includes.
        */
       .having(sql`COALESCE(SUM(${usageLog.cost}), 0) > 0`)
     return maxRows === undefined ? query : query.limit(maxRows + 1)

@@ -456,7 +456,14 @@ describe('handleUnifiedChatPost', () => {
           }),
         })
       )
-    beforeEach(() => loadChatPolicy.mockResolvedValue(policy))
+    beforeEach(() => {
+      loadChatPolicy.mockResolvedValue(policy)
+      resolveOrCreateChat.mockResolvedValue({
+        chatId: 'chat-1',
+        chat: { id: 'chat-1', type: 'meeting' },
+        isNew: false,
+      })
+    })
 
     it.each([
       ['agent mode', { mode: 'agent' }],

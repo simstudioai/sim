@@ -40,7 +40,13 @@ export function useUpdateMeetingSettings() {
   return useMutation({
     mutationFn: ({ organizationId, patch }: UpdateMeetingSettingsVariables) =>
       requestJson(updateMeetingSettingsContract, { params: { id: organizationId }, body: patch }),
-    onSettled: (_data, _error, { organizationId }) =>
+    onSuccess: async ({ settings }, { organizationId }) => {
+      const queryKey = meetingSettingsKeys.detail(organizationId)
+      /** An older read still under way must not land on top of what was just saved. */
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, settings)
+    },
+    onError: (_error, { organizationId }) =>
       queryClient.invalidateQueries({ queryKey: meetingSettingsKeys.detail(organizationId) }),
   })
 }

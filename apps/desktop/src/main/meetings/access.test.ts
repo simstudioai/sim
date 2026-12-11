@@ -9,6 +9,9 @@ let answer: () => Promise<boolean>
 let changes: (MeetingAccess | null)[]
 let access: AccessWatch
 let recording: boolean
+let asked: number
+/** What the organization was read with, each time. */
+let given: (string | null | undefined)[]
 
 const refuse = () => Promise.reject(new MeetingRequestError('forbidden', 'No'))
 const unreachable = () => Promise.reject(new MeetingRequestError('unreachable', 'Offline'))
@@ -19,9 +22,19 @@ beforeEach(() => {
   answer = async () => true
   changes = []
   recording = false
+  asked = 0
+  given = []
   access = new AccessWatch({
-    readOrganizationId: async () => organizationId,
-    client: { readConsentReminder: () => answer() },
+    readOrganizationId: async (sessionOrganizationId) => {
+      given.push(sessionOrganizationId)
+      return organizationId
+    },
+    client: {
+      readConsentReminder: () => {
+        asked += 1
+        return answer()
+      },
+    },
     isRecording: () => recording,
     onChange: (next) => changes.push(next),
   })
@@ -40,7 +53,7 @@ it('shows nothing until Sim says yes', async () => {
   expect(changes).toEqual([])
 
   answer = async () => false
-  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  await vi.advanceTimersByTimeAsync(60 * 60_000)
   expect(changes).toEqual([{ organizationId: ORG }])
 })
 
@@ -96,4 +109,24 @@ it('ignores an answer that comes after signing out', async () => {
   allow(true)
   await pending
   expect(changes).toEqual([])
+})
+
+it('asks every few minutes while the answer is yes, and seldom once it is no', async () => {
+  await access.check()
+  await vi.advanceTimersByTimeAsync(15 * 60_000)
+  expect(asked).toBe(4)
+
+  answer = refuse
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(asked).toBe(5)
+  await vi.advanceTimersByTimeAsync(55 * 60_000)
+  expect(asked).toBe(5)
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(asked).toBe(6)
+})
+
+it('reads the organization afresh but for the session read just before', async () => {
+  await access.check('org-from-session')
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(given).toEqual(['org-from-session', undefined])
 })

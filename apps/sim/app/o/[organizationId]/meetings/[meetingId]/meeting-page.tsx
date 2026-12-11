@@ -1,11 +1,10 @@
 'use client'
 
-import { type ComponentType, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ChipConfirmModal,
   ChipLink,
   ChipModalError,
-  ChipSwitch,
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -42,17 +41,6 @@ import {
 } from '@/hooks/queries/meetings'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 
-interface MeetingTab {
-  value: string
-  label: string
-  Content: ComponentType<{ organizationId: string; meeting: Meeting }>
-}
-
-/** What the owner can switch between. Everyone else sees the first. */
-const TABS: readonly MeetingTab[] = [
-  { value: 'summary', label: 'Summary', Content: MeetingSummary },
-]
-
 /** "Dec 8 · 32 min", led by the owner's name on a meeting someone shared. */
 function describeMeeting({ isOwner, owner, startedAt, endedAt, status }: Meeting): string {
   return [
@@ -84,7 +72,7 @@ function DeleteMeetingModal({ organizationId, meeting, onClose }: DeleteMeetingM
       ]}
       confirm={{
         label: 'Delete',
-        pendingLabel: 'Deleting',
+        pendingLabel: 'Deleting...',
         pending: remove.isPending,
         onClick: () =>
           remove.mutate(undefined, {
@@ -107,7 +95,6 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const [{ panel, line }, setPanel] = useQueryStates(meetingParsers)
   const contentRef = useRef<HTMLDivElement>(null)
   const contentEdges = useScrollEdges(contentRef)
-  const [tab, setTab] = useState(TABS[0].value)
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const rename = useRenameMeeting(organizationId, meeting.id)
@@ -119,7 +106,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
 
   const unsummarized = meeting.status === 'ready' && !meeting.summary
   const transcript = useMeetingTranscript(organizationId, meeting, unsummarized)
-  // A meeting too short to summarize is its transcript.
+  // A meeting too short to summarize opens on its transcript instead.
   const opensByDefault = unsummarized && hasSpeech(transcript)
   const transcriptOpen =
     panel === 'transcript' || line !== null || (panel === null && opensByDefault)
@@ -136,7 +123,6 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const bothOpen = askOpen && transcriptOpen
   const resume = useResumeMeeting(meeting.id)
   const stopped = !isRecording(meeting.status)
-  const { Content } = (meeting.isOwner && TABS.find(({ value }) => value === tab)) || TABS[0]
   const description = describeMeeting(meeting)
 
   return (
@@ -197,7 +183,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
                   text: 'Ask',
                   icon: MessageSquareText,
                   active: askOpen,
-                  // With a line over it, this goes back to it.
+                  // With the transcript open over Ask, pressing Ask returns to it rather than closing it.
                   onSelect:
                     askOpen && !transcriptOpen
                       ? closeAsk
@@ -237,16 +223,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
               <MeetingStatus status={meeting.status} />
               {description}
             </div>
-            {meeting.isOwner && TABS.length > 1 && (
-              <ChipSwitch
-                aria-label='Meeting view'
-                className='mb-4'
-                options={TABS}
-                value={tab}
-                onChange={setTab}
-              />
-            )}
-            <Content organizationId={organizationId} meeting={meeting} />
+            <MeetingSummary organizationId={organizationId} meeting={meeting} />
           </div>
         </div>
         {transcriptOpen && (

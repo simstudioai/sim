@@ -4,16 +4,9 @@ import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
+import { type OrganizationInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
-import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { loadMeetingSettings, updateMeetingSettings } from '@/lib/meetings/settings'
-
-interface OrganizationInput {
-  organizationId: string
-}
-
-const requireEnabled = <I extends OrganizationInput>({ input }: OrganizationUseCaseContext<I>) =>
-  requireMeetingsEnabled(input.organizationId)
 
 export const getMeetingSettings = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.readSettings,

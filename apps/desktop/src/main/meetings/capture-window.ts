@@ -72,7 +72,7 @@ function configureSession(ses: Session): void {
     callback({ requestHeaders: asNativeClient(requestHeaders) })
   })
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
-    // Electron asks for the Mac's sound as `media` of no type, and from 45 as `display-capture`.
+    // Electron asks for the Mac's sound as `media` of no type, and from Electron 45 as `display-capture`.
     const mediaTypes = ('mediaTypes' in details && details.mediaTypes) || []
     const isSound =
       permission === 'display-capture' ||

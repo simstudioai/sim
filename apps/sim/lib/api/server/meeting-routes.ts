@@ -39,6 +39,9 @@ const policy = {
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 }
 
+/** Two requests a second, with a minute's worth to spare. */
+const BUSY_BUCKET = { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 }
+
 /**
  * A page open on a live meeting polls, so reads have a bucket apart from what people do. One tab on
  * a three-hour meeting makes about 35 a minute, so this is two tabs with room to spare.
@@ -47,7 +50,7 @@ export const meetingReadRoutePolicy = {
   ...policy,
   rateLimit: internalRateLimits.user({
     bucketName: 'meetings-read',
-    config: { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 },
+    config: BUSY_BUCKET,
   }),
 }
 
@@ -61,7 +64,7 @@ export const meetingStartRoutePolicy = {
   ...policy,
   rateLimit: internalRateLimits.user({
     bucketName: 'meetings-recorder',
-    config: { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 },
+    config: BUSY_BUCKET,
   }),
 }
 

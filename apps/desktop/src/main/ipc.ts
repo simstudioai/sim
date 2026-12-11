@@ -369,18 +369,11 @@ function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPaylo
   }
 }
 
-const MAX_MEETING_TITLE_CHARS = 300
-
 function parseMeetingStart(raw: unknown): DesktopMeetingStart | null {
   if (!isRecordLike(raw)) return null
-  const { organizationId, title, takeover, scheduledEndAt } = raw
+  const { organizationId, takeover } = raw
   if (typeof organizationId !== 'string' || !ID_PATTERN.test(organizationId)) return null
-  return {
-    organizationId,
-    takeover: takeover === true,
-    ...(typeof title === 'string' ? { title: title.slice(0, MAX_MEETING_TITLE_CHARS) } : {}),
-    ...(typeof scheduledEndAt === 'string' ? { scheduledEndAt } : {}),
-  }
+  return { organizationId, takeover: takeover === true }
 }
 
 export interface IpcDeps {

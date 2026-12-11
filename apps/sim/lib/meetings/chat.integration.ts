@@ -19,7 +19,7 @@ import {
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
@@ -32,10 +32,7 @@ import {
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
-import {
-  MEETING_TRANSCRIPT_MAX_BYTES,
-  MEETING_TRANSCRIPT_READ_MAX_BYTES,
-} from '@/lib/meetings/constants'
+import { MEETING_TRANSCRIPT_MAX_BYTES } from '@/lib/meetings/constants'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { moveChatToTurn } from '@/lib/mothership/chat/application/admit-turn'
@@ -79,6 +76,8 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
       args[0] === 'meetings' ? Promise.resolve(flags.meetings) : actual.isFeatureEnabled(...args),
   }
 })
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/mothership/server/agent-url', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/mothership/server/agent-url')>()),
   getMothershipBaseURL: async () => worker.origin,
@@ -328,7 +327,6 @@ describe('what it reads', () => {
     expect(result.body).toContain('Earlier lines are left out')
     /** The gist, the summary, the notes and the invite. */
     expect(result.body.match(/The rest is left out/g)).toHaveLength(4)
-    expect(MEETING_TRANSCRIPT_READ_MAX_BYTES).toBeLessThan(MEETING_TRANSCRIPT_MAX_BYTES)
   })
 
   it('keeps taking a recorder’s lines once the transcript is full, storing no more', async () => {
@@ -929,7 +927,7 @@ describe('where it appears', () => {
     await db
       .update(copilotChats)
       .set({ deletedAt: new Date() })
-      .where(and(eq(copilotChats.userId, owner), sql`true`))
+      .where(eq(copilotChats.userId, owner))
     const trash = await listMothershipChats(owner, { organizationId }, 'archived')
     expect(trash.map(({ id }) => id)).toEqual([shown])
   })

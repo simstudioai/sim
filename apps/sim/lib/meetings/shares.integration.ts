@@ -10,11 +10,8 @@ import {
   meetingShare,
   meetingSummary,
   member,
-  organization,
   permissionGroup,
-  user,
 } from '@sim/db/schema'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
@@ -28,8 +25,14 @@ import {
   shareMeeting,
   unshareMeeting,
 } from '@/lib/meetings/application/shares'
-import { getMeeting, listMeetings, resumeMeeting } from '@/lib/meetings/application/use-cases'
+import { getMeeting, listMeetings } from '@/lib/meetings/application/use-cases'
 import { MEETING_STT_MODEL } from '@/lib/meetings/constants'
+import {
+  addMember,
+  addOrganization,
+  as,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
@@ -53,39 +56,10 @@ let organizationId: string
 let owner: string
 let colleague: string
 let other: string
-/** Deleting these takes everything else with them. */
-const createdOrganizations: string[] = []
-const createdUsers: string[] = []
+/** Their audit entries are kept apart from them. */
 const createdMeetings: string[] = []
 
-const as = (userId: string) => createSessionPrincipal({ userId })
 const emailOf = (userId: string) => `${userId}@example.test`
-
-async function addOrganization(): Promise<string> {
-  const id = generateId()
-  createdOrganizations.push(id)
-  await db
-    .insert(organization)
-    .values({ id, slug: id, name: 'Meetings fixture', createdAt: new Date() })
-  return id
-}
-
-async function addMember(memberOf = organizationId): Promise<string> {
-  const id = generateId()
-  createdUsers.push(id)
-  await db.insert(user).values({
-    id,
-    name: `Person ${id}`,
-    email: emailOf(id),
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-  await db
-    .insert(member)
-    .values({ id: generateId(), organizationId: memberOf, userId: id, role: 'member' })
-  return id
-}
 
 /** A meeting its owner just stopped, unless told otherwise. */
 async function addMeeting(values: Partial<typeof meeting.$inferInsert> = {}): Promise<string> {
@@ -193,17 +167,16 @@ async function whileHeld<T>(
 beforeEach(async () => {
   audit.fail = false
   organizationId = await addOrganization()
-  owner = await addMember()
-  colleague = await addMember()
-  other = await addMember()
+  owner = await addMember(organizationId)
+  colleague = await addMember(organizationId)
+  other = await addMember(organizationId)
   mockHasEmailService.mockReset().mockReturnValue(true)
   mockSendEmail.mockReset().mockResolvedValue({ success: true, message: 'sent' })
 })
 
 afterEach(async () => {
   await db.delete(auditLog).where(inArray(auditLog.resourceId, createdMeetings.splice(0)))
-  await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
-  await db.delete(user).where(inArray(user.id, createdUsers.splice(0)))
+  await removeFixtures()
 })
 
 afterAll(() => {
@@ -274,17 +247,6 @@ describe('sharing', () => {
       await expect(attempt()).rejects.toMatchObject({ code: 'not_found' })
     }
     expect(mockSendEmail).not.toHaveBeenCalled()
-  })
-
-  it('ends the recording for good', async () => {
-    const id = await addMeeting()
-    await share(id)
-    await expect(
-      resumeMeeting.execute({
-        principal: as(owner),
-        input: { organizationId, meetingId: id, capture: 2, deviceId: MAC },
-      })
-    ).rejects.toMatchObject({ reason: 'not_resumable' })
   })
 
   it('never tells a recipient who else it is shared with', async () => {

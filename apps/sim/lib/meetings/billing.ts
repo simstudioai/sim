@@ -84,7 +84,8 @@ async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
     ...toBillingContext(attribution),
     entries: [
       {
-        category: included ? 'model_unbilled' : 'fixed',
+        category: 'fixed',
+        includedInPlan: included,
         source: 'meeting',
         description: 'Meeting transcription',
         cost: included

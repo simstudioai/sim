@@ -9,15 +9,12 @@ import {
   meetingNote,
   meetingSegment,
   meetingSummary,
-  member,
   organization,
   outboxEvent,
   usageLog,
-  user,
 } from '@sim/db/schema'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { List, Nodes } from 'mdast'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
@@ -34,6 +31,16 @@ import {
   startMeeting,
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
+import {
+  addMember,
+  addOrganization,
+  ago,
+  as,
+  backdate,
+  HOUR_MS,
+  MINUTE_MS,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
 import type { TranscriptLine } from '@/lib/meetings/recording'
 import { MEETING_SUMMARY_EVENT, summaryRequestSchema } from '@/lib/meetings/summary/event'
 import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
@@ -42,6 +49,15 @@ import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
 import type { ProviderRequest } from '@/providers/types'
 
+const trigger = vi.hoisted(() => ({
+  /** The summary task as it was defined, for Trigger.dev to run. */
+  definition: undefined as
+    | {
+        retry: { maxAttempts: number }
+        run: (request: unknown, params: { ctx: { attempt: { number: number } } }) => Promise<void>
+      }
+    | undefined,
+}))
 const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
@@ -79,7 +95,14 @@ vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
 }))
 vi.mock('@trigger.dev/sdk', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@trigger.dev/sdk')>()
-  return { ...actual, tasks: { ...actual.tasks, trigger: dispatch } }
+  return {
+    ...actual,
+    tasks: { ...actual.tasks, trigger: dispatch },
+    task: (definition: typeof trigger.definition) => {
+      trigger.definition = definition
+      return definition
+    },
+  }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
@@ -99,33 +122,10 @@ vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   }
 })
 
-const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
 const MAC = 'mac-1'
 
 let organizationId: string
 let owner: string
-const createdOrganizations: string[] = []
-const createdUsers: string[] = []
-
-const as = (userId: string) => createSessionPrincipal({ userId })
-const ago = (ms: number) => new Date(Date.now() - ms)
-
-async function addMember(role = 'member', name = 'Priya Shah'): Promise<string> {
-  const id = generateId()
-  createdUsers.push(id)
-  await db.insert(user).values({
-    id,
-    name,
-    email: `${id}@example.test`,
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-  await db.insert(member).values({ id: generateId(), organizationId, userId: id, role })
-  return id
-}
-
 const line = (seq: number, overrides: Partial<TranscriptLine> = {}): TranscriptLine => ({
   seq,
   capture: 1,
@@ -174,8 +174,6 @@ async function run(meetingId: string, lastAttempt = false): Promise<void> {
   const payload = (await requests(meetingId)).at(-1)?.payload
   await summarizeMeeting(summaryRequestSchema.parse(payload), { lastAttempt })
 }
-const backdate = (meetingId: string, values: Partial<typeof meeting.$inferInsert>) =>
-  db.update(meeting).set(values).where(eq(meeting.id, meetingId))
 const expireTranscripts = () =>
   db
     .update(organization)
@@ -278,15 +276,8 @@ const toText = (node: Nodes): string =>
 const requestOf = (call: number) => model.mock.calls[call][1] as ProviderRequest
 
 beforeEach(async () => {
-  organizationId = generateId()
-  createdOrganizations.push(organizationId)
-  await db.insert(organization).values({
-    id: organizationId,
-    slug: organizationId,
-    name: 'Summary fixture',
-    createdAt: new Date(),
-  })
-  owner = await addMember('owner')
+  organizationId = await addOrganization()
+  owner = await addMember(organizationId, 'owner')
   model.mockReset()
   dispatch.mockReset()
   outbox.failAfterEnqueue = false
@@ -299,9 +290,7 @@ afterEach(async () => {
   /** A start left running would outlive the rows it reads. */
   await startsFinished()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
-  await db.delete(usageLog).where(inArray(usageLog.userId, createdUsers))
-  await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
-  await db.delete(user).where(inArray(user.id, createdUsers.splice(0)))
+  await removeFixtures()
 })
 
 afterAll(() => {
@@ -359,7 +348,7 @@ describe('writing a summary', () => {
     await run(id)
 
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
-    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
+    expect(usage).toMatchObject({ category: 'model', cost: '0', source: 'meeting' })
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
   })
 
@@ -745,7 +734,7 @@ describe('a summary that fails', () => {
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'invalid_output' })
     expect(await summary(id)).toBeUndefined()
 
-    const colleague = await addMember()
+    const colleague = await addMember(organizationId)
     await expect(retry(id, colleague)).rejects.toMatchObject({ code: 'not_found' })
     expect(await retry(id)).toMatchObject({ status: 'processing' })
     await expect(retry(id)).rejects.toMatchObject({ code: 'conflict' })
@@ -818,6 +807,23 @@ describe('a summary that fails', () => {
     expect(await failAbandonedSummaries()).toBe(0)
     await backdate(id, { updatedAt: ago(24 * HOUR_MS), deletedAt: new Date() })
     expect(await failAbandonedSummaries()).toBe(0)
+  })
+
+  it('is failed by Trigger.dev on its last attempt and not before', async () => {
+    const { meetingSummaryTask } = await import('@/background/meeting-summary')
+    const task = trigger.definition
+    expect(task).toBe(meetingSummaryTask)
+    if (!task) return
+    model.mockRejectedValue(new Error('overloaded'))
+    const id = await stopped()
+    const [{ payload }] = await requests(id)
+    const { maxAttempts } = task.retry
+    for (let number = 1; number < maxAttempts; number++) {
+      await expect(task.run(payload, { ctx: { attempt: { number } } })).rejects.toThrow()
+      expect((await state(id)).status).toBe('processing')
+    }
+    await task.run(payload, { ctx: { attempt: { number: maxAttempts } } })
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
   })
 
   it('fails when the model is down', async () => {

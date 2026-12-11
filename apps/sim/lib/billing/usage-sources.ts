@@ -44,7 +44,10 @@ const INTERNAL_TO_BILLING_SOURCE = {
   'voice-output': 'voice-output',
   'api-tool': 'api-tool',
   'workflow-test': 'workflow',
-  /** Published as voice input, which it is, until meeting notes are released. */
+  /**
+   * Published as voice input, which it is, until meeting notes are released.
+   * meetings-launch: give it its own source at launch.
+   */
   meeting: 'voice-input',
 } as const satisfies Record<InternalUsageLogSource, BillingUsageLogSource>
 

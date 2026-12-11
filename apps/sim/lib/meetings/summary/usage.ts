@@ -49,7 +49,8 @@ export async function recordSummaryUsage(
       ...toBillingContext(attribution),
       entries: [
         {
-          category: charge > 0 ? 'model' : 'model_unbilled',
+          category: included || charge > 0 ? 'model' : 'model_unbilled',
+          includedInPlan: included,
           source: 'meeting',
           description: model,
           cost: charge,

@@ -87,7 +87,7 @@ function SharedPersonRow({
             unshare.mutate(person.userId, { onError: (error) => toast.error(error.message) })
           }
         >
-          {unshare.isPending ? 'Removing' : 'Remove'}
+          {unshare.isPending ? 'Removing...' : 'Remove'}
         </Chip>
       </div>
       {emailFailed && (
@@ -97,7 +97,7 @@ function SharedPersonRow({
           </p>
           <div className='flex gap-1'>
             <Chip disabled={resend.isPending} onClick={resendEmail}>
-              {resend.isPending ? 'Sending' : 'Resend email'}
+              {resend.isPending ? 'Sending...' : 'Resend email'}
             </Chip>
             <Chip onClick={() => void copyLink()}>Copy link</Chip>
           </div>
@@ -232,7 +232,7 @@ export function ShareMeetingModal({
         onCancel={close}
         cancelLabel='Done'
         primaryAction={{
-          label: share.isPending ? 'Sharing' : 'Share',
+          label: share.isPending ? 'Sharing...' : 'Share',
           disabled: selected.length === 0 || tooMany || share.isPending,
           onClick: add,
         }}

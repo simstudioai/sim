@@ -5,14 +5,16 @@
  */
 import type { AdminPrincipal } from '@sim/auth/principal'
 import { db, runOutsideTransactionContext } from '@sim/db'
-import { meeting, meetingSegment, meetingShare, member, organization, user } from '@sim/db/schema'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { meeting, meetingSegment, meetingShare, member, organization } from '@sim/db/schema'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
-import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import {
+  removeUserFromOrganization,
+  transferUserBetweenOrganizations,
+} from '@/lib/billing/organizations/membership'
 import {
   appendMeetingLines,
   deleteMeeting,
@@ -27,6 +29,17 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
+import {
+  addMember,
+  addOrganization,
+  ago,
+  as,
+  backdate,
+  HOUR_MS,
+  MINUTE_MS,
+  meetingRow,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { type LineSpeaker, startRecording, type TranscriptLine } from '@/lib/meetings/recording'
 import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repository'
@@ -36,35 +49,12 @@ vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 
-const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
 const MAC = 'mac-1'
 const OTHER_MAC = 'mac-2'
 
 let organizationId: string
 let owner: string
 let colleague: string
-/** Deleting these takes everything else with them. */
-const createdOrganizations: string[] = []
-const createdUsers: string[] = []
-
-const as = (userId: string) => createSessionPrincipal({ userId })
-
-async function addMember(): Promise<string> {
-  const id = generateId()
-  createdUsers.push(id)
-  await db.insert(user).values({
-    id,
-    name: `Person ${id}`,
-    email: `${id}@example.test`,
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-  await db.insert(member).values({ id: generateId(), organizationId, userId: id, role: 'member' })
-  return id
-}
-
 function start(
   options: { id?: string; userId?: string; deviceId?: string; takeover?: boolean } = {}
 ) {
@@ -121,10 +111,6 @@ const rename = (meetingId: string, userId = owner) =>
     principal: as(userId),
     input: { organizationId, meetingId, title: 'Renamed' },
   })
-async function row(meetingId: string) {
-  const [found] = await db.select().from(meeting).where(eq(meeting.id, meetingId))
-  return found
-}
 const keepTranscriptsFor = (hours: number) =>
   db
     .update(organization)
@@ -134,9 +120,6 @@ const list = (view: 'mine' | 'shared' | 'deleted', userId = owner) =>
   listMeetings.execute({ principal: as(userId), input: { organizationId, view } })
 const share = (meetingId: string, userId = colleague) =>
   db.insert(meetingShare).values({ meetingId, userId })
-const backdate = (meetingId: string, values: Partial<typeof meeting.$inferInsert>) =>
-  db.update(meeting).set(values).where(eq(meeting.id, meetingId))
-const ago = (ms: number) => new Date(Date.now() - ms)
 
 async function seqs(meetingId: string): Promise<number[]> {
   const rows = await db
@@ -163,25 +146,13 @@ async function abandoned(): Promise<string> {
   return id
 }
 
-async function addOrganization(): Promise<string> {
-  const id = generateId()
-  createdOrganizations.push(id)
-  await db
-    .insert(organization)
-    .values({ id, slug: id, name: 'Meetings fixture', createdAt: new Date() })
-  return id
-}
-
 beforeEach(async () => {
   organizationId = await addOrganization()
-  owner = await addMember()
-  colleague = await addMember()
+  owner = await addMember(organizationId)
+  colleague = await addMember(organizationId)
 })
 
-afterEach(async () => {
-  await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
-  await db.delete(user).where(inArray(user.id, createdUsers.splice(0)))
-})
+afterEach(removeFixtures)
 
 afterAll(() => {
   vi.unstubAllEnvs()
@@ -236,7 +207,7 @@ describe('one recording per person', () => {
     const { id } = await start()
     await backdate(id, { lastHeartbeatAt: ago(11 * MINUTE_MS) })
     await start()
-    expect((await row(id)).endedBy).toBe('watchdog')
+    expect((await meetingRow(id)).endedBy).toBe('watchdog')
   })
 
   it('moves recording to another Mac, keeping only what the first heard before the move', async () => {
@@ -375,7 +346,11 @@ describe('heartbeat', () => {
   it('reopens a meeting closed while its Mac was offline', async () => {
     const id = await abandoned()
     await beat(id)
-    expect(await row(id)).toMatchObject({ status: 'recording', endedAt: null, endedBy: null })
+    expect(await meetingRow(id)).toMatchObject({
+      status: 'recording',
+      endedAt: null,
+      endedBy: null,
+    })
   })
 
   it('does not reopen one while the owner is recording another', async () => {
@@ -389,14 +364,14 @@ describe('heartbeat', () => {
     const id = await abandoned()
     await share(id)
     await expect(beat(id)).rejects.toMatchObject({ reason: 'stopped' })
-    expect((await row(id)).status).toBe('processing')
+    expect((await meetingRow(id)).status).toBe('processing')
   })
 
   it('ends a recording that reaches three hours, still taking the lines it holds', async () => {
     const { id } = await start()
     await backdate(id, { startedAt: ago(3 * HOUR_MS + MINUTE_MS) })
     await expect(beat(id)).rejects.toMatchObject({ reason: 'stopped' })
-    expect((await row(id)).status).toBe('processing')
+    expect((await meetingRow(id)).status).toBe('processing')
     await expect(append(id, [line(1)])).resolves.toEqual({ accepted: [1], reused: [] })
   })
 
@@ -449,7 +424,7 @@ describe('resume', () => {
     await append(id, [line(1)])
     await stop((await start()).id)
     await stop(id)
-    expect((await row(id)).endedAt).toEqual(lastHeartbeatAt)
+    expect((await meetingRow(id)).endedAt).toEqual(lastHeartbeatAt)
     await expect(resume(id)).rejects.toMatchObject({ reason: 'not_resumable' })
   })
 
@@ -476,12 +451,12 @@ describe('leaving while a meeting comes back', () => {
   it('neither resumes nor reopens it', async () => {
     const stopped = await finished()
     expect(await whileLeaving(() => resume(stopped))).toMatchObject({ code: 'not_found' })
-    expect(await row(stopped)).toMatchObject({ status: 'processing', capture: 1 })
+    expect(await meetingRow(stopped)).toMatchObject({ status: 'processing', capture: 1 })
 
-    owner = await addMember()
+    owner = await addMember(organizationId)
     const closed = await abandoned()
     expect(await whileLeaving(() => beat(closed))).toMatchObject({ code: 'not_found' })
-    expect(await row(closed)).toMatchObject({ status: 'processing', endedBy: 'watchdog' })
+    expect(await meetingRow(closed)).toMatchObject({ status: 'processing', endedBy: 'watchdog' })
   })
 })
 
@@ -606,7 +581,7 @@ describe('who can read', () => {
       .update(organization)
       .set({ meetingSettings: JSON.parse('{"transcriptSharing":"no"}') })
       .where(eq(organization.id, organizationId))
-    await expect(transcript(id, colleague)).rejects.toThrow()
+    await expect(transcript(id, colleague)).rejects.toMatchObject({ name: 'ZodError' })
     await expect(stop(id)).resolves.toMatchObject({ id })
   })
 
@@ -663,6 +638,42 @@ describe('deleting', () => {
   })
 })
 
+it('moving to another organization deletes a person’s meetings there and ends what was shared with them, for good', async () => {
+  const theirs = await finished()
+  await share(theirs)
+  const { id: given } = await start({ userId: colleague })
+  await stop(given, 1, colleague)
+  await share(given, owner)
+  const elsewhere = await addOrganization()
+  const move = (from: string, to: string) =>
+    transferUserBetweenOrganizations({
+      userId: owner,
+      sourceOrganizationId: from,
+      destinationOrganizationId: to,
+      role: 'member',
+    })
+  expect(await move(organizationId, elsewhere)).toMatchObject({ success: true })
+  expect(await meetingRow(theirs)).toMatchObject({
+    deletedAt: expect.any(Date),
+    ownerLeftAt: expect.any(Date),
+  })
+  expect(await db.select().from(meetingShare).where(eq(meetingShare.userId, owner))).toEqual([])
+
+  expect(await move(elsewhere, organizationId)).toMatchObject({ success: true })
+  for (const [meetingId, userId] of [
+    [theirs, owner],
+    [theirs, colleague],
+    [given, owner],
+  ])
+    await expect(read(meetingId, userId)).rejects.toMatchObject({ code: 'not_found' })
+  expect(await read(given, colleague)).toMatchObject({ id: given })
+  await expect(
+    restoreMeeting.execute({ principal: as(owner), input: { organizationId, meetingId: theirs } })
+  ).rejects.toMatchObject({ code: 'not_found' })
+  for (const view of ['mine', 'shared', 'deleted'] as const)
+    expect((await list(view)).data).toEqual([])
+})
+
 it('leaving the organization deletes a person’s meetings and ends their shares for good', async () => {
   const shared = await finished()
   await share(shared)
@@ -696,7 +707,10 @@ it('leaving the organization deletes a person’s meetings and ends their shares
     })
   ).rejects.toMatchObject({ code: 'not_found' })
   expect((await list('deleted', colleague)).data).toEqual([])
-  expect(await row(theirs.id)).toMatchObject({ status: 'processing', endedBy: 'access_lost' })
+  expect(await meetingRow(theirs.id)).toMatchObject({
+    status: 'processing',
+    endedBy: 'access_lost',
+  })
 })
 
 it('pages through meetings that started at the same moment without skipping or repeating', async () => {

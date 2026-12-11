@@ -178,9 +178,20 @@ export async function readSessionUserId(
   origin: string,
   timeoutMs: number = SESSION_PROBE_TIMEOUT_MS
 ): Promise<string | null> {
+  return (await readSessionAccount(session, origin, timeoutMs))?.userId ?? null
+}
+
+/** Who is signed in, and the organization they are in, from one read of the session. */
+export async function readSessionAccount(
+  session: Session,
+  origin: string,
+  timeoutMs: number = SESSION_PROBE_TIMEOUT_MS
+): Promise<{ userId: string; organizationId: string | null } | null> {
   const data = await readSession(session, origin, timeoutMs)
-  const id = isRecordLike(data?.user) ? data.user.id : null
-  return typeof id === 'string' ? id : null
+  const userId = isRecordLike(data?.user) ? data.user.id : null
+  if (typeof userId !== 'string') return null
+  const organizationId = isRecordLike(data?.session) ? data.session.activeOrganizationId : null
+  return { userId, organizationId: typeof organizationId === 'string' ? organizationId : null }
 }
 
 /** The organization the app partition's session is in, or null when there is none to be known. */

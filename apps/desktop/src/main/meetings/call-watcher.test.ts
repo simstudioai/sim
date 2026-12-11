@@ -36,7 +36,7 @@ beforeEach(() => {
   running = new Set([ZOOM.pid, CHROME.pid])
   watcher = new CallWatcher({
     isRecording: () => recording,
-    isSim: (pid) => pid === SIM_PID,
+    simPids: () => new Set([SIM_PID]),
     isRunning: (pid) => running.has(pid),
     onCall: (app) => asked.push(app),
     onCallQuiet: () => {

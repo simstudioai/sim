@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { CaptureCommand, CaptureEvent } from '@/shared/meeting-capture'
+import { type CaptureCommand, type CaptureEvent, PAUSE_LINGER_MS } from '@/shared/meeting-capture'
 
 interface FakeSpeech {
   of: string
@@ -13,6 +13,10 @@ const tracks = vi.hoisted(() => ({
   finished: [] as string[],
   /** Each track opened, with what was transcribing it before, if anything. */
   opened: [] as { name: string; speech: unknown }[],
+  /** What each track was told to do, by name. */
+  told: [] as string[],
+  /** Holds back the next flush until the test lets it go. */
+  flushing: null as Promise<void> | null,
 }))
 vi.mock('@/renderer/recorder/capture-track', () => ({
   CaptureTrack: class {
@@ -30,7 +34,13 @@ vi.mock('@/renderer/recorder/capture-track', () => ({
         finish: async () => void tracks.finished.push(this.speech.of),
       }
     }
-    open() {}
+    open() {
+      tracks.told.push(`open ${this.name}`)
+    }
+    async flush() {
+      tracks.told.push(`flush ${this.name}`)
+      await tracks.flushing
+    }
     release() {
       return new Promise((resolve) => tracks.releases.push(() => resolve(this.speech)))
     }
@@ -53,6 +63,8 @@ beforeEach(async () => {
   tracks.releases = []
   tracks.finished = []
   tracks.opened = []
+  tracks.told = []
+  tracks.flushing = null
   const page: Record<string, unknown> = {
     simRecorder: { send: (event: CaptureEvent) => sent.push(event), openSpeechSession: vi.fn() },
     setTimeout,
@@ -95,4 +107,39 @@ it('hears nothing more once stopped, though it was being resumed', async () => {
   expect(tracks.opened).toHaveLength(2)
   expect(tracks.finished.sort()).toEqual(['me 1', 'others 2'])
   expect(halted()).toEqual([1, 2])
+})
+
+it('opens again only the track it is asked to', () => {
+  tracks.told = []
+  capture({ type: 'retry', track: 'others' })
+  expect(tracks.told).toEqual(['open others'])
+})
+
+it('settles what is being said on every track, and says when it has', async () => {
+  let done = () => {}
+  tracks.flushing = new Promise((resolve) => {
+    done = resolve
+  })
+  let flushed = false
+  void Promise.resolve(capture({ type: 'flush' })).then(() => {
+    flushed = true
+  })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(tracks.told.filter((told) => told.startsWith('flush'))).toEqual([
+    'flush me',
+    'flush others',
+  ])
+  expect(flushed).toBe(false)
+  done()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(flushed).toBe(true)
+})
+
+it('lets the sessions of a pause go once nobody resumes it', async () => {
+  capture({ type: 'halt', id: 1, pausing: true })
+  await handOn()
+  await vi.advanceTimersByTimeAsync(PAUSE_LINGER_MS - 1)
+  expect(tracks.finished).toEqual([])
+  await vi.advanceTimersByTimeAsync(1)
+  expect(tracks.finished.sort()).toEqual(['me 1', 'others 2'])
 })

@@ -1,7 +1,7 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -45,6 +45,7 @@ export async function resolveOwnedChatContext(
       type: copilotChats.type,
       mode: conversationModeSelection,
       memorySpaceId: copilotChats.memorySpaceId,
+      mark: sql<unknown>`${copilotChats.config}->'meeting'`,
     })
     .from(copilotChats)
     .where(and(eq(copilotChats.id, chatId), isNull(copilotChats.deletedAt)))
@@ -80,6 +81,8 @@ export async function resolveOwnedChatContext(
     type: chat.type,
     mode: chat.mode,
     memorySpaceId: chat.memorySpaceId ?? null,
+    /** What the chat is about, if it is about a meeting; see `chatPolicyOf`. */
+    mark: chat.mark,
   }
 }
 

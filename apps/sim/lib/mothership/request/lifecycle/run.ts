@@ -402,7 +402,9 @@ export async function runCopilotLifecycle(
     workerRoute = '/api/copilot',
   } = options
   const isContinuation = Boolean(options.recovery) || workerRoute === '/api/tools/resume'
-  const chatPolicy = chatId ? await loadChatPolicy(chatId) : null
+  /** A turn's own request knows its chat's policy; a resume or wake reads it. */
+  const known = options.executionContext?.chatPolicy
+  const chatPolicy = known !== undefined ? known : chatId ? await loadChatPolicy(chatId) : null
   if (chatPolicy && workerRoute !== '/api/tools/resume')
     requestPayload = restrictTurn(chatPolicy, requestPayload)
   const payloadMode = nonBlankString(requestPayload.mode)

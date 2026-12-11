@@ -56,8 +56,8 @@ interface Call {
 
 interface CallWatcherDeps {
   isRecording(): boolean
-  /** Whether a process belongs to Sim. */
-  isSim(pid: number): boolean
+  /** The processes that belong to Sim. */
+  simPids(): ReadonlySet<number>
   /** Whether a process is still there. */
   isRunning(pid: number): boolean
   /** A call is under way that nobody has been asked about. */
@@ -89,11 +89,12 @@ export class CallWatcher {
   constructor(private readonly deps: CallWatcherDeps) {}
 
   update(users: readonly AudioUser[]): void {
-    this.simIsListening = users.some(({ pid, input }) => input && this.deps.isSim(pid))
+    const sim = this.deps.simPids()
+    this.simIsListening = users.some(({ pid, input }) => input && sim.has(pid))
     const now = performance.now()
     const using = new Map<string, { pids: Set<number>; input: boolean }>()
     for (const { bundleId, pid, input } of users) {
-      const app = this.deps.isSim(pid) ? null : callApp(bundleId)
+      const app = sim.has(pid) ? null : callApp(bundleId)
       if (!app) continue
       const use = using.get(app) ?? { pids: new Set(), input: false }
       use.pids.add(pid)

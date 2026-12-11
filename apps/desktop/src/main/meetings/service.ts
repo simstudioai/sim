@@ -3,7 +3,6 @@
  * unsent waits for the account through the end of its session, but not through a sign-out or past
  * the next account.
  */
-import { createHash } from 'node:crypto'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
@@ -16,6 +15,7 @@ import type {
   DesktopMeetingTranscriptEvent,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId, isValidUuid } from '@sim/utils/id'
@@ -34,7 +34,7 @@ import {
   UNSENT_LINE_LIFETIME_MS,
 } from '@/main/meetings/outbox'
 import { MeetingRecorder } from '@/main/meetings/recorder'
-import { probeSession, readSessionUserId } from '@/main/session-lifecycle'
+import { probeSession, readSessionAccount } from '@/main/session-lifecycle'
 
 const logger = createLogger('MeetingService')
 
@@ -48,8 +48,8 @@ interface MeetingServiceDeps {
   userDataPath: string
   origin: () => string
   appSession: () => Session
-  /** The organization the person is in, or null when they are in none; throws when unknown. */
-  readOrganizationId(): Promise<string | null>
+  /** As {@link AccessWatch} reads it. */
+  readOrganizationId(sessionOrganizationId?: string | null): Promise<string | null>
   /** False while account data is being torn down or cannot be stored. */
   accountDataAvailable: () => boolean
   /** The organizations the person belongs to; none when they cannot be read. */
@@ -133,18 +133,16 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     return names.map((name) => join(outboxDir, name))
   }
 
-  async function deleteExpired(): Promise<void> {
-    for (const path of await outboxFiles()) {
-      const found = await stat(path).catch(() => null)
-      if (found && Date.now() - found.mtimeMs > UNSENT_LINE_LIFETIME_MS)
-        await rm(path, { force: true })
-    }
-  }
-
-  function expire(): Promise<void> {
-    return deleteExpired().catch((error: unknown) =>
+  async function expire(): Promise<void> {
+    try {
+      for (const path of await outboxFiles()) {
+        const found = await stat(path).catch(() => null)
+        if (found && Date.now() - found.mtimeMs > UNSENT_LINE_LIFETIME_MS)
+          await rm(path, { force: true })
+      }
+    } catch (error) {
       logger.error('Could not delete expired meeting lines', { error: getErrorMessage(error) })
-    )
+    }
   }
 
   /** Deletes what other accounts have not sent, now that someone else is here. */
@@ -171,18 +169,19 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     if (!deps.accountDataAvailable()) return
     const opening = generation
     const origin = deps.origin()
-    const userId = await readSessionUserId(deps.appSession(), origin)
+    const signedIn = await readSessionAccount(deps.appSession(), origin)
     if (opening !== generation) return
-    if (!userId) {
+    if (!signedIn) {
       // Offline, perhaps. A sign-in is noticed by its cookie instead.
       if ((await probeSession(deps.appSession(), origin)) !== 'invalid') refreshLater()
       return
     }
+    const { userId } = signedIn
     const same = account?.userId === userId && account.origin === origin
     if (same && !account?.recorder.isSignedOut()) return
     await letGo()
     deviceId ??= await readDeviceId()
-    const key = createHash('sha256').update(`${origin}\n${userId}`).digest('hex')
+    const key = sha256Hex(`${origin}\n${userId}`)
     const path = join(outboxDir, `${key}.json`)
     await deleteOthers(path)
     const outbox = createMeetingOutbox(path)
@@ -218,7 +217,7 @@ export function createMeetingService(deps: MeetingServiceDeps) {
     })
     account = { userId, origin, recorder, outbox }
     recorder.restore()
-    void access.check()
+    void access.check(signedIn.organizationId)
   }
 
   function refreshLater(): void {

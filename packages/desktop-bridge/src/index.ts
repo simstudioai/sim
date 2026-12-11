@@ -1362,7 +1362,6 @@ export type DesktopMeetingNotice =
   | 'ended'
   | 'capture_failed'
   | 'time_limit'
-  | 'calendar_event_ended'
   | 'call_ended'
   /** Paused because the Mac went to sleep, or stopped because it slept for long. */
   | 'sleep_paused'
@@ -1419,11 +1418,8 @@ export type DesktopMeetingActionResult =
 
 export interface DesktopMeetingStart {
   organizationId: string
-  title?: string
   /** Ends the recording in the way. */
   takeover?: boolean
-  /** When the calendar event it was started from ends, as an ISO time. */
-  scheduledEndAt?: string
 }
 
 /** What the recorder hears, as it hears it. */

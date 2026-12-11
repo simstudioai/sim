@@ -1,5 +1,6 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { generateShortId } from '@sim/utils/id'
+import { backoffWithJitter } from '@sim/utils/retry'
 import { AudioTimeline } from '@/renderer/recorder/audio-timeline'
 import type {
   SpeechConnection,
@@ -347,8 +348,8 @@ export class SpeechTrack {
     for (const chunk of this.held) chunk.sent = false
     this.letGo()
     const maxMs = listener.given ? MAX_OPEN_RETRY_MS : MAX_ASK_RETRY_MS
-    const delayMs = Math.min(RETRY_MS * 2 ** this.failures, maxMs)
     this.failures += 1
+    const delayMs = backoffWithJitter(this.failures, null, { baseMs: RETRY_MS, maxMs })
     this.waiting = true
     this.wake()
     this.after(Math.max(delayMs, listener.retryAfterMs), () => {

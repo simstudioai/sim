@@ -11,7 +11,6 @@ import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { isDesktopApp } from '@/lib/desktop'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { MEETING_COLUMNS } from '@/app/o/[organizationId]/meetings/columns'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
@@ -20,6 +19,7 @@ import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   Resource,
+  type ResourceColumn,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -28,6 +28,17 @@ import {
   useMeetings,
   useRestoreMeeting,
 } from '@/hooks/queries/meetings'
+
+const TITLE = { id: 'title', header: 'Title' }
+const SUMMARY = { id: 'summary', header: 'Summary', widthMultiplier: 3 }
+const DATE = { id: 'date', header: 'Date' }
+const LENGTH = { id: 'length', header: 'Length' }
+
+const MEETING_COLUMNS: Record<MeetingView, readonly ResourceColumn[]> = {
+  mine: [TITLE, SUMMARY, DATE, LENGTH],
+  shared: [TITLE, SUMMARY, { id: 'owner', header: 'Owner', widthMultiplier: 1.2 }, DATE, LENGTH],
+  deleted: [TITLE, SUMMARY, DATE, { id: 'deleted', header: 'Deleted' }],
+}
 
 const VIEWS = [
   { value: 'mine', label: 'My meetings' },
@@ -51,7 +62,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
       aria-label={`Restore ${meeting.title}`}
       onClick={() => restore(meeting.id, { onError: (error) => toast.error(error.message) })}
     >
-      {isPending ? 'Restoring' : 'Restore'}
+      {isPending ? 'Restoring...' : 'Restore'}
     </Chip>
   )
 }

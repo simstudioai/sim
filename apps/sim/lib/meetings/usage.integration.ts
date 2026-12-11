@@ -269,7 +269,7 @@ describe('billing', () => {
     await backdate(id, { recordedMs: HOUR_MS })
     await stop(id)
     expect(await usageOf(id)).toEqual([
-      expect.objectContaining({ category: 'model_unbilled', cost: '0', source: 'meeting' }),
+      expect.objectContaining({ category: 'fixed', cost: '0', source: 'meeting' }),
     ])
   })
 

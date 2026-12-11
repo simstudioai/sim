@@ -22,7 +22,7 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
       disabled={isPending}
       onClick={() => retry(undefined, { onError: (error) => toast.error(error.message) })}
     >
-      {isPending ? 'Retrying' : 'Retry'}
+      {isPending ? 'Retrying...' : 'Retry'}
     </Chip>
   )
 }
@@ -30,7 +30,7 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
 /** Why a finished meeting has no summary: nobody spoke, or they said too little to summarize. */
 function NoSummary({ organizationId, meeting }: MeetingSummaryProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
-  if (transcript.isLoading) return <LoadingStatus>Loading meeting…</LoadingStatus>
+  if (transcript.isLoading) return <LoadingStatus>Loading transcript…</LoadingStatus>
   if (hasSpeech(transcript)) return <EmptyState title='Too short to summarize' />
   return transcript.isSuccess && !transcript.hasNextPage ? (
     <EmptyState

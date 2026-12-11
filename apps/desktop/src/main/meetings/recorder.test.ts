@@ -55,6 +55,8 @@ class FakeSim {
   /** Heartbeats take effect only after it. */
   delayHeartbeat: Promise<void> | null = null
   reused = 0
+  /** Every line Sim was sent, however many times. */
+  received = 0
 
   readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
     const [, id = '', action = 'start'] =
@@ -146,6 +148,11 @@ class FakeSim {
     const over = () => conflict(meeting.endedBy === 'takeover' ? 'stopped_elsewhere' : 'stopped')
     switch (action) {
       case 'segments': {
+        // As Sim's own route refuses them.
+        if (body.lines.length > 200 || (body.speakers?.length ?? 0) > 1_000) {
+          return [400, { error: 'lines: too big' }]
+        }
+        this.received += body.lines.length
         const taken = body.lines.filter(
           (line) =>
             isActive(meeting) ||
@@ -210,6 +217,7 @@ class FakeSim {
             protocol: 'elevenlabs-realtime',
             url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=t',
             sampleRate: 16_000,
+            maxDurationMs: 15 * MINUTE,
           },
         ]
     }
@@ -326,6 +334,25 @@ afterEach(() => {
 })
 
 describe('uploading', () => {
+  it('sends a backlog of hours, in batches Sim takes, in order, once, with who said what', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    for (let i = 0; i < 450; i += 1) {
+      const ref = `others:a:${i}`
+      say(`line ${i}`, { track: 'others', ref, startMs: i * SECOND, endMs: i * SECOND + 500 })
+      recorder.heard({ type: 'speaker', ref, session: 'others:a', speaker: `s${i % 3}` })
+    }
+    await advance(MINUTE)
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(Array.from({ length: 450 }, (_, i) => `line ${i}`))
+    expect(sim.received).toBe(450)
+    const labels = [...sim.only().speakers.entries()].sort(([a], [b]) => a - b)
+    expect(labels.map(([, label]) => label)).toEqual(
+      Array.from({ length: 450 }, (_, i) => `Speaker ${(i % 3) + 1}`)
+    )
+  })
+
   it('sends Stop only after every line is stored, however long that takes', async () => {
     await startRecording()
     say('one')
@@ -921,8 +948,10 @@ describe('time', () => {
     it.each([true, false])(
       'keeps a question waiting that nobody could have answered (%s)',
       async (clockRunsOn) => {
-        await startRecording({ scheduledEndAt: new Date(Date.now() + MINUTE).toISOString() })
-        await advance(9 * MINUTE + 30 * SECOND)
+        await startRecording()
+        await advance(MINUTE)
+        recorder.askStillRecording()
+        await settle()
         expect(state?.prompt).toBe('still_recording')
         await sleepFor(9 * MINUTE, clockRunsOn)
         expect(state).toMatchObject({ phase: 'paused', prompt: 'still_recording' })
@@ -930,22 +959,6 @@ describe('time', () => {
         expect(state?.phase).toBe('stopped')
       }
     )
-  })
-
-  it('asks after its calendar event, then stops unless told to go on', async () => {
-    const scheduledEndAt = () => new Date(Date.now() + MINUTE).toISOString()
-    await startRecording({ scheduledEndAt: scheduledEndAt() })
-    await advance(9 * MINUTE + 5 * SECOND)
-    expect(state?.prompt).toBe('still_recording')
-    recorder.keepRecording()
-    await advance(5 * MINUTE)
-    expect(state).toMatchObject({ phase: 'recording', prompt: null })
-    await recorder.stop()
-    await settle()
-
-    await startRecording({ scheduledEndAt: scheduledEndAt() })
-    await advance(11 * MINUTE + 5 * SECOND)
-    expect(state).toMatchObject({ phase: 'stopped', notice: 'calendar_event_ended' })
   })
 })
 
@@ -1266,7 +1279,7 @@ describe('the unsent lines on disk', () => {
   })
 })
 
-it('leaves nothing behind for the next account when signing out mid-recording', async () => {
+it('sends and shows nothing more once its account is let go mid-recording', async () => {
   await startRecording()
   sim.fault = () => 'offline'
   say('private')

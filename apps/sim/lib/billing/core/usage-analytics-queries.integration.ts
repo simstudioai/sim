@@ -46,9 +46,9 @@ beforeAll(async () => {
         '{"inputTokens": 5}', 'u2'),
       ('models', '2026-03-09 09:00:00+00', 0, 'workflow', 'model_unbilled', 'claude-y',
         '{"inputTokens": 7, "outputTokens": 1}', 'u2'),
-      ('included', '2026-03-09 09:00:00+00', 0, 'meeting', 'model_unbilled', 'claude-y',
-        '{"inputTokens": 7}', 'u2'),
-      ('models', '2026-03-09 09:30:00+00', 0.05, 'workflow', 'fixed', 'run', NULL, 'u2');
+      ('models', '2026-03-09 09:30:00+00', 0.05, 'workflow', 'fixed', 'run', NULL, 'u2'),
+      ('included', '2026-03-09 09:00:00+00', 0, 'meeting', 'model', 'claude-y',
+        '{"inputTokens": 7}', 'u2');
   `)
   const database = drizzle(connection)
   select.mockImplementation((fields) => database.select(fields))
@@ -114,9 +114,9 @@ describe('usage breakdown by hour SQL', () => {
     })
   })
 
-  it('does not take usage a plan includes for the customer’s own key', async () => {
+  it('leaves out of the model dimension what a plan includes and nobody was charged for', async () => {
     const scope = [eq(usageLog.billingEntityId, 'included')]
-    expect(await readUsageBreakdownOverTime(scope, 'byok', 'UTC', 'hour')).toEqual(new Map())
+    expect(await readUsageBreakdownOverTime(scope, 'model', 'UTC', 'hour')).toEqual(new Map())
   })
 
   it('keeps unbilled groups, leaving the billed filter to the summed window', async () => {
