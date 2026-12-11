@@ -112,7 +112,7 @@ export interface AzureEmbeddingAdapterContext extends EmbeddingAdapterContext {
 }
 
 /** AWS access keys a caller supplies for Bedrock instead of the deployment's own credentials. */
-export interface BedrockEmbeddingAccessKeys {
+interface BedrockEmbeddingAccessKeys {
   accessKeyId: string
   secretAccessKey: string
 }

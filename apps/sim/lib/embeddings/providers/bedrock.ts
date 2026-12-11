@@ -155,7 +155,7 @@ export const createBedrockAdapter: EmbeddingAdapterFactory<BedrockEmbeddingAdapt
               }),
               { abortSignal: batchController.signal }
             )
-            return parseTitanBody(output.body.transformToString())
+            return parseTitanBody(new TextDecoder().decode(output.body))
           } catch (error) {
             batchController.abort()
             throw error

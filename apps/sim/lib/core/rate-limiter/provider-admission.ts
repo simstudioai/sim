@@ -120,12 +120,17 @@ export async function waitForProviderAdmission(input: ProviderAdmissionInput): P
         },
       })
     }
-    /** A burst of one leaves no share to carve out, so the lane then matches the aggregate. */
-    const maxTokens = Math.max(1, Math.floor(requestBurst * share))
+    const requestCost = Math.max(1, input.requestCost ?? 1)
+    /**
+     * A burst of one leaves no share to carve out, so the lane then matches the
+     * aggregate. The bucket always holds at least one request's full cost, so a
+     * fan-out wider than the burst still fits and is charged in full; the refill
+     * rate keeps the sustained limit.
+     */
+    const maxTokens = Math.max(1, Math.floor(requestBurst * share), requestCost)
     reservations.push({
       key: `${bucketKey}:requests`,
-      /** Capped at the bucket size, which a fan-out wider than the burst could otherwise never fit. */
-      cost: Math.min(Math.max(1, input.requestCost ?? 1), maxTokens),
+      cost: requestCost,
       config: {
         maxTokens,
         refillRate: (requestsPerMinute * share) / 60,

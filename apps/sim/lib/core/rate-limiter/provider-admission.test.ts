@@ -108,6 +108,15 @@ describe('provider admission', () => {
     ])
   })
 
+  /** A request that fans out into several provider calls must spend one request per call. */
+  it('charges a fan-out in full even when it is wider than the burst', async () => {
+    setEnv({ KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: '1' })
+    await waitForProviderAdmission({ ...INPUT, requestCost: 8 })
+    const requests = consumeTokens.mock.calls[0][0][1]
+    expect(requests.cost).toBe(8)
+    expect(requests.config).toMatchObject({ maxTokens: 8, refillRate: 1 / 60 })
+  })
+
   it('caps the hosted burst when the configured minute budget is smaller', async () => {
     setEnv({ KB_CONFIG_HOSTED_RERANK_REQUESTS_PER_MINUTE: '1' })
     await waitForProviderAdmission({

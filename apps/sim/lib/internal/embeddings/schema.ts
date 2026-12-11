@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import type { EmbeddingCatalogProvider, EmbeddingTaskType } from '@/lib/embeddings/types'
 
 type EmbeddingToolProvider = EmbeddingCatalogProvider | 'openrouter'
@@ -89,7 +90,13 @@ export const embeddingsInputSchema = z.discriminatedUnion('provider', [
       provider: z.literal('bedrock'),
       bedrockAccessKeyId: z.string().min(1).optional(),
       bedrockSecretKey: z.string().min(1).optional(),
-      bedrockRegion: z.string().min(1).optional(),
+      bedrockRegion: z
+        .string()
+        .min(1)
+        .refine((value) => validateAwsRegion(value).isValid, {
+          message: 'bedrockRegion must be a valid AWS region',
+        })
+        .optional(),
     })
     .refine((value) => Boolean(value.bedrockAccessKeyId) === Boolean(value.bedrockSecretKey), {
       message: 'bedrockAccessKeyId and bedrockSecretKey must be provided together',
