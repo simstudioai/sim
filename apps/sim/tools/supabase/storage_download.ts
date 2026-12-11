@@ -5,7 +5,12 @@ import {
   type SupabaseStorageDownloadParams,
   type SupabaseStorageDownloadResponse,
 } from '@/tools/supabase/types'
-import { encodeStoragePath, encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import {
+  encodeStoragePath,
+  encodeStorageSegment,
+  supabaseAuthHeaders,
+  supabaseBaseUrl,
+} from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SupabaseStorageDownloadTool')
@@ -50,7 +55,7 @@ export const storageDownloadTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -62,10 +67,7 @@ export const storageDownloadTool: ToolConfig<
       return `${supabaseBaseUrl(params.projectId)}/storage/v1/object/${bucket}/${path}`
     },
     method: 'GET',
-    headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
-    }),
+    headers: (params) => supabaseAuthHeaders(params.apiKey),
   },
 
   transformResponse: async (response: Response, params?: SupabaseStorageDownloadParams) => {
