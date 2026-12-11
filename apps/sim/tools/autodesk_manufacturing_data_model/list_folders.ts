@@ -8,6 +8,7 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
+  requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
@@ -85,10 +86,15 @@ export const autodeskManufacturingDataModelListFoldersTool: ToolConfig<
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { data } = await readMfgGraphQl(response)
+    const byFolder = Boolean(optionalText(params?.folderId))
     const { results, nextCursor, pageSize } = graphQlList(
-      data.foldersByFolder ?? data.foldersByProject
+      requireGraphQlObject(
+        data,
+        byFolder ? 'foldersByFolder' : 'foldersByProject',
+        byFolder ? 'Folder not found' : 'Project not found'
+      )
     )
     return {
       success: true,

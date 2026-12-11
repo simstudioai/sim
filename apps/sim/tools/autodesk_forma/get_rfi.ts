@@ -1,9 +1,15 @@
 import { toRecord } from '@sim/utils/object'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
-import { RFI_OUTPUT } from '@/tools/autodesk_forma/outputs'
+import { RFI_OUTPUT, RFI_RESPONSE_PROPERTIES } from '@/tools/autodesk_forma/outputs'
 import { FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
 import type { AutodeskFormaRfiParams, AutodeskFormaRfiResponse } from '@/tools/autodesk_forma/types'
-import { formaPathId, formaProjectUrl, mapRfi, userApiHeaders } from '@/tools/autodesk_forma/utils'
+import {
+  formaPathId,
+  formaProjectUrl,
+  mapRfi,
+  mapRfiResponses,
+  userApiHeaders,
+} from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
@@ -47,8 +53,8 @@ export const autodeskFormaGetRfiTool: ToolConfig<AutodeskFormaRfiParams, Autodes
         success: true,
         output: {
           rfi: mapRfi(record),
-          responses: Array.isArray(record.responses) ? record.responses : [],
-          draftResponses: Array.isArray(record.draftResponses) ? record.draftResponses : [],
+          responses: mapRfiResponses(record.responses),
+          draftResponses: mapRfiResponses(record.draftResponses),
         },
       }
     },
@@ -57,13 +63,13 @@ export const autodeskFormaGetRfiTool: ToolConfig<AutodeskFormaRfiParams, Autodes
       rfi: RFI_OUTPUT,
       responses: {
         type: 'array',
-        description: 'Responses to the RFI, as returned by the API',
-        items: { type: 'json' },
+        description: 'Responses to the RFI',
+        items: { type: 'object', properties: RFI_RESPONSE_PROPERTIES },
       },
       draftResponses: {
         type: 'array',
-        description: 'Draft responses visible to the current user, as returned by the API',
-        items: { type: 'json' },
+        description: 'Draft responses visible to the current user',
+        items: { type: 'object', properties: RFI_RESPONSE_PROPERTIES },
       },
     },
   }

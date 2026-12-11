@@ -37,6 +37,10 @@ export interface AutodeskOssObjectParams extends AutodeskOssAuthParams {
   objectKey: string
 }
 
+export interface AutodeskOssCopyObjectParams extends AutodeskOssObjectParams {
+  newObjectKey: string
+}
+
 export interface AutodeskOssGetObjectParams extends AutodeskOssObjectParams {
   with?: string
 }
@@ -93,6 +97,7 @@ export interface AutodeskOssObjectDetails extends AutodeskOssObject {
   lastAccessedDate: number | null
   lastModifiedDate: number | null
   userDefinedMetadata: string | null
+  blockSizes: number[]
 }
 
 export interface AutodeskOssListBucketsResponse extends ToolResponse {
@@ -121,6 +126,10 @@ export interface AutodeskOssListObjectsResponse extends ToolResponse {
 
 export interface AutodeskOssGetObjectResponse extends ToolResponse {
   output: AutodeskOssObjectDetails
+}
+
+export interface AutodeskOssCopyObjectResponse extends ToolResponse {
+  output: AutodeskOssObject
 }
 
 export interface AutodeskOssUploadObjectResponse extends ToolResponse {

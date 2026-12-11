@@ -22,9 +22,25 @@ const ISSUE_OPERATIONS = [
   'list_issue_root_causes',
   'list_issue_comments',
   'add_issue_comment',
+  'get_my_issue_permissions',
+  'list_issue_attribute_mappings',
 ]
 
-const RFI_OPERATIONS = ['search_rfis', 'get_rfi', 'create_rfi', 'update_rfi']
+const RFI_OPERATIONS = [
+  'search_rfis',
+  'get_rfi',
+  'create_rfi',
+  'update_rfi',
+  'list_rfi_types',
+  'get_my_rfi_permissions',
+]
+
+const SUBMITTAL_OPERATIONS = [
+  'list_submittal_items',
+  'get_submittal_item',
+  'list_submittal_packages',
+  'list_submittal_specs',
+]
 
 const SHEET_OPERATIONS = ['list_sheets', 'list_version_sets', 'export_sheets', 'get_sheet_export']
 
@@ -34,8 +50,7 @@ const ACCOUNT_OPERATIONS = ['list_account_projects', 'list_companies']
 const PROJECT_OPERATIONS = [
   ...ISSUE_OPERATIONS,
   ...RFI_OPERATIONS,
-  'list_submittal_items',
-  'get_submittal_item',
+  ...SUBMITTAL_OPERATIONS,
   ...SHEET_OPERATIONS,
   'list_project_users',
 ]
@@ -49,8 +64,12 @@ const LIST_OPERATIONS = [
   'list_issue_attribute_definitions',
   'list_issue_root_causes',
   'list_issue_comments',
+  'list_issue_attribute_mappings',
   'search_rfis',
+  'list_rfi_types',
   'list_submittal_items',
+  'list_submittal_packages',
+  'list_submittal_specs',
   'list_sheets',
   'list_version_sets',
   'list_account_projects',
@@ -84,7 +103,14 @@ const DATE_WAND = {
 const DATE_RANGE_WAND = {
   enabled: true,
   prompt:
-    'Generate a date filter for the period described: a single date (YYYY-MM-DD) or a range written as start..end with ISO 8601 timestamps (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z). Return ONLY the filter string.',
+    'Generate a date filter for the period described: a single date (YYYY-MM-DD), a range written as start..end, an open range start.. or ..end, with dates or ISO 8601 timestamps (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z). Return ONLY the filter string.',
+  generationType: 'timestamp',
+} as const
+
+const TIMESTAMP_WAND = {
+  enabled: true,
+  prompt:
+    'Generate an ISO 8601 UTC timestamp (YYYY-MM-DDThh:mm:ss.sssZ) for the date and time described. Return ONLY the timestamp string.',
   generationType: 'timestamp',
 } as const
 
@@ -92,8 +118,9 @@ const DATE_RANGE_WAND = {
 function statusField(params: Record<string, unknown>, operation: string): unknown {
   switch (operation) {
     case 'create_issue':
-    case 'update_issue':
       return params.issueStatus
+    case 'update_issue':
+      return params.issueStatusUpdate
     case 'list_issues':
       return params.issueStatusFilter
     case 'create_rfi':
@@ -113,7 +140,7 @@ export const AutodeskFormaBlock: BlockConfig = {
   name: 'Autodesk Forma',
   description: 'Manage Autodesk Construction Cloud issues, RFIs, submittals, sheets, and projects',
   longDescription:
-    'Connect Autodesk Forma (Autodesk Construction Cloud) to list, read, create, and update issues and their comments, look up issue types, custom attributes, and root causes, search, create, and update RFIs, read submittal items, list sheets and version sets, export sheets to PDF, and list account projects, project members, and companies. Issues, RFIs, and submittals act as a signed-in user; sheets and account lists also work with an app-only credential.',
+    'Connect Autodesk Forma (Autodesk Construction Cloud) to list, read, create, and update issues and their comments, look up issue types, custom attributes and their mappings, root causes, and your issue permissions, search, create, and update RFIs and look up RFI types and your RFI permissions, read submittal items, packages, and spec sections, list sheets and version sets, export sheets to PDF, and list account projects, project members, and companies. Issues, RFIs, and submittals act as a signed-in user; sheets and account lists also work with an app-only credential.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_forma',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -139,7 +166,7 @@ export const AutodeskFormaBlock: BlockConfig = {
         ],
         update_issue: [
           { text: 'Update issue', field: 'issueId', core: true },
-          { text: 'to', field: 'issueStatus' },
+          { text: 'to', field: 'issueStatusUpdate' },
         ],
         list_issue_types: [
           'List issue types',
@@ -154,6 +181,14 @@ export const AutodeskFormaBlock: BlockConfig = {
           { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
         ],
         list_issue_comments: [{ text: 'List comments on issue', field: 'issueId', core: true }],
+        get_my_issue_permissions: [
+          'Check my issue permissions',
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
+        ],
+        list_issue_attribute_mappings: [
+          'List issue custom attribute mappings',
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
+        ],
         add_issue_comment: [
           { text: 'Comment', field: 'commentText', core: true },
           { text: 'on issue', field: 'issueId', core: true },
@@ -171,6 +206,24 @@ export const AutodeskFormaBlock: BlockConfig = {
         update_rfi: [
           { text: 'Update RFI', field: 'rfiId', core: true },
           { text: 'to', field: 'rfiStatus' },
+        ],
+        list_rfi_types: [
+          'List RFI types',
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
+        ],
+        get_my_rfi_permissions: [
+          'Check my RFI permissions',
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
+        ],
+        list_submittal_packages: [
+          'List submittal packages',
+          { text: 'matching', field: 'search' },
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
+        ],
+        list_submittal_specs: [
+          'List submittal spec sections',
+          { text: 'matching', field: 'search' },
+          { text: 'in', field: ['projectSelector', 'manualProjectId'], core: true },
         ],
         list_submittal_items: [
           'List submittal items',
@@ -222,12 +275,18 @@ export const AutodeskFormaBlock: BlockConfig = {
         { label: 'List Issue Root Causes', id: 'list_issue_root_causes' },
         { label: 'List Issue Comments', id: 'list_issue_comments' },
         { label: 'Add Issue Comment', id: 'add_issue_comment' },
+        { label: 'Get My Issue Permissions', id: 'get_my_issue_permissions' },
+        { label: 'List Issue Custom Attribute Mappings', id: 'list_issue_attribute_mappings' },
         { label: 'Search RFIs', id: 'search_rfis' },
         { label: 'Get RFI', id: 'get_rfi' },
         { label: 'Create RFI', id: 'create_rfi' },
         { label: 'Update RFI', id: 'update_rfi' },
+        { label: 'List RFI Types', id: 'list_rfi_types' },
+        { label: 'Get My RFI Permissions', id: 'get_my_rfi_permissions' },
         { label: 'List Submittal Items', id: 'list_submittal_items' },
         { label: 'Get Submittal Item', id: 'get_submittal_item' },
+        { label: 'List Submittal Packages', id: 'list_submittal_packages' },
+        { label: 'List Submittal Spec Sections', id: 'list_submittal_specs' },
         { label: 'List Sheets', id: 'list_sheets' },
         { label: 'List Version Sets', id: 'list_version_sets' },
         { label: 'Export Sheets to PDF', id: 'export_sheets' },
@@ -374,8 +433,27 @@ export const AutodeskFormaBlock: BlockConfig = {
         { label: 'Closed', id: 'closed' },
       ],
       value: () => 'open',
-      condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
+      condition: { field: 'operation', value: 'create_issue' },
       required: { field: 'operation', value: 'create_issue' },
+    },
+    {
+      id: 'issueStatusUpdate',
+      title: 'Status',
+      type: 'dropdown',
+      options: [
+        { label: 'No change', id: '' },
+        { label: 'Draft', id: 'draft' },
+        { label: 'Open', id: 'open' },
+        { label: 'Pending', id: 'pending' },
+        { label: 'In Progress', id: 'in_progress' },
+        { label: 'In Review', id: 'in_review' },
+        { label: 'Completed', id: 'completed' },
+        { label: 'Not Approved', id: 'not_approved' },
+        { label: 'In Dispute', id: 'in_dispute' },
+        { label: 'Closed', id: 'closed' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'update_issue' },
     },
     {
       id: 'issueStatusFilter',
@@ -447,12 +525,17 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'dueDate',
       title: 'Due Date',
       type: 'short-input',
-      placeholder: 'YYYY-MM-DD (RFIs: ISO 8601 timestamp)',
-      condition: {
-        field: 'operation',
-        value: [...ISSUE_WRITE_OPERATIONS, ...RFI_WRITE_OPERATIONS],
-      },
+      placeholder: 'YYYY-MM-DD',
+      condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
       wandConfig: DATE_WAND,
+    },
+    {
+      id: 'rfiDueDate',
+      title: 'Due Date',
+      type: 'short-input',
+      placeholder: 'e.g., 2026-03-01T17:00:00.000Z',
+      condition: { field: 'operation', value: RFI_WRITE_OPERATIONS },
+      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'priority',
@@ -468,7 +551,13 @@ export const AutodeskFormaBlock: BlockConfig = {
       placeholder: 'Text to search for',
       condition: {
         field: 'operation',
-        value: ['list_issues', 'search_rfis', 'list_submittal_items'],
+        value: [
+          'list_issues',
+          'search_rfis',
+          'list_submittal_items',
+          'list_submittal_packages',
+          'list_submittal_specs',
+        ],
       },
     },
     {
@@ -635,7 +724,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'dueDateFilter',
       title: 'Due Date',
       type: 'short-input',
-      placeholder: 'YYYY-MM-DD, or start..end for RFIs and submittals',
+      placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: {
         field: 'operation',
         value: ['list_issues', 'search_rfis', 'list_submittal_items'],
@@ -647,7 +736,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'createdAt',
       title: 'Created',
       type: 'short-input',
-      placeholder: 'YYYY-MM-DD, or start..end for RFIs',
+      placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: { field: 'operation', value: ['list_issues', 'search_rfis'] },
       mode: 'advanced',
       wandConfig: DATE_RANGE_WAND,
@@ -656,13 +745,78 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'updatedAt',
       title: 'Updated',
       type: 'short-input',
-      placeholder: 'YYYY-MM-DD, or start..end for RFIs and submittals',
+      placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
       condition: {
         field: 'operation',
         value: ['list_issues', 'search_rfis', 'list_submittal_items'],
       },
       mode: 'advanced',
       wandConfig: DATE_RANGE_WAND,
+    },
+    {
+      id: 'startDateFilter',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+      wandConfig: DATE_RANGE_WAND,
+    },
+    {
+      id: 'closedAt',
+      title: 'Closed',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+      wandConfig: DATE_RANGE_WAND,
+    },
+    {
+      id: 'issueIds',
+      title: 'Issue IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated issue IDs',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+    },
+    {
+      id: 'createdBy',
+      title: 'Created By',
+      type: 'short-input',
+      placeholder: 'Comma-separated Autodesk IDs',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+    },
+    {
+      id: 'subLocationId',
+      title: 'Location IDs (with Sublocations)',
+      type: 'short-input',
+      placeholder: 'Comma-separated LBS location IDs',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+    },
+    {
+      id: 'placementLineageUrn',
+      title: 'Placed on Files',
+      type: 'short-input',
+      placeholder: 'Comma-separated file lineage URNs (add @<version> for a version)',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+    },
+    {
+      id: 'customAttributeFilters',
+      title: 'Custom Attribute Filters',
+      type: 'code',
+      language: 'json',
+      placeholder: '{ "<attribute definition id>": ["<value or list option id>"] }',
+      condition: { field: 'operation', value: 'list_issues' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate a JSON object that filters Autodesk issues by custom attribute: each key is an attribute definition ID and each value is a value or an array of values (list attributes take option IDs). Return ONLY the JSON object.',
+        generationType: 'json-object',
+      },
     },
     {
       id: 'deleted',
@@ -691,6 +845,33 @@ export const AutodeskFormaBlock: BlockConfig = {
       value: () => '',
       condition: { field: 'operation', value: 'list_issue_types' },
       mode: 'advanced',
+    },
+    {
+      id: 'attributeDefinitionId',
+      title: 'Attribute Definition IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated IDs from List Issue Custom Attributes',
+      condition: { field: 'operation', value: 'list_issue_attribute_mappings' },
+    },
+    {
+      id: 'mappedItemId',
+      title: 'Issue Type or Subtype IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated IDs (inherited mappings are not returned)',
+      condition: { field: 'operation', value: 'list_issue_attribute_mappings' },
+    },
+    {
+      id: 'rfiTypeStatus',
+      title: 'RFI Type Status',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Active', id: 'active' },
+        { label: 'Inactive', id: 'inactive' },
+        { label: 'Hidden', id: 'hidden' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_rfi_types' },
     },
     {
       id: 'dataType',
@@ -832,8 +1013,11 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'specId',
       title: 'Spec Section IDs',
       type: 'short-input',
-      placeholder: 'Comma-separated spec section IDs',
-      condition: { field: 'operation', value: 'list_submittal_items' },
+      placeholder: 'Comma-separated spec section IDs from List Submittal Spec Sections',
+      condition: {
+        field: 'operation',
+        value: ['list_submittal_items', 'list_submittal_packages'],
+      },
       mode: 'advanced',
     },
     {
@@ -861,6 +1045,8 @@ export const AutodeskFormaBlock: BlockConfig = {
         field: 'operation',
         value: [
           'list_submittal_items',
+          'list_submittal_packages',
+          'list_submittal_specs',
           'list_version_sets',
           'list_account_projects',
           'list_project_users',
@@ -1032,6 +1218,8 @@ export const AutodeskFormaBlock: BlockConfig = {
     },
     ...getTrigger('autodesk_forma_issue_created').subBlocks,
     ...getTrigger('autodesk_forma_issue_updated').subBlocks,
+    ...getTrigger('autodesk_forma_issue_deleted').subBlocks,
+    ...getTrigger('autodesk_forma_issue_restored').subBlocks,
   ],
   tools: {
     access: [
@@ -1044,12 +1232,18 @@ export const AutodeskFormaBlock: BlockConfig = {
       'autodesk_forma_list_issue_root_causes',
       'autodesk_forma_list_issue_comments',
       'autodesk_forma_add_issue_comment',
+      'autodesk_forma_get_my_issue_permissions',
+      'autodesk_forma_list_issue_attribute_mappings',
       'autodesk_forma_search_rfis',
       'autodesk_forma_get_rfi',
       'autodesk_forma_create_rfi',
       'autodesk_forma_update_rfi',
+      'autodesk_forma_list_rfi_types',
+      'autodesk_forma_get_my_rfi_permissions',
       'autodesk_forma_list_submittal_items',
       'autodesk_forma_get_submittal_item',
+      'autodesk_forma_list_submittal_packages',
+      'autodesk_forma_list_submittal_specs',
       'autodesk_forma_list_sheets',
       'autodesk_forma_list_version_sets',
       'autodesk_forma_export_sheets',
@@ -1067,9 +1261,19 @@ export const AutodeskFormaBlock: BlockConfig = {
           const hasAssignee = typeof assignedTo === 'string' && assignedTo.trim() !== ''
           return {
             status: blockFieldOrToolArg(context, statusField(params, operation), params.status),
-            dueDate: ISSUE_WRITE_OPERATIONS.concat(RFI_WRITE_OPERATIONS).includes(operation)
+            dueDate: ISSUE_WRITE_OPERATIONS.includes(operation)
               ? params.dueDate
-              : blockFieldOrToolArg(context, params.dueDateFilter, params.dueDate),
+              : blockFieldOrToolArg(
+                  context,
+                  RFI_WRITE_OPERATIONS.includes(operation)
+                    ? params.rfiDueDate
+                    : params.dueDateFilter,
+                  params.dueDate
+                ),
+            startDate:
+              operation === 'list_issues'
+                ? blockFieldOrToolArg(context, params.startDateFilter, params.startDate)
+                : params.startDate,
             filter: blockFieldOrToolArg(context, params.rfiFilter, params.filter),
             assignedToType: hasAssignee ? params.assignedToType : undefined,
             displayId: parseOptionalNumberInput(params.displayId, 'Issue number'),
@@ -1097,7 +1301,8 @@ export const AutodeskFormaBlock: BlockConfig = {
     itemId: { type: 'string', description: 'Submittal item ID' },
     title: { type: 'string', description: 'Issue or RFI title' },
     issueSubtypeId: { type: 'string', description: 'Issue subtype ID' },
-    issueStatus: { type: 'string', description: 'Issue status to set' },
+    issueStatus: { type: 'string', description: 'Status of a new issue' },
+    issueStatusUpdate: { type: 'string', description: 'New issue status (blank keeps it)' },
     issueStatusFilter: { type: 'string', description: 'Comma-separated issue statuses to list' },
     rfiStatus: { type: 'string', description: 'RFI status to set' },
     rfiStatusFilter: { type: 'string', description: 'Comma-separated RFI statuses to search' },
@@ -1108,6 +1313,17 @@ export const AutodeskFormaBlock: BlockConfig = {
     assignedToType: { type: 'string', description: 'Issue assignee type: user, company, or role' },
     dueDate: { type: 'string', description: 'Due date to set' },
     dueDateFilter: { type: 'string', description: 'Due date filter' },
+    rfiDueDate: { type: 'string', description: 'RFI due date (ISO 8601 timestamp)' },
+    startDateFilter: { type: 'string', description: 'Issue start date filter' },
+    closedAt: { type: 'string', description: 'Issue closed date filter' },
+    issueIds: { type: 'string', description: 'Issue ID filter' },
+    createdBy: { type: 'string', description: 'Issue creator filter' },
+    subLocationId: { type: 'string', description: 'LBS location filter including sublocations' },
+    placementLineageUrn: { type: 'string', description: 'File lineage URN filter' },
+    customAttributeFilters: { type: 'json', description: 'Issue custom attribute filters' },
+    attributeDefinitionId: { type: 'string', description: 'Custom attribute definition IDs' },
+    mappedItemId: { type: 'string', description: 'Issue type or subtype IDs' },
+    rfiTypeStatus: { type: 'string', description: 'RFI type status filter' },
     priority: { type: 'string', description: 'RFI priority' },
     search: { type: 'string', description: 'Search text' },
     officialResponse: { type: 'string', description: 'RFI official response' },
@@ -1175,7 +1391,7 @@ export const AutodeskFormaBlock: BlockConfig = {
     issues: {
       type: 'json',
       description:
-        'Issues (id, displayId, title, description, status, issueSubtypeId, assignedTo, dueDate, customAttributes, permittedStatuses, ...)',
+        'Issues (id, displayId, title, description, status, issueSubtypeId, assignedTo, dueDate, customAttributes, placements, permittedStatuses, ...)',
     },
     issue: {
       type: 'json',
@@ -1207,8 +1423,48 @@ export const AutodeskFormaBlock: BlockConfig = {
       description:
         'The RFI (id, customIdentifier, title, question, status, workflowType, assignedTo, dueDate, officialResponse, ...)',
     },
-    responses: { type: 'json', description: 'RFI responses, as returned by the API' },
-    draftResponses: { type: 'json', description: 'RFI draft responses, as returned by the API' },
+    responses: {
+      type: 'json',
+      description: 'RFI responses (id, state, text, status, createdBy, onBehalf, createdAt, ...)',
+    },
+    draftResponses: {
+      type: 'json',
+      description: 'RFI draft responses (id, state, text, status, createdBy, createdAt, ...)',
+    },
+    rfiTypes: {
+      type: 'json',
+      description:
+        'RFI types (id, name, wfType, status, isDefault, manager, projectReviewer, discipline, category, ...)',
+    },
+    user: { type: 'json', description: 'The signed-in user for RFIs (id, name, role)' },
+    workflow: { type: 'json', description: 'RFI workflow (type, roles)' },
+    defaultRfiType: { type: 'string', description: 'Default RFI type ID' },
+    createRfi: {
+      type: 'json',
+      description:
+        'Statuses the user can create RFIs in per workflow (wfUS, wfEU), with required and permitted attributes',
+    },
+    attributeMappings: {
+      type: 'json',
+      description:
+        'Custom attribute mappings (id, attributeDefinitionId, mappedItemType, mappedItemId, order)',
+    },
+    id: { type: 'string', description: 'Autodesk ID of the signed-in user' },
+    isProjectAdmin: { type: 'boolean', description: 'Whether the user is a project admin' },
+    permissionLevels: {
+      type: 'json',
+      description: 'Issue permission levels (create, read, write)',
+    },
+    newIssue: {
+      type: 'json',
+      description:
+        'What the user may set on a new issue (permittedStatuses, permittedAttributes, permittedActions)',
+    },
+    packages: {
+      type: 'json',
+      description: 'Submittal packages (id, identifier, title, specId, specIdentifier, ...)',
+    },
+    specs: { type: 'json', description: 'Submittal spec sections (id, identifier, title, ...)' },
     submittalItems: {
       type: 'json',
       description:
@@ -1253,6 +1509,11 @@ export const AutodeskFormaBlock: BlockConfig = {
   },
   triggers: {
     enabled: true,
-    available: ['autodesk_forma_issue_created', 'autodesk_forma_issue_updated'],
+    available: [
+      'autodesk_forma_issue_created',
+      'autodesk_forma_issue_updated',
+      'autodesk_forma_issue_deleted',
+      'autodesk_forma_issue_restored',
+    ],
   },
 }

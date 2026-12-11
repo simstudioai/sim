@@ -36,15 +36,13 @@ import {
   requireUrn,
   resourceOf,
   urnSegment,
+  validDataManagementName,
 } from '@/tools/autodesk_docs/utils'
 
 const logger = createLogger('AutodeskDocsOperations')
 
 /** Files are buffered in process both ways, so uploads and downloads share the transfer cap. */
 const MAX_FILE_BYTES = MAX_BUFFERED_TRANSFER_BYTES
-
-/** Characters Autodesk rejects in file and folder names. */
-const INVALID_NAME_PATTERN = /[<>:"/\\|?*\u0000-\u001f]/
 
 export interface AutodeskDocsOperationContext {
   requestId: string
@@ -110,6 +108,26 @@ async function loadSourceFile(
 }
 
 /**
+ * The item's current file name (its tip version's `name`). A new version's `name` becomes the
+ * file's name in ACC and BIM 360, so a version added without a File Name keeps the existing one.
+ */
+async function currentFileName(
+  auth: AutodeskDocsAuth,
+  project: string,
+  itemId: string,
+  signal?: AbortSignal
+): Promise<string | null> {
+  const tip = await dataManagementRequest(
+    auth,
+    'GET',
+    `${project}/items/${validated(() => urnSegment(itemId, 'itemId'))}/tip`,
+    undefined,
+    signal
+  )
+  return mapVersion(resourceOf(tip)).name
+}
+
+/**
  * Uploads a Sim file to an Autodesk project: as a new item in a folder, or as a new version of an
  * existing item. Storage → signed S3 upload → complete → register, as one operation so a failed
  * step never leaves the caller holding an upload key.
@@ -147,15 +165,13 @@ export async function executeAutodeskDocsUploadFile(
   const source = await loadSourceFile(input.file, context)
   if (source.buffer.length === 0) throw new AutodeskDocsOperationError('File is empty', 400)
   if (source.buffer.length > MAX_FILE_BYTES) throw tooLarge(source.buffer.length)
-  const fileName = input.fileName?.trim() || source.name
-  if (!fileName || fileName.length > 255 || INVALID_NAME_PATTERN.test(fileName)) {
-    throw new AutodeskDocsOperationError(
-      'File name must be 1 to 255 characters without < > : " / \\ | ? * or control characters',
-      400
-    )
-  }
 
   const auth = authOf(input)
+  let fileName = input.fileName?.trim()
+  if (!fileName && target.type === 'items') {
+    fileName = (await currentFileName(auth, project, target.id, context.signal)) ?? undefined
+  }
+  const validName = validated(() => validDataManagementName(fileName || source.name, 'File name'))
 
   const storage = resourceOf(
     await dataManagementRequest(
@@ -166,7 +182,7 @@ export async function executeAutodeskDocsUploadFile(
         jsonapi: JSON_API_VERSION,
         data: {
           type: 'objects',
-          attributes: { name: fileName },
+          attributes: { name: validName },
           relationships: {
             target: { data: target },
           },
@@ -194,7 +210,7 @@ export async function executeAutodeskDocsUploadFile(
         data: {
           type: 'items',
           attributes: {
-            displayName: fileName,
+            displayName: validName,
             extension: { type: types.item, version: '1.0' },
           },
           relationships: {
@@ -207,7 +223,7 @@ export async function executeAutodeskDocsUploadFile(
             type: 'versions',
             id: '1',
             attributes: {
-              name: fileName,
+              name: validName,
               extension: { type: types.version, version: '1.0' },
             },
             relationships: { storage: storageRelationship },
@@ -238,7 +254,7 @@ export async function executeAutodeskDocsUploadFile(
       data: {
         type: 'versions',
         attributes: {
-          name: fileName,
+          name: validName,
           extension: { type: types.version, version: '1.0' },
         },
         relationships: {

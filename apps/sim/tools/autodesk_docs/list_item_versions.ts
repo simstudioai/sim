@@ -5,8 +5,10 @@ import type {
 } from '@/tools/autodesk_docs/types'
 import {
   AUTODESK_DOCS_BASE_PARAMS,
+  buildFilterQuery,
   dataManagementHeaders,
   dataManagementUrl,
+  filtersParam,
   ITEM_ID_PARAM,
   mapVersion,
   PAGE_LIMIT_PARAM,
@@ -38,6 +40,7 @@ export const autodeskDocsListItemVersionsTool: ToolConfig<
     ...AUTODESK_DOCS_BASE_PARAMS,
     projectId: PROJECT_ID_PARAM,
     itemId: ITEM_ID_PARAM,
+    filters: filtersParam('{"versionNumber": [1, 2]}'),
     pageNumber: PAGE_NUMBER_PARAM,
     pageLimit: PAGE_LIMIT_PARAM,
   },
@@ -45,7 +48,7 @@ export const autodeskDocsListItemVersionsTool: ToolConfig<
     url: (params) =>
       dataManagementUrl(
         `${projectPath(params.projectId)}/items/${urnSegment(params.itemId, 'itemId')}/versions`,
-        pageQuery(params)
+        { ...buildFilterQuery(params.filters), ...pageQuery(params) }
       ),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),

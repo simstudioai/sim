@@ -93,7 +93,8 @@ export const ISSUE_PROPERTIES = {
   },
   linkedDocuments: {
     type: 'array',
-    description: 'Files the issue is pinned to (pushpins)',
+    description:
+      'Files the issue is pinned to (pushpins). Legacy: Autodesk is replacing it with placements',
     items: {
       type: 'object',
       properties: {
@@ -151,6 +152,56 @@ export const ISSUE_PROPERTIES = {
             'Viewable (id, guid, name, is3D), position (x, y, z), objectId, externalId, and viewerState of the pushpin',
           optional: true,
           nullable: true,
+        },
+      },
+    },
+  },
+  placements: {
+    type: 'array',
+    description:
+      'Where the issue is placed in files (replaces linkedDocuments). Pin positions are not included',
+    items: {
+      type: 'object',
+      properties: {
+        type: {
+          type: 'string',
+          description: 'Placement type: file',
+          optional: true,
+          nullable: true,
+        },
+        lineageUrn: {
+          type: 'string',
+          description: 'Cross-version ID of the file',
+          optional: true,
+          nullable: true,
+        },
+        createdAtVersion: {
+          type: 'number',
+          description: 'File version the placement was created in',
+          optional: true,
+          nullable: true,
+        },
+        viewable: {
+          type: 'object',
+          description: 'The view within the file',
+          optional: true,
+          nullable: true,
+          properties: {
+            guid: { type: 'string', description: 'Viewable GUID', optional: true, nullable: true },
+            viewableId: {
+              type: 'string',
+              description: 'Viewable ID from the design application',
+              optional: true,
+              nullable: true,
+            },
+            name: { type: 'string', description: 'Viewable name', optional: true, nullable: true },
+            is3D: {
+              type: 'boolean',
+              description: 'Whether the viewable is 3D',
+              optional: true,
+              nullable: true,
+            },
+          },
         },
       },
     },
@@ -1687,5 +1738,369 @@ export const SHEET_EXPORT_ERROR_OUTPUT = {
     code: { type: 'string', description: 'Error code', optional: true, nullable: true },
     title: { type: 'string', description: 'Error title', optional: true, nullable: true },
     detail: { type: 'string', description: 'Error detail', optional: true, nullable: true },
+  },
+} as const satisfies OutputProperty
+
+export const RFI_TYPE_PROPERTIES = {
+  id: { type: 'string', description: 'RFI type ID' },
+  name: { type: 'string', description: 'RFI type name', optional: true, nullable: true },
+  wfType: {
+    type: 'string',
+    description: 'Workflow type: US (one reviewer) or EU (coordinator and reviewer)',
+    optional: true,
+    nullable: true,
+  },
+  status: {
+    type: 'string',
+    description: 'Type status: active, inactive, or hidden',
+    optional: true,
+    nullable: true,
+  },
+  isDefault: {
+    type: 'boolean',
+    description: 'Whether this is the project default RFI type',
+    optional: true,
+    nullable: true,
+  },
+  projectReviewer: {
+    type: 'array',
+    description: 'Who can be assigned as reviewer',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Autodesk ID of the user, company, or role' },
+        type: { type: 'string', description: 'Assignee kind: user, company, or role' },
+      },
+    },
+  },
+  projectCoordinator: {
+    type: 'array',
+    description: 'Who can be assigned as coordinator (EU workflow)',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Autodesk ID of the user, company, or role' },
+        type: { type: 'string', description: 'Assignee kind: user, company, or role' },
+      },
+    },
+  },
+  manager: {
+    type: 'array',
+    description: 'Who can be assigned as manager',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Autodesk ID of the user, company, or role' },
+        type: { type: 'string', description: 'Assignee kind: user, company, or role' },
+      },
+    },
+  },
+  watchers: {
+    type: 'array',
+    description: 'Who can be added as watchers',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Autodesk ID of the user, company, or role' },
+        type: { type: 'string', description: 'Assignee kind: user, company, or role' },
+      },
+    },
+  },
+  dueDateOffset: {
+    type: 'number',
+    description: 'Days from creation to the default due date (not applied by the API)',
+    optional: true,
+    nullable: true,
+  },
+  locationDescription: {
+    type: 'string',
+    description: 'Default location text (not applied by the API)',
+    optional: true,
+    nullable: true,
+  },
+  costImpact: {
+    type: 'string',
+    description: 'Default cost impact: Yes, No, or Unknown',
+    optional: true,
+    nullable: true,
+  },
+  scheduleImpact: {
+    type: 'string',
+    description: 'Default schedule impact: Yes, No, or Unknown',
+    optional: true,
+    nullable: true,
+  },
+  priority: {
+    type: 'string',
+    description: 'Default priority (not applied by the API)',
+    optional: true,
+    nullable: true,
+  },
+  discipline: {
+    type: 'array',
+    description: 'Disciplines an RFI can take',
+    items: { type: 'string' },
+  },
+  category: {
+    type: 'array',
+    description: 'Categories an RFI can take (case-sensitive)',
+    items: { type: 'string' },
+  },
+  reference: {
+    type: 'string',
+    description: 'Default reference (not applied by the API)',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const RFI_RESPONSE_PROPERTIES = {
+  id: { type: 'string', description: 'Response ID' },
+  state: {
+    type: 'string',
+    description: 'Response state: draft or submitted',
+    optional: true,
+    nullable: true,
+  },
+  rfiId: { type: 'string', description: 'RFI ID', optional: true, nullable: true },
+  text: { type: 'string', description: 'Response text', optional: true, nullable: true },
+  status: {
+    type: 'string',
+    description: 'Whether the response was answered or rejected',
+    optional: true,
+    nullable: true,
+  },
+  createdBy: {
+    type: 'string',
+    description: 'Autodesk ID of the author',
+    optional: true,
+    nullable: true,
+  },
+  onBehalf: {
+    type: 'string',
+    description: 'Autodesk ID of the user the response was written for',
+    optional: true,
+    nullable: true,
+  },
+  isEditable: {
+    type: 'boolean',
+    description: 'Whether the response can be edited',
+    optional: true,
+    nullable: true,
+  },
+  createdAt: {
+    type: 'string',
+    description: 'When the response was created',
+    optional: true,
+    nullable: true,
+  },
+  updatedBy: {
+    type: 'string',
+    description: 'Autodesk ID of the last updater',
+    optional: true,
+    nullable: true,
+  },
+  updatedAt: {
+    type: 'string',
+    description: 'When the response was last updated',
+    optional: true,
+    nullable: true,
+  },
+  deletedAt: {
+    type: 'string',
+    description: 'When the response was deleted',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const ATTRIBUTE_MAPPING_PROPERTIES = {
+  id: { type: 'string', description: 'Mapping ID' },
+  attributeDefinitionId: {
+    type: 'string',
+    description: 'Custom attribute definition ID',
+    optional: true,
+    nullable: true,
+  },
+  mappedItemType: {
+    type: 'string',
+    description:
+      'What the attribute is mapped to: issueType (category in the ACC UI) or issueSubtype (type in the ACC UI)',
+    optional: true,
+    nullable: true,
+  },
+  mappedItemId: {
+    type: 'string',
+    description: 'ID of the issue type or subtype the attribute is mapped to',
+    optional: true,
+    nullable: true,
+  },
+  order: {
+    type: 'number',
+    description: 'Position of the attribute on the type or subtype',
+    optional: true,
+    nullable: true,
+  },
+  createdAt: {
+    type: 'string',
+    description: 'When the mapping was created',
+    optional: true,
+    nullable: true,
+  },
+  createdBy: {
+    type: 'string',
+    description: 'Autodesk ID of the creator',
+    optional: true,
+    nullable: true,
+  },
+  updatedAt: {
+    type: 'string',
+    description: 'When the mapping was last updated',
+    optional: true,
+    nullable: true,
+  },
+  updatedBy: {
+    type: 'string',
+    description: 'Autodesk ID of the last updater',
+    optional: true,
+    nullable: true,
+  },
+  deletedAt: {
+    type: 'string',
+    description: 'When the mapping was deleted',
+    optional: true,
+    nullable: true,
+  },
+  deletedBy: {
+    type: 'string',
+    description: 'Autodesk ID of the user who deleted the mapping',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const SUBMITTAL_PACKAGE_PROPERTIES = {
+  id: { type: 'string', description: 'Package ID (UUID), used by the packageId filter' },
+  specId: {
+    type: 'string',
+    description: 'ID of the spec section the package belongs to',
+    optional: true,
+    nullable: true,
+  },
+  title: { type: 'string', description: 'Package title', optional: true, nullable: true },
+  identifier: {
+    type: 'number',
+    description: 'Package number shown in ACC',
+    optional: true,
+    nullable: true,
+  },
+  description: {
+    type: 'string',
+    description: 'Package description',
+    optional: true,
+    nullable: true,
+  },
+  specIdentifier: {
+    type: 'string',
+    description: 'Spec section number shown in ACC',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+export const SUBMITTAL_SPEC_PROPERTIES = {
+  id: { type: 'string', description: 'Spec section ID (UUID), used by the specId filter' },
+  title: { type: 'string', description: 'Spec section title', optional: true, nullable: true },
+  identifier: {
+    type: 'string',
+    description: 'Spec section number shown in ACC',
+    optional: true,
+    nullable: true,
+  },
+  createdBy: {
+    type: 'string',
+    description: 'Autodesk ID of the creator',
+    optional: true,
+    nullable: true,
+  },
+  createdAt: {
+    type: 'string',
+    description: 'When the spec section was created',
+    optional: true,
+    nullable: true,
+  },
+  updatedBy: {
+    type: 'string',
+    description: 'Autodesk ID of the last updater',
+    optional: true,
+    nullable: true,
+  },
+  updatedAt: {
+    type: 'string',
+    description: 'When the spec section was last updated',
+    optional: true,
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** The RFIs `users/me` create permissions: permitted create statuses per workflow type. */
+export const RFI_CREATE_PERMISSIONS_OUTPUT = {
+  type: 'object',
+  description:
+    'Statuses the user can create an RFI in, per workflow type; null when the user cannot create RFIs',
+  nullable: true,
+  properties: {
+    wfUS: {
+      type: 'array',
+      description: 'Permitted create statuses in US (single-reviewer) workflows',
+      items: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', description: 'Status an RFI can be created in' },
+          maxAssignees: {
+            type: 'json',
+            description: 'Maximum number of assignees',
+            optional: true,
+            nullable: true,
+          },
+          requiredAttributes: {
+            type: 'json',
+            description:
+              'Attributes that must be set for this status, each { name, values: [{ value, type }] }',
+          },
+          permittedAttributes: {
+            type: 'json',
+            description:
+              'Attributes that may be set for this status, each { name, values: [{ value, type }] }',
+          },
+        },
+      },
+    },
+    wfEU: {
+      type: 'array',
+      description: 'Permitted create statuses in EU (two-reviewer) workflows',
+      items: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', description: 'Status an RFI can be created in' },
+          maxAssignees: {
+            type: 'json',
+            description: 'Maximum number of assignees',
+            optional: true,
+            nullable: true,
+          },
+          requiredAttributes: {
+            type: 'json',
+            description:
+              'Attributes that must be set for this status, each { name, values: [{ value, type }] }',
+          },
+          permittedAttributes: {
+            type: 'json',
+            description:
+              'Attributes that may be set for this status, each { name, values: [{ value, type }] }',
+          },
+        },
+      },
+    },
   },
 } as const satisfies OutputProperty

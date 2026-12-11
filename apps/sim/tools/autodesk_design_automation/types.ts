@@ -62,6 +62,34 @@ export interface DesignAutomationListActivityAliasesParams extends DesignAutomat
   activityName: string
 }
 
+export interface DesignAutomationListActivityVersionsResponse extends ToolResponse {
+  output: {
+    versions: number[]
+    nextPageToken: string | null
+  }
+}
+
+export interface DesignAutomationListAppBundlesResponse extends ToolResponse {
+  output: {
+    appbundles: string[]
+    nextPageToken: string | null
+  }
+}
+
+export interface DesignAutomationServiceLimitsResponse extends ToolResponse {
+  output: {
+    frontendLimits: {
+      limitPayloadSizeInKB: number | null
+      limitVersions: number | null
+      limitAliases: number | null
+      limitPublicAliases: number | null
+      limitAppUploadSizeInMB: number | null
+      limitMonthlyProcessingTimeInHours: number | null
+    }
+    backendLimits: Record<string, unknown>
+  }
+}
+
 export interface DesignAutomationAlias {
   id: string
   version: number | null
@@ -111,6 +139,8 @@ export interface DesignAutomationRunWorkItemParams extends DesignAutomationAuthP
   limitProcessingTimeSec?: number | string
   activitySignature?: string
   waitForCompletion?: boolean
+  /** Set only by credential resolution (an authoritative param), never by the caller. */
+  credentialType?: unknown
 }
 
 export interface DesignAutomationWorkItemIdParams extends DesignAutomationAuthParams {
@@ -120,5 +150,21 @@ export interface DesignAutomationWorkItemIdParams extends DesignAutomationAuthPa
 export interface DesignAutomationCancelWorkItemResponse extends ToolResponse {
   output: {
     id: string
+  }
+}
+
+export interface DesignAutomationWorkItemsStatusParams extends DesignAutomationAuthParams {
+  workItemIds: string | string[]
+}
+
+export interface DesignAutomationWorkItemStatusError {
+  id: string
+  message: string
+}
+
+export interface DesignAutomationWorkItemsStatusResponse extends ToolResponse {
+  output: {
+    workItems: DesignAutomationWorkItemOutput[]
+    statusErrors: DesignAutomationWorkItemStatusError[]
   }
 }

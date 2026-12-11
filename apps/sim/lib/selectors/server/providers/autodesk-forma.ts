@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/credentials/client-credential-accounts/descriptors'
 import type { ServerSelectorKey } from '@/lib/selectors/manifest'
 import { resolveSelectorOAuthAccessToken } from '@/lib/selectors/server/credentials'
 import {
@@ -64,11 +65,19 @@ function parseOffset(cursor: string | undefined): number {
   return offset
 }
 
+/**
+ * Fetches one page of issue types with their subtypes. The Issues API accepts only user (3-legged)
+ * tokens, so an app-only credential is refused before any call, as the Issues tools refuse it. No
+ * region header is sent: the API routes a request without one automatically.
+ */
 async function fetchIssueTypes(
   args: ExecuteServerSelectorArgs,
-  offset: number
+  offset: number,
+  activeOnly: boolean
 ): Promise<IssueTypesPage> {
-  if (!args.credential) throw new SelectorConnectionUnavailableError()
+  if (!args.credential || args.credential.providerId === AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID) {
+    throw new SelectorConnectionUnavailableError()
+  }
   const accessToken = await resolveSelectorOAuthAccessToken({
     credential: args.credential,
     serviceId: 'autodesk',
@@ -81,7 +90,7 @@ async function fetchIssueTypes(
     )
   )
   url.searchParams.set('include', 'subtypes')
-  url.searchParams.set('filter[isActive]', 'true')
+  if (activeOnly) url.searchParams.set('filter[isActive]', 'true')
   url.searchParams.set('limit', String(PAGE_SIZE))
   url.searchParams.set('offset', String(offset))
   const parsed = issueTypesPageSchema.safeParse(
@@ -95,13 +104,15 @@ async function fetchIssueTypes(
 }
 
 /**
- * One option per active subtype, labelled "Type › Subtype". The Issues API calls the ACC UI's
- * issue categories "types" and its issue types "subtypes"; creating an issue takes a subtype ID.
+ * One option per subtype, labelled "Type › Subtype". The Issues API calls the ACC UI's issue
+ * categories "types" and its issue types "subtypes"; creating an issue takes a subtype ID. Lists
+ * offer active subtypes only; a detail lookup matches any, so a saved subtype that was later
+ * deactivated still shows its label.
  */
-function subtypeOptions(page: IssueTypesPage) {
+function subtypeOptions(page: IssueTypesPage, activeOnly: boolean) {
   return (page.results ?? []).flatMap((issueType) =>
     (issueType.subtypes ?? [])
-      .filter((subtype) => subtype.isActive !== false)
+      .filter((subtype) => !activeOnly || subtype.isActive !== false)
       .map((subtype) => {
         const typeTitle = issueType.title?.trim() || issueType.id
         const subtypeTitle = subtype.title?.trim() || subtype.id
@@ -123,8 +134,8 @@ async function executeIssueTypes(args: ExecuteServerSelectorArgs) {
     const id = args.request.id.trim()
     let offset: number | undefined = 0
     for (let pageIndex = 0; pageIndex < MAX_DETAIL_PAGES && offset !== undefined; pageIndex++) {
-      const page = await fetchIssueTypes(args, offset)
-      const match = subtypeOptions(page).find((option) => option.id === id)
+      const page = await fetchIssueTypes(args, offset, false)
+      const match = subtypeOptions(page, false).find((option) => option.id === id)
       if (match) return detailSelectorResult(match)
       offset = nextPageOffset(page, offset)
     }
@@ -132,13 +143,21 @@ async function executeIssueTypes(args: ExecuteServerSelectorArgs) {
   }
   const request = requireListRequest(args.selectorKey, args.request)
   const offset = parseOffset(request.cursor)
-  const page = await fetchIssueTypes(args, offset)
+  const page = await fetchIssueTypes(args, offset, true)
   const next = nextPageOffset(page, offset)
-  return listSelectorResult(subtypeOptions(page), next === undefined ? undefined : String(next))
+  return listSelectorResult(
+    subtypeOptions(page, true),
+    next === undefined ? undefined : String(next)
+  )
 }
 
 const credential = { kind: 'stored', field: 'oauthCredential', serviceIds: ['autodesk'] } as const
 
 export const autodeskFormaSelectorAttachments = {
-  'autodesk.issueTypes': { credential, destination: 'fixed', execute: executeIssueTypes },
+  'autodesk.issueTypes': {
+    credential,
+    integrationBlockTypes: ['autodesk_forma'],
+    destination: 'fixed',
+    execute: executeIssueTypes,
+  },
 } satisfies ServerSelectorAttachmentMap<AutodeskFormaSelectorKey>

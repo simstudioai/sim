@@ -8,38 +8,35 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
-  str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecQueryElementsParams,
   AecQueryElementsResponse,
 } from '@/tools/autodesk_aec_data_model/types'
 import {
   AEC_DATA_MODEL_GRAPHQL_URL,
+  AEC_ELEMENT_LIMIT_DESCRIPTION,
+  AEC_ELEMENT_LIST_SELECTION,
+  AEC_ELEMENT_OUTPUT,
   AEC_PAGE_LIMITS,
-  AEC_PROPERTY_OUTPUT,
+  AEC_PROPERTY_NAMES_PARAM,
+  AEC_REGION_PARAM,
   aecHeaders,
   buildElementFilterQuery,
-  parseAecProperties,
+  parseAecElement,
+  propertyFilterInput,
   readAecGraphQl,
 } from '@/tools/autodesk_aec_data_model/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
-const QUERY = `query GetElements($elementGroupId: ID!, $filter: ElementFilterInput, $pagination: PaginationInput) {
+const QUERY = `query GetElements($elementGroupId: ID!, $filter: ElementFilterInput, $pagination: PaginationInput, $propertyFilter: PropertyFilterInput) {
   elementsByElementGroup(elementGroupId: $elementGroupId, filter: $filter, pagination: $pagination) {
     totalCount
     pagination { cursor pageSize }
     results {
-      id
-      name
-      alternativeIdentifiers { externalElementId revitElementId }
-      properties { results { name value displayValue definition { id units { name } } } }
+      ${AEC_ELEMENT_LIST_SELECTION}
     }
   }
 }`
@@ -58,7 +55,7 @@ export const autodeskAecDataModelQueryElementsTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     elementGroupId: {
       type: 'string',
       required: true,
@@ -79,8 +76,9 @@ export const autodeskAecDataModelQueryElementsTool: ToolConfig<
       description:
         "RSQL filter, e.g. property.name.Length>5.0 or 'property.name.Element Context'==Instance. Joined to Category with and",
     },
+    propertyNames: AEC_PROPERTY_NAMES_PARAM,
     cursor: CURSOR_PARAM,
-    limit: limitParam(`Elements per page (1-${AEC_PAGE_LIMITS.elements}, default 50)`),
+    limit: limitParam(AEC_ELEMENT_LIMIT_DESCRIPTION),
   },
 
   request: {
@@ -98,6 +96,7 @@ export const autodeskAecDataModelQueryElementsTool: ToolConfig<
             params.cursor,
             pageLimit(params.limit, 'limit', AEC_PAGE_LIMITS.elements)
           ),
+          propertyFilter: propertyFilterInput(params.propertyNames),
         },
       }
     },
@@ -111,16 +110,7 @@ export const autodeskAecDataModelQueryElementsTool: ToolConfig<
       success: true,
       output: {
         totalCount: num(obj(data, 'elementsByElementGroup')?.totalCount),
-        elements: results.map((element) => {
-          const identifiers = obj(element, 'alternativeIdentifiers')
-          return {
-            id: str(element.id),
-            name: str(element.name),
-            externalElementId: str(identifiers?.externalElementId),
-            revitElementId: str(identifiers?.revitElementId),
-            properties: parseAecProperties(element.properties),
-          }
-        }),
+        elements: results.map(parseAecElement),
         nextCursor,
         pageSize,
       },
@@ -136,24 +126,7 @@ export const autodeskAecDataModelQueryElementsTool: ToolConfig<
     elements: {
       type: 'array',
       description: 'Elements in this page',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', description: 'Element ID' },
-          name: { type: 'string', description: 'Element name' },
-          externalElementId: {
-            type: 'string',
-            description: 'Element ID in the source application (Revit UniqueId)',
-            nullable: true,
-          },
-          revitElementId: { type: 'string', description: 'Revit element ID', nullable: true },
-          properties: {
-            type: 'array',
-            description: 'Element properties (first page, up to 100)',
-            items: AEC_PROPERTY_OUTPUT,
-          },
-        },
-      },
+      items: AEC_ELEMENT_OUTPUT,
     },
     ...PAGINATION_OUTPUTS,
   },

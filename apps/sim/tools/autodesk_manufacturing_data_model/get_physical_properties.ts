@@ -114,10 +114,13 @@ export const autodeskManufacturingDataModelGetPhysicalPropertiesTool: ToolConfig
     url: MFG_DATA_MODEL_GRAPHQL_URL,
     method: 'POST',
     headers: mfgHeaders,
-    body: (params) => ({
-      query: QUERY,
-      variables: { modelId: requiredId(params.modelId, 'Model ID') },
-    }),
+    body: (params) => {
+      parseMaxWaitSeconds(params.maxWaitSeconds)
+      return {
+        query: QUERY,
+        variables: { modelId: requiredId(params.modelId, 'Model ID') },
+      }
+    },
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
 
@@ -183,6 +186,15 @@ export const autodeskManufacturingDataModelGetPhysicalPropertiesTool: ToolConfig
         output,
         success: false,
         error: getErrorMessage(error, 'Failed to read the physical properties status'),
+      }
+    }
+
+    if (signal?.aborted && output.status !== COMPLETED) {
+      return {
+        ...result,
+        output,
+        success: false,
+        error: `Cancelled while waiting for the physical properties (last status: ${output.status ?? 'unknown'}).`,
       }
     }
 

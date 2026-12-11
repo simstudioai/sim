@@ -5,8 +5,10 @@ import type {
 } from '@/tools/autodesk_docs/types'
 import {
   AUTODESK_DOCS_BASE_PARAMS,
+  buildFilterQuery,
   dataManagementHeaders,
   dataManagementUrl,
+  filtersParam,
   HUB_OUTPUT_PROPERTIES,
   mapHub,
   resourcesOf,
@@ -26,9 +28,14 @@ export const autodeskDocsListHubsTool: ToolConfig<
   effect: 'read',
   oauth: AUTODESK_OAUTH,
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
-  params: { ...AUTODESK_DOCS_BASE_PARAMS },
+  params: {
+    ...AUTODESK_DOCS_BASE_PARAMS,
+    filters: filtersParam(
+      '{"name": "Main Account", "extension.type": "hubs:autodesk.bim360:Account"}'
+    ),
+  },
   request: {
-    url: () => dataManagementUrl('/project/v1/hubs'),
+    url: (params) => dataManagementUrl('/project/v1/hubs', buildFilterQuery(params.filters)),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),
   },

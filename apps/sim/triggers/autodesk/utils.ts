@@ -27,10 +27,20 @@ const AUTODESK_TRIGGER_EVENTS = {
     scope: 'folder',
   },
   autodesk_docs_version_deleted: { system: 'data', event: 'dm.version.deleted', scope: 'folder' },
+  autodesk_docs_version_moved: { system: 'data', event: 'dm.version.moved', scope: 'folder' },
+  autodesk_docs_version_copied: { system: 'data', event: 'dm.version.copied', scope: 'folder' },
   autodesk_docs_folder_added: { system: 'data', event: 'dm.folder.added', scope: 'folder' },
+  autodesk_docs_folder_modified: { system: 'data', event: 'dm.folder.modified', scope: 'folder' },
+  autodesk_docs_folder_moved: { system: 'data', event: 'dm.folder.moved', scope: 'folder' },
+  autodesk_docs_folder_deleted: { system: 'data', event: 'dm.folder.deleted', scope: 'folder' },
   autodesk_model_derivative_translation_finished: {
     system: 'derivative',
     event: 'extraction.finished',
+    scope: 'workflow',
+  },
+  autodesk_model_derivative_translation_updated: {
+    system: 'derivative',
+    event: 'extraction.updated',
     scope: 'workflow',
   },
   autodesk_forma_issue_created: {
@@ -41,6 +51,16 @@ const AUTODESK_TRIGGER_EVENTS = {
   autodesk_forma_issue_updated: {
     system: 'autodesk.construction.issues',
     event: 'issue.updated-1.0',
+    scope: 'project',
+  },
+  autodesk_forma_issue_deleted: {
+    system: 'autodesk.construction.issues',
+    event: 'issue.deleted-1.0',
+    scope: 'project',
+  },
+  autodesk_forma_issue_restored: {
+    system: 'autodesk.construction.issues',
+    event: 'issue.restored-1.0',
     scope: 'project',
   },
 } as const satisfies Record<string, AutodeskTriggerEvent>
@@ -58,23 +78,34 @@ export const autodeskDocsTriggerOptions = [
   { label: 'File Version Added', id: 'autodesk_docs_version_added' },
   { label: 'File Version Modified', id: 'autodesk_docs_version_modified' },
   { label: 'File Version Deleted', id: 'autodesk_docs_version_deleted' },
+  { label: 'File Version Moved', id: 'autodesk_docs_version_moved' },
+  { label: 'File Version Copied', id: 'autodesk_docs_version_copied' },
   { label: 'Folder Added', id: 'autodesk_docs_folder_added' },
+  { label: 'Folder Modified', id: 'autodesk_docs_folder_modified' },
+  { label: 'Folder Moved', id: 'autodesk_docs_folder_moved' },
+  { label: 'Folder Deleted', id: 'autodesk_docs_folder_deleted' },
 ]
 
 export const autodeskModelDerivativeTriggerOptions = [
   { label: 'Translation Finished', id: 'autodesk_model_derivative_translation_finished' },
+  { label: 'Translation Progress', id: 'autodesk_model_derivative_translation_updated' },
 ]
 
 export const autodeskFormaTriggerOptions = [
   { label: 'Issue Created', id: 'autodesk_forma_issue_created' },
   { label: 'Issue Updated', id: 'autodesk_forma_issue_updated' },
+  { label: 'Issue Deleted', id: 'autodesk_forma_issue_deleted' },
+  { label: 'Issue Restored', id: 'autodesk_forma_issue_restored' },
 ]
-
-/** Model Derivative workflow IDs: at most 36 letters, digits, or hyphens. */
-export const AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN = /^[A-Za-z0-9-]{1,36}$/
 
 /** A hook always lives in one named region, so the trigger has no connection-default option. */
 const REGION_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter((option) => option.id !== '')
+
+/**
+ * Region options for folder and project hooks. Blank takes the region of the selected hub at
+ * deploy, since a hook only fires in the region where the watched data is stored.
+ */
+const HUB_REGION_OPTIONS = [{ label: 'Use hub region', id: '' }, ...REGION_OPTIONS]
 
 type TriggerFieldCondition = { field: string; value: string }
 
@@ -220,16 +251,31 @@ export function buildAutodeskTriggerFields(triggerId: AutodeskTriggerId): SubBlo
     )
   }
 
-  fields.push({
-    id: 'triggerRegion',
-    title: 'Region',
-    type: 'dropdown',
-    options: REGION_OPTIONS,
-    value: () => DEFAULT_AUTODESK_REGION,
-    description: 'Data center where the watched data is stored. The webhook lives in this region.',
-    mode: 'trigger',
-    condition,
-  })
+  fields.push(
+    scope === 'workflow'
+      ? {
+          id: 'triggerRegion',
+          title: 'Region',
+          type: 'dropdown',
+          options: REGION_OPTIONS,
+          value: () => DEFAULT_AUTODESK_REGION,
+          description:
+            'Region the translation jobs run in (the region you start them with). The webhook lives in this region.',
+          mode: 'trigger',
+          condition,
+        }
+      : {
+          id: 'triggerRegion',
+          title: 'Region',
+          type: 'dropdown',
+          options: HUB_REGION_OPTIONS,
+          value: () => '',
+          description:
+            'Data center where the watched data is stored. Use hub region reads it from the selected hub; choose a region only when no hub is selected.',
+          mode: 'trigger',
+          condition,
+        }
+  )
 
   return fields
 }
@@ -238,9 +284,13 @@ export function buildAutodeskTriggerFields(triggerId: AutodeskTriggerId): SubBlo
 export function autodeskSetupInstructions(eventLabel: string): string {
   const instructions = [
     'Select the Autodesk account Sim should create the webhook with.',
-    'Fill in what to watch and the region where that data is stored.',
+    "Fill in what to watch. For a hub, folder, or project, the webhook uses the hub's region.",
     `Deploy the workflow. Sim creates an Autodesk webhook for <strong>${eventLabel}</strong> with its own signing secret, verifies every delivery, and deletes the webhook when the workflow is undeployed.`,
   ]
+
+  instructions.push(
+    'On self-hosted Sim, the Autodesk app needs the Webhooks API enabled, and the Issues API for issue triggers.'
+  )
 
   return instructions
     .map(
@@ -310,6 +360,18 @@ const DM_FIELD_OUTPUTS = {
     description: 'Path of the folder within the project',
     nullable: true,
   },
+  target: {
+    type: 'string',
+    description: 'URN of the version or folder at its destination',
+    nullable: true,
+  },
+  jobId: { type: 'string', description: 'ID of the move job', nullable: true },
+  branchName: { type: 'string', description: 'Branch of the folder, e.g. master', nullable: true },
+  context: {
+    type: 'json',
+    description: 'Move details: operation, sourceParentFolderUrn, and the item lineage',
+    nullable: true,
+  },
 } as const satisfies Record<string, TriggerOutput>
 
 type DataManagementField = keyof typeof DM_FIELD_OUTPUTS
@@ -376,6 +438,42 @@ export const AUTODESK_DM_EVENT_FIELDS = {
     'userId',
     'ancestors',
   ],
+  autodesk_docs_version_moved: [
+    'name',
+    'ext',
+    'version',
+    'sizeInBytes',
+    'source',
+    'target',
+    'lineageUrn',
+    'parentFolderUrn',
+    'project',
+    'tenant',
+    'state',
+    'modifiedBy',
+    'modifiedTime',
+    'hidden',
+    'indexable',
+    'userId',
+    'ancestors',
+    'contentUrl',
+    'modificationFlags',
+    'context',
+  ],
+  autodesk_docs_version_copied: [
+    'ext',
+    'version',
+    'sizeInBytes',
+    'source',
+    'target',
+    'lineageUrn',
+    'mimeType',
+    'creator',
+    'modifiedTime',
+    'hidden',
+    'indexable',
+    'userId',
+  ],
   autodesk_docs_folder_added: [
     'name',
     'source',
@@ -388,6 +486,49 @@ export const AUTODESK_DM_EVENT_FIELDS = {
     'modifiedBy',
     'modifiedTime',
     'hidden',
+    'indexable',
+    'userId',
+    'ancestors',
+  ],
+  autodesk_docs_folder_modified: [
+    'name',
+    'source',
+    'folderAggregatePath',
+    'parentFolderUrn',
+    'project',
+    'tenant',
+    'modifiedBy',
+    'modifiedTime',
+    'hidden',
+    'indexable',
+    'userId',
+    'ancestors',
+    'modificationFlags',
+  ],
+  autodesk_docs_folder_moved: [
+    'name',
+    'source',
+    'target',
+    'jobId',
+    'folderAggregatePath',
+    'parentFolderUrn',
+    'project',
+    'tenant',
+    'modifiedBy',
+    'modifiedTime',
+    'hidden',
+    'indexable',
+    'userId',
+    'ancestors',
+    'modificationFlags',
+  ],
+  autodesk_docs_folder_deleted: [
+    'name',
+    'source',
+    'branchName',
+    'parentFolderUrn',
+    'project',
+    'tenant',
     'indexable',
     'userId',
     'ancestors',
@@ -411,8 +552,13 @@ export function buildAutodeskDataManagementOutputs(
   }
 }
 
-/** Outputs of the Model Derivative `extraction.finished` trigger. */
-export function buildAutodeskTranslationFinishedOutputs(): Record<string, TriggerOutput> {
+/**
+ * Outputs of the Model Derivative `extraction.finished` and `extraction.updated` triggers; the
+ * progress event also carries the job's progress text.
+ */
+export function buildAutodeskTranslationOutputs(
+  event: 'finished' | 'updated'
+): Record<string, TriggerOutput> {
   return {
     ...buildEnvelopeOutputs(),
     workflowId: {
@@ -427,19 +573,37 @@ export function buildAutodeskTranslationFinishedOutputs(): Record<string, Trigge
     },
     status: {
       type: 'string',
-      description: 'Outcome of the translation, e.g. success or failed',
+      description:
+        event === 'finished'
+          ? 'Outcome of the translation, e.g. success or failed'
+          : 'Job status, e.g. inprogress',
       nullable: true,
     },
     eventType: {
       type: 'string',
-      description: 'Model Derivative event type, e.g. EXTRACTION_FINISHED',
+      description:
+        event === 'finished'
+          ? 'Model Derivative event type, e.g. EXTRACTION_FINISHED'
+          : 'Model Derivative event type, e.g. UPDATED',
       nullable: true,
     },
     timestamp: {
       type: 'number',
-      description: 'When the translation finished (epoch milliseconds)',
+      description:
+        event === 'finished'
+          ? 'When the translation finished (epoch milliseconds)'
+          : 'When the progress was reported (epoch milliseconds)',
       nullable: true,
     },
+    ...(event === 'updated'
+      ? {
+          progress: {
+            type: 'string',
+            description: 'Job progress, e.g. 0% complete',
+            nullable: true,
+          },
+        }
+      : {}),
     ...buildPayloadOutput('Complete Model Derivative event payload'),
   }
 }

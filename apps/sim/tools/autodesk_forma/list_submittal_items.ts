@@ -64,13 +64,14 @@ export const autodeskFormaListSubmittalItemsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated spec section IDs',
+      description: 'Comma-separated spec section IDs (id from List Submittal Spec Sections)',
     },
     packageId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated package IDs, or noPackage for items outside any package',
+      description:
+        'Comma-separated package IDs (id from List Submittal Packages), or noPackage for items outside any package',
     },
     ballInCourtUsers: {
       type: 'string',

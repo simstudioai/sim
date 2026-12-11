@@ -2,14 +2,17 @@ import {
   AUTODESK_ACCESS_TOKEN_PARAM,
   AUTODESK_CREDENTIAL_REGION_PARAM,
   AUTODESK_OAUTH,
-  AUTODESK_REGION_PARAM,
 } from '@/tools/autodesk/shared'
 import {
   NEXT_OFFSET_OUTPUT,
   PAGINATION_OUTPUT,
   PROJECT_USER_PROPERTIES,
 } from '@/tools/autodesk_forma/outputs'
-import { FORMA_OFFSET_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_OFFSET_PARAMS,
+  FORMA_PROJECT_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListProjectUsersParams,
   AutodeskFormaListProjectUsersResponse,
@@ -44,7 +47,7 @@ export const autodeskFormaListProjectUsersTool: ToolConfig<
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
     credentialRegion: AUTODESK_CREDENTIAL_REGION_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     name: {
       type: 'string',

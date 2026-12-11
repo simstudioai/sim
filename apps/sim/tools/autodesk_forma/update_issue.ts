@@ -1,10 +1,10 @@
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import { ISSUE_OUTPUT } from '@/tools/autodesk_forma/outputs'
-import { FORMA_ISSUE_FIELD_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_ISSUE_FIELD_PARAMS,
+  FORMA_PROJECT_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaIssueResponse,
   AutodeskFormaUpdateIssueParams,
@@ -26,7 +26,7 @@ export const autodeskFormaUpdateIssueTool: ToolConfig<
   id: 'autodesk_forma_update_issue',
   name: 'Autodesk Forma Update Issue',
   description:
-    'Update an issue in an Autodesk Construction Cloud project. Only the fields you set change.',
+    'Update an issue in an Autodesk Construction Cloud project. Only the fields you set change. Not available for BIM 360 projects.',
   version: '1.0.0',
   effect: 'write',
   oauth: AUTODESK_USER_OAUTH,
@@ -34,7 +34,7 @@ export const autodeskFormaUpdateIssueTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     issueId: {
       type: 'string',
@@ -59,7 +59,7 @@ export const autodeskFormaUpdateIssueTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'New status: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, or closed. Must be in the issue permittedStatuses',
+        'New status: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, or closed. Leave empty to keep the current status. Must be in the issue permittedStatuses',
     },
     ...FORMA_ISSUE_FIELD_PARAMS,
   },

@@ -28,3 +28,21 @@ export function toModelDerivativeUrn(value: string): string {
   }
   return normalized
 }
+
+/**
+ * The raw APS URN (`urn:...`) for either form {@link toModelDerivativeUrn} accepts: the form the
+ * Specify References body uses for the top-level design and each referenced file.
+ *
+ * @see https://aps.autodesk.com/en/docs/model-derivative/v2/reference/http/urn-references-POST/
+ */
+export function toRawApsUrn(value: string): string {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  if (/^urn:/i.test(trimmed)) return trimmed
+  const decoded = Buffer.from(toModelDerivativeUrn(trimmed), 'base64url').toString('utf8')
+  if (!/^urn:/i.test(decoded)) {
+    throw new Error(
+      'URN must be an object ID such as urn:adsk.objects:os.object:<bucketKey>/<objectKey>, or its base64 encoding'
+    )
+  }
+  return decoded
+}

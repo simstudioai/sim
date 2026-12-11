@@ -5,12 +5,14 @@ import {
   secureFetchWithValidation,
 } from '@/lib/core/security/input-validation.server'
 import {
+  consumeOrCancelBody,
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
 import { formatAutodeskError } from '@/tools/autodesk/shared'
+import { upgradeAutodeskHttpUrl } from '@/tools/autodesk_oss/utils'
 
 /** A failed APS or storage call, carrying the status the tool result should report. */
 export class AutodeskOperationError extends Error {
@@ -77,30 +79,39 @@ export async function autodeskJsonRequest(
 }
 
 /**
- * Hosts a storage URL returned by APS may point at: S3 for direct uploads and downloads, and
- * Autodesk's own CDN and API hosts for OSS fallback URLs and Model Derivative derivatives. Any
- * other host is refused, so a tampered or unexpected URL is never sent file bytes or cookies.
+ * S3 endpoints a signed upload or download URL may use: `s3`, `s3-accelerate`, `s3-<region>`, or
+ * `s3.<region>` (optionally `dualstack`), with or without a virtual-hosted bucket label in front.
+ * Other AWS hosts (API Gateway, Lambda URLs) never match.
  */
-const STORAGE_HOST_SUFFIXES = ['.amazonaws.com', '.autodesk.com'] as const
+const S3_HOST_PATTERN =
+  /(?:^|\.)s3(?:-accelerate|-[a-z0-9-]+)?(?:\.dualstack)?(?:\.[a-z0-9-]+)?\.amazonaws\.com$/
+
+/**
+ * Whether a storage URL host is S3 (direct uploads and downloads) or Autodesk's own CDN and API
+ * hosts (OSS fallback URLs, Model Derivative derivatives). Any other host is refused, so a
+ * tampered or unexpected URL is never sent file bytes or cookies.
+ */
+function isStorageHost(host: string): boolean {
+  return S3_HOST_PATTERN.test(host) || host === 'autodesk.com' || host.endsWith('.autodesk.com')
+}
 
 function assertAutodeskStorageUrl(value: unknown, label: string): string {
   if (typeof value !== 'string' || !URL.canParse(value)) {
     throw new AutodeskOperationError(`Autodesk returned an invalid ${label}`, 502)
   }
-  const url = new URL(value)
+  const upgraded = upgradeAutodeskHttpUrl(value)
+  const url = new URL(upgraded)
   const host = url.hostname.toLowerCase()
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    !STORAGE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
-  ) {
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new AutodeskOperationError(`Autodesk returned an insecure ${label}`, 502)
+  }
+  if (!isStorageHost(host)) {
     throw new AutodeskOperationError(
       `Autodesk returned a ${label} on an unexpected host (${host})`,
       502
     )
   }
-  return value
+  return upgraded
 }
 
 type StorageRequestOptions = Omit<SecureFetchOptions, 'profile' | 'maxRedirects' | 'signal'>
@@ -123,19 +134,19 @@ export async function storageRequest(
   )
 }
 
-/** Reads a storage download into memory within `maxBytes`; a non-2xx status throws. */
+/**
+ * Reads a storage download into memory within `maxBytes`; a non-2xx status throws. Only the status
+ * is reported: an S3 error body carries the signing key ID and request IDs, which the caller does
+ * not need.
+ */
 export async function readStorageDownload(
   response: SecureFetchResponse,
   options: { maxBytes: number; label: string; signal?: AbortSignal }
 ): Promise<Buffer> {
   if (!response.ok) {
-    const text = await readResponseTextWithLimit(response, {
-      maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
-      label: `${options.label} error`,
-      signal: options.signal,
-    }).catch(() => '')
+    await consumeOrCancelBody(response).catch(() => {})
     throw new AutodeskOperationError(
-      `${options.label} failed with HTTP ${response.status}${text ? `: ${text.slice(0, 300)}` : ''}`,
+      `${options.label} failed with HTTP ${response.status}`,
       response.status === 403 || response.status === 404 ? response.status : 502
     )
   }

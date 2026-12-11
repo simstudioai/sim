@@ -11,6 +11,7 @@
  */
 
 import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { isPayloadSizeLimitError, readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
   type AutodeskRegion,
   autodeskHeaders,
@@ -35,6 +36,7 @@ export function autodeskGraphQlHeaders(
 }
 
 const MAX_REPORTED_ERRORS = 3
+const MAX_GRAPHQL_RESPONSE_BYTES = 10 * 1024 * 1024
 const MAX_ERROR_LENGTH = 500
 
 /** The `message` of each entry in a GraphQL `errors` array, first few only. */
@@ -62,7 +64,20 @@ export async function readAutodeskGraphQl(
   response: Response,
   hint?: (message: string) => string | undefined
 ): Promise<AutodeskGraphQlResult> {
-  const text = await response.text()
+  let text: string
+  try {
+    text = await readResponseTextWithLimit(response, {
+      maxBytes: MAX_GRAPHQL_RESPONSE_BYTES,
+      label: 'Autodesk GraphQL response',
+    })
+  } catch (error) {
+    if (isPayloadSizeLimitError(error)) {
+      throw new Error(
+        'Autodesk GraphQL response is larger than 10 MB. Request fewer fields or a smaller page.'
+      )
+    }
+    throw error
+  }
   let payload: unknown
   try {
     payload = text ? JSON.parse(text) : null

@@ -1,6 +1,7 @@
 import {
   CURSOR_PARAM,
   graphQlList,
+  graphQlResults,
   limitParam,
   obj,
   PAGINATION_OUTPUTS,
@@ -10,11 +11,7 @@ import {
   requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecGetElementParams,
   AecGetElementResponse,
@@ -23,6 +20,7 @@ import {
   AEC_DATA_MODEL_GRAPHQL_URL,
   AEC_PAGE_LIMITS,
   AEC_PROPERTY_OUTPUT,
+  AEC_REGION_PARAM,
   aecHeaders,
   parseAecProperties,
   readAecGraphQl,
@@ -39,6 +37,7 @@ const QUERY = `query GetElementAtTip($elementId: ID!, $propertiesPagination: Pag
       pagination { cursor pageSize }
       results { name value displayValue definition { id name specification units { name } } }
     }
+    references { results { name displayValue value { id name } } }
   }
 }`
 
@@ -49,14 +48,14 @@ export const autodeskAecDataModelGetElementTool: ToolConfig<
   id: 'autodesk_aec_data_model_get_element',
   name: 'Autodesk AEC Data Model Get Element',
   description:
-    'Get the latest version of one element with its properties, paging through the properties.',
+    'Get the latest version of one element with its properties (paged) and the elements it references, such as its type and level.',
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_USER_OAUTH,
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     elementId: {
       type: 'string',
       required: true,
@@ -100,6 +99,15 @@ export const autodeskAecDataModelGetElementTool: ToolConfig<
         elementGroupId: str(group?.id),
         elementGroupName: str(group?.name),
         properties: parseAecProperties(element.properties),
+        references: graphQlResults(element.references).map((reference) => {
+          const target = obj(reference, 'value')
+          return {
+            name: str(reference.name),
+            displayValue: str(reference.displayValue),
+            elementId: str(target?.id),
+            elementName: str(target?.name),
+          }
+        }),
         nextCursor,
         pageSize,
       },
@@ -115,6 +123,20 @@ export const autodeskAecDataModelGetElementTool: ToolConfig<
       type: 'array',
       description: 'Element properties in this page',
       items: AEC_PROPERTY_OUTPUT,
+    },
+    references: {
+      type: 'array',
+      description:
+        'Elements this element references (first page), e.g. its Type or Level; pass a referenced element to List Referencing Elements to go the other way',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Relationship name, e.g. Type or Level' },
+          displayValue: { type: 'string', description: 'Display value', nullable: true },
+          elementId: { type: 'string', description: 'Referenced element ID', nullable: true },
+          elementName: { type: 'string', description: 'Referenced element name', nullable: true },
+        },
+      },
     },
     ...PAGINATION_OUTPUTS,
   },

@@ -12,9 +12,10 @@ import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadat
 import { resolveIntegrationAvailability } from '@/lib/integrations/availability'
 import { createIntegrationCredentialVisibility } from '@/lib/integrations/credential-visibility.server'
 import { getAllOAuthServices } from '@/lib/oauth/utils'
-import { getBlock } from '@/blocks/registry'
+import { getBlock, getBlockRegistry } from '@/blocks/registry'
 
 const getBlockMock = vi.mocked(getBlock)
+const getBlockRegistryMock = vi.mocked(getBlockRegistry)
 const getIntegrationAvailabilityMock =
   integrationsAvailabilityMockFns.mockGetIntegrationAvailability
 
@@ -289,5 +290,45 @@ describe('integration credential visibility', () => {
         type: 'service_account',
       })
     ).toBe(true)
+  })
+  it('shows app credentials of a service only preview blocks use once one is revealed and allowed', () => {
+    const previewBlock = {
+      type: 'preview_only_docs',
+      preview: true,
+      subBlocks: [{ id: 'credential', type: 'oauth-input', serviceId: 'preview-only' }],
+    }
+    getBlockRegistryMock.mockReturnValue({ preview_only_docs: previewBlock } as never)
+    getBlockMock.mockImplementation((type: string) =>
+      type === previewBlock.type ? (previewBlock as never) : undefined
+    )
+    const service: OAuthServiceMetadata = {
+      serviceId: 'preview-only',
+      providerId: 'preview-only',
+      serviceAccountProviderId: 'preview-only-service-account',
+      authType: 'oauth',
+      name: 'Preview Only',
+      description: 'Preview-only service',
+      baseProvider: 'preview-only',
+    }
+    const identity = {
+      providerId: 'preview-only-service-account',
+      type: 'service_account',
+    } as const
+    const visibility = (allowed: ReadonlySet<string> | null, revealed: boolean, disabled = false) =>
+      createIntegrationCredentialVisibility({
+        allowedIntegrationTypes: allowed,
+        oauthServices: [service],
+        blockVisibility: {
+          revealed: new Set(revealed ? [previewBlock.type] : []),
+          previewTagged: new Set(),
+          disabled: new Set(disabled ? [previewBlock.type] : []),
+        },
+      })
+
+    expect(visibility(null, true).isCredentialVisible(identity)).toBe(true)
+    expect(visibility(new Set([previewBlock.type]), true).isCredentialVisible(identity)).toBe(true)
+    expect(visibility(null, false).isCredentialVisible(identity)).toBe(false)
+    expect(visibility(null, true, true).isCredentialVisible(identity)).toBe(false)
+    expect(visibility(new Set(['slack_v2']), true).isCredentialVisible(identity)).toBe(false)
   })
 })

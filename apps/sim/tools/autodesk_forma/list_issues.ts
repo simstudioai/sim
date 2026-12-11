@@ -1,19 +1,20 @@
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import {
   ISSUE_PROPERTIES,
   NEXT_OFFSET_OUTPUT,
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
-import { FORMA_OFFSET_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_OFFSET_PARAMS,
+  FORMA_PROJECT_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListIssuesParams,
   AutodeskFormaListIssuesResponse,
 } from '@/tools/autodesk_forma/types'
 import {
+  customAttributeFilters,
   formaProjectUrl,
   issuesHeaders,
   joinList,
@@ -43,7 +44,7 @@ export const autodeskFormaListIssuesTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     status: {
       type: 'string',
@@ -80,13 +81,60 @@ export const autodeskFormaListIssuesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated LBS location IDs (exact location match)',
+      description:
+        'Comma-separated LBS location IDs; matches only the location itself, not its sublocations',
+    },
+    subLocationId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated LBS location IDs; matches the location and its sublocations',
+    },
+    issueIds: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated issue IDs to return',
+    },
+    createdBy: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Comma-separated Autodesk IDs of the users who created the issues',
+    },
+    startDate: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Start date or range: YYYY-MM-DD, start..end, start.., or ..end. Comma-separate several',
+    },
+    closedAt: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Closed date or range: a date (YYYY-MM-DD) or timestamp (YYYY-MM-DDThh:mm:ss.sz), start..end, start.., or ..end',
+    },
+    placementLineageUrn: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Comma-separated file lineage URNs: issues placed on those files (latest version; add @<version> to include that version and earlier ones)',
+    },
+    customAttributeFilters: {
+      type: 'json',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Custom attribute filters as a JSON object mapping an attribute definition ID to a value or a list of values, e.g. {"<definition id>": ["<list option id>"]}',
     },
     search: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Text matched against the issue title and display ID',
+      description: 'Case-insensitive partial match on title, description, and display ID',
     },
     displayId: {
       type: 'number',
@@ -98,19 +146,22 @@ export const autodeskFormaListIssuesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Due date filter (YYYY-MM-DD)',
+      description:
+        'Due date or range: YYYY-MM-DD, start..end, start.., or ..end (e.g., 2026-03-01..2026-03-31). Comma-separate several',
     },
     createdAt: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Created date filter (YYYY-MM-DD or YYYY-MM-DDThh:mm:ss.sz)',
+      description:
+        'Created date or range: a date (YYYY-MM-DD) or timestamp (YYYY-MM-DDThh:mm:ss.sz), start..end, start.., or ..end',
     },
     updatedAt: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Updated date filter (YYYY-MM-DD or YYYY-MM-DDThh:mm:ss.sz)',
+      description:
+        'Updated date or range: a date (YYYY-MM-DD) or timestamp (YYYY-MM-DDThh:mm:ss.sz), start..end, start.., or ..end',
     },
     deleted: {
       type: 'boolean',
@@ -143,6 +194,13 @@ export const autodeskFormaListIssuesTool: ToolConfig<
         'filter[assignedTo]': joinList(params.assignedTo),
         'filter[rootCauseId]': joinList(params.rootCauseId),
         'filter[locationId]': joinList(params.locationId),
+        'filter[subLocationId]': joinList(params.subLocationId),
+        'filter[id]': joinList(params.issueIds),
+        'filter[createdBy]': joinList(params.createdBy),
+        'filter[startDate]': params.startDate,
+        'filter[closedAt]': params.closedAt,
+        'filter[placements.lineageUrn]': joinList(params.placementLineageUrn),
+        ...customAttributeFilters(params.customAttributeFilters),
         'filter[search]': params.search,
         'filter[displayId]': optionalNumber(params.displayId, 'Display ID'),
         'filter[dueDate]': params.dueDate,

@@ -4,7 +4,14 @@ import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk_design_automation/utils'
 
-const LIST_OPERATIONS = ['list_engines', 'list_activities', 'list_activity_aliases']
+const LIST_OPERATIONS = [
+  'list_engines',
+  'list_activities',
+  'list_activity_aliases',
+  'list_activity_versions',
+  'list_app_bundles',
+]
+const ACTIVITY_NAME_OPERATIONS = ['list_activity_aliases', 'list_activity_versions']
 const WORK_ITEM_ID_OPERATIONS = ['get_work_item', 'cancel_work_item']
 const ACTIVITY_ID_OPERATIONS = ['get_activity', 'run_work_item']
 
@@ -18,7 +25,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
   name: 'Autodesk Design Automation',
   description: 'Run AutoCAD, Revit, Inventor, 3ds Max, and Fusion jobs in the Autodesk cloud',
   longDescription:
-    'Run Autodesk Design Automation (Automation API) Activities as WorkItems that process design files with AutoCAD, Revit, Inventor, 3ds Max, or Fusion engines in the cloud, then wait for the result or check and cancel WorkItems later. Look up available engines, Activities, their parameters and aliases, and the app nickname. Files go in and out by URL: pass signed URLs (for example from the Autodesk Object Storage signed URL operation) as WorkItem arguments. Running a WorkItem is billable and consumes Autodesk Flex tokens. Engine, Activity, and nickname lookups need an app-only (client credentials) connection with the code:all scope; WorkItems also accept a user connection, which must supply a signed Activity ID.',
+    'Run Autodesk Design Automation (Automation API) Activities as WorkItems that process design files with AutoCAD, Revit, Inventor, 3ds Max, or Fusion engines in the cloud, then wait for the result or check (one at a time or up to 50 at once) and cancel WorkItems later. Look up available engines, Activities, AppBundles, Activity parameters, versions, and aliases, the app nickname, and its service limits. Files go in and out by URL: pass signed URLs (for example from the Autodesk Object Storage signed URL operation) as WorkItem arguments. Running a WorkItem is billable and consumes Autodesk Flex tokens. Engine, Activity, AppBundle, nickname, and service-limit lookups need an app-only (client credentials) connection with the code:all scope; WorkItems also accept a user connection, which must supply a signed Activity ID.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_design_automation',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -35,9 +42,13 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
         list_activities: ['List activities'],
         get_activity: [{ text: 'Read activity', field: 'activityId', core: true }],
         list_activity_aliases: [{ text: 'List aliases of', field: 'activityName', core: true }],
+        list_activity_versions: [{ text: 'List versions of', field: 'activityName', core: true }],
+        list_app_bundles: ['List AppBundles'],
         get_nickname: ['Read app nickname'],
+        get_service_limits: ['Read service limits'],
         run_work_item: [{ text: 'Run', field: 'activityId', core: true }],
         get_work_item: [{ text: 'Check status of', field: 'workItemId', core: true }],
+        get_work_items_status: [{ text: 'Check status of', field: 'workItemIds', core: true }],
         cancel_work_item: [{ text: 'Cancel', field: 'workItemId', core: true }],
       },
     },
@@ -50,13 +61,17 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       options: [
         { label: 'Run WorkItem', id: 'run_work_item' },
         { label: 'Get WorkItem Status', id: 'get_work_item' },
+        { label: 'Get WorkItems Status (Batch)', id: 'get_work_items_status' },
         { label: 'Cancel WorkItem', id: 'cancel_work_item' },
         { label: 'List Activities', id: 'list_activities' },
         { label: 'Get Activity', id: 'get_activity' },
         { label: 'List Activity Aliases', id: 'list_activity_aliases' },
+        { label: 'List Activity Versions', id: 'list_activity_versions' },
+        { label: 'List AppBundles', id: 'list_app_bundles' },
         { label: 'List Engines', id: 'list_engines' },
         { label: 'Get Engine', id: 'get_engine' },
         { label: 'Get App Nickname', id: 'get_nickname' },
+        { label: 'Get Service Limits', id: 'get_service_limits' },
       ],
       value: () => 'list_activities',
     },
@@ -92,8 +107,8 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       title: 'Activity Name',
       type: 'short-input',
       placeholder: 'Unqualified name, e.g. MyActivity',
-      condition: { field: 'operation', value: 'list_activity_aliases' },
-      required: { field: 'operation', value: 'list_activity_aliases' },
+      condition: { field: 'operation', value: ACTIVITY_NAME_OPERATIONS },
+      required: { field: 'operation', value: ACTIVITY_NAME_OPERATIONS },
     },
     {
       id: 'workItemId',
@@ -102,6 +117,14 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       placeholder: 'WorkItem ID returned by Run WorkItem',
       condition: { field: 'operation', value: WORK_ITEM_ID_OPERATIONS },
       required: { field: 'operation', value: WORK_ITEM_ID_OPERATIONS },
+    },
+    {
+      id: 'workItemIds',
+      title: 'WorkItem IDs',
+      type: 'long-input',
+      placeholder: 'Up to 50 WorkItem IDs, comma or newline separated',
+      condition: { field: 'operation', value: 'get_work_items_status' },
+      required: { field: 'operation', value: 'get_work_items_status' },
     },
     {
       id: 'arguments',
@@ -166,9 +189,13 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       'autodesk_design_automation_list_activities',
       'autodesk_design_automation_get_activity',
       'autodesk_design_automation_list_activity_aliases',
+      'autodesk_design_automation_list_activity_versions',
+      'autodesk_design_automation_list_app_bundles',
       'autodesk_design_automation_get_nickname',
+      'autodesk_design_automation_get_service_limits',
       'autodesk_design_automation_run_work_item',
       'autodesk_design_automation_get_work_item',
+      'autodesk_design_automation_get_work_items_status',
       'autodesk_design_automation_cancel_work_item',
     ],
     config: {
@@ -188,6 +215,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
     activityId: { type: 'string', description: 'Fully qualified Activity ID (owner.name+alias)' },
     activityName: { type: 'string', description: 'Unqualified Activity name' },
     workItemId: { type: 'string', description: 'WorkItem ID' },
+    workItemIds: { type: 'string', description: 'Up to 50 WorkItem IDs, comma separated' },
     arguments: { type: 'json', description: 'WorkItem arguments keyed by Activity parameter' },
     waitForCompletion: { type: 'boolean', description: 'Wait for the WorkItem to finish' },
     limitProcessingTimeSec: { type: 'number', description: 'Maximum processing time in seconds' },
@@ -220,7 +248,26 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
     priorityPass: { type: 'boolean', description: 'Whether the engine accepts priority WorkItems' },
     engine: { type: 'string', description: 'Engine the Activity runs on' },
     commandLine: { type: 'json', description: 'Activity command lines' },
-    appbundles: { type: 'json', description: 'AppBundles the Activity loads' },
+    appbundles: {
+      type: 'json',
+      description: 'Fully qualified AppBundle IDs: those the Activity loads, or the listed page',
+    },
+    versions: { type: 'json', description: 'Activity version numbers' },
+    workItems: { type: 'json', description: 'Status of each WorkItem found (batch status)' },
+    statusErrors: {
+      type: 'json',
+      description: 'WorkItem IDs whose status could not be read, with the reason (id, message)',
+    },
+    frontendLimits: {
+      type: 'json',
+      description:
+        'Submission limits (limitPayloadSizeInKB, limitVersions, limitAliases, limitPublicAliases, limitAppUploadSizeInMB, limitMonthlyProcessingTimeInHours)',
+    },
+    backendLimits: {
+      type: 'json',
+      description:
+        'Per-engine limits keyed by engine name (limitProcessingTimeSec, limitTotalUncompressedAppsSizeInMB)',
+    },
     parameters: {
       type: 'json',
       description:

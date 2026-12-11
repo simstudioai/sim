@@ -39,6 +39,13 @@ export interface AutodeskFormaListIssuesParams
   updatedAt?: string
   deleted?: boolean
   sortBy?: string
+  issueIds?: string
+  subLocationId?: string
+  createdBy?: string
+  startDate?: string
+  closedAt?: string
+  placementLineageUrn?: string
+  customAttributeFilters?: unknown
 }
 
 export interface AutodeskFormaIssueParams extends AutodeskFormaProjectParams {
@@ -84,6 +91,37 @@ export interface AutodeskFormaListAttributeDefinitionsParams
     AutodeskFormaPageParams {
   dataType?: string
 }
+
+export interface AutodeskFormaListAttributeMappingsParams
+  extends AutodeskFormaProjectParams,
+    AutodeskFormaPageParams {
+  attributeDefinitionId?: string
+  mappedItemId?: string
+}
+
+export interface AutodeskFormaListRfiTypesParams
+  extends AutodeskFormaProjectParams,
+    AutodeskFormaPageParams {
+  rfiTypeStatus?: string
+}
+
+export interface AutodeskFormaListSubmittalPackagesParams
+  extends AutodeskFormaProjectParams,
+    AutodeskFormaPageParams {
+  search?: string
+  sort?: string
+  specId?: string
+}
+
+export interface AutodeskFormaListSubmittalSpecsParams
+  extends AutodeskFormaProjectParams,
+    AutodeskFormaPageParams {
+  search?: string
+  sort?: string
+}
+
+/** Params of the project-scoped `users/me` lookups (Issues and RFIs). */
+export type AutodeskFormaProjectUserParams = AutodeskFormaProjectParams
 
 export interface AutodeskFormaListRootCausesParams
   extends AutodeskFormaProjectParams,
@@ -244,6 +282,30 @@ export interface AutodeskFormaIssueResponse extends ToolResponse {
 
 export interface AutodeskFormaListIssueTypesResponse extends ToolResponse {
   output: PageOutput & { issueTypes: FormaRecord[] }
+}
+
+export interface AutodeskFormaListAttributeMappingsResponse extends ToolResponse {
+  output: PageOutput & { attributeMappings: FormaRecord[] }
+}
+
+export interface AutodeskFormaIssueUserProfileResponse extends ToolResponse {
+  output: FormaRecord
+}
+
+export interface AutodeskFormaListRfiTypesResponse extends ToolResponse {
+  output: PageOutput & { rfiTypes: FormaRecord[] }
+}
+
+export interface AutodeskFormaRfiUserProfileResponse extends ToolResponse {
+  output: FormaRecord
+}
+
+export interface AutodeskFormaListSubmittalPackagesResponse extends ToolResponse {
+  output: PageOutput & { packages: FormaRecord[] }
+}
+
+export interface AutodeskFormaListSubmittalSpecsResponse extends ToolResponse {
+  output: PageOutput & { specs: FormaRecord[] }
 }
 
 export interface AutodeskFormaListAttributeDefinitionsResponse extends ToolResponse {

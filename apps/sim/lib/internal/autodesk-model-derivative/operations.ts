@@ -18,6 +18,7 @@ import {
   createInternalToolFileResult,
   type InternalToolFileResult,
 } from '@/lib/internal/tool-operations/file-result'
+import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { formatAutodeskError } from '@/tools/autodesk/shared'
 import {
@@ -36,18 +37,28 @@ const PROCESSING_POLL_INITIAL_MS = 2000
 const PROCESSING_POLL_MAX_MS = 10_000
 const PROCESSING_MAX_WAIT_MS = 120_000
 
-const QUERY_OPERATORS = ['$in', '$prefix', '$eq', '$between', '$le', '$ge', '$contains']
+/** Operand count of each query operator: the path plus its values (`$in` takes one or more). */
+const QUERY_OPERAND_COUNTS: Record<string, { exact?: number; min: number; shape: string }> = {
+  $in: { min: 2, shape: '[path, value1, value2, ...]' },
+  $prefix: { exact: 2, min: 2, shape: '[path, prefix]' },
+  $eq: { exact: 2, min: 2, shape: '[path, value]' },
+  $between: { exact: 3, min: 3, shape: '[path, min, max]' },
+  $le: { exact: 2, min: 2, shape: '[path, value]' },
+  $ge: { exact: 2, min: 2, shape: '[path, value]' },
+  $contains: { exact: 2, min: 2, shape: '[path, words]' },
+}
+const QUERY_OPERATORS = Object.keys(QUERY_OPERAND_COUNTS)
 const QUERY_PAYLOADS = ['text', 'unit']
 const DEFAULT_QUERY_FIELDS = ['objectid', 'name', 'externalId', 'properties']
-const SVF2_UNDOWNLOADABLE_ROLES = new Set(['3d', 'graphics'])
 const CLOUDFRONT_COOKIE_PREFIX = 'CloudFront-'
 
 interface AutodeskModelDerivativeOperationContext {
   signal?: AbortSignal
 }
 
+const MAX_METADATA_MB = MAX_TOOL_RESPONSE_BODY_BYTES / (1024 * 1024)
 const TOO_LARGE_HINT =
-  'Turn on Force Get to fetch data over 20 MB (up to 800 MB), set an Object ID to read one branch, or use Query Properties to page through the results.'
+  'Set an Object ID to read one branch or object, or use Query Properties to page through the results.'
 
 function metadataErrorMessage(status: number, body: unknown): string {
   const base = formatAutodeskError(status, body)
@@ -77,7 +88,7 @@ async function requestUntilReady(
     } catch (error) {
       if (isPayloadSizeLimitError(error)) {
         throw new AutodeskOperationError(
-          `${label} is too large to return in one tool result. ${TOO_LARGE_HINT}`,
+          `${label} is over the ${MAX_METADATA_MB} MB a tool result can hold. ${TOO_LARGE_HINT}`,
           413
         )
       }
@@ -104,13 +115,19 @@ function objectIdParam(value: unknown): number | undefined {
   return id
 }
 
-function metadataUrl(input: AutodeskObjectTreeInput, suffix: string): string {
+function metadataUrl(
+  input: AutodeskObjectTreeInput,
+  suffix: string,
+  options: { directChildrenOnly?: boolean } = {}
+): string {
   const url = new URL(
     designPath(input.urn, `/metadata/${safeUrlPathSegment(input.modelGuid, 'modelGuid')}${suffix}`)
   )
-  if (toBooleanFromInput(input.forceGet) === true) url.searchParams.set('forceget', 'true')
   const objectId = objectIdParam(input.objectId)
-  if (objectId !== undefined) url.searchParams.set('objectid', String(objectId))
+  if (objectId !== undefined) {
+    url.searchParams.set('objectid', String(objectId))
+    if (options.directChildrenOnly) url.searchParams.set('level', '1')
+  }
   return url.toString()
 }
 
@@ -129,7 +146,8 @@ function metadataHeaders(input: AutodeskObjectTreeInput): Record<string, string>
 }
 
 /**
- * The object hierarchy of a model view.
+ * The object hierarchy of a model view, or one level of children under an object ID
+ * (`level=1`, the only depth Autodesk supports).
  *
  * @see https://aps.autodesk.com/en/docs/model-derivative/v2/reference/http/metadata/urn-metadata-guid-GET/
  */
@@ -138,7 +156,7 @@ export async function getAutodeskObjectTree(
   context: AutodeskModelDerivativeOperationContext
 ) {
   const result = await requestUntilReady(
-    metadataUrl(input, ''),
+    metadataUrl(input, '', { directChildrenOnly: true }),
     { method: 'GET', headers: metadataHeaders(input) },
     'Autodesk object tree',
     context.signal
@@ -190,10 +208,17 @@ function queryOf(value: unknown): Record<string, unknown> {
       400
     )
   }
-  const operands = query[keys[0]]
-  if (!Array.isArray(operands) || operands.length < 2 || typeof operands[0] !== 'string') {
+  const operator = keys[0]
+  const operands = query[operator]
+  const arity = QUERY_OPERAND_COUNTS[operator]
+  if (
+    !Array.isArray(operands) ||
+    typeof operands[0] !== 'string' ||
+    operands.length < arity.min ||
+    (arity.exact !== undefined && operands.length !== arity.exact)
+  ) {
     throw new AutodeskOperationError(
-      'The query operator takes an array whose first element is the attribute or property path, e.g. ["properties.Dimensions.Width", 0.6]',
+      `${operator} takes ${arity.shape}, where path is the attribute or property path (e.g., "properties.Dimensions.Width")`,
       400
     )
   }
@@ -286,43 +311,6 @@ export async function queryAutodeskProperties(
   }
 }
 
-interface ManifestMatch {
-  outputType: string | null
-  undownloadable: boolean
-}
-
-/** Finds a derivative URN in the manifest tree, noting whether it is 3D SVF2 content. */
-function findDerivative(manifest: unknown, derivativeUrn: string): ManifestMatch | null {
-  const visit = (
-    nodes: unknown,
-    outputType: string | null,
-    inside3d: boolean
-  ): ManifestMatch | null => {
-    for (const node of toArray(nodes)) {
-      const resource = toRecord(node)
-      const role = toStringOrNull(resource.role)
-      const is3d = inside3d || role === '3d'
-      if (toStringOrNull(resource.urn) === derivativeUrn) {
-        return {
-          outputType,
-          undownloadable:
-            outputType === 'svf2' &&
-            (is3d || (role !== null && SVF2_UNDOWNLOADABLE_ROLES.has(role))),
-        }
-      }
-      const nested = visit(resource.children, outputType, is3d)
-      if (nested) return nested
-    }
-    return null
-  }
-  for (const entry of toArray(toRecord(manifest).derivatives)) {
-    const derivative = toRecord(entry)
-    const match = visit(derivative.children, toStringOrNull(derivative.outputType), false)
-    if (match) return match
-  }
-  return null
-}
-
 function cloudFrontCookie(setCookies: string[]): string {
   const pairs = setCookies
     .map((cookie) => cookie.split(';', 1)[0]?.trim() ?? '')
@@ -343,9 +331,9 @@ function derivativeFileName(derivativeUrn: string): string {
 }
 
 /**
- * Downloads one derivative file (an OBJ, STL, STEP, PDF, property database, ...) into a Sim file:
- * check the manifest so 3D SVF2 content (which Autodesk does not allow downloading) is refused
- * up front, fetch signed CloudFront cookies, then GET the CDN URL with them.
+ * Downloads one derivative file (an OBJ, STL, STEP, PDF, thumbnail, property database, ...) into a
+ * Sim file: fetch signed CloudFront cookies, then GET the CDN URL with them. SVF2 geometry has no
+ * URN in the manifest, so it can never be requested here.
  *
  * @see https://aps.autodesk.com/en/docs/model-derivative/v2/reference/http/derivatives/urn-manifest-derivativeUrn-signedcookies-GET/
  */
@@ -359,19 +347,6 @@ export async function downloadAutodeskDerivative(
     region: input.region ?? undefined,
     credentialRegion: input.credentialRegion ?? undefined,
   })
-
-  const manifest = await autodeskJsonRequest(
-    designPath(input.urn, '/manifest'),
-    { method: 'GET', headers },
-    { label: 'Autodesk manifest', signal: context.signal }
-  )
-  const match = findDerivative(manifest.data, derivativeUrn)
-  if (match?.undownloadable) {
-    throw new AutodeskOperationError(
-      'Autodesk does not allow downloading 3D SVF2 derivatives. Translate to a file format such as OBJ, STL, STEP, or IFC and download that derivative instead.',
-      400
-    )
-  }
 
   const signedUrl = new URL(
     designPath(

@@ -75,10 +75,10 @@ export const autodeskManufacturingDataModelListHubsTool: ToolConfig<
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { data } = await readMfgGraphQl(response)
     const { results, nextCursor, pageSize } = graphQlList(
-      data.hubBasicInfoAcrossRegions ?? data.hubs
+      params?.allRegions ? data.hubBasicInfoAcrossRegions : data.hubs
     )
     return {
       success: true,

@@ -46,7 +46,6 @@ export interface AutodeskModelDerivativeTranslateParams extends AutodeskModelDer
 export interface AutodeskModelDerivativeObjectTreeParams extends AutodeskModelDerivativeUrnParams {
   modelGuid: string
   objectId?: number | string
-  forceGet?: boolean
   forceReparse?: boolean
   derivativeFormat?: string
 }
@@ -69,6 +68,17 @@ export interface AutodeskModelDerivativeThumbnailParams extends AutodeskModelDer
 export interface AutodeskModelDerivativeDownloadParams extends AutodeskModelDerivativeUrnParams {
   derivativeUrn: string
   fileName?: string
+}
+
+export interface AutodeskModelDerivativeSpecifyReferencesParams
+  extends AutodeskModelDerivativeUrnParams {
+  filename: string
+  references: unknown
+}
+
+export interface AutodeskModelDerivativeCheckDerivativeParams
+  extends AutodeskModelDerivativeUrnParams {
+  derivativeUrn: string
 }
 
 export interface AutodeskManifestMessage {
@@ -97,6 +107,8 @@ export interface AutodeskManifestResource {
   urn: string
   status: string | null
   outputType: string | null
+  resolution: number[] | null
+  viewableID: string | null
 }
 
 export interface AutodeskManifest {
@@ -169,4 +181,12 @@ export interface AutodeskModelDerivativeQueryPropertiesResponse extends ToolResp
 
 export interface AutodeskModelDerivativeFileResponse extends ToolResponse {
   output: { file: unknown }
+}
+
+export interface AutodeskModelDerivativeSpecifyReferencesResponse extends ToolResponse {
+  output: { result: string | null; urn: string | null }
+}
+
+export interface AutodeskModelDerivativeCheckDerivativeResponse extends ToolResponse {
+  output: { ready: boolean; size: number | null }
 }

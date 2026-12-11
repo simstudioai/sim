@@ -5,8 +5,10 @@ import type {
 } from '@/tools/autodesk_docs/types'
 import {
   AUTODESK_DOCS_BASE_PARAMS,
+  buildFilterQuery,
   dataManagementHeaders,
   dataManagementUrl,
+  filtersParam,
   HUB_ID_PARAM,
   mapProject,
   PAGE_LIMIT_PARAM,
@@ -35,6 +37,7 @@ export const autodeskDocsListProjectsTool: ToolConfig<
   params: {
     ...AUTODESK_DOCS_BASE_PARAMS,
     hubId: HUB_ID_PARAM,
+    filters: filtersParam('{"extension.type": "projects:autodesk.bim360:Project"}'),
     pageNumber: PAGE_NUMBER_PARAM,
     pageLimit: PAGE_LIMIT_PARAM,
   },
@@ -42,7 +45,7 @@ export const autodeskDocsListProjectsTool: ToolConfig<
     url: (params) =>
       dataManagementUrl(
         `/project/v1/hubs/${encodeURIComponent(ensureDataManagementProjectId(params.hubId))}/projects`,
-        pageQuery(params)
+        { ...buildFilterQuery(params.filters), ...pageQuery(params) }
       ),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),

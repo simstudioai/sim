@@ -17,6 +17,20 @@ export const FORMA_PROJECT_PARAMS = {
   },
 } as const satisfies ToolParams
 
+/**
+ * The region override for ACC APIs that read a region header (Issues, Account Admin). Unlike the
+ * other Autodesk APIs, an unset region sends no header and ACC routes the request itself.
+ */
+export const FORMA_REGION_PARAMS = {
+  region: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description:
+      'Data center region: US, EMEA, AUS, CAN, DEU, IND, JPN, or GBR. Leave empty to let ACC route the request automatically (an app-only credential uses its saved region when it has one)',
+  },
+} as const satisfies ToolParams
+
 export const FORMA_HUB_PARAMS = {
   hubId: {
     type: 'string',
@@ -34,7 +48,7 @@ export const FORMA_ACT_AS_USER_PARAMS = {
     required: false,
     visibility: 'user-only',
     description:
-      'With an app-only credential, the ACC user ID or Autodesk ID to act as (sent as x-user-id). The API requires it for app-only calls; a user connection ignores it',
+      'ACC user ID or Autodesk ID to act as, sent as x-user-id. Optional with an app-only credential; required when the app uses user impersonation. Ignored with a user connection',
   },
 } as const satisfies ToolParams
 
@@ -53,7 +67,7 @@ export const FORMA_ISSUE_FIELD_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Issue description (max 10,000 characters)',
+    description: 'Issue description (max 1,000 characters)',
   },
   assignedTo: {
     type: 'string',
@@ -89,7 +103,7 @@ export const FORMA_ISSUE_FIELD_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Location as free text (max 8,300 characters)',
+    description: 'Location as free text (max 250 characters)',
   },
   rootCauseId: {
     type: 'string',

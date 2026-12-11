@@ -54,5 +54,12 @@ export const autodeskManufacturingDataModelCustomQueryTool: ToolConfig<
     output: customQueryOutput(await readMfgGraphQl(response)),
   }),
 
-  outputs: CUSTOM_QUERY_OUTPUTS,
+  outputs: {
+    ...CUSTOM_QUERY_OUTPUTS,
+    pointValue: {
+      ...CUSTOM_QUERY_OUTPUTS.pointValue,
+      description:
+        'Rate-limit points the query cost. The Manufacturing Data Model does not return this yet, so it is null until Autodesk adds it',
+    },
+  },
 }

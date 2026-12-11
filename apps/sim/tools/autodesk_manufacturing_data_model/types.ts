@@ -22,6 +22,7 @@ export interface MfgListHubsParams extends MfgBaseParams, MfgPageParams {
 export interface MfgListProjectsParams extends MfgBaseParams, MfgPageParams {
   hubId: string
   projectName?: string
+  archived?: boolean | string
 }
 
 export interface MfgListFoldersParams extends MfgBaseParams, MfgPageParams {
@@ -33,6 +34,8 @@ export interface MfgListItemsParams extends MfgBaseParams, MfgPageParams {
   hubId?: string
   folderId?: string
   projectId?: string
+  itemName?: string
+  itemType?: string
 }
 
 export interface MfgGetDesignParams extends MfgBaseParams {
@@ -56,6 +59,18 @@ export interface MfgGetPhysicalPropertiesParams extends MfgBaseParams {
   modelId: string
   waitForCompletion?: boolean
   maxWaitSeconds?: number
+}
+
+export interface MfgGetComponentParams extends MfgBaseParams {
+  componentId: string
+  propertyScope?: string
+  propertyNames?: string
+}
+
+export interface MfgSearchParams extends MfgBaseParams, MfgPageParams {
+  hubId: string
+  searchQuery: string
+  resultTypes?: string
 }
 
 export interface MfgCustomQueryParams extends MfgBaseParams {
@@ -196,6 +211,38 @@ export interface MfgGetPhysicalPropertiesResponse extends ToolResponse {
       height: MfgMeasure | null
     } | null
   }
+}
+
+export interface MfgProperty {
+  name: string | null
+  value: unknown
+  displayValue: string | null
+  definitionId: string | null
+  specification: string | null
+  units: string | null
+}
+
+export interface MfgGetComponentResponse extends ToolResponse {
+  output: {
+    id: string | null
+    name: string | null
+    partNumber: string | null
+    description: string | null
+    materialName: string | null
+    properties: MfgProperty[]
+  }
+}
+
+interface MfgSearchResult {
+  name: string | null
+  score: number | null
+  type: string | null
+  id: string | null
+  matches: Array<{ propertyId: string | null; text: string | null }>
+}
+
+export interface MfgSearchResponse extends ToolResponse {
+  output: MfgPage & { results: MfgSearchResult[] }
 }
 
 export interface MfgCustomQueryResponse extends ToolResponse {

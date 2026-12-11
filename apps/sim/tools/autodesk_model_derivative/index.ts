@@ -1,3 +1,4 @@
+export { autodeskModelDerivativeCheckDerivativeTool } from '@/tools/autodesk_model_derivative/check_derivative'
 export { autodeskModelDerivativeDeleteManifestTool } from '@/tools/autodesk_model_derivative/delete_manifest'
 export { autodeskModelDerivativeDownloadDerivativeTool } from '@/tools/autodesk_model_derivative/download_derivative'
 export { autodeskModelDerivativeGetManifestTool } from '@/tools/autodesk_model_derivative/get_manifest'
@@ -7,5 +8,6 @@ export { autodeskModelDerivativeGetThumbnailTool } from '@/tools/autodesk_model_
 export { autodeskModelDerivativeListFormatsTool } from '@/tools/autodesk_model_derivative/list_formats'
 export { autodeskModelDerivativeListModelViewsTool } from '@/tools/autodesk_model_derivative/list_model_views'
 export { autodeskModelDerivativeQueryPropertiesTool } from '@/tools/autodesk_model_derivative/query_properties'
+export { autodeskModelDerivativeSpecifyReferencesTool } from '@/tools/autodesk_model_derivative/specify_references'
 export { autodeskModelDerivativeTranslateTool } from '@/tools/autodesk_model_derivative/translate'
 export * from '@/tools/autodesk_model_derivative/types'

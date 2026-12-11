@@ -11,26 +11,22 @@ import {
   requiredId,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecGetDistinctPropertyValuesParams,
   AecGetDistinctPropertyValuesResponse,
 } from '@/tools/autodesk_aec_data_model/types'
 import {
   AEC_DATA_MODEL_GRAPHQL_URL,
+  AEC_DISTINCT_VALUES_DEFAULT,
   AEC_PAGE_LIMITS,
+  AEC_REGION_PARAM,
   aecHeaders,
   buildElementFilterQuery,
   readAecGraphQl,
 } from '@/tools/autodesk_aec_data_model/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
-
-const DEFAULT_VALUES_LIMIT = 200
 
 const QUERY = `query GetDistinctPropertyValues($elementGroupId: ID!, $name: String!, $filter: ElementFilterInput, $pagination: PaginationInput, $valuesLimit: Int) {
   distinctPropertyValuesInElementGroupByName(elementGroupId: $elementGroupId, name: $name, filter: $filter, pagination: $pagination) {
@@ -53,7 +49,7 @@ export const autodeskAecDataModelGetDistinctPropertyValuesTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     elementGroupId: {
       type: 'string',
       required: true,
@@ -79,7 +75,7 @@ export const autodeskAecDataModelGetDistinctPropertyValuesTool: ToolConfig<
       description: 'RSQL element filter. Joined to Category with and',
     },
     valuesLimit: limitParam(
-      `Distinct values to return per property definition (1-${AEC_PAGE_LIMITS.distinctValues}, default ${DEFAULT_VALUES_LIMIT})`
+      `Distinct values to return per property definition (1-${AEC_PAGE_LIMITS.distinctValues}, default ${AEC_DISTINCT_VALUES_DEFAULT})`
     ),
     cursor: CURSOR_PARAM,
     limit: limitParam('Property definitions per page (a name can match several definitions)'),
@@ -100,7 +96,7 @@ export const autodeskAecDataModelGetDistinctPropertyValuesTool: ToolConfig<
           pagination: paginationInput(params.cursor, pageLimit(params.limit, 'limit')),
           valuesLimit:
             pageLimit(params.valuesLimit, 'valuesLimit', AEC_PAGE_LIMITS.distinctValues) ??
-            DEFAULT_VALUES_LIMIT,
+            AEC_DISTINCT_VALUES_DEFAULT,
         },
       }
     },

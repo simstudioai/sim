@@ -228,17 +228,10 @@ const AUTODESK_DEFAULT_TOOL_SCOPES = [
   'data:search',
   'account:read',
   'viewables:read',
-  'user-profile:read',
 ]
 
-/** Scopes only some Autodesk tools need: ACC admin writes, Design Automation, and OSS buckets. */
-const AUTODESK_OPTIONAL_SCOPES = [
-  'account:write',
-  'code:all',
-  'bucket:create',
-  'bucket:read',
-  'bucket:delete',
-]
+/** Scopes only some Autodesk tools need: Design Automation and OSS buckets. */
+const AUTODESK_OPTIONAL_SCOPES = ['code:all', 'bucket:create', 'bucket:read', 'bucket:delete']
 
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
@@ -1910,7 +1903,8 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         authType: 'oauth',
         icon: AutodeskIcon,
         baseProviderIcon: AutodeskIcon,
-        scopes: [...AUTODESK_DEFAULT_TOOL_SCOPES, ...AUTODESK_OPTIONAL_SCOPES],
+        // `openid` is consent-only: the userinfo endpoint answers 403 without it, and no tool needs it.
+        scopes: ['openid', ...AUTODESK_DEFAULT_TOOL_SCOPES, ...AUTODESK_OPTIONAL_SCOPES],
         defaultToolScopes: AUTODESK_DEFAULT_TOOL_SCOPES,
         optionalScopes: AUTODESK_OPTIONAL_SCOPES,
       },

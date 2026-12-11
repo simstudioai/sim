@@ -1,10 +1,6 @@
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import { ISSUE_OUTPUT } from '@/tools/autodesk_forma/outputs'
-import { FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import { FORMA_PROJECT_PARAMS, FORMA_REGION_PARAMS } from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaIssueParams,
   AutodeskFormaIssueResponse,
@@ -27,7 +23,7 @@ export const autodeskFormaGetIssueTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     issueId: {
       type: 'string',

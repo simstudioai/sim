@@ -91,5 +91,10 @@ export const autodeskOssGetObjectTool: ToolConfig<
       optional: true,
       nullable: true,
     },
+    blockSizes: {
+      type: 'array',
+      description: 'Sizes in bytes of the chunks the object was uploaded in',
+      items: { type: 'number' },
+    },
   },
 }

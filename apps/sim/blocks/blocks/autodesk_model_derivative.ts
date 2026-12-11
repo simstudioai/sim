@@ -1,7 +1,8 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
+import { mapperOperation, toolCallArg } from '@/blocks/utils'
 import { AUTODESK_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 import { getTrigger } from '@/triggers'
 
@@ -14,11 +15,14 @@ const URN_OPERATIONS = [
   'get_properties',
   'query_properties',
   'get_thumbnail',
+  'check_derivative',
   'download_derivative',
+  'specify_references',
 ]
 const MODEL_VIEW_OPERATIONS = ['get_object_tree', 'get_properties', 'query_properties']
 const METADATA_READ_OPERATIONS = ['get_object_tree', 'get_properties']
 const DERIVATIVE_FORMAT_OPERATIONS = ['translate', ...MODEL_VIEW_OPERATIONS]
+const DERIVATIVE_URN_OPERATIONS = ['check_derivative', 'download_derivative']
 
 /** Shows a translate-only field for the listed output formats. */
 function forOutputTypes(types: string[]) {
@@ -39,7 +43,7 @@ export const AutodeskModelDerivativeBlock: BlockConfig = {
   name: 'Autodesk Model Derivative',
   description: 'Translate CAD and BIM designs and read their model data',
   longDescription:
-    'Use the Autodesk Platform Services Model Derivative API to translate 2D and 3D designs (Revit, IFC, DWG, Inventor, Navisworks, and 60+ other formats) into viewer-ready SVF2/SVF derivatives or into thumbnail, OBJ, STL, STEP, IGES, IFC, and DWG exports, optionally waiting for the job to finish. Check translation status from the manifest, list model views, read the object tree and every object property, query properties by ID, name, or value with pagination, download a thumbnail or any derivative file, and delete derivatives. Translations are rated: beyond the monthly free tier each job consumes Autodesk Flex tokens, and other calls count toward basic interactions. Takes either a Model Derivative URN or a raw OSS object ID, and works with a user connection or an app-only credential.',
+    'Use the Autodesk Platform Services Model Derivative API to translate 2D and 3D designs (Revit, IFC, DWG, Inventor, Navisworks, and 60+ other formats) into viewer-ready SVF2/SVF derivatives or into thumbnail, OBJ, STL, STEP, IGES, IFC, and DWG exports, optionally waiting for the job to finish. Register the referenced files of a multi-file design, check translation status from the manifest, list model views, read the object tree and every object property, query properties by ID, name, or value with pagination, check a derivative’s size, download a thumbnail or any derivative file, and delete derivatives. Translations are rated: beyond the monthly free tier each job consumes Autodesk Flex tokens, and other calls count toward basic interactions. Takes either a Model Derivative URN or a raw OSS object ID, and works with a user connection or an app-only credential.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_model_derivative',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -74,7 +78,14 @@ export const AutodeskModelDerivativeBlock: BlockConfig = {
           { text: 'Download thumbnail of', field: 'urn', core: true },
           { text: 'at', field: 'width' },
         ],
+        check_derivative: [
+          { text: 'Check size of derivative', field: 'derivativeUrn', core: true },
+        ],
         download_derivative: [{ text: 'Download derivative', field: 'derivativeUrn', core: true }],
+        specify_references: [
+          { text: 'Register references of', field: 'urn', core: true },
+          { text: 'from', field: 'references' },
+        ],
         list_formats: ['List supported translation formats'],
       },
     },
@@ -92,7 +103,9 @@ export const AutodeskModelDerivativeBlock: BlockConfig = {
         { label: 'Get Properties', id: 'get_properties' },
         { label: 'Query Properties', id: 'query_properties' },
         { label: 'Get Thumbnail', id: 'get_thumbnail' },
+        { label: 'Check Derivative', id: 'check_derivative' },
         { label: 'Download Derivative', id: 'download_derivative' },
+        { label: 'Specify References', id: 'specify_references' },
         { label: 'Delete Manifest', id: 'delete_manifest' },
         { label: 'List Supported Formats', id: 'list_formats' },
       ],
@@ -125,6 +138,24 @@ export const AutodeskModelDerivativeBlock: BlockConfig = {
       placeholder: 'Base64 URN or urn:adsk.objects:os.object:<bucket>/<object>',
       condition: { field: 'operation', value: URN_OPERATIONS },
       required: { field: 'operation', value: URN_OPERATIONS },
+    },
+    {
+      id: 'topFilename',
+      title: 'Top-Level File Name',
+      type: 'short-input',
+      placeholder: 'e.g., scissors.iam',
+      condition: { field: 'operation', value: 'specify_references' },
+      required: { field: 'operation', value: 'specify_references' },
+    },
+    {
+      id: 'references',
+      title: 'Referenced Files',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '[{"urn": "urn:adsk.objects:os.object:<bucket>/blade.ipt", "relativePath": "Components/blade.ipt", "filename": "blade.ipt"}]',
+      condition: { field: 'operation', value: 'specify_references' },
+      required: { field: 'operation', value: 'specify_references' },
     },
     {
       id: 'outputType',
@@ -435,13 +466,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       mode: 'advanced',
     },
     {
-      id: 'forceGet',
-      title: 'Allow Over 20 MB',
-      type: 'switch',
-      condition: { field: 'operation', value: METADATA_READ_OPERATIONS },
-      mode: 'advanced',
-    },
-    {
       id: 'forceReparse',
       title: 'Reparse Property Data',
       type: 'switch',
@@ -478,8 +502,8 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       title: 'Derivative URN',
       type: 'short-input',
       placeholder: 'urn:adsk.viewing:fs.file:... from the manifest resources',
-      condition: { field: 'operation', value: 'download_derivative' },
-      required: { field: 'operation', value: 'download_derivative' },
+      condition: { field: 'operation', value: DERIVATIVE_URN_OPERATIONS },
+      required: { field: 'operation', value: DERIVATIVE_URN_OPERATIONS },
     },
     {
       id: 'fileName',
@@ -490,6 +514,7 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       mode: 'advanced',
     },
     ...getTrigger('autodesk_model_derivative_translation_finished').subBlocks,
+    ...getTrigger('autodesk_model_derivative_translation_updated').subBlocks,
   ],
   tools: {
     access: [
@@ -500,17 +525,23 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       'autodesk_model_derivative_get_properties',
       'autodesk_model_derivative_query_properties',
       'autodesk_model_derivative_get_thumbnail',
+      'autodesk_model_derivative_check_derivative',
       'autodesk_model_derivative_download_derivative',
+      'autodesk_model_derivative_specify_references',
       'autodesk_model_derivative_delete_manifest',
       'autodesk_model_derivative_list_formats',
     ],
     config: {
       tool: (params) => `autodesk_model_derivative_${params.operation}`,
-      params: (params) => {
-        const isTranslate = params.operation === 'translate'
+      params: (params, context?: BlockToolParamsContext) => {
+        const operation = mapperOperation(params, context)
+        const isTranslate = operation === 'translate'
         return {
           region: optionalString(params.region),
-          modelGuid: optionalString(isTranslate ? params.objModelGuid : params.modelGuid),
+          modelGuid: isTranslate
+            ? (optionalString(params.objModelGuid) ??
+              toolCallArg(context, optionalString(params.modelGuid)))
+            : optionalString(params.modelGuid),
           objectIds: params.objectIds === '' ? undefined : params.objectIds,
           thumbnailSize: optionalNumber(params.thumbnailSize),
           tolerance: optionalNumber(params.tolerance),
@@ -523,6 +554,11 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
           limit: optionalNumber(params.limit),
           width: optionalNumber(params.width),
           fileName: optionalString(params.fileName),
+          filename:
+            operation === 'specify_references'
+              ? (optionalString(params.topFilename) ??
+                toolCallArg(context, optionalString(params.filename)))
+              : undefined,
         }
       },
     },
@@ -561,23 +597,30 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
     offset: { type: 'number', description: 'Query results to skip' },
     limit: { type: 'number', description: 'Query page size' },
     objectId: { type: 'number', description: 'Object ID to limit a read to' },
-    forceGet: { type: 'boolean', description: 'Allow metadata over 20 MB' },
     forceReparse: { type: 'boolean', description: 'Reparse property data' },
     derivativeFormat: { type: 'string', description: 'latest or fallback derivatives' },
     width: { type: 'number', description: 'Thumbnail size' },
-    derivativeUrn: { type: 'string', description: 'Derivative URN to download' },
+    derivativeUrn: { type: 'string', description: 'Derivative URN to check or download' },
+    topFilename: { type: 'string', description: 'File name of the top-level design' },
+    references: { type: 'json', description: 'Referenced files of a multi-file design' },
     fileName: { type: 'string', description: 'File name for a download' },
   },
   outputs: {
     urn: {
       type: 'string',
       description: 'URN of the source design',
-      condition: { field: 'operation', value: ['translate', 'get_manifest', 'delete_manifest'] },
+      condition: {
+        field: 'operation',
+        value: ['translate', 'get_manifest', 'delete_manifest', 'specify_references'],
+      },
     },
     result: {
       type: 'string',
       description: 'Result reported by Autodesk',
-      condition: { field: 'operation', value: ['translate', 'delete_manifest'] },
+      condition: {
+        field: 'operation',
+        value: ['translate', 'delete_manifest', 'specify_references'],
+      },
     },
     acceptedJobs: {
       type: 'json',
@@ -632,7 +675,7 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
     resources: {
       type: 'array',
       description:
-        'Every derivative resource with a URN (guid, type, role, mime, name, urn, status, outputType)',
+        'Every derivative resource with a URN (guid, type, role, mime, name, urn, status, outputType, resolution, viewableID)',
       condition: { field: 'operation', value: 'get_manifest' },
     },
     views: {
@@ -660,6 +703,16 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       description: 'Offset of the next query page, or null on the last page',
       condition: { field: 'operation', value: 'query_properties' },
     },
+    ready: {
+      type: 'boolean',
+      description: 'False while Autodesk is still processing the derivative',
+      condition: { field: 'operation', value: 'check_derivative' },
+    },
+    size: {
+      type: 'number',
+      description: 'Size of the derivative in bytes, when ready',
+      condition: { field: 'operation', value: 'check_derivative' },
+    },
     file: {
       type: 'file',
       description: 'Downloaded thumbnail or derivative file',
@@ -673,6 +726,9 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
   },
   triggers: {
     enabled: true,
-    available: ['autodesk_model_derivative_translation_finished'],
+    available: [
+      'autodesk_model_derivative_translation_finished',
+      'autodesk_model_derivative_translation_updated',
+    ],
   },
 }

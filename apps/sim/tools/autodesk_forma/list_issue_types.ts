@@ -1,14 +1,14 @@
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import {
   ISSUE_TYPE_PROPERTIES,
   NEXT_OFFSET_OUTPUT,
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
-import { FORMA_OFFSET_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_OFFSET_PARAMS,
+  FORMA_PROJECT_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListIssueTypesParams,
   AutodeskFormaListIssueTypesResponse,
@@ -42,7 +42,7 @@ export const autodeskFormaListIssueTypesTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     includeSubtypes: {
       type: 'boolean',

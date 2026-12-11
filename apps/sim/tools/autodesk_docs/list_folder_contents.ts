@@ -9,8 +9,8 @@ import {
   buildFilterQuery,
   dataManagementHeaders,
   dataManagementUrl,
-  FILTERS_PARAM,
   FOLDER_OUTPUT_PROPERTIES,
+  filtersParam,
   ITEM_OUTPUT_PROPERTIES,
   includedOf,
   mapFolder,
@@ -69,7 +69,7 @@ export const autodeskDocsListFolderContentsTool: ToolConfig<
       description:
         'Return only this extension type, e.g. items:autodesk.bim360:File or folders:autodesk.bim360:Folder; comma-separate several',
     },
-    filters: FILTERS_PARAM,
+    filters: filtersParam('{"lastModifiedTime-ge": "2026-01-01"}'),
     includeHidden: {
       type: 'boolean',
       required: false,

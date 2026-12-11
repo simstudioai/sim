@@ -15,6 +15,7 @@ import {
 import { AutodeskDocsOperationError } from '@/lib/internal/autodesk-docs/errors'
 import { autodeskApiUrl, autodeskHeaders, formatAutodeskError } from '@/tools/autodesk/shared'
 import { dataManagementHeaders } from '@/tools/autodesk_docs/utils'
+import { upgradeAutodeskHttpUrl } from '@/tools/autodesk_oss/utils'
 
 /** How long a signed S3 URL stays valid; uploads and downloads start right after they are issued. */
 const SIGNED_URL_MINUTES = 10
@@ -24,12 +25,29 @@ export interface AutodeskDocsAuth {
   userId?: string
 }
 
+/**
+ * Reads a JSON body. An unreadable error body reads as `null` so the status still reports; an
+ * unreadable success body throws, so its real cause surfaces instead of a missing-field message.
+ */
 async function readJson(response: Response, label: string, signal?: AbortSignal) {
-  return readResponseJsonWithLimit<unknown>(response, {
+  if (!response.ok) {
+    return readResponseJsonWithLimit<unknown>(response, {
+      maxBytes: MAX_JSON_API_RESPONSE_BYTES,
+      label,
+      signal,
+    }).catch(() => null)
+  }
+  const text = await readResponseTextWithLimit(response, {
     maxBytes: MAX_JSON_API_RESPONSE_BYTES,
     label,
     signal,
-  }).catch(() => null)
+  })
+  if (!text.trim()) return null
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    throw new AutodeskDocsOperationError(`${label} was not valid JSON`, 502)
+  }
 }
 
 async function requestAps(
@@ -157,7 +175,8 @@ export interface SignedDownload {
 
 /**
  * A signed S3 URL for the object's bytes. A large object can come back `chunked` (one URL per byte
- * range); asking again with `public-resource-fallback=true` returns a single URL instead.
+ * range); asking again with `public-resource-fallback=true` returns a single URL instead. A
+ * `fallback` URL on an `http:` Autodesk host is moved to `https:`.
  */
 export async function getSignedDownloadUrl(
   auth: AutodeskDocsAuth,
@@ -182,7 +201,10 @@ export async function getSignedDownloadUrl(
       502
     )
   }
-  return { url, size: typeof body.size === 'number' ? body.size : null }
+  return {
+    url: upgradeAutodeskHttpUrl(url),
+    size: typeof body.size === 'number' ? body.size : null,
+  }
 }
 
 async function fetchSignedUrl(

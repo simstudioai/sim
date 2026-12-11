@@ -21,7 +21,7 @@ export const autodeskModelDerivativeGetPropertiesTool: InternalToolConfig<
   id: 'autodesk_model_derivative_get_properties',
   name: 'Autodesk Model Derivative Get Properties',
   description:
-    'Get the properties of every object in a model view, or of one object. Data over 20 MB needs Force Get; for large models prefer Query Properties.',
+    'Get the properties of every object in a model view, or of one object. Results over 10 MB fail: for large models use Query Properties, which pages through the objects.',
   version: '1.0.0',
   effect: 'read',
 

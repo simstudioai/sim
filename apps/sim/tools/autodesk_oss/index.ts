@@ -1,3 +1,4 @@
+export { autodeskOssCopyObjectTool } from '@/tools/autodesk_oss/copy_object'
 export { autodeskOssCreateBucketTool } from '@/tools/autodesk_oss/create_bucket'
 export { autodeskOssCreateSignedUrlTool } from '@/tools/autodesk_oss/create_signed_url'
 export { autodeskOssDeleteBucketTool } from '@/tools/autodesk_oss/delete_bucket'

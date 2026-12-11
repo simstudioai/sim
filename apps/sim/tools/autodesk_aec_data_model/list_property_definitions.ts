@@ -10,18 +10,16 @@ import {
   requiredId,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecListPropertyDefinitionsParams,
   AecListPropertyDefinitionsResponse,
 } from '@/tools/autodesk_aec_data_model/types'
 import {
   AEC_DATA_MODEL_GRAPHQL_URL,
+  AEC_REGION_PARAM,
   aecHeaders,
+  parsePropertyNames,
   readAecGraphQl,
 } from '@/tools/autodesk_aec_data_model/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
@@ -33,15 +31,6 @@ const QUERY = `query GetPropertyDefinitions($elementGroupId: ID!, $filter: Prope
     results { id name specification description isHidden isReadOnly units { name } }
   }
 }`
-
-/** Comma- or newline-separated names, trimmed, blanks dropped. */
-function parseNames(value: unknown): string[] {
-  if (typeof value !== 'string') return []
-  return value
-    .split(/[,\n]/)
-    .map((name) => name.trim())
-    .filter(Boolean)
-}
 
 export const autodeskAecDataModelListPropertyDefinitionsTool: ToolConfig<
   AecListPropertyDefinitionsParams,
@@ -57,7 +46,7 @@ export const autodeskAecDataModelListPropertyDefinitionsTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     elementGroupId: {
       type: 'string',
       required: true,
@@ -79,7 +68,7 @@ export const autodeskAecDataModelListPropertyDefinitionsTool: ToolConfig<
     method: 'POST',
     headers: aecHeaders,
     body: (params) => {
-      const names = parseNames(params.propertyNames)
+      const names = parsePropertyNames(params.propertyNames)
       return {
         query: QUERY,
         variables: {

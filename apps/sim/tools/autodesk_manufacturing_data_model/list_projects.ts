@@ -32,13 +32,24 @@ const QUERY = `query GetProjects($hubId: ID!, $filter: ProjectFilterInput, $pagi
   }
 }`
 
+/** `ProjectFilterInput.archived`: a boolean or 'true'/'false'; blank keeps both. */
+function parseArchived(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value
+  const text = optionalText(value)?.toLowerCase()
+  if (!text) return undefined
+  if (text === 'true') return true
+  if (text === 'false') return false
+  throw new Error('archived must be true, false, or empty')
+}
+
 export const autodeskManufacturingDataModelListProjectsTool: ToolConfig<
   MfgListProjectsParams,
   MfgListProjectsResponse
 > = {
   id: 'autodesk_manufacturing_data_model_list_projects',
   name: 'Autodesk Manufacturing Data Model List Projects',
-  description: 'List the projects in a Fusion hub, one page at a time.',
+  description:
+    'List the projects in a Fusion hub, one page at a time, optionally by exact name or archived status.',
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_USER_OAUTH,
@@ -58,6 +69,13 @@ export const autodeskManufacturingDataModelListProjectsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Return only the project with exactly this name',
     },
+    archived: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Archived status to keep: true for only archived projects, false for only active ones; empty for both',
+    },
     cursor: CURSOR_PARAM,
     limit: limitParam('Projects per page'),
   },
@@ -68,11 +86,16 @@ export const autodeskManufacturingDataModelListProjectsTool: ToolConfig<
     headers: mfgHeaders,
     body: (params) => {
       const name = optionalText(params.projectName)
+      const archived = parseArchived(params.archived)
+      const filter = {
+        ...(name ? { name } : {}),
+        ...(archived !== undefined ? { archived } : {}),
+      }
       return {
         query: QUERY,
         variables: {
           hubId: requiredId(params.hubId, 'Hub ID'),
-          filter: name ? { name } : undefined,
+          filter: Object.keys(filter).length > 0 ? filter : undefined,
           pagination: paginationInput(params.cursor, pageLimit(params.limit, 'limit')),
         },
       }

@@ -59,13 +59,6 @@ export const AUTODESK_MD_DERIVATIVE_FORMAT_PARAM = {
 
 /** Switches shared by the object tree and all-properties reads. */
 export const METADATA_READ_PARAMS = {
-  forceGet: {
-    type: 'boolean',
-    required: false,
-    visibility: 'user-or-llm',
-    description:
-      'Fetch data larger than 20 MB (up to 800 MB) instead of failing with HTTP 413 (forceget)',
-  },
   forceReparse: {
     type: 'boolean',
     required: false,
@@ -84,7 +77,6 @@ export function metadataReadInput(params: AutodeskModelDerivativeObjectTreeParam
     urn: params.urn,
     modelGuid: params.modelGuid,
     objectId: params.objectId,
-    forceGet: params.forceGet,
     forceReparse: params.forceReparse,
     derivativeFormat: params.derivativeFormat,
   }
@@ -151,6 +143,9 @@ function collectResources(
     const resource = toRecord(node)
     const urn = toStringOrNull(resource.urn)
     if (urn) {
+      const resolution = Array.isArray(resource.resolution)
+        ? resource.resolution.filter((value): value is number => Number.isInteger(value))
+        : []
       into.push({
         guid: toStringOrNull(resource.guid),
         type: toStringOrNull(resource.type),
@@ -160,6 +155,8 @@ function collectResources(
         urn,
         status: toStringOrNull(resource.status),
         outputType,
+        resolution: resolution.length > 0 ? resolution : null,
+        viewableID: toStringOrNull(resource.viewableID),
       })
     }
     collectResources(resource.children, outputType, into)
@@ -250,6 +247,17 @@ const MANIFEST_RESOURCE_PROPERTIES = {
   outputType: {
     type: 'string',
     description: 'Output type of the derivative the resource belongs to (e.g., obj, svf2)',
+    nullable: true,
+  },
+  resolution: {
+    type: 'array',
+    description: 'Thumbnail resources only: [width, height] in pixels',
+    items: { type: 'number' },
+    nullable: true,
+  },
+  viewableID: {
+    type: 'string',
+    description: 'ID of the viewable the resource belongs to, when it has one',
     nullable: true,
   },
 } as const satisfies Record<string, ToolOutputProperty>

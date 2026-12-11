@@ -10,9 +10,14 @@ import {
   readResponseJsonWithLimit,
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import { AUTODESK_OAUTH, formatAutodeskError } from '@/tools/autodesk/shared'
+import {
+  AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN,
+  AUTODESK_OAUTH,
+  formatAutodeskError,
+} from '@/tools/autodesk/shared'
 import type {
   AutodeskManifest,
+  AutodeskManifestDerivative,
   AutodeskModelDerivativeTranslateParams,
   AutodeskModelDerivativeTranslateResponse,
 } from '@/tools/autodesk_model_derivative/types'
@@ -36,11 +41,7 @@ const logger = createLogger('AutodeskModelDerivativeTranslate')
 
 const OUTPUT_TYPES = ['svf2', 'svf', 'thumbnail', 'obj', 'stl', 'step', 'iges', 'ifc', 'dwg']
 const VIEWABLE_TYPES = new Set(['svf', 'svf2'])
-const VIEW_SETS: Record<string, string[]> = {
-  '2d,3d': ['2d', '3d'],
-  '3d': ['3d'],
-  '2d': ['2d'],
-}
+const VIEW_TYPES = ['2d', '3d']
 const THUMBNAIL_SIZES = [100, 200, 400]
 const OBJ_UNITS = [
   'meter',
@@ -60,7 +61,6 @@ const IGES_SURFACE_TYPES = ['bounded', 'trimmed', 'wireframe']
 const IGES_SHEET_TYPES = ['open', 'surface', 'shell', 'wireframe']
 const IGES_SOLID_TYPES = ['solid', 'surface', 'wireframe']
 const FILE_STRUCTURES = ['single', 'multiple']
-const WEBHOOK_WORKFLOW_PATTERN = /^[A-Za-z0-9-]{1,36}$/
 
 const POLL_INITIAL_INTERVAL_MS = 5000
 const POLL_MAX_INTERVAL_MS = 15_000
@@ -79,6 +79,19 @@ function pick(value: unknown, allowed: readonly string[], label: string): string
   const text = String(value).trim()
   if (!allowed.includes(text)) throw new Error(`${label} must be one of ${allowed.join(', ')}`)
   return text
+}
+
+/** `views` from a comma-separated list such as "2d,3d" or "3D"; defaults to both. */
+function viewsOf(value: unknown): string[] {
+  if (!hasValue(value)) return VIEW_TYPES
+  const views = String(value)
+    .split(',')
+    .map((view) => view.trim().toLowerCase())
+    .filter(Boolean)
+  if (views.length === 0) return VIEW_TYPES
+  const invalid = views.find((view) => !VIEW_TYPES.includes(view))
+  if (invalid !== undefined) throw new Error('Views must be "2d,3d", "3d", or "2d"')
+  return VIEW_TYPES.filter((view) => views.includes(view))
 }
 
 function toleranceOf(value: unknown): number | undefined {
@@ -190,7 +203,7 @@ function buildTranslationJob(params: AutodeskModelDerivativeTranslateParams) {
 
   const format: Record<string, unknown> = { type: outputType }
   if (VIEWABLE_TYPES.has(outputType)) {
-    format.views = VIEW_SETS[params.views?.trim() || '2d,3d'] ?? VIEW_SETS['2d,3d']
+    format.views = viewsOf(params.views)
   }
   const advanced = advancedOptionsFor(outputType, params)
   if (Object.keys(advanced).length > 0) format.advanced = advanced
@@ -198,7 +211,7 @@ function buildTranslationJob(params: AutodeskModelDerivativeTranslateParams) {
   const misc: Record<string, unknown> = {}
   const workflow = params.webhookWorkflow?.trim()
   if (workflow) {
-    if (!WEBHOOK_WORKFLOW_PATTERN.test(workflow)) {
+    if (!AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN.test(workflow)) {
       throw new Error('Webhook workflow ID must be 1-36 letters, digits, or hyphens')
     }
     misc.workflow = workflow
@@ -255,13 +268,23 @@ async function fetchManifest(
   return { status: response.status, manifest: mapManifest(data) }
 }
 
-function failureMessage(manifest: AutodeskManifest): string {
-  const messages = manifest.derivatives
-    .flatMap((derivative) => derivative.messages)
+function failureMessage(derivative: AutodeskManifestDerivative): string {
+  const messages = derivative.messages
     .filter((message) => message.type === 'error' && message.message)
     .map((message) => message.message)
   const detail = messages.length > 0 ? `: ${messages.slice(0, 3).join('; ')}` : ''
-  return `Translation ${manifest.status ?? 'failed'}${detail}`
+  return `Translation to ${derivative.outputType} ${derivative.status ?? 'failed'}${detail}`
+}
+
+/**
+ * The manifest entry for the requested output format. A job that adds a format to a finished
+ * manifest leaves the top-level status at success, so only this entry says whether it is done.
+ */
+function requestedDerivative(
+  manifest: AutodeskManifest,
+  outputType: string
+): AutodeskManifestDerivative | undefined {
+  return manifest.derivatives.find((derivative) => derivative.outputType === outputType)
 }
 
 /** Polls the manifest until the translation finishes, fails, or the run's time runs out. */
@@ -271,6 +294,7 @@ async function waitForTranslation(
   context?: { signal?: AbortSignal }
 ): Promise<AutodeskModelDerivativeTranslateResponse> {
   if (!result.success || params.waitForCompletion !== true) return result
+  const outputType = String(params.outputType).trim()
   const signal = context?.signal
   const startedAt = Date.now()
   let attempt = 0
@@ -293,16 +317,14 @@ async function waitForTranslation(
         return { ...result, success: false, error: polled.error }
       }
       manifest = polled.manifest
-      const finished =
-        manifest.progress === 'complete' ||
-        (manifest.status !== null && FINISHED_STATUSES.has(manifest.status))
-      if (!finished) continue
-      if (manifest.status !== 'success') {
+      const derivative = requestedDerivative(manifest, outputType)
+      if (!derivative?.status || !FINISHED_STATUSES.has(derivative.status)) continue
+      if (derivative.status !== 'success') {
         return {
           ...result,
           output: { ...result.output, manifest },
           success: false,
-          error: failureMessage(manifest),
+          error: failureMessage(derivative),
         }
       }
       return { ...result, output: { ...result.output, manifest } }
@@ -320,7 +342,7 @@ async function waitForTranslation(
     ...result,
     ...(manifest ? { output: { ...result.output, manifest } } : {}),
     success: false,
-    error: `Translation did not finish within ${MAX_POLL_TIME_MS / 1000}s (last progress: ${manifest?.progress ?? 'unknown'}). It keeps running: use Get Manifest to check on it.`,
+    error: `Translation did not finish within ${MAX_POLL_TIME_MS / 1000}s (last ${outputType} progress: ${(manifest && requestedDerivative(manifest, outputType)?.progress) ?? 'unknown'}). It keeps running: use Get Manifest to check on it.`,
   }
 }
 
@@ -485,7 +507,7 @@ export const autodeskModelDerivativeTranslateTool: ToolConfig<
       visibility: 'user-only',
       default: false,
       description:
-        'Poll the manifest until the translation finishes and return it; otherwise return as soon as the job is accepted',
+        'Poll the manifest until the requested output format finishes and return it; otherwise return as soon as the job is accepted',
     },
   },
 

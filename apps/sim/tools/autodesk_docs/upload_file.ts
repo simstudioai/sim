@@ -51,7 +51,7 @@ export const autodeskDocsUploadFileTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Name to store the file under (defaults to the uploaded file name). For a new version, a different name renames the file.',
+        'Name to store the file under. A new file defaults to the uploaded file name; a new version keeps the current file name. For a new version, a different name renames the file.',
     },
     folderKind: FOLDER_KIND_PARAM,
   },
@@ -76,7 +76,8 @@ export const autodeskDocsUploadFileTool: InternalToolConfig<
     },
     version: {
       type: 'json',
-      description: 'The new version',
+      description: 'The new version, or null when Autodesk does not return it',
+      nullable: true,
       properties: VERSION_OUTPUT_PROPERTIES,
     },
     objectId: {

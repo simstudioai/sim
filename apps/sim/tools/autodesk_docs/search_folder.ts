@@ -9,7 +9,7 @@ import {
   buildFilterQuery,
   dataManagementHeaders,
   dataManagementUrl,
-  FILTERS_PARAM,
+  filtersParam,
   ITEM_OUTPUT_PROPERTIES,
   includedOf,
   MAX_SEARCH_PAGE_NUMBER,
@@ -69,7 +69,7 @@ export const autodeskDocsSearchFolderTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Text the file name must contain (case-sensitive)',
     },
-    filters: FILTERS_PARAM,
+    filters: filtersParam('{"lastModifiedTime-ge": "2026-01-01", "fileType": ["dwg", "pdf"]}'),
     pageNumber: {
       type: 'number',
       required: false,

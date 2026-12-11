@@ -5,9 +5,13 @@
     "get_activity": "getActivity",
     "get_engine": "getEngine",
     "get_nickname": "getAppNickname",
+    "get_service_limits": "getServiceLimits",
     "get_work_item": "getWorkItemStatus",
+    "get_work_items_status": "getWorkItemsStatusBatch",
     "list_activities": "listActivities",
     "list_activity_aliases": "listActivityAliases",
+    "list_activity_versions": "listActivityVersions",
+    "list_app_bundles": "listAppBundles",
     "list_engines": "listEngines",
     "run_work_item": "runWorkItem"
   },

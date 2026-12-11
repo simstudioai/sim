@@ -60,21 +60,16 @@ export function resolveDesignAutomationRegion(
   )
 }
 
-/** A unified Design Automation v3 URL for a path such as `/engines`. */
+/**
+ * A unified Design Automation v3 URL for a path such as `/engines`. The page token goes back
+ * URL-encoded as a whole: the API returns it already percent-encoded (`...%3D`), and the official
+ * SDK encodes it again (`%253D`), which is the only form recorded working against the live API.
+ */
 export function designAutomationUrl(path: string, page?: string | null): string {
   const url = autodeskApiUrl(`/da/v3${path}`)
   const token = page?.trim()
   if (!token) return url
-  return `${url}?page=${encodePageToken(token)}`
-}
-
-/**
- * Page tokens come back already URL-encoded (base64 with `%3D` padding), and the API expects them
- * sent back as-is. A token made only of URL-safe and percent-escape characters is passed through;
- * anything else is encoded so it cannot change the query.
- */
-function encodePageToken(token: string): string {
-  return /^[A-Za-z0-9%._~-]+$/.test(token) ? token : encodeURIComponent(token)
+  return `${url}?page=${encodeURIComponent(token)}`
 }
 
 /** Headers for a Design Automation call: bearer auth, JSON accept, and the `region` header. */
@@ -106,15 +101,18 @@ export function requireFullyQualifiedId(value: string | undefined, label: string
   return id
 }
 
-/** A fully qualified engine or Activity ID encoded as one path segment. */
+/**
+ * A fully qualified engine or Activity ID encoded as one path segment. The `+` before the alias
+ * stays literal, as the official SDK sends it (a legal path character, never a space in a path).
+ */
 export function fullyQualifiedIdSegment(value: string, label: string): string {
-  return safeUrlPathSegment(requireFullyQualifiedId(value, label), label)
+  return safeUrlPathSegment(requireFullyQualifiedId(value, label), label).replace(/%2B/g, '+')
 }
 
 /** An unqualified Activity name (no owner, no alias), encoded as one path segment. */
 export function unqualifiedActivitySegment(value: string): string {
   const name = value?.trim() ?? ''
-  if (name.includes('+')) {
+  if (name.includes('+') || name.includes('.')) {
     throw new Error(
       'Activity name must be unqualified: just the name, without the owner prefix or +alias (for example MyActivity)'
     )
@@ -124,11 +122,14 @@ export function unqualifiedActivitySegment(value: string): string {
 
 /**
  * Credential policy for the WorkItem endpoints, which accept a user connection or an app-only
- * credential. `code:all` is optional for user connections, so it is checked per tool.
+ * credential. `code:all` is optional for user connections, so it is checked per tool. The
+ * resolved `credentialType` tells Run WorkItem whether the Activity signature a user connection
+ * needs is required.
  */
 export const AUTODESK_DESIGN_AUTOMATION_OAUTH = {
   ...AUTODESK_OAUTH,
   requiredScopes: ['code:all'],
+  authoritativeParams: ['credentialType'],
 } as const satisfies OAuthConfig
 
 /** The auth and region params every Design Automation tool takes. */
@@ -222,7 +223,7 @@ export const WORK_ITEM_OUTPUTS = {
   status: {
     type: 'string',
     description:
-      'WorkItem status: pending, inprogress, success, cancelled, failedLimitProcessingTime, failedDownload, failedInstructions, failedUpload, or failedUploadOptional',
+      'WorkItem status: pending, inprogress, success, cancelled, failedLimitProcessingTime, failedDownload, failedInstructions, failedUpload, failedUploadOptional, or failedLimitDataSize',
   },
   progress: {
     type: 'string',

@@ -16,7 +16,7 @@ export const autodeskModelDerivativeDownloadDerivativeTool: InternalToolConfig<
   id: 'autodesk_model_derivative_download_derivative',
   name: 'Autodesk Model Derivative Download Derivative',
   description:
-    'Download one derivative file (up to 100 MB), such as an OBJ, STL, STEP, IFC, PDF sheet, or property database, as a file. 3D SVF2 derivatives cannot be downloaded.',
+    'Download one derivative file (up to 100 MB), such as an OBJ, STL, STEP, IFC, PDF sheet, or property database, as a file. SVF2 viewable geometry has no derivative URN, so it cannot be downloaded.',
   version: '1.0.0',
   effect: 'read',
 

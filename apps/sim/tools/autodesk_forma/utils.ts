@@ -180,6 +180,31 @@ export function parseJsonValue(value: unknown, label: string): unknown {
   }
 }
 
+/**
+ * Issue custom attribute filters as `filter[customAttributes][<definitionId>]=a,b` query entries,
+ * from a JSON object mapping each attribute definition ID to a value or a list of values.
+ */
+export function customAttributeFilters(value: unknown): Record<string, string> {
+  const parsed = parseJsonValue(value, 'Custom attribute filters')
+  if (parsed === undefined) return {}
+  if (!isRecordLike(parsed) || Array.isArray(parsed)) {
+    throw new Error(
+      'Custom attribute filters must be a JSON object of { "<attribute definition ID>": values }'
+    )
+  }
+  const query: Record<string, string> = {}
+  for (const [definitionId, values] of Object.entries(parsed)) {
+    const id = definitionId.trim()
+    if (!/^[\w-]+$/.test(id)) {
+      throw new Error('Custom attribute filter keys must be attribute definition IDs')
+    }
+    const list =
+      typeof values === 'number' || typeof values === 'boolean' ? String(values) : joinList(values)
+    if (list) query[`filter[customAttributes][${id}]`] = list
+  }
+  return query
+}
+
 /** Copies the listed keys from a provider record, mapping missing values to `null`. */
 function pickFields(
   value: unknown,
@@ -260,6 +285,7 @@ const ISSUE_FIELDS = [
 
 const ISSUE_ARRAY_FIELDS = [
   'linkedDocuments',
+  'placements',
   'permittedStatuses',
   'permittedAttributes',
   'watchers',
@@ -329,6 +355,79 @@ const ROOT_CAUSE_FIELDS = [
   'isActive',
   'deletedAt',
   'deletedBy',
+] as const
+
+const ATTRIBUTE_MAPPING_FIELDS = [
+  'id',
+  'attributeDefinitionId',
+  'mappedItemType',
+  'mappedItemId',
+  'order',
+  'createdAt',
+  'createdBy',
+  'updatedAt',
+  'updatedBy',
+  'deletedAt',
+  'deletedBy',
+] as const
+
+/** Fields of an RFI type as listed by the RFIs v3 rfi-types reference page. */
+const RFI_TYPE_FIELDS = [
+  'id',
+  'name',
+  'wfType',
+  'status',
+  'isDefault',
+  'dueDateOffset',
+  'locationDescription',
+  'costImpact',
+  'scheduleImpact',
+  'priority',
+  'reference',
+] as const
+
+const RFI_TYPE_ARRAY_FIELDS = [
+  'projectReviewer',
+  'projectCoordinator',
+  'manager',
+  'watchers',
+  'discipline',
+  'category',
+] as const
+
+/** Fields of an RFI response or draft response, as listed by the RFI GET reference page. */
+const RFI_RESPONSE_FIELDS = [
+  'id',
+  'state',
+  'rfiId',
+  'text',
+  'status',
+  'createdBy',
+  'onBehalf',
+  'isEditable',
+  'createdAt',
+  'updatedBy',
+  'updatedAt',
+  'deletedAt',
+] as const
+
+const SUBMITTAL_PACKAGE_FIELDS = [
+  'id',
+  'specId',
+  'title',
+  'identifier',
+  'description',
+  'specIdentifier',
+] as const
+
+const SUBMITTAL_SPEC_FIELDS = [
+  'id',
+  'title',
+  'identifier',
+  'createdBy',
+  'createdAt',
+  'updatedBy',
+  'updatedAt',
 ] as const
 
 /** Fields of an RFI (v3) as listed by the search and get reference pages. */
@@ -581,6 +680,76 @@ export function mapRootCauseCategory(value: unknown): Record<string, unknown> {
   return {
     ...pickFields(value, ROOT_CAUSE_CATEGORY_FIELDS),
     rootCauses: rootCauses.map((rootCause) => pickFields(rootCause, ROOT_CAUSE_FIELDS)),
+  }
+}
+
+export function mapAttributeMapping(value: unknown): Record<string, unknown> {
+  return pickFields(value, ATTRIBUTE_MAPPING_FIELDS)
+}
+
+export function mapRfiType(value: unknown): Record<string, unknown> {
+  return pickFields(value, RFI_TYPE_FIELDS, RFI_TYPE_ARRAY_FIELDS)
+}
+
+/** An RFI's `responses` or `draftResponses` list, each entry reduced to its documented fields. */
+export function mapRfiResponses(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.map((entry) => pickFields(entry, RFI_RESPONSE_FIELDS)) : []
+}
+
+export function mapSubmittalPackage(value: unknown): Record<string, unknown> {
+  return pickFields(value, SUBMITTAL_PACKAGE_FIELDS)
+}
+
+export function mapSubmittalSpec(value: unknown): Record<string, unknown> {
+  return pickFields(value, SUBMITTAL_SPEC_FIELDS)
+}
+
+/**
+ * The Issues `users/me` profile. `newIssue` is the `issues.new` object, present only when the user
+ * can create issues; its `permittedStatuses` are the statuses a new issue may take.
+ */
+export function mapIssueUserProfile(value: unknown): Record<string, unknown> {
+  const record = toRecord(value)
+  const issues = toRecord(record.issues)
+  return {
+    id: typeof record.id === 'string' ? record.id : null,
+    isProjectAdmin: typeof record.isProjectAdmin === 'boolean' ? record.isProjectAdmin : null,
+    permissionLevels: Array.isArray(record.permissionLevels) ? record.permissionLevels : [],
+    newIssue: isRecordLike(issues.new)
+      ? pickFields(issues.new, [], ['permittedActions', 'permittedAttributes', 'permittedStatuses'])
+      : null,
+  }
+}
+
+/** One RFI workflow's permitted create statuses: `{ status, maxAssignees, requiredAttributes, permittedAttributes }`. */
+function mapRfiPermittedStatuses(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value)
+    ? value.map((entry) =>
+        pickFields(entry, ['status', 'maxAssignees'], ['requiredAttributes', 'permittedAttributes'])
+      )
+    : []
+}
+
+/**
+ * The RFIs `users/me` profile. `createRfi` holds the statuses the user may create an RFI in, per
+ * workflow type (US, EU), and is null when the user cannot create RFIs.
+ */
+export function mapRfiUserProfile(value: unknown): Record<string, unknown> {
+  const record = toRecord(value)
+  const createRfi = toRecord(record.permittedActions).createRfi
+  const permittedStatuses = toRecord(toRecord(createRfi).permittedStatuses)
+  return {
+    user: isRecordLike(record.user) ? pickFields(record.user, ['id', 'name', 'role']) : null,
+    workflow: isRecordLike(record.workflow)
+      ? pickFields(record.workflow, ['type'], ['roles'])
+      : null,
+    defaultRfiType: typeof record.defaultRfiType === 'string' ? record.defaultRfiType : null,
+    createRfi: isRecordLike(createRfi)
+      ? {
+          wfUS: mapRfiPermittedStatuses(permittedStatuses.wfUS),
+          wfEU: mapRfiPermittedStatuses(permittedStatuses.wfEU),
+        }
+      : null,
   }
 }
 

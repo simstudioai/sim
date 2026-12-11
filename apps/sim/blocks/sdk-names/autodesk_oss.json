@@ -1,6 +1,7 @@
 {
   "namespace": "autodeskOss",
   "methods": {
+    "copy_object": "copyObject",
     "create_bucket": "createBucket",
     "create_signed_url": "createSignedUrl",
     "delete_bucket": "deleteBucket",

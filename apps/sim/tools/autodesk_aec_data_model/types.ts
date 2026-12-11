@@ -18,13 +18,38 @@ export interface AecListProjectsParams extends AecBaseParams, AecPageParams {
 
 export interface AecListElementGroupsParams extends AecBaseParams, AecPageParams {
   projectId: string
+  folderId?: string
   filterQuery?: string
 }
 
-export interface AecQueryElementsParams extends AecBaseParams, AecPageParams {
-  elementGroupId: string
+interface AecElementFilterParams {
   category?: string
   filterQuery?: string
+}
+
+export interface AecQueryElementsParams
+  extends AecBaseParams,
+    AecPageParams,
+    AecElementFilterParams {
+  elementGroupId: string
+  propertyNames?: string
+}
+
+export interface AecQueryProjectElementsParams
+  extends AecBaseParams,
+    AecPageParams,
+    AecElementFilterParams {
+  projectId: string
+  propertyNames?: string
+}
+
+export interface AecListReferencingElementsParams
+  extends AecBaseParams,
+    AecPageParams,
+    AecElementFilterParams {
+  elementId: string
+  referenceName: string
+  propertyNames?: string
 }
 
 export interface AecGetElementParams extends AecBaseParams, AecPageParams {
@@ -36,11 +61,20 @@ export interface AecListPropertyDefinitionsParams extends AecBaseParams, AecPage
   propertyNames?: string
 }
 
-export interface AecGetDistinctPropertyValuesParams extends AecBaseParams, AecPageParams {
+export interface AecGetDistinctPropertyValuesParams
+  extends AecBaseParams,
+    AecPageParams,
+    AecElementFilterParams {
   elementGroupId: string
   propertyName: string
-  category?: string
-  filterQuery?: string
+  valuesLimit?: number
+}
+
+export interface AecGetDistinctPropertyValuesByIdParams
+  extends AecBaseParams,
+    AecElementFilterParams {
+  elementGroupId: string
+  propertyDefinitionId: string
   valuesLimit?: number
 }
 
@@ -87,7 +121,7 @@ export interface AecProperty {
   units: string | null
 }
 
-interface AecElement {
+export interface AecElement {
   id: string | null
   name: string | null
   externalElementId: string | null
@@ -105,9 +139,21 @@ interface AecPropertyDefinition {
   units: string | null
 }
 
+interface AecDistinctValue {
+  value: unknown
+  count: number | null
+}
+
 interface AecDistinctPropertyValues {
   definitionId: string | null
-  values: Array<{ value: unknown; count: number | null }>
+  values: AecDistinctValue[]
+}
+
+interface AecReference {
+  name: string | null
+  displayValue: string | null
+  elementId: string | null
+  elementName: string | null
 }
 
 export interface AecListHubsResponse extends ToolResponse {
@@ -126,6 +172,16 @@ export interface AecQueryElementsResponse extends ToolResponse {
   output: AecPage & { totalCount: number | null; elements: AecElement[] }
 }
 
+export interface AecQueryProjectElementsResponse extends ToolResponse {
+  output: AecPage & {
+    elements: Array<AecElement & { elementGroupId: string | null; elementGroupName: string | null }>
+  }
+}
+
+export interface AecListReferencingElementsResponse extends ToolResponse {
+  output: AecPage & { totalCount: number | null; elements: AecElement[] }
+}
+
 export interface AecGetElementResponse extends ToolResponse {
   output: AecPage & {
     id: string | null
@@ -133,6 +189,7 @@ export interface AecGetElementResponse extends ToolResponse {
     elementGroupId: string | null
     elementGroupName: string | null
     properties: AecProperty[]
+    references: AecReference[]
   }
 }
 
@@ -142,6 +199,10 @@ export interface AecListPropertyDefinitionsResponse extends ToolResponse {
 
 export interface AecGetDistinctPropertyValuesResponse extends ToolResponse {
   output: AecPage & { results: AecDistinctPropertyValues[] }
+}
+
+export interface AecGetDistinctPropertyValuesByIdResponse extends ToolResponse {
+  output: AecDistinctPropertyValues
 }
 
 export interface AecCustomQueryResponse extends ToolResponse {

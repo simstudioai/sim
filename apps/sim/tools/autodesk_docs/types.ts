@@ -8,6 +8,9 @@ interface AutodeskDocsBaseParams {
   userId?: string
 }
 
+/** The `filters` param: field to value, as `buildFilterQuery` reads it. */
+type AutodeskDocsFilters = string | Record<string, unknown>
+
 /** Paging params of the Data Management list endpoints (`page[number]`, `page[limit]`). */
 interface AutodeskDocsPageParams {
   pageNumber?: number
@@ -104,7 +107,9 @@ export interface AutodeskDocsPageOutput {
   nextPageNumber: number | null
 }
 
-export type AutodeskDocsListHubsParams = AutodeskDocsBaseParams
+export interface AutodeskDocsListHubsParams extends AutodeskDocsBaseParams {
+  filters?: AutodeskDocsFilters
+}
 
 export interface AutodeskDocsListHubsResponse extends ToolResponse {
   output: { hubs: AutodeskDocsHub[] }
@@ -122,6 +127,7 @@ export interface AutodeskDocsListProjectsParams
   extends AutodeskDocsBaseParams,
     AutodeskDocsPageParams {
   hubId: string
+  filters?: AutodeskDocsFilters
 }
 
 export interface AutodeskDocsListProjectsResponse extends ToolResponse {
@@ -164,7 +170,7 @@ export interface AutodeskDocsListFolderContentsParams
   folderId: string
   contentType?: string
   extensionType?: string
-  filters?: string | Record<string, unknown>
+  filters?: AutodeskDocsFilters
   includeHidden?: boolean
 }
 
@@ -180,7 +186,7 @@ export interface AutodeskDocsSearchFolderParams extends AutodeskDocsBaseParams {
   folderId: string
   fileType?: string
   nameContains?: string
-  filters?: string | Record<string, unknown>
+  filters?: AutodeskDocsFilters
   pageNumber?: number
 }
 
@@ -207,6 +213,7 @@ export interface AutodeskDocsListItemVersionsParams
     AutodeskDocsPageParams {
   projectId: string
   itemId: string
+  filters?: AutodeskDocsFilters
 }
 
 export interface AutodeskDocsListItemVersionsResponse extends ToolResponse {
@@ -253,7 +260,7 @@ export interface AutodeskDocsUploadFileParams extends AutodeskDocsBaseParams {
 export interface AutodeskDocsUploadFileResponse extends ToolResponse {
   output: {
     item: AutodeskDocsItem | null
-    version: AutodeskDocsVersion
+    version: AutodeskDocsVersion | null
     objectId: string
   }
 }
@@ -279,5 +286,37 @@ export interface AutodeskDocsRenameItemParams extends AutodeskDocsBaseParams {
 }
 
 export interface AutodeskDocsRenameItemResponse extends ToolResponse {
+  output: { item: AutodeskDocsItem }
+}
+
+export interface AutodeskDocsUpdateFolderParams extends AutodeskDocsBaseParams {
+  projectId: string
+  folderId: string
+  folderName?: string
+  parentFolderId?: string
+  hidden?: boolean
+}
+
+export interface AutodeskDocsUpdateFolderResponse extends ToolResponse {
+  output: { folder: AutodeskDocsFolder }
+}
+
+export interface AutodeskDocsGetItemParentParams extends AutodeskDocsBaseParams {
+  projectId: string
+  itemId: string
+}
+
+export interface AutodeskDocsGetItemParentResponse extends ToolResponse {
+  output: { folder: AutodeskDocsFolder }
+}
+
+export interface AutodeskDocsCopyFileParams extends AutodeskDocsBaseParams {
+  projectId: string
+  versionId: string
+  folderId: string
+  fileName?: string
+}
+
+export interface AutodeskDocsCopyFileResponse extends ToolResponse {
   output: { item: AutodeskDocsItem }
 }

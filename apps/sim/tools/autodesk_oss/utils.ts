@@ -51,8 +51,8 @@ export function bucketKeySegment(bucketKey: string): string {
 }
 
 /** The URL-encoded path segment for an object key; a `/` inside the key is encoded, not split. */
-function objectKeySegment(objectKey: string): string {
-  return safeUrlPathSegment(objectKey, 'objectKey', { allowSeparators: true })
+export function objectKeySegment(objectKey: string, paramName = 'objectKey'): string {
+  return safeUrlPathSegment(objectKey, paramName, { allowSeparators: true })
 }
 
 /** `https://developer.api.autodesk.com/oss/v2/buckets/{bucketKey}/objects/{objectKey}` plus a suffix. */
@@ -60,6 +60,23 @@ export function ossObjectUrl(bucketKey: string, objectKey: string, suffix = ''):
   return autodeskApiUrl(
     `/oss/v2/buckets/${bucketKeySegment(bucketKey)}/objects/${objectKeySegment(objectKey)}${suffix}`
   )
+}
+
+/**
+ * A signed OSS URL with an `http:` Autodesk host moved to `https:`. The OSS spec's `fallback`
+ * download example is `http://developer.api.autodesk.com/oss/v2/signedresources/…`; Autodesk's API
+ * hosts serve HTTPS, and the URL carries its own signature, so only the scheme changes. Any other
+ * URL is returned as is, for the caller's own checks to judge.
+ */
+export function upgradeAutodeskHttpUrl(value: string): string {
+  if (!URL.canParse(value)) return value
+  const url = new URL(value)
+  const host = url.hostname.toLowerCase()
+  if (url.protocol !== 'http:' || (host !== 'autodesk.com' && !host.endsWith('.autodesk.com'))) {
+    return value
+  }
+  url.protocol = 'https:'
+  return url.toString()
 }
 
 /** A page-size query value within OSS's documented 1-100 range, or undefined when unset. */
@@ -131,6 +148,9 @@ export function mapObjectDetails(value: unknown): AutodeskOssObjectDetails {
     lastAccessedDate: toNumberOrNull(object.lastAccessedDate),
     lastModifiedDate: toNumberOrNull(object.lastModifiedDate),
     userDefinedMetadata: toStringOrNull(object.userDefinedMetadata),
+    blockSizes: toArray<unknown>(object.blockSizes).filter(
+      (size): size is number => typeof size === 'number'
+    ),
   }
 }
 

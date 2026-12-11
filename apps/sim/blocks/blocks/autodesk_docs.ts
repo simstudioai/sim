@@ -1,8 +1,8 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput } from '@/blocks/utils'
+import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 const HUB_OPERATIONS = ['get_hub', 'list_projects', 'get_project', 'list_top_folders']
@@ -17,34 +17,54 @@ const PROJECT_OPERATIONS = [
   'get_item_tip',
   'get_version',
   'create_folder',
+  'update_folder',
   'upload_file',
   'download_file',
+  'copy_file',
   'rename_item',
+  'get_item_parent',
 ]
 const FOLDER_OPERATIONS = [
   'get_folder',
   'list_folder_contents',
   'search_folder',
   'create_folder',
+  'update_folder',
   'upload_file',
+  'copy_file',
 ]
 const REQUIRED_FOLDER_OPERATIONS = [
   'get_folder',
   'list_folder_contents',
   'search_folder',
   'create_folder',
+  'update_folder',
+  'copy_file',
 ]
 const ITEM_OPERATIONS = [
   'get_item',
+  'get_item_parent',
   'list_item_versions',
   'get_item_tip',
   'rename_item',
   'upload_file',
   'download_file',
 ]
-const REQUIRED_ITEM_OPERATIONS = ['get_item', 'list_item_versions', 'get_item_tip', 'rename_item']
+const REQUIRED_ITEM_OPERATIONS = [
+  'get_item',
+  'get_item_parent',
+  'list_item_versions',
+  'get_item_tip',
+  'rename_item',
+]
 const PAGED_OPERATIONS = ['list_projects', 'list_folder_contents', 'list_item_versions']
-const FILTER_OPERATIONS = ['list_folder_contents', 'search_folder']
+const FILTER_OPERATIONS = [
+  'list_hubs',
+  'list_projects',
+  'list_folder_contents',
+  'search_folder',
+  'list_item_versions',
+]
 
 const HUB_FIELD = ['hubId', 'manualHubId']
 const PROJECT_FIELD = ['projectId', 'manualProjectId']
@@ -53,6 +73,10 @@ const FOLDER_FIELD = ['folderId', 'manualFolderId']
 function optionalNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
   return Number(value)
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
 function optionalBoolean(value: unknown): boolean | undefined {
@@ -66,7 +90,7 @@ export const AutodeskDocsBlock: BlockConfig = {
   name: 'Autodesk Docs',
   description: 'Browse, upload, and download files in ACC, BIM 360, and Fusion projects',
   longDescription:
-    'Work with project files in Autodesk Docs (Autodesk Construction Cloud), BIM 360 Docs, Fusion Team, and other Autodesk hubs through the Data Management API: list hubs (with their data center region), projects, and top folders; read folders, files, and versions; list folder contents and search a folder tree by file type, name, or any attribute; create folders; upload a file as a new file or a new version; download any version as a file; and rename files outside ACC and BIM 360. Works with a user (3-legged) connection or an app-only credential; ACC and BIM 360 accounts must first add the app under Custom Integrations.',
+    'Work with project files in Autodesk Docs (Autodesk Construction Cloud), BIM 360 Docs, Fusion Team, and other Autodesk hubs through the Data Management API: list and filter hubs (with their data center region), projects, and top folders; read folders, files, versions, and the folder holding a file; list folder contents and search a folder tree by file type, name, or any attribute; create, rename, move, delete, and restore folders; upload a file as a new file or a new version; copy a file to another folder in ACC and BIM 360; download any version as a file; and rename files outside ACC and BIM 360. Works with a user (3-legged) connection or an app-only credential; ACC and BIM 360 accounts must first add the app under Custom Integrations. App-only credentials reach ACC and BIM 360 hubs only: Fusion Team, BIM 360 Team, and A360 data needs a user connection.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_docs',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -101,6 +125,18 @@ export const AutodeskDocsBlock: BlockConfig = {
           { text: 'Create folder', field: 'folderName', core: true },
           { text: 'in', field: FOLDER_FIELD, core: true },
         ],
+        update_folder: [
+          { text: 'Update folder', field: FOLDER_FIELD, core: true },
+          { text: 'renamed to', field: 'folderName' },
+          { text: 'moved to', field: 'moveToFolderId' },
+          { text: 'and', field: 'folderHidden' },
+        ],
+        get_item_parent: [{ text: 'Read parent folder of', field: 'itemId', core: true }],
+        copy_file: [
+          { text: 'Copy version', field: 'versionId', core: true },
+          { text: 'to', field: FOLDER_FIELD, core: true },
+          { text: 'as', field: 'fileName' },
+        ],
         upload_file: [
           { text: 'Upload', field: ['uploadFile', 'fileRef'], core: true },
           { text: 'to', field: FOLDER_FIELD },
@@ -133,12 +169,15 @@ export const AutodeskDocsBlock: BlockConfig = {
         { label: 'List Folder Contents', id: 'list_folder_contents' },
         { label: 'Search Folder', id: 'search_folder' },
         { label: 'Get Item', id: 'get_item' },
+        { label: 'Get Item Parent Folder', id: 'get_item_parent' },
         { label: 'List Item Versions', id: 'list_item_versions' },
         { label: 'Get Latest Version', id: 'get_item_tip' },
         { label: 'Get Version', id: 'get_version' },
         { label: 'Create Folder', id: 'create_folder' },
+        { label: 'Update Folder', id: 'update_folder' },
         { label: 'Upload File', id: 'upload_file' },
         { label: 'Download File', id: 'download_file' },
+        { label: 'Copy File', id: 'copy_file' },
         { label: 'Rename Item', id: 'rename_item' },
       ],
       value: () => 'list_folder_contents',
@@ -236,16 +275,35 @@ export const AutodeskDocsBlock: BlockConfig = {
       title: 'Version ID',
       type: 'short-input',
       placeholder: 'e.g., urn:adsk.wipprod:fs.file:vf.abc123?version=2',
-      condition: { field: 'operation', value: ['get_version', 'download_file'] },
-      required: { field: 'operation', value: 'get_version' },
+      condition: { field: 'operation', value: ['get_version', 'download_file', 'copy_file'] },
+      required: { field: 'operation', value: ['get_version', 'copy_file'] },
     },
     {
       id: 'folderName',
       title: 'Folder Name',
       type: 'short-input',
       placeholder: 'e.g., Submittals 2026',
-      condition: { field: 'operation', value: 'create_folder' },
+      condition: { field: 'operation', value: ['create_folder', 'update_folder'] },
       required: { field: 'operation', value: 'create_folder' },
+    },
+    {
+      id: 'moveToFolderId',
+      title: 'Move To Folder ID',
+      type: 'short-input',
+      placeholder: 'e.g., urn:adsk.wipprod:fs.folder:co.def456 (leave empty to keep)',
+      condition: { field: 'operation', value: 'update_folder' },
+    },
+    {
+      id: 'folderHidden',
+      title: 'Deleted State',
+      type: 'dropdown',
+      options: [
+        { label: 'Keep as is', id: '' },
+        { label: 'Delete folder', id: 'true' },
+        { label: 'Restore folder', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'update_folder' },
     },
     {
       id: 'uploadFile',
@@ -272,8 +330,8 @@ export const AutodeskDocsBlock: BlockConfig = {
       id: 'fileName',
       title: 'File Name',
       type: 'short-input',
-      placeholder: 'e.g., A-101 Floor Plan.pdf (defaults to the file name)',
-      condition: { field: 'operation', value: ['upload_file', 'download_file'] },
+      placeholder: 'e.g., A-101 Floor Plan.pdf (optional)',
+      condition: { field: 'operation', value: ['upload_file', 'download_file', 'copy_file'] },
     },
     {
       id: 'displayName',
@@ -400,7 +458,12 @@ export const AutodeskDocsBlock: BlockConfig = {
     ...getTrigger('autodesk_docs_version_added').subBlocks,
     ...getTrigger('autodesk_docs_version_modified').subBlocks,
     ...getTrigger('autodesk_docs_version_deleted').subBlocks,
+    ...getTrigger('autodesk_docs_version_moved').subBlocks,
+    ...getTrigger('autodesk_docs_version_copied').subBlocks,
     ...getTrigger('autodesk_docs_folder_added').subBlocks,
+    ...getTrigger('autodesk_docs_folder_modified').subBlocks,
+    ...getTrigger('autodesk_docs_folder_moved').subBlocks,
+    ...getTrigger('autodesk_docs_folder_deleted').subBlocks,
   ],
   tools: {
     access: [
@@ -413,18 +476,22 @@ export const AutodeskDocsBlock: BlockConfig = {
       'autodesk_docs_list_folder_contents',
       'autodesk_docs_search_folder',
       'autodesk_docs_get_item',
+      'autodesk_docs_get_item_parent',
       'autodesk_docs_list_item_versions',
       'autodesk_docs_get_item_tip',
       'autodesk_docs_get_version',
       'autodesk_docs_create_folder',
+      'autodesk_docs_update_folder',
       'autodesk_docs_upload_file',
       'autodesk_docs_download_file',
+      'autodesk_docs_copy_file',
       'autodesk_docs_rename_item',
     ],
     config: {
       tool: (params) => `autodesk_docs_${params.operation}`,
-      params: (params) => {
-        const { file, folderId, ...rest } = params
+      params: (params, context?: BlockToolParamsContext) => {
+        const operation = mapperOperation(params, context)
+        const { file, folderId, moveToFolderId, folderHidden, ...rest } = params
         const result: Record<string, unknown> = {
           ...rest,
           pageNumber: optionalNumber(params.pageNumber),
@@ -434,9 +501,17 @@ export const AutodeskDocsBlock: BlockConfig = {
           projectFilesOnly: optionalBoolean(params.projectFilesOnly),
           includePathInProject: optionalBoolean(params.includePathInProject),
         }
-        if (params.operation === 'create_folder') result.parentFolderId = folderId
-        else result.folderId = folderId
-        if (params.operation === 'upload_file') {
+        if (operation === 'create_folder') {
+          result.parentFolderId = folderId ?? toolCallArg(context, params.parentFolderId)
+        } else {
+          result.folderId = folderId
+        }
+        if (operation === 'update_folder') {
+          result.parentFolderId =
+            optionalString(moveToFolderId) ?? toolCallArg(context, params.parentFolderId)
+          result.hidden = optionalBoolean(folderHidden) ?? toolCallArg(context, params.hidden)
+        }
+        if (operation === 'upload_file') {
           result.file = normalizeFileInput(file, { single: true })
         }
         return result
@@ -451,7 +526,9 @@ export const AutodeskDocsBlock: BlockConfig = {
     folderId: { type: 'string', description: 'Folder ID (URN)' },
     itemId: { type: 'string', description: 'Item (file) ID (lineage URN)' },
     versionId: { type: 'string', description: 'Version ID (URN)' },
-    folderName: { type: 'string', description: 'Name of the folder to create' },
+    folderName: { type: 'string', description: 'Name of the folder to create, or its new name' },
+    moveToFolderId: { type: 'string', description: 'Folder to move the folder into' },
+    folderHidden: { type: 'string', description: 'true deletes the folder, false restores it' },
     file: { type: 'json', description: 'File to upload (UserFile or reference)' },
     fileName: { type: 'string', description: 'File name to upload as or download as' },
     displayName: { type: 'string', description: 'New item name' },
@@ -502,7 +579,10 @@ export const AutodeskDocsBlock: BlockConfig = {
       type: 'json',
       description:
         'Folder (id, name, objectCount, path, folderType, hidden, parentFolderId, timestamps, webViewUrl)',
-      condition: { field: 'operation', value: ['get_folder', 'create_folder'] },
+      condition: {
+        field: 'operation',
+        value: ['get_folder', 'create_folder', 'update_folder', 'get_item_parent'],
+      },
     },
     items: {
       type: 'json',
@@ -514,7 +594,10 @@ export const AutodeskDocsBlock: BlockConfig = {
       type: 'json',
       description:
         'File (id, name, displayName, extensionType, description, reviewState, pathInProject, parentFolderId, tipVersionId, tipVersion, webViewUrl)',
-      condition: { field: 'operation', value: ['get_item', 'rename_item', 'upload_file'] },
+      condition: {
+        field: 'operation',
+        value: ['get_item', 'rename_item', 'upload_file', 'copy_file'],
+      },
     },
     versions: {
       type: 'json',
@@ -563,7 +646,12 @@ export const AutodeskDocsBlock: BlockConfig = {
       'autodesk_docs_version_added',
       'autodesk_docs_version_modified',
       'autodesk_docs_version_deleted',
+      'autodesk_docs_version_moved',
+      'autodesk_docs_version_copied',
       'autodesk_docs_folder_added',
+      'autodesk_docs_folder_modified',
+      'autodesk_docs_folder_moved',
+      'autodesk_docs_folder_deleted',
     ],
   },
 }

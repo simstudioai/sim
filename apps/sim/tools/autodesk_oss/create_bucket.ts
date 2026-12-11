@@ -29,7 +29,14 @@ const MAX_ALLOWED_APPS = 59
 
 function parseAllowList(value: unknown): AutodeskOssPermission[] | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const parsed = typeof value === 'string' ? JSON.parse(value) : value
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error('Allowed apps must be a JSON array of { "authId", "access" } objects')
+    }
+  }
   if (!Array.isArray(parsed)) {
     throw new Error('Allowed apps must be a JSON array of { "authId", "access" } objects')
   }

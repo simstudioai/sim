@@ -2,7 +2,6 @@ import {
   AUTODESK_ACCESS_TOKEN_PARAM,
   AUTODESK_CREDENTIAL_REGION_PARAM,
   AUTODESK_OAUTH,
-  AUTODESK_REGION_PARAM,
   autodeskApiUrl,
 } from '@/tools/autodesk/shared'
 import {
@@ -10,7 +9,11 @@ import {
   NEXT_OFFSET_OUTPUT,
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
-import { FORMA_HUB_PARAMS, FORMA_OFFSET_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_HUB_PARAMS,
+  FORMA_OFFSET_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListAccountProjectsParams,
   AutodeskFormaListAccountProjectsResponse,
@@ -45,7 +48,7 @@ export const autodeskFormaListAccountProjectsTool: ToolConfig<
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
     credentialRegion: AUTODESK_CREDENTIAL_REGION_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_HUB_PARAMS,
     name: {
       type: 'string',
@@ -63,7 +66,7 @@ export const autodeskFormaListAccountProjectsTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Comma-separated statuses: active, pending, archived, suspended',
+      description: 'Comma-separated statuses: active, archived, pending, pendingDelete, suspended',
     },
     platform: {
       type: 'string',

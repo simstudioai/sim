@@ -169,12 +169,10 @@ export const AUTODESK_APP_SCOPES: ReadonlySet<string> = new Set([
   'data:search',
   'bucket:create',
   'bucket:read',
-  'bucket:update',
   'bucket:delete',
   'code:all',
   'viewables:read',
   'account:read',
-  'account:write',
 ])
 
 /** Permission sets offered when connecting an Autodesk app; each value is the exact `scope` sent. */
@@ -185,12 +183,12 @@ const AUTODESK_APP_SCOPE_OPTIONS: ReadonlyArray<ClientCredentialAccountOption> =
   },
   {
     value:
-      'data:read data:write data:create data:search viewables:read account:read account:write bucket:create bucket:read bucket:update',
+      'data:read data:write data:create data:search viewables:read account:read bucket:create bucket:read',
     label: 'Read and write',
   },
   {
     value:
-      'data:read data:write data:create data:search viewables:read account:read account:write bucket:create bucket:read bucket:update bucket:delete code:all',
+      'data:read data:write data:create data:search viewables:read account:read bucket:create bucket:read bucket:delete code:all',
     label: 'Read, write, delete buckets, and run Design Automation',
   },
 ]
@@ -974,7 +972,8 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         hint: 'The data center your Autodesk account stores projects in. A block can override it.',
       },
     ],
-    docsUrl: 'https://docs.sim.ai/integrations/autodesk',
+    docsUrl:
+      'https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/App-types/Machine-to-machine/',
   },
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,

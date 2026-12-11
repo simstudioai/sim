@@ -2,7 +2,7 @@ import { AutodeskIcon } from '@/components/icons'
 import {
   autodeskModelDerivativeTriggerOptions,
   autodeskSetupInstructions,
-  buildAutodeskTranslationFinishedOutputs,
+  buildAutodeskTranslationOutputs,
   buildAutodeskTriggerFields,
 } from '@/triggers/autodesk/utils'
 import { buildTriggerSubBlocks } from '@/triggers/subblocks'
@@ -27,7 +27,7 @@ export const autodeskModelDerivativeTranslationFinishedTrigger: TriggerConfig = 
     ),
   }),
 
-  outputs: buildAutodeskTranslationFinishedOutputs(),
+  outputs: buildAutodeskTranslationOutputs('finished'),
 
   webhook: {
     method: 'POST',

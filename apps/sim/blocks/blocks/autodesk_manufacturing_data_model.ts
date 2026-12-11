@@ -11,8 +11,10 @@ const PAGED_OPERATIONS = [
   'list_items',
   'get_bom',
   'get_assembly',
+  'search',
 ]
-const HUB_OPERATIONS = ['list_projects', 'list_items', 'get_design']
+const HUB_OPERATIONS = ['list_projects', 'list_items', 'get_design', 'search']
+const COMPONENT_OPERATIONS = ['get_bom', 'get_component']
 const MODEL_OPERATIONS = ['get_assembly', 'get_physical_properties']
 
 function optionalNumber(value: unknown): number | undefined {
@@ -25,7 +27,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
   name: 'Autodesk Manufacturing Data Model',
   description: 'Read Fusion designs, BOMs, assemblies, and physical properties with GraphQL',
   longDescription:
-    "Read Autodesk Fusion design data through the Manufacturing Data Model v3 GraphQL API: list hubs, projects, folders, and items, get a design's root model and component, read its bill of materials level by level, walk the assembly hierarchy, get mass, volume, area, density, and bounding box (waiting for the on-demand calculation), or run a custom GraphQL query. Needs a user (3-legged) Autodesk connection; app-only credentials are not supported. The API serves the US (default), India, and Germany regions; use List Hubs with All Regions to find a hub's region.",
+    "Read Autodesk Fusion design data through the Manufacturing Data Model v3 GraphQL API: list hubs, projects, folders, and items (by exact name or type), search a hub, get a design's root model and component, read a component's properties, read its bill of materials level by level, walk the assembly hierarchy, get mass, volume, area, density, and bounding box (waiting for the on-demand calculation), or run a custom GraphQL query. Needs a user (3-legged) Autodesk connection; app-only credentials are not supported. The API serves the US (default), India, and Germany regions; use List Hubs with All Regions to find a hub's region.",
   docsLink: 'https://docs.sim.ai/integrations/autodesk_manufacturing_data_model',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -49,6 +51,14 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
           { text: ', in project', field: 'projectId' },
         ],
         get_design: [{ text: 'Read design', field: 'itemId', core: true }],
+        get_component: [
+          { text: 'Read component', field: 'componentId', core: true },
+          { text: ', properties', field: 'propertyScope' },
+        ],
+        search: [
+          { text: 'Search for', field: 'searchQuery', core: true },
+          { text: 'in hub', field: 'hubId', core: true },
+        ],
         get_bom: [
           'Read the BOM',
           { text: 'of component', field: 'componentId' },
@@ -69,6 +79,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       type: 'dropdown',
       options: [
         { label: 'Get Design', id: 'get_design' },
+        { label: 'Get Component', id: 'get_component' },
         { label: 'Get BOM', id: 'get_bom' },
         { label: 'Get Assembly', id: 'get_assembly' },
         { label: 'Get Physical Properties', id: 'get_physical_properties' },
@@ -76,6 +87,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
         { label: 'List Folders', id: 'list_folders' },
         { label: 'List Projects', id: 'list_projects' },
         { label: 'List Hubs', id: 'list_hubs' },
+        { label: 'Search', id: 'search' },
         { label: 'Custom GraphQL Query', id: 'custom_query' },
       ],
       value: () => 'get_design',
@@ -102,13 +114,42 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'urn:adsk.ace:prod.scope:... (from List Hubs)',
       condition: { field: 'operation', value: HUB_OPERATIONS },
-      required: { field: 'operation', value: ['list_projects', 'get_design'] },
+      required: { field: 'operation', value: ['list_projects', 'get_design', 'search'] },
+    },
+    {
+      id: 'searchQuery',
+      title: 'Search',
+      type: 'short-input',
+      placeholder: 'Free text, e.g. a part name or number',
+      condition: { field: 'operation', value: 'search' },
+      required: { field: 'operation', value: 'search' },
+    },
+    {
+      id: 'resultTypes',
+      title: 'Result Types',
+      type: 'short-input',
+      placeholder: 'COMPONENT, FILE, FOLDER, MODEL (default: all)',
+      condition: { field: 'operation', value: 'search' },
+      mode: 'advanced',
     },
     {
       id: 'projectName',
       title: 'Project Name',
       type: 'short-input',
       placeholder: 'Exact project name to find (optional)',
+      condition: { field: 'operation', value: 'list_projects' },
+      mode: 'advanced',
+    },
+    {
+      id: 'archived',
+      title: 'Archived',
+      type: 'dropdown',
+      options: [
+        { label: 'Active and archived', id: '' },
+        { label: 'Active only', id: 'false' },
+        { label: 'Archived only', id: 'true' },
+      ],
+      value: () => '',
       condition: { field: 'operation', value: 'list_projects' },
       mode: 'advanced',
     },
@@ -128,6 +169,27 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_folders', 'list_items'] },
     },
     {
+      id: 'itemName',
+      title: 'Item Name',
+      type: 'short-input',
+      placeholder: 'Exact item name to find (optional)',
+      condition: { field: 'operation', value: 'list_items' },
+      mode: 'advanced',
+    },
+    {
+      id: 'itemType',
+      title: 'Item Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Designs', id: 'MFG_DESIGN_ITEM' },
+        { label: 'Drawings', id: 'MFG_DRAWING_ITEM' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_items' },
+      mode: 'advanced',
+    },
+    {
       id: 'itemId',
       title: 'Item ID',
       type: 'short-input',
@@ -140,7 +202,28 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       title: 'Component ID',
       type: 'short-input',
       placeholder: 'Root component ID (from Get Design)',
-      condition: { field: 'operation', value: 'get_bom' },
+      condition: { field: 'operation', value: COMPONENT_OPERATIONS },
+      required: { field: 'operation', value: 'get_component' },
+    },
+    {
+      id: 'propertyScope',
+      title: 'Properties',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: 'all' },
+        { label: 'Custom', id: 'custom' },
+        { label: 'Base', id: 'base' },
+      ],
+      value: () => 'all',
+      condition: { field: 'operation', value: 'get_component' },
+    },
+    {
+      id: 'propertyNames',
+      title: 'Property Names',
+      type: 'short-input',
+      placeholder: 'Comma-separated, e.g. ERP ID (Custom or Base only)',
+      condition: { field: 'operation', value: 'get_component' },
+      mode: 'advanced',
     },
     {
       id: 'componentState',
@@ -204,7 +287,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       wandConfig: {
         enabled: true,
         prompt:
-          'Write a GraphQL query for the Autodesk Manufacturing Data Model v3 API (POST /mfg/v3/graphql/public). Root queries include hubs, projects(hubId), foldersByProject(projectId), itemsByFolder(hubId, folderId), item(hubId, itemId), model(modelId), component(componentId), and componentFromState(state). v3 has no componentVersion: go item -> ... on DesignItem { tipRootModel { id component { id } } }. Names are Property objects: select name { value }. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
+          'Write a GraphQL query for the Autodesk Manufacturing Data Model v3 API (POST /mfg/v3/graphql/public). Root queries include hubs, projects(hubId), foldersByProject(projectId), itemsByFolder(hubId, folderId), item(hubId, itemId), model(modelId), component(componentId), componentFromState(state), and searchByHub(hubId, searchCriteria: {query}). Component fields include allProperties, customProperties(filter: {names}), and baseProperties. v3 has no componentVersion: go item -> ... on DesignItem { tipRootModel { id component { id } } }. Names are Property objects: select name { value }. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
         placeholder: 'Describe the data you want...',
       },
     },
@@ -255,9 +338,11 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       'autodesk_manufacturing_data_model_list_folders',
       'autodesk_manufacturing_data_model_list_items',
       'autodesk_manufacturing_data_model_get_design',
+      'autodesk_manufacturing_data_model_get_component',
       'autodesk_manufacturing_data_model_get_bom',
       'autodesk_manufacturing_data_model_get_assembly',
       'autodesk_manufacturing_data_model_get_physical_properties',
+      'autodesk_manufacturing_data_model_search',
       'autodesk_manufacturing_data_model_custom_query',
     ],
     config: {
@@ -279,6 +364,13 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     allRegions: { type: 'boolean', description: 'List hubs in every region' },
     hubId: { type: 'string', description: 'Hub ID' },
     projectName: { type: 'string', description: 'Exact project name filter' },
+    archived: { type: 'string', description: 'Archived filter: true, false, or empty for both' },
+    searchQuery: { type: 'string', description: 'Free-text search' },
+    resultTypes: { type: 'string', description: 'Comma-separated search result types' },
+    itemName: { type: 'string', description: 'Exact item name filter' },
+    itemType: { type: 'string', description: 'Item type filter' },
+    propertyScope: { type: 'string', description: 'Component properties: all, custom, or base' },
+    propertyNames: { type: 'string', description: 'Comma-separated property names' },
     projectId: { type: 'string', description: 'Project ID' },
     folderId: { type: 'string', description: 'Folder ID' },
     itemId: { type: 'string', description: 'Item ID' },
@@ -323,6 +415,17 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     componentId: { type: 'string', description: 'Root component ID' },
     componentName: { type: 'string', description: 'Root component name' },
     partNumber: { type: 'string', description: 'Root component part number' },
+    description: { type: 'string', description: 'Component description' },
+    materialName: { type: 'string', description: 'Component material name' },
+    properties: {
+      type: 'json',
+      description:
+        'Component properties (name, value, displayValue, definitionId, specification, units)',
+    },
+    results: {
+      type: 'json',
+      description: 'Search results (name, score, type, id, matches[propertyId, text])',
+    },
     component: {
       type: 'json',
       description: 'BOM component (id, name, partNumber, hasChildren, componentState)',
@@ -342,7 +445,10 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       description: 'Bounding box in cm (length, width, height; each value, displayValue)',
     },
     data: { type: 'json', description: 'Custom query data' },
-    pointValue: { type: 'number', description: 'Rate-limit points the custom query cost' },
+    pointValue: {
+      type: 'number',
+      description: 'Rate-limit points the custom query cost (null until Autodesk returns it)',
+    },
     nextCursor: { type: 'string', description: 'Cursor for the next page, or null' },
     pageSize: { type: 'number', description: 'Results in this page' },
   },

@@ -1,10 +1,10 @@
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import { ISSUE_OUTPUT } from '@/tools/autodesk_forma/outputs'
-import { FORMA_ISSUE_FIELD_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
+import {
+  FORMA_ISSUE_FIELD_PARAMS,
+  FORMA_PROJECT_PARAMS,
+  FORMA_REGION_PARAMS,
+} from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaCreateIssueParams,
   AutodeskFormaIssueResponse,
@@ -25,7 +25,7 @@ export const autodeskFormaCreateIssueTool: ToolConfig<
   id: 'autodesk_forma_create_issue',
   name: 'Autodesk Forma Create Issue',
   description:
-    'Create an issue in an Autodesk Construction Cloud project. Needs a title, an issue subtype, and a status the user may set.',
+    'Create an issue in an Autodesk Construction Cloud project. Needs a title, an issue subtype, and a status the user may set (Get My Issue Permissions lists them). Not available for BIM 360 projects.',
   version: '1.0.0',
   effect: 'write',
   oauth: AUTODESK_USER_OAUTH,
@@ -33,7 +33,7 @@ export const autodeskFormaCreateIssueTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    ...FORMA_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     title: {
       type: 'string',
@@ -53,7 +53,7 @@ export const autodeskFormaCreateIssueTool: ToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Status: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, or closed. Must be one the user is permitted to set',
+        'Status: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, or closed. Must be one of newIssue.permittedStatuses from Get My Issue Permissions',
     },
     ...FORMA_ISSUE_FIELD_PARAMS,
   },

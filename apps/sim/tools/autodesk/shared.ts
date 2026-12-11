@@ -36,7 +36,8 @@ export const AUTODESK_TOKEN_URL = `${AUTODESK_CLOUDS.commercial.apiOrigin}/authe
 /**
  * The OIDC user-info endpoint, as advertised by APS OIDC discovery
  * (`/.well-known/openid-configuration` → `userinfo_endpoint`). Needs a 3-legged token with
- * `user-profile:read`.
+ * `openid`; without it APS answers 403 `invalid_scope`.
+ * @see https://aps.autodesk.com/en/docs/profile/v2/developers_guide/custom_scopes/
  */
 export const AUTODESK_USERINFO_URL = 'https://api.userprofile.autodesk.com/userinfo'
 
@@ -115,8 +116,8 @@ export function autodeskApiUrl(
 }
 
 /**
- * Which header carries the region. Most APIs (Model Derivative, ACC Admin, ACC Issues) read
- * `region`; OSS reads `x-ads-region`; `false` sends none (Data Management routes by hub).
+ * Which header carries the region. Model Derivative and ACC Admin read `region`; OSS and ACC
+ * Issues read `x-ads-region`; `false` sends none (Data Management routes by hub).
  */
 type AutodeskRegionHeader = 'region' | 'x-ads-region' | false
 
@@ -163,6 +164,18 @@ function requireId(value: string, label: string): string {
   return id
 }
 
+/**
+ * A Data Management hub or project ID: required, and never a bare dot segment. Unlike
+ * {@link requireId} it keeps `/`, because Fusion Team and A360 IDs are `a.` plus standard base64;
+ * every caller encodes the result with `encodeURIComponent`.
+ */
+function requireDataManagementId(value: string, label: string): string {
+  const id = value?.trim()
+  if (!id) throw new Error(`${label} is required`)
+  if (id === '.' || id === '..') throw new Error(`${label} is not a valid ID`)
+  return id
+}
+
 /** The prefix Fusion Team and A360 hub and project IDs carry in Data Management. */
 const PERSONAL_HUB_PREFIX = 'a.'
 
@@ -172,7 +185,7 @@ const PERSONAL_HUB_PREFIX = 'a.'
  * A360 IDs keep their own `a.` prefix.
  */
 export function ensureDataManagementProjectId(projectId: string): string {
-  const id = requireId(projectId, 'Project ID')
+  const id = requireDataManagementId(projectId, 'Project ID')
   return id.startsWith(DATA_MANAGEMENT_PREFIX) || id.startsWith(PERSONAL_HUB_PREFIX)
     ? id
     : `${DATA_MANAGEMENT_PREFIX}${id}`
@@ -188,6 +201,9 @@ export function toFormaProjectId(projectId: string): string {
   if (!bare) throw new Error('Project ID is required')
   return bare
 }
+
+/** Model Derivative webhook workflow IDs (`misc.workflow`, hook scope `workflow`): at most 36 letters, digits, or hyphens. */
+export const AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN = /^[A-Za-z0-9-]{1,36}$/
 
 /** Bearer values, JWTs, and token-like form fields an error body could echo back. */
 const TOKEN_PATTERNS: ReadonlyArray<RegExp> = [

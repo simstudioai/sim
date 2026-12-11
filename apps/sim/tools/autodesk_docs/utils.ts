@@ -100,13 +100,32 @@ export const PAGE_LIMIT_PARAM = {
   description: 'Results per page, 1 to 200 (default 200)',
 } as const satisfies ToolParam
 
-export const FILTERS_PARAM = {
-  type: 'json',
-  required: false,
-  visibility: 'user-or-llm',
-  description:
-    'Extra Data Management filters as an object of field to value, e.g. {"lastModifiedTime-ge": "2025-01-01", "fileType": ["dwg", "pdf"]}. Append -lt, -le, -eq, -ge, -gt, -starts, -ends, or -contains to a field to compare; an array matches any of its values.',
-} as const satisfies ToolParam
+/**
+ * The `filters` param, with an example that suits the endpoint: folder contents hold folders and
+ * items (no `fileType`), while search returns versions.
+ */
+export function filtersParam(example: string): ToolParam {
+  return {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description: `Extra Data Management filters as an object of field to value, e.g. ${example}. Append -lt, -le, -eq, -ge, -gt, -starts, -ends, or -contains to a field to compare; an array matches any of its values.`,
+  }
+}
+
+/** Characters Autodesk rejects in file and folder names. */
+const INVALID_NAME_PATTERN = /[<>:"/\\|?*\u0000-\u001f]/
+
+/** A trimmed file or folder name Autodesk accepts: 1 to 255 characters, no reserved characters. */
+export function validDataManagementName(value: unknown, label: string): string {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (!name || name.length > 255 || INVALID_NAME_PATTERN.test(name)) {
+    throw new Error(
+      `${label} must be 1 to 255 characters without < > : " / \\ | ? * or control characters`
+    )
+  }
+  return name
+}
 
 /** Whether a project lives in an ACC or BIM 360 hub, whose IDs carry the `b.` prefix. */
 export function isBim360ProjectId(projectId: string): boolean {
@@ -190,7 +209,9 @@ export function buildFilterQuery(filters: unknown): Record<string, string> {
   }
   const query: Record<string, string> = {}
   for (const [rawKey, value] of Object.entries(parsed)) {
-    let field = rawKey.trim().replace(/^filter\[(.+)\]$/, '$1')
+    const trimmedKey = rawKey.trim()
+    const apiForm = /^filter\[(.+)\](?:-([a-z]+))?$/.exec(trimmedKey)
+    let field = apiForm ? `${apiForm[1]}${apiForm[2] ? `-${apiForm[2]}` : ''}` : trimmedKey
     let operator = ''
     const dash = field.lastIndexOf('-')
     const suffix = dash > 0 ? field.slice(dash + 1) : ''

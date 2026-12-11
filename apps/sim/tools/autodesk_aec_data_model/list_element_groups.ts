@@ -11,11 +11,7 @@ import {
   requiredId,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecListElementGroupsParams,
   AecListElementGroupsResponse,
@@ -23,15 +19,14 @@ import type {
 import {
   AEC_DATA_MODEL_GRAPHQL_URL,
   AEC_PAGE_LIMITS,
+  AEC_REGION_PARAM,
   aecHeaders,
   readAecGraphQl,
 } from '@/tools/autodesk_aec_data_model/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
-const QUERY = `query GetElementGroupsByProject($projectId: ID!, $filter: ElementGroupFilterInput, $pagination: PaginationInput) {
-  elementGroupsByProject(projectId: $projectId, filter: $filter, pagination: $pagination) {
-    pagination { cursor pageSize }
+const ELEMENT_GROUP_SELECTION = `pagination { cursor pageSize }
     results {
       id
       name
@@ -39,7 +34,17 @@ const QUERY = `query GetElementGroupsByProject($projectId: ID!, $filter: Element
       version { versionNumber createdOn }
       lastModifiedOn
       parentFolder { id name }
-    }
+    }`
+
+const BY_PROJECT_QUERY = `query GetElementGroupsByProject($projectId: ID!, $filter: ElementGroupFilterInput, $pagination: PaginationInput) {
+  elementGroupsByProject(projectId: $projectId, filter: $filter, pagination: $pagination) {
+    ${ELEMENT_GROUP_SELECTION}
+  }
+}`
+
+const BY_FOLDER_QUERY = `query GetElementGroupsByFolder($projectId: ID!, $folderId: ID!, $filter: ElementGroupFilterInput, $pagination: PaginationInput) {
+  elementGroupsByFolder(projectId: $projectId, folderId: $folderId, filter: $filter, pagination: $pagination) {
+    ${ELEMENT_GROUP_SELECTION}
   }
 }`
 
@@ -50,19 +55,26 @@ export const autodeskAecDataModelListElementGroupsTool: ToolConfig<
   id: 'autodesk_aec_data_model_list_element_groups',
   name: 'Autodesk AEC Data Model List Element Groups',
   description:
-    'List the element groups (one per extracted Revit model) in an AEC Data Model project, optionally filtered with an RSQL query.',
+    'List the element groups (one per extracted Revit model) in an AEC Data Model project or one of its folders, optionally filtered with an RSQL query.',
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_USER_OAUTH,
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     projectId: {
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
       description: 'AEC Data Model project ID from List Projects',
+    },
+    folderId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        "Folder ID (an element group's parentFolderId) to list only that folder's element groups; leave empty for the whole project",
     },
     filterQuery: {
       type: 'string',
@@ -81,24 +93,27 @@ export const autodeskAecDataModelListElementGroupsTool: ToolConfig<
     headers: aecHeaders,
     body: (params) => {
       const query = optionalText(params.filterQuery)
-      return {
-        query: QUERY,
-        variables: {
-          projectId: requiredId(params.projectId, 'Project ID'),
-          filter: query ? { query } : undefined,
-          pagination: paginationInput(
-            params.cursor,
-            pageLimit(params.limit, 'limit', AEC_PAGE_LIMITS.elementGroups)
-          ),
-        },
+      const folderId = optionalText(params.folderId)
+      const variables = {
+        projectId: requiredId(params.projectId, 'Project ID'),
+        filter: query ? { query } : undefined,
+        pagination: paginationInput(
+          params.cursor,
+          pageLimit(params.limit, 'limit', AEC_PAGE_LIMITS.elementGroups)
+        ),
       }
+      return folderId
+        ? { query: BY_FOLDER_QUERY, variables: { ...variables, folderId } }
+        : { query: BY_PROJECT_QUERY, variables }
     },
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { data } = await readAecGraphQl(response)
-    const { results, nextCursor, pageSize } = graphQlList(data.elementGroupsByProject)
+    const { results, nextCursor, pageSize } = graphQlList(
+      optionalText(params?.folderId) ? data.elementGroupsByFolder : data.elementGroupsByProject
+    )
     return {
       success: true,
       output: {

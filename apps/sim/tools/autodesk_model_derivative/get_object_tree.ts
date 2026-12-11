@@ -20,7 +20,7 @@ export const autodeskModelDerivativeGetObjectTreeTool: InternalToolConfig<
   id: 'autodesk_model_derivative_get_object_tree',
   name: 'Autodesk Model Derivative Get Object Tree',
   description:
-    'Get the object hierarchy (object IDs and names) of a model view. Waits while Autodesk is still extracting the data.',
+    'Get the object hierarchy (object IDs and names) of a model view, or the direct children of one object. Waits while Autodesk is still extracting the data. Results over 10 MB fail: for a large model, read one object’s children at a time.',
   version: '1.0.0',
   effect: 'read',
 
@@ -35,7 +35,7 @@ export const autodeskModelDerivativeGetObjectTreeTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Return only the branch under this object ID (one level of children)',
+      description: 'Return only the direct children of this object ID (one level)',
     },
     derivativeFormat: AUTODESK_MD_DERIVATIVE_FORMAT_PARAM,
   },

@@ -20,7 +20,6 @@ const metadataFields = {
 export const autodeskObjectTreeInputSchema = z.object({
   ...metadataFields,
   objectId: optionalNumberLike,
-  forceGet: optionalFlag,
   forceReparse: optionalFlag,
 })
 

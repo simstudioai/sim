@@ -7,6 +7,7 @@ import {
   PAGINATION_OUTPUTS,
   pageLimit,
   paginationInput,
+  requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
@@ -23,8 +24,11 @@ import {
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
-const ITEMS_BY_FOLDER_QUERY = `query GetItemsByFolder($hubId: ID!, $folderId: ID!, $pagination: PaginationInput) {
-  itemsByFolder(hubId: $hubId, folderId: $folderId, pagination: $pagination) {
+/** `ItemTypeEnum`, the item kinds `ItemFilterInput.itemType` matches. */
+const ITEM_TYPES = ['MFG_DESIGN_ITEM', 'MFG_DRAWING_ITEM'] as const
+
+const ITEMS_BY_FOLDER_QUERY = `query GetItemsByFolder($hubId: ID!, $folderId: ID!, $filter: ItemFilterInput, $pagination: PaginationInput) {
+  itemsByFolder(hubId: $hubId, folderId: $folderId, filter: $filter, pagination: $pagination) {
     pagination { cursor pageSize }
     results {
       __typename id name extensionType mimeType size lastModifiedOn
@@ -33,8 +37,8 @@ const ITEMS_BY_FOLDER_QUERY = `query GetItemsByFolder($hubId: ID!, $folderId: ID
   }
 }`
 
-const ITEMS_BY_PROJECT_QUERY = `query GetItemsByProject($projectId: ID!, $pagination: PaginationInput) {
-  itemsByProject(projectId: $projectId, pagination: $pagination) {
+const ITEMS_BY_PROJECT_QUERY = `query GetItemsByProject($projectId: ID!, $filter: ItemFilterInput, $pagination: PaginationInput) {
+  itemsByProject(projectId: $projectId, filter: $filter, pagination: $pagination) {
     pagination { cursor pageSize }
     results {
       __typename id name extensionType mimeType size lastModifiedOn
@@ -42,6 +46,20 @@ const ITEMS_BY_PROJECT_QUERY = `query GetItemsByProject($projectId: ID!, $pagina
     }
   }
 }`
+
+/** An `ItemFilterInput` from an exact name and an item type, or `undefined` when neither is set. */
+function itemFilterInput(
+  name: unknown,
+  itemType: unknown
+): { name?: string; itemType?: string } | undefined {
+  const exactName = optionalText(name)
+  const type = optionalText(itemType)?.toUpperCase()
+  if (type && !(ITEM_TYPES as readonly string[]).includes(type)) {
+    throw new Error(`itemType must be one of ${ITEM_TYPES.join(', ')}`)
+  }
+  if (!exactName && !type) return undefined
+  return { ...(exactName ? { name: exactName } : {}), ...(type ? { itemType: type } : {}) }
+}
 
 export const autodeskManufacturingDataModelListItemsTool: ToolConfig<
   MfgListItemsParams,
@@ -50,7 +68,7 @@ export const autodeskManufacturingDataModelListItemsTool: ToolConfig<
   id: 'autodesk_manufacturing_data_model_list_items',
   name: 'Autodesk Manufacturing Data Model List Items',
   description:
-    "List the files (designs, drawings, other items) in a Fusion folder, or at a project's root, one page at a time.",
+    "List the files (designs, drawings, other items) in a Fusion folder, or at a project's root, one page at a time, optionally only those with an exact name or of one type.",
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_USER_OAUTH,
@@ -76,6 +94,19 @@ export const autodeskManufacturingDataModelListItemsTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Project ID; required when Folder ID is empty',
     },
+    itemName: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Return only items with exactly this name (exact match only)',
+    },
+    itemType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Return only items of this type: MFG_DESIGN_ITEM (designs) or MFG_DRAWING_ITEM (drawings)',
+    },
     cursor: CURSOR_PARAM,
     limit: limitParam('Items per page'),
   },
@@ -86,22 +117,33 @@ export const autodeskManufacturingDataModelListItemsTool: ToolConfig<
     headers: mfgHeaders,
     body: (params) => {
       const pagination = paginationInput(params.cursor, pageLimit(params.limit, 'limit'))
+      const filter = itemFilterInput(params.itemName, params.itemType)
       const folderId = optionalText(params.folderId)
       if (folderId) {
         const hubId = optionalText(params.hubId)
         if (!hubId) throw new Error('Hub ID is required to list the items in a folder')
-        return { query: ITEMS_BY_FOLDER_QUERY, variables: { hubId, folderId, pagination } }
+        return {
+          query: ITEMS_BY_FOLDER_QUERY,
+          variables: { hubId, folderId, filter, pagination },
+        }
       }
       const projectId = optionalText(params.projectId)
       if (!projectId) throw new Error('Provide a Folder ID (with Hub ID) or a Project ID')
-      return { query: ITEMS_BY_PROJECT_QUERY, variables: { projectId, pagination } }
+      return { query: ITEMS_BY_PROJECT_QUERY, variables: { projectId, filter, pagination } }
     },
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { data } = await readMfgGraphQl(response)
-    const { results, nextCursor, pageSize } = graphQlList(data.itemsByFolder ?? data.itemsByProject)
+    const byFolder = Boolean(optionalText(params?.folderId))
+    const { results, nextCursor, pageSize } = graphQlList(
+      requireGraphQlObject(
+        data,
+        byFolder ? 'itemsByFolder' : 'itemsByProject',
+        byFolder ? 'Folder not found' : 'Project not found'
+      )
+    )
     return {
       success: true,
       output: {

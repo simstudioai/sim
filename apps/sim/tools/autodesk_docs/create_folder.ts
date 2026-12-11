@@ -17,6 +17,7 @@ import {
   projectPath,
   requireUrn,
   resourceOf,
+  validDataManagementName,
 } from '@/tools/autodesk_docs/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
@@ -47,7 +48,7 @@ export const autodeskDocsCreateFolderTool: ToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Name of the new folder, 1 to 255 characters, without < > : " / \\ | ? * or line breaks',
+        'Name of the new folder, 1 to 255 characters, without < > : " / \\ | ? * or control characters',
     },
     folderKind: FOLDER_KIND_PARAM,
   },
@@ -56,8 +57,7 @@ export const autodeskDocsCreateFolderTool: ToolConfig<
     method: 'POST',
     headers: (params) => dataManagementHeaders(params, { json: true }),
     body: (params) => {
-      const name = params.folderName?.trim()
-      if (!name) throw new Error('Folder name is required')
+      const name = validDataManagementName(params.folderName, 'Folder name')
       return {
         jsonapi: JSON_API_VERSION,
         data: {

@@ -1,8 +1,8 @@
 import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { normalizeFileInput } from '@/blocks/utils'
+import { mapperOperation, normalizeFileInput } from '@/blocks/utils'
 import { AUTODESK_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 
 const BUCKET_OPERATIONS = [
@@ -13,12 +13,14 @@ const BUCKET_OPERATIONS = [
   'upload_object',
   'download_object',
   'delete_object',
+  'copy_object',
   'create_signed_url',
 ]
 const OBJECT_KEY_REQUIRED_OPERATIONS = [
   'get_object',
   'download_object',
   'delete_object',
+  'copy_object',
   'create_signed_url',
 ]
 const OBJECT_KEY_OPERATIONS = [...OBJECT_KEY_REQUIRED_OPERATIONS, 'upload_object']
@@ -39,7 +41,7 @@ export const AutodeskOssBlock: BlockConfig = {
   name: 'Autodesk Object Storage',
   description: 'Store, list, and share files in Autodesk Platform Services buckets',
   longDescription:
-    'Work with Autodesk Platform Services Object Storage Service (OSS), the app-owned storage behind Model Derivative and Design Automation. Create, inspect, list, and delete buckets with a transient, temporary, or persistent retention policy in any APS region; list, inspect, upload, download, and delete objects; and create time-limited signed URLs to share a file or hand Design Automation an input or output location. Uploads and object details return the Model Derivative URN, so a file can go straight to translation. Buckets belong to the APS app, so an app-only (client credentials) connection is the usual choice; user connections need the optional bucket scopes for bucket operations.',
+    'Work with Autodesk Platform Services Object Storage Service (OSS), the app-owned storage behind Model Derivative and Design Automation. Create, inspect, list, and delete buckets with a transient, temporary, or persistent retention policy in any APS region; list, inspect, upload, download, copy, and delete objects; and create time-limited signed URLs to share a file or hand Design Automation an input or output location. Uploads and object details return the Model Derivative URN, so a file can go straight to translation. Buckets belong to the APS app, so an app-only (client credentials) connection is the usual choice; user connections need the optional bucket scopes for bucket operations.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_oss',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -78,6 +80,11 @@ export const AutodeskOssBlock: BlockConfig = {
           { text: 'Delete object', field: 'objectKey', core: true },
           { text: 'from', field: 'bucketKey', core: true },
         ],
+        copy_object: [
+          { text: 'Copy object', field: 'objectKey', core: true },
+          { text: 'to', field: 'newObjectKey', core: true },
+          { text: 'in', field: 'bucketKey' },
+        ],
         create_signed_url: [
           { text: 'Create signed URL for', field: 'objectKey', core: true },
           { text: 'with', field: 'access' },
@@ -100,6 +107,7 @@ export const AutodeskOssBlock: BlockConfig = {
         { label: 'Upload Object', id: 'upload_object' },
         { label: 'Download Object', id: 'download_object' },
         { label: 'Delete Object', id: 'delete_object' },
+        { label: 'Copy Object', id: 'copy_object' },
         { label: 'Create Signed URL', id: 'create_signed_url' },
       ],
       value: () => 'list_objects',
@@ -168,6 +176,14 @@ export const AutodeskOssBlock: BlockConfig = {
       placeholder: 'e.g., house.rvt (upload: defaults to the file name)',
       condition: { field: 'operation', value: OBJECT_KEY_OPERATIONS },
       required: { field: 'operation', value: OBJECT_KEY_REQUIRED_OPERATIONS },
+    },
+    {
+      id: 'newObjectKey',
+      title: 'New Object Key',
+      type: 'short-input',
+      placeholder: 'e.g., house-copy.rvt',
+      condition: { field: 'operation', value: 'copy_object' },
+      required: { field: 'operation', value: 'copy_object' },
     },
     {
       id: 'uploadFile',
@@ -275,14 +291,15 @@ export const AutodeskOssBlock: BlockConfig = {
       'autodesk_oss_upload_object',
       'autodesk_oss_download_object',
       'autodesk_oss_delete_object',
+      'autodesk_oss_copy_object',
       'autodesk_oss_create_signed_url',
     ],
     config: {
       tool: (params) => `autodesk_oss_${params.operation}`,
-      params: (params) => {
+      params: (params, context?: BlockToolParamsContext) => {
         const { file, ...rest } = params
         const normalizedFile =
-          params.operation === 'upload_object'
+          mapperOperation(params, context) === 'upload_object'
             ? normalizeFileInput(file, { single: true })
             : undefined
         return {
@@ -309,6 +326,7 @@ export const AutodeskOssBlock: BlockConfig = {
     allow: { type: 'json', description: 'Other apps to grant bucket access' },
     beginsWith: { type: 'string', description: 'Object key prefix filter' },
     objectKey: { type: 'string', description: 'Object key' },
+    newObjectKey: { type: 'string', description: 'Key for the copied object' },
     file: { type: 'json', description: 'File to upload (UserFile or reference)' },
     fileName: { type: 'string', description: 'File name for a download' },
     with: { type: 'string', description: 'Extra object detail to include' },
@@ -361,7 +379,22 @@ export const AutodeskOssBlock: BlockConfig = {
       description: 'Start At value for the next page, or null on the last page',
       condition: { field: 'operation', value: PAGED_OPERATIONS },
     },
-    bucketKey: { type: 'string', description: 'Bucket key' },
+    bucketKey: {
+      type: 'string',
+      description: 'Bucket key',
+      condition: {
+        field: 'operation',
+        value: [
+          'create_bucket',
+          'get_bucket',
+          'delete_bucket',
+          'get_object',
+          'upload_object',
+          'delete_object',
+          'copy_object',
+        ],
+      },
+    },
     bucketOwner: {
       type: 'string',
       description: 'Client ID of the app that owns the bucket',
@@ -385,37 +418,46 @@ export const AutodeskOssBlock: BlockConfig = {
     objectId: {
       type: 'string',
       description: 'Object URN (urn:adsk.objects:os.object:<bucketKey>/<objectKey>)',
-      condition: { field: 'operation', value: ['get_object', 'upload_object'] },
+      condition: { field: 'operation', value: ['get_object', 'upload_object', 'copy_object'] },
     },
     objectKey: {
       type: 'string',
       description: 'Object key',
-      condition: { field: 'operation', value: ['get_object', 'upload_object', 'delete_object'] },
+      condition: {
+        field: 'operation',
+        value: ['get_object', 'upload_object', 'delete_object', 'copy_object'],
+      },
     },
     urn: {
       type: 'string',
       description: 'Model Derivative URN of the object, ready for translation',
-      condition: { field: 'operation', value: ['get_object', 'upload_object'] },
+      condition: { field: 'operation', value: ['get_object', 'upload_object', 'copy_object'] },
     },
     sha1: {
       type: 'string',
       description: 'SHA-1 hash of the object',
-      condition: { field: 'operation', value: ['get_object', 'upload_object', 'download_object'] },
+      condition: {
+        field: 'operation',
+        value: ['get_object', 'upload_object', 'download_object', 'copy_object'],
+      },
     },
     size: {
       type: 'number',
       description: 'Object size in bytes',
-      condition: { field: 'operation', value: ['get_object', 'upload_object', 'download_object'] },
+      condition: {
+        field: 'operation',
+        value: ['get_object', 'upload_object', 'download_object', 'copy_object'],
+      },
     },
     contentType: {
       type: 'string',
       description: 'Object content type',
-      condition: { field: 'operation', value: ['get_object', 'upload_object'] },
+      condition: { field: 'operation', value: ['get_object', 'upload_object', 'copy_object'] },
     },
     location: {
       type: 'string',
       description: 'OSS URL of the object',
-      condition: { field: 'operation', value: ['get_object', 'upload_object'] },
+      condition: { field: 'operation', value: ['get_object', 'upload_object', 'copy_object'] },
     },
     lastAccessedDate: {
       type: 'number',
@@ -430,6 +472,11 @@ export const AutodeskOssBlock: BlockConfig = {
     userDefinedMetadata: {
       type: 'string',
       description: 'User-defined metadata, when included',
+      condition: { field: 'operation', value: 'get_object' },
+    },
+    blockSizes: {
+      type: 'array',
+      description: 'Sizes in bytes of the chunks the object was uploaded in',
       condition: { field: 'operation', value: 'get_object' },
     },
     file: {

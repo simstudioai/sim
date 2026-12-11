@@ -1,10 +1,10 @@
 import { createHmac } from 'node:crypto'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
-import { generateSecureToken } from '@sim/security/tokens'
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { generateRandomHex } from '@sim/utils/random'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
@@ -27,10 +27,14 @@ import {
   createHmacVerifier,
 } from '@/lib/webhooks/providers/utils'
 import {
+  AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN,
+  AUTODESK_REGION_LABELS,
   type AutodeskRegion,
   autodeskApiUrl,
   autodeskHeaders,
+  ensureDataManagementProjectId,
   formatAutodeskError,
+  isAutodeskRegion,
   resolveAutodeskRegion,
   toFormaProjectId,
 } from '@/tools/autodesk/shared'
@@ -38,6 +42,9 @@ import {
 const logger = createLogger('WebhookProvider:Autodesk')
 
 const SIGNATURE_PREFIX = 'sha1hash='
+/** The Field Guide describes the hook `token` as alphanumeric, so the secret is hex (192 bits). */
+const HOOK_SECRET_HEX_LENGTH = 48
+const DATA_MANAGEMENT_PREFIX = 'b.'
 const MAX_RESPONSE_BYTES = 1024 * 1024
 /** Pages of an event's hook list read while looking for a hook by callback URL. */
 const MAX_HOOK_LIST_PAGES = 10
@@ -166,8 +173,7 @@ function hookIdFromLocation(location: string | null): string | null {
 /** The `scope` body of the create request, from the trigger's configured folder, workflow, or project. */
 function buildHookScope(
   scopeKey: 'folder' | 'workflow' | 'project',
-  config: Record<string, unknown>,
-  workflowIdPattern: RegExp
+  config: Record<string, unknown>
 ): Record<string, string> {
   if (scopeKey === 'folder') {
     const folderUrn = toStringOrNull(config.triggerFolderUrn)?.trim()
@@ -180,25 +186,121 @@ function buildHookScope(
   }
   if (scopeKey === 'workflow') {
     const workflowId = toStringOrNull(config.triggerDerivativeWorkflowId)?.trim()
-    if (!workflowId || !workflowIdPattern.test(workflowId)) {
+    if (!workflowId || !AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN.test(workflowId)) {
       throw new WebhookDeploymentConfigurationError(
         'Enter a Model Derivative workflow ID of up to 36 letters, digits, or hyphens.'
       )
     }
     return { workflow: workflowId }
   }
+  const projectId = toStringOrNull(config.triggerProjectId)?.trim() ?? ''
+  if (projectId.startsWith('a.')) {
+    throw new WebhookDeploymentConfigurationError(
+      'Issue triggers need an Autodesk Construction Cloud project. Select a project in an ACC or BIM 360 hub.'
+    )
+  }
   try {
-    return { project: toFormaProjectId(toStringOrNull(config.triggerProjectId) ?? '') }
+    return { project: toFormaProjectId(projectId) }
   } catch (error) {
     throw new WebhookDeploymentConfigurationError(toError(error).message)
   }
 }
 
-function resolveRegionOrThrow(config: Record<string, unknown>): AutodeskRegion {
+/** The region of a Data Management hub, from `data.attributes.region` of `GET /project/v1/hubs/{hubId}`. */
+async function fetchHubRegion(hubId: string, accessToken: string): Promise<AutodeskRegion> {
+  const response = await outboundFetch(
+    autodeskApiUrl(`/project/v1/hubs/${encodeURIComponent(hubId)}`),
+    { method: 'GET', headers: autodeskHeaders({ accessToken, regionHeader: false }) }
+  )
+  if (!response.ok) {
+    const message = `Could not read the selected Autodesk hub to find its region: ${formatAutodeskError(response.status, await readErrorBody(response))}`
+    const permanent = response.status >= 400 && response.status < 500 && response.status !== 429
+    throw permanent ? new WebhookDeploymentConfigurationError(message) : new Error(message)
+  }
+  const body = toRecord(
+    JSON.parse(
+      await readResponseTextWithLimit(response, {
+        maxBytes: MAX_RESPONSE_BYTES,
+        label: 'Autodesk hub response',
+      })
+    )
+  )
+  const region = toStringOrNull(toRecord(toRecord(body.data).attributes).region)?.toUpperCase()
+  if (!isAutodeskRegion(region)) {
+    throw new WebhookDeploymentConfigurationError(
+      "Autodesk did not report the selected hub's region. Choose the region where the data is stored."
+    )
+  }
+  return region
+}
+
+/**
+ * The region the hook is created in. A hook only fires in the region where the watched data is
+ * stored, so a folder or project hook takes the selected hub's region, and an explicit region
+ * that disagrees with the hub is rejected rather than creating a hook that never fires. With no
+ * hub (advanced URN/ID entry, or a Model Derivative workflow) the explicit region is used.
+ *
+ * @see https://aps.autodesk.com/en/docs/webhooks/v1/developers_guide/regionalization/
+ */
+async function resolveHookRegion(
+  scopeKey: 'folder' | 'workflow' | 'project',
+  config: Record<string, unknown>,
+  accessToken: string
+): Promise<AutodeskRegion> {
+  const configured = toStringOrNull(config.triggerRegion)?.trim() || null
+  let explicit: AutodeskRegion | null = null
   try {
-    return resolveAutodeskRegion(toStringOrNull(config.triggerRegion))
+    explicit = configured ? resolveAutodeskRegion(configured) : null
   } catch (error) {
     throw new WebhookDeploymentConfigurationError(toError(error).message)
+  }
+
+  const hubId = toStringOrNull(config.triggerHub)?.trim()
+  if (scopeKey === 'workflow' || !hubId) {
+    if (explicit) return explicit
+    if (scopeKey === 'workflow') return resolveAutodeskRegion(null)
+    throw new WebhookDeploymentConfigurationError(
+      'Select the hub that holds the watched data, or choose the region where it is stored.'
+    )
+  }
+
+  let dataManagementHubId: string
+  try {
+    dataManagementHubId = ensureDataManagementProjectId(hubId)
+  } catch (error) {
+    throw new WebhookDeploymentConfigurationError(toError(error).message)
+  }
+  const hubRegion = await fetchHubRegion(dataManagementHubId, accessToken)
+  if (explicit && explicit !== hubRegion) {
+    throw new WebhookDeploymentConfigurationError(
+      `The selected hub is stored in ${AUTODESK_REGION_LABELS[hubRegion]} (${hubRegion}), but Region is set to ${explicit}. Set Region to Use hub region, or to ${hubRegion}.`
+    )
+  }
+  return hubRegion
+}
+
+/**
+ * The `hubId` and `projectId` hints for a Data Management hook, in `b.` form. APS asks for them
+ * when the calling user belongs to many projects. Only the hub and project pickers supply them,
+ * and only BIM 360/ACC (`b.`) hubs take them.
+ *
+ * @see https://aps.autodesk.com/en/docs/webhooks/v1/reference/http/webhooks/systems-system-events-event-hooks-POST/
+ */
+function dataManagementHints(config: Record<string, unknown>): Record<string, string> {
+  const hubId = toStringOrNull(config.triggerHub)?.trim()
+  const projectId = toStringOrNull(config.triggerProject)?.trim()
+  if (!hubId || !projectId) return {}
+  try {
+    const hints = {
+      hubId: ensureDataManagementProjectId(hubId),
+      projectId: ensureDataManagementProjectId(projectId),
+    }
+    return hints.hubId.startsWith(DATA_MANAGEMENT_PREFIX) &&
+      hints.projectId.startsWith(DATA_MANAGEMENT_PREFIX)
+      ? hints
+      : {}
+  } catch {
+    return {}
   }
 }
 
@@ -211,6 +313,9 @@ function createFailure(
   let message = formatAutodeskError(status, body)
   if (status === 401) {
     message = 'Autodesk rejected the connection. Reconnect the Autodesk account and deploy again.'
+  } else if (status === 409) {
+    message =
+      'An Autodesk webhook for this URL and scope already exists and belongs to another Autodesk user. Delete it, or deploy with the account that created it.'
   } else if (status === 403 && scopeKey === 'project') {
     message = `${message}. Creating issue webhooks needs a user who is a Project Admin of the project.`
   }
@@ -245,6 +350,8 @@ function readDataManagementField(field: string, payload: Record<string, unknown>
       return toStringOrNull(payload.contentURL)
     case 'modificationFlags':
       return parseModificationFlags(payload.modification_flags)
+    case 'context':
+      return toRecordOrNull(payload.context)
     default:
       return toStringOrNull(payload[field])
   }
@@ -317,19 +424,29 @@ export const autodeskHandler: WebhookProviderHandler = {
       return { input: { ...base, ...mapped, payload } }
     }
 
-    if (triggerId === 'autodesk_model_derivative_translation_finished') {
+    if (
+      triggerId === 'autodesk_model_derivative_translation_finished' ||
+      triggerId === 'autodesk_model_derivative_translation_updated'
+    ) {
       const result = toRecord(payload.Payload)
-      return {
-        input: {
-          ...base,
-          workflowId: toStringOrNull(toRecord(hook.scope).workflow) ?? toStringOrNull(hook.tenant),
-          urn: toStringOrNull(payload.URN),
-          status: toStringOrNull(result.status),
-          eventType: toStringOrNull(payload.EventType),
-          timestamp: toNumberOrNull(payload.TimeStamp),
-          payload,
-        },
+      const translation = {
+        ...base,
+        workflowId: toStringOrNull(toRecord(hook.scope).workflow) ?? toStringOrNull(hook.tenant),
+        urn: toStringOrNull(payload.URN),
+        status: toStringOrNull(result.status),
+        eventType: toStringOrNull(payload.EventType),
+        timestamp: toNumberOrNull(payload.TimeStamp),
       }
+      if (triggerId === 'autodesk_model_derivative_translation_updated') {
+        return {
+          input: {
+            ...translation,
+            progress: toStringOrNull(toRecord(result.bubble).progress),
+            payload,
+          },
+        }
+      }
+      return { input: { ...translation, payload } }
     }
 
     const issue = {
@@ -364,9 +481,7 @@ export const autodeskHandler: WebhookProviderHandler = {
    */
   async createSubscription(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined> {
     const config = getProviderConfig(ctx.webhook)
-    const { getAutodeskTriggerEvent, AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN } = await import(
-      '@/triggers/autodesk/utils'
-    )
+    const { getAutodeskTriggerEvent } = await import('@/triggers/autodesk/utils')
     const triggerId = toStringOrNull(config.triggerId) ?? ''
     const triggerEvent = getAutodeskTriggerEvent(triggerId)
     if (!triggerEvent) {
@@ -380,18 +495,14 @@ export const autodeskHandler: WebhookProviderHandler = {
       )
     }
 
-    const scope = buildHookScope(
-      triggerEvent.scope,
-      config,
-      AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN
-    )
-    const region = resolveRegionOrThrow(config)
+    const scope = buildHookScope(triggerEvent.scope, config)
     const accessToken = await getCredentialAccessToken(credentialId, ctx.requestId)
     if (!accessToken) {
       throw new WebhookDeploymentConfigurationError(
         'Could not get an Autodesk access token. Reconnect the Autodesk account and deploy again.'
       )
     }
+    const region = await resolveHookRegion(triggerEvent.scope, config, accessToken)
 
     const target: HookTarget = {
       system: triggerEvent.system,
@@ -400,7 +511,8 @@ export const autodeskHandler: WebhookProviderHandler = {
       accessToken,
     }
     const callbackUrl = getNotificationUrl(ctx.webhook)
-    const webhookSecret = generateSecureToken(32)
+    const webhookSecret = generateRandomHex(HOOK_SECRET_HEX_LENGTH)
+    const hints = triggerEvent.system === 'data' ? dataManagementHints(config) : {}
     const createHook = () =>
       outboundFetch(autodeskApiUrl(hooksPath(target.system, target.event)), {
         method: 'POST',
@@ -408,6 +520,7 @@ export const autodeskHandler: WebhookProviderHandler = {
         body: JSON.stringify({
           callbackUrl,
           scope,
+          ...hints,
           token: webhookSecret,
           autoReactivateHook: true,
         }),
@@ -425,6 +538,7 @@ export const autodeskHandler: WebhookProviderHandler = {
           webhookId: ctx.webhook.id,
           hookId: staleHookId,
         })
+        await response.body?.cancel()
         await deleteHook(target, staleHookId)
         response = await createHook()
       }
@@ -438,8 +552,16 @@ export const autodeskHandler: WebhookProviderHandler = {
       hookIdFromLocation(response.headers.get('location')) ??
       (await findHookIdByCallbackUrl(target, scope, callbackUrl))
     if (!hookId) {
-      throw new Error(
-        'Autodesk created the webhook but did not return its ID, so it could not be managed. Check the webhooks of this app and try again.'
+      logger.error('Autodesk created a webhook Sim cannot manage: no ID returned or listed', {
+        requestId: ctx.requestId,
+        webhookId: ctx.webhook.id,
+        system: target.system,
+        event: target.event,
+        scope,
+        region,
+      })
+      throw new WebhookDeploymentConfigurationError(
+        `Autodesk created the ${target.event} webhook but returned no ID, and it is not in this account's webhook list, so Sim cannot manage or delete it. Delete it in Autodesk (it delivers to this workflow's webhook URL), then deploy again.`
       )
     }
 
@@ -455,13 +577,15 @@ export const autodeskHandler: WebhookProviderHandler = {
       providerConfigUpdates: {
         externalId: `/systems/${target.system}/events/${target.event}/hooks/${hookId}`,
         webhookSecret,
+        hookRegion: region,
       },
     }
   },
 
   /**
-   * Deletes the APS hook. A hook can only be found in the region it was created in, which is the
-   * `triggerRegion` saved with the same config; the system and event come from `externalId`.
+   * Deletes the APS hook. A hook can only be found in the region it was created in, which
+   * `createSubscription` saved as `hookRegion` (the hub's region when `triggerRegion` is blank);
+   * the system and event come from `externalId`.
    */
   async deleteSubscription(ctx: DeleteSubscriptionContext): Promise<void> {
     const config = getProviderConfig(ctx.webhook)
@@ -480,7 +604,9 @@ export const autodeskHandler: WebhookProviderHandler = {
     const [, system, event, hookId] = match
 
     try {
-      const region = resolveAutodeskRegion(toStringOrNull(config.triggerRegion))
+      const region = resolveAutodeskRegion(
+        toStringOrNull(config.hookRegion) ?? toStringOrNull(config.triggerRegion)
+      )
       const accessToken = await getCredentialAccessToken(credentialId, ctx.requestId)
       if (!accessToken) throw new Error('Could not get an Autodesk access token')
       await deleteHook({ system, event, region, accessToken }, hookId)

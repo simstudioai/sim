@@ -9,11 +9,7 @@ import {
   requiredId,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_ACCESS_TOKEN_PARAM,
-  AUTODESK_REGION_PARAM,
-  AUTODESK_USER_OAUTH,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AecListProjectsParams,
   AecListProjectsResponse,
@@ -21,6 +17,7 @@ import type {
 import {
   AEC_DATA_MODEL_GRAPHQL_URL,
   AEC_PAGE_LIMITS,
+  AEC_REGION_PARAM,
   aecHeaders,
   readAecGraphQl,
 } from '@/tools/autodesk_aec_data_model/utils'
@@ -47,7 +44,7 @@ export const autodeskAecDataModelListProjectsTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    region: AUTODESK_REGION_PARAM,
+    region: AEC_REGION_PARAM,
     hubId: {
       type: 'string',
       required: true,
