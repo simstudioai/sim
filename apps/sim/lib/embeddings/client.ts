@@ -858,7 +858,13 @@ async function mapEmbeddingBatches<T, R>(
       )
     if (terminalFailure) throw terminalFailure
     if (failures.length === 1) throw failures[0]
-    throw new AggregateError(failures, 'Embedding batches could not complete')
+    /** Kept an AggregateError so the quota predicates still read every credential's failure. */
+    throw new AggregateError(
+      failures,
+      failures.every(isEmbeddingQuotaExhaustion)
+        ? EMBEDDING_QUOTA_EXHAUSTED_MESSAGE
+        : 'Embedding batches could not complete'
+    )
   }
   return results.map((result) => result!.value)
 }
