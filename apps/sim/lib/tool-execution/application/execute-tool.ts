@@ -252,6 +252,11 @@ function assertRequiredCallerInputsPresent(
   hasCredential: boolean
 ): void {
   const hostedKeyParam = hostedKeyParamFor(tool, params)
+  // On hosted Sim the registry fills a BYOK-only key from the workspace, or says where to add one.
+  const workspaceKeyParam =
+    isHosted && tool.byok && (!tool.byok.appliesTo || tool.byok.appliesTo(params))
+      ? tool.byok.apiKeyParam
+      : undefined
   // A saved credential fills these server-side; the caller does not pass them.
   const credentialSupplied = new Set(hasCredential ? tool.oauth?.credentialSuppliedParams : [])
 
@@ -260,6 +265,7 @@ function assertRequiredCallerInputsPresent(
       if (!declaration?.required) return false
       if (declaration.visibility === 'hidden') return false
       if (name === hostedKeyParam) return false
+      if (name === workspaceKeyParam) return false
       if (credentialSupplied.has(name)) return false
       const value = params[name]
       return value === undefined || value === null || value === ''

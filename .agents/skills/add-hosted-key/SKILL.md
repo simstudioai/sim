@@ -166,7 +166,7 @@ pricing: {
 
 ### Hosted Keys for Some Parameter Combinations
 
-When only some calls can use the hosted key (for example, one provider of several), gate the config with `enabled: hostedKeyEnabledWhen<Params>({ field: 'provider', operator: 'equals', value: 'falai' })` from `@/tools/hosting` (`operator: 'one_of'` takes `values`); `tools/image/generate.ts` is the reference.
+When only some calls can use the hosted key (for example, one provider of several), gate the config with an `enabled` predicate over the params, such as `enabled: (params) => params.provider === 'acme'`.
 
 ### Capturing Cost Data from the API
 

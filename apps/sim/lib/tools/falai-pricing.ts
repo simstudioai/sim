@@ -9,7 +9,6 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { DeadlineExceededError, withinDeadline } from '@/lib/core/utils/deadline'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 
-export const FALAI_HOSTED_KEY_MARKUP_MULTIPLIER = 1.5
 export const FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS = 0.05
 export const FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS = 0.02
 export const FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS = 0.25
@@ -20,7 +19,7 @@ const FALAI_PRICING_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
  * Longest a cost lookup may take, covering every billing-event attempt and the estimate. The
  * queue is terminal by then; successful delivery can fall back to an explicitly labeled estimate.
  */
-export const FALAI_COST_LOOKUP_TIMEOUT_MS = 10_000
+const FALAI_COST_LOOKUP_TIMEOUT_MS = 10_000
 const logger = createLogger('FalAIPricing')
 const FALAI_ESTIMATE_TTL_MS = 5 * 60_000
 const FALAI_COOLDOWN_MS = 60_000
@@ -62,16 +61,6 @@ export interface FalAICostMetadata {
   percentDiscount?: number | null
   currency?: string
   error?: string
-}
-
-const FALAI_COST_SOURCES = new Set<string>([
-  'billing_events',
-  'historical_estimate',
-  'fallback_floor',
-])
-
-export function isFalAICostSource(value: unknown): value is FalAICostMetadata['source'] {
-  return typeof value === 'string' && FALAI_COST_SOURCES.has(value)
 }
 
 interface FalAIBillingEvent {
@@ -286,16 +275,6 @@ interface FalAICostLookup {
  */
 export function getFalAICostMetadata(lookup: FalAICostLookup): Promise<FalAICostMetadata> {
   return withCostDeadline(lookup, lookUpFalAICost)
-}
-
-/** Estimates a request whose exact receipt has already been checked, sharing that lookup's deadline. */
-export async function getFalAIEstimatedCostMetadata(
-  lookup: FalAICostLookup
-): Promise<FalAICostMetadata> {
-  lookup.signal?.throwIfAborted()
-  const cached = estimateCache.get(`${credentialFingerprint(lookup.apiKey)}:${lookup.endpointId}`)
-  if (cached !== undefined) return historicalCost(lookup, cached)
-  return withCostDeadline(lookup, lookUpEstimatedCost)
 }
 
 async function withCostDeadline(

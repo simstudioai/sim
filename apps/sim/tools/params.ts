@@ -276,6 +276,11 @@ export function createUserToolSchema(
     options.hostedKeySupport && toolConfig.hosting && !toolConfig.hosting.enabled
       ? toolConfig.hosting.apiKeyParam
       : undefined
+  // The registry fills a BYOK-only key from the workspace on the same deployments.
+  const workspaceKeyParam =
+    options.hostedKeySupport && toolConfig.byok && !toolConfig.byok.appliesTo
+      ? toolConfig.byok.apiKeyParam
+      : undefined
   const schema: ToolSchema = {
     type: 'object',
     properties: {},
@@ -304,6 +309,14 @@ export function createUserToolSchema(
         .filter(Boolean)
         .join(' ')
     }
+    if (paramId === workspaceKeyParam && toolConfig.byok) {
+      propertySchema.description = [
+        propertySchema.description,
+        `Optional: omit to use the workspace's saved ${toolConfig.byok.providerName} key (Settings → BYOK).`,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    }
     // Copilot agents never see secret values, only names — so tell them the
     // reference form works here, or they paste placeholders that fail upstream.
     if (visibility === 'user-only' && surface === 'copilot') {
@@ -319,6 +332,7 @@ export function createUserToolSchema(
     if (
       param.required &&
       paramId !== hostedApiKeyParam &&
+      paramId !== workspaceKeyParam &&
       !savedCredentialParams?.includes(paramId)
     ) {
       schema.required.push(paramId)

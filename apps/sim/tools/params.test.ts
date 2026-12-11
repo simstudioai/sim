@@ -364,12 +364,7 @@ describe('Tool Parameters Utils', () => {
     })
 
     it.concurrent('keeps the key required for conditionally hosted tools', () => {
-      const enabled = Object.assign(
-        (params: Record<string, unknown>) => params.provider === 'falai',
-        {
-          condition: { field: 'provider', operator: 'equals' as const, value: 'falai' },
-        }
-      )
+      const enabled = (params: Record<string, unknown>) => params.provider === 'falai'
       const conditionalTool = {
         ...mockToolConfig,
         id: 'conditional_hosted_tool',
@@ -401,6 +396,35 @@ describe('Tool Parameters Utils', () => {
       expect(schema.required).toContain('apiKey')
       expect(schema.properties.apiKey.description).not.toContain('hosted key')
     })
+
+    it.concurrent(
+      "leaves a BYOK-only key optional where the workspace's saved key fills it",
+      () => {
+        const byokOnlyTool = {
+          ...mockToolConfig,
+          id: 'byok_only_tool',
+          params: {
+            apiKey: {
+              type: 'string',
+              required: true,
+              visibility: 'user-only' as ParameterVisibility,
+              description: 'Provider API Key',
+            },
+          },
+          byok: { providerId: 'falai' as const, providerName: 'Fal.ai', apiKeyParam: 'apiKey' },
+        }
+
+        const hostedSchema = createUserToolSchema(byokOnlyTool, {
+          surface: 'copilot',
+          hostedKeySupport: true,
+        })
+        const selfHostedSchema = createUserToolSchema(byokOnlyTool, { surface: 'copilot' })
+
+        expect(hostedSchema.required).not.toContain('apiKey')
+        expect(hostedSchema.properties.apiKey.description).toContain('Settings → BYOK')
+        expect(selfHostedSchema.required).toContain('apiKey')
+      }
+    )
 
     it.concurrent('adds credentialId only for copilot-facing oauth schemas', () => {
       const oauthTool = {
