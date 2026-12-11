@@ -15,11 +15,13 @@ import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-
 import { getEmailSubject, renderConnectionNeedsReconnectEmail } from '@/components/emails'
 import { OutboxPermanentError } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
+import { buildCredentialGroupConnectPath } from '@/lib/credential-groups/connect-url'
+import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import {
   CONNECTION_RECONNECT_NOTICE_EVENT,
   type ConnectionReconnectNoticePayload,
 } from '@/lib/credentials/reconnect-notice-event'
+import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
@@ -66,34 +68,42 @@ async function managedReconnectLink(
   baseUrl: string
 ): Promise<{ url: string; providerName: string } | null> {
   if (!row.ownerId) return null
-  if (row.organizationId) {
-    if (!row.ownerMembership) return null
-    const url = `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
-    if (row.mcpServerName)
-      return row.mcpServerLive ? { url, providerName: row.mcpServerName } : null
-    const option = row.options.find((candidate) => candidate.id === row.optionId)
-    return option?.status === 'active' ? { url, providerName: option.label } : null
-  }
-  if (!row.workspaceId || row.mcpServerName || !row.providerId) return null
   const option = row.options.find((candidate) => candidate.id === row.optionId)
-  if (option?.status !== 'active') return null
-  if (!(await checkWorkspaceAccess(row.workspaceId, row.ownerId)).hasAccess) return null
-  return {
-    url: buildCredentialGroupConnectUrl({ publicId: row.publicId, provider: row.providerId }),
-    providerName: option.label,
+  if (row.mcpServerName ? !row.mcpServerLive : option?.status !== 'active') return null
+  const providerName = row.mcpServerName ?? option?.label
+  if (!providerName) return null
+
+  if (row.organizationId) {
+    const { organizationId } = row
+    if (!row.ownerMembership) return null
+    if (await isKnowledgeMemberAccessAvailable({ organizationId })) {
+      return { url: `${baseUrl}${organizationRoutes(organizationId).integrations}`, providerName }
+    }
+    if (!(await isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }))) {
+      return null
+    }
+  } else if (row.workspaceId) {
+    const { workspaceId } = row
+    if (!(await checkWorkspaceAccess(workspaceId, row.ownerId)).hasAccess) return null
+    if (!(await isScopedCredentialGroupsAvailable({ kind: 'workspace', workspaceId }))) return null
   }
+  if (!option || !row.providerId) return null
+  const path = buildCredentialGroupConnectPath({
+    publicId: row.publicId,
+    provider: row.providerId,
+    optionId: option.id,
+  })
+  return { url: `${baseUrl}${path}`, providerName }
 }
 
 /**
- * Claims the managed connections owed a notice whose owner can still reach them, with where to
- * reconnect: an organization's grant goes to its Integrations page, which marks the broken account
- * and offers its Reconnect; a workspace-owned group's grant goes to the group's connect page. An
- * owner no longer in the organization (or with no access to the workspace) is not emailed: leaving
- * keeps the enrollment, and nothing tells a removed member from an invited outsider. An MCP
- * connection reconnects only from Integrations, so a workspace-owned one is not announced. One
- * broken by its option's removal, its MCP server being turned off, or its group being disabled has
- * nothing to reconnect, so it stays unclaimed. A reconnect moves `granted_at` past the marker, so
- * the next break is announced again.
+ * Claims the managed connections owed a notice whose owner can still reconnect them: on their
+ * organization's Integrations page, which offers Reconnect on the broken account, or on the
+ * group's connect page where that page is unavailable (Organization Search off, or a
+ * workspace-owned group). An MCP connection reconnects only from Integrations. An owner who left
+ * the organization or workspace is skipped, as is an invited outsider, whose enrollment looks the
+ * same as a former member's. Anything skipped stays unclaimed. A reconnect moves `granted_at` past
+ * the marker, so the next break is announced again.
  */
 async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNotice[]> {
   const candidates = await db

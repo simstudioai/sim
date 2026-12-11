@@ -38,6 +38,17 @@ vi.mock('@/lib/messaging/email/mailer', () => ({
   },
 }))
 
+const gates = vi.hoisted(() => ({ memberSearch: true }))
+
+vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
+  isKnowledgeMemberAccessAvailable: async () => gates.memberSearch,
+}))
+
+vi.mock('@/lib/credential-groups/scoped-availability', () => ({
+  isScopedCredentialGroupsAvailable: async () => true,
+}))
+
 vi.mock('@/components/emails', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/emails')>()),
   renderConnectionNeedsReconnectEmail: async (input: { reconnectLink: string }) =>
@@ -223,6 +234,7 @@ beforeEach(async () => {
   testStartedAt = Date.now()
   mail.sent = []
   mail.failWith = null
+  gates.memberSearch = true
   await expireRedisFlags()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, CONNECTION_RECONNECT_NOTICE_EVENT))
   await db
@@ -431,6 +443,20 @@ describe('reconnect emails for managed grants', () => {
       {
         to: ownerEmail,
         html: `${getBaseUrl()}/o/${organizationId}/integrations`,
+      },
+    ])
+  })
+
+  it('links the connect page where the organization has no Integrations page', async () => {
+    gates.memberSearch = false
+
+    await breakManagedGrant()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([
+      {
+        to: ownerEmail,
+        html: `${getBaseUrl()}/credential-groups/${publicId}/connect?provider=${PROVIDER_ID}&optionId=${DRIVE_OPTION.id}`,
       },
     ])
   })
