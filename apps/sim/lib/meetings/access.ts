@@ -1,0 +1,118 @@
+import { db } from '@sim/db'
+import { meeting, meetingShare, organization } from '@sim/db/schema'
+import { and, eq, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
+import type { DbTransaction } from '@/lib/db/types'
+import { MeetingNotFoundError } from '@/lib/meetings/errors'
+
+const HOUR_MS = 3_600_000
+
+const settingsSchema = z.object({ transcriptSharing: z.boolean().default(true) })
+const transcriptRetentionSchema = z.number().positive().nullish()
+
+/** An organization's rules for reading its meetings, as they stand now. */
+interface MeetingPolicy {
+  transcriptSharing: boolean
+  /** Transcripts of meetings that started before this are no longer readable. */
+  transcriptCutoff: Date | null
+}
+
+/** A person whose membership of the organization has been authorized. */
+export interface MeetingActor {
+  userId: string
+  organizationId: string
+}
+
+export interface MeetingReader extends MeetingActor {
+  policy: MeetingPolicy
+}
+
+/**
+ * Checks the membership again and holds it until commit, for a write that would otherwise survive
+ * the person leaving at the same moment.
+ */
+export async function holdMembership(
+  tx: DbTransaction,
+  { userId, organizationId }: MeetingActor
+): Promise<void> {
+  await requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', undefined, {
+    executor: tx,
+    forShare: true,
+  })
+}
+
+/** A setting that does not fit its schema throws, so a bad one never widens who can read. */
+async function loadMeetingPolicy(organizationId: string): Promise<MeetingPolicy> {
+  const [row] = await db
+    .select({
+      settings: organization.meetingSettings,
+      retention: organization.dataRetentionSettings,
+    })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+  if (!row) throw new MeetingNotFoundError()
+  const retentionHours = transcriptRetentionSchema.parse(
+    row.retention?.meetingTranscriptRetentionHours
+  )
+  return {
+    ...settingsSchema.parse(row.settings ?? {}),
+    transcriptCutoff: retentionHours ? new Date(Date.now() - retentionHours * HOUR_MS) : null,
+  }
+}
+
+export async function loadMeetingReader({
+  userId,
+  organizationId,
+}: MeetingActor): Promise<MeetingReader> {
+  return { userId, organizationId, policy: await loadMeetingPolicy(organizationId) }
+}
+
+/** Meetings this person recorded in this organization, deleted ones included. */
+export function ownedMeetings({ userId, organizationId }: MeetingActor): SQL | undefined {
+  return and(eq(meeting.ownerUserId, userId), eq(meeting.organizationId, organizationId))
+}
+
+/** An array, not EXISTS, so that the planner can reach the meetings through their ids. */
+function sharedWith(userId: string): SQL {
+  const ids = db
+    .select({ id: meetingShare.meetingId })
+    .from(meetingShare)
+    .where(eq(meetingShare.userId, userId))
+  return sql`${meeting.id} = ANY(ARRAY(${ids}))`
+}
+
+function live(organizationId: string): SQL | undefined {
+  return and(eq(meeting.organizationId, organizationId), isNull(meeting.deletedAt))
+}
+
+/** Meetings other people shared with this person. */
+export function sharedMeetings({ userId, organizationId }: MeetingActor): SQL | undefined {
+  return and(live(organizationId), ne(meeting.ownerUserId, userId), sharedWith(userId))
+}
+
+/**
+ * The meetings a person may open: their own and those shared with them, unless deleted. Opening
+ * one includes its summary; {@link transcriptUnavailable} decides the transcript, and only the
+ * owner ever reads notes.
+ */
+export function readableMeetings({ userId, organizationId }: MeetingActor): SQL | undefined {
+  return and(live(organizationId), or(eq(meeting.ownerUserId, userId), sharedWith(userId)))
+}
+
+/**
+ * Why a person who may open a meeting may not read its transcript, or null when they may. This is
+ * the only place that decides it, for single meetings and for queries across many.
+ */
+export function transcriptUnavailable({
+  userId,
+  policy,
+}: MeetingReader): SQL<'retention' | 'sharing_off' | null> {
+  const expired = or(
+    isNotNull(meeting.transcriptDeletedAt),
+    policy.transcriptCutoff ? lt(meeting.startedAt, policy.transcriptCutoff) : undefined
+  )
+  const unshared = policy.transcriptSharing ? sql`false` : ne(meeting.ownerUserId, userId)
+  return sql`CASE WHEN ${expired} THEN 'retention' WHEN ${unshared} THEN 'sharing_off' END`
+}

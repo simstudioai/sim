@@ -1,0 +1,479 @@
+import { db } from '@sim/db'
+import { meeting, meetingSegment, meetingShare } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { getPostgresConstraintName } from '@sim/utils/errors'
+import { and, eq, inArray, isNull, max, ne } from 'drizzle-orm'
+import { isEqual } from 'es-toolkit'
+import type { DbTransaction } from '@/lib/db/types'
+import {
+  holdMembership,
+  type MeetingActor,
+  type MeetingReader,
+  ownedMeetings,
+  transcriptUnavailable,
+} from '@/lib/meetings/access'
+import {
+  MEETING_MAX_DURATION_MS,
+  MEETING_RESUME_WINDOW_MS,
+  MEETING_STALE_AFTER_MS,
+  MEETING_STT_MODEL,
+} from '@/lib/meetings/constants'
+import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
+
+const logger = createLogger('MeetingRecording')
+
+export const ACTIVE_STATUSES = ['recording', 'paused'] as const
+type ActiveStatus = (typeof ACTIVE_STATUSES)[number]
+
+const recordingColumns = {
+  id: meeting.id,
+  ownerUserId: meeting.ownerUserId,
+  organizationId: meeting.organizationId,
+  title: meeting.title,
+  status: meeting.status,
+  capture: meeting.capture,
+  startedAt: meeting.startedAt,
+  endedAt: meeting.endedAt,
+  endedBy: meeting.endedBy,
+  lastHeartbeatAt: meeting.lastHeartbeatAt,
+  recorderDeviceId: meeting.recorderDeviceId,
+  deletedAt: meeting.deletedAt,
+} as const
+
+export type Recording = Pick<typeof meeting.$inferSelect, keyof typeof recordingColumns>
+type EndedBy = NonNullable<Recording['endedBy']>
+
+export interface TranscriptLine {
+  seq: number
+  capture: number
+  kind: 'speech' | 'gap'
+  track: 'me' | 'others'
+  text: string
+  startMs: number
+  endMs: number
+}
+
+interface AppendResult {
+  accepted: number[]
+  reused: number[]
+}
+
+/** What a meeting still allows once its capture has ended, by who ended it. */
+const AFTER_END: Record<
+  EndedBy,
+  {
+    /** The lines it still takes from the recorder. */
+    lines: 'all' | 'until_end' | 'none'
+    /** Whether its Mac coming back means it was recording all along. */
+    reopens: boolean
+    /** Whether it can be resumed. */
+    resumes: boolean
+    /** What its recorder is told. */
+    reason: 'stopped' | 'stopped_elsewhere'
+  }
+> = {
+  owner: { lines: 'none', reopens: false, resumes: true, reason: 'stopped' },
+  watchdog: { lines: 'all', reopens: true, resumes: true, reason: 'stopped' },
+  takeover: { lines: 'until_end', reopens: false, resumes: false, reason: 'stopped_elsewhere' },
+  access_lost: { lines: 'none', reopens: false, resumes: false, reason: 'stopped' },
+}
+
+export function isActive(row: Pick<Recording, 'status'>): boolean {
+  return ACTIVE_STATUSES.some((status) => status === row.status)
+}
+
+function isStale(row: Recording, now: Date): boolean {
+  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+}
+
+function isSpent(row: Recording, now: Date): boolean {
+  return now.getTime() - row.startedAt.getTime() > MEETING_MAX_DURATION_MS
+}
+
+function ended(row: Pick<Recording, 'endedBy'>): MeetingConflictError {
+  const reason = row.endedBy ? AFTER_END[row.endedBy].reason : 'stopped'
+  return new MeetingConflictError(
+    reason,
+    reason === 'stopped_elsewhere'
+      ? 'This meeting was stopped on another Mac'
+      : 'This recording has ended'
+  )
+}
+
+function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): MeetingConflictError {
+  return new MeetingConflictError(
+    'recording_elsewhere',
+    'You are already recording a meeting',
+    active
+  )
+}
+
+/**
+ * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
+ * and `update` for anything that changes whether the meeting is recording.
+ */
+async function lockOwnMeeting(
+  tx: DbTransaction,
+  actor: MeetingActor,
+  meetingId: string,
+  strength: 'share' | 'update'
+): Promise<Recording> {
+  const [row] = await tx
+    .select(recordingColumns)
+    .from(meeting)
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .for(strength)
+  if (!row) throw new MeetingNotFoundError()
+  if (row.deletedAt) throw new MeetingGoneError()
+  return row
+}
+
+async function isTranscriptExpired(
+  tx: DbTransaction,
+  reader: MeetingReader,
+  meetingId: string
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ unavailable: transcriptUnavailable(reader) })
+    .from(meeting)
+    .where(eq(meeting.id, meetingId))
+  return row?.unavailable === 'retention'
+}
+
+async function isShared(tx: DbTransaction, meetingId: string): Promise<boolean> {
+  const [share] = await tx
+    .select({ userId: meetingShare.userId })
+    .from(meetingShare)
+    .where(eq(meetingShare.meetingId, meetingId))
+    .limit(1)
+  return share !== undefined
+}
+
+/** The last sign of a recording: its last line, or its Mac's last heartbeat if that came later. */
+async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> {
+  const [last] = await tx
+    .select({ endMs: max(meetingSegment.endMs) })
+    .from(meetingSegment)
+    .where(eq(meetingSegment.meetingId, row.id))
+  return new Date(
+    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
+  )
+}
+
+/** Ends the current capture and leaves the meeting waiting for its summary. */
+async function endCapture(
+  tx: DbTransaction,
+  row: Recording,
+  endedBy: EndedBy,
+  now: Date
+): Promise<Recording> {
+  const endedAt = endedBy === 'watchdog' ? await lastActivityAt(tx, row) : now
+  const [closed] = await tx
+    .update(meeting)
+    .set({
+      status: 'processing',
+      endedBy,
+      endedAt: endedAt < row.startedAt ? row.startedAt : endedAt,
+      updatedAt: now,
+    })
+    .where(eq(meeting.id, row.id))
+    .returning(recordingColumns)
+  return closed
+}
+
+/** Makes way for a recording: ends the person's abandoned one, or their live one on takeover. */
+async function releaseActiveRecording(
+  tx: DbTransaction,
+  userId: string,
+  options: { deviceId: string; takeover: boolean; exceptId: string },
+  now: Date
+): Promise<void> {
+  const [active] = await tx
+    .select(recordingColumns)
+    .from(meeting)
+    .where(
+      and(
+        eq(meeting.ownerUserId, userId),
+        inArray(meeting.status, ACTIVE_STATUSES),
+        isNull(meeting.deletedAt),
+        ne(meeting.id, options.exceptId)
+      )
+    )
+    .for('update')
+  if (!active) return
+  if (!options.takeover && !isStale(active, now)) {
+    throw recordingElsewhere({
+      id: active.id,
+      title: active.title,
+      startedAt: active.startedAt,
+      onThisDevice: active.recorderDeviceId === options.deviceId,
+    })
+  }
+  await endCapture(tx, active, options.takeover ? 'takeover' : 'watchdog', now)
+}
+
+interface StartInput {
+  /** Chosen by the recorder, so a start whose reply was lost can be sent again. */
+  id: string
+  title: string
+  timeZone: string
+  deviceId: string
+  takeover: boolean
+}
+
+async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recording> {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select(recordingColumns)
+      .from(meeting)
+      .where(eq(meeting.id, input.id))
+    if (existing) {
+      const same =
+        existing.ownerUserId === actor.userId &&
+        existing.organizationId === actor.organizationId &&
+        existing.recorderDeviceId === input.deviceId
+      if (!same) throw new MeetingNotFoundError()
+      if (existing.deletedAt) throw new MeetingGoneError()
+      return existing
+    }
+    await holdMembership(tx, actor)
+    const now = new Date()
+    await releaseActiveRecording(tx, actor.userId, { ...input, exceptId: input.id }, now)
+    const [started] = await tx
+      .insert(meeting)
+      .values({
+        id: input.id,
+        ownerUserId: actor.userId,
+        organizationId: actor.organizationId,
+        title: input.title,
+        timeZone: input.timeZone,
+        recorderDeviceId: input.deviceId,
+        sttModel: MEETING_STT_MODEL,
+        status: 'recording',
+        startedAt: now,
+        lastHeartbeatAt: now,
+      })
+      .returning(recordingColumns)
+    return started
+  })
+}
+
+/** Lost a race that only the database could see: to the same start, or to another recording. */
+function lostRace(error: unknown): boolean {
+  const constraint = getPostgresConstraintName(error)
+  return constraint === 'meeting_pkey' || constraint === 'meeting_one_active_recording_idx'
+}
+
+/**
+ * Starts a recording. Membership is checked again under a lock, so one that ends meanwhile leaves
+ * no meeting behind. Sending the same start again returns the meeting it made.
+ */
+export async function startRecording(actor: MeetingActor, input: StartInput): Promise<Recording> {
+  try {
+    return await tryStart(actor, input)
+  } catch (error) {
+    if (!lostRace(error)) throw error
+  }
+  try {
+    return await tryStart(actor, input)
+  } catch (error) {
+    throw lostRace(error) ? recordingElsewhere() : error
+  }
+}
+
+/**
+ * Whether a meeting takes this line. Lines keep the capture they were heard in, so a resumed
+ * meeting still takes what its Mac was holding from before: after a crash that speech is nowhere
+ * else.
+ */
+function takesLine(row: Recording, line: TranscriptLine): boolean {
+  if (line.capture > row.capture) return false
+  if (isActive(row)) return true
+  if (!row.endedBy) return false
+  switch (AFTER_END[row.endedBy].lines) {
+    case 'all':
+      return true
+    case 'until_end':
+      return row.endedAt !== null && row.startedAt.getTime() + line.startMs <= row.endedAt.getTime()
+    case 'none':
+      return false
+  }
+}
+
+/**
+ * Stores lines, telling the numbers now safe to discard from those already holding a different
+ * line, so a recorder that lost its count never drops what was not stored.
+ */
+async function storeLines(
+  tx: DbTransaction,
+  meetingId: string,
+  lines: TranscriptLine[]
+): Promise<AppendResult> {
+  const inserted = await tx
+    .insert(meetingSegment)
+    .values(lines.map((line) => ({ meetingId, ...line })))
+    .onConflictDoNothing()
+    .returning({ seq: meetingSegment.seq })
+  if (inserted.length === lines.length)
+    return { accepted: inserted.map((row) => row.seq), reused: [] }
+
+  const held = await tx
+    .select({
+      seq: meetingSegment.seq,
+      capture: meetingSegment.capture,
+      kind: meetingSegment.kind,
+      track: meetingSegment.track,
+      text: meetingSegment.text,
+      startMs: meetingSegment.startMs,
+      endMs: meetingSegment.endMs,
+    })
+    .from(meetingSegment)
+    .where(
+      and(
+        eq(meetingSegment.meetingId, meetingId),
+        inArray(
+          meetingSegment.seq,
+          lines.map((line) => line.seq)
+        )
+      )
+    )
+  const bySeq = new Map(held.map((row) => [row.seq, row]))
+  const isStored = (line: TranscriptLine) => isEqual(bySeq.get(line.seq), line)
+  const accepted = lines.filter(isStored).map((line) => line.seq)
+  const reused = lines.filter((line) => !isStored(line)).map((line) => line.seq)
+  if (reused.length > 0)
+    logger.error('Recorder reused transcript line numbers', { meetingId, reused: reused.length })
+  return { accepted, reused }
+}
+
+/** Takes a batch of lines from the recorder; {@link AFTER_END} decides what an ended meeting takes. */
+export async function appendLines(
+  reader: MeetingReader,
+  input: { meetingId: string; lines: TranscriptLine[] }
+): Promise<AppendResult> {
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, reader, input.meetingId, 'share')
+    if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
+    const lines = input.lines.filter((line) => takesLine(row, line))
+    if (lines.length === 0) throw ended(row)
+    return storeLines(tx, row.id, lines)
+  })
+}
+
+/**
+ * Keeps a recording alive, and carries whether it is paused. Uploads never write the meeting row,
+ * so this is the one regular write to it. It also reopens a meeting that was ended only because
+ * its Mac was offline, unless the owner has since shared it or moved on to another.
+ */
+export async function heartbeat(
+  actor: MeetingActor,
+  input: { meetingId: string; capture: number; status: ActiveStatus }
+): Promise<Recording> {
+  const { alive, row } = await db
+    .transaction(async (tx) => {
+      const now = new Date()
+      const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
+      if (row.capture !== input.capture) {
+        throw isActive(row)
+          ? new MeetingConflictError('superseded', 'This meeting has since been resumed')
+          : ended(row)
+      }
+      if (isSpent(row, now)) {
+        return { row: isActive(row) ? await endCapture(tx, row, 'watchdog', now) : row }
+      }
+      if (!isActive(row)) {
+        const reopens = row.endedBy !== null && AFTER_END[row.endedBy].reopens
+        if (!reopens || (await isShared(tx, row.id))) return { row }
+      }
+      const [alive] = await tx
+        .update(meeting)
+        .set({
+          status: input.status,
+          lastHeartbeatAt: now,
+          endedAt: null,
+          endedBy: null,
+          updatedAt: now,
+        })
+        .where(eq(meeting.id, row.id))
+        .returning(recordingColumns)
+      return { row, alive }
+    })
+    .catch((error: unknown) => {
+      throw lostRace(error) ? ended({ endedBy: 'watchdog' }) : error
+    })
+  if (!alive) throw ended(row)
+  return alive
+}
+
+/**
+ * Ends a recording at its owner's request, sent once every line is stored. A Stop left over from
+ * before a resume changes nothing.
+ */
+export async function stopRecording(
+  actor: MeetingActor,
+  input: { meetingId: string; capture: number }
+): Promise<Recording> {
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
+    if (row.capture !== input.capture) return row
+    const now = new Date()
+    if (isActive(row)) return endCapture(tx, row, 'owner', now)
+    if (row.endedBy !== 'watchdog') return row
+    const [confirmed] = await tx
+      .update(meeting)
+      .set({ endedBy: 'owner', updatedAt: now })
+      .where(eq(meeting.id, row.id))
+      .returning(recordingColumns)
+    return confirmed
+  })
+}
+
+/** Continues a meeting just ended, on the Mac that recorded it, as its next capture. */
+export async function resumeRecording(
+  reader: MeetingReader,
+  input: { meetingId: string; capture: number; deviceId: string }
+): Promise<Recording> {
+  try {
+    return await db.transaction(async (tx) => {
+      const now = new Date()
+      const row = await lockOwnMeeting(tx, reader, input.meetingId, 'update')
+      const sameDevice = row.recorderDeviceId === input.deviceId
+      if (isActive(row) && sameDevice && row.capture === input.capture) return row
+      const resumable =
+        sameDevice &&
+        row.capture + 1 === input.capture &&
+        row.endedBy !== null &&
+        AFTER_END[row.endedBy].resumes &&
+        row.endedAt !== null &&
+        now.getTime() - row.endedAt.getTime() < MEETING_RESUME_WINDOW_MS &&
+        !isSpent(row, now) &&
+        !(await isShared(tx, row.id)) &&
+        !(await isTranscriptExpired(tx, reader, row.id))
+      if (!resumable) {
+        throw new MeetingConflictError('not_resumable', 'This meeting can no longer be resumed')
+      }
+      await releaseActiveRecording(
+        tx,
+        reader.userId,
+        { deviceId: input.deviceId, takeover: false, exceptId: row.id },
+        now
+      )
+      const [resumed] = await tx
+        .update(meeting)
+        .set({
+          status: 'recording',
+          capture: input.capture,
+          endedAt: null,
+          endedBy: null,
+          statusReason: null,
+          lastHeartbeatAt: now,
+          updatedAt: now,
+        })
+        .where(eq(meeting.id, row.id))
+        .returning(recordingColumns)
+      return resumed
+    })
+  } catch (error) {
+    throw lostRace(error) ? recordingElsewhere() : error
+  }
+}

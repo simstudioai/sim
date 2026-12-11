@@ -72,6 +72,12 @@ const FEATURE_FLAGS = {
       'Enable the organization People directory, org chart, profile imports, and directory sync. Supports organization rollout; disabled by default.',
     fallback: 'PEOPLE',
   },
+  meetings: {
+    description:
+      'Enable meeting notes: the Meetings page, recording in Sim Desktop, and meetings in Search. ' +
+      'Supports organization rollout; disabled by default.',
+    fallback: 'MEETINGS',
+  },
   'mothership-model-selector': {
     description:
       'Show the Mothership model selector, model-specific effort levels, and Fast for supported ' +

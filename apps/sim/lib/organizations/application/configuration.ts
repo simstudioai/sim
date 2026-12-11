@@ -196,7 +196,10 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
       .where(eq(organization.id, input.organizationId))
       .limit(1)
     const current = requireOrganization(row)
-    const merged: DataRetentionSettings = { ...configuredRetention(current.settings) }
+    const merged: DataRetentionSettings = {
+      ...current.settings,
+      ...configuredRetention(current.settings),
+    }
     const body = input.settings
     if (body.logRetentionHours !== undefined) merged.logRetentionHours = body.logRetentionHours
     if (body.softDeleteRetentionHours !== undefined)
