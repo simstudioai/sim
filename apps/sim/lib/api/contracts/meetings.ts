@@ -15,9 +15,9 @@ const MAX_SEQ = 1_000_000
 const MAX_CAPTURE = 1_000
 
 const params = z.object({ id: organizationIdSchema })
-const meetingParams = params.extend({ meetingId: z.uuid() })
+export const meetingParams = params.extend({ meetingId: z.uuid() })
 
-const capture = z.number().int().min(1).max(MAX_CAPTURE)
+export const capture = z.number().int().min(1).max(MAX_CAPTURE)
 const seq = z.number().int().min(0).max(MAX_SEQ)
 const offsetMs = z
   .number()
@@ -98,7 +98,7 @@ const meetingConflictSchema = z.object({
 export type MeetingConflict = z.output<typeof meetingConflictSchema>
 
 /** Any refusal of a recorder request; `reason` comes with a 409. A 410 means discard its lines. */
-const recorderError = z.union([meetingConflictSchema, z.object({ error: z.string() })])
+export const recorderError = z.union([meetingConflictSchema, z.object({ error: z.string() })])
 
 export const startMeetingContract = defineRouteContract({
   method: 'POST',

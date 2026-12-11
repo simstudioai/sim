@@ -73,4 +73,10 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: the organization's `meetings` flag gates recording.
+  openSpeechSession: defineOrganizationOperation({
+    id: 'organization.meetings.speech_session.open',
+    capability: 'none',
+    ...member,
+  }),
 } as const
