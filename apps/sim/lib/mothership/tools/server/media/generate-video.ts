@@ -24,7 +24,11 @@ import {
 } from '@/lib/mothership/vfs/resource-writer'
 import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import {
+  type FalAISpendHold,
+  FalAISpendRefusedError,
+  holdFalAISpend,
   MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
+  releaseFalAISpendHold,
   scheduleFalAICostSettlement,
 } from '@/lib/tools/falai-settlement'
 import { createWorkspaceFileSecretProvenanceFromRegistry } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -99,6 +103,8 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
       }
     }
 
+    // Released here unless the exact-cost settlement takes it over.
+    let spendHold: FalAISpendHold | undefined
     try {
       const outputFile = params.outputs?.files?.[0]
       const outputPath = outputFile?.path || 'files/generated-video.mp4'
@@ -152,15 +158,20 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
         promptOptimizer: params.promptOptimizer,
         imageDataUri,
         signal: context.abortSignal,
+        holdCost: async (maxCostDollars) => {
+          spendHold = await holdFalAISpend(context.billingAttribution, maxCostDollars, 'This video')
+        },
         onCost: async (cost, { envVarName }) => {
           await recordServiceCost('falai_video', cost.costDollars)
-          await scheduleFalAICostSettlement({
+          const settlementOwnsHold = await scheduleFalAICostSettlement({
             cost,
             envVarName,
             markupMultiplier: MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
             source: 'copilot',
             billingAttribution: context.billingAttribution,
+            spendHold,
           })
+          if (settlementOwnsHold) spendHold = undefined
         },
       })
 
@@ -201,9 +212,18 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
       if (error instanceof FalAccountRefusedError) {
         return { success: false, retryable: false, message: error.message }
       }
+      if (error instanceof FalAISpendRefusedError) {
+        return {
+          success: false,
+          message: error.message,
+          ...(error.retryable ? {} : { retryable: false }),
+        }
+      }
       const msg = getErrorMessage(error, 'Unknown error')
       logger.error('Video generation failed', { error: msg })
       return { success: false, message: `Failed to generate video: ${msg}` }
+    } finally {
+      if (spendHold) await releaseFalAISpendHold(spendHold)
     }
   },
 }
