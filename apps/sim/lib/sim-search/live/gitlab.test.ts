@@ -191,6 +191,42 @@ describe('GitLab commit search', () => {
   })
 })
 
+describe('GitLab text search', () => {
+  const ISSUE = {
+    id: 501,
+    iid: 12,
+    project_id: 42,
+    title: 'R1 LV battery diagnostics',
+    description: 'Steps to diagnose a drained low voltage battery.',
+    state: 'opened',
+    web_url: 'https://git.example.com/team/repo/-/issues/12',
+    updated_at: '2026-11-20T09:00:00Z',
+  }
+
+  it('finds an issue for a question whose common words the issue lacks', async () => {
+    const query = 'how to diagnose lv battery for r1?'
+    // Issue search as GitLab runs it: an issue matches only when it holds every searched word.
+    const { client } = gitlab({
+      '/api/v4/projects/42/search': (params) => {
+        const words = String(params?.search ?? '')
+          .toLowerCase()
+          .split(/\s+/)
+        const text = `${ISSUE.title} ${ISSUE.description}`.toLowerCase()
+        return params?.scope === 'issues' && words.every((word) => text.includes(word))
+          ? [ISSUE]
+          : []
+      },
+    })
+    const page = await searchGitLab(client, {
+      query,
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query, project: '42', kind: 'issues' },
+    })
+    expect(page.documents.map((document) => document.title)).toEqual([ISSUE.title])
+  })
+})
+
 describe('GitLab merge request reads', () => {
   const MR = {
     iid: 9,
