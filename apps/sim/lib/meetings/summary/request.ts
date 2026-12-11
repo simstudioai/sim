@@ -1,15 +1,9 @@
 import { db } from '@sim/db'
 import { meeting } from '@sim/db/schema'
 import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm'
-import {
-  enqueueOutboxEvent,
-  listInflightOutboxEvents,
-  processOutboxEventById,
-} from '@/lib/core/outbox/service'
-import { runDetached } from '@/lib/core/utils/background'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
-import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
 
 /** How long late lines are given to finish arriving before they are summarized. */
 const LATE_LINES_SETTLE_MS = 30_000
@@ -26,21 +20,6 @@ export async function requestSummary(
     { meetingId },
     { availableAt: new Date(Date.now() + delayMs) }
   )
-}
-
-/**
- * Starts a requested summary now that its transaction has committed, rather than on the outbox's
- * next pass. The outbox hands each request out once, so this never starts one twice, and a start
- * that fails is left to it.
- */
-export function startSummary(meetingId: string): void {
-  runDetached('meeting-summary-start', async () => {
-    const requests = await listInflightOutboxEvents(db, [MEETING_SUMMARY_EVENT], {
-      payloadKey: 'meetingId',
-      payloadValue: meetingId,
-    })
-    for (const { id } of requests) await processOutboxEventById(id, meetingSummaryOutboxHandlers)
-  })
 }
 
 /** Puts the matching meeting back to `processing` and asks for its summary. */

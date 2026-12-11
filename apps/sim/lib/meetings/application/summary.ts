@@ -8,7 +8,8 @@ import { meetingOperations } from '@/lib/meetings/application/operations'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { getMeeting } from '@/lib/meetings/repository'
-import { startSummary, summarizeAgain } from '@/lib/meetings/summary/request'
+import { summarizeAgain } from '@/lib/meetings/summary/request'
+import { startSummary } from '@/lib/meetings/summary/start'
 
 type RetryContext = OrganizationUseCaseContext<{ organizationId: string; meetingId: string }>
 

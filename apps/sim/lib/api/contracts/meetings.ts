@@ -7,6 +7,7 @@ import {
   MEETING_MAX_DURATION_MS,
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
+  MEETING_SPEAKER_BATCH_MAX,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
 
@@ -77,6 +78,8 @@ const meetingConflictSchema = z.object({
    * - `stopped_elsewhere`: recording moved to another Mac.
    * - `stopped`: this recording has ended.
    * - `superseded`: the message is from before the meeting was resumed, and it is still recording.
+   * - `not_recording`: it is paused, or was ended while its Mac was offline. Try again once a
+   *   heartbeat says it is recording.
    * - `not_resumable`: the meeting can't be continued; a new one can be started.
    */
   reason: z.enum([
@@ -84,6 +87,7 @@ const meetingConflictSchema = z.object({
     'stopped_elsewhere',
     'stopped',
     'superseded',
+    'not_recording',
     'not_resumable',
   ]),
   activeMeeting: z
@@ -119,7 +123,18 @@ export const appendMeetingLinesContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/meetings/[meetingId]/segments',
   params: meetingParams,
-  body: z.object({ lines: z.array(lineSchema).min(1).max(MEETING_SEGMENT_BATCH_MAX) }),
+  body: z
+    .object({
+      lines: z.array(lineSchema).max(MEETING_SEGMENT_BATCH_MAX),
+      /** Who speech-to-text has since decided spoke lines already stored. The last one sent holds. */
+      speakers: z
+        .array(z.object({ seq, label: z.string().regex(/^Speaker [1-9]\d{0,2}$/) }))
+        .max(MEETING_SPEAKER_BATCH_MAX)
+        .default([]),
+    })
+    .refine(({ lines, speakers }) => lines.length + speakers.length > 0, {
+      message: 'Send at least one line or speaker',
+    }),
   response: {
     mode: 'json',
     schema: z.object({

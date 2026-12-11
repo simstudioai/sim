@@ -14,6 +14,8 @@ export const openMeetingSpeechSessionContract = defineRouteContract({
       /** Complete, and usable once. */
       url: z.string().startsWith('wss://'),
       sampleRate: z.literal(16_000),
+      /** How long the session may stay open; open another before it ends. */
+      maxDurationMs: z.number().int().positive(),
     }),
   },
   error: recorderError,

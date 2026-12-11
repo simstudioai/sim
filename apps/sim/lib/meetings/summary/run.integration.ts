@@ -35,18 +35,23 @@ import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
 import { summarizeMeeting } from '@/lib/meetings/summary/run'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
-import { openSummaryBilling, recordSummaryUsage } from '@/lib/meetings/summary/usage'
 import type { ProviderRequest } from '@/providers/types'
 
-const { model, dispatch, outbox } = vi.hoisted(() => {
+const { model, dispatch, outbox, flags } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),
     outbox: { failAfterEnqueue: false },
+    flags: { included: false as boolean | null },
   }
 })
 
+vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
+  isFeatureKnownEnabled: async () => flags.included,
+}))
+vi.unmock('@/lib/meetings/summary/start')
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
 vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
 vi.mock('@/lib/core/async-jobs/background-task', () => ({ dispatchBackgroundTask: dispatch }))
@@ -236,6 +241,7 @@ beforeEach(async () => {
   model.mockReset()
   dispatch.mockReset()
   outbox.failAfterEnqueue = false
+  flags.included = false
 })
 
 afterEach(async () => {
@@ -303,12 +309,21 @@ describe('writing a summary', () => {
 
   it('charges nothing to an organization whose plan includes meetings', async () => {
     const id = await stopped()
-    const billing = await openSummaryBilling({ ownerUserId: owner, organizationId }, true)
-    await recordSummaryUsage(billing, id, answer(draft()))
+    flags.included = true
+    answers(draft())
+    await run(id)
 
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
-    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0' })
+    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
+  })
+
+  it('tries again rather than charge an organization whose plan could not be read', async () => {
+    const id = await stopped()
+    flags.included = null
+    await expect(summarizeMeeting(id, { lastAttempt: false })).rejects.toThrow()
+    expect(model).not.toHaveBeenCalled()
+    expect((await state(id)).status).toBe('processing')
   })
 
   it('lets nothing said in the meeting become a link, an image or a tag', async () => {

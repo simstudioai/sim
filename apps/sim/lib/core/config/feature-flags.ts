@@ -224,9 +224,14 @@ async function evaluate(
  * flag's on/off state from its registered fallback secret ({@link fallbackFlags}).
  */
 export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
+  return (await readFeatureFlags()) ?? fallbackFlags()
+}
+
+/** The flag document, or null where AppConfig is the source of truth and has never been read. */
+async function readFeatureFlags(): Promise<FeatureFlagsConfig | null> {
   if (!isAppConfigEnabled) return fallbackFlags()
 
-  const value = await fetchAppConfigProfile(
+  return await fetchAppConfigProfile(
     {
       application: env.APPCONFIG_APPLICATION as string,
       environment: env.APPCONFIG_ENVIRONMENT as string,
@@ -235,8 +240,6 @@ export async function getFeatureFlags(): Promise<FeatureFlagsConfig> {
     parseGateConfig,
     { shareWithTriggerRuns: true }
   )
-
-  return value ?? fallbackFlags()
 }
 
 /** Resolve a single flag for a context. Admin status is resolved internally from `userId`. */
@@ -246,4 +249,16 @@ export async function isFeatureEnabled(
 ): Promise<boolean> {
   const flags = await getFeatureFlags()
   return evaluate(flags[flag], ctx)
+}
+
+/**
+ * A flag for a decision that must not be made on a guess: null when the document could not be
+ * read, where {@link isFeatureEnabled} would answer from the fallback.
+ */
+export async function isFeatureKnownEnabled(
+  flag: FeatureFlagName,
+  ctx: FeatureFlagContext = {}
+): Promise<boolean | null> {
+  const flags = await readFeatureFlags()
+  return flags && evaluate(flags[flag], ctx)
 }
