@@ -370,6 +370,7 @@ describe('uploading', () => {
       action === 'start' ? null : { status: 503, body: { error: 'Not available right now' } }
     const label = { type: 'speaker', ref: 'others:a:0', session: 'others:a', speaker: 'x' } as const
     recorder.heard(label)
+    await advance(10 * SECOND)
     for (let i = 0; i < 170; i += 1) {
       said.push(`line ${i}`)
       say(`line ${i}`)
@@ -694,13 +695,18 @@ describe('time', () => {
 
   describe('asleep', () => {
     /** Closes the lid for a while. */
-    async function sleepFor(ms: number): Promise<void> {
+    async function sleepFor(ms: number, clockRunsOn = false): Promise<void> {
       recorder.suspend()
       await settle()
       vi.setSystemTime(Date.now() + ms)
+      // The process's own clock may run on meanwhile, or may not.
+      const now = performance.now.bind(performance)
+      if (clockRunsOn) vi.spyOn(performance, 'now').mockImplementation(() => now() + ms)
       recorder.wake()
       await settle()
     }
+
+    afterEach(() => vi.restoreAllMocks())
 
     it('stops listening, and does not listen again until asked to', async () => {
       await startRecording()
@@ -726,15 +732,18 @@ describe('time', () => {
       expect(sim.only().endedBy).toBe('owner')
     })
 
-    it('keeps a question waiting that nobody could have answered', async () => {
-      await startRecording({ scheduledEndAt: new Date(Date.now() + MINUTE).toISOString() })
-      await advance(9 * MINUTE + 30 * SECOND)
-      expect(state?.prompt).toBe('still_recording')
-      await sleepFor(9 * MINUTE)
-      expect(state).toMatchObject({ phase: 'paused', prompt: 'still_recording' })
-      await advance(2 * MINUTE + 10 * SECOND)
-      expect(state?.phase).toBe('stopped')
-    })
+    it.each([true, false])(
+      'keeps a question waiting that nobody could have answered (%s)',
+      async (clockRunsOn) => {
+        await startRecording({ scheduledEndAt: new Date(Date.now() + MINUTE).toISOString() })
+        await advance(9 * MINUTE + 30 * SECOND)
+        expect(state?.prompt).toBe('still_recording')
+        await sleepFor(9 * MINUTE, clockRunsOn)
+        expect(state).toMatchObject({ phase: 'paused', prompt: 'still_recording' })
+        await advance(2 * MINUTE + 10 * SECOND)
+        expect(state?.phase).toBe('stopped')
+      }
+    )
   })
 
   it('asks after its calendar event, then stops unless told to go on', async () => {

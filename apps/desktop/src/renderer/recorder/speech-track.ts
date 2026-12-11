@@ -19,7 +19,9 @@ const MINUTE_MS = 60_000
 const MAX_HELD_MS = 30_000
 const CONNECT_TIMEOUT_MS = 10_000
 const RETRY_MS = 1_000
-const MAX_RETRY_MS = 30_000
+/** Asking is cheap and opening is not: Sim gives out only so many sessions an hour. */
+const MAX_ASK_RETRY_MS = 5_000
+const MAX_OPEN_RETRY_MS = 30_000
 /** A session lost sooner than this counts against the next one, which waits longer. */
 const STABLE_MS = 30_000
 /** What was held is sent at five times the speed of speech, as far as the network takes it. */
@@ -74,6 +76,8 @@ class Listener {
   /** When what is now being said began. */
   segmentStartMs: number | null = null
   onSettled: (() => void) | null = null
+  /** Whether Sim gave it a session. */
+  given = false
   /** How long Sim asked to be left alone, when it had no session to give. */
   retryAfterMs = 0
   private stalledSince: number | null = null
@@ -156,7 +160,7 @@ export class SpeechTrack {
     const endMs = held.at(-1)?.endMs ?? 0
     while (held.length > 0 && endMs - held[0].startMs > MAX_HELD_MS) {
       const dropped = held.shift()
-      if (dropped && !dropped.sent && !dropped.silent) this.lose(dropped)
+      if (dropped && !dropped.sent) this.lose(dropped)
     }
     while (held.length > SILENT_LEAD && held.slice(0, SILENT_LEAD + 1).every((c) => c.silent)) {
       held.shift()
@@ -265,7 +269,8 @@ export class SpeechTrack {
 
   private reportLoss(): void {
     if (!this.lost) return
-    const { startMs, endMs } = this.lost
+    const startMs = Math.round(this.lost.startMs)
+    const endMs = Math.round(this.lost.endMs)
     this.lost = null
     const { track } = this.deps
     this.deps.emit({ type: 'line', line: { track, kind: 'gap', text: '', startMs, endMs } })
@@ -300,7 +305,8 @@ export class SpeechTrack {
     // None of what is held was settled, so the next session hears it all.
     for (const chunk of this.held) chunk.sent = false
     this.letGo()
-    const delayMs = Math.min(RETRY_MS * 2 ** this.failures, MAX_RETRY_MS)
+    const maxMs = listener.given ? MAX_OPEN_RETRY_MS : MAX_ASK_RETRY_MS
+    const delayMs = Math.min(RETRY_MS * 2 ** this.failures, maxMs)
     this.failures += 1
     this.waiting = true
     this.wake()
@@ -320,6 +326,7 @@ export class SpeechTrack {
       listener.retryAfterMs = session.retryAfterMs ?? 0
       return false
     }
+    listener.given = true
     listener.rotateAfterMs = session.maxDurationMs * ROTATE_AFTER_SHARE
     return new Promise((resolve) => {
       const timeout = setTimeout(() => {
