@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { directoryOverride } from './arguments'
 
 const SOURCE_PACKAGE_MARKERS = [
   ['apps/sim/package.json', '@sim/app'],
@@ -51,20 +52,6 @@ function isStandaloneInstall(candidate: string): boolean {
   const composeFile = path.join(candidate, COMPOSE_FILE)
   if (!existsSync(composeFile)) return false
   return readFileSync(composeFile, 'utf8').includes(SIM_COMPOSE_MARKER)
-}
-
-export function directoryOverride(args: readonly string[]): string | null {
-  const equalsArg = args.find((arg) => arg.startsWith('--dir='))
-  if (equalsArg) {
-    const value = equalsArg.slice('--dir='.length)
-    if (!value) throw new Error('--dir requires a directory path')
-    return value
-  }
-  const index = args.indexOf('--dir')
-  if (index === -1) return null
-  const value = args[index + 1]
-  if (!value || value.startsWith('-')) throw new Error('--dir requires a directory path')
-  return value
 }
 
 /** Classifies one exact filesystem root without walking through its ancestors. */

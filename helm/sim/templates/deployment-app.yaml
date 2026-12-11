@@ -8,14 +8,14 @@ metadata:
   name: {{ include "sim.fullname" . }}-app
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.app.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "app") | nindent 4 }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.app.replicaCount }}
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.app.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -33,7 +33,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.app.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

@@ -15,6 +15,7 @@ import {
   resolveRegistrationMode,
 } from '@sim/deployment-config/registration'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { resolveCostMultiplier } from './cost-multiplier'
 import {
   readProjectedBoolean,
@@ -63,7 +64,7 @@ try {
  */
 const forceHosted = !isProd && isTruthyEnv(getEnv('NEXT_PUBLIC_FORCE_HOSTED'))
 
-export const isHosted = forceHosted || appHostname === 'sim.ai' || appHostname.endsWith('.sim.ai')
+export const isHosted = forceHosted || isSimHostedHostname(appHostname)
 
 /**
  * Are the Chat module's surfaces shown. On by default, so a deployment that

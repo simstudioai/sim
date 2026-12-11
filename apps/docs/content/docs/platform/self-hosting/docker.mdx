@@ -9,7 +9,7 @@ The production Compose stack runs the app, realtime, PostgreSQL with pgvector, R
 
 ## Prerequisites
 
-- Docker Engine or Docker Desktop with Compose 2.24.0 or later.
+- Docker Engine or Docker Desktop with Compose 2.24.0 or later. Give Docker Desktop at least 8 GB of memory.
 - Node.js 20 or later, for `npx sim-setup`.
 - Free host ports 3000 and 3002, and the [resources](/platform/self-hosting#requirements) for your workload.
 - A domain and a TLS proxy for access from other machines.
@@ -53,9 +53,9 @@ EOF
 
 - Compose derives `DATABASE_URL` from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; setting it in `.env` has no effect.
 - Compose refuses to start without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, or `POSTGRES_PASSWORD`. Keep the `POSTGRES_*` values URL-safe (letters, digits, `.`, `_`, `~`, `-`), because they are inserted into the database URL unescaped.
-- PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [Postgres on Compose](/platform/self-hosting/security#postgres-on-compose).
+- PostgreSQL applies its credentials only when it creates the volume; changing `.env` later does not change the password. See [Postgres on Compose](#postgres-on-compose).
 - Without `CRON_SECRET` the scheduler prints what to set and exits; everything else runs. See [Background jobs](/platform/self-hosting/background-jobs).
-- Back up `.env` now. The encryption keys cannot be recovered; see [Secrets](/platform/self-hosting/security#secrets).
+- Back up `.env` now: the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets).
 - [Chat](/platform/self-hosting/chat) needs `COPILOT_API_KEY`; set it and remove `NEXT_PUBLIC_CHAT_DISABLED` to show Chat.
 
 ## Start and check
@@ -76,9 +76,9 @@ curl -fsS http://localhost:3000/api/health
 | `migrations` | None | Applies migrations, then exits |
 | `uploads-init` | None | Makes the uploads volume writable, then exits |
 
-Then run [Verify your install](/platform/self-hosting/verify).
+Without object storage, uploads go to the `<project>_sim_uploads` volume on this host, named after the Compose project; see [Object storage](/platform/self-hosting/object-storage). Docker keeps container logs without a size limit unless you set rotation in its `daemon.json`, for example `"log-opts": {"max-size": "10m", "max-file": "3"}`.
 
-Without object storage, uploads go to the `sim_uploads` volume on this host (Docker names it `<project>_sim_uploads`, after the Compose project name). Back it up with the commands in [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure), or configure [object storage](/platform/self-hosting/object-storage).
+Then run [Verify your install](/platform/self-hosting/verify).
 
 ## Serve your domain over TLS
 
@@ -136,23 +136,44 @@ COMPOSE_FILE=docker-compose.prod.yml:external-db.yml
 
 `!override` needs Compose 2.24.4 or later. Keep `POSTGRES_PASSWORD` set to any value: the base file still requires it. With `COMPOSE_FILE` in `.env`, plain `docker compose` commands and `npx sim-setup update` apply both files.
 
+## Postgres on Compose
+
+The bundled `db` service is not published on a host port; `simstudio`, `realtime`, and `migrations` reach it as `db:5432` on the Compose network. To reach it from the host, use `docker compose -f docker-compose.prod.yml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` (with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them), or publish it on loopback only and connect over an SSH tunnel:
+
+```yaml
+# db-port.yml — docker compose -f docker-compose.prod.yml -f db-port.yml up -d
+services:
+  db:
+    ports:
+      - '127.0.0.1:5432:5432'
+```
+
+<Callout type="error">
+  Compose files before `POSTGRES_PASSWORD` was required published the database on every host interface (`5432:5432`), and an unset password fell back to `postgres`. A Docker `ports:` mapping writes its own iptables rules, so a host firewall that seems to block 5432 usually does not. Update the Compose file, then:
+
+  - **If you set `POSTGRES_PASSWORD` before the first start**, nothing else is needed.
+  - **If you never set it**, the database still uses `postgres`, because PostgreSQL applies the password only when it creates the volume. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose -f docker-compose.prod.yml exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `docker compose -f docker-compose.prod.yml up -d`. A new value in `.env` alone locks the app out.
+
+  `npx sim-setup start` and `npx sim-setup update` write the right value and print these steps.
+</Callout>
+
 ## Local models [#ollama]
 
 To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/self-hosting/local-models).
 
 ## The `sim-setup` CLI
 
-Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them.
+Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed, except `reset`. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
 
 | Command | Behavior |
 | --- | --- |
 | `sim-setup` | Wizard. `--quick` uses defaults; `--mode compose\|dev\|k8s` picks the target (dev and k8s need a source checkout: run `bun run sim-setup` from the repo root); `--url <origin>` sets a Compose install's public URL. |
-| `status` | Reports detected installations and their health. |
+| `status` | Reports detected installations and their health; exits `1` when the app or realtime is unhealthy. |
 | `logs` | Follows Compose logs or the `sim-dev` release's app Deployment. |
 | `start` / `stop` / `restart` | Manages Compose services. For Kubernetes, prints the commands instead of running them. `restart` does not apply changed environment; recreate the containers. |
-| `update` | Refreshes the Compose file, pulls the images for `SIM_VERSION` (or rebuilds a source stack), and recreates the services. Works for `sim-setup` and manual installs; a manually downloaded Compose file is backed up beside itself before it is replaced. `--yes` skips the prompts for that and for uploads still inside an old app container. Refuses dev and Kubernetes installs. |
-| `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming. Data volumes remain. |
-| `reset` | Archives env files and removes managed Compose data after confirming. On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |
+| `update` | Upgrades a Compose install to `SIM_VERSION`; see [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure). `--yes` skips its prompts. Refuses dev and Kubernetes installs. |
+| `down` | Removes managed containers, or uninstalls the `sim-dev` Helm release, after confirming (`--yes` skips it). Data volumes remain. |
+| `reset` | Archives env files and removes managed Compose data after confirming (`--yes` skips it). On Kubernetes it uninstalls the `sim-dev` release; PostgreSQL PVCs remain. |
 | `config` | Reports configured capabilities and integrations. |
 | `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
 | `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
@@ -166,6 +187,4 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 
 ## Back up and upgrade [#commands]
 
-Back up the database, the `<project>_sim_uploads` volume, and `.env`. [Upgrades](/platform/self-hosting/upgrades) has the backup, update, and rollback commands.
-
-To upgrade, set `SIM_VERSION` in `.env` and run `npx sim-setup update`, for a `sim-setup` or a manual install; it backs up a manually downloaded Compose file first, and `--yes` runs it without prompting. Without `sim-setup`, download `docker-compose.prod.yml` from the new `vX.Y.Z` tag as in [Manual install](#production-setup), set `SIM_VERSION` to that tag, and run `docker compose pull && docker compose up -d` (with `-f docker-compose.prod.yml` unless `COMPOSE_FILE` is set).
+Back up the database, the `<project>_sim_uploads` volume, and `.env`. To upgrade, set `SIM_VERSION` in `.env` and run `npx sim-setup update`. [Upgrades](/platform/self-hosting/upgrades#upgrade-procedure) has the backup, update, manual-upgrade, and rollback commands.

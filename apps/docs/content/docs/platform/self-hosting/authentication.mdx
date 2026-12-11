@@ -5,8 +5,6 @@ description: Configure sign-in, registration, SSO, and Sim OAuth access
 
 import { Callout } from '@/components/ui/callout'
 
-Configure the deployment's public origin and shared session secret before choosing login providers or restricting registration.
-
 ## Required configuration
 
 ```text
@@ -14,13 +12,13 @@ BETTER_AUTH_SECRET=<openssl rand -hex 32>
 NEXT_PUBLIC_APP_URL=https://sim.yourdomain.com
 ```
 
-Replace the secret placeholder with the output of `openssl rand -hex 32`. Use your exact public origin, including scheme, with no trailing slash. Auth and the realtime server both use it.
+Use your exact public origin, including scheme, with no trailing slash. See [Secrets](/platform/self-hosting/security#secrets) for generating the secret.
 
 <Callout type="warn">
   The app and realtime services must use the same `BETTER_AUTH_SECRET`. They share database sessions; a mismatch prevents authenticated socket connections. An incorrect public origin can cause rejected sign-in or redirect loops.
 </Callout>
 
-If the deployment serves additional origins, list them explicitly. The app and the realtime server both trust them:
+List any additional origins the deployment serves; the app and realtime trust them:
 
 ```bash
 TRUSTED_ORIGINS=https://www.example.com,https://app.example.com
@@ -198,7 +196,7 @@ Requests use a shared anonymous session.
 
 ## Verify authentication
 
-Sign out and sign back in at the public origin, then open a workflow in two browser windows and confirm edits propagate. Test each enabled login method. If verification is required, create a test account and confirm the message arrives and the verification succeeds. Use [Verify your install](/platform/self-hosting/verify) for deployment checks.
+Test each enabled login method at the public origin. If verification is required, create a test account and confirm the message arrives and verification succeeds. For the rest, see [Verify your install](/platform/self-hosting/verify).
 
 ## Related docs
 

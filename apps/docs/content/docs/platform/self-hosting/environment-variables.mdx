@@ -5,63 +5,61 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation.
-
-Trigger.dev is a hosted-only job backend; leave the `TRIGGER_*` variables unset.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset: Trigger.dev is a hosted-only job backend.
 
 ## Required
 
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
-| `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters: `openssl rand -hex 32`. **Must be identical on the app and realtime services** |
-| `ENCRYPTION_KEY` | Encryption key, exactly 64 hex characters (32 bytes): `openssl rand -hex 32`. A key in any other format fails every encryption, and the Helm chart refuses to render it |
-| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters: `openssl rand -hex 32` |
-| `NEXT_PUBLIC_APP_URL` | Your public app URL — the real origin users visit, not `localhost`. Auth and the realtime server use it too |
-| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. [Required](/platform/self-hosting/redis) |
+| `BETTER_AUTH_SECRET` | Auth secret, at least 32 characters. **Must be identical on the app and realtime services** |
+| `ENCRYPTION_KEY` | Exactly 64 hex characters. Any other format fails every encryption, and the Helm chart refuses to render it |
+| `INTERNAL_API_SECRET` | Internal API secret, at least 32 characters |
+| `NEXT_PUBLIC_APP_URL` | Your public app URL: the real origin users visit, not `localhost`. Auth and the realtime server use it too |
+| `REDIS_URL` | `redis://` or `rediss://` URL, the same for the app and realtime. See [Redis](/platform/self-hosting/redis) |
 
-The app does not validate its environment at startup; a malformed value fails where it is first used. Realtime rejects a `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET` shorter than 32 characters at boot. Keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
+Generate secrets with `openssl rand -hex 32` and keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
+
+The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 address without `REDIS_TLS_SERVERNAME`) or a malformed egress allowlist, and logs a warning for a misconfigured sandbox provider. It also logs an error naming each invalid secret or key, such as an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not 64 hex characters, or a `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET` shorter than 32 characters, but still starts; realtime refuses to start on those two. Other values fail where they are first used.
 
 ## Feature prerequisites and coordination [#strongly-recommended]
 
 | Variable | Description |
 |----------|-------------|
-| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; use exactly 64 hex characters (`openssl rand -hex 32`). When unset, legacy API keys can be stored in plain text; the key getter logs a warning when called |
-| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints: `openssl rand -hex 32`. Required for [background jobs](/platform/self-hosting/background-jobs) |
-| `REDIS_TLS_SERVERNAME` | TLS SNI override. Required when `REDIS_URL` uses `rediss://` with a bare IP, or the app refuses to start |
-| `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host. |
+| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text; the key getter logs a warning when called |
+| `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Required for [background jobs](/platform/self-hosting/background-jobs) |
+| `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address) |
+| `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and the realtime server trust. Each must be a full `http://` or `https://` origin; other entries are ignored with a warning |
 | `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, e.g. `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
 | `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARN`, or `ERROR`. Production defaults to `ERROR`; `sim-setup` writes `INFO` |
-| `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, e.g. `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Optional — defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
-| `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | Set to `true` so Sim identifies itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default on self-hosted deployments, and has no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
-| `ENCRYPT_ACCOUNT_TOKENS` | Set to `false` to stop sealing connected-account OAuth tokens on write and during `migrate`. Sealing is on by default with a 64-hex `ENCRYPTION_KEY`; see [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
-| `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary when unset |
-| `DATABASE_URL_<ROLE>` | Separate connection string, and connection pool, for one workload: `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for the realtime server. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
+| `SIM_MCP_URL` | Public URL of the [Sim MCP server](/mcp/overview) when you serve it on its own host, e.g. `https://mcp.example.com/mcp`. Point that host at the app; Sim serves only the MCP endpoint and its OAuth metadata there, and stops serving `/api/mcp` on the app host so clients use one URL. Defaults to `<NEXT_PUBLIC_APP_URL>/api/mcp` |
+| `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` | `true` makes Sim identify itself to MCP OAuth servers that support it with a client ID metadata document, instead of registering a new client at each server. The server reads `<NEXT_PUBLIC_APP_URL>/api/mcp/oauth/client-metadata`, so turn it on only when that HTTPS URL is reachable from the internet. Off by default, and no effect while the app URL is not HTTPS. See [MCP client registration](/agents/mcp#oauth-client-registration) |
+| `ENCRYPT_ACCOUNT_TOKENS` | `false` stops sealing connected-account OAuth tokens on write and during `migrate`. See [Account token sealing](/platform/self-hosting/security#account-token-sealing) |
+| `DATABASE_REPLICA_URL` | Read-replica connection string for log listing, audit logs, and dashboard aggregations. Falls back to the primary |
+| `DATABASE_URL_<ROLE>` | Separate connection string, and pool, for one workload: `CLEANUP`, `EXEC`, `SEARCH`, `BILLING`, or `AUTH` inside the app, and `REALTIME` for the realtime server. Each falls back to `DATABASE_URL`. See [Connections](/platform/self-hosting/scaling#connections) |
 
 ## AI providers
 
 | Variable | Provider |
 |----------|----------|
-| `OPENAI_API_KEY` | OpenAI — also the default knowledge base embedding provider |
+| `OPENAI_API_KEY` | OpenAI, also the default knowledge base embedding provider |
 | `GEMINI_API_KEY` / `GEMINI_API_KEY_1` | Google Gemini |
 | `MISTRAL_API_KEY` | Mistral |
 | `TOGETHER_API_KEY` | Together AI |
 | `FIREWORKS_API_KEY` | Fireworks AI |
 | `BASETEN_API_KEY` | Baseten |
-| `COHERE_API_KEY` | Cohere — required for the Knowledge block reranker |
+| `COHERE_API_KEY` | Cohere; required for the Knowledge block reranker |
 | `OLLAMA_URL` | Ollama (default: `http://localhost:11434`) |
-| `VERTEX_PROJECT` / `VERTEX_LOCATION` | Google Vertex AI — GCP project ID and region (region defaults to `us-central1`) |
+| `VERTEX_PROJECT` / `VERTEX_LOCATION` | Google Vertex AI project ID and region (region defaults to `us-central1`) |
 
-Knowledge bases use an embedding model independent of the chat model. See [Knowledge bases](#knowledge-bases) for supported providers, local Ollama, and vector widths.
-
-To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2` (up to `_3`) instead of the single key. For Ollama, see [Local models](/platform/self-hosting/local-models).
+To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_KEY_1` and `OPENAI_API_KEY_2` (up to `_3`) instead of the single key.
 
 <Callout type="warn">
-  **Agent tool-call depth.** An Agent block keeps calling tools until the model answers, with no round-trip limit by default. With billing disabled there is also no execution timeout unless `EXECUTION_TIMEOUT_FREE` (sync) or `EXECUTION_TIMEOUT_ASYNC_FREE` (async) is set, so a looping agent keeps making paid model calls. Set `MAX_TOOL_ITERATIONS` (for example `MAX_TOOL_ITERATIONS=50`) to cap the model round trips per block, or set those timeouts to bound the whole run.
+  **Agent tool-call depth.** An Agent block keeps calling tools until the model answers, with no round-trip limit by default, and without billing there is no execution timeout unless you [set one](#limits). A looping agent keeps making paid model calls. Set `MAX_TOOL_ITERATIONS` (for example `50`) to cap the model round trips per block.
 </Callout>
 
 ### Default model
@@ -91,8 +89,8 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 |----------|-------------|
 | `AZURE_OPENAI_API_KEY` | Azure OpenAI API key |
 | `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint URL |
-| `AZURE_OPENAI_API_VERSION` | API version supported by your Azure model/deployment; check the [API lifecycle](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle) |
-| `KB_OPENAI_MODEL_NAME` | Azure deployment name serving the knowledge base embedding model. Optional — defaults to the model id, which is only correct when the deployment is named after the model |
+| `AZURE_OPENAI_API_VERSION` | API version supported by your deployment; check the [API lifecycle](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle) |
+| `KB_OPENAI_MODEL_NAME` | Azure deployment name serving the knowledge base embedding model. Defaults to the model id, which is only correct when the deployment is named after the model |
 
 ### Azure Anthropic
 
@@ -106,7 +104,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `OCR_PROVIDER` | PDF OCR backend: `local`, `mistral`, or `azure-mistral`. Leave it unset and Sim picks the first provider whose credentials are present, falling back to the local parser |
+| `OCR_PROVIDER` | PDF OCR backend: `local`, `mistral`, or `azure-mistral`. Unset, Sim picks the first provider whose credentials are present, falling back to the local parser |
 | `OCR_AZURE_ENDPOINT` | Azure Mistral OCR endpoint URL |
 | `OCR_AZURE_API_KEY` | Azure Mistral OCR API key |
 | `OCR_AZURE_MODEL_NAME` | Azure Mistral OCR model name |
@@ -119,17 +117,15 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
+| `KB_EMBEDDING_MODEL` | Embedding model for new knowledge bases. Defaults to `text-embedding-3-small`; use `amazon.titan-embed-text-v2:0` for Amazon Titan Text Embeddings V2 on Bedrock (signed with the deployment's AWS credentials, in `AWS_BEDROCK_REGION`; works in GovCloud), or `ollama/<model>` for a model on your own Ollama. An unrecognised model id makes knowledge-base creation fail with an error naming it, rather than falling back to another provider; an `ollama/` id is taken at face value, and creation fails if that model is not on the server |
+| `EMBEDDING_OUTPUT_DIMS` | Stored vector width: `384`, `768`, `1024`, `1536`, or `3072`. Hosted models default to `1536` when supported, otherwise their largest storable width, and fall back with a warning on an invalid width. Leave it unset for Ollama to infer the model's width; creation fails if Sim cannot establish a supported one, and an explicit mismatch can fail document processing |
+| `OPENROUTER_API_KEY` | Fallback route for the OpenAI embedding models, used when it is set and `OPENAI_API_KEY` is not the chosen path |
+| `COHERE_API_KEY` | Enables the Knowledge block reranker |
 | `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads Confluence image attachments into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, image attachments are left out of syncs |
 | `KB_IMAGE_EXTRACTIONS_PER_SYNC` | New or changed images one connector sync run sends for reading, at least `1`. Defaults to `500`; the rest wait for the next sync, which reports as partial. With member accounts, each continuation run can read up to this many |
-| `KB_CONFIG_VISION_REQUESTS_PER_MINUTE` | Image reads per minute per Gemini key, shared by every sync on the deployment. Defaults to `300`; lower it to match a key with a smaller Gemini quota |
-| `KB_EMBEDDING_MODEL` | Embedding model for new knowledge bases. Defaults to `text-embedding-3-small`; use `amazon.titan-embed-text-v2:0` for Amazon Titan Text Embeddings V2 on Bedrock (signed with the deployment's AWS credentials, in `AWS_BEDROCK_REGION`; works in GovCloud), or `ollama/<model>` for a model on your own Ollama. An unrecognised model id makes knowledge-base creation fail with an error naming it, rather than falling back to another provider; an `ollama/` id is taken at face value, and creation fails if that model is not on the server |
-| `EMBEDDING_OUTPUT_DIMS` | Stored vector width: `384`, `768`, `1024`, `1536`, or `3072`. Hosted models default to `1536` when supported, otherwise their largest storable width. Invalid hosted widths fall back with a warning; Ollama can infer its actual width when unset |
-| `OPENROUTER_API_KEY` | Fallback route for the OpenAI embedding models — used when it is set and `OPENAI_API_KEY` is not the chosen path |
-| `COHERE_API_KEY` | Enables the Knowledge block reranker |
+| `KB_CONFIG_VISION_REQUESTS_PER_MINUTE` | Image reads per minute per Gemini key, shared by every sync on the deployment. Defaults to `300` |
 
-`KB_EMBEDDING_MODEL` and `EMBEDDING_OUTPUT_DIMS` apply to new knowledge bases. Existing bases retain their recorded model and width, and bases with different settings cannot be searched together.
-
-For hosted models, Sim checks catalog-supported widths and falls back to the model's default on invalid configuration. For Ollama, leave `EMBEDDING_OUTPUT_DIMS` unset to infer the model's width; creation fails if Sim cannot establish a supported width. If you set it explicitly, a mismatch can fail document processing. Example pairings:
+The model and width apply to new knowledge bases. Existing bases keep their recorded model and width, and bases with different settings cannot be searched together.
 
 | `EMBEDDING_OUTPUT_DIMS` | Works with |
 |----------|-------------|
@@ -139,7 +135,7 @@ For hosted models, Sim checks catalog-supported widths and falls back to the mod
 | `1536` | `text-embedding-3-small`, `text-embedding-3-large`, `gemini-embedding-001` |
 | `3072` | `text-embedding-3-large`, `gemini-embedding-001` |
 
-On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; servers older than Ollama 0.5 report no capabilities, so their list also includes chat models.
+On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
 
 ### Embedding admission
 
@@ -162,11 +158,11 @@ Raise both settings when your provider account has a higher tier or quota than t
 
 ## Login providers
 
-Google, GitHub, and Microsoft sign-in, their callback URLs, and the `DISABLE_*_AUTH` switches are documented in [Authentication](/platform/self-hosting/authentication#social-login).
+Google, GitHub, and Microsoft sign-in and the `DISABLE_*_AUTH` switches: [Authentication](/platform/self-hosting/authentication#social-login).
 
 ## Integration credentials
 
-OAuth integrations require a provider application and its credentials on a self-hosted deployment. API-key integrations use the saved credentials users add under **Integrations**, and need no deployment configuration. The full table, redirect-URI format, and setup steps are in [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
+OAuth integrations need a provider app and its credentials; API-key integrations need no deployment configuration. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
 
 ### Keyless cloud credentials [#workload-identity]
 
@@ -178,120 +174,81 @@ Saved AWS, Databricks, Snowflake, Microsoft app, and Google Cloud credentials ca
 | `WORKLOAD_IDENTITY_ISSUER` | Issuer URL clouds trust. Defaults to `<NEXT_PUBLIC_APP_URL>/oidc/workload`; must be `https` on the default port, with no query or fragment, and reachable from the public internet, or keyless stays off. A pinned issuer may use another host that reaches Sim; its path should end in `/oidc/workload`, where Sim serves discovery and keys, and any other path works only if a proxy routes it there (Sim logs a warning). Never change it once trust policies reference it. |
 | `WORKLOAD_IDENTITY_PREVIOUS_KEY` | A second published key (private or public PEM) that never signs: the incoming key before a rotation, or the retiring key after it |
 
-See [AWS credentials](/integrations/aws-credentials#self-hosted-deployments) for setup and the rotation steps.
+See [AWS credentials](/integrations/aws-credentials#self-hosted-deployments) for setup and rotation.
 
 ## Access control
 
-Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH` — is documented in [Authentication](/platform/self-hosting/authentication).
+The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE_PUBLIC_API`, and `DISABLE_AUTH`: [Authentication](/platform/self-hosting/authentication).
 
 ## Code execution
 
 | Variable | Description |
 |----------|-------------|
 | `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
-| `E2B_ENABLED` / `E2B_API_KEY` | Enable E2B remote execution |
-| `DAYTONA_API_KEY` | Daytona API key (used when `SANDBOX_PROVIDER=daytona`) |
-| `E2B_FUNCTION_TEMPLATE_ID` | Immutable `<template>:<build-id>` ref for the Function base image. Required for E2B; a mutable tag is refused |
-| `E2B_FUNCTION_TEMPLATE_GENERATION` | Monotonic release generation printed by the same build. Required for E2B |
-| `DAYTONA_FUNCTION_SNAPSHOT_ID` | Immutable snapshot **ID** (not a name) for the Function base image. Required for Daytona |
-| `SANDBOX_K8S_NAMESPACE` | Namespace for sandbox pods when `SANDBOX_PROVIDER=kubernetes` (default `sim-sandboxes`). The Helm chart sets this and the other `SANDBOX_K8S_*` variables from `sandbox.kubernetes.*`. |
-| `SANDBOX_K8S_RUNTIME_CLASS` | RuntimeClass for sandbox pods, e.g. `isolated-sandbox` (EKS), `gvisor` (GKE), `kata-vm-isolation` (AKS). Required unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`; a RuntimeClass whose handler is `runc`, `crun`, or empty is refused |
-| `SANDBOX_K8S_ALLOW_UNISOLATED` | `true` runs sandboxes on the node's shared kernel. Only for fully trusted workflow authors |
-| `SANDBOX_K8S_NETWORK_GATE` | Hold each new sandbox until its NetworkPolicy is seen to be enforced: `enforce` (default), `ingress`, or `off`. Required when Sim runs outside the sandbox cluster. See [Network gate](/platform/self-hosting/sandboxes#network-gate) |
-| `SANDBOX_K8S_TRUSTED_RUNTIME_HANDLERS` | Comma-separated RuntimeClass handlers to accept as isolating, for a VM or user-space-kernel runtime Sim does not recognise. The Helm chart sets it to `sandbox.kubernetes.runtimeClass.handler`, or to the handler of a RuntimeClass it creates |
-| `SANDBOX_K8S_AGENT_IMAGE` / `SANDBOX_K8S_FUNCTION_IMAGE` / `SANDBOX_K8S_PI_IMAGE` | Override the images your Sim version names (agent init container, Function and Shell, Pi) |
-| `SANDBOX_K8S_IMAGE_REGISTRY` | Registry, with an optional port and path, to pull the release's agent, Function, and Pi images from instead of `ghcr.io`, under their published paths (`<registry>/simstudioai/sandbox-agent:<tag>`). An image set by its own variable is used as given. The Helm chart sets it to `global.imageRegistry` |
-| `SANDBOX_K8S_MOTHERSHIP_IMAGE` / `SANDBOX_K8S_DOC_IMAGE` | Private images for chat code tools and document generation. No default; those kinds fail closed until set |
-| `SANDBOX_K8S_IMAGE_PULL_SECRET` | docker-registry Secret in the sandbox namespace for private images |
-| `SANDBOX_K8S_CPU` / `SANDBOX_K8S_MEMORY` / `SANDBOX_K8S_EPHEMERAL_STORAGE` | Per-sandbox limits (default `1` / `2Gi` / `4Gi`); requests are half |
-| `SANDBOX_K8S_NODE_SELECTOR` / `SANDBOX_K8S_TOLERATIONS` | JSON node selector object and tolerations array for sandbox pods |
-| `E2B_PI_TEMPLATE_ID` / `DAYTONA_PI_SNAPSHOT_ID` | The image Pi runs on. Separate from the Function base — configuring the provider and Function image alone leaves Pi failing closed |
-| `SANDBOXES_ENABLED` | Enable custom sandbox entitlement through deployment configuration where supported; see the [enterprise guide](/platform/enterprise/self-hosted) for billing-mode requirements. Not sufficient on its own — a provider key **and** an immutable Function base must also be configured. The Function block's Sandbox selector appears once the server confirms both |
+| `SANDBOXES_ENABLED` | Grants the custom sandbox entitlement on a billing-disabled deployment; see [Enable sandbox access](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls) |
 | `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
 | `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |
 | `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
 | `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
 | `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Max result payload size |
 
-Plain JavaScript without imports runs in isolated-vm within Node child workers in the app container. Python, Shell, imported JavaScript, sandbox/file-path execution, and Pi require the corresponding remote provider and image configuration. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and [Security](/platform/self-hosting/security) for the isolation comparison.
+Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
 
 ## Chat and PII [#chat--pii]
 
 | Variable | Description |
 |----------|-------------|
-| `COPILOT_API_KEY` | API key for the Chat service (the Mothership). Required for Chat, the Sim Chat workflow block, and Inbox operations that use that service. See [Chat service](/platform/self-hosting/chat) |
-| `SIM_AGENT_API_URL` | Mothership origin the Sim server calls. Defaults to `https://www.copilot.sim.ai`, the Sim-hosted service. A malformed value is not replaced: the app self-check reports it when asked for the Mothership check (`/api/cron/self-check?mothership=1`, which `helm test` adds when `copilot.enabled` is true) |
-| `MOTHERSHIP_SIM_TRANSPORT` | `direct` (the Mothership calls Sim) or `checkpoint` (Sim polls the Mothership for workspace tool calls over outbound HTTPS). Self-hosted Sim defaults to `checkpoint` |
-| `NEXT_PUBLIC_CHAT_DISABLED` | Set to `true` to hide the Chat module: the workspace lands on your first workflow, with no chats list or editor Chat panel. Chat is shown when unset; `npx sim-setup` sets it for you if you skip the chat key |
-| `PII_URL` | Base URL of the Presidio service backing PII detection and redaction. The Helm chart wires it to its own `pii` Service when `pii.enabled`; on Compose point it at the PII service on your network. Local development and the Helm fallback use `http://localhost:5001`; that address works only when the service is reachable there. Point production at a running service to use redaction |
+| `COPILOT_API_KEY`, `SIM_AGENT_API_URL`, `MOTHERSHIP_SIM_TRANSPORT` | Connect to the Chat service; see [Connection settings](/platform/self-hosting/chat#connection-settings) |
+| `NEXT_PUBLIC_CHAT_DISABLED` | `true` hides the Chat module. See [Hide Chat](/platform/self-hosting/chat#hide-chat) |
+| `PII_URL` | Base URL of the Presidio service behind PII detection and redaction. The Helm chart wires it to its `pii` Service when `pii.enabled`; on Compose, point it at the PII service on your network. Unset, it is `http://localhost:5001`. See [PII redaction](/platform/self-hosting/security#pii-redaction) |
 | `ADMIN_API_KEY` | Admin API key for GitOps operations and organization provisioning |
 
 ## Enterprise features
 
-On standard billing-disabled self-hosted deployments, configuration enables enterprise features. Per-feature flags override the suite switch. Billing-enabled deployments also have plan/entitlement gates; see [Self-hosted enterprise features](/platform/enterprise/self-hosted).
+On billing-disabled self-hosted deployments, configuration enables enterprise features, and per-feature flags override the suite switch. Billing-enabled deployments also have plan gates.
 
 | Variable | Description |
 |----------|-------------|
-| `ENTERPRISE_ENABLED` | Enable the whole enterprise feature set. Server variable only; see [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
+| `ENTERPRISE_ENABLED` | Enable the whole enterprise feature set. See [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
 | `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Authentication](/platform/self-hosting/authentication#sso-saml-and-oidc) |
-| `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Off by default; self-hosted only. Trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
+| `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Self-hosted only; trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
 | `SCIM_ENABLED` | Enable directory provisioning on its own. Needs SSO. See [Directory provisioning](/platform/enterprise/scim) |
 | `INSTANCE_ORG_NAME` | Name of the organization every user joins automatically at signup |
 | `INSTANCE_ORG_SLUG` | Slug for that organization (derived from the name when omitted) |
 | `INSTANCE_ORG_OWNER_EMAIL` | Owner of that organization (defaults to the first user to sign up) |
 
-Most enterprise features read their settings from the organization that owns a workspace, so enabling the flags alone is not enough — the deployment also needs an organization model. See the [self-hosted enterprise guide](/platform/enterprise/self-hosted) for the per-feature flags, both organization patterns, and the Admin API.
+Most enterprise features read their settings from the organization that owns a workspace, so the deployment also needs an organization model. See the [self-hosted enterprise guide](/platform/enterprise/self-hosted).
 
 ## File storage
 
-By default Sim writes uploads to local disk. See [Object storage](/platform/self-hosting/object-storage) for the setup, bucket layout, and IAM policy.
-
-| Variable | Description |
-|----------|-------------|
-| `AWS_REGION` | AWS region — set with `S3_BUCKET_NAME` to enable S3 |
-| `AWS_ACCESS_KEY_ID` | AWS access key. Omit to use the instance/IRSA credential chain |
-| `AWS_SECRET_ACCESS_KEY` | AWS secret key. Omit to use the instance/IRSA credential chain |
-| `STORAGE_PROVIDER` | Selects the backend explicitly: `local`, `s3`, `azure`, or `gcs`. Unset means the first fully configured backend wins |
-| `S3_BUCKET_NAME` | General workspace files bucket — set with `AWS_REGION` to enable S3 |
-| `AZURE_STORAGE_CONTAINER_NAME` | General files container — set with Azure credentials to enable Blob (takes precedence over S3) |
-| `AZURE_CONNECTION_STRING` | Azure connection string, or use `AZURE_ACCOUNT_NAME` + `AZURE_ACCOUNT_KEY` |
-| `GCS_BUCKET_NAME` | General workspace files bucket — enables GCS when neither Azure Blob nor S3 is configured |
-| `GCS_PROJECT_ID` | GCP project ID. Omit to infer from credentials/ADC |
-| `GCS_CREDENTIALS_JSON` | Inline service-account JSON. Omit to use Application Default Credentials (Workload Identity, `GOOGLE_APPLICATION_CREDENTIALS`) |
+Uploads go to local disk until you configure S3, Azure Blob, or Google Cloud Storage. The variables, bucket layout, and IAM policy are in [Object storage](/platform/self-hosting/object-storage).
 
 ## Email providers
 
-Configure at least one. Every configured provider stays active and is tried in order — **Resend → AWS SES → SMTP → Azure Communication Services → Gmail** — falling through only on failure. With none configured, mail is silently not sent. The variables for each provider, plus setup, verification, and troubleshooting, are in [Email](/platform/self-hosting/email).
+Every configured provider is tried in order, **Resend → AWS SES → SMTP → Azure Communication Services → Gmail**; with none, mail is silently not sent. See [Email](/platform/self-hosting/email).
 
 ## Networking and execution limits [#networking--limits]
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `API_MAX_JSON_BODY_BYTES` | 50 MiB | Configured JSON body cap; contract-validated routes clamp it to 10 MiB, or a lower route cap |
-| `CHAT_MAX_REQUEST_BYTES` | 220 MiB | Configured body cap on the public deployed-chat endpoint; the Next.js proxy buffer also applies |
-| `WEBHOOK_MAX_REQUEST_BYTES` | 10 MiB | Max body on public webhook receiver endpoints |
 | `SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` | `30` | Scheduled executions in flight across the deployment. Adding replicas does not raise it |
-| `EGRESS_ALLOWED_HOSTS` | unset | Comma-separated hostnames outbound requests may reach on a private network. Leading wildcard allowed, e.g. `host.docker.internal,*.svc.cluster.local`. Not honored for URLs harvested from content or a third-party response, nor for an HTTP block's `proxyUrl` |
-| `EGRESS_ALLOWED_IP_RANGES` | unset | Comma-separated CIDRs or IPs outbound requests may reach on a private network, e.g. `10.0.0.0/8`. Same exclusions |
-| `DOMAIN_VERIFICATION_NAMESERVERS` | `1.1.1.1,8.8.8.8` | Comma-separated nameserver IPs that SSO domain verification sends its TXT lookup to. Set it when the network only allows DNS to an internal resolver. Entries that are not IP addresses are ignored |
+| `EGRESS_ALLOWED_HOSTS` | unset | Comma-separated hostnames outbound requests may reach on a private network, e.g. `host.docker.internal,*.svc.cluster.local`. See [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) |
+| `EGRESS_ALLOWED_IP_RANGES` | unset | Comma-separated CIDRs or IPs outbound requests may reach on a private network, e.g. `10.0.0.0/8` |
+| `DOMAIN_VERIFICATION_NAMESERVERS` | `1.1.1.1,8.8.8.8` | Nameserver IPs that SSO domain verification sends its TXT lookup to. Set it when the network only allows DNS to an internal resolver. Entries that are not IP addresses are ignored |
 
-A malformed allowlist entry stops the app at startup; see [the SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the syntax. Body caps interact with the Next.js proxy buffer and your reverse proxy; see [Request size limits](/platform/self-hosting/networking#request-size-limits).
+The body-size caps (`API_MAX_JSON_BODY_BYTES`, `CHAT_MAX_REQUEST_BYTES`, `WEBHOOK_MAX_REQUEST_BYTES`) are in [Request size limits](/platform/self-hosting/networking#request-size-limits).
 
 ## Outbound request limits
 
-`OUTBOUND_REQUEST_LIMITS` optionally paces guarded HTTP requests by canonical organization and HTTPS origin. Entries share a Redis budget across application processes, sources and credentials. Configure the same policy on every app and worker process; Redis is required and an unavailable admission store prevents requests to the configured destination.
+`OUTBOUND_REQUEST_LIMITS` paces guarded HTTP requests per organization and HTTPS origin, with a budget shared in Redis across every app and worker process. Set the same value on all of them, for example `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
 
-For example: `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
-
-The origin must have no path, trailing slash, query or credentials. Up to 100 unique organization/origin pairs are supported, with integer ceilings from 1 to 60,000 requests/minute. Requests are paced without a startup burst; waits remain bounded by the operation's cancellation and a one-minute admission timeout. Existing installations are unchanged when this variable is unset.
-
-This is an operating budget, not a provider quota or a firewall rule. It covers requests through Sim's guarded HTTP transport, including GitLab Search, discovery and retries. External CI jobs, direct SDK transports and personal/platform operations are outside this organization budget. A request to a configured origin without an established ownership scope fails closed. Keep provider-specific endpoint limits and operation timeouts in mind when choosing a ceiling.
+- The origin has no path, trailing slash, query, or credentials. Up to 100 organization/origin pairs, each 1 to 60,000 requests per minute.
+- Requests are paced without a startup burst; a wait is bounded by the operation's cancellation and a one-minute admission timeout. If Redis is unavailable, requests to a configured origin are refused, and so is a request to one without an established organization.
+- It covers Sim's guarded HTTP transport, including GitLab Search, discovery, and retries. External CI jobs, direct SDK transports, and personal or platform operations are outside it. It is an operating budget, not a provider quota or a firewall rule.
 
 ## Limits
 
-With `BILLING_ENABLED` disabled, hosted-plan execution rates/timeouts and table/storage quotas are not enforced unless you set their free-tier variables. Independent protocol, body-size, concurrency, and security rate limits still apply. Billing-enabled deployments enforce their plan limits.
-
-Retention cleanup is separately opt-in through `DATA_RETENTION_ENABLED` or the enterprise suite. A configured retention policy still applies without billing; see [Data retention](/platform/enterprise/data-retention).
+With `BILLING_ENABLED` off, plan rate limits, execution timeouts, and table and storage quotas are not enforced unless you set the variable for each. Protocol, body-size, concurrency, and security limits still apply. Accounts count as free tier for these.
 
 | Variable | Opts in | Suggested value |
 |----------|---------|-----------------|
@@ -304,25 +261,15 @@ Retention cleanup is separately opt-in through `DATA_RETENTION_ENABLED` or the e
 | `FREE_TABLE_ROWS_LIMIT` | Max rows per user table | `50000` |
 | `FREE_STORAGE_LIMIT_GB` | File storage quota (GiB) | `5` |
 
-Without billing, accounts resolve to the free tier for these counters. Each explicit free-tier variable enables only its corresponding limit.
+Set an execution timeout even on an otherwise unlimited deployment: it stops a runaway workflow from holding a sandbox or making model calls indefinitely. Retention cleanup is separately opt-in through `DATA_RETENTION_ENABLED` or the enterprise suite; see [Data retention](/platform/enterprise/data-retention).
 
 ### Remove an inherited limit [#removing-a-limit-you-already-inherited]
 
-Stock Compose and Helm set none of these caps. A limit that persists after an upgrade comes from your own values or an old chart default. On Compose, delete the line from `.env`. On Helm, set the key to `null` (an empty string does not remove it) in every layer that sets it, and drop it from `externalSecrets.remoteRefs.app`; the chart's [Removing an inherited env key](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md#removing-an-inherited-env-key) notes cover `--reuse-values` and Argo CD.
+Stock Compose and Helm set none of these caps, so a limit that persists after an upgrade comes from your own values or an old chart default. On Compose, delete the line from `.env`. On Helm, set the key to `null` (an empty string does not remove it) in every layer that sets it, and drop it from `externalSecrets.remoteRefs.app`; the chart's [Removing an inherited env key](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md#removing-an-inherited-env-key) notes cover `--reuse-values` and Argo CD.
 
 ## Observability
 
-| Variable | Description |
-|----------|-------------|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP collector endpoint |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Auth headers, `key=value` comma-separated. Set a collector endpoint too: with headers and no endpoint, server telemetry is off |
-| `OTEL_SERVICE_NAME` | Service name on server spans (default `mothership`) |
-| `OTEL_RESOURCE_ATTRIBUTES` | Extra resource attributes, such as `deployment.environment=prod` |
-| `OTEL_TRACES_SAMPLER_ARG` | Trace sampling ratio |
-| `TELEMETRY_ENDPOINT` | Full URL browser telemetry events are posted to, as-is (they never carry `OTEL_EXPORTER_OTLP_HEADERS`). Server traces use it only when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset. Defaults to `https://telemetry.simstudio.ai/v1/traces`, which receives traces only: server logs and metrics are exported only to a collector you configure. `NEXT_TELEMETRY_DISABLED=1` turns all of it off |
-| `NEXT_TELEMETRY_DISABLED` | Set to `1` to disable anonymous telemetry entirely. Already `1` on the Helm chart (`app.envDefaults`), `docker-compose.prod.yml` and `docker-compose.local.yml` (set `0` in `.env` to opt in), and in the `.env` that `sim-setup` writes. The image does not set it, so a plain `docker run` of the image, or a source run, sends telemetry unless you set it |
-
-See [Observability](/platform/self-hosting/observability).
+`LOG_LEVEL` is above. The OpenTelemetry variables and `NEXT_TELEMETRY_DISABLED` are in [Observability](/platform/self-hosting/observability#telemetry).
 
 ## Related docs
 

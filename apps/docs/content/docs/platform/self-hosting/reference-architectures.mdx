@@ -39,7 +39,7 @@ Each tab names the chart's example values file. Fetch it at your chart's `helm-c
 | AWS Load Balancer Controller | ALB ingress |
 | ACM certificate | ALB discovers it from the ingress hosts, or pin it with `alb.ingress.kubernetes.io/certificate-arn`. ALB cannot use a Kubernetes TLS Secret |
 | RDS or Aurora PostgreSQL | Reachable from the cluster subnets |
-| S3 buckets | One per file purpose |
+| S3 buckets | Two: general and execution files. See [Object storage](/platform/self-hosting/object-storage#set-up-aws-s3) |
 | ElastiCache | Optional; the bundled Redis also works |
 
 **Identity.** Bind an IAM role to the ServiceAccount with IRSA. Grant it access to your buckets and to anything else you enable, such as Bedrock or SES. **Timeouts.** Raise the ALB idle timeout; see [Networking](/platform/self-hosting/networking#aws-alb-ingress). **Sandboxes.** EKS sandboxes run under Nitro Sandboxes, except in GovCloud (below); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). On Auto Mode they also need the `amazon-vpc-cni` ConfigMap that turns on NetworkPolicy enforcement ([Amazon EKS Auto Mode](/platform/self-hosting/sandboxes#amazon-eks-auto-mode)).
@@ -138,7 +138,7 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
 | AKS cluster | Kubernetes 1.25 or later |
 | Ingress controller and certificates | For a controller that reads TLS Secrets, cert-manager with a ClusterIssuer can issue them |
 | Azure Database for PostgreSQL Flexible Server | Allow `vector` in `azure.extensions` |
-| Blob Storage containers | One per file purpose |
+| Blob Storage containers | Two: general and execution files. See [Object storage](/platform/self-hosting/object-storage#set-up-azure-blob-storage) |
 | Azure Managed Redis | Optional; choose a non-clustered or proxy configuration. Azure Cache for Redis is [retiring](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/retirement-faq) |
 | GPU node pool | Only for Ollama; taint it `sku=gpu:NoSchedule` to match the example |
 
@@ -155,7 +155,7 @@ Its license check still needs outbound HTTPS to `www.license.copilot.sim.ai`; se
 | Global static IP | The example references `simstudio-ip`; the chart does not create it |
 | ManagedCertificate | The example references `simstudio-ssl-cert`; create it before the first deploy and keep `ingress.tls.enabled: false` |
 | Cloud SQL for PostgreSQL | Enable `vector` |
-| GCS buckets | One per file purpose; each falls back to the general bucket |
+| GCS bucket | One; per-purpose buckets are optional |
 | Memorystore | Optional; the bundled Redis also works |
 
 **Identity.** Grant the Google service account object access to the buckets and `roles/iam.serviceAccountTokenCreator` on itself, or signed upload URLs fail; see [Object storage](/platform/self-hosting/object-storage#set-up-google-cloud-storage). **Timeouts.** The load balancer closes WebSockets after 30 seconds by default; see [GKE](/platform/self-hosting/networking#gke-gce-ingress). **Sandboxes.** GKE sandboxes run under GKE Sandbox (gVisor); see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party).

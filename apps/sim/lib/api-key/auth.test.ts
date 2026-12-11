@@ -3,7 +3,8 @@
  */
 
 import { randomBytes } from 'crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const cryptoMock = vi.hoisted(() => ({
   isEncryptedApiKeyFormat: (key: string) => key.startsWith('sk-sim-'),
@@ -26,7 +27,7 @@ const cryptoMock = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-key/crypto', () => cryptoMock)
 
-import { isEncryptedKey } from '@/lib/api-key/auth'
+import { createApiKey, isEncryptedKey } from '@/lib/api-key/auth'
 
 describe('isEncryptedKey', () => {
   it('detects only the three-part iv:encrypted:authTag storage format', () => {
@@ -34,5 +35,21 @@ describe('isEncryptedKey', () => {
     expect(isEncryptedKey('sim_abcdef123456')).toBe(false)
     expect(isEncryptedKey('part1:part2')).toBe(false)
     expect(isEncryptedKey('a:b:c:d')).toBe(false)
+  })
+})
+
+describe('createApiKey', () => {
+  afterEach(resetEnvMock)
+
+  it('issues a plain-format key when API_ENCRYPTION_KEY is set but empty, as Compose passes it', async () => {
+    setEnv({ API_ENCRYPTION_KEY: '' })
+    const { key } = await createApiKey(false)
+    expect(key.startsWith('sim_')).toBe(true)
+  })
+
+  it('issues an encrypted-format key when API_ENCRYPTION_KEY is set', async () => {
+    setEnv({ API_ENCRYPTION_KEY: 'a'.repeat(64) })
+    const { key } = await createApiKey(false)
+    expect(key.startsWith('sk-sim-')).toBe(true)
   })
 })

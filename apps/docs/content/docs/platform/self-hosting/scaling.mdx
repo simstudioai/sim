@@ -5,8 +5,6 @@ description: Replicas, connection pooling, autoscaling, and where the limits act
 
 import { Callout } from '@/components/ui/callout'
 
-Configure shared storage and database capacity, and size Redis, before adding replicas. Measure your execution workload before choosing memory limits or autoscaling targets.
-
 ## Prerequisites before scaling past one replica
 
 Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart refuses more than one app replica without it.
@@ -35,11 +33,9 @@ app:
       cpu: 1000m
 ```
 
-The `resources` block above is the chart's default — it is shown so the numbers are visible, not because it changes anything. Only `replicaCount` needs setting unless you are raising the ceiling. More than one replica needs object storage (S3, Azure Blob, or GCS via `STORAGE_PROVIDER`), or the chart fails to render; `app.storage.allowLocalWithReplicas=true` opts out and keeps uploads on each pod, lost on restart.
+The `resources` shown are the chart's defaults; only `replicaCount` needs setting. CPU values may be strings such as `2000m` or plain numbers. More than one replica needs object storage, or the chart fails to render; `app.storage.allowLocalWithReplicas=true` opts out and keeps uploads on each pod, lost on restart.
 
-The app orchestrates workflows, and local JavaScript runs in Node child workers inside its container. Those workers and in-memory file parsing share the pod's memory limit. OOMKills can terminate in-flight runs.
-
-Measure steady and peak memory with representative files, execution concurrency, and sandbox providers. The chart's 4 GiB request and 8 GiB limit are defaults, not measured capacity guarantees. Raise the limit or reduce concurrent work when your workload exceeds it; also measure CPU rather than assuming memory is always the bottleneck.
+Local JavaScript workers and in-memory file parsing share the app pod's memory limit, and an OOMKill ends in-flight runs. Measure peak memory and CPU with representative files, concurrency, and sandbox providers, then raise the limit or reduce concurrent work.
 
 A PodDisruptionBudget is created automatically once `replicaCount > 1`, or once `autoscaling.enabled` with `minReplicas > 1` (`maxUnavailable: 25%`). The app and realtime each consider their own `replicaCount`, but the autoscaling term is shared: `minReplicas > 1` creates both PDBs, including realtime's when `autoscaling.realtime.enabled` is false and no realtime HPA exists. Tighten it with `podDisruptionBudget.minAvailable` if you need to.
 
@@ -69,8 +65,6 @@ autoscaling:
 ```
 
 ## Database
-
-Database connection and storage capacity must support all app and realtime replicas.
 
 ### Connections
 
@@ -110,7 +104,7 @@ Read replicas can lag. Recently written logs may briefly be absent from reads ro
 
 ### Sizing
 
-These are starting estimates for a managed database, not workload benchmarks:
+Starting estimates for a managed database:
 
 | Example deployment | Instance | Storage |
 |---|---|---|
@@ -118,23 +112,19 @@ These are starting estimates for a managed database, not workload benchmarks:
 | Standard (5–50 users) | 4 vCPU / 16 GiB | 100 GiB+ |
 | Large (50+ users) | 8+ vCPU / 32 GiB+ | 250 GiB+, auto-grow |
 
-Embeddings, logs, and table data grow with usage and retention, not just member count. Measure query latency and data growth; configure storage growth and alerts for the selected database service.
+Embeddings, logs, and table data grow with usage and retention, not member count; configure storage growth and alerts.
 
 ## Execution concurrency
 
-`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment; see [Environment variables](/platform/self-hosting/environment-variables#networking--limits).
-
-Adding replicas does not multiply this shared cap. If the queue is full, consider raising it only with memory and database headroom. If memory is exhausted, reduce concurrency or add capacity before raising the limit.
+`SCHEDULE_EXECUTION_CONCURRENCY_LIMIT` (default `30`) bounds scheduled executions across the deployment, whatever the replica count. Raise it only with memory and database headroom.
 
 ## Rate limits and quotas
 
-Billing-disabled self-hosted deployments run **without plan limits by default**. Plan rate limits, execution timeouts, and table/storage caps can be opted back in individually. Fixed security, request-size, and admission controls still apply; the variable list and suggested values are in [Environment Variables](/platform/self-hosting/environment-variables#limits).
-
-An execution timeout is worth setting even on an otherwise unlimited deployment — it is what stops a runaway workflow from holding a sandbox indefinitely.
+Billing-disabled deployments run **without plan limits by default**. To opt in to rate limits, execution timeouts, and table or storage caps, see [Limits](/platform/self-hosting/environment-variables#limits).
 
 ## Reference topology
 
-An illustrative topology with three minimum app replicas, two static realtime replicas, and a shared database pooler follows. It is not a throughput guarantee. With the shared HPA enabled, realtime also uses `minReplicas: 3` unless you set `autoscaling.realtime.enabled: false`.
+Three minimum app replicas, two realtime replicas, and a database pooler. With the shared HPA enabled, realtime also uses `minReplicas: 3` unless you set `autoscaling.realtime.enabled: false`.
 
 ```yaml
 app:
@@ -156,14 +146,6 @@ externalDatabase:
   port: 6432
   database: simstudio
   sslMode: require
-  # Replace with your real password. It must match ^[a-zA-Z0-9._-]+$ — the
-  # chart rejects anything else, including the angle brackets a placeholder
-  # would normally use.
-  #
-  # Required unless you use externalDatabase.existingSecret or External
-  # Secrets, either of which skips both checks. Under External Secrets, map
-  # externalSecrets.remoteRefs.externalDatabase.password — an omitted mapping
-  # renders no Secret and the pod cannot start.
   password: "replace-with-your-password"
 
 autoscaling:
@@ -175,7 +157,7 @@ podDisruptionBudget:
   minAvailable: 2
 ```
 
-Plus: managed Postgres with PITR, managed Redis in an HA tier, object storage with versioning, and images pinned to an explicit tag.
+An inline password must match `^[a-zA-Z0-9._-]+$`. With `externalDatabase.existingSecret` it is not needed; under External Secrets, map `externalSecrets.remoteRefs.externalDatabase.password`, or no Secret renders and the pod cannot start. Pair this with managed PostgreSQL with point-in-time recovery, Redis in an HA tier, versioned object storage, and a pinned chart version.
 
 ## Related docs
 

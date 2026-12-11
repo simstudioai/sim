@@ -64,7 +64,6 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "http://localhost:3000"
-    BETTER_AUTH_SECRET: "dev-32-char-auth-secret-not-secure-dev"
 
 # Database migrations
 migrations:
