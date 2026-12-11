@@ -135,6 +135,25 @@ export function TranscriptList({
     }
   }, [selectedIndex, follow, virtualizer, release, jumpToLatest])
 
+  /** Something appearing beside the list takes room from its end, which is where the reader is. */
+  useEffect(() => {
+    const scroller = scrollRef.current
+    if (!follow || !scroller) return
+    let atLatest = isAtLatest()
+    const onScroll = () => {
+      atLatest = isAtLatest()
+    }
+    const observer = new ResizeObserver(() => {
+      if (atLatest) jumpToLatest()
+    })
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    observer.observe(scroller)
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      observer.disconnect()
+    }
+  }, [follow, isAtLatest, jumpToLatest])
+
   return (
     <>
       <div

@@ -17,7 +17,7 @@ function explainRefusal(result: DesktopMeetingActionResult): void {
 
 async function tellNoRecorder(): Promise<void> {
   const reason = await explainNoRecorder()
-  toast(NO_RECORDER[reason], {
+  toast.info(NO_RECORDER[reason], {
     action:
       reason === 'browser'
         ? {
