@@ -685,8 +685,13 @@ describe('where it appears', () => {
         })
       ).map(({ id }) => id),
       tray: (
-        (await (await listTrayChats(new NextRequest('http://localhost/api/copilot/chats'))).json())
-          .chats as { id: string }[]
+        (
+          await (
+            await listTrayChats(new NextRequest('http://localhost/api/copilot/chats'), {
+              params: Promise.resolve({}),
+            })
+          ).json()
+        ).chats as { id: string }[]
       ).map(({ id }) => id),
       history: (
         await listMyChatHistory.execute({ principal: as(owner), input: { organizationId } })
