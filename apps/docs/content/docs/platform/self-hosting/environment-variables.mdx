@@ -163,7 +163,7 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 
 | Variable | Description |
 |----------|-------------|
-| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
+| `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, `kubernetes`, or `boxd` |
 | `E2B_ENABLED` / `E2B_API_KEY` | Enable E2B remote execution |
 | `DAYTONA_API_KEY` | Daytona API key (used when `SANDBOX_PROVIDER=daytona`) |
 | `E2B_FUNCTION_TEMPLATE_ID` | Immutable `<template>:<build-id>` ref for the Function base image. Required for E2B; a mutable tag is refused |
@@ -180,7 +180,10 @@ Who may sign up and sign in — the allowlists, blocklists, `REGISTRATION_MODE`,
 | `SANDBOX_K8S_IMAGE_PULL_SECRET` | docker-registry Secret in the sandbox namespace for private images |
 | `SANDBOX_K8S_CPU` / `SANDBOX_K8S_MEMORY` / `SANDBOX_K8S_EPHEMERAL_STORAGE` | Per-sandbox limits (default `1` / `2Gi` / `4Gi`); requests are half |
 | `SANDBOX_K8S_NODE_SELECTOR` / `SANDBOX_K8S_TOLERATIONS` | JSON node selector object and tolerations array for sandbox pods |
-| `E2B_PI_TEMPLATE_ID` / `DAYTONA_PI_SNAPSHOT_ID` | The image Pi runs on. Separate from the Function base — configuring the provider and Function image alone leaves Pi failing closed |
+| `BOXD_API_KEY` | boxd API key (used when `SANDBOX_PROVIDER=boxd`) |
+| `BOXD_REGION` / `BOXD_ORG` | Region and org for boxd sandboxes. The region must hold the snapshots; the org defaults to the key's |
+| `BOXD_FUNCTION_SNAPSHOT` | Version-pinned `<snapshot>@<version>` ref for the Function base image. Required for boxd; an unpinned name is refused |
+| `E2B_PI_TEMPLATE_ID` / `DAYTONA_PI_SNAPSHOT_ID` / `BOXD_PI_SNAPSHOT` | The image Pi runs on. Separate from the Function base — configuring the provider and Function image alone leaves Pi failing closed |
 | `SANDBOXES_ENABLED` | Enable custom sandbox entitlement through deployment configuration where supported; see the [enterprise guide](/platform/enterprise/self-hosted) for billing-mode requirements. Not sufficient on its own — a provider key **and** an immutable Function base must also be configured. The Function block's Sandbox selector appears once the server confirms both |
 | `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
 | `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |

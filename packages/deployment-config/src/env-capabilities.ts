@@ -7,8 +7,10 @@
 
 import { isTruthyEnv } from '@sim/utils/coerce'
 import {
+  IMMUTABLE_BOXD_SNAPSHOT_REF_ERROR,
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
+  isImmutableBoxdSnapshotRef,
   isImmutableDaytonaSnapshotRef,
   isImmutableE2BTemplateRef,
   isValidSandboxReleaseGeneration,
@@ -48,6 +50,10 @@ type EnvValueValidation =
     }
   | {
       kind: 'immutable-daytona-snapshot-ref'
+      message: string
+    }
+  | {
+      kind: 'immutable-boxd-snapshot-ref'
       message: string
     }
   | {
@@ -396,6 +402,9 @@ function isValidEnvCapabilityFieldValue(
   }
   if (validation.kind === 'immutable-daytona-snapshot-ref') {
     return isImmutableDaytonaSnapshotRef(serialized)
+  }
+  if (validation.kind === 'immutable-boxd-snapshot-ref') {
+    return isImmutableBoxdSnapshotRef(serialized)
   }
   if (validation.kind === 'sandbox-release-generation') {
     return isValidSandboxReleaseGeneration(serialized)
@@ -1333,6 +1342,23 @@ export const SANDBOX_CAPABILITY = defineCapability({
       ],
       validate: kubernetesSandboxIssues,
     },
+    {
+      id: 'boxd',
+      label: 'boxd',
+      activation: {
+        mode: 'any-present',
+        keys: ['BOXD_API_KEY', 'BOXD_FUNCTION_SNAPSHOT'],
+      },
+      requires: allOf(
+        envField('BOXD_API_KEY'),
+        envField('BOXD_FUNCTION_SNAPSHOT', {
+          validation: {
+            kind: 'immutable-boxd-snapshot-ref',
+            message: IMMUTABLE_BOXD_SNAPSHOT_REF_ERROR,
+          },
+        })
+      ),
+    },
   ],
 } as const)
 
@@ -1391,6 +1417,11 @@ const SANDBOX_IMAGE_KIND_REQUIREMENTS = {
     doc: envField('SANDBOX_K8S_DOC_IMAGE'),
     pi: allOf(),
   },
+  boxd: {
+    mothership: allOf(envField('BOXD_API_KEY'), envField('BOXD_SHELL_SNAPSHOT')),
+    doc: allOf(envField('BOXD_API_KEY'), envField('BOXD_DOC_SNAPSHOT')),
+    pi: allOf(envField('BOXD_API_KEY'), envField('BOXD_PI_SNAPSHOT')),
+  },
 } as const satisfies Record<
   DeclaredProviderId<typeof SANDBOX_CAPABILITY>,
   Record<DedicatedSandboxImageKind, EnvRequirement>
@@ -1407,6 +1438,7 @@ const SANDBOX_FUNCTION_IMAGE_FIELDS = {
   e2b: ['E2B_FUNCTION_TEMPLATE_ID', 'E2B_FUNCTION_TEMPLATE_GENERATION'],
   daytona: ['DAYTONA_FUNCTION_SNAPSHOT_ID'],
   kubernetes: [],
+  boxd: ['BOXD_FUNCTION_SNAPSHOT'],
 } as const satisfies Record<DeclaredProviderId<typeof SANDBOX_CAPABILITY>, readonly string[]>
 
 /**

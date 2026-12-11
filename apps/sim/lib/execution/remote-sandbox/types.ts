@@ -403,7 +403,8 @@ export interface CreateSandboxOptions {
   /**
    * How long the provider may keep the sandbox alive before reaping it. E2B
    * accepts milliseconds directly; Daytona receives a rounded-up wall-clock TTL
-   * and creates the sandbox as ephemeral.
+   * and creates the sandbox as ephemeral; boxd deletes the machine after the
+   * lifetime rounded up to a whole second.
    */
   lifetimeMs?: number
   /**
@@ -421,7 +422,7 @@ export interface CreateSandboxOptions {
  * `prebuilt` bakes it into a reusable image ahead of time (E2B, whose templates
  * have no count limit and layer cheaply). `runtime` installs it inside the
  * sandbox before user code runs (Daytona, whose 30-snapshot organization quota
- * does not scale with tier and so cannot hold per-workspace images).
+ * does not scale with tier and so cannot hold per-workspace images, and boxd).
  */
 export type SandboxDependencyStrategy = 'prebuilt' | 'runtime'
 

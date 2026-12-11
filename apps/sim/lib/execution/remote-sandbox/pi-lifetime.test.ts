@@ -40,6 +40,12 @@ describe('resolvePiSandboxLifetimeMs', () => {
     expect(lifetime).toBe(platformMax)
   })
 
+  it('uses the full execution ceiling for boxd', () => {
+    const { lifetime, platformMax } = resolveWith({ provider: 'boxd' })
+
+    expect(lifetime).toBe(platformMax)
+  })
+
   it('uses the conservative E2B cap for an unknown provider', () => {
     const { lifetime, platformMax } = resolveWith({ provider: 'modal' })
 

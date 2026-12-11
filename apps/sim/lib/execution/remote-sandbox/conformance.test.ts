@@ -1,6 +1,6 @@
 /**
- * The provider conformance scenarios (`conformance.test-helpers.ts`) on E2B and Daytona, against
- * their mocked SDKs, plus the behavior only those SDKs have. The Kubernetes leg runs a real
+ * The provider conformance scenarios (`conformance.test-helpers.ts`) on E2B, Daytona, and boxd,
+ * against their mocked SDKs, plus the behavior only those SDKs have. The Kubernetes leg runs a real
  * agent per pod, so it lives in the integration tier: `conformance.integration.ts`.
  */
 import { Readable } from 'node:stream'
@@ -42,6 +42,16 @@ const {
   mockDeleteSession,
   mockRecordSandboxProviderLimit,
   mockRecordSandboxTeardownFailure,
+  mockBoxdClient,
+  mockBoxdCreate,
+  mockBoxdWaitUntilReady,
+  mockBoxdStreamExec,
+  mockBoxdDelete,
+  mockBoxdFsStat,
+  mockBoxdFsReadStream,
+  mockBoxdFsWrite,
+  mockBoxdFsRemove,
+  mockBoxdFsList,
 } = vi.hoisted(() => ({
   mockResolveSandbox: vi.fn(),
   mockProvisionRuntime: vi.fn(),
@@ -76,12 +86,42 @@ const {
   mockDeleteSession: vi.fn(),
   mockRecordSandboxProviderLimit: vi.fn(),
   mockRecordSandboxTeardownFailure: vi.fn(),
+  mockBoxdClient: vi.fn(),
+  mockBoxdCreate: vi.fn(),
+  mockBoxdWaitUntilReady: vi.fn(),
+  mockBoxdStreamExec: vi.fn(),
+  mockBoxdDelete: vi.fn(),
+  mockBoxdFsStat: vi.fn(),
+  mockBoxdFsReadStream: vi.fn(),
+  mockBoxdFsWrite: vi.fn(),
+  mockBoxdFsRemove: vi.fn(),
+  mockBoxdFsList: vi.fn(),
 }))
 
 vi.mock('@e2b/code-interpreter', () => ({ Sandbox: { create: mockE2BCreate } }))
 vi.mock('@daytona/sdk', () => ({
   Daytona: class {
     create = mockDaytonaCreate
+  },
+}))
+vi.mock('@boxd-sh/sdk', () => ({
+  Boxd: class {
+    constructor(options: unknown) {
+      mockBoxdClient(options)
+    }
+    machines = {
+      create: mockBoxdCreate,
+      waitUntilReady: mockBoxdWaitUntilReady,
+      streamExec: mockBoxdStreamExec,
+      delete: mockBoxdDelete,
+      fs: {
+        stat: mockBoxdFsStat,
+        readStream: mockBoxdFsReadStream,
+        write: mockBoxdFsWrite,
+        remove: mockBoxdFsRemove,
+        list: mockBoxdFsList,
+      },
+    }
   },
 }))
 vi.mock('@/lib/core/execution-limits/metrics', () => ({
@@ -102,6 +142,7 @@ import {
   SIM_RESULT_PREFIX,
   withPiSandbox,
 } from '@/lib/execution/remote-sandbox'
+import { boxdProvider, resolveBoxdSandboxLifetimeMs } from '@/lib/execution/remote-sandbox/boxd'
 import {
   type ConformanceLegs,
   type ConformanceMocks,
@@ -605,9 +646,258 @@ function emitDaytonaStreamReady(onStdout: (chunk: string) => void): void {
   }
 }
 
+interface FakeBoxdExec {
+  stdout?: string
+  stderr?: string
+  exitCode?: number
+  /** Rejects the exit wait, as a dropped exec stream does. */
+  error?: unknown
+  /** Runs once the exec starts, before any output arrives. */
+  onStart?: () => void | Promise<void>
+  /** Never ends on its own; only `close()` releases it. */
+  hang?: boolean
+}
+
+/** An exec stream in the shape `machines.streamExec` returns. */
+function fakeBoxdStream(spec: FakeBoxdExec = {}) {
+  let release!: () => void
+  const closed = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const started = Promise.resolve().then(() => spec.onStart?.())
+  async function* output(text: string | undefined): AsyncGenerator<Uint8Array> {
+    await started
+    if (spec.hang) {
+      await closed
+      return
+    }
+    if (text) yield Buffer.from(text)
+  }
+  return {
+    stdout: output(spec.stdout),
+    stderr: output(spec.stderr),
+    wait: async () => {
+      await started
+      if (spec.hang) {
+        await closed
+        throw new Error('exec stream closed')
+      }
+      if (spec.error) throw spec.error
+      return spec.exitCode ?? 0
+    },
+    close: vi.fn(() => release()),
+  }
+}
+
+function stubBoxdExec(spec: FakeBoxdExec, once = true) {
+  const implementation = () => fakeBoxdStream(spec)
+  if (once) mockBoxdStreamExec.mockImplementationOnce(implementation)
+  else mockBoxdStreamExec.mockImplementation(implementation)
+}
+
+const BOXD_ENV_PRELUDE = /^set -a; \. (\/tmp\/\.sim-env-[A-Za-z0-9_-]+); set \+a; rm -f \1; /
+
+/**
+ * The script and environment of one boxd exec call. The adapter delivers the
+ * environment as a file the script sources, so it is read back from that write.
+ */
+function boxdExecCall(index: number): { script: string; env: Record<string, string> } {
+  const request = mockBoxdStreamExec.mock.calls.at(index)?.[1] as { command: string[] } | undefined
+  const source = request?.command.at(-1) ?? ''
+  const envPath = BOXD_ENV_PRELUDE.exec(source)?.[1]
+  const envWrite = mockBoxdFsWrite.mock.calls.find((call) => call[1] === envPath)
+  const env: Record<string, string> = {}
+  if (envWrite) {
+    const envFile = Buffer.from(envWrite[2]).toString()
+    for (const [, name, value] of envFile.matchAll(
+      /^([A-Za-z_][A-Za-z0-9_]*)='((?:[^']|'\\'')*)'$/gm
+    )) {
+      env[name] = value.replaceAll("'\\''", "'")
+    }
+  }
+  return { script: source.replace(BOXD_ENV_PRELUDE, ''), env }
+}
+
+function boxdStat(size: number, type: 'file' | 'directory' | 'symlink' | 'fifo' = 'file') {
+  return {
+    size,
+    type,
+    targetType: type,
+    isFile: type === 'file',
+    isDir: type === 'directory',
+    isSymlink: type === 'symlink',
+  }
+}
+
+const boxdFixture: MockedSdkFixture = {
+  images: {
+    function: 'sim-function',
+    mothership: 'mothership-shell',
+    doc: 'mothership-docs',
+  },
+  mergesStderrIntoStdout: false,
+  billsUsage: true,
+  scriptsSdk: true,
+  ...sdkHooks({
+    create: mockBoxdCreate,
+    kill: mockBoxdDelete,
+    write: mockBoxdFsWrite,
+    read: mockBoxdFsReadStream,
+    inspect: mockBoxdFsStat,
+    list: mockBoxdFsList,
+    remove: mockBoxdFsRemove,
+    launch: mockBoxdStreamExec,
+    process: mockBoxdStreamExec,
+    timeoutError: () => boxdFixture.timeoutError(),
+    lateSandbox: () => boxdFixture.lateSandbox(),
+  }),
+  // boxd has no exec deadline of its own; the adapter's timer ends a hung stream.
+  stubTimeoutOnce() {
+    stubBoxdExec({ hang: true })
+  },
+  failNextProcess(error, before) {
+    stubBoxdExec({
+      onStart: () => {
+        before?.()
+        throw error
+      },
+    })
+  },
+  failProcesses(error) {
+    stubBoxdExec({ error }, false)
+  },
+  failNextRead(error) {
+    mockBoxdFsReadStream.mockImplementationOnce(() => {
+      throw error
+    })
+  },
+  removedPaths: () => mockBoxdFsRemove.mock.calls.map(([, path]) => String(path)),
+  timeoutError() {
+    return new Error('exec stream closed')
+  },
+  stubCodeRun(stdout) {
+    stubBoxdExec({ stdout }, false)
+  },
+  stubShellCommand(stdout, stderr, exitCode) {
+    stubBoxdExec({ stdout, stderr, exitCode })
+  },
+  stubStreamedStdoutOnce(chunk) {
+    stubBoxdExec({ stdout: chunk })
+  },
+  stubPiStdoutOnce(chunk) {
+    stubBoxdExec({ stdout: chunk })
+  },
+  stubPiStderrOnce(chunk) {
+    stubBoxdExec({ stderr: chunk })
+  },
+  stubTimedOutProcessAfterOnce(effect) {
+    stubBoxdExec({ onStart: effect, exitCode: 124 })
+  },
+  stubMountFetchFailure() {
+    stubBoxdExec({ stderr: 'curl: (22) 404', exitCode: 22 }, false)
+  },
+  stubOutputFileSizes(...sizes) {
+    for (const size of sizes) {
+      mockBoxdFsStat.mockResolvedValueOnce(boxdStat(size))
+    }
+  },
+  stubNonRegularOutputFile() {
+    mockBoxdFsStat.mockResolvedValueOnce(boxdStat(1, 'fifo'))
+  },
+  stubOutputFileRead(content, onRead) {
+    mockBoxdFsReadStream.mockImplementationOnce(async function* () {
+      onRead?.()
+      yield typeof content === 'string' ? Buffer.from(content) : content
+    })
+  },
+  stubOutputDirListing(entries) {
+    mockBoxdFsList.mockResolvedValueOnce(
+      entries.map((entry) => ({
+        name: entry.path.split('/').pop(),
+        path: entry.path,
+        ...boxdStat(entry.size, entry.kind === 'dir' ? 'directory' : 'file'),
+      }))
+    )
+  },
+  lateSandbox() {
+    return {
+      id: 'late-sandbox',
+      source: { kind: 'snapshot', name: 'sim-function', id: 'snap_1', version: 3 },
+    }
+  },
+  writes() {
+    return mockBoxdFsWrite.mock.calls.map((call, index) => ({
+      path: String(call[1]),
+      content: call[2],
+      order: mockBoxdFsWrite.mock.invocationCallOrder[index],
+    }))
+  },
+  launchedCommands() {
+    return mockBoxdStreamExec.mock.calls.map((_call, index) => boxdExecCall(index).script)
+  },
+  expectCommandEnvironment(expected, secret) {
+    const { env } = boxdExecCall(0)
+    expect(env).toMatchObject(expected)
+    if (secret !== undefined) expect(JSON.stringify(env)).not.toContain(secret)
+    const source = (mockBoxdStreamExec.mock.calls[0]?.[1] as { command: string[] }).command.at(-1)
+    const envPath = BOXD_ENV_PRELUDE.exec(source ?? '')?.[1]
+    const envWriteIndex = mockBoxdFsWrite.mock.calls.findIndex((call) => call[1] === envPath)
+    return {
+      deliveredAt: mockBoxdFsWrite.mock.invocationCallOrder[envWriteIndex] ?? 0,
+      launchedAt: mockBoxdStreamExec.mock.invocationCallOrder[0],
+    }
+  },
+  expectCommandEnvironmentLacks(name) {
+    expect(boxdExecCall(0).env[name]).toBe(undefined)
+  },
+  expectCreatedWithImage(image, nth) {
+    const created = expect.objectContaining({ fromSnapshot: image, isolated: true })
+    if (nth === undefined) {
+      expect(mockBoxdCreate).toHaveBeenCalledWith(created)
+    } else {
+      expect(mockBoxdCreate).toHaveBeenNthCalledWith(nth, created)
+    }
+  },
+  expectLifetimeBudget(budgetMs) {
+    const { deleteAfter } = mockBoxdCreate.mock.calls[0][0]
+    expect(deleteAfter).toBeGreaterThan(budgetMs / 1000 - 1)
+    expect(deleteAfter).toBeLessThanOrEqual(budgetMs / 1000)
+  },
+  // boxd bounds a command by the machine's wall-clock lifetime and the adapter's own timer.
+  expectCommandBudget(budgetMs, exclusiveFloorMs) {
+    const { deleteAfter } = mockBoxdCreate.mock.calls[0][0]
+    expect(deleteAfter * 1000).toBeGreaterThan(exclusiveFloorMs)
+    expect(deleteAfter).toBeLessThanOrEqual(Math.ceil(budgetMs / 1000))
+  },
+  expectJavaScriptPreloadLaunch() {
+    const writtenFunctionPaths = mockBoxdFsWrite.mock.calls
+      .map(([, path]) => String(path))
+      .filter((path) => path.includes('.sim-function-'))
+    expect(writtenFunctionPaths).toEqual([
+      expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.mjs$/),
+      expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.cjs$/),
+      expect.stringMatching(/^\.sim-function-[A-Za-z0-9_-]+\.sh$/),
+    ])
+    const { env } = boxdExecCall(-1)
+    expect(env.SIM_CODE_PATH).toMatch(/^\.sim-function-[A-Za-z0-9_-]+\.mjs$/)
+    expect(env.SIM_PRELOAD_PATH).toMatch(/^\.\/\.sim-function-[A-Za-z0-9_-]+\.cjs$/)
+    const launcher = mockBoxdFsWrite.mock.calls.find(([, path]) =>
+      String(path).endsWith('.sh')
+    )?.[2]
+    expect(sandboxWriteBuffer(launcher).toString('utf8')).toContain(
+      'ln -s "$SIM_NODE_MODULES_PATH" node_modules'
+    )
+    // The scratch files go once the run ends.
+    expect(mockBoxdFsRemove.mock.calls.map(([, path]) => String(path)).sort()).toEqual(
+      [...writtenFunctionPaths].sort()
+    )
+  },
+}
+
 const SDK_LEGS: ConformanceLegs = [
   ['e2b', e2bFixture],
   ['daytona', daytonaFixture],
+  ['boxd', boxdFixture],
 ]
 
 const conformanceMocks: ConformanceMocks = {
@@ -618,9 +908,10 @@ const conformanceMocks: ConformanceMocks = {
 }
 
 describe('provider-effective sandbox lifetimes', () => {
-  it('matches E2B second and Daytona minute rounding', () => {
+  it('matches E2B second, Daytona minute, and boxd second rounding', () => {
     expect(resolveE2BSandboxLifetimeMs(1001)).toBe(2000)
     expect(resolveDaytonaSandboxLifetimeMs(1001)).toBe(60_000)
+    expect(resolveBoxdSandboxLifetimeMs(1001)).toBe(2000)
   })
 
   createDispatchScenario(SDK_LEGS)
@@ -641,6 +932,11 @@ setEnv({
   DAYTONA_SHELL_SNAPSHOT_ID: 'mothership-shell:v1',
   DAYTONA_DOC_SNAPSHOT_ID: 'mothership-docs:v1',
   DAYTONA_PI_SNAPSHOT_ID: 'sim-pi:v1',
+  BOXD_API_KEY: 'test-key',
+  BOXD_FUNCTION_SNAPSHOT: 'sim-function@3',
+  BOXD_SHELL_SNAPSHOT: 'mothership-shell',
+  BOXD_DOC_SNAPSHOT: 'mothership-docs',
+  BOXD_PI_SNAPSHOT: 'sim-pi',
 })
 const mockEnv = envMock.env
 
@@ -707,6 +1003,17 @@ beforeEach(() => {
   mockExecuteSessionCommand.mockResolvedValue({ cmdId: 'cmd_1' })
   mockGetSessionCommand.mockResolvedValue({ exitCode: 0 })
   mockSendSessionCommandInput.mockResolvedValue(undefined)
+
+  mockBoxdCreate.mockImplementation(async (params: { fromSnapshot: string }) => ({
+    id: 'sb_1',
+    source: { kind: 'snapshot', name: params.fromSnapshot, id: 'snap_1', version: 3 },
+  }))
+  mockBoxdWaitUntilReady.mockResolvedValue(undefined)
+  mockBoxdStreamExec.mockImplementation(() => fakeBoxdStream())
+  mockBoxdDelete.mockResolvedValue(undefined)
+  mockBoxdFsWrite.mockResolvedValue(undefined)
+  mockBoxdFsRemove.mockResolvedValue(undefined)
+  mockBoxdFsList.mockResolvedValue([])
 
   resetSandboxDirectories()
 })
@@ -1153,6 +1460,7 @@ describe('provider selection', () => {
   it('routes by SANDBOX_PROVIDER, defaulting to E2B when unset', async () => {
     e2bFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
     daytonaFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
+    boxdFixture.stubCodeRun(`${SIM_RESULT_PREFIX}null`)
 
     mockEnv.SANDBOX_PROVIDER = undefined
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
@@ -1162,6 +1470,10 @@ describe('provider selection', () => {
     useProvider('daytona')
     await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
     expect(mockDaytonaCreate).toHaveBeenCalledTimes(1)
+
+    useProvider('boxd')
+    await executeInSandbox({ code: 'x', language: CodeLanguage.Python, timeoutMs: 1000 })
+    expect(mockBoxdCreate).toHaveBeenCalledTimes(1)
   })
 
   it('restores E2B PATH after login startup without inlining environment values', async () => {
@@ -1540,5 +1852,345 @@ describe('Pi sandbox lifetime', () => {
         ttlMinutes: Math.ceil(resolvePiSandboxLifetimeMs() / 60_000),
       })
     )
+  })
+})
+
+describe('boxd adapter', () => {
+  beforeEach(() => useProvider('boxd'))
+
+  it('creates an isolated machine from the pinned snapshot with a wall-clock lifetime', async () => {
+    await withPiSandbox({}, async () => undefined)
+
+    expect(mockBoxdCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromSnapshot: 'sim-pi',
+        isolated: true,
+        deleteAfter: Math.ceil(resolvePiSandboxLifetimeMs() / 1000),
+        config: { autoSuspendTimeout: 0 },
+        labels: { 'sim-sandbox-kind': 'pi' },
+      })
+    )
+    expect(mockBoxdCreate.mock.calls[0][0].name).toMatch(/^sim-sandbox-[a-z0-9]{10}$/)
+    expect(mockBoxdWaitUntilReady).toHaveBeenCalledWith('sb_1', expect.anything())
+    expect(mockBoxdDelete).toHaveBeenCalledWith('sb_1')
+  })
+
+  it('strips the version pin from the snapshot it restores', async () => {
+    const sandbox = await boxdProvider.create('code')
+
+    expect(mockBoxdCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ fromSnapshot: 'sim-function' })
+    )
+    await sandbox.kill()
+  })
+
+  it('fails closed and deletes the machine when the snapshot moved past the pinned version', async () => {
+    mockBoxdCreate.mockResolvedValueOnce({
+      id: 'sb_moved',
+      source: { kind: 'snapshot', name: 'sim-function', id: 'snap_1', version: 4 },
+    })
+
+    await expect(boxdProvider.create('code')).rejects.toThrow(
+      /sim-function is at version 4, but this deployment is pinned to version 3/
+    )
+    expect(mockBoxdWaitUntilReady).not.toHaveBeenCalled()
+    expect(mockBoxdDelete).toHaveBeenCalledWith('sb_moved')
+  })
+
+  it('deletes a machine that never becomes ready', async () => {
+    mockBoxdWaitUntilReady.mockRejectedValueOnce(new Error('not ready in time'))
+
+    await expect(boxdProvider.create('shell')).rejects.toThrow('not ready in time')
+    expect(mockBoxdDelete).toHaveBeenCalledWith('sb_1')
+  })
+
+  it('requires BOXD_API_KEY', async () => {
+    const original = mockEnv.BOXD_API_KEY
+    mockEnv.BOXD_API_KEY = undefined
+    try {
+      await expect(boxdProvider.create('code')).rejects.toThrow(/BOXD_API_KEY is required/)
+      expect(mockBoxdCreate).not.toHaveBeenCalled()
+    } finally {
+      mockEnv.BOXD_API_KEY = original
+    }
+  })
+
+  it('shares one client across sandboxes and replaces it when the key or region changes', async () => {
+    const original = { apiKey: mockEnv.BOXD_API_KEY, region: mockEnv.BOXD_REGION }
+    try {
+      mockEnv.BOXD_API_KEY = 'boxd-key-a'
+      mockEnv.BOXD_REGION = undefined
+      const first = await boxdProvider.create('code')
+      const second = await boxdProvider.create('shell')
+      expect(mockBoxdClient.mock.calls).toEqual([[{ apiKey: 'boxd-key-a' }]])
+
+      mockEnv.BOXD_REGION = 'nyc'
+      const third = await boxdProvider.create('code')
+      expect(mockBoxdClient).toHaveBeenLastCalledWith({ apiKey: 'boxd-key-a', region: 'nyc' })
+      expect(mockBoxdClient).toHaveBeenCalledTimes(2)
+      await Promise.all([first.kill(), second.kill(), third.kill()])
+    } finally {
+      mockEnv.BOXD_API_KEY = original.apiKey
+      mockEnv.BOXD_REGION = original.region
+    }
+  })
+
+  it('fails closed when the Mothership boxd snapshot is unset', async () => {
+    const original = mockEnv.BOXD_SHELL_SNAPSHOT
+    mockEnv.BOXD_SHELL_SNAPSHOT = undefined
+    try {
+      await expect(boxdProvider.create('mothership')).rejects.toThrow(
+        /BOXD_SHELL_SNAPSHOT is unset/
+      )
+      expect(mockBoxdCreate).not.toHaveBeenCalled()
+    } finally {
+      mockEnv.BOXD_SHELL_SNAPSHOT = original
+    }
+  })
+
+  it('does not fall back from the Function boxd snapshot to the Mothership snapshot', async () => {
+    const original = mockEnv.BOXD_FUNCTION_SNAPSHOT
+    mockEnv.BOXD_FUNCTION_SNAPSHOT = undefined
+    try {
+      await expect(boxdProvider.create('shell')).rejects.toThrow(/BOXD_FUNCTION_SNAPSHOT is unset/)
+      expect(mockBoxdCreate).not.toHaveBeenCalled()
+    } finally {
+      mockEnv.BOXD_FUNCTION_SNAPSHOT = original
+    }
+  })
+
+  it('selects boxd for doc and Pi sandboxes without a Function snapshot', async () => {
+    const original = mockEnv.BOXD_FUNCTION_SNAPSHOT
+    mockEnv.BOXD_FUNCTION_SNAPSHOT = undefined
+    try {
+      const provider = resolveProvider()
+      const doc = await provider.create('doc')
+      const pi = await provider.create('pi')
+
+      expect(provider.id).toBe('boxd')
+      expect(mockBoxdCreate).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ fromSnapshot: 'mothership-docs' })
+      )
+      expect(mockBoxdCreate).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ fromSnapshot: 'sim-pi' })
+      )
+      await expect(provider.create('code')).rejects.toThrow(/BOXD_FUNCTION_SNAPSHOT is unset/)
+      await doc.kill()
+      await pi.kill()
+    } finally {
+      mockEnv.BOXD_FUNCTION_SNAPSHOT = original
+    }
+  })
+
+  it('rejects an unpinned Function boxd snapshot at runtime', async () => {
+    const original = mockEnv.BOXD_FUNCTION_SNAPSHOT
+    mockEnv.BOXD_FUNCTION_SNAPSHOT = 'sim-function'
+    try {
+      await expect(boxdProvider.create('shell')).rejects.toThrow(/must pin a boxd snapshot version/)
+      expect(mockBoxdCreate).not.toHaveBeenCalled()
+    } finally {
+      mockEnv.BOXD_FUNCTION_SNAPSHOT = original
+    }
+  })
+
+  it('delivers environment values in an owner-only file, never in the command line', async () => {
+    const sandbox = await boxdProvider.create('shell')
+
+    await sandbox.runCommand('echo "$SECRET_VALUE"', {
+      timeoutMs: 1000,
+      envs: { SECRET_VALUE: "it's-out-of-the-command-line" },
+    })
+
+    const [, request] = mockBoxdStreamExec.mock.calls[0]
+    expect(request).toEqual({
+      command: ['bash', '-c', expect.stringMatching(BOXD_ENV_PRELUDE)],
+      closeStdin: true,
+    })
+    expect(JSON.stringify(request)).not.toContain('out-of-the-command-line')
+    const envPath = BOXD_ENV_PRELUDE.exec(request.command[2])?.[1]
+    expect(mockBoxdFsWrite).toHaveBeenCalledWith(
+      'sb_1',
+      envPath,
+      Buffer.from("SECRET_VALUE='it'\\''s-out-of-the-command-line'"),
+      { mode: 0o600 }
+    )
+    expect(mockBoxdFsWrite.mock.invocationCallOrder[0]).toBeLessThan(
+      mockBoxdStreamExec.mock.invocationCallOrder[0]
+    )
+    expect(boxdExecCall(0)).toEqual({
+      script: 'echo "$SECRET_VALUE"',
+      env: { SECRET_VALUE: "it's-out-of-the-command-line" },
+    })
+    await sandbox.kill()
+  })
+
+  it('removes the environment file when the command never starts', async () => {
+    const sandbox = await boxdProvider.create('shell')
+    mockBoxdStreamExec.mockImplementationOnce(() => {
+      throw new Error('exec unavailable')
+    })
+
+    const result = await sandbox.runCommand('true', { timeoutMs: 1000, envs: { TOKEN: 'secret' } })
+
+    expect(result).toMatchObject({ exitCode: 1, stderr: 'exec unavailable' })
+    const envPath = mockBoxdFsWrite.mock.calls[0][1]
+    expect(envPath).toMatch(/^\/tmp\/\.sim-env-/)
+    expect(mockBoxdFsRemove).toHaveBeenCalledWith('sb_1', envPath)
+    await sandbox.kill()
+  })
+
+  it('runs root commands through sudo and sources the caller environment as root', async () => {
+    const sandbox = await boxdProvider.create('shell')
+
+    await sandbox.runCommand('apt-get install -y jq', {
+      timeoutMs: 1000,
+      rootUser: true,
+      envs: { DEBIAN_FRONTEND: 'noninteractive' },
+    })
+
+    expect(boxdExecCall(0)).toEqual({
+      script: 'apt-get install -y jq',
+      env: { DEBIAN_FRONTEND: 'noninteractive' },
+    })
+    expect(mockBoxdStreamExec.mock.calls[0][1].command.slice(0, 4)).toEqual([
+      'sudo',
+      '-n',
+      'bash',
+      '-c',
+    ])
+    await sandbox.kill()
+  })
+
+  it('writes an at-most-once command to a file instead of the exec request', async () => {
+    const sandbox = await boxdProvider.create('shell')
+
+    await sandbox.runCommand('echo once', { timeoutMs: 1000, atMostOnce: true })
+
+    const commandPath = boxdExecCall(0).env.SIM_COMMAND_PATH
+    expect(commandPath).toMatch(/^\/tmp\/\.sim-command-[A-Za-z0-9_-]+\.sh$/)
+    expect(boxdExecCall(0).script).toBe('bash "$SIM_COMMAND_PATH"')
+    expect(mockBoxdFsWrite).toHaveBeenCalledWith('sb_1', commandPath, Buffer.from('echo once'))
+    expect(mockBoxdFsRemove).toHaveBeenCalledWith('sb_1', commandPath)
+    await sandbox.kill()
+  })
+
+  it('keeps stdout and stderr apart', async () => {
+    stubBoxdExec({ stdout: 'out\n', stderr: 'err\n', exitCode: 3 })
+    const sandbox = await boxdProvider.create('shell')
+
+    const result = await sandbox.runCommand('run', { timeoutMs: 1000 })
+
+    expect(result).toEqual({ stdout: 'out\n', stderr: 'err\n', exitCode: 3 })
+    await sandbox.kill()
+  })
+
+  it('closes a hung exec stream when the command times out', async () => {
+    const stream = fakeBoxdStream({ hang: true })
+    mockBoxdStreamExec.mockReturnValueOnce(stream)
+    const sandbox = await boxdProvider.create('shell')
+
+    const result = await sandbox.runCommand('sleep infinity', { timeoutMs: 20 })
+
+    expect(result).toMatchObject({ exitCode: 124, timedOut: true })
+    expect(result.stderr).toContain('timed out after 20ms')
+    expect(stream.close).toHaveBeenCalled()
+    await sandbox.kill()
+  })
+
+  it('closes the stream and deletes the machine when the caller aborts', async () => {
+    const stream = fakeBoxdStream({ hang: true })
+    mockBoxdStreamExec.mockReturnValueOnce(stream)
+    const controller = new AbortController()
+    const sandbox = await boxdProvider.create('shell')
+
+    const run = sandbox.runCommand('sleep infinity', {
+      timeoutMs: 10_000,
+      signal: controller.signal,
+    })
+    controller.abort(new DOMException('user', 'AbortError'))
+
+    await expect(run).rejects.toMatchObject({ name: 'AbortError', message: 'user' })
+    expect(stream.close).toHaveBeenCalled()
+    await vi.waitFor(() => expect(mockBoxdDelete).toHaveBeenCalledWith('sb_1'))
+  })
+
+  it('applies the default process-output cap to command output', async () => {
+    stubBoxdExec({ stdout: 'x'.repeat(MAX_SANDBOX_PROCESS_OUTPUT_BYTES + 1) })
+    const sandbox = await boxdProvider.create('shell')
+
+    await expect(sandbox.runCommand('emit-output', { timeoutMs: 1000 })).rejects.toMatchObject({
+      code: 'sandbox_output_limit_exceeded',
+      outputKind: 'process',
+      limitBytes: MAX_SANDBOX_PROCESS_OUTPUT_BYTES,
+    })
+    expect(mockBoxdDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects unsafe environment names before starting a process', async () => {
+    const sandbox = await boxdProvider.create('shell')
+
+    await expect(
+      sandbox.runCommand('true', {
+        envs: { 'SAFE\n$(touch /tmp/injected)': 'value' },
+        timeoutMs: 1000,
+      })
+    ).rejects.toThrow(/environment variable names/)
+    expect(mockBoxdStreamExec).not.toHaveBeenCalled()
+    await sandbox.kill()
+  })
+
+  it('treats a machine that is already gone as killed, once', async () => {
+    const gone = new Error('machine not found')
+    gone.name = 'NotFoundError'
+    mockBoxdDelete.mockRejectedValueOnce(gone)
+    const sandbox = await boxdProvider.create('shell')
+
+    await sandbox.kill()
+    await sandbox.kill()
+
+    expect(mockBoxdDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('sizes an output through a link to a regular file and refuses a link to anything else', async () => {
+    const link = (targetType: 'file' | 'directory') => ({ ...boxdStat(7, 'symlink'), targetType })
+    mockBoxdFsStat.mockResolvedValueOnce(link('file')).mockResolvedValueOnce(link('directory'))
+    const sandbox = await boxdProvider.create('shell')
+
+    await expect(sandbox.getFileSize('/out/linked.txt')).resolves.toBe(7)
+    await expect(sandbox.getFileSize('/out/linked-dir')).rejects.toMatchObject({
+      code: 'sandbox_output_file_invalid',
+    })
+    await sandbox.kill()
+  })
+
+  it('walks nested directories and follows symlinks to what they point at', async () => {
+    const entry = (path: string, type: 'file' | 'directory' | 'symlink', targetType = type) => ({
+      name: path.split('/').pop(),
+      path,
+      ...boxdStat(4, type),
+      targetType,
+    })
+    mockBoxdFsList
+      .mockResolvedValueOnce([
+        entry('/out/a.txt', 'file'),
+        entry('/out/sub', 'directory'),
+        entry('/out/link.txt', 'symlink', 'file'),
+        entry('/out/dangling', 'symlink', 'symlink'),
+      ])
+      .mockResolvedValueOnce([entry('/out/sub/b.txt', 'file')])
+    const sandbox = await boxdProvider.create('shell')
+
+    const files = await sandbox.listFiles('/out', { depth: 2 })
+
+    expect(files.map((file) => [file.relativePath, file.kind])).toEqual([
+      ['a.txt', 'file'],
+      ['sub', 'directory'],
+      ['link.txt', 'file'],
+      ['sub/b.txt', 'file'],
+    ])
+    expect(mockBoxdFsList).toHaveBeenNthCalledWith(2, 'sb_1', '/out/sub')
+    await sandbox.kill()
   })
 })
