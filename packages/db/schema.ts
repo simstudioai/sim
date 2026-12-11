@@ -7031,6 +7031,7 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ])
 
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
@@ -10208,6 +10209,10 @@ export const meeting = pgTable(
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
     lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Time spent recording, all captures together, as the server counted it from heartbeats. */
+    recordedMs: integer('recorded_ms').notNull().default(0),
+    /** How much of `recordedMs` has been handed to billing. */
+    billedMs: integer('billed_ms').notNull().default(0),
     /** The desktop install that recorded the meeting, the only one that may resume it. */
     recorderDeviceId: text('recorder_device_id').notNull(),
     sttModel: text('stt_model').notNull(),

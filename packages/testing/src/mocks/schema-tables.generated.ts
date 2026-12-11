@@ -2534,6 +2534,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'endedAt',
     'endedBy',
     'lastHeartbeatAt',
+    'recordedMs',
+    'billedMs',
     'recorderDeviceId',
     'sttModel',
     'transcriptDeletedAt',
@@ -2696,6 +2698,7 @@ export const GENERATED_SCHEMA_ENUMS = {
     'voice-output',
     'api-tool',
     'workflow-test',
+    'meeting',
   ],
   credentialTypeEnum: [
     'oauth',

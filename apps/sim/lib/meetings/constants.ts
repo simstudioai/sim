@@ -6,6 +6,12 @@ export const MEETING_MAX_DURATION_MS = 3 * 60 * MINUTE_MS
 /** A recording whose desktop has been silent this long is treated as abandoned. */
 export const MEETING_STALE_AFTER_MS = 10 * MINUTE_MS
 
+/**
+ * The most recording time one heartbeat accounts for: two of the recorder's 30-second beats, so one
+ * lost on the way costs nothing and a Mac that slept is not charged for it.
+ */
+export const MEETING_HEARTBEAT_MAX_MS = MINUTE_MS
+
 /** How long after it stops a meeting can be resumed. */
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 

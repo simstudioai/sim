@@ -5,7 +5,7 @@ import { requestProviderToken } from '@/lib/speech/provider-token'
 
 export type SpeechTrack = 'me' | 'others'
 
-export interface SpeechSession {
+interface SpeechSession {
   protocol: 'elevenlabs-realtime'
   /** Opens one transcription session as it stands; the desktop adds nothing to it. */
   url: string

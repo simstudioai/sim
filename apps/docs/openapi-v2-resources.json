@@ -13697,7 +13697,8 @@
                 "voice-input",
                 "enrichment",
                 "voice-output",
-                "api-tool"
+                "api-tool",
+                "meeting"
               ]
             }
           },
@@ -29279,7 +29280,8 @@
               "voice-input",
               "enrichment",
               "voice-output",
-              "api-tool"
+              "api-tool",
+              "meeting"
             ],
             "description": "Product surface that recorded the usage."
           },
