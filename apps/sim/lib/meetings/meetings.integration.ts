@@ -33,6 +33,8 @@ import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repositor
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -687,11 +689,13 @@ it('leaving the organization deletes a person’s meetings and ends their shares
   await expect(read(theirs.id, colleague)).rejects.toMatchObject({ code: 'not_found' })
   expect(await read(shared)).toMatchObject({ id: shared })
 
-  await start({ userId: colleague })
-  await restoreMeeting.execute({
-    principal: as(colleague),
-    input: { organizationId, meetingId: theirs.id },
-  })
+  await expect(
+    restoreMeeting.execute({
+      principal: as(colleague),
+      input: { organizationId, meetingId: theirs.id },
+    })
+  ).rejects.toMatchObject({ code: 'not_found' })
+  expect((await list('deleted', colleague)).data).toEqual([])
   expect(await row(theirs.id)).toMatchObject({ status: 'processing', endedBy: 'access_lost' })
 })
 

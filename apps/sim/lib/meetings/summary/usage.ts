@@ -1,48 +1,48 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { generateId } from '@sim/utils/id'
-import {
-  type BillingAttributionSnapshot,
-  checkAttributedUsageLimits,
-  resolveOrganizationBillingAttribution,
-  toBillingContext,
-} from '@/lib/billing/core/attribution'
+import { toBillingContext } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { checkMeetingUsage, type MeetingBilling } from '@/lib/meetings/billing'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummarySource } from '@/lib/meetings/summary/store'
 import type { ProviderResponse } from '@/providers/types'
 
 const logger = createLogger('MeetingSummaryUsage')
 
-/** Who pays for a summary. */
-export interface SummaryBilling {
-  attribution: BillingAttributionSnapshot
-  /** Meetings come with the organization's plan, so they are metered but never charged. */
-  included: boolean
-}
-
 /** Finds who pays for a summary, and refuses one that they have no usage left for. */
-export async function openSummaryBilling(
-  { ownerUserId, organizationId }: Pick<SummarySource, 'ownerUserId' | 'organizationId'>,
-  included: boolean
-): Promise<SummaryBilling> {
-  const attribution = await resolveOrganizationBillingAttribution({
-    actorUserId: ownerUserId,
-    organizationId,
-  })
-  if (!included && (await checkAttributedUsageLimits(attribution)).isExceeded)
-    throw new SummaryError('usage_limit', 'The organization has reached its usage limit')
-  return { attribution, included }
+export async function openSummaryBilling({
+  ownerUserId,
+  organizationId,
+}: Pick<SummarySource, 'ownerUserId' | 'organizationId'>): Promise<MeetingBilling> {
+  const usage = await checkMeetingUsage({ userId: ownerUserId, organizationId })
+  if (usage.status === 'ok') return usage
+  throw new SummaryError(
+    usage.status === 'exceeded' ? 'usage_limit' : 'usage_unavailable',
+    usage.message
+  )
 }
 
-/** Meters one model call. A failure here never costs the owner their summary. */
+/**
+ * Meters one model call, named by what it was for: the same call made again, because the run was
+ * retried or replayed, is charged once. A failure here never costs the owner their summary.
+ */
 export async function recordSummaryUsage(
-  { attribution, included }: SummaryBilling,
-  meetingId: string,
+  { attribution, included }: MeetingBilling,
+  { request, transcript }: Pick<SummarySource, 'request' | 'transcript'>,
+  call: string,
   { model, cost, tokens }: ProviderResponse
 ): Promise<void> {
+  const { meetingId, capture, endedAt } = request
   const charge = included ? 0 : (cost?.total ?? 0)
+  const reference = [
+    'meeting-summary',
+    meetingId,
+    capture,
+    Date.parse(endedAt),
+    transcript.lineCount,
+    call,
+  ].join(':')
   try {
     await recordUsage({
       userId: attribution.actorUserId,
@@ -53,7 +53,8 @@ export async function recordSummaryUsage(
           source: 'meeting',
           description: model,
           cost: charge,
-          sourceReference: `meeting:${meetingId}:${generateId()}`,
+          eventKey: reference,
+          sourceReference: reference,
           metadata: { inputTokens: tokens?.input ?? 0, outputTokens: tokens?.output ?? 0 },
         },
       ],

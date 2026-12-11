@@ -86,7 +86,7 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
-  // permission-group-exempt: people share only meetings they recorded.
+  // permission-group-exempt: the application enforces organization.member_directory for ordinary members.
   share: defineOrganizationOperation({
     id: 'organization.meetings.shares.add',
     capability: 'none',

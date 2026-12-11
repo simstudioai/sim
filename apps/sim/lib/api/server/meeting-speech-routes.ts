@@ -1,6 +1,7 @@
 import { meetingRecorderRoutePolicy } from '@/lib/api/server/meeting-routes'
 import { extendInternalErrorPolicy, internalErrorResponse } from '@/lib/api/server/routes'
 import { RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
+import { MeetingUsageExceededError } from '@/lib/meetings/errors'
 import { SpeechTokenError } from '@/lib/speech/provider-token'
 
 /** One track: a dozen reconnects in a burst, then one a minute. */
@@ -10,12 +11,16 @@ const TRACK_RATE_LIMIT = {
   refillIntervalMs: 60_000,
 } as const
 /**
- * One person, across all their meetings: both tracks of one meeting reconnecting every three
- * minutes. Moving to a new meeting buys nothing.
+ * One person, across all their meetings, so that moving to a new one buys nothing. Both tracks need
+ * eight sessions an hour; twenty leaves room for a reconnect every ten minutes, and the burst for a
+ * bad connection at the start.
+ *
+ * Recorded time is billed by heartbeat, so a modified client could open sessions and bill nothing
+ * for them: at this rate about five hours of one track an hour, or a dollar. That is accepted.
  */
 const PERSON_RATE_LIMIT = {
-  maxTokens: 24,
-  refillRate: 2,
+  maxTokens: 16,
+  refillRate: 1,
   refillIntervalMs: 3 * 60_000,
 } as const
 const rateLimiter = new RateLimiter()
@@ -61,6 +66,8 @@ export const meetingSpeechRoutePolicy = {
         { 'Retry-After': String(Math.ceil(error.retryAfterMs / 1_000)) }
       )
     }
+    if (error instanceof MeetingUsageExceededError)
+      return internalErrorResponse(402, { error: error.message })
     if (error instanceof SpeechTokenError)
       return internalErrorResponse(SPEECH_ERROR_STATUS[error.reason], { error: error.message })
     return null

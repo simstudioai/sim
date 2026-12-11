@@ -3,10 +3,12 @@ import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
+import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { sendShareEmails } from '@/lib/meetings/share-email'
 import * as shares from '@/lib/meetings/shares'
+import { requireOrganizationMemberDirectory } from '@/lib/organizations/application/reads'
 
 interface MeetingInput {
   organizationId: string
@@ -40,17 +42,32 @@ export const listMeetingShares = defineAuthorizedOrganizationUseCase({
 
 export const shareMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.share,
-  authorizeResource: requireEnabled,
+  /** The answer names people, so sharing takes the right to look them up. */
+  async authorizeResource({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
+    await requireMeetingsEnabled(input.organizationId)
+    await requireOrganizationMemberDirectory(input.organizationId, context.role)
+  },
   async execute({
+    principal,
+    request,
     input,
     context,
   }: OrganizationUseCaseContext<MeetingInput & { userIds: string[] }>) {
-    const { people, added } = await shares.shareMeeting(context, input)
+    const { people, added } = await shares.shareMeeting(context, input, (tx, userId) =>
+      recordUseCaseAuditTx(
+        tx,
+        {
+          operation: meetingOperations.share,
+          organizationId: input.organizationId,
+          principal,
+          request,
+        },
+        auditShare(true, input.meetingId, userId)
+      )
+    )
     const emailFailedFor = await sendShareEmails(context, input.meetingId, added)
-    return { people, added, emailFailedFor }
+    return { people, emailFailedFor }
   },
-  projectAudit: ({ input, result }) =>
-    result.added.map((person) => auditShare(true, input.meetingId, person.userId)),
 })
 
 export const unshareMeeting = defineAuthorizedOrganizationUseCase({

@@ -3,6 +3,7 @@ import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim
 import { and, asc, count, eq, gt, isNull, max, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/lib/meetings/access'
+import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
 
@@ -13,30 +14,24 @@ const TRANSCRIPT_MAX_CHARS = 1_200_000
 /** Why a summary could not be written, kept on the meeting for support. */
 export type SummaryFailure =
   | 'usage_limit'
+  | 'usage_unavailable'
   | 'invalid_output'
   | 'timed_out'
   | 'model_failed'
-  | 'transcript_changed'
   | 'never_finished'
 
-/** One ending of a meeting. Resuming and stopping it again makes another. */
-interface MeetingEnding {
-  capture: number
-  endedAt: Date | null
-}
-
-const awaitingSummary = (meetingId: string) =>
-  and(eq(meeting.id, meetingId), eq(meeting.status, 'processing'), isNull(meeting.deletedAt))
-
-function sameEnding({ capture, endedAt }: MeetingEnding) {
-  return and(
+/** The meeting, if it is still waiting for a summary of this ending. */
+export const awaitingSummary = ({ meetingId, capture, endedAt }: SummaryRequest) =>
+  and(
+    eq(meeting.id, meetingId),
+    eq(meeting.status, 'processing'),
     eq(meeting.capture, capture),
-    endedAt ? eq(meeting.endedAt, endedAt) : isNull(meeting.endedAt)
+    eq(meeting.endedAt, new Date(endedAt)),
+    isNull(meeting.deletedAt)
   )
-}
 
-export async function awaitsSummary(meetingId: string): Promise<boolean> {
-  const [row] = await db.select({ id: meeting.id }).from(meeting).where(awaitingSummary(meetingId))
+export async function awaitsSummary(request: SummaryRequest): Promise<boolean> {
+  const [row] = await db.select({ id: meeting.id }).from(meeting).where(awaitingSummary(request))
   return row !== undefined
 }
 
@@ -89,12 +84,10 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
 }
 
 /** A meeting waiting for its summary, as it stands now, or null when it no longer is. */
-export async function loadSummarySource(meetingId: string) {
+export async function loadSummarySource(request: SummaryRequest) {
   const [row] = await db
     .select({
       id: meeting.id,
-      capture: meeting.capture,
-      endedAt: meeting.endedAt,
       startedAt: meeting.startedAt,
       timeZone: meeting.timeZone,
       title: meeting.title,
@@ -109,17 +102,18 @@ export async function loadSummarySource(meetingId: string) {
     .innerJoin(user, eq(user.id, meeting.ownerUserId))
     .leftJoin(meetingNote, eq(meetingNote.meetingId, meeting.id))
     .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
-    .where(awaitingSummary(meetingId))
+    .where(awaitingSummary(request))
   if (!row) return null
   const reader = await loadMeetingReader({
     userId: row.ownerUserId,
     organizationId: row.organizationId,
   })
-  const transcript = await transcriptState(db, reader, meetingId)
+  const transcript = await transcriptState(db, reader, row.id)
   return {
     ...row,
+    request,
     transcript,
-    lines: transcript.expired || row.editedByOwnerAt ? [] : await loadLines(meetingId),
+    lines: transcript.expired || row.editedByOwnerAt ? [] : await loadLines(row.id),
   }
 }
 
@@ -143,7 +137,7 @@ export async function saveSummary(
     const [current] = await tx
       .select({ id: meeting.id })
       .from(meeting)
-      .where(and(awaitingSummary(source.id), sameEnding(source)))
+      .where(awaitingSummary(source.request))
       .for('update')
     if (!current) return 'superseded'
 
@@ -180,13 +174,9 @@ export async function saveSummary(
 }
 
 /** Gives up on a summary, so that the owner can retry it. */
-export async function failSummary(
-  meetingId: string,
-  reason: SummaryFailure,
-  ending?: MeetingEnding
-): Promise<void> {
+export async function failSummary(request: SummaryRequest, reason: SummaryFailure): Promise<void> {
   await db
     .update(meeting)
     .set({ status: 'failed', statusReason: reason, updatedAt: new Date() })
-    .where(and(awaitingSummary(meetingId), ending ? sameEnding(ending) : undefined))
+    .where(awaitingSummary(request))
 }

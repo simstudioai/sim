@@ -1,5 +1,6 @@
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { formatOffset } from '@/lib/meetings/offset'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
 /** Sim's interface has no language setting, so the language of the app is English for everyone. */
@@ -61,17 +62,6 @@ export const COMBINE_SYSTEM_PROMPT = `You write the notes of a long meeting for 
 ${TRUST}
 
 ${CONTENT}`
-
-/** `14:32`, or `1:04:32` past an hour. */
-export function formatOffset(ms: number): string {
-  const seconds = Math.floor(ms / 1_000)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const hours = Math.floor(seconds / 3_600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
-    : `${minutes}:${pad(seconds % 60)}`
-}
 
 function singleLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()

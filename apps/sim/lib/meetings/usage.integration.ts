@@ -16,6 +16,8 @@ vi.hoisted(() => {
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
 })
 vi.mock('@/lib/auth', () => authMock)
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
@@ -366,7 +368,7 @@ describe('speech sessions', () => {
       const id = await start(`mac-${move}`, true)
       for (let attempt = 0; attempt < 6; attempt++) statuses.push((await openSession(id)).status)
     }
-    expect(statuses).toEqual([...Array(24).fill(200), ...Array(6).fill(429)])
+    expect(statuses).toEqual([...Array(16).fill(200), ...Array(14).fill(429)])
   })
 
   it('limits each track alone', async () => {

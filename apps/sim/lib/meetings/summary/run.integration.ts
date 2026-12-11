@@ -31,19 +31,20 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import type { TranscriptLine } from '@/lib/meetings/recording'
-import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
+import { MEETING_SUMMARY_EVENT, summaryRequestSchema } from '@/lib/meetings/summary/event'
 import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
 import { summarizeMeeting } from '@/lib/meetings/summary/run'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 import type { ProviderRequest } from '@/providers/types'
 
-const { model, dispatch, outbox, flags } = vi.hoisted(() => {
+const { model, dispatch, outbox, flags, usage } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
     model: vi.fn(),
     dispatch: vi.fn(),
     outbox: { failAfterEnqueue: false },
-    flags: { included: false as boolean | null },
+    flags: { included: false as boolean | null, triggerDev: true },
+    usage: vi.fn(),
   }
 })
 
@@ -51,10 +52,22 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/feature-flags')>()),
   isFeatureKnownEnabled: async () => flags.included,
 }))
-vi.unmock('@/lib/meetings/summary/start')
+vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
+  get isTriggerDevEnabled() {
+    return flags.triggerDev
+  },
+}))
+vi.mock('@trigger.dev/sdk', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@trigger.dev/sdk')>()
+  return { ...actual, tasks: { ...actual.tasks, trigger: dispatch } }
+})
+vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/core/attribution')>()),
+  checkAttributedUsageLimits: usage,
+}))
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
 vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
-vi.mock('@/lib/core/async-jobs/background-task', () => ({ dispatchBackgroundTask: dispatch }))
 vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/outbox/service')>()
   return {
@@ -137,7 +150,11 @@ const remove = (meetingId: string) =>
   deleteMeeting.execute({ principal: as(owner), input: { organizationId, meetingId } })
 const retry = (meetingId: string, userId = owner) =>
   retryMeetingSummary.execute({ principal: as(userId), input: { organizationId, meetingId } })
-const run = (meetingId: string, lastAttempt = false) => summarizeMeeting(meetingId, { lastAttempt })
+/** Runs the summary a meeting last asked for. */
+async function run(meetingId: string, lastAttempt = false): Promise<void> {
+  const payload = (await requests(meetingId)).at(-1)?.payload
+  await summarizeMeeting(summaryRequestSchema.parse(payload), { lastAttempt })
+}
 const backdate = (meetingId: string, values: Partial<typeof meeting.$inferInsert>) =>
   db.update(meeting).set(values).where(eq(meeting.id, meetingId))
 const expireTranscripts = () =>
@@ -242,6 +259,8 @@ beforeEach(async () => {
   dispatch.mockReset()
   outbox.failAfterEnqueue = false
   flags.included = false
+  flags.triggerDev = true
+  usage.mockReset().mockResolvedValue({ isExceeded: false })
 })
 
 afterEach(async () => {
@@ -321,9 +340,34 @@ describe('writing a summary', () => {
   it('tries again rather than charge an organization whose plan could not be read', async () => {
     const id = await stopped()
     flags.included = null
-    await expect(summarizeMeeting(id, { lastAttempt: false })).rejects.toThrow()
+    await expect(run(id)).rejects.toMatchObject({ reason: 'usage_unavailable' })
     expect(model).not.toHaveBeenCalled()
     expect((await state(id)).status).toBe('processing')
+  })
+
+  it('tries again when usage could not be read, and gives up at once when it is used up', async () => {
+    const id = await stopped()
+    usage.mockResolvedValue({ isExceeded: true, reason: 'usage_unavailable' })
+    await expect(run(id)).rejects.toMatchObject({ reason: 'usage_unavailable' })
+    expect((await state(id)).status).toBe('processing')
+    usage.mockResolvedValue({ isExceeded: true })
+    await run(id)
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'usage_limit' })
+    expect(model).not.toHaveBeenCalled()
+  })
+
+  it('charges once for a run that is repeated, and again once there is more to summarize', async () => {
+    const charges = () => db.$count(usageLog, eq(usageLog.userId, owner))
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answers('not json', draft(), draft())
+    await expect(run(id)).rejects.toThrow()
+    await run(id)
+    expect(await charges()).toBe(1)
+    await append(id, [line(40)])
+    await run(id)
+    expect(await charges()).toBe(2)
   })
 
   it('lets nothing said in the meeting become a link, an image or a tag', async () => {
@@ -497,13 +541,13 @@ describe('a meeting that changes while it is summarized', () => {
     answersAfter(() => remove(id))
     await run(id)
     expect(await summary(id)).toBeUndefined()
-    const asked = (await requests(id)).length
+    const [asked] = await requests(id)
 
     await restoreMeeting.execute({
       principal: as(owner),
       input: { organizationId, meetingId: id },
     })
-    expect(await requests(id)).toHaveLength(asked + 1)
+    expect((await requests(id)).map((request) => request.id)).not.toContain(asked.id)
     answers(draft())
     await run(id)
     expect(await summary(id)).toBeDefined()
@@ -514,8 +558,10 @@ describe('a meeting that changes while it is summarized', () => {
     await append(id, lines(14))
     await abandon(id)
     answersAfter(() => append(id, [line(40)]))
-    await expect(run(id)).rejects.toMatchObject({ reason: 'transcript_changed' })
+    await run(id, true)
+    expect((await state(id)).status).toBe('processing')
     expect(await summary(id)).toBeUndefined()
+    expect(await requests(id)).toMatchObject([{ status: 'pending' }])
 
     answers(draft())
     await run(id)
@@ -529,14 +575,28 @@ describe('a meeting that changes while it is summarized', () => {
     await abandon(id)
     answers(draft(), draft({ gist: 'With the rest.' }))
     await run(id)
-    const asked = (await requests(id)).length
+    const [asked] = await requests(id)
 
     await append(id, [line(40)])
     await append(id, [line(41)])
     expect((await state(id)).status).toBe('processing')
-    expect(await requests(id)).toHaveLength(asked + 1)
+    const asking = await requests(id)
+    expect(asking).toHaveLength(1)
+    expect(asking[0].id).not.toBe(asked.id)
     await run(id)
     expect(await summary(id)).toMatchObject({ gist: 'With the rest.', version: 2 })
+  })
+
+  it('is left alone by lines sent again after its summary was written', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answers(draft())
+    await run(id)
+    const asked = await requests(id)
+    await expect(append(id, lines(14))).resolves.toMatchObject({ reused: [] })
+    expect((await state(id)).status).toBe('ready')
+    expect(await requests(id)).toEqual(asked)
   })
 })
 
@@ -590,7 +650,7 @@ describe('starting a summary', () => {
     const [request] = await requests(id)
     await Promise.all([deliver(request.id), deliver(request.id)])
     await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
-    expect(dispatch.mock.calls[0].slice(0, 2)).toEqual(['meetings-summarize', { meetingId: id }])
+    expect(dispatch.mock.calls[0].slice(0, 2)).toEqual(['meetings-summarize', request.payload])
   })
 
   it('leaves a start that failed to the outbox', async () => {
@@ -619,6 +679,48 @@ describe('starting a summary', () => {
     await deliver(request.id)
     expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'never_finished' })
     expect((await requests(id))[0].status).toBe('completed')
+  })
+
+  it('drops a request whose ending has passed, without starting or failing the next one', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await stop(id)
+    await vi.waitFor(async () => expect((await requests(id))[0].status).toBe('pending'))
+    const [stale] = await requests(id)
+    await resume(id)
+    await stop(id, 2)
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2))
+    dispatch.mockClear()
+
+    for (const attempts of [0, stale.maxAttempts - 1]) {
+      const eventId = generateId()
+      await db.insert(outboxEvent).values({ ...stale, id: eventId, attempts, availableAt: ago(1) })
+      expect(await deliver(eventId)).toBe('completed')
+    }
+    expect(dispatch).not.toHaveBeenCalled()
+    await summarizeMeeting(summaryRequestSchema.parse(stale.payload), { lastAttempt: true })
+    expect(model).not.toHaveBeenCalled()
+    expect((await state(id)).status).toBe('processing')
+  })
+
+  it('writes it in this process without Trigger.dev, trying again until it runs out', async () => {
+    flags.triggerDev = false
+    model.mockRejectedValue(new Error('overloaded'))
+    const id = await stopped()
+    await vi.waitFor(async () => {
+      expect((await requests(id))[0]).toMatchObject({ status: 'pending', attempts: 1 })
+    })
+    expect((await state(id)).status).toBe('processing')
+    const [request] = await requests(id)
+    await makeDue(request.id, request.maxAttempts - 1)
+    expect(await deliver(request.id)).toBe('completed')
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'model_failed' })
+
+    model.mockReset()
+    answers(draft())
+    await retry(id)
+    await vi.waitFor(async () => expect((await state(id)).status).toBe('ready'))
+    expect(dispatch).not.toHaveBeenCalled()
   })
 
   it('does not start one for a meeting already summarized', async () => {

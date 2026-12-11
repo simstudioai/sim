@@ -22,6 +22,14 @@ export class MeetingGoneError extends OrchestrationError {
   }
 }
 
+/** The organization has spent what it may, so nothing more is transcribed for it. */
+export class MeetingUsageExceededError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'MeetingUsageExceededError'
+  }
+}
+
 export class MeetingNotFoundError extends OrchestrationError {
   constructor() {
     super('not_found', 'Meeting not found')

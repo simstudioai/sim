@@ -1,5 +1,5 @@
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
-import { formatOffset } from '@/app/o/[organizationId]/meetings/format'
+import { formatOffset } from '@/lib/meetings/offset'
 
 export type TranscriptRow =
   | { kind: 'resumed'; key: string }
