@@ -3,6 +3,7 @@
  * requests race, retried and stale recorder messages, late uploads, and who can read what as
  * shares, organization policy, retention and deletion change.
  */
+import type { AdminPrincipal } from '@sim/auth/principal'
 import { db, runOutsideTransactionContext } from '@sim/db'
 import { meeting, meetingSegment, meetingShare, member, organization, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -10,6 +11,7 @@ import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   appendMeetingLines,
@@ -554,6 +556,47 @@ describe('who can read', () => {
       input: { organizationId, settings: { logRetentionHours: 720 } },
     })
     await expect(transcript(id)).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('saves two admins’ different retention settings at once, and only what each changed', async () => {
+    await db.update(member).set({ role: 'owner' }).where(eq(member.userId, owner))
+    await keepTranscriptsFor(24)
+    const admin: AdminPrincipal = {
+      kind: 'admin',
+      access: 'write',
+      credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
+    }
+    let saves: Promise<unknown> | undefined
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .for('update')
+      saves = runOutsideTransactionContext(() =>
+        Promise.all([
+          updateOrganizationDataRetention.execute({
+            principal: as(owner),
+            input: { organizationId, settings: { logRetentionHours: 720 } },
+          }),
+          updateAdminOrganizationDataRetention.execute({
+            principal: admin,
+            input: { organizationId, settings: { taskCleanupHours: 240 } },
+          }),
+        ])
+      )
+      await sleep(500)
+    })
+    await saves
+    const [saved] = await db
+      .select({ settings: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(saved.settings).toEqual({
+      meetingTranscriptRetentionHours: 24,
+      logRetentionHours: 720,
+      taskCleanupHours: 240,
+    })
   })
 
   it('refuses rather than widens access when the organization setting is malformed', async () => {

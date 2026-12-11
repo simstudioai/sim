@@ -13,6 +13,7 @@ import {
   v2GetPermissionGroupContract,
   v2ListPermissionGroupMembersContract,
   v2ListPermissionGroupsContract,
+  v2PermissionGroupConfigSchema,
   v2RemovePermissionGroupMemberContract,
   v2UpdatePermissionGroupContract,
 } from '@/lib/api/contracts/v2/permission-groups'
@@ -26,7 +27,7 @@ const GROUP = {
   organizationId: 'org-123',
   name: 'Restricted',
   description: null,
-  config: DEFAULT_PERMISSION_GROUP_CONFIG,
+  config: v2PermissionGroupConfigSchema.parse(DEFAULT_PERMISSION_GROUP_CONFIG),
   isDefault: false,
   membershipMode: 'inherit',
   workspaceIds: ['workspace-123'],
