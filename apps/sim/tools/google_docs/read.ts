@@ -166,6 +166,14 @@ export const readTool: ToolConfig<GoogleDocsToolParams, GoogleDocsReadResponse> 
           tables: {
             type: 'array',
             description: 'Top-level tables in the tab: [{startIndex, rows, columns}]',
+            items: {
+              type: 'object',
+              properties: {
+                startIndex: { type: 'number', description: 'Index where the table starts' },
+                rows: { type: 'number', description: 'Number of rows', nullable: true },
+                columns: { type: 'number', description: 'Number of columns', nullable: true },
+              },
+            },
           },
         },
       },

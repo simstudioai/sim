@@ -171,8 +171,8 @@ export const GoogleDocsBlock: BlockConfig = {
         create_header: [{ text: 'Add a header to', field: DOCUMENT_FIELD, core: true }],
         create_footer: [{ text: 'Add a footer to', field: DOCUMENT_FIELD, core: true }],
         add_tab: [
-          { text: 'Add tab', field: 'tabTitle' },
-          { text: 'to', field: DOCUMENT_FIELD, core: true },
+          { text: 'Add a tab to', field: DOCUMENT_FIELD, core: true },
+          { text: 'titled', field: 'tabTitle' },
         ],
         update_tab: [
           { text: 'Rename tab', field: 'targetTabId', core: true },

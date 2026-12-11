@@ -10,6 +10,7 @@ import {
   jsonAuthHeaders,
   parseOptionalNumber,
   readBatchUpdateResponse,
+  requireIndex,
   requireString,
   resolveTabId,
 } from '@/tools/google_docs/utils'
@@ -74,7 +75,10 @@ export const addTabTool: ToolConfig<GoogleDocsToolParams, GoogleDocsAddTabRespon
     body: (params) => {
       const title = params.title?.trim()
       const parentTabId = resolveTabId(params.parentTabId)
-      const index = parseOptionalNumber(params.tabIndex)
+      const index =
+        parseOptionalNumber(params.tabIndex) === undefined
+          ? undefined
+          : requireIndex(params.tabIndex, 'tabIndex')
       return {
         requests: [
           {
