@@ -162,7 +162,13 @@ async function uploadToOneDrive(
     if (!uploadUrl) {
       throw new GraphUploadSessionError('Microsoft Graph did not return an upload URL', 502)
     }
-    return await uploadToGraphSession(uploadUrl, buffer, ONEDRIVE_UPLOAD_FRAGMENT_BYTES, signal)
+    return await uploadToGraphSession({
+      uploadUrl,
+      content: [buffer],
+      totalBytes: buffer.length,
+      fragmentBytes: ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
+      signal,
+    })
   } catch (error) {
     signal?.throwIfAborted()
     if (error instanceof MicrosoftTeamsOperationError)
