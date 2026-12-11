@@ -5,6 +5,9 @@
 import { isRecordLike } from '@sim/utils/object'
 import { MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 
+/** Nothing to send for this long means that the meeting was paused. */
+const SENDING_GAP_MS = 2_000
+
 export interface SpokenWord {
   text: string
   startMs: number
@@ -29,6 +32,8 @@ export interface SpeechSessionEvents {
   onSegment(segment: SpeechSegment): void
   /** Who spoke a segment, by this session's own name for them. */
   onSpeaker(index: number, speaker: string): void
+  /** Two of those names turned out to be one person's. */
+  onSpeakersMerged(from: string, to: string): void
   /** Over, for any reason but being closed by its owner. */
   onClosed(): void
 }
@@ -36,7 +41,7 @@ export interface SpeechSessionEvents {
 export interface SpeechConnection {
   /** How much is still waiting to leave, in bytes. It falls only as the network takes it. */
   readonly backlog: number
-  /** How long sound has been going out without any answer; 0 where the session promises none. */
+  /** How long sound has been going out without a break and without any answer; 0 where the session promises none. */
   readonly unansweredMs: number
   sendAudio(samples: Int16Array): void
   /** Settles what has been said so far. */
@@ -93,6 +98,7 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
   const socket = new WebSocket(url)
   let closed = false
   let unansweredSince: number | null = null
+  let lastSentAt = 0
   /** Settled, but with its times still to come. */
   let untimed: SpeechSegment | null = null
 
@@ -139,6 +145,11 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
         if (index !== null && speaker) events.onSpeaker(index, speaker)
         break
       }
+      case 'speakers_merged': {
+        const { from_speaker_id: from, to_speaker_id: to } = message
+        if (typeof from === 'string' && typeof to === 'string') events.onSpeakersMerged(from, to)
+        break
+      }
     }
   }
 
@@ -167,15 +178,23 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
     }
   }
 
+  /** All was sent, a while ago. It is answered a second at a time, so the end of it waits. */
+  function paused(): boolean {
+    return socket.bufferedAmount === 0 && performance.now() - lastSentAt > SENDING_GAP_MS
+  }
+
   return {
     get backlog() {
       return socket.bufferedAmount
     },
     get unansweredMs() {
-      return unansweredSince === null ? 0 : performance.now() - unansweredSince
+      return unansweredSince === null || paused() ? 0 : performance.now() - unansweredSince
     },
     sendAudio(samples) {
-      if (answers) unansweredSince ??= performance.now()
+      const now = performance.now()
+      if (paused()) unansweredSince = null
+      if (answers) unansweredSince ??= now
+      lastSentAt = now
       send(samples, false)
     },
     commit: () => send(new Int16Array(0), true),

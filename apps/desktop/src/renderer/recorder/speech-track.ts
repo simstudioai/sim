@@ -24,9 +24,14 @@ const MAX_ASK_RETRY_MS = 5_000
 const MAX_OPEN_RETRY_MS = 30_000
 /** A session lost sooner than this counts against the next one, which waits longer. */
 const STABLE_MS = 30_000
-/** What was held is sent at five times the speed of speech, as far as the network takes it. */
+/**
+ * What was held is sent at two and a half times the speed of speech, as far as the network takes
+ * it. ElevenLabs sets no limit it tells of, but hangs up on whoever sends too much at once.
+ */
 const PUMP_MS = 100
-const PUMPED_SOUND_MS = 500
+const PUMPED_SOUND_MS = 250
+/** ElevenLabs hangs up on whoever has it settle things too often, and does it worse the more. */
+const FLUSH_GAP_MS = 5_000
 const MAX_BACKLOG_BYTES = 64 * 1024
 /**
  * Sound unanswered for this long is not arriving. What the network says it took is no sign of
@@ -132,6 +137,7 @@ export class SpeechTrack {
   private readonly retiring = new Set<Listener>()
   private lastLine: { text: string; endMs: number; session: string } | null = null
   private failures = 0
+  private flushedAt = Number.NEGATIVE_INFINITY
   /** Waiting to try for a session again. */
   private waiting = false
   /** Waiting to send more of what is held. */
@@ -229,7 +235,10 @@ export class SpeechTrack {
     const { listener } = this
     if (!listener?.ready) return
     this.pumpAll()
-    if (listener.segmentStartMs !== null) await this.lastWords(listener)
+    const now = performance.now()
+    if (listener.segmentStartMs === null || now - this.flushedAt < FLUSH_GAP_MS) return
+    this.flushedAt = now
+    await this.lastWords(listener)
   }
 
   /** Ends the track once its last words are in. */
@@ -392,6 +401,8 @@ export class SpeechTrack {
             session: this.name(listener),
             speaker,
           }),
+        onSpeakersMerged: (from, to) =>
+          this.deps.emit({ type: 'speakers-merged', session: this.name(listener), from, to }),
       })
       listener.connection = connection
     })

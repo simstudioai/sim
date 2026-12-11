@@ -3,6 +3,12 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 
+/** As ElevenLabs does: it hears sound a second at a time, once it has two, and answers each. */
+const SECOND_SAMPLES = 16_000
+const FIRST_SAMPLES = 2 * SECOND_SAMPLES
+/** How long it stays connected to someone who sends nothing. */
+const IDLE_MS = 15_000
+
 const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 /** One connection, and the sound that came over it, as its PCM16 samples. */
@@ -16,8 +22,7 @@ export interface SpeechServerSession {
 
 /**
  * A speech-to-text provider on this machine, over real sockets, so what the recorder sends meets
- * the buffers and the backpressure a real one has. It reads `bytesPerSecond` at most, and answers
- * all it hears.
+ * the buffers and the backpressure a real one has. It reads `bytesPerSecond` at most.
  */
 export class SpeechServer {
   readonly sessions: SpeechServerSession[] = []
@@ -67,11 +72,14 @@ export class SpeechServer {
     })
     socket.on('error', () => {})
 
+    const idle = setTimeout(() => socket.end(), IDLE_MS)
+    socket.on('close', () => clearTimeout(idle))
     let buffered = Buffer.alloc(0)
     const startedAt = performance.now()
     let bytesRead = 0
     socket.on('data', (data: Buffer) => {
       if (this.gone) return
+      idle.refresh()
       buffered = Buffer.concat([buffered, data])
       for (let frame = readFrame(buffered); frame; frame = readFrame(buffered)) {
         buffered = buffered.subarray(frame.length)
@@ -92,8 +100,13 @@ export class SpeechServer {
 function hear(session: SpeechServerSession, text: string): void {
   const { audio_base_64: audio, commit } = JSON.parse(text)
   const bytes = Buffer.from(audio, 'base64')
+  const seconds = () => Math.floor(session.samples.length / SECOND_SAMPLES)
+  const before = seconds()
   for (let i = 0; i < bytes.length; i += 2) session.samples.push(bytes.readInt16LE(i))
-  session.send({ message_type: commit ? 'committed_transcript' : 'partial_transcript', text: '' })
+  if (seconds() > before && session.samples.length >= FIRST_SAMPLES) {
+    session.send({ message_type: 'partial_transcript', text: '' })
+  }
+  if (commit) session.send({ message_type: 'committed_transcript', text: '' })
 }
 
 function textFrame(text: string): Buffer {

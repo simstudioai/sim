@@ -113,6 +113,8 @@ interface Meeting {
   seqByRef: Map<string, number>
   /** The number given to each person each speech-to-text session tells apart. */
   speakers: Map<string, number>
+  /** Who spoke each line, by that number. */
+  speakerBySeq: Map<number, number>
 }
 
 const OPENING: DesktopMeetingRecording['tracks'] = { me: 'starting', others: 'starting' }
@@ -158,6 +160,12 @@ export class MeetingRecorder {
         if (this.meeting?.id !== meetingId) return
         for (const [ref, seq] of this.meeting.seqByRef) {
           this.meeting.seqByRef.set(ref, renumbered.get(seq) ?? seq)
+        }
+        for (const [seq, renumberedTo] of renumbered) {
+          const number = this.meeting.speakerBySeq.get(seq)
+          if (number === undefined) continue
+          this.meeting.speakerBySeq.delete(seq)
+          this.meeting.speakerBySeq.set(renumberedTo, number)
         }
         this.tellRenumbered(meetingId, renumbered)
       },
@@ -333,12 +341,16 @@ export class MeetingRecorder {
         if (seq === undefined) return
         const number = this.speakerNumber(meeting, `${event.session}:${event.speaker}`)
         if (number === null) return
-        const speakerLabel = `Speaker ${number}`
-        this.deps.outbox.addSpeaker(meetingId, { seq, label: speakerLabel })
-        this.uploader.schedule()
-        this.deps.onTranscript({ meetingId, type: 'speaker', seq, speakerLabel })
+        this.label(meeting, seq, number)
         break
       }
+      case 'speakers-merged':
+        this.mergeSpeakers(
+          meeting,
+          `${event.session}:${event.from}`,
+          `${event.session}:${event.to}`
+        )
+        break
       case 'track':
         if (meeting.phase !== 'recording') return
         meeting.tracks[event.track] = event.status
@@ -531,6 +543,7 @@ export class MeetingRecorder {
       lastCrashAt: null,
       seqByRef: new Map(),
       speakers: new Map(),
+      speakerBySeq: new Map(),
     }
   }
 
@@ -634,6 +647,29 @@ export class MeetingRecorder {
     const number = this.deps.outbox.numberSpeaker(meeting.id)
     if (number !== null) meeting.speakers.set(speaker, number)
     return number
+  }
+
+  private label(meeting: Meeting, seq: number, speaker: number): void {
+    const speakerLabel = `Speaker ${speaker}`
+    meeting.speakerBySeq.set(seq, speaker)
+    this.deps.outbox.addSpeaker(meeting.id, { seq, label: speakerLabel })
+    this.uploader.schedule()
+    this.deps.onTranscript({ meetingId: meeting.id, type: 'speaker', seq, speakerLabel })
+  }
+
+  /** Two people turned out to be one, who keeps the second's number in all that either said. */
+  private mergeSpeakers(meeting: Meeting, from: string, to: string): void {
+    const merged = meeting.speakers.get(from)
+    if (merged === undefined) return
+    const kept = meeting.speakers.get(to) ?? merged
+    for (const [speaker, number] of meeting.speakers) {
+      if (number === merged) meeting.speakers.set(speaker, kept)
+    }
+    meeting.speakers.set(to, kept)
+    if (kept === merged) return
+    for (const [seq, number] of meeting.speakerBySeq) {
+      if (number === merged) this.label(meeting, seq, kept)
+    }
   }
 
   /** Pauses when speech-to-text has been down for long, rather than lose more of the meeting. */
