@@ -350,6 +350,13 @@ describe('uploading', () => {
     say('newer')
     await advance(5 * SECOND)
     expect(sim.texts()).toEqual(['old', 'newer', 'new'])
+    const shown = new Map<number, string>()
+    for (const event of transcript) {
+      if (event.type !== 'line') continue
+      if (event.replacesSeq !== undefined) shown.delete(event.replacesSeq)
+      shown.set(event.seq, event.text)
+    }
+    expect([...shown]).toEqual([...sim.only().lines].slice(1).map(([seq, { text }]) => [seq, text]))
   })
 
   it('keeps the last line, heard as the recording is stopped', async () => {
@@ -728,6 +735,16 @@ describe('time', () => {
       await settle()
       expect(state).toMatchObject({ phase: 'stopped', notice: 'sleep_stopped' })
       expect(sim.only().endedBy).toBe('owner')
+    })
+
+    it('does not count on once it is over, and goes on from then when resumed', async () => {
+      await startRecording()
+      await advance(MINUTE)
+      await recorder.stop()
+      await advance(5 * MINUTE)
+      expect(recorder.state()?.elapsedMs).toBe(MINUTE)
+      await recorder.resume()
+      expect(recorder.state()?.elapsedMs).toBe(6 * MINUTE)
     })
 
     it('does not offer to resume a meeting another Mac took over meanwhile', async () => {

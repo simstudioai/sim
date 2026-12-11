@@ -13,7 +13,7 @@ import { desktopFeatures } from '@/shared/platform-features'
 const features = desktopFeatures(process.platform)
 
 /** Recording meetings, where this Mac can: for Sim's full windows and a meeting's own. */
-export const meetingsBridge: Pick<SimDesktopApi, 'meetings'> = {
+export const meetingsBridge: Pick<SimDesktopApi, 'meetings' | 'meetingsNeedNewerMacos'> = {
   ...(features.meetings
     ? {
         meetings: {
@@ -47,5 +47,7 @@ export const meetingsBridge: Pick<SimDesktopApi, 'meetings'> = {
           },
         },
       }
-    : {}),
+    : process.platform === 'darwin'
+      ? { meetingsNeedNewerMacos: true as const }
+      : {}),
 }

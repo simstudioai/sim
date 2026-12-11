@@ -88,6 +88,8 @@ interface Meeting {
   capture: number
   phase: DesktopMeetingRecording['phase']
   clock: MeetingClock
+  /** How long it had gone on when it was stopped. */
+  stoppedAtMs: number | null
   tracks: DesktopMeetingRecording['tracks']
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
@@ -157,6 +159,7 @@ export class MeetingRecorder {
         for (const [ref, seq] of this.meeting.seqByRef) {
           this.meeting.seqByRef.set(ref, renumbered.get(seq) ?? seq)
         }
+        this.tellRenumbered(meetingId, renumbered)
       },
       onPass: (error) => {
         this.connection = error ? connectionAfter(error) : 'online'
@@ -181,7 +184,7 @@ export class MeetingRecorder {
       title: meeting.title,
       phase,
       startedAt: meeting.startedAt,
-      elapsedMs: Math.round(meeting.clock.now()),
+      elapsedMs: Math.round(meeting.stoppedAtMs ?? meeting.clock.now()),
       capture: meeting.capture,
       tracks: { ...meeting.tracks },
       connection: this.connection === 'online' ? 'online' : 'reconnecting',
@@ -497,7 +500,12 @@ export class MeetingRecorder {
       'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock' | 'eventEndsAt'
     >
   ): void {
-    this.meeting = { ...this.idle(meeting), phase: 'recording', eventEndsAt: meeting.eventEndsAt }
+    this.meeting = {
+      ...this.idle(meeting),
+      phase: 'recording',
+      stoppedAtMs: null,
+      eventEndsAt: meeting.eventEndsAt,
+    }
     this.connection = 'online'
     this.stopTimers()
     this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
@@ -511,6 +519,7 @@ export class MeetingRecorder {
     return {
       ...meeting,
       phase: 'stopped',
+      stoppedAtMs: meeting.clock.now(),
       tracks: { ...OPENING },
       notice: null,
       prompt: null,
@@ -706,6 +715,20 @@ export class MeetingRecorder {
     }
   }
 
+  /** Says again what was said of lines under the numbers they used to have. */
+  private tellRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void {
+    const { lines = [], speakers = [] } = this.deps.outbox.get(meetingId) ?? {}
+    for (const [replacesSeq, seq] of renumbered) {
+      const line = lines.find((candidate) => candidate.seq === seq)
+      if (!line) continue
+      const { heardAt: _heardAt, ...told } = line
+      this.deps.onTranscript({ meetingId, type: 'line', ...told, replacesSeq })
+      const speaker = speakers.find((candidate) => candidate.seq === seq)
+      if (!speaker) continue
+      this.deps.onTranscript({ meetingId, type: 'speaker', seq, speakerLabel: speaker.label })
+    }
+  }
+
   /** Ends the recording after hearing it out; `stage` is what Sim is then still owed. */
   private async finish(
     stage: 'stopping' | 'ended',
@@ -743,6 +766,7 @@ export class MeetingRecorder {
   ): void {
     this.stopTimers()
     meeting.phase = phase
+    meeting.stoppedAtMs = meeting.clock.now()
     meeting.notice = notice
     meeting.prompt = null
     meeting.asking = null
