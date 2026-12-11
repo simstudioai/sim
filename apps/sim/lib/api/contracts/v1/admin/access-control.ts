@@ -63,5 +63,3 @@ export const adminV1DeleteAccessControlContract = defineRouteContract({
     schema: adminV1SingleResponseSchema(adminV1AccessControlDeleteResultSchema),
   },
 })
-
-export type AdminV1PermissionGroup = z.output<typeof adminV1PermissionGroupSchema>

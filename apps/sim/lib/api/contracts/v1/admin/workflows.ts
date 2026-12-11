@@ -11,7 +11,6 @@ import {
   adminV1PaginationQuerySchema,
   adminV1SingleResponseSchema,
 } from '@/lib/api/contracts/v1/admin/shared'
-import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 
 const adminV1WorkflowVersionParamsSchema = adminV1IdParamsSchema.extend({
   versionId: z
@@ -41,14 +40,15 @@ const adminV1WorkflowDetailSchema = adminV1WorkflowSchema.extend({
   edgeCount: z.number(),
 })
 
-const adminV1WorkflowVariableSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.enum(['string', 'number', 'boolean', 'object', 'array', 'plain']),
-  value: z.unknown(),
-})
-
-const adminV1WorkflowExportStateSchema = workflowStateSchema.extend({
+/**
+ * The raw stored state an Admin export emits unsanitized for backup and restore. Its blocks,
+ * edges, subflows and variables pass through as stored, never filtered by the editor's schemas.
+ */
+const adminV1WorkflowExportStateSchema = z.looseObject({
+  blocks: z.record(z.string(), z.unknown()),
+  edges: z.array(z.unknown()),
+  loops: z.record(z.string(), z.unknown()),
+  parallels: z.record(z.string(), z.unknown()),
   metadata: z
     .object({
       name: z.string().optional(),
@@ -56,7 +56,7 @@ const adminV1WorkflowExportStateSchema = workflowStateSchema.extend({
       exportedAt: z.string().optional(),
     })
     .optional(),
-  variables: z.record(z.string(), adminV1WorkflowVariableSchema).optional(),
+  variables: z.record(z.string(), z.unknown()).optional(),
 })
 
 const adminV1WorkflowExportPayloadSchema = z.object({
@@ -266,6 +266,3 @@ export const adminV1ImportWorkflowContract = defineRouteContract({
     schema: adminV1WorkflowImportResponseSchema,
   },
 })
-
-export type AdminV1DeployResult = z.output<typeof adminV1DeployResultSchema>
-export type AdminV1UndeployResult = z.output<typeof adminV1UndeployResultSchema>
