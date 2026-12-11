@@ -82,11 +82,17 @@ export function resolveOrganizationSurfaceHeaderMeta(path: string): SettingsHead
 function organizationSettingsNavigation(
   isAdmin: boolean,
   features: OrganizationSettingsFeatures,
-  availability: { connectedAccounts: boolean; search: boolean; knowledgeGraphs?: boolean }
+  availability: {
+    connectedAccounts: boolean
+    search: boolean
+    meetings: boolean
+    knowledgeGraphs?: boolean
+  }
 ) {
   return ORGANIZATION_SETTINGS_ITEMS.filter(
     (item) =>
       (item.id !== 'knowledge-graphs' || availability.knowledgeGraphs === true) &&
+      (item.id !== 'meetings' || availability.meetings) &&
       (item.id !== 'connected-accounts' || availability.connectedAccounts) &&
       ((item.id !== 'search-mcp' && item.id !== 'search-slack' && item.id !== 'integrations') ||
         availability.search) &&
@@ -111,6 +117,7 @@ export function organizationSurfaceSettingsNavigation(
   availability: {
     connectedAccounts: boolean
     search: boolean
+    meetings: boolean
     knowledgeGraphs?: boolean
     /** Whether the desktop app hosts this page; Desktop settings exist only there. */
     desktopSettings?: boolean

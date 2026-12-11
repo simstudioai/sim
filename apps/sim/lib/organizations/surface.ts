@@ -14,6 +14,7 @@ import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
@@ -56,6 +57,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  meetingsAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
 }
@@ -96,6 +98,7 @@ async function resolveOrganizationSurfaceContext(
     config,
     [{ memberCount }],
     connectedAccountsAvailable,
+    meetingsAvailable,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
@@ -106,6 +109,7 @@ async function resolveOrganizationSurfaceContext(
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
+    isMeetingsEnabled(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     deployment.hosted && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
@@ -143,6 +147,7 @@ async function resolveOrganizationSurfaceContext(
       allowedOAuthApps: config?.allowedOAuthApps ?? null,
     },
     connectedAccountsAvailable,
+    meetingsAvailable,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,

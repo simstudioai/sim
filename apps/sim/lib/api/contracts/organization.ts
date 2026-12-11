@@ -77,6 +77,7 @@ export const updateOrganizationDataRetentionBodySchema = z.object({
   softDeleteRetentionHours: organizationDataRetentionHoursSchema,
   taskCleanupHours: organizationDataRetentionHoursSchema,
   fileVersionRetentionHours: organizationDataRetentionHoursSchema,
+  meetingTranscriptRetentionHours: organizationDataRetentionHoursSchema,
   piiRedaction: piiRedactionSettingsSchema.optional(),
   retentionOverrides: retentionOverridesSchema.optional(),
 })
@@ -90,6 +91,8 @@ const organizationRetentionValuesSchema = z.object({
   softDeleteRetentionHours: z.number().int().nullable(),
   taskCleanupHours: z.number().int().nullable(),
   fileVersionRetentionHours: z.number().int().nullable(),
+  /** Null keeps transcripts. Absent where the organization does not have meeting notes. */
+  meetingTranscriptRetentionHours: z.number().int().nullable().optional(),
   piiRedaction: piiRedactionSettingsSchema.nullable(),
   retentionOverrides: retentionOverridesSchema.nullable(),
 })

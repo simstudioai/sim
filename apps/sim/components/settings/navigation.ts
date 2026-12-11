@@ -13,6 +13,7 @@ import {
   ListChecks,
   Lock,
   LogIn,
+  Mic,
   PanelLeft,
   Send,
   Server,
@@ -65,6 +66,7 @@ export type OrganizationSettingsSection =
   | 'security'
   | 'data-retention'
   | 'data-drains'
+  | 'meetings'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -903,6 +905,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     security: 'governance',
     'data-retention': 'governance',
     'data-drains': 'governance',
+    meetings: 'governance',
     integrations: 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
@@ -945,6 +948,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       label: 'Sources',
       description: '',
       icon: Integration,
+      group,
+    }
+  }
+  if (id === 'meetings') {
+    return {
+      id,
+      label: 'Meeting notes',
+      description: 'Manage meeting recording and sharing.',
+      icon: Mic,
       group,
     }
   }
@@ -1084,7 +1096,8 @@ export function isOrganizationSettingsSectionAvailable(
     section === 'search-mcp' ||
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
-    section === 'requests'
+    section === 'requests' ||
+    section === 'meetings'
   )
     return true
   if (section === 'billing') return features.billingEnabled

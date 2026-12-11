@@ -94,6 +94,11 @@ function organizationInput(context: SettingsContext) {
 }
 
 /** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
+/** Shortening transcript retention deletes transcripts for good, so only the settings page does it. */
+const dataRetentionPatchSchema = updateOrganizationDataRetentionBodySchema
+  .omit({ meetingTranscriptRetentionHours: true })
+  .strict()
+
 const adapters: Record<string, SettingAdapter> = {
   'workspace/general': {
     schema: workspaceIdentityPatchSchema,
@@ -277,7 +282,7 @@ const adapters: Record<string, SettingAdapter> = {
       ).data,
   },
   'organization/data-retention': {
-    schema: updateOrganizationDataRetentionBodySchema.strict(),
+    schema: dataRetentionPatchSchema,
     get: (context) =>
       getOrganizationDataRetention.execute({
         principal: context.principal,
@@ -289,7 +294,7 @@ const adapters: Record<string, SettingAdapter> = {
           principal: context.principal,
           input: {
             ...organizationInput(context),
-            settings: updateOrganizationDataRetentionBodySchema.strict().parse(changes),
+            settings: dataRetentionPatchSchema.parse(changes),
           },
         })
       ).data,
