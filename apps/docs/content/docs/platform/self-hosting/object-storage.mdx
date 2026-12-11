@@ -151,7 +151,7 @@ S3_BUCKET_NAME=myorg-sim-workspace-files
 S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
-`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files` that you do not own. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
+`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files`, which on AWS belongs to another account and elsewhere has to exist already. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
 
 </Step>
 
@@ -165,7 +165,7 @@ S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 | `AWS_ACCESS_KEY_ID` | Access key | No (uses credential chain if unset) |
 | `AWS_SECRET_ACCESS_KEY` | Secret key | No (uses credential chain if unset) |
 | `S3_BUCKET_NAME` | Every file type below that has no bucket of its own | **Yes** (enables S3) |
-| `S3_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files. Unset, it is the literal name `sim-execution-files`, which you do not own | **Yes** |
+| `S3_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files. Unset, it is the literal name `sim-execution-files`, which on AWS belongs to another account | **Yes** |
 | `S3_KB_BUCKET_NAME` | Knowledge base documents | Optional (defaults to `S3_BUCKET_NAME`) |
 | `S3_CHAT_BUCKET_NAME` | Deployed chat assets | Optional (defaults to `S3_BUCKET_NAME`) |
 | `S3_COPILOT_BUCKET_NAME` | Chat attachments | Optional (defaults to `S3_BUCKET_NAME`) |

@@ -112,7 +112,7 @@ const RETIRED_ENV_NAMES = new Set([
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
   'sandboxes.mdx': ['v0.9.73'],
   'security.mdx': ['v0.9.33'],
-  'upgrades.mdx': ['v0.9.33', 'v0.9.65', 'v0.9.74'],
+  'upgrades.mdx': ['v0.9.33', 'v0.9.65', 'v0.9.74', 'v0.9.80'],
 }
 
 export interface OAuthServiceInfo {
