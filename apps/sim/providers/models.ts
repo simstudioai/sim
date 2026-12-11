@@ -4902,7 +4902,7 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
     name: 'Meta',
     description: "Meta's Muse models via the Meta Model API (OpenAI-compatible)",
     defaultModel: 'muse-spark-1.3',
-    modelPatterns: [/^muse-(?:wonder|spark|ember)/],
+    modelPatterns: [/^muse-(?:wonder|spark|ember)-\d/],
     icon: MetaIcon,
     color: '#0082FB',
     capabilities: {
