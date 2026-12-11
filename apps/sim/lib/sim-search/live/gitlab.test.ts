@@ -225,6 +225,22 @@ describe('GitLab text search', () => {
     })
     expect(page.documents.map((document) => document.title)).toEqual([ISSUE.title])
   })
+
+  it('keeps an exact wiki phrase whole, since basic search greps the query as one string', async () => {
+    const query = 'set up the vpn'
+    const page = { basename: 'vpn', path: 'vpn.md', data: 'To set up the vpn, install the client.' }
+    const { client } = gitlab({
+      '/api/v4/projects/42/search': (params) =>
+        params?.scope === 'wiki_blobs' && page.data.includes(String(params.search)) ? [page] : [],
+    })
+    const found = await searchGitLab(client, {
+      query,
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query, project: '42', kind: 'wiki' },
+    })
+    expect(found.documents).toHaveLength(1)
+  })
 })
 
 describe('GitLab merge request reads', () => {

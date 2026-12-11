@@ -125,6 +125,14 @@ describe('text match clauses', () => {
       )
     })
 
+    it('keeps negations, which reverse what a query asks for', () => {
+      expect(withoutStopwords('why is login not working')).toBe('login not working')
+    })
+
+    it('treats a time or version with a colon as a search term, not a qualifier', () => {
+      expect(withoutStopwords('how to 10:30')).toBe('10:30')
+    })
+
     it('keeps a qualifier value whole, and treats a URL as a search term', () => {
       expect(withoutStopwords('the label:urgent! cache')).toBe('label:urgent! cache')
       expect(withoutStopwords('how to https://example.com/docs.')).toBe('https://example.com/docs')
