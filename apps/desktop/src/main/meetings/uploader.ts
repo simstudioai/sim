@@ -16,15 +16,17 @@ const SLOW_RETRY_MS = 30_000
 /** The request Sim refused, and the lines it was about. */
 interface RefusedUpload {
   meetingId: string
-  request: 'lines' | 'stop'
+  request: 'lines' | 'labels' | 'stop'
   seqs: number[]
 }
 
 interface MeetingUploaderDeps {
-  client: Pick<MeetingClient, 'append' | 'stop'>
+  client: Pick<MeetingClient, 'append' | 'label' | 'stop'>
   outbox: MeetingOutbox
   /** Deals with a refusal; false when the request should simply be sent again later. */
   onRefused(error: MeetingRequestError, upload: RefusedUpload): Promise<boolean>
+  /** Lines were given new numbers, from old to new. */
+  onRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void
   /** Whether the last pass got everything through. */
   onPass(error: MeetingRequestError | null): void
   /** Nothing more is owed for a meeting. */
@@ -106,7 +108,9 @@ export class MeetingUploader {
       if (this.disposed || !meeting) return null
       // A copy: lines may be taken away while they are being sent.
       const lines = meeting.lines.slice(0, BATCH_SIZE).map(({ heardAt: _heardAt, ...line }) => line)
-      const request = lines.length > 0 ? 'lines' : 'stop'
+      // Only of lines Sim has, which are all those no longer here.
+      const speakers = lines.length > 0 ? [] : meeting.speakers.slice(0, BATCH_SIZE)
+      const request = lines.length > 0 ? 'lines' : speakers.length > 0 ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
         this.deps.onSettled(id)
@@ -123,7 +127,15 @@ export class MeetingUploader {
             return new MeetingRequestError('failed', 'Sim took none of the lines')
           }
           outbox.dropLines(id, accepted)
-          outbox.renumber(id, reused)
+          const renumbered = outbox.renumber(id, reused)
+          if (renumbered.size > 0) this.deps.onRenumbered(id, renumbered)
+        } else if (request === 'labels') {
+          await client.label(meeting, speakers)
+          if (this.disposed) return null
+          outbox.dropSpeakers(
+            id,
+            speakers.map(({ seq }) => seq)
+          )
         } else {
           await client.stop(meeting, meeting.capture)
           if (this.disposed) return null
@@ -136,6 +148,14 @@ export class MeetingUploader {
         if (!(error instanceof MeetingRequestError)) {
           logger.error('Could not send meeting lines', { error: getErrorMessage(error) })
           return new MeetingRequestError('failed', getErrorMessage(error))
+        }
+        // A label is never worth holding up a line or the Stop for.
+        if (request === 'labels' && (error.failure === 'failed' || error.failure === 'conflict')) {
+          outbox.dropSpeakers(
+            id,
+            speakers.map(({ seq }) => seq)
+          )
+          continue
         }
         const seqs = lines.map((line) => line.seq)
         const handled =

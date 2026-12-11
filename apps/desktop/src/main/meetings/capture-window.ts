@@ -21,6 +21,7 @@ const logger = createLogger('MeetingCapture')
 
 /** Never saved to disk, and shared with no other window. */
 const PARTITION = 'meeting-recorder'
+const SPEECH_HOSTS = { urls: ['wss://*.elevenlabs.io/*'] }
 const PAGE_URL = localPageUrl('recorder.html')
 /** Longer than the page itself waits for the last words. */
 const HALT_TIMEOUT_MS = 4_000
@@ -30,6 +31,16 @@ interface CaptureWindowDeps {
   onEvent(event: CaptureEvent): void
   onCrash(): void
   openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | null>
+}
+
+/**
+ * Connects to speech-to-text as the app it is. Chromium would name the bundled page as the web
+ * origin, which is no web site and which a provider may refuse.
+ */
+function asNativeClient(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => name.toLowerCase() !== 'origin')
+  )
 }
 
 /** The one document that may hear anything. */
@@ -48,6 +59,9 @@ function configureSession(ses: Session): void {
     const isPage = url.startsWith(`${LOCAL_PAGE_ORIGIN}/`)
     const isSpeech = protocol === 'wss:' && hostname.endsWith('.elevenlabs.io')
     callback({ cancel: !isPage && !isSpeech })
+  })
+  ses.webRequest.onBeforeSendHeaders(SPEECH_HOSTS, ({ requestHeaders }, callback) => {
+    callback({ requestHeaders: asNativeClient(requestHeaders) })
   })
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     // Electron asks for the Mac's sound as `media` of no type, and from 45 as `display-capture`.

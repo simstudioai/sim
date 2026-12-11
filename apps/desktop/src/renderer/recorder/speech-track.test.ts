@@ -7,6 +7,7 @@ import { type CaptureEvent, type HeardLine, MEETING_SAMPLE_RATE } from '@/shared
 const SECOND = 1_000
 const MINUTE = 60 * SECOND
 const CHUNK_MS = 250
+const MAX_SESSION_MS = 15 * MINUTE
 
 /** A speech-to-text session, spoken for by the test in its own time: seconds of sound sent. */
 class FakeSession {
@@ -72,7 +73,13 @@ beforeEach(async () => {
     track: 'me',
     openSession: async () => {
       asked += 1
-      return available ? { protocol: 'elevenlabs-realtime', url: 'wss://x.elevenlabs.io' } : null
+      return available
+        ? {
+            protocol: 'elevenlabs-realtime',
+            url: 'wss://x.elevenlabs.io',
+            maxDurationMs: MAX_SESSION_MS,
+          }
+        : null
     },
     connect: (_url, sessionEvents) => {
       const session = new FakeSession(sessionEvents)
@@ -188,6 +195,28 @@ describe('rotating', () => {
     await listen(2 * SECOND)
     expect(sessions[0].closed).toBe(true)
     expect(events.filter((e) => e.type === 'track')).toHaveLength(1)
+  })
+
+  it('replaces every session before its time is up, even when the first try fails', async () => {
+    const openedAt: number[] = []
+    const seen = () => {
+      while (openedAt.length < sessions.length) openedAt.push(nowMs)
+    }
+    seen()
+    let failed = false
+    while (nowMs < 60 * MINUTE) {
+      await listen(SECOND)
+      seen()
+      if (sessions.length === 3 && !failed) {
+        failed = true
+        sessions[2].die()
+      }
+    }
+    expect(sessions.length).toBeGreaterThan(4)
+    for (const [i, session] of sessions.entries()) {
+      if (!session.closed) continue
+      expect(session.sentMs, `session ${i}`).toBeLessThan(MAX_SESSION_MS - MINUTE)
+    }
   })
 
   it('drops a line both sessions settled, when they give no times', async () => {

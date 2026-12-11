@@ -38,6 +38,8 @@ export type CaptureEvent =
 export interface SpeechSession {
   protocol: 'elevenlabs-realtime'
   url: string
+  /** Sim ends the session itself after this long. */
+  maxDurationMs: number
 }
 
 /** The recorder page's only way out, injected by its preload. */

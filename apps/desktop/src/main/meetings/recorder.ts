@@ -119,6 +119,12 @@ export class MeetingRecorder {
       outbox: deps.outbox,
       onRefused: (error, { meetingId, request, seqs }) =>
         this.handleRefusal(error, meetingId, request, seqs),
+      onRenumbered: (meetingId, renumbered) => {
+        if (this.meeting?.id !== meetingId) return
+        for (const [ref, seq] of this.meeting.seqByRef) {
+          this.meeting.seqByRef.set(ref, renumbered.get(seq) ?? seq)
+        }
+      },
       onPass: (error) => {
         this.reachable = error === null
         this.changed()
@@ -264,6 +270,8 @@ export class MeetingRecorder {
         const seq = meeting.seqByRef.get(event.ref)
         if (seq === undefined) return
         const { speakerLabel } = event
+        this.deps.outbox.addSpeaker(meetingId, { seq, label: speakerLabel })
+        this.uploader.schedule()
         this.deps.onTranscript({ meetingId, type: 'speaker', seq, speakerLabel })
         break
       }
@@ -301,8 +309,8 @@ export class MeetingRecorder {
     } catch (error) {
       if (!(error instanceof MeetingRequestError) || this.disposed) return null
       if (error.failure === 'unreachable') this.reachable = false
-      // Only a heartbeat knows whether a meeting Sim has as paused or lost is really over.
-      if (error.failure === 'conflict') this.beat()
+      // Sim has it as paused, or gave it up while this Mac was offline; a heartbeat corrects that.
+      if (error.detail.reason === 'not_recording') this.beat()
       else if (!error.transient) await this.handleRefusal(error, id, 'speech')
       return null
     }
@@ -539,7 +547,7 @@ export class MeetingRecorder {
   private async handleRefusal(
     error: MeetingRequestError,
     meetingId: string,
-    request: 'lines' | 'stop' | 'heartbeat' | 'speech',
+    request: 'lines' | 'labels' | 'stop' | 'heartbeat' | 'speech',
     seqs: readonly number[] = []
   ): Promise<boolean> {
     const { outbox } = this.deps
@@ -558,9 +566,9 @@ export class MeetingRecorder {
         // Sim still takes the Stop, so what it has is summarized.
         const unsent = outbox.get(meetingId)
         if (unsent && request !== 'stop') {
-          outbox.dropLines(
+          outbox.discardLines(
             meetingId,
-            unsent.lines.map(({ seq }) => seq)
+            [...unsent.lines, ...unsent.speakers].map(({ seq }) => seq)
           )
           outbox.setStage(meetingId, 'stopping')
         } else {
@@ -574,7 +582,7 @@ export class MeetingRecorder {
         await this.finish('stopping', 'out_of_usage')
         return true
       case 'conflict': {
-        outbox.dropLines(meetingId, seqs)
+        outbox.discardLines(meetingId, seqs)
         if (request === 'stop') {
           outbox.remove(meetingId)
           this.settled(meetingId)
