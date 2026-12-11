@@ -61,6 +61,8 @@ export const twilioVoiceHandler: WebhookProviderHandler = {
         status: 200,
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
+          /** The author's XML is for Twilio; a browser must save it, never render it here. */
+          'Content-Disposition': 'attachment',
         },
       })
     }
