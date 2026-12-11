@@ -21,7 +21,8 @@ import {
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { coercePiiLanguage } from '@/lib/guardrails/pii-entities'
-import { isMeetingsEnabled, requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
+import { DELETED_MEETING_RETENTION_HOURS } from '@/lib/meetings/constants'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationConfigurationOperations } from '@/lib/organizations/application/configuration-operations'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
@@ -47,13 +48,24 @@ function configuredSessionPolicy(settings: SessionPolicySettings | null | undefi
   }
 }
 
+/** How long meetings are kept, with the default in place of a period never chosen. */
+function meetingRetention(settings: DataRetentionSettings | null | undefined) {
+  return {
+    meetingTranscriptRetentionHours: settings?.meetingTranscriptRetentionHours ?? null,
+    deletedMeetingRetentionHours:
+      settings?.deletedMeetingRetentionHours === undefined
+        ? DELETED_MEETING_RETENTION_HOURS
+        : settings.deletedMeetingRetentionHours,
+  }
+}
+
 function retentionDefaults(meetingsEnabled: boolean): OrganizationRetentionValues {
   return {
     logRetentionHours: CLEANUP_CONFIG['cleanup-logs'].defaults.enterprise,
     softDeleteRetentionHours: CLEANUP_CONFIG['cleanup-soft-deletes'].defaults.enterprise,
     taskCleanupHours: CLEANUP_CONFIG['cleanup-tasks'].defaults.enterprise,
     fileVersionRetentionHours: CLEANUP_CONFIG['cleanup-file-versions'].defaults.enterprise,
-    ...(meetingsEnabled ? { meetingTranscriptRetentionHours: null } : {}),
+    ...(meetingsEnabled ? meetingRetention(null) : {}),
     piiRedaction: null,
     retentionOverrides: null,
   }
@@ -68,9 +80,7 @@ function configuredRetention(
     softDeleteRetentionHours: settings?.softDeleteRetentionHours ?? null,
     taskCleanupHours: settings?.taskCleanupHours ?? null,
     fileVersionRetentionHours: settings?.fileVersionRetentionHours ?? null,
-    ...(meetingsEnabled
-      ? { meetingTranscriptRetentionHours: settings?.meetingTranscriptRetentionHours ?? null }
-      : {}),
+    ...(meetingsEnabled ? meetingRetention(settings) : {}),
     piiRedaction: settings?.piiRedaction?.rules
       ? {
           rules: settings.piiRedaction.rules.map((rule) => ({
@@ -197,12 +207,11 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
         'Data Retention is available on Enterprise plans only'
       )
     }
-    if (input.settings.meetingTranscriptRetentionHours !== undefined)
-      await requireMeetingsEnabled(input.organizationId)
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
     const { organizationName, settings } = await saveDataRetention(
       input.organizationId,
-      input.settings
+      input.settings,
+      { meetingsEnabled }
     )
     const configured = configuredRetention(settings, meetingsEnabled)
     return {

@@ -9,21 +9,9 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  type SQL,
-  sql,
-} from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { purgeCutoff, transcriptCutoff } from '@/lib/meetings/retention'
+import { departedCutoff, purgeCutoff, transcriptCutoff } from '@/lib/meetings/retention'
 import { deleteCopilotChatTx } from '@/lib/mothership/chat/deletion'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 
@@ -42,6 +30,7 @@ interface MeetingChat {
 interface LockedMeeting {
   startedAt: Date
   deletedAt: Date | null
+  ownerLeftAt: Date | null
   settings: DataRetentionSettings | null
 }
 
@@ -50,7 +39,8 @@ function isTranscriptDue({ startedAt, settings }: LockedMeeting): boolean {
   return cutoff !== null && startedAt < cutoff
 }
 
-function isPurgeDue({ deletedAt, settings }: LockedMeeting): boolean {
+function isPurgeDue({ deletedAt, ownerLeftAt, settings }: LockedMeeting): boolean {
+  if (ownerLeftAt) return ownerLeftAt < departedCutoff()
   const cutoff = purgeCutoff(settings)
   return deletedAt !== null && cutoff !== null && deletedAt < cutoff
 }
@@ -70,6 +60,7 @@ async function whileDue<T>(
         organizationId: meeting.organizationId,
         startedAt: meeting.startedAt,
         deletedAt: meeting.deletedAt,
+        ownerLeftAt: meeting.ownerLeftAt,
       })
       .from(meeting)
       .where(eq(meeting.id, meetingId))
@@ -88,11 +79,19 @@ async function whileDue<T>(
 async function withdrawTranscript(tx: DbTransaction, meetingId: string): Promise<void> {
   await tx
     .update(meeting)
-    .set({ transcriptDeletedAt: new Date() })
+    .set({ transcriptDeletedAt: new Date(), transcriptDeleting: true })
     .where(and(eq(meeting.id, meetingId), isNull(meeting.transcriptDeletedAt)))
 }
 
 /** Deletes a withdrawn transcript a batch at a time, so no statement holds many rows. */
+async function deleteTranscript(meetingId: string): Promise<void> {
+  await deleteLines(meetingId)
+  await cleanupDb
+    .update(meeting)
+    .set({ transcriptDeleting: false })
+    .where(eq(meeting.id, meetingId))
+}
+
 async function deleteLines(meetingId: string): Promise<void> {
   for (;;) {
     const deleted = await cleanupDb
@@ -120,7 +119,7 @@ async function expireTranscript(meetingId: string): Promise<boolean> {
     withdrawTranscript(tx, meetingId)
   )
   if (!withdrawn) return false
-  await deleteLines(meetingId)
+  await deleteTranscript(meetingId)
   return true
 }
 
@@ -226,22 +225,15 @@ async function sweepOrganizations(
   }
 }
 
-const isWithdrawnUnfinished = () =>
-  and(
-    isNotNull(meeting.transcriptDeletedAt),
-    exists(
-      db
-        .select({ seq: meetingSegment.seq })
-        .from(meetingSegment)
-        .where(eq(meetingSegment.meetingId, meeting.id))
-    )
-  )
-
 async function expireTranscripts(sweep: Sweep): Promise<void> {
-  await sweepMeetings(sweep, isWithdrawnUnfinished(), async () => async (meetingId) => {
-    await deleteLines(meetingId)
-    return true
-  })
+  await sweepMeetings(
+    sweep,
+    eq(meeting.transcriptDeleting, true),
+    async () => async (meetingId) => {
+      await deleteTranscript(meetingId)
+      return true
+    }
+  )
   await sweepOrganizations(
     sweep,
     sql`${organization.dataRetentionSettings} ->> 'meetingTranscriptRetentionHours' IS NOT NULL`,
@@ -268,8 +260,13 @@ async function purgeMeetings(sweep: Sweep): Promise<void> {
     inArray(organization.id, withDeletedMeetings),
     async (organizationId, settings) => {
       const cutoff = purgeCutoff(settings)
-      if (!cutoff) return
-      const due = and(eq(meeting.organizationId, organizationId), lt(meeting.deletedAt, cutoff))
+      const due = and(
+        eq(meeting.organizationId, organizationId),
+        or(
+          lt(meeting.ownerLeftAt, departedCutoff()),
+          cutoff ? and(isNull(meeting.ownerLeftAt), lt(meeting.deletedAt, cutoff)) : undefined
+        )
+      )
       await sweepMeetings(sweep, due, async (meetingIds) => {
         const chats = await listMeetingChats(organizationId, meetingIds)
         return (meetingId) =>

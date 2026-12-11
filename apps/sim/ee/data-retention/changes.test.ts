@@ -7,6 +7,7 @@ const state: RetentionState = {
   softDeleteDays: '30',
   taskCleanupDays: '90',
   transcriptDays: '7',
+  deletedMeetingDays: '30',
   defaultPii: { id: 'default', stages: emptyPiiStages() },
   piiOverrides: [{ id: 'rule', workspaceId: 'workspace-1', stages: emptyPiiStages() }],
   overrides: [{ workspaceId: 'workspace-1', logRetentionHours: 24 }],
@@ -18,6 +19,7 @@ describe('retentionChanges', () => {
     [{ logDays: '30' }, { logRetentionHours: 720 }],
     [{ softDeleteDays: 'never' }, { softDeleteRetentionHours: null }],
     [{ transcriptDays: 'never' }, { meetingTranscriptRetentionHours: null }],
+    [{ deletedMeetingDays: 'never' }, { deletedMeetingRetentionHours: null }],
     [{ overrides: [] }, { retentionOverrides: [] }],
   ])('sends only what an admin changed, so another admin keeps the rest: %o', (edit, sent) => {
     expect(retentionChanges(state, { ...structuredClone(state), ...edit })).toEqual(sent)
