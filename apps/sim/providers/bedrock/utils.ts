@@ -278,6 +278,16 @@ const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-sonnet-4-6',
 ])
 
+/**
+ * Models with a Canada geographic inference profile. The US profile can route a request made in a
+ * Canadian region to the US, so these stay in Canada instead.
+ */
+const CA_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-sonnet-5-5',
+  'anthropic.claude-haiku-5-5',
+  'amazon.nova-lite-v1:0',
+])
+
 /** Unqualified IDs for these models use US geographic inference profiles. */
 const US_GEO_PROFILE_MODEL_IDS = new Set([
   'openai.gpt-6.1-sol',
@@ -319,6 +329,10 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
 
   if (GEO_PROFILE_PREFIX_PATTERN.test(baseModelId)) {
     return baseModelId
+  }
+
+  if (region.startsWith('ca-') && CA_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
+    return `ca.${baseModelId}`
   }
 
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {

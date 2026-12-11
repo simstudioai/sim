@@ -57,6 +57,16 @@ describe('getBedrockInferenceProfileId', () => {
     )
   })
 
+  it.each([
+    ['anthropic.claude-sonnet-5-5', 'ca-central-1', 'ca'],
+    ['anthropic.claude-haiku-5-5', 'ca-west-1', 'ca'],
+    ['amazon.nova-lite-v1:0', 'ca-central-1', 'ca'],
+    ['anthropic.claude-opus-5-5', 'ca-central-1', 'us'],
+    ['anthropic.claude-sonnet-5-5', 'us-east-1', 'us'],
+  ])('routes %s in %s through its %s profile', (model, region, prefix) => {
+    expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
+  })
+
   it.concurrent('returns the bare model ID for models without geo profile support', () => {
     expect(
       getBedrockInferenceProfileId('bedrock/mistral.mistral-large-3-675b-instruct', 'us-east-1')
