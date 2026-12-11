@@ -9,11 +9,13 @@ import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { isDesktopApp } from '@/lib/desktop'
+import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS } from '@/app/o/[organizationId]/meetings/columns'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
+import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
@@ -56,13 +58,26 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
 
 interface MeetingsEmptyProps {
   view: MeetingView
+  /** Why Record is off, when it is. */
+  recordBlocked: string | undefined
+  onRecord: () => void
 }
 
-function MeetingsEmpty({ view }: MeetingsEmptyProps) {
+function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
   if (view === 'deleted') return <EmptyState title='No deleted meetings' />
   if (view === 'shared')
     return <EmptyState title='Meetings people share with you will appear here' />
-  return (
+  return getMeetingRecorder() ? (
+    <EmptyState
+      title='Your meetings will appear here'
+      description={recordBlocked}
+      action={
+        <Chip variant='primary' disabled={recordBlocked !== undefined} onClick={onRecord}>
+          Record
+        </Chip>
+      }
+    />
+  ) : (
     <EmptyState
       title='Your meetings will appear here'
       description='Record your first meeting in Sim Desktop'
@@ -86,6 +101,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const router = useRouter()
   const [{ view }, setView] = useQueryStates(meetingsParsers, meetingsUrlKeys)
   const meetings = useMeetings(organizationId, view)
+  const { action, modal, start } = useRecordMeeting(organizationId)
 
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
   const rows: ResourceRow[] = useMemo(() => {
@@ -133,7 +149,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
 
   return (
     <Resource>
-      <Resource.Header icon={Mic} title='Meetings' />
+      <Resource.Header icon={Mic} title='Meetings' actions={[action]} />
       <div className='flex shrink-0 px-4 py-2'>
         <ChipSwitch
           aria-label='Meetings shown'
@@ -166,10 +182,15 @@ export function Meetings({ organizationId }: MeetingsProps) {
               onRetry={() => void meetings.refetch()}
             />
           ) : (
-            <MeetingsEmpty view={view} />
+            <MeetingsEmpty
+              view={view}
+              recordBlocked={action.disabled ? action.tooltip : undefined}
+              onRecord={() => void start()}
+            />
           )
         }
       />
+      {modal}
     </Resource>
   )
 }

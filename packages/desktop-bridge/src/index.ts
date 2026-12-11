@@ -1589,6 +1589,7 @@ export {
 export {
   describeRecording,
   MEETING_REFUSALS,
+  type MeetingMessage,
   type MeetingRemedy,
 } from './meetings'
 export {
