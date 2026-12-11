@@ -11,10 +11,14 @@ import type { SpeechSession } from '@/shared/meeting-capture'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
+/** A session's length when Sim does not give one. */
+const SPEECH_SESSION_MS = 15 * 60_000
+
 const CONFLICT_REASONS = [
   'recording_elsewhere',
   'stopped_elsewhere',
   'stopped',
+  'not_recording',
   'superseded',
   'not_resumable',
 ] as const
@@ -36,6 +40,12 @@ export interface TranscriptLine {
   text: string
   startMs: number
   endMs: number
+}
+
+/** Who spoke a line Sim has. */
+export interface SpeakerLabel {
+  seq: number
+  label: string
 }
 
 interface ActiveMeeting {
@@ -157,7 +167,11 @@ function parseSpeechSession(body: unknown): SpeechSession | null {
   }
   const { protocol, hostname } = new URL(body.url)
   if (protocol !== 'wss:' || !hostname.endsWith('.elevenlabs.io')) return null
-  return { protocol: body.protocol, url: body.url }
+  const maxDurationMs =
+    typeof body.maxDurationMs === 'number' && body.maxDurationMs > 0
+      ? body.maxDurationMs
+      : SPEECH_SESSION_MS
+  return { protocol: body.protocol, url: body.url, maxDurationMs }
 }
 
 export interface MeetingTarget {
@@ -174,11 +188,13 @@ export interface MeetingClient {
     meeting: MeetingTarget,
     lines: TranscriptLine[]
   ): Promise<{ accepted: number[]; reused: number[] }>
+  label(meeting: MeetingTarget, speakers: SpeakerLabel[]): Promise<void>
   heartbeat(
     meeting: MeetingTarget,
     body: { capture: number; status: 'recording' | 'paused' }
   ): Promise<Recording>
   stop(meeting: MeetingTarget, capture: number): Promise<void>
+  readConsentReminder(organizationId: string): Promise<boolean>
   resume(meeting: MeetingTarget, body: { capture: number; deviceId: string }): Promise<Recording>
   openSpeechSession(
     meeting: MeetingTarget,
@@ -190,19 +206,23 @@ export function createMeetingClient(options: {
   origin: () => string
   fetch: (url: string, init: RequestInit) => Promise<Response>
 }): MeetingClient {
-  async function post(
+  async function request(
+    method: 'GET' | 'POST',
     organizationId: string,
     path: string,
-    body: Record<string, unknown>
+    body?: Record<string, unknown>
   ): Promise<unknown> {
     const base = `${options.origin()}/api/organizations/${encodeURIComponent(organizationId)}/meetings`
     let response: Response
     try {
       response = await options.fetch(`${base}${path}`, {
-        method: 'POST',
+        method,
         credentials: 'include',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: {
+          Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
     } catch (error) {
@@ -211,6 +231,9 @@ export function createMeetingClient(options: {
     if (!response.ok) throw await refusal(response)
     return response.json().catch(() => null)
   }
+
+  const post = (organizationId: string, path: string, body: Record<string, unknown>) =>
+    request('POST', organizationId, path, body)
 
   const path = ({ id }: MeetingTarget, action: string) => `/${encodeURIComponent(id)}/${action}`
 
@@ -234,6 +257,9 @@ export function createMeetingClient(options: {
         reused: understood(parseSeqs(body.reused)),
       }
     },
+    async label(meeting, speakers) {
+      await post(meeting.organizationId, path(meeting, 'segments'), { lines: [], speakers })
+    },
     async heartbeat(meeting, body) {
       return understood(
         parseRecording(await post(meeting.organizationId, path(meeting, 'heartbeat'), body))
@@ -242,6 +268,11 @@ export function createMeetingClient(options: {
     async stop(meeting, capture) {
       const answer = await post(meeting.organizationId, path(meeting, 'stop'), { capture })
       understood(parseRecording(answer))
+    },
+    async readConsentReminder(organizationId) {
+      const { policy } = toRecord(await request('GET', organizationId, '/recording-policy'))
+      const { consentReminder } = toRecord(policy)
+      return understood(typeof consentReminder === 'boolean' ? consentReminder : null)
     },
     async resume(meeting, body) {
       return understood(

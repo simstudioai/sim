@@ -7,6 +7,7 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   DesktopMeetingActionResult,
+  DesktopMeetingPolicy,
   DesktopMeetingRecording,
   DesktopMeetingStart,
   DesktopMeetingTrack,
@@ -21,7 +22,7 @@ import { powerMonitor, powerSaveBlocker } from 'electron'
 import { readFileWithinLimit, writeJsonFileAtomically } from '@/main/atomic-json-file'
 import { createSleepBlocker } from '@/main/desktop-executor/sleep-blocker'
 import { createMeetingCapture } from '@/main/meetings/capture-window'
-import { createMeetingClient } from '@/main/meetings/client'
+import { createMeetingClient, MeetingRequestError } from '@/main/meetings/client'
 import {
   createMeetingOutbox,
   type MeetingOutbox,
@@ -179,6 +180,22 @@ export function createMeetingService(deps: MeetingServiceDeps) {
         .then(refreshAccount)
     },
     refreshAccount,
+    async readPolicy(organizationId: string): Promise<DesktopMeetingPolicy> {
+      const client = createMeetingClient({
+        origin: deps.origin,
+        fetch: (url, init) => deps.appSession().fetch(url, init),
+      })
+      try {
+        return {
+          canRecord: true,
+          consentReminder: await client.readConsentReminder(organizationId),
+        }
+      } catch (error) {
+        const forbidden = error instanceof MeetingRequestError && error.failure === 'forbidden'
+        // Unknown means reminding people; whether they may record, Sim says again when they start.
+        return { canRecord: !forbidden, consentReminder: true }
+      }
+    },
     isRecording: () => account?.recorder.isRecording() ?? false,
     getRecording: () => account?.recorder.state() ?? null,
     async record(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> {

@@ -25,12 +25,14 @@ interface SimMeeting {
   endedAt: number | null
   startedAt: number
   lines: Map<number, TranscriptLine>
+  speakers: Map<number, string>
 }
 
 interface RequestBody {
   id: string
   takeover: boolean
   lines: TranscriptLine[]
+  speakers?: { seq: number; label: string }[]
   capture: number
   status: 'recording' | 'paused'
 }
@@ -123,6 +125,7 @@ class FakeSim {
         endedAt: null,
         startedAt: Date.now(),
         lines: new Map(),
+        speakers: new Map(),
       }
       this.meetings.set(meeting.id, meeting)
       return ok(meeting)
@@ -140,7 +143,12 @@ class FakeSim {
             (meeting.endedBy === 'takeover' &&
               meeting.startedAt + line.startMs <= (meeting.endedAt ?? 0))
         )
-        if (taken.length === 0) return over()
+        if (!isActive(meeting) && meeting.endedBy === 'owner') return over()
+        if (body.lines.length > 0 && taken.length === 0) return over()
+        for (const { seq, label } of body.speakers ?? []) {
+          // Sim can only label a line it has, so a label sent too soon would be lost.
+          if (meeting.lines.has(seq)) meeting.speakers.set(seq, label)
+        }
         const accepted: number[] = []
         const reused: number[] = []
         for (const line of taken) {
@@ -182,7 +190,9 @@ class FakeSim {
         return ok(meeting)
       case 'speech-session':
         if (meeting.status !== 'recording' || body.capture !== meeting.capture) {
-          return conflict('stopped')
+          return conflict(
+            isActive(meeting) || meeting.endedBy === 'watchdog' ? 'not_recording' : 'stopped'
+          )
         }
         return [
           200,
@@ -572,6 +582,7 @@ describe('starting', () => {
       endedAt: null,
       startedAt: Date.now(),
       lines: new Map(),
+      speakers: new Map(),
     })
     expect(await recorder.start({ organizationId: ORG })).toMatchObject({
       ok: false,
@@ -705,6 +716,64 @@ describe('tracks', () => {
     await advance(3 * MINUTE)
     expect(state).toMatchObject({ phase: 'paused', notice: 'transcription_unavailable' })
   })
+})
+
+describe('speakers', () => {
+  const speaker = (ref: string, speakerLabel: string) =>
+    recorder.heard({ type: 'speaker', ref, speakerLabel })
+  const labelled = () =>
+    Object.fromEntries(
+      [...sim.only().speakers].map(([seq, label]) => [sim.only().lines.get(seq)?.text, label])
+    )
+
+  it('labels a line once Sim has it, under whatever number it ended up with', async () => {
+    await startRecording()
+    const held = { seq: 0, capture: 1, kind: 'speech', track: 'me', text: 'old' } as const
+    sim.only().lines.set(0, { ...held, startMs: 0, endMs: 1 })
+    say('moved', { ref: 'others:1:0' })
+    speaker('others:1:0', 'Speaker 1')
+    say('plain', { ref: 'others:1:1' })
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ moved: 'Speaker 1' })
+    speaker('others:1:0', 'Speaker 2')
+    speaker('others:1:1', 'Speaker 3')
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ moved: 'Speaker 2', plain: 'Speaker 3' })
+  })
+
+  it('keeps a label through a crash', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('who said it', { ref: 'others:1:0' })
+    speaker('others:1:0', 'Speaker 2')
+    await settle()
+    await crash()
+    sim.fault = () => null
+    await launch()
+    expect(labelled()).toEqual({ 'who said it': 'Speaker 2' })
+    expect(sim.only().endedBy).toBe('owner')
+  })
+
+  it('never lets a refused label hold up the Stop', async () => {
+    await startRecording()
+    say('said', { ref: 'others:1:0' })
+    await advance(3 * SECOND)
+    sim.fault = (action) =>
+      action === 'segments' ? { status: 400, body: { error: 'lines: too small' } } : null
+    speaker('others:1:0', 'Speaker 1')
+    await recorder.stop()
+    await settle()
+    expect(sim.only().endedBy).toBe('owner')
+    expect(state?.phase).toBe('stopped')
+  })
+})
+
+it('ends when Sim refuses speech-to-text because the recording is over', async () => {
+  await startRecording()
+  sim.end(sim.only(), 'takeover')
+  expect(await recorder.openSpeechSession('me')).toBeNull()
+  await settle()
+  expect(state?.phase).toBe('stopped')
 })
 
 it('leaves nothing behind for the next account when signing out mid-recording', async () => {

@@ -15,6 +15,7 @@ import {
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
   type DesktopMeetingActionResult,
+  type DesktopMeetingPolicy,
   type DesktopMeetingStart,
   type DesktopNotificationPayload,
   type DesktopServerChangeResult,
@@ -155,6 +156,7 @@ const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
 
 const CALL_AUDIO_SETTINGS_URL =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
+const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true, consentReminder: true }
 const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
 
 /** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
@@ -957,6 +959,17 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       requiresAccountData: true,
       denied: null,
       handler: () => deps.meetings?.getRecording() ?? null,
+    },
+    'meetings:get-policy': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: UNKNOWN_MEETING_POLICY,
+      handler: (organizationId) =>
+        deps.meetings && typeof organizationId === 'string' && ID_PATTERN.test(organizationId)
+          ? deps.meetings.readPolicy(organizationId)
+          : UNKNOWN_MEETING_POLICY,
     },
     'meetings:start': {
       kind: 'invoke',

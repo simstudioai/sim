@@ -1400,11 +1400,20 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
   | { type: 'speaker'; seq: number; speakerLabel: string }
 )
 
+/** What an organization says about recording its meetings. */
+export interface DesktopMeetingPolicy {
+  /** False when this person may not record. */
+  canRecord: boolean
+  /** Whether to show the consent reminder before recording; true when it could not be read. */
+  consentReminder: boolean
+}
+
 /** Recording meetings on this Mac. One recording at a time, which no page owns or can interrupt. */
 interface SimDesktopMeetingsApi {
   /** The meeting being recorded, or the last one, as {@link SimDesktopMeetingsApi.onRecording} sends it. */
   getRecording(): Promise<DesktopMeetingRecording | null>
-  /** Starts recording. Call it from a click, after showing the consent reminder. */
+  getPolicy(organizationId: string): Promise<DesktopMeetingPolicy>
+  /** Starts recording. Call it from a click, after the consent reminder if the policy asks for it. */
   start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult>
   pause(): Promise<void>
   /**

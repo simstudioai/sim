@@ -37,6 +37,7 @@ import type {
   DesktopLocalFileRequest,
   DesktopLocalFileResponse,
   DesktopMeetingActionResult,
+  DesktopMeetingPolicy,
   DesktopMeetingRecording,
   DesktopMeetingStart,
   DesktopMeetingTrack,
@@ -261,6 +262,8 @@ const api: SimDesktopApi = {
   ...(features.meetings
     ? {
         meetings: {
+          getPolicy: (organizationId: string): Promise<DesktopMeetingPolicy> =>
+            ipcRenderer.invoke('meetings:get-policy', organizationId),
           getRecording: (): Promise<DesktopMeetingRecording | null> =>
             ipcRenderer.invoke('meetings:get-recording'),
           start: (input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> =>

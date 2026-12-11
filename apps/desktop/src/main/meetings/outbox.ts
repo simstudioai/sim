@@ -6,14 +6,14 @@
  */
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toArray } from '@sim/utils/object'
 import { safeStorage } from 'electron'
 import {
   readFileWithinLimit,
   removeFileIfPresent,
   writeJsonFileAtomically,
 } from '@/main/atomic-json-file'
-import type { MeetingTarget, TranscriptLine } from '@/main/meetings/client'
+import type { MeetingTarget, SpeakerLabel, TranscriptLine } from '@/main/meetings/client'
 
 const logger = createLogger('MeetingOutbox')
 
@@ -46,6 +46,8 @@ export interface OutboxMeeting extends MeetingTarget {
   stage: Stage
   stoppedAt: number | null
   lines: UnsentLine[]
+  /** Speakers learned since their lines were heard. */
+  speakers: SpeakerLabel[]
 }
 
 interface EncryptionProvider {
@@ -67,10 +69,14 @@ export interface MeetingOutbox {
   ): void
   /** Numbers a line and keeps it; null when its meeting is no longer here. */
   addLine(id: string, line: Omit<TranscriptLine, 'seq' | 'capture'>): TranscriptLine | null
-  /** Forgets lines: Sim has them, or never will. */
+  addSpeaker(id: string, speaker: SpeakerLabel): void
+  /** Forgets lines Sim has. */
   dropLines(id: string, seqs: readonly number[]): void
-  /** Gives lines new numbers, because Sim already holds others under theirs. */
-  renumber(id: string, seqs: readonly number[]): void
+  /** Forgets lines Sim will never take, and who spoke them. */
+  discardLines(id: string, seqs: readonly number[]): void
+  dropSpeakers(id: string, seqs: readonly number[]): void
+  /** Gives lines new numbers, because Sim already holds others under theirs: old to new. */
+  renumber(id: string, seqs: readonly number[]): Map<number, number>
   setStage(id: string, stage: Exclude<Stage, 'recording'>): void
   resume(id: string, capture: number): void
   remove(id: string): void
@@ -112,6 +118,12 @@ function parseLine(value: unknown): UnsentLine | null {
   }
 }
 
+function parseSpeaker(value: unknown): SpeakerLabel | null {
+  return isRecordLike(value) && Number.isInteger(value.seq) && typeof value.label === 'string'
+    ? { seq: Number(value.seq), label: value.label }
+    : null
+}
+
 const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended', 'stopped']
 
 function parseMeeting(value: unknown): OutboxMeeting | null {
@@ -143,7 +155,15 @@ function parseMeeting(value: unknown): OutboxMeeting | null {
     stage: stage === 'recording' ? 'stopping' : stage,
     stoppedAt: typeof value.stoppedAt === 'number' ? value.stoppedAt : null,
     lines: value.lines.map(parseLine).filter((line) => line !== null),
+    speakers: toArray(value.speakers)
+      .map(parseSpeaker)
+      .filter((speaker) => speaker !== null),
   }
+}
+
+function without<T extends { seq: number }>(entries: readonly T[], seqs: readonly number[]): T[] {
+  const dropped = new Set(seqs)
+  return entries.filter(({ seq }) => !dropped.has(seq))
 }
 
 export function createMeetingOutbox(
@@ -243,7 +263,14 @@ export function createMeetingOutbox(
     meetings: () => meetings,
     get: (id) => meetings.find((meeting) => meeting.id === id),
     add(meeting) {
-      meetings.push({ ...meeting, nextSeq: 0, stage: 'recording', stoppedAt: null, lines: [] })
+      meetings.push({
+        ...meeting,
+        nextSeq: 0,
+        stage: 'recording',
+        stoppedAt: null,
+        lines: [],
+        speakers: [],
+      })
       save()
     },
     addLine(id, line) {
@@ -254,19 +281,40 @@ export function createMeetingOutbox(
       })
       return added
     },
-    dropLines(id, seqs) {
-      const dropped = new Set(seqs)
+    addSpeaker(id, speaker) {
       update(id, (meeting) => {
-        meeting.lines = meeting.lines.filter((line) => !dropped.has(line.seq))
+        meeting.speakers = [...without(meeting.speakers, [speaker.seq]), speaker]
+      })
+    },
+    dropLines(id, seqs) {
+      update(id, (meeting) => {
+        meeting.lines = without(meeting.lines, seqs)
+      })
+    },
+    discardLines(id, seqs) {
+      update(id, (meeting) => {
+        meeting.lines = without(meeting.lines, seqs)
+        meeting.speakers = without(meeting.speakers, seqs)
+      })
+    },
+    dropSpeakers(id, seqs) {
+      update(id, (meeting) => {
+        meeting.speakers = without(meeting.speakers, seqs)
       })
     },
     renumber(id, seqs) {
-      const taken = new Set(seqs)
+      const renumbered = new Map<number, number>()
+      if (seqs.length === 0) return renumbered
       update(id, (meeting) => {
-        meeting.lines = meeting.lines.map((line) =>
-          taken.has(line.seq) ? { ...line, seq: meeting.nextSeq++ } : line
-        )
+        for (const seq of seqs) renumbered.set(seq, meeting.nextSeq++)
+        const current = <T extends { seq: number }>(entry: T): T => ({
+          ...entry,
+          seq: renumbered.get(entry.seq) ?? entry.seq,
+        })
+        meeting.lines = meeting.lines.map(current)
+        meeting.speakers = meeting.speakers.map(current)
       })
+      return renumbered
     },
     setStage(id, stage) {
       update(id, (meeting) => {

@@ -18,8 +18,8 @@ const MAX_HELD_MS = 30_000
 const CONNECT_TIMEOUT_MS = 10_000
 const RETRY_MS = 1_000
 const MAX_RETRY_MS = 10_000
-/** ElevenLabs publishes no limit on a session, so each is replaced well within the hour. */
-const ROTATE_AFTER_MS = 50 * MINUTE_MS
+/** How much of a session's allowed length is used, leaving time to fail at replacing it. */
+const ROTATE_AFTER_SHARE = 0.75
 const ROTATE_RETRY_MS = MINUTE_MS
 /** How long the old and new sessions both listen. */
 const OVERLAP_MS = 1_000
@@ -49,6 +49,8 @@ class Listener {
   readonly timeline = new AudioTimeline()
   connection: SpeechConnection | null = null
   ready = false
+  /** When to replace it. */
+  rotateAfterMs = 0
   /** Where a session that overlaps another begins and ends, in meeting time. */
   fromMs = Number.NEGATIVE_INFINITY
   untilMs = Number.POSITIVE_INFINITY
@@ -186,7 +188,7 @@ export class SpeechTrack {
         chunk.sent = true
         listener.send(chunk)
       }
-      this.after(ROTATE_AFTER_MS, () => void this.rotate(listener))
+      this.after(listener.rotateAfterMs, () => void this.rotate(listener))
     } else {
       this.lostListener(listener)
     }
@@ -209,6 +211,7 @@ export class SpeechTrack {
   private async connect(listener: Listener, onClosed: () => void): Promise<boolean> {
     const session = await this.deps.openSession(this.deps.track).catch(() => null)
     if (!session || this.over) return false
+    listener.rotateAfterMs = session.maxDurationMs * ROTATE_AFTER_SHARE
     return new Promise((resolve) => {
       const timeout = setTimeout(() => {
         listener.connection?.close()
@@ -288,7 +291,7 @@ export class SpeechTrack {
       this.successor = null
       this.retiring.add(old)
       void this.lastWords(old).then(() => this.drop(old))
-      this.after(ROTATE_AFTER_MS, () => void this.rotate(next))
+      this.after(next.rotateAfterMs, () => void this.rotate(next))
     })
   }
 
