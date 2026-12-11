@@ -385,6 +385,24 @@ describe('a capped payer’s concurrent runs', () => {
     await expect(startModelCall(second)).resolves.toBeDefined()
   })
 
+  it('leaves out a call that settles while the same run’s next call reads the ledger', async () => {
+    const payer = await createPayer(3)
+    const first = await startRun(payer)
+    const second = await startRun(payer)
+
+    const settling = await startModelCall(first)
+    const next = startModelCall(first)
+    await captureProviderConversationStep(
+      settling,
+      'anthropic',
+      { content: [] },
+      { input: 10, output: 10 }
+    )
+    await next
+
+    await expect(startModelCall(second)).resolves.toBeDefined()
+  })
+
   it('reads the headroom again when another run records its spend between the read and the hold', async () => {
     const payer = await createPayer()
     const { billingEntity } = payer.attribution

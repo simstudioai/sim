@@ -95,10 +95,15 @@ async function lowerRunHold(
   const holderId = unrecorded.spendHoldId
   if (!isHosted || !isBillingEnabled || !holderId || !attribution) return
   if (runCapEnforcement(attribution) !== 'strict') return
-  const amount = unrecorded.total + (unrecorded.heldCallCost ?? 0)
+  const amount = runHoldAmount(unrecorded)
   await lowerSpendHold(attribution.billingEntity, { holderId, amount }).catch((error) =>
     logger.warn('Spend hold could not be lowered', { error: getErrorMessage(error) })
   )
+}
+
+/** What the run has spent that its payer's ledger does not hold yet, plus its calls in flight. */
+function runHoldAmount(unrecorded: UnrecordedModelCost): number {
+  return unrecorded.total + (unrecorded.heldCallCost ?? 0)
 }
 
 /** Replaces the request's in-flight call estimate in its run's total of them. */
@@ -149,9 +154,10 @@ export async function assertRunWithinUsageLimit(
   }
   const { spendHoldId } = unrecorded
   if (spendHoldId) holdCallCost(runtime, unrecorded, nextCallCost?.() ?? 0)
-  const amount = unrecorded.total + (unrecorded.heldCallCost ?? 0)
-  if (amount <= 0) return
-  const hold = spendHoldId ? { holderId: spendHoldId, amount } : undefined
+  if (runHoldAmount(unrecorded) <= 0) return
+  const hold = spendHoldId
+    ? { holderId: spendHoldId, amount: () => runHoldAmount(unrecorded) }
+    : undefined
 
   const verdict = await readMidRunUsageVerdict(attribution, unrecorded.total, {
     uncachedForCappedPayer: true,

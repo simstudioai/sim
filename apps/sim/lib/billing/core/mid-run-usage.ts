@@ -14,11 +14,7 @@ import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
-import {
-  readSpendHoldEpoch,
-  reserveSpendHold,
-  type SpendHoldRequest,
-} from '@/lib/billing/core/spend-holds'
+import { readSpendHoldEpoch, reserveSpendHold } from '@/lib/billing/core/spend-holds'
 import {
   checkExecutionUsageLimits,
   USAGE_GATE_SETTLE_TIMEOUT_MS,
@@ -66,8 +62,11 @@ interface MidRunUsageReadOptions {
    * keeps the cached admission.
    */
   uncachedForCappedPayer?: boolean
-  /** The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). */
-  hold?: SpendHoldRequest
+  /**
+   * The run's hold for a `strict` payer's next call ({@link reserveSpendHold}). `amount` is read
+   * as the hold is sent, so a call of the run's that settled during the ledger read is not held.
+   */
+  hold?: { holderId: string; amount: () => number }
 }
 
 /**
@@ -199,7 +198,7 @@ async function readGateVerdict(
     try {
       outcome = await reserveSpendHold(
         attribution.billingEntity,
-        hold,
+        { holderId: hold.holderId, amount: hold.amount() },
         limit - currentUsage,
         holdEpoch
       )
