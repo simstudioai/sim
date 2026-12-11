@@ -841,6 +841,26 @@ export function SlackMonoIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Neutral stand-in until the Freshservice mark is supplied: a service ticket. */
+export function FreshserviceIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5v2.25a2.25 2.25 0 0 0 0 4.5v2.25a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-2.25a2.25 2.25 0 0 0 0-4.5V7.5Z'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinejoin='round'
+      />
+      <path
+        d='M9 10.25h6M9 13.75h4'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinecap='round'
+      />
+    </svg>
+  )
+}
+
 export function GammaIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='-14 0 192 192' fill='none' xmlns='http://www.w3.org/2000/svg'>

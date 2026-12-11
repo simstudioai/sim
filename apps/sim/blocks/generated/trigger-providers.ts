@@ -21,6 +21,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'helpscout',
   'github',
   'gitlab',
+  'freshservice',
   'fireflies',
   'fivetran',
   'fathom',

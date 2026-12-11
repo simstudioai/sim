@@ -1,0 +1,45 @@
+{
+  "namespace": "freshservice",
+  "methods": {
+    "add_requested_item": "addRequestedItem",
+    "add_ticket_note": "addTicketNote",
+    "cancel_approval": "cancelApproval",
+    "create_child_ticket": "createChildTicket",
+    "create_service_request": "createServiceRequest",
+    "create_task": "createTask",
+    "create_ticket": "createTicket",
+    "delete_ticket": "deleteTicket",
+    "download_attachment": "downloadAttachment",
+    "get_service_item": "getServiceItem",
+    "get_ticket": "getTicket",
+    "list_approval_groups": "listApprovalGroups",
+    "list_approvals": "listApprovals",
+    "list_conversations": "listConversations",
+    "list_record_approvals": "listRecordApprovals",
+    "list_requested_items": "listRequestedItems",
+    "list_service_categories": "listServiceCategories",
+    "list_service_items": "listServiceItems",
+    "list_tasks": "listTasks",
+    "list_ticket_activities": "listTicketActivities",
+    "list_ticket_fields": "listTicketFields",
+    "list_tickets": "listTickets",
+    "move_ticket": "moveTicket",
+    "reply_to_ticket": "replyToTicket",
+    "request_approval": "requestApproval",
+    "restore_ticket": "restoreTicket",
+    "search_tickets": "searchTickets",
+    "send_approval_reminder": "sendApprovalReminder",
+    "update_conversation": "updateConversation",
+    "update_requested_item": "updateRequestedItem",
+    "update_task": "updateTask",
+    "update_ticket": "updateTicket"
+  },
+  "triggers": {
+    "freshservice_webhook": "webhook"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

@@ -53,6 +53,7 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
   GithubIcon,
@@ -2041,6 +2042,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'flow',
+  },
+  freshservice: {
+    name: 'Freshservice',
+    icon: FreshserviceIcon,
+    services: {
+      freshservice: {
+        name: 'Freshservice',
+        description: 'Manage tickets, service requests and approvals in Freshservice.',
+        providerId: 'freshservice',
+        serviceAccountProviderId: 'freshservice-service-account',
+        icon: FreshserviceIcon,
+        baseProviderIcon: FreshserviceIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'freshservice',
   },
   coda: {
     name: 'Coda',

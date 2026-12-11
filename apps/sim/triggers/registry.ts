@@ -235,6 +235,7 @@ import {
   fivetranTransformationSucceededTrigger,
   fivetranWebhookTrigger,
 } from '@/triggers/fivetran'
+import { freshserviceWebhookTrigger } from '@/triggers/freshservice'
 import { genericWebhookTrigger } from '@/triggers/generic'
 import {
   githubIssueClosedTrigger,
@@ -867,6 +868,7 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   gitlab_pipeline: gitlabPipelineTrigger,
   gitlab_comment: gitlabCommentTrigger,
   gitlab_webhook: gitlabWebhookTrigger,
+  freshservice_webhook: freshserviceWebhookTrigger,
   fireflies_transcription_complete: firefliesTranscriptionCompleteTrigger,
   fivetran_connection_failure: fivetranConnectionFailureTrigger,
   fivetran_connection_successful: fivetranConnectionSuccessfulTrigger,

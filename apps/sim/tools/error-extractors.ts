@@ -21,6 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { describeFreshserviceError } from '@/tools/freshservice/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -749,6 +750,13 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'freshservice-errors',
+    description: 'Freshservice errors, naming the request field each one is about',
+    examples: ['Freshservice'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
     id: 'google-calendar-errors',
     description:
       "Google Calendar error envelope {error:{message, errors[{reason}]}}: Google's message plus a short explanation for an expired sync token, a too-old updatedMin, or a change Gmail-created events don't allow",
@@ -872,6 +880,7 @@ export const ErrorExtractorId = {
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
+  FRESHSERVICE_ERRORS: 'freshservice-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',

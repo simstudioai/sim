@@ -192,6 +192,7 @@ export const PIPEDRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'pipedrive-service-account'
 export const CLAUDE_PLATFORM_SERVICE_ACCOUNT_PROVIDER_ID =
   'claude-platform-service-account' as const
 export const SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID = 'snowflake-service-account' as const
+export const FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID = 'freshservice-service-account' as const
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
 export const GAUGE_SERVICE_ACCOUNT_PROVIDER_ID = 'gauge-service-account' as const
@@ -392,6 +393,7 @@ export type TokenServiceAccountProviderId =
   | typeof PULSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INTERCOM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FIREFLIES_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EXTEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DUB_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CURSOR_SERVICE_ACCOUNT_PROVIDER_ID
@@ -794,6 +796,31 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/flow',
     helpText:
       'Copy your API key, API host, and workspace identifier from Settings → API & MCP in Flow.',
+  },
+  [FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: FRESHSERVICE_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Freshservice',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'Paste your Freshservice API key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'Freshservice domain',
+        placeholder: 'acme.freshservice.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/freshservice',
+    helpText:
+      'In Freshservice, open your profile picture, then Profile settings, and copy the API key. The key acts with the role of the agent it belongs to, so use a dedicated agent. Custom domains do not work.',
+    invalidCredentialsHelp:
+      'Freshservice rejected this connection. Check the API key, and that the domain is your account at freshservice.com, such as acme.freshservice.com.',
   },
   [CODA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: CODA_SERVICE_ACCOUNT_PROVIDER_ID,
