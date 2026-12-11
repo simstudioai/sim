@@ -1,10 +1,10 @@
 import { listMeetingSharesContract, shareMeetingContract } from '@/lib/api/contracts/meeting-shares'
-import { meetingRoutePolicy } from '@/lib/api/server/meeting-routes'
+import { meetingReadRoutePolicy, meetingRoutePolicy } from '@/lib/api/server/meeting-routes'
 import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 import { listMeetingShares, shareMeeting } from '@/lib/meetings/application/shares'
 
 export const GET = defineInternalJsonRoute({
-  ...meetingRoutePolicy,
+  ...meetingReadRoutePolicy,
   contract: listMeetingSharesContract,
   operation: listMeetingShares.operation,
   useCase: listMeetingShares,
@@ -21,5 +21,4 @@ export const POST = defineInternalJsonRoute({
     meetingId: params.meetingId,
     userIds: body.userIds,
   }),
-  present: ({ people, emailFailedFor }) => ({ people, emailFailedFor }),
 })

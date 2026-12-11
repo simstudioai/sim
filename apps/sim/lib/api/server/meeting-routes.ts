@@ -35,6 +35,18 @@ const policy = {
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 }
 
+/**
+ * A page open on a live meeting polls, so reads have a bucket apart from what people do. One tab on
+ * a three-hour meeting makes about 35 a minute, so this is two tabs with room to spare.
+ */
+export const meetingReadRoutePolicy = {
+  ...policy,
+  rateLimit: internalRateLimits.user({
+    bucketName: 'meetings-read',
+    config: { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 },
+  }),
+}
+
 export const meetingRoutePolicy = {
   ...policy,
   rateLimit: internalRateLimits.user({ bucketName: 'meetings' }),
