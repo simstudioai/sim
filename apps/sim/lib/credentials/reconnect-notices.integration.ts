@@ -7,6 +7,7 @@ import {
   credentialGroup,
   credentialGroupEnrollment,
   mcpServers,
+  member,
   organization,
   outboxEvent,
   user,
@@ -45,6 +46,7 @@ vi.mock('@/components/emails', async (importOriginal) => ({
 import { closeRedisConnection, getRedisClient } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { connectionReconnectNoticeOutboxHandlers } from '@/lib/credentials/reconnect-notices'
@@ -236,6 +238,14 @@ beforeEach(async () => {
     .update(credentialGroup)
     .set({ options: [DRIVE_OPTION], status: 'active' })
     .where(eq(credentialGroup.id, groupId))
+  await db.delete(member).where(eq(member.userId, ownerId))
+  await db.insert(member).values({
+    id: generateId(),
+    organizationId,
+    userId: ownerId,
+    role: 'member',
+    createdAt: new Date(),
+  })
 })
 
 afterEach((context) => {
@@ -254,6 +264,7 @@ afterAll(async () => {
     .delete(credential)
     .where(inArray(credential.id, [credentialId, managedCredentialId, mcpCredentialId]))
   await db.delete(mcpServers).where(eq(mcpServers.id, mcpServerId))
+  await db.delete(member).where(eq(member.userId, ownerId))
   await db.delete(credentialGroup).where(eq(credentialGroup.id, groupId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(organization).where(eq(organization.id, organizationId))
@@ -334,6 +345,20 @@ describe('reconnect emails for managed grants', () => {
       {
         to: ownerEmail,
         html: `${getBaseUrl()}/o/${organizationId}/integrations`,
+      },
+    ])
+  })
+
+  it('links an invited owner outside the organization to the connect page', async () => {
+    await db.delete(member).where(eq(member.userId, ownerId))
+
+    await breakManagedGrant()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([
+      {
+        to: ownerEmail,
+        html: buildCredentialGroupConnectUrl({ publicId, provider: PROVIDER_ID }),
       },
     ])
   })

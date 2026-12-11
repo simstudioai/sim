@@ -5,6 +5,7 @@ import {
   credentialGroup,
   credentialGroupEnrollment,
   mcpServers,
+  member,
   user,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -48,11 +49,13 @@ const managedNoticeOwed = and(
 
 /**
  * Claims the managed connections owed a notice that their owner can reconnect, with where to do
- * it: the organization's Integrations page, which marks the broken account and offers its
- * Reconnect, or for a workspace-owned group its connect page. One broken by its option's removal,
- * its MCP server being turned off, or its group being disabled has nothing to reconnect, so it
- * stays unclaimed. A reconnect moves `granted_at` past the marker, so the next break is announced
- * again.
+ * it. An organization member goes to the organization's Integrations page, which marks the broken
+ * account and offers its Reconnect; an invited owner outside the organization, or a
+ * workspace-owned group, goes to the group's connect page. An MCP connection reconnects only from
+ * Integrations, so one whose owner cannot open it is not announced. One broken by its option's
+ * removal, its MCP server being turned off, or its group being disabled has nothing to reconnect,
+ * so it stays unclaimed. A reconnect moves `granted_at` past the marker, so the next break is
+ * announced again.
  */
 async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNotice[]> {
   const candidates = await db
@@ -67,6 +70,7 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
       options: credentialGroup.options,
       mcpServerName: mcpServers.name,
       mcpServerLive: sql<boolean>`${mcpServers.enabled} AND ${mcpServers.deletedAt} IS NULL`,
+      ownerMembership: member.id,
     })
     .from(credential)
     .innerJoin(
@@ -75,6 +79,13 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
     )
     .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .leftJoin(
+      member,
+      and(
+        eq(member.organizationId, credentialGroup.organizationId),
+        eq(member.userId, credentialGroupEnrollment.userId)
+      )
+    )
     .where(
       and(
         inArray(credential.id, credentialIds),
@@ -86,9 +97,10 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
   const baseUrl = getBaseUrl()
   const reconnectable = candidates.flatMap((row): ReconnectNotice[] => {
     if (!row.ownerId) return []
-    const organizationIntegrations = row.organizationId
-      ? `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
-      : null
+    const organizationIntegrations =
+      row.organizationId && row.ownerMembership
+        ? `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
+        : null
     if (row.mcpServerName) {
       if (!row.mcpServerLive || !organizationIntegrations) return []
       return [
