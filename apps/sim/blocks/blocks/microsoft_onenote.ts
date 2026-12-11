@@ -71,7 +71,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
         { label: 'List Sections', id: 'list_sections' },
         { label: 'Create Section', id: 'create_section' },
       ],
-      value: () => 'create_page',
+      value: () => 'list_notebooks',
     },
     {
       id: 'credential',
@@ -116,7 +116,10 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       canonicalParamId: 'notebookId',
       placeholder: 'Enter notebook ID',
       mode: 'advanced',
-      condition: { field: 'operation', value: [...NOTEBOOK_OPERATIONS] },
+      condition: {
+        field: 'operation',
+        value: [...NOTEBOOK_OPERATIONS, ...SECTION_OPERATIONS, ...PAGE_OPERATIONS],
+      },
       required: { field: 'operation', value: [...NOTEBOOK_OPERATIONS] },
     },
     {
@@ -139,7 +142,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       canonicalParamId: 'sectionId',
       placeholder: 'Enter section ID',
       mode: 'advanced',
-      condition: { field: 'operation', value: [...SECTION_OPERATIONS] },
+      condition: { field: 'operation', value: [...SECTION_OPERATIONS, ...PAGE_OPERATIONS] },
       required: { field: 'operation', value: [...SECTION_OPERATIONS] },
     },
     {
