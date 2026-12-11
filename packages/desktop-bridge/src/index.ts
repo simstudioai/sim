@@ -1573,6 +1573,12 @@ export {
   MAX_DESKTOP_IMPORT_FILE_BYTES,
 } from './local-files'
 export {
+  describeRecording,
+  MEETING_REFUSALS,
+  type MeetingMessage,
+  type MeetingRemedy,
+} from './meetings'
+export {
   applyDesktopTitleBarMode,
   DESKTOP_TITLE_BAR_ATTRIBUTE,
   type DesktopTitleBarMode,

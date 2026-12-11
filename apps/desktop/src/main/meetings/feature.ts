@@ -1,8 +1,9 @@
-import type {
-  DesktopMeetingActionResult,
-  DesktopMeetingRecording,
-  DesktopMeetingTranscriptEvent,
-  DesktopPreferences,
+import {
+  type DesktopMeetingActionResult,
+  type DesktopMeetingRecording,
+  type DesktopMeetingTranscriptEvent,
+  type DesktopPreferences,
+  MEETING_REFUSALS,
 } from '@sim/desktop-bridge'
 import { isRecordLike } from '@sim/utils/object'
 import type { MenuItemConstructorOptions, Session, WebContents } from 'electron'
@@ -20,7 +21,7 @@ import type { Organization } from '@/main/meetings/organizations'
 import { MeetingPill } from '@/main/meetings/pill'
 import { createMeetingService } from '@/main/meetings/service'
 import { MeetingWindow } from '@/main/meetings/window'
-import { pillView, REFUSALS } from '@/main/meetings/wording'
+import { pillView } from '@/main/meetings/wording'
 import { isAppOrigin } from '@/main/navigation'
 import type { PillCommand } from '@/shared/meeting-pill'
 
@@ -280,7 +281,7 @@ export function createMeetings(deps: MeetingsDeps) {
   }
 
   async function explain(result: DesktopMeetingActionResult): Promise<void> {
-    const message = result.ok ? undefined : REFUSALS[result.reason]
+    const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
     if (message) await showShellDialog({ message, buttons: ['OK'], floating: true })
   }
 
