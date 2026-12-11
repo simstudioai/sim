@@ -53,6 +53,12 @@ export const saveCredentialDraft = defineAuthorizedWorkspaceUseCase({
         'Admin access required on the target credential'
       )
     }
+    if (context.credentialAccess.credential.type !== 'oauth') {
+      throw new OrchestrationError('validation', 'Only OAuth credentials can be reconnected')
+    }
+    if (context.credentialAccess.credential.providerId !== input.providerId) {
+      throw new OrchestrationError('validation', 'OAuth provider does not match this credential')
+    }
   },
   async execute({ principal, input }) {
     const draft = await createConnectDraft({

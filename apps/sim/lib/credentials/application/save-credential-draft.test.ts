@@ -41,6 +41,7 @@ const credential = {
   id: 'credential-1',
   workspaceId: 'workspace-1',
   type: 'oauth' as const,
+  providerId: 'google-email',
 }
 
 describe('saveCredentialDraft', () => {
@@ -120,6 +121,30 @@ describe('saveCredentialDraft', () => {
       code: 'forbidden',
       detailCode: 'CREDENTIAL_ADMIN_ACCESS_REQUIRED',
     })
+    expect(mocks.createDraft).not.toHaveBeenCalled()
+  })
+  it.each([
+    { type: 'oauth' as const, providerId: 'slack' },
+    { type: 'service_account' as const, providerId: 'google-email' },
+  ])('rejects a reconnect draft for an incompatible credential', async (target) => {
+    mocks.getActor.mockResolvedValue({
+      credential: { ...credential, ...target },
+      member: { role: 'admin' },
+      hasWorkspaceAccess: true,
+      isAdmin: true,
+    })
+
+    await expect(
+      saveCredentialDraft.execute({
+        principal,
+        input: {
+          workspaceId: 'workspace-1',
+          providerId: 'google-email',
+          displayName: 'Work Gmail',
+          credentialId: 'credential-1',
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
     expect(mocks.createDraft).not.toHaveBeenCalled()
   })
 })
