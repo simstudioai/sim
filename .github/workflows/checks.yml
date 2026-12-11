@@ -694,7 +694,7 @@ jobs:
   lint:
     name: lint
     needs: changes
-    runs-on: &runner-4vcpu ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 11 # p95 5.9 min, slowest 8.3
 
     steps:
@@ -899,7 +899,8 @@ jobs:
     name: test-types
     needs: changes
     if: needs.changes.outputs.test_app == 'true'
-    runs-on: *runner-4vcpu
+    # For its memory: compiling every test file at once outgrew the 4 vCPU runner's.
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     timeout-minutes: 8 # p95 4.0 min, slowest 5.2
 
     steps:
