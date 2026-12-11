@@ -1,81 +1,31 @@
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import {
+  linkAwsMarketplaceLicenseUseCase,
+  listAwsMarketplaceLicensesUseCase,
+  requireAwsMarketplace,
+} from '@/lib/admin/dashboard-enterprise'
 import {
   adminDashboardLinkAwsMarketplaceLicenseContract,
   adminDashboardListAwsMarketplaceLicensesContract,
 } from '@/lib/api/contracts/v1/admin/dashboard'
-import { parseRequest } from '@/lib/api/server'
-import {
-  linkAwsMarketplaceLicenseAsAdmin,
-  listUnlinkedAwsMarketplaceLicenses,
-} from '@/lib/billing/aws-marketplace/application/admin'
-import { isAwsMarketplaceEnabled } from '@/lib/billing/aws-marketplace/config'
-import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getAdminAuditActor } from '@/app/api/v1/admin/dashboard/actor'
-import { withAdminAuth } from '@/app/api/v1/admin/middleware'
-import {
-  adminConflictResponse,
-  adminInternalErrorResponse,
-  adminInvalidJsonResponse,
-  adminNotFoundResponse,
-  adminValidationErrorResponse,
-  listResponse,
-  singleResponse,
-} from '@/app/api/v1/admin/responses'
+import { adminErrorPolicy, adminRoute } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 
-const logger = createLogger('AdminAwsMarketplaceLicensesAPI')
+export const GET = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardListAwsMarketplaceLicensesContract,
+  operation: listAwsMarketplaceLicensesUseCase.operation,
+  useCase: listAwsMarketplaceLicensesUseCase,
+  beforeParse: requireAwsMarketplace,
+  errorPolicy: adminErrorPolicy('Failed to list licenses', { exposeUnclassified: true }),
+  mapInput: ({ query }) => ({ limit: query.limit, offset: query.offset }),
+})
 
-/** The Marketplace licenses no organization holds yet. */
-export const GET = withRouteHandler(
-  withAdminAuth(async (request) => {
-    if (!isAwsMarketplaceEnabled()) return adminNotFoundResponse('AWS Marketplace')
-    const parsed = await parseRequest(
-      adminDashboardListAwsMarketplaceLicensesContract,
-      request,
-      {},
-      { validationErrorResponse: adminValidationErrorResponse }
-    )
-    if (!parsed.success) return parsed.response
-    try {
-      const { limit, offset } = parsed.data.query
-      const { total, licenses } = await listUnlinkedAwsMarketplaceLicenses({ limit, offset })
-      return listResponse(licenses, {
-        total,
-        limit,
-        offset,
-        hasMore: offset + licenses.length < total,
-      })
-    } catch (error) {
-      logger.error('Failed to list AWS Marketplace licenses', { error })
-      return adminInternalErrorResponse(getErrorMessage(error, 'Failed to list licenses'))
-    }
-  })
-)
-
-/** Links a Marketplace license to an organization once the team has provisioned it. */
-export const POST = withRouteHandler(
-  withAdminAuth(async (request) => {
-    if (!isAwsMarketplaceEnabled()) return adminNotFoundResponse('AWS Marketplace')
-    const parsed = await parseRequest(
-      adminDashboardLinkAwsMarketplaceLicenseContract,
-      request,
-      {},
-      {
-        validationErrorResponse: adminValidationErrorResponse,
-        invalidJsonResponse: adminInvalidJsonResponse,
-      }
-    )
-    if (!parsed.success) return parsed.response
-    try {
-      const actor = await getAdminAuditActor(request)
-      return singleResponse(await linkAwsMarketplaceLicenseAsAdmin(parsed.data.body, actor))
-    } catch (error) {
-      const refusal = asOrchestrationError(error)
-      if (refusal?.code === 'not_found') return adminNotFoundResponse(refusal.message)
-      if (refusal?.code === 'conflict') return adminConflictResponse(refusal.message)
-      logger.error('Failed to link an AWS Marketplace license', { error })
-      return adminInternalErrorResponse(getErrorMessage(error, 'Failed to link the license'))
-    }
-  })
-)
+export const POST = defineInternalJsonRoute({
+  ...adminRoute,
+  contract: adminDashboardLinkAwsMarketplaceLicenseContract,
+  operation: linkAwsMarketplaceLicenseUseCase.operation,
+  useCase: linkAwsMarketplaceLicenseUseCase,
+  beforeParse: requireAwsMarketplace,
+  errorPolicy: adminErrorPolicy('Failed to link the license', { exposeUnclassified: true }),
+  mapInput: ({ body }) => body,
+})

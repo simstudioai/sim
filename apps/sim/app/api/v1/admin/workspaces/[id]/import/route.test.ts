@@ -7,13 +7,14 @@
  */
 import { createMockRequest, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
-import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { rateLimiterMock } from '@sim/testing/mocks/rate-limiter.mock'
 import {
   workflowsPersistenceUtilsMock,
   workflowsPersistenceUtilsMockFns,
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workflowsUtilsMock, workflowsUtilsMockFns } from '@sim/testing/mocks/workflows-utils.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 
 const {
@@ -28,10 +29,7 @@ const {
   mockNormalizeImportedVariables: vi.fn(),
 }))
 
-vi.mock('@/app/api/v1/admin/middleware', () => ({
-  withAdminAuthParams: (handler: unknown) => handler,
-}))
-vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 vi.mock('@/lib/workflows/operations/import-export', () => ({
   parseWorkflowJson: mockParseWorkflowJson,
   extractWorkflowName: mockExtractWorkflowName,
@@ -48,10 +46,10 @@ vi.mock('@/lib/workflows/variables/parse', () => ({
 
 import { POST } from '@/app/api/v1/admin/workspaces/[id]/import/route'
 
-const { mockGetWorkspaceWithOwner } = permissionsMockFns
 const { mockSaveWorkflowToNormalizedTables } = workflowsPersistenceUtilsMockFns
 const { mockDeduplicateWorkflowName } = workflowsUtilsMockFns
 
+const ADMIN_KEY = 'test-admin-key'
 const WORKSPACE_ID = 'ws-1'
 const routeContext = createRouteContext({ id: WORKSPACE_ID })
 
@@ -62,7 +60,7 @@ function importRequest() {
   return createMockRequest(
     'POST',
     { workflows: [{ content: '{}', name: 'Report', folderPath: ['Reports'] }] },
-    { 'content-type': 'application/json' },
+    { 'content-type': 'application/json', 'x-admin-key': ADMIN_KEY },
     `http://localhost:3000/api/v1/admin/workspaces/${WORKSPACE_ID}/import`
   )
 }
@@ -78,9 +76,14 @@ function queueFolderCreateReads(activeFolderCount: number) {
 }
 
 describe('admin workspace import POST', () => {
+  afterAll(resetEnvMock)
+
   beforeEach(() => {
+    setEnv({ ADMIN_API_KEY: ADMIN_KEY })
     resetDbChainMock()
-    mockGetWorkspaceWithOwner.mockResolvedValue({ id: WORKSPACE_ID, ownerId: 'owner-1' })
+    queueTableRows(schemaMock.workspace, [
+      { id: WORKSPACE_ID, name: 'Workspace', ownerId: 'owner-1', billedAccountUserId: null },
+    ])
     mockParseWorkflowJson.mockReturnValue({ data: { blocks: {}, edges: [] }, errors: [] })
     mockExtractWorkflowName.mockReturnValue('Report')
     mockPrepareWorkflowStateForPersistence.mockReturnValue({ state: {}, warnings: [] })

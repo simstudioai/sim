@@ -350,4 +350,5 @@ export const auditMock = {
     Object.keys(updateValues).filter((key) => key !== 'updatedAt'),
   AuditAction,
   AuditResourceType,
+  ADMIN_API_ACTOR_ID: 'admin-api',
 }
