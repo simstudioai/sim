@@ -8,7 +8,7 @@ import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 /** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
-const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS is false'
+const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
 const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 let reportedUnusableKey = false

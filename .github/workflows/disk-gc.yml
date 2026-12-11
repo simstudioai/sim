@@ -111,8 +111,9 @@ jobs:
           esac
 
           # Every page: the listing caps a page at 100, and disks past the first page
-          # would never be collected. Sorted by key, since the default last-used order
-          # moves a disk mounted mid-listing to page 1 and shifts the pages after it.
+          # would never be collected. Sorted by key because the default last-used order
+          # reshuffles on every mount. A disk created or deleted mid-listing still shifts
+          # pages: a repeat is dropped here, and a skipped disk waits for the next run.
           list_all() {
             local search=$1 page=1 count
             : > "pages.jsonl"
@@ -130,7 +131,7 @@ jobs:
               [ "$count" -lt 100 ] && break
               page=$((page + 1))
             done
-            jq -s '{entries: .}' pages.jsonl
+            jq -s '{entries: unique}' pages.jsonl
           }
           list_all '-node-modules-' > disks.json
 

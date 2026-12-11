@@ -58,7 +58,7 @@ describe('runSealAccountTokens', () => {
 
     await expect(
       runSealAccountTokens({ mode: 'seal', dryRun: false, expectedKeyId: WORKER_KEY_ID })
-    ).rejects.toThrow('Refusing to seal: ENCRYPT_ACCOUNT_TOKENS is false')
+    ).rejects.toThrow('Refusing to seal: ENCRYPT_ACCOUNT_TOKENS turns it off')
     expect(mockPostgres).not.toHaveBeenCalled()
   })
 
