@@ -192,10 +192,12 @@ describe('listPublicWorkspaces', () => {
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
       async (_userId: string, workspaceId: string) => ({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        allowedOAuthApps: workspaceId === 'workspace-a' ? ['claude'] : null,
+        allowedOAuthApps: workspaceId === 'workspace-a' ? ['claude'] : ['https://partner.example'],
       })
     )
-    queueTableRows(schemaMock.oauthClient, [{ redirectUris: ['https://partner.example/cb'] }])
+    const client = [{ redirectUris: ['https://partner.example/cb'] }]
+    queueTableRows(schemaMock.oauthClient, client)
+    queueTableRows(schemaMock.oauthClient, client)
 
     const result = await listPublicWorkspaces.execute({
       principal: {

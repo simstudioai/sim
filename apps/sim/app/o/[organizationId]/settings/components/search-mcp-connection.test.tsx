@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OAUTH_APP_IDS, OAUTH_APPS } from '@/lib/permission-groups/oauth-apps'
 import { SearchMcpConnection } from '@/app/o/[organizationId]/settings/components/search-mcp-connection'
 
 const ENDPOINT = 'https://sim.fixture.test/api/mcp/search/organizations/org-1'
@@ -79,26 +80,75 @@ describe('Search MCP client connection', () => {
   })
 
   it.each([
-    { allowed: ['claude', 'command-line'], offered: ['Claude', 'Codex', 'Claude Code'] },
-    {
-      allowed: ['devin', 'https://example.cloud.databricks.com'],
-      offered: ['Devin', 'Databricks'],
-    },
     { allowed: ['devin', 'https://adb-1.7.databricks.azure.us'], offered: ['Devin', 'Databricks'] },
-    { allowed: ['devin', 'https://tool.example.com'], offered: ['Devin', 'Other'] },
     { allowed: ['devin', 'https://notdatabricks.com'], offered: ['Devin', 'Other'] },
     { allowed: ['devin', 'https://claude.ai'], offered: ['Claude', 'Devin'] },
-    { allowed: ['devin', 'cursor'], offered: ['Devin'] },
     {
       allowed: ['command-line', 'https://www.cursor.com'],
-      offered: ['Codex', 'Claude Code', 'Other'],
+      offered: [
+        'Codex',
+        'Claude Code',
+        'Gemini CLI',
+        'GitHub Copilot CLI',
+        'OpenCode',
+        'Kiro CLI',
+        'Devin CLI',
+        'Other',
+      ],
     },
     {
       allowed: ['cursor', 'command-line'],
-      offered: ['Codex', 'Claude Code', 'Cursor'],
+      offered: [
+        'Codex',
+        'Claude Code',
+        'Cursor',
+        'Gemini CLI',
+        'GitHub Copilot CLI',
+        'OpenCode',
+        'Kiro CLI',
+        'Devin CLI',
+      ],
+    },
+    {
+      allowed: ['claude', 'chatgpt', 'devin', 'command-line', 'https://acme.cloud.databricks.com'],
+      offered: [
+        'Claude',
+        'ChatGPT',
+        'Codex',
+        'Claude Code',
+        'Gemini CLI',
+        'GitHub Copilot CLI',
+        'OpenCode',
+        'Kiro CLI',
+        'Devin',
+        'Devin CLI',
+        'Databricks',
+      ],
     },
   ])('offers $offered when the organization allows $allowed', async ({ allowed, offered }) => {
     await render(ENDPOINT, allowed)
     expect(await offeredClients()).toEqual(offered)
+  })
+
+  it.each(OAUTH_APP_IDS.filter((id) => id !== 'command-line'))(
+    'offers %s to an organization that allows it by name',
+    async (id) => {
+      const { label, requires } = OAUTH_APPS[id]
+      await render(ENDPOINT, requires ? [id, requires] : [id])
+      expect(await offeredClients()).toContain(label)
+    }
+  )
+
+  it('starts on an allowed app when Claude is not one', async () => {
+    await render(ENDPOINT, ['devin'])
+    expect(container.querySelector('[aria-label="MCP app: Devin"]')).not.toBeNull()
+  })
+
+  it('renders without a picker when the organization allows none of these apps', async () => {
+    const picker = () => container.querySelector('[aria-label^="MCP app: "]')
+    await render(ENDPOINT, ['claude'])
+    expect(picker()).not.toBeNull()
+    await render(ENDPOINT, ['cursor'])
+    expect(picker()).toBeNull()
   })
 })

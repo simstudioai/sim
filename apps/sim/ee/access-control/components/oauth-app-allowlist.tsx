@@ -6,6 +6,7 @@ import {
   isOAuthAppId,
   OAUTH_APP_IDS,
   OAUTH_APPS,
+  type OAuthAppId,
   toOAuthAppOrigin,
 } from '@/lib/permission-groups/oauth-apps'
 
@@ -18,6 +19,8 @@ interface OAuthAppAllowlistProps {
   value: string[] | null
   /** The saved list, restored when an admin switches back to "Only these apps". */
   savedValue: string[] | null
+  /** Whether members can still connect with a personal API key, which this list doesn't cover. */
+  personalApiKeysAllowed: boolean
   onChange: (value: string[] | null) => void
   disabled: boolean
 }
@@ -31,6 +34,7 @@ interface OAuthAppAllowlistProps {
 export function OAuthAppAllowlist({
   value,
   savedValue,
+  personalApiKeysAllowed,
   onChange,
   disabled,
 }: OAuthAppAllowlistProps) {
@@ -39,7 +43,25 @@ export function OAuthAppAllowlist({
   const origins = value?.filter((entry) => !isOAuthAppId(entry)) ?? []
 
   const update = (next: string[]) => {
-    if (next.length > 0) onChange(next)
+    if (next.length === 0) {
+      setError('Allow at least one app. To block every app, set OAuth App Access to Unavailable.')
+      return
+    }
+    setError(null)
+    onChange(next)
+  }
+
+  /** Keeps an app and the one it requires together, so neither is saved in a state that can't work. */
+  const setApp = (entries: string[], id: OAuthAppId, allowed: boolean) => {
+    const linked = OAUTH_APP_IDS.filter((other) =>
+      allowed ? OAUTH_APPS[id].requires === other : OAUTH_APPS[other].requires === id
+    )
+    const changed = new Set<string>([id, ...linked])
+    update(
+      allowed
+        ? [...new Set([...entries, ...changed])]
+        : entries.filter((entry) => !changed.has(entry))
+    )
   }
 
   const addOrigins = (inputs: string[]) => {
@@ -48,8 +70,7 @@ export function OAuthAppAllowlist({
       setError('Enter an HTTPS address, such as https://example.com.')
       return false
     }
-    setError(null)
-    onChange([...new Set([...(value ?? []), ...added])])
+    update([...new Set([...(value ?? []), ...added])])
     return true
   }
 
@@ -59,6 +80,7 @@ export function OAuthAppAllowlist({
         <ChipSelect
           value={value === null ? 'any' : 'listed'}
           onChange={(mode) => {
+            setError(null)
             if (mode === 'any') onChange(null)
             else if (value === null) onChange(savedValue ?? [...OAUTH_APP_IDS])
           }}
@@ -72,34 +94,41 @@ export function OAuthAppAllowlist({
       </div>
       {value !== null && (
         <>
-          <div className='flex flex-col gap-0.5'>
-            {OAUTH_APP_IDS.map((id) => (
-              <label
-                key={id}
-                htmlFor={`${idPrefix}-${id}`}
-                className='flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 pl-2 transition-colors hover-hover:bg-[var(--surface-active)]'
-              >
-                <Checkbox
-                  id={`${idPrefix}-${id}`}
-                  className='mt-0.5'
-                  checked={value.includes(id)}
-                  disabled={disabled}
-                  onCheckedChange={(checked) =>
-                    update(
-                      checked === true ? [...value, id] : value.filter((entry) => entry !== id)
-                    )
-                  }
-                />
-                <span className='flex min-w-0 flex-col'>
-                  <span className='text-sm'>{OAUTH_APPS[id].label}</span>
-                  {OAUTH_APPS[id].description && (
-                    <span className='text-[var(--text-muted)] text-caption'>
-                      {OAUTH_APPS[id].description}
+          <div className='grid gap-0.5 sm:grid-cols-2'>
+            {OAUTH_APP_IDS.map((id) => {
+              const { label, description, requires } = OAUTH_APPS[id]
+              const note = requires ? `Also needs ${OAUTH_APPS[requires].label}.` : description
+              return (
+                <label
+                  key={id}
+                  htmlFor={`${idPrefix}-${id}`}
+                  className='flex cursor-pointer items-start gap-2 rounded-md py-[5px] pr-2 pl-2 transition-colors hover-hover:bg-[var(--surface-active)]'
+                >
+                  <Checkbox
+                    id={`${idPrefix}-${id}`}
+                    className='mt-0.5'
+                    aria-labelledby={`${idPrefix}-${id}-label`}
+                    aria-describedby={note ? `${idPrefix}-${id}-note` : undefined}
+                    checked={value.includes(id)}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => setApp(value, id, checked === true)}
+                  />
+                  <span className='flex min-w-0 flex-col'>
+                    <span id={`${idPrefix}-${id}-label`} className='text-sm'>
+                      {label}
                     </span>
-                  )}
-                </span>
-              </label>
-            ))}
+                    {note && (
+                      <span
+                        id={`${idPrefix}-${id}-note`}
+                        className='text-[var(--text-muted)] text-caption'
+                      >
+                        {note}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              )
+            })}
           </div>
           <label htmlFor={`${idPrefix}-origins`} className='text-[var(--text-muted)] text-small'>
             Other apps by web address
@@ -116,9 +145,15 @@ export function OAuthAppAllowlist({
             onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
             onInputChange={() => setError(null)}
           />
-          {error && (
+          {error && !disabled && (
             <p role='alert' className='text-[var(--text-error)] text-caption'>
               {error}
+            </p>
+          )}
+          {personalApiKeysAllowed && (
+            <p className='text-[var(--text-muted)] text-caption'>
+              Members can still connect other apps with a personal API key. To prevent this, set
+              Personal API Keys to Unavailable.
             </p>
           )}
         </>

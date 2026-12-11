@@ -702,6 +702,7 @@ export function GroupDetail({
       <OAuthAppAllowlist
         value={editingConfig.allowedOAuthApps}
         savedValue={viewingGroup.config.allowedOAuthApps}
+        personalApiKeysAllowed={!editingConfig.disablePersonalApiKeys}
         onChange={(allowedOAuthApps) =>
           setEditingConfig((previous) => ({ ...previous, allowedOAuthApps }))
         }

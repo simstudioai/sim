@@ -122,37 +122,20 @@ describe('getOrganizationSurfaceContext', () => {
     { disablePersonalApiKeys: true, disableOAuthAppAccess: false, allowed: true },
     { disablePersonalApiKeys: false, disableOAuthAppAccess: true, allowed: false },
     { disablePersonalApiKeys: true, disableOAuthAppAccess: true, allowed: false },
-  ])(
-    'projects Search MCP policy as $allowed for %j',
-    async ({ disablePersonalApiKeys, disableOAuthAppAccess, allowed }) => {
-      queueTableRows(member, [{ role: 'member' }])
-      queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
-      queueTableRows(member, [{ memberCount: 1 }])
-      mockPermissionConfig.mockResolvedValue({
-        ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        disablePersonalApiKeys,
-        disableOAuthAppAccess,
-      })
-
-      await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-        viewer: { canUseSearchMcp: allowed },
-      })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
-    }
-  )
-
-  it('turns Search MCP off when knowledge bases are, since every search would be refused', async () => {
+    { hideKnowledgeBaseTab: true, allowed: false },
+  ])('projects Search MCP policy as $allowed for %j', async ({ allowed, ...config }) => {
     queueTableRows(member, [{ role: 'member' }])
     queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
     queueTableRows(member, [{ memberCount: 1 }])
     mockPermissionConfig.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
-      hideKnowledgeBaseTab: true,
+      ...config,
     })
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
-      viewer: { canUseSearchMcp: false },
+      viewer: { canUseSearchMcp: allowed },
     })
+    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
   })
 
   it('permits Search MCP when only managing API keys is disabled', async () => {
