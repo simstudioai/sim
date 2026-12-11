@@ -11572,7 +11572,7 @@
       "slug": "google-docs",
       "name": "Google Docs",
       "description": "Read, write, create, and edit documents",
-      "longDescription": "Read, write, and create documents, insert text, tables, images, and page breaks, find and replace text, and apply text styling.",
+      "longDescription": "Read, write, create, copy, and export documents; insert text, tables, images, and page breaks; find and replace text; apply text styling; grow or shrink tables; add headers, footers, and tabs; and target any tab of a multi-tab document.",
       "bgColor": "#FFFFFF",
       "iconName": "GoogleDocsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/google_docs",
@@ -11636,9 +11636,61 @@
         {
           "name": "Delete Named Range",
           "description": "Delete one or more named ranges from a Google Docs document by their ID or by name. Provide exactly one of namedRangeId or name; deleting by name removes all ranges sharing that name. The content itself is not removed."
+        },
+        {
+          "name": "Replace Named Range Content",
+          "description": "Replace the content of a named range in a Google Docs document with new text, keeping the named range. If the named range spans several pieces of content, only the first is replaced and the rest are deleted."
+        },
+        {
+          "name": "Copy Document",
+          "description": "Copy a Google Docs document, such as a template, into a new document. Fill the copy in with Find & Replace Text, then export it."
+        },
+        {
+          "name": "Export Document",
+          "description": "Export a Google Docs document as PDF, DOCX, ODT, RTF, plain text, Markdown, HTML, or EPUB and return it as a file. Google limits exports to 10 MB."
+        },
+        {
+          "name": "Insert Table Row",
+          "description": "Insert an empty row into a table in a Google Docs document, above or below the row of a reference cell."
+        },
+        {
+          "name": "Insert Table Column",
+          "description": "Insert an empty column into a table in a Google Docs document, left or right of the column of a reference cell."
+        },
+        {
+          "name": "Delete Table Row",
+          "description": "Delete the row of a reference cell from a table in a Google Docs document. Deleting the last row deletes the whole table."
+        },
+        {
+          "name": "Delete Table Column",
+          "description": "Delete the column of a reference cell from a table in a Google Docs document. Deleting the last column deletes the whole table."
+        },
+        {
+          "name": "Replace Image",
+          "description": "Replace an existing image in a Google Docs document with a new image from a public URL. The new image is scaled and centered to fill the original bounds, cropping where needed."
+        },
+        {
+          "name": "Create Header",
+          "description": "Add an empty default header to a Google Docs document and return its ID. Write into it with Insert Text, passing the headerId as the segment ID. Fails if the document already has a default header."
+        },
+        {
+          "name": "Create Footer",
+          "description": "Add an empty default footer to a Google Docs document and return its ID. Write into it with Insert Text, passing the footerId as the segment ID. Fails if the document already has a default footer."
+        },
+        {
+          "name": "Add Tab",
+          "description": "Add a new tab to a Google Docs document, optionally nested under another tab, and return its ID."
+        },
+        {
+          "name": "Rename Tab",
+          "description": "Rename a tab in a Google Docs document."
+        },
+        {
+          "name": "Delete Tab",
+          "description": "Delete a tab and all its content from a Google Docs document. Its child tabs are deleted too."
         }
       ],
-      "operationCount": 15,
+      "operationCount": 28,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -11646,7 +11698,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["google-workspace", "document-processing", "content-management"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_drive",
@@ -12137,7 +12189,7 @@
       "slug": "google-sheets",
       "name": "Google Sheets",
       "description": "Read, write, and update data with sheet selection",
-      "longDescription": "Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, copy sheets, and run batch range operations.",
+      "longDescription": "Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, add, rename, copy and delete sheets, insert or delete rows and columns, find and replace, sort, format cells, remove duplicates, trim whitespace, add dropdowns, and run batch range operations.",
       "bgColor": "#FFFFFF",
       "iconName": "GoogleSheetsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/google_sheets",
@@ -12197,9 +12249,49 @@
         {
           "name": "Delete Spreadsheet",
           "description": "Permanently delete a Google Sheets spreadsheet using the Google Drive API"
+        },
+        {
+          "name": "Add Sheet",
+          "description": "Add a new sheet (tab) to a Google Sheets spreadsheet"
+        },
+        {
+          "name": "Update Sheet Properties",
+          "description": "Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hide it. Only the properties you set are changed."
+        },
+        {
+          "name": "Insert Rows or Columns",
+          "description": "Insert empty rows or columns into a sheet, shifting existing cells down or to the right"
+        },
+        {
+          "name": "Delete Columns",
+          "description": "Delete columns from a sheet, shifting the columns to their right to the left"
+        },
+        {
+          "name": "Find and Replace",
+          "description": "Find and replace text across a spreadsheet, one sheet, or a range. Returns how many cells and occurrences changed."
+        },
+        {
+          "name": "Sort Range",
+          "description": "Sort the rows of a range by one column. Start the range below a header row so the header stays put."
+        },
+        {
+          "name": "Format Cells",
+          "description": "Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed."
+        },
+        {
+          "name": "Remove Duplicates",
+          "description": "Remove duplicate rows from a range, keeping the first occurrence. Start the range below a header row so the header is never compared."
+        },
+        {
+          "name": "Trim Whitespace",
+          "description": "Trim leading and trailing whitespace in every cell of a range and collapse runs of inner whitespace to one space"
+        },
+        {
+          "name": "Set Data Validation",
+          "description": "Add a dropdown list or checkboxes to a range of cells, or clear the validation from it"
         }
       ],
-      "operationCount": 14,
+      "operationCount": 24,
       "triggers": [
         {
           "id": "google_sheets_poller",
@@ -12213,7 +12305,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["spreadsheet", "google-workspace", "data-analytics"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_slides_v2",

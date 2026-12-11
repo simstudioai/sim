@@ -16,6 +16,7 @@ import { vi } from 'vitest'
 export const billingPlanMockFns = {
   mockGetHighestPriorityPersonalSubscription: vi.fn(),
   mockGetHighestPrioritySubscription: vi.fn(),
+  mockGetHighestPrioritySubscriptionsByUser: vi.fn(),
 }
 
 /**
@@ -30,4 +31,6 @@ export const billingPlanMock = {
   getHighestPriorityPersonalSubscription:
     billingPlanMockFns.mockGetHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription: billingPlanMockFns.mockGetHighestPrioritySubscription,
+  getHighestPrioritySubscriptionsByUser:
+    billingPlanMockFns.mockGetHighestPrioritySubscriptionsByUser,
 }

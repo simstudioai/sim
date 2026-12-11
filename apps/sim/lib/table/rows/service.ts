@@ -51,6 +51,7 @@ import {
   loadExecutionsForRow,
   tableMayHaveRunState,
   writeExecutionsPatch,
+  writeExecutionsPatches,
 } from '@/lib/table/rows/executions'
 import {
   dropDeletedColumns,
@@ -116,6 +117,7 @@ import {
   checkUniqueConstraintsDb,
   coerceRowToSchema,
   coerceRowValues,
+  findBatchUpdateUniqueConflict,
   getUniqueColumns,
   type UncoercibleValuePolicy,
   uniqueColumnsInPatch,
@@ -1926,6 +1928,80 @@ function rowContentUpdate(data: SQL, now: Date) {
   }
 }
 
+/**
+ * What {@link updateRow} does for an executions-only patch (no cell values), for many rows in
+ * one transaction: lock the rows that still exist, then write every row's patch without a guard.
+ * Rows that no longer exist are skipped, as the single write's not-found is. Fires nothing, as
+ * the single write fires nothing for an executions-only patch.
+ */
+export async function writeRowExecutionsPatches(params: {
+  tableId: string
+  workspaceId: string
+  patches: ReadonlyArray<{
+    rowId: string
+    executionsPatch: Record<string, RowExecutionMetadata | null>
+  }>
+}): Promise<void> {
+  if (params.patches.length === 0) return
+  await db.transaction(async (trx) => {
+    const existing = await trx
+      .select({ id: userTableRows.id })
+      .from(userTableRows)
+      .where(
+        and(
+          inArray(
+            userTableRows.id,
+            params.patches.map((patch) => patch.rowId)
+          ),
+          eq(userTableRows.tableId, params.tableId),
+          eq(userTableRows.workspaceId, params.workspaceId)
+        )
+      )
+      .orderBy(asc(userTableRows.id))
+      .for('update')
+    const existingIds = new Set(existing.map((row) => row.id))
+    await writeExecutionsPatches(
+      trx,
+      params.tableId,
+      params.patches
+        .filter((patch) => existingIds.has(patch.rowId))
+        .map((patch) => ({ rowId: patch.rowId, patch: patch.executionsPatch }))
+    )
+  })
+}
+
+/**
+ * {@link rowContentUpdate} of {@link jsonbMergePatch} for many rows in one statement, each row
+ * merging only its own changed cells. Updates of one row merge in order, as consecutive
+ * statements would. Returns the ids it updated.
+ */
+async function updateRowContents(
+  trx: DbTransaction,
+  tableId: string,
+  workspaceId: string,
+  updates: ReadonlyArray<{ rowId: string; changedColumnIds: string[]; mergedData: RowData }>,
+  now: Date
+): Promise<Set<string>> {
+  const patchByRow = new Map<string, RowData>()
+  for (const { rowId, changedColumnIds, mergedData } of updates) {
+    const patch = patchByRow.get(rowId) ?? {}
+    for (const columnId of changedColumnIds) patch[columnId] = mergedData[columnId]
+    patchByRow.set(rowId, patch)
+  }
+  const rows = JSON.stringify(Array.from(patchByRow, ([id, patch]) => ({ id, patch })))
+  const content = rowContentUpdate(sql`${userTableRows.data} || target.patch`, now)
+  const updated = await trx.execute<{ id: string }>(sql`
+    UPDATE ${userTableRows}
+    SET data = ${content.data}, updated_at = ${content.updatedAt}
+    FROM jsonb_to_recordset(${rows}::jsonb) AS target(id text, patch jsonb)
+    WHERE ${userTableRows.id} = target.id
+      AND ${userTableRows.tableId} = ${tableId}
+      AND ${userTableRows.workspaceId} = ${workspaceId}
+    RETURNING ${userTableRows.id} AS id
+  `)
+  return new Set(updated.map((row) => row.id))
+}
+
 export async function updateRow(
   data: UpdateRowData,
   table: TableDefinition,
@@ -2927,22 +3003,14 @@ export async function batchUpdateRowsWithTx(
           writersByColumn.set(columnId, writers)
         }
       }
-      for (const { rowId, mergedData, columns } of uniqueChecks) {
-        for (const column of columns) {
-          const uniqueValidation = await checkUniqueConstraintsDb(
-            data.tableId,
-            mergedData,
-            { ...live.schema, columns: [column] },
-            writersByColumn.get(getColumnId(column)),
-            trx
-          )
-          if (!uniqueValidation.valid) {
-            throw new OrchestrationError(
-              'validation',
-              `Row ${rowId}: ${uniqueValidation.errors.join(', ')}`
-            )
-          }
-        }
+      const conflict = await findBatchUpdateUniqueConflict(
+        data.tableId,
+        uniqueChecks,
+        writersByColumn,
+        trx
+      )
+      if (conflict) {
+        throw new OrchestrationError('validation', `Row ${conflict.rowId}: ${conflict.message}`)
       }
     }
     return mutateTableRowsWithSecretProvenance(trx, {
@@ -2956,24 +3024,15 @@ export async function batchUpdateRowsWithTx(
         const affectedRowIds: string[] = []
         for (let i = 0; i < mergedUpdates.length; i += TABLE_LIMITS.UPDATE_BATCH_SIZE) {
           const batch = mergedUpdates.slice(i, i + TABLE_LIMITS.UPDATE_BATCH_SIZE)
-          const dataPromises = batch.map(({ rowId, changedColumnIds, mergedData }) =>
-            trx
-              .update(userTableRows)
-              .set(rowContentUpdate(jsonbMergePatch(changedColumnIds, mergedData), now))
-              .where(
-                and(
-                  eq(userTableRows.id, rowId),
-                  eq(userTableRows.tableId, data.tableId),
-                  eq(userTableRows.workspaceId, data.workspaceId)
-                )
-              )
-              .returning({ id: userTableRows.id })
+          const updated = await updateRowContents(trx, data.tableId, data.workspaceId, batch, now)
+          affectedRowIds.push(
+            ...batch.filter(({ rowId }) => updated.has(rowId)).map((u) => u.rowId)
           )
-          const updatedRows = await Promise.all(dataPromises)
-          affectedRowIds.push(...updatedRows.flatMap((rows) => rows.map((row) => row.id)))
-          for (const { rowId, executionsPatch } of batch) {
-            await writeExecutionsPatch(trx, data.tableId, rowId, executionsPatch)
-          }
+          await writeExecutionsPatches(
+            trx,
+            data.tableId,
+            batch.map(({ rowId, executionsPatch }) => ({ rowId, patch: executionsPatch }))
+          )
         }
         return { value: affectedRowIds, affectedRowIds }
       },
@@ -3011,28 +3070,35 @@ export async function batchUpdateRowsWithTx(
         requestId
       )
     }
-    // Per-row cancel+rerun for in-flight downstream groups whose deps just
-    // changed — same orchestration as single-row `updateRow`. Without this,
-    // batch updates would leave running workflows reading stale dep values.
-    // Each row needs its own cancel + manual-incomplete dispatch because
-    // `cancelWorkflowGroupRuns`'s `groupIds` filter is per-row.
-    const rowsWithInFlightDownstream = mergedUpdates.filter(
-      (update) => affectedRowIdSet.has(update.rowId) && update.inFlightDownstreamGroups.length > 0
-    )
-    if (rowsWithInFlightDownstream.length > 0) {
+    // Cancel+rerun for in-flight downstream groups whose deps just changed —
+    // same orchestration as single-row `updateRow`. Without this, batch
+    // updates would leave running workflows reading stale dep values. Rows
+    // that share the same downstream groups share one cancel and one
+    // manual-incomplete dispatch, since `groupIds` applies to every row a
+    // call covers.
+    const rowIdsByDownstreamGroups = new Map<string, { groupIds: string[]; rowIds: string[] }>()
+    for (const update of mergedUpdates) {
+      if (!affectedRowIdSet.has(update.rowId) || update.inFlightDownstreamGroups.length === 0) {
+        continue
+      }
+      const groupIds = [...update.inFlightDownstreamGroups].sort()
+      const key = groupIds.join('\u0000')
+      const entry = rowIdsByDownstreamGroups.get(key)
+      if (entry) entry.rowIds.push(update.rowId)
+      else rowIdsByDownstreamGroups.set(key, { groupIds, rowIds: [update.rowId] })
+    }
+    if (rowIdsByDownstreamGroups.size > 0) {
       void (async () => {
         try {
-          for (const { rowId, inFlightDownstreamGroups } of rowsWithInFlightDownstream) {
-            await cancelWorkflowGroupRuns(data.tableId, rowId, {
-              groupIds: inFlightDownstreamGroups,
-            })
+          for (const { groupIds, rowIds } of rowIdsByDownstreamGroups.values()) {
+            await cancelWorkflowGroupRuns(data.tableId, undefined, { groupIds, rowIds })
             await runWorkflowColumn({
               tableId: data.tableId,
               workspaceId: data.workspaceId,
               mode: 'incomplete',
               isManualRun: true,
-              rowIds: [rowId],
-              groupIds: inFlightDownstreamGroups,
+              rowIds,
+              groupIds,
               requestId,
               triggeredByUserId: data.actorUserId,
               capabilityGovernedUserId: data.capabilityGovernedUserId,

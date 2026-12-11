@@ -68,6 +68,10 @@ export const workflowAuthzMockFns = {
   mockAssertFolderMutable: vi.fn().mockResolvedValue(undefined),
   mockIsFolderInWorkspace: vi.fn().mockResolvedValue(true),
   mockAssertFolderInWorkspace: vi.fn().mockResolvedValue(undefined),
+  mockBuildFolderLockTree: vi.fn(() => new Map()),
+  mockLoadFolderLockTree: vi.fn().mockResolvedValue(new Map()),
+  mockAssertFolderMutableInTree: vi.fn(),
+  mockAssertWorkflowMutableInTree: vi.fn(),
 }
 
 /**
@@ -87,6 +91,10 @@ export const workflowAuthzMock = {
   assertFolderMutable: workflowAuthzMockFns.mockAssertFolderMutable,
   isFolderInWorkspace: workflowAuthzMockFns.mockIsFolderInWorkspace,
   assertFolderInWorkspace: workflowAuthzMockFns.mockAssertFolderInWorkspace,
+  buildFolderLockTree: workflowAuthzMockFns.mockBuildFolderLockTree,
+  loadFolderLockTree: workflowAuthzMockFns.mockLoadFolderLockTree,
+  assertFolderMutableInTree: workflowAuthzMockFns.mockAssertFolderMutableInTree,
+  assertWorkflowMutableInTree: workflowAuthzMockFns.mockAssertWorkflowMutableInTree,
   WorkflowLockedError: MockWorkflowLockedError,
   FolderLockedError: MockFolderLockedError,
   FolderNotFoundError: MockFolderNotFoundError,

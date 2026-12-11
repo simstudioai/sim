@@ -1,5 +1,6 @@
-import type { GoogleDocsTabContent } from '@/tools/google_docs/utils'
-import type { ToolResponse } from '@/tools/types'
+import type { UserFile } from '@/executor/types'
+import type { GoogleDocsTabContent, GoogleDocsTableLocation } from '@/tools/google_docs/utils'
+import type { ToolOutputProperty, ToolResponse } from '@/tools/types'
 
 interface GoogleDocsMetadata {
   documentId: string
@@ -15,6 +16,7 @@ export interface GoogleDocsReadResponse extends ToolResponse {
   output: {
     content: string
     metadata: GoogleDocsMetadata
+    tables: GoogleDocsTableLocation[]
     tabs?: GoogleDocsTabContent[]
   }
 }
@@ -116,6 +118,71 @@ export interface GoogleDocsDeleteNamedRangeResponse extends ToolResponse {
   }
 }
 
+export interface GoogleDocsCopyResponse extends ToolResponse {
+  output: {
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsExportResponse extends ToolResponse {
+  output: {
+    file: UserFile
+    exportedMimeType: string
+  }
+}
+
+export interface GoogleDocsTableDimensionResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsReplaceImageResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsReplaceNamedRangeContentResponse extends ToolResponse {
+  output: {
+    updatedContent: boolean
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsCreateHeaderResponse extends ToolResponse {
+  output: {
+    headerId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsCreateFooterResponse extends ToolResponse {
+  output: {
+    footerId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsAddTabResponse extends ToolResponse {
+  output: {
+    tabId: string | null
+    title: string | null
+    index: number | null
+    parentTabId: string | null
+    metadata: GoogleDocsMetadata
+  }
+}
+
+export interface GoogleDocsTabChangeResponse extends ToolResponse {
+  output: {
+    tabId: string
+    metadata: GoogleDocsMetadata
+  }
+}
+
 export interface GoogleDocsToolParams {
   accessToken: string
   documentId?: string
@@ -150,5 +217,27 @@ export interface GoogleDocsToolParams {
   includeTabsContent?: boolean
   suggestionsViewMode?: string
   tabId?: string
+  segmentId?: string
+  exportFormat?: string
+  fileName?: string
+  tableStartIndex?: number
+  rowIndex?: number
+  columnIndex?: number
+  insertBelow?: boolean
+  insertRight?: boolean
+  imageObjectId?: string
+  parentTabId?: string
+  tabIndex?: number
   searchByRegex?: boolean
+}
+
+export const DOCUMENT_METADATA_OUTPUT: ToolOutputProperty = {
+  type: 'json',
+  description: 'Updated document metadata including ID, title, and URL',
+  properties: {
+    documentId: { type: 'string', description: 'Google Docs document ID' },
+    title: { type: 'string', description: 'Document title' },
+    mimeType: { type: 'string', description: 'Document MIME type' },
+    url: { type: 'string', description: 'Document URL' },
+  },
 }
