@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
 import { Badge, Button, Chip, ChipLink, ChipSwitch, cn, OverflowText, toast } from '@sim/emcn'
 import { Minus, PanelLeft } from '@sim/emcn/icons'
@@ -20,6 +20,7 @@ import {
   recordingMessage,
 } from '@/app/o/[organizationId]/meetings/recording'
 import { useElapsed, useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
+import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { isRefused, useMeeting } from '@/hooks/queries/meetings'
@@ -147,24 +148,64 @@ function WindowButtons({ bridge }: WindowButtonsProps) {
   )
 }
 
+interface LiveTranscriptViewProps {
+  organizationId: string
+  meeting: Meeting
+  /** Whether anything is being transcribed right now. */
+  transcribing: boolean
+  visible: boolean
+  line: number | null
+  onLineChange: (line: number) => void
+}
+
+/**
+ * Goes on listening while it is out of sight. It holds what it hears itself because that changes
+ * with every word said, which is no reason to draw the chat beside it again.
+ */
+function LiveTranscriptView({
+  organizationId,
+  meeting,
+  transcribing,
+  visible,
+  line,
+  onLineChange,
+}: LiveTranscriptViewProps) {
+  const heard = useLiveTranscript(meeting.id)
+  if (!visible) return null
+  return (
+    <TranscriptPanel
+      organizationId={organizationId}
+      meeting={meeting}
+      line={line}
+      onLineChange={onLineChange}
+      heard={transcribing ? heard : { ...heard, partials: NOTHING_SAID }}
+    />
+  )
+}
+
 interface LiveMeetingProps {
   organizationId: string
   meeting: Meeting
   bridge: SimMeetingWindowApi
+  transcribing: boolean
 }
 
-function LiveMeeting({ organizationId, meeting, bridge }: LiveMeetingProps) {
+/** Memoized because a recording's state changes with every line, and little of it matters here. */
+const LiveMeeting = memo(function LiveMeeting({
+  organizationId,
+  meeting,
+  bridge,
+  transcribing,
+}: LiveMeetingProps) {
   const [view, setView] = useState<View>('transcript')
   const [askOpened, setAskOpened] = useState(false)
   const [line, setLine] = useState<number | null>(null)
-  const heard = useLiveTranscript(meeting.id)
-  const latest = useRecording()
-  const recording = latest?.meetingId === meeting.id ? latest : null
   const { mothershipAvailable, searchAccess } = useOrganizationContext()
   const canAsk = mothershipAvailable && searchAccess.memberScoped
 
   const showView = (next: View) => {
     setView(next)
+    setLine(null)
     if (next === 'ask') setAskOpened(true)
   }
   const showLine = (seq: number) => {
@@ -173,42 +214,21 @@ function LiveMeeting({ organizationId, meeting, bridge }: LiveMeetingProps) {
   }
 
   return (
-    <div className='flex h-dvh flex-col bg-[var(--bg)]'>
-      <header className='flex shrink-0 flex-col gap-2 border-[var(--border)] border-b p-3'>
-        <div className='flex items-center gap-1'>
-          <h1 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>
-            <OverflowText label={meeting.title} />
-          </h1>
-          <WindowButtons bridge={bridge} />
-        </div>
-        {recording ? (
-          <RecordingControls
-            recording={recording}
-            bridge={bridge}
-            pageHref={organizationRoutes(organizationId).meeting(meeting.id)}
-          />
-        ) : (
-          <div className='flex'>
-            <MeetingStatus status={meeting.status} />
-          </div>
-        )}
-      </header>
-      {recording && <RecordingNotice recording={recording} meetings={bridge.meetings} />}
+    <>
       {canAsk && (
         <div className='flex shrink-0 px-3 py-2'>
           <ChipSwitch aria-label='View' options={VIEWS} value={view} onChange={showView} />
         </div>
       )}
       <div className='@container flex min-h-0 flex-1'>
-        {view === 'transcript' && (
-          <TranscriptPanel
-            organizationId={organizationId}
-            meeting={meeting}
-            line={line}
-            onLineChange={setLine}
-            heard={recording?.phase === 'recording' ? heard : { ...heard, partials: NOTHING_SAID }}
-          />
-        )}
+        <LiveTranscriptView
+          organizationId={organizationId}
+          meeting={meeting}
+          transcribing={transcribing}
+          visible={view === 'transcript'}
+          line={line}
+          onLineChange={setLine}
+        />
         {/* Once opened it stays, so reading the transcript loses neither a draft nor an answer. */}
         {askOpened && (
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', view !== 'ask' && 'hidden')}>
@@ -221,9 +241,9 @@ function LiveMeeting({ organizationId, meeting, bridge }: LiveMeetingProps) {
           </div>
         )}
       </div>
-    </div>
+    </>
   )
-}
+})
 
 interface MeetingWindowProps {
   organizationId: string
@@ -233,27 +253,54 @@ interface MeetingWindowProps {
 /** Follows a meeting as it is recorded. Anywhere but in its own window, it is the meeting's page. */
 export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps) {
   const router = useRouter()
-  const [api, setApi] = useState<SimMeetingWindowApi>()
+  const [bridge, setBridge] = useState<SimMeetingWindowApi>()
+  const latest = useRecording()
+  const recording = latest?.meetingId === meetingId ? latest : null
   const query = useMeeting(organizationId, meetingId)
+  const refused = isRefused(query.error)
+  const meeting = refused ? undefined : query.data
   const pageHref = organizationRoutes(organizationId).meeting(meetingId)
 
   useEffect(() => {
-    if (window.simMeetingWindow) setApi(window.simMeetingWindow)
+    if (window.simMeetingWindow) setBridge(window.simMeetingWindow)
     else router.replace(pageHref)
   }, [router, pageHref])
 
-  if (!api || query.isPending) return <MeetingWindowLoading />
-  if (query.data && !isRefused(query.error))
-    return <LiveMeeting organizationId={organizationId} meeting={query.data} bridge={api} />
+  if (!bridge) return <MeetingWindowLoading />
+  // The recording is this Mac's, so it can be ended whatever Sim says about the meeting.
   return (
     <div className='flex h-dvh flex-col bg-[var(--bg)]'>
-      {isRefused(query.error) ? (
-        <EmptyState title='You no longer have access to this meeting' />
-      ) : (
-        <ResourceLoadError
-          message={query.error?.message ?? 'Something went wrong'}
-          onRetry={() => void query.refetch()}
+      <header className='flex shrink-0 flex-col gap-2 border-[var(--border)] border-b p-3'>
+        <div className='flex items-center gap-1'>
+          <h1 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>
+            <OverflowText label={meeting?.title ?? recording?.title ?? 'Meeting'} />
+          </h1>
+          <WindowButtons bridge={bridge} />
+        </div>
+        {recording ? (
+          <RecordingControls recording={recording} bridge={bridge} pageHref={pageHref} />
+        ) : (
+          meeting && (
+            <div className='flex'>
+              <MeetingStatus status={meeting.status} />
+            </div>
+          )
+        )}
+      </header>
+      {recording && <RecordingNotice recording={recording} meetings={bridge.meetings} />}
+      {meeting ? (
+        <LiveMeeting
+          organizationId={organizationId}
+          meeting={meeting}
+          bridge={bridge}
+          transcribing={recording?.phase === 'recording'}
         />
+      ) : refused ? (
+        <EmptyState title='You no longer have access to this meeting' />
+      ) : query.error ? (
+        <ResourceLoadError message={query.error.message} onRetry={() => void query.refetch()} />
+      ) : (
+        <LoadingStatus>Loading meeting…</LoadingStatus>
       )}
     </div>
   )

@@ -29,8 +29,8 @@ async function tellNoRecorder(): Promise<void> {
 }
 
 /**
- * Recording an organization's meetings on this Mac. `start` and `resume` must be called straight
- * from a click: Sim Desktop refuses them without one. It reminds people to tell the others itself.
+ * Recording an organization's meetings on this Mac. `start` must be called straight from a click:
+ * Sim Desktop refuses it without one. It reminds people to tell the others itself.
  */
 export function useRecordMeeting(organizationId: string) {
   const recording = useRecording()
@@ -49,11 +49,6 @@ export function useRecordMeeting(organizationId: string) {
     setElsewhere(false)
     if (!result.ok && result.reason === 'already_recording') return recorder.openWindow()
     explainRefusal(result)
-  }
-
-  const resume = async () => {
-    const result = await recorder?.resume()
-    if (result) explainRefusal(result)
   }
 
   const forbidden = policy.data?.canRecord === false
@@ -85,5 +80,17 @@ export function useRecordMeeting(organizationId: string) {
     />
   )
 
-  return { action, modal, start, resume }
+  return { action, modal, start }
+}
+
+/**
+ * Goes on recording a meeting this Mac lately stopped; null when it cannot. It must be called
+ * straight from a click, as {@link useRecordMeeting}'s `start` must.
+ */
+export function useResumeMeeting(meetingId: string): (() => Promise<void>) | null {
+  const recording = useRecording()
+  const recorder = getMeetingRecorder()
+  if (!recorder || recording?.meetingId !== meetingId || recording.resumableUntil === null)
+    return null
+  return async () => explainRefusal(await recorder.resume())
 }

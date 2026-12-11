@@ -65,6 +65,11 @@ export function isInProgress(status: Meeting['status']): boolean {
   return status !== 'ready' && status !== 'failed'
 }
 
+/** Whether a meeting is still going on, paused or not. */
+export function isRecording(status: Meeting['status']): boolean {
+  return status === 'recording' || status === 'paused'
+}
+
 /** Whether what has loaded of a transcript has any words in it. */
 export function hasSpeech(transcript: ReturnType<typeof useMeetingTranscript>): boolean {
   return Boolean(
