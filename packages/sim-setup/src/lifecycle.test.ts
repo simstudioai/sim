@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
-const { fakeRoot, mockSpawnSync, mockConfirm } = vi.hoisted(() => {
+const { fakeRoot, mockSpawnSync, mockConfirm, mockHttpHealth } = vi.hoisted(() => {
   const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
   const { tmpdir } = require('node:os') as typeof import('node:os')
   const { join } = require('node:path') as typeof import('node:path')
@@ -19,7 +19,13 @@ const { fakeRoot, mockSpawnSync, mockConfirm } = vi.hoisted(() => {
     fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-reset-')),
     mockSpawnSync: vi.fn(),
     mockConfirm: vi.fn(),
+    mockHttpHealth: vi.fn(async (_url: string) => false),
   }
+})
+
+vi.mock('./probes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./probes')>()
+  return { ...actual, httpHealth: mockHttpHealth }
 })
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -66,6 +72,62 @@ describe('reset with Docker installed but not running', () => {
 
     expect(existsSync(envFile)).toBe(true)
     expect(readdirSync(path.dirname(envFile))).toEqual(['.env'])
+    expect(mockConfirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('lifecycle exit codes and confirmation', () => {
+  const stdinIsTTY = process.stdin.isTTY
+  const envFile = path.join(fakeRoot, 'apps/sim/.env')
+
+  /** A dev install known only by its env file, with Docker down. */
+  function devInstallOnly() {
+    mockSpawnSync.mockReturnValue({ status: 1, stdout: '', stderr: 'daemon not running' })
+    mkdirSync(path.dirname(envFile), { recursive: true })
+    writeFileSync(envFile, 'DATABASE_URL=postgresql://localhost/sim\n')
+  }
+
+  afterEach(() => {
+    process.stdin.isTTY = stdinIsTTY
+    mockConfirm.mockReset()
+    mockHttpHealth.mockReset()
+    rmSync(path.join(fakeRoot, 'apps'), { recursive: true, force: true })
+  })
+
+  it.each(['status', 'start', 'stop', 'update'] as const)(
+    'exits 1 from %s when no install is found',
+    async (command) => {
+      mockSpawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' })
+
+      await expect(runLifecycle(command)).resolves.toBe(1)
+    }
+  )
+
+  it('exits 1 from status when the app or realtime is unhealthy, 0 when both answer', async () => {
+    devInstallOnly()
+    mockHttpHealth.mockImplementation(async (url) => url.includes(':3000'))
+    await expect(runLifecycle('status')).resolves.toBe(1)
+
+    mockHttpHealth.mockImplementation(async () => true)
+    await expect(runLifecycle('status')).resolves.toBe(0)
+  })
+
+  it('refuses down without a terminal or --yes instead of waiting for an answer', async () => {
+    devInstallOnly()
+    process.stdin.isTTY = false
+
+    await expect(runLifecycle('down')).rejects.toMatchObject({
+      message: 'Confirming down needs an interactive terminal.',
+      hints: [expect.stringContaining('down --yes')],
+    })
+    expect(mockConfirm).not.toHaveBeenCalled()
+  })
+
+  it('takes down --yes as the confirmation', async () => {
+    devInstallOnly()
+    process.stdin.isTTY = false
+
+    await expect(runLifecycle('down', { yes: true })).resolves.toBe(0)
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 })

@@ -31,71 +31,114 @@ function parseCrontab(contents: string): Map<string, string> {
   return jobs
 }
 
+/** One `cronjobs.jobs.<key>` entry of the chart's values.yaml. */
+export interface CronJob {
+  key: string
+  name: string
+  schedule: string
+  path: string
+  description: string
+}
+
 /**
- * Pulls the `schedule`/`path` pairs out of the `cronjobs.jobs` block.
+ * Reads `cronjobs.jobs` from the chart's values.yaml; `sync-self-hosting-docs` renders the same
+ * jobs into the docs.
  *
  * Deliberately dependency-free rather than using a YAML parser: this runs in the
  * chart-validation CI job, which otherwise installs nothing — and a full install
  * there drags in native modules that have no business building for a lint job.
- * The block has a fixed shape, and an empty result is treated as an error, so a
- * structural change fails loudly instead of silently passing.
+ * The block has a fixed shape, and a job missing any field, or an empty result,
+ * is an error, so a structural change fails loudly instead of silently passing.
  */
-function parseHelmJobs(contents: string): Map<string, string> {
-  const lines = contents.split('\n')
-  const start = lines.findIndex((l) => l.startsWith('cronjobs:'))
-  if (start === -1) throw new Error('helm/sim/values.yaml has no top-level `cronjobs:` block')
+export function parseCronJobs(valuesYaml: string): CronJob[] {
+  const lines = valuesYaml.split('\n')
+  const start = lines.findIndex((line) => line.startsWith('cronjobs:'))
+  if (start === -1) throw new Error('values.yaml has no top-level `cronjobs:` block')
 
-  const jobs = new Map<string, string>()
-  let schedule: string | null = null
+  const jobs: CronJob[] = []
+  let inJobs = false
+  let current: Partial<CronJob> | null = null
+  const finish = () => {
+    if (!current) return
+    for (const field of ['name', 'schedule', 'path', 'description'] as const) {
+      if (!current[field]) throw new Error(`cronjobs.jobs.${current.key} has no ${field}`)
+    }
+    jobs.push(current as CronJob)
+    current = null
+  }
 
   for (const line of lines.slice(start + 1)) {
-    // A new top-level key ends the cronjobs block.
     if (/^[a-zA-Z]/.test(line)) break
-    const scheduleMatch = line.match(/^\s+schedule:\s*"([^"]+)"/)
-    if (scheduleMatch) {
-      schedule = scheduleMatch[1]
+    if (/^ {2}jobs:\s*$/.test(line)) {
+      inJobs = true
       continue
     }
-    const pathMatch = line.match(/^\s+path:\s*"([^"]+)"/)
-    if (pathMatch) {
-      if (!schedule) throw new Error(`path "${pathMatch[1]}" has no preceding schedule`)
-      jobs.set(pathMatch[1], schedule)
-      schedule = null
+    if (/^ {2}[a-zA-Z]/.test(line)) {
+      finish()
+      inJobs = false
+      continue
     }
+    if (!inJobs) continue
+    const key = line.match(/^ {4}([a-zA-Z0-9]+):\s*$/)
+    if (key) {
+      finish()
+      current = { key: key[1] }
+      continue
+    }
+    const field = line.match(/^ {6}(name|schedule|path|description):\s*(.*?)\s*$/)
+    if (field && current) current[field[1] as 'name'] = unquoteYamlScalar(field[2])
   }
-
-  if (jobs.size === 0) {
-    throw new Error('parsed no jobs from cronjobs.jobs — the values.yaml shape likely changed')
-  }
+  finish()
+  if (jobs.length === 0) throw new Error('parsed no jobs from cronjobs.jobs')
   return jobs
 }
 
-const crontab = parseCrontab(readFileSync(join(repoRoot, 'docker/crontab'), 'utf8'))
-const helm = parseHelmJobs(readFileSync(join(repoRoot, 'helm/sim/values.yaml'), 'utf8'))
-
-const errors: string[] = []
-
-for (const [path, schedule] of helm) {
-  if (!crontab.has(path)) {
-    errors.push(`${path} is a Helm CronJob but is missing from docker/crontab`)
-  } else if (crontab.get(path) !== schedule) {
-    errors.push(`${path} schedule differs — helm: "${schedule}", crontab: "${crontab.get(path)}"`)
+/** A plain, double-quoted, or single-quoted YAML scalar as its string value. */
+function unquoteYamlScalar(raw: string): string {
+  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+    return raw.slice(1, -1).replace(/\\"/g, '"')
   }
+  if (raw.length >= 2 && raw.startsWith("'") && raw.endsWith("'")) {
+    return raw.slice(1, -1).replace(/''/g, "'")
+  }
+  return raw
 }
 
-for (const path of crontab.keys()) {
-  if (!helm.has(path)) {
-    errors.push(`${path} is in docker/crontab but has no matching Helm CronJob`)
-  }
-}
-
-if (errors.length > 0) {
-  console.error('Scheduler parity check failed:\n')
-  for (const error of errors) console.error(`  - ${error}`)
-  console.error(
-    '\nKeep docker/crontab and helm/sim/values.yaml cronjobs.jobs in sync so both deployments run the same jobs.'
+function main(): void {
+  const crontab = parseCrontab(readFileSync(join(repoRoot, 'docker/crontab'), 'utf8'))
+  const helm = new Map(
+    parseCronJobs(readFileSync(join(repoRoot, 'helm/sim/values.yaml'), 'utf8')).map((job) => [
+      job.path,
+      job.schedule,
+    ])
   )
-  process.exit(1)
+
+  const errors: string[] = []
+
+  for (const [path, schedule] of helm) {
+    if (!crontab.has(path)) {
+      errors.push(`${path} is a Helm CronJob but is missing from docker/crontab`)
+    } else if (crontab.get(path) !== schedule) {
+      errors.push(`${path} schedule differs — helm: "${schedule}", crontab: "${crontab.get(path)}"`)
+    }
+  }
+
+  for (const path of crontab.keys()) {
+    if (!helm.has(path)) {
+      errors.push(`${path} is in docker/crontab but has no matching Helm CronJob`)
+    }
+  }
+
+  if (errors.length > 0) {
+    console.error('Scheduler parity check failed:\n')
+    for (const error of errors) console.error(`  - ${error}`)
+    console.error(
+      '\nKeep docker/crontab and helm/sim/values.yaml cronjobs.jobs in sync so both deployments run the same jobs.'
+    )
+    process.exit(1)
+  }
+
+  console.log(`Scheduler parity OK — ${helm.size} jobs match across Docker Compose and Helm.`)
 }
 
-console.log(`Scheduler parity OK — ${helm.size} jobs match across Docker Compose and Helm.`)
+if (import.meta.main) main()

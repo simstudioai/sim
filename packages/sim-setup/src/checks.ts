@@ -216,7 +216,7 @@ function checkFiles(ctx: CheckContext): Finding[] {
       status: 'fail',
       message: `${rel(file)} is missing`,
       fix: canSeed
-        ? `run doctor --fix to seed it from apps/${target === 'db' ? '../packages/db' : target}/.env.example + apps/sim/.env`
+        ? `run doctor --fix to seed it from ${target === 'db' ? 'packages/db' : `apps/${target}`}/.env.example + apps/sim/.env`
         : 'run: npx sim-setup',
       autofix: canSeed
         ? () => {
@@ -597,7 +597,6 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       needs: ['SLACK_SIGNING_SECRET'],
       label: 'native Slack triggers',
     },
-    { flag: 'SSO_ENABLED', needs: ['SSO_ISSUER'], label: 'SSO' },
   ]
   for (const rule of featureRules) {
     if (!isTruthyEnv(sim.vars.get(rule.flag))) continue
@@ -623,7 +622,10 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       fix: 'set the missing Turnstile var or remove both',
     })
   }
+  // A login provider whose credentials are an OAuth client capability was reported above.
+  const capabilityFields = new Set<string>(Object.values(OAUTH_CLIENT_CAPABILITIES).flat())
   for (const provider of LOGIN_PROVIDERS) {
+    if (capabilityFields.has(provider.idKey)) continue
     if (Boolean(sim.vars.get(provider.idKey)) !== Boolean(sim.vars.get(provider.secretKey))) {
       findings.push({
         group: 'coherence',
@@ -682,7 +684,14 @@ function checkRegistrationMode(sim: EnvFile): Finding[] {
   return findings
 }
 
-async function checkDatabase(sim: EnvFile): Promise<Finding[]> {
+/** How to apply pending migrations: Compose runs them in its `migrations` service. */
+function migrateFix(compose: boolean): string {
+  return compose
+    ? 'the migrations service applies them: run npx sim-setup start, then npx sim-setup logs if it fails'
+    : 'cd packages/db && bun run db:migrate'
+}
+
+async function checkDatabase(sim: EnvFile, compose: boolean): Promise<Finding[]> {
   const findings: Finding[] = []
   const dsn = sim.vars.get('DATABASE_URL')
   const dsnPassword = (() => {
@@ -724,14 +733,14 @@ async function checkDatabase(sim: EnvFile): Promise<Finding[]> {
           group: 'live',
           status: 'fail',
           message: 'migrations have never run on this database',
-          fix: 'cd packages/db && bun run db:migrate',
+          fix: migrateFix(compose),
         })
       } else if (journal !== null && applied < journal) {
         findings.push({
           group: 'live',
           status: 'warn',
           message: `database has ${applied}/${journal} migrations applied`,
-          fix: 'cd packages/db && bun run db:migrate',
+          fix: migrateFix(compose),
         })
       } else {
         findings.push({
@@ -788,7 +797,12 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   ]
 }
 
-async function checkService(label: string, port: number, url: string): Promise<Finding[]> {
+async function checkService(
+  label: string,
+  port: number,
+  url: string,
+  compose: boolean
+): Promise<Finding[]> {
   if (!(await portOpen(port))) {
     return [
       {
@@ -812,7 +826,9 @@ async function checkService(label: string, port: number, url: string): Promise<F
       group: 'live',
       status: 'fail',
       message: `${label}: something is on :${port} but ${url} is not answering`,
-      fix: 'check the dev server logs',
+      fix: compose
+        ? `check the ${label} container logs: npx sim-setup logs`
+        : 'check the dev server logs',
     },
   ]
 }
@@ -914,53 +930,72 @@ function readSelfChecks(body: unknown): SelfCheckEntry[] | null {
   })
 }
 
+interface SelfCheckOutcome {
+  findings: Finding[]
+  /** Checks the app ran, whose host probe would only repeat them from a worse vantage point. */
+  covered: Set<string>
+}
+
+function selfCheckUnavailable(finding: Finding): SelfCheckOutcome {
+  return { findings: [finding], covered: new Set() }
+}
+
 /**
  * The app's own self-check: the database, migrations, Redis and realtime as the app reaches them.
  * Doctor's probes see them from the host, which on Compose cannot reach the database. Sandboxes are
  * left out, because that check starts one.
  */
-async function checkSelfCheck(ctx: CheckContext): Promise<Finding[]> {
+async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
   const cronSecret = ctx.primary.vars.get('CRON_SECRET')
   if (!cronSecret || isPlaceholder(cronSecret)) {
-    return [{ group: 'live', status: 'skip', message: 'self-check: CRON_SECRET is not set' }]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: CRON_SECRET is not set',
+    })
   }
   if (!(await portOpen(3000))) {
-    return [{ group: 'live', status: 'skip', message: 'self-check: the app is not running' }]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: the app is not running',
+    })
   }
   const report = await selfCheckReport(cronSecret)
   if (!report) {
-    return [
-      {
-        group: 'live',
-        status: 'warn',
-        message: 'self-check: the app did not answer',
-        fix: 'check the app logs',
-      },
-    ]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: 'self-check: the app did not answer',
+      fix: 'check the app logs',
+    })
   }
   if (report.status === 401) {
-    return [
-      {
-        group: 'live',
-        status: 'warn',
-        message: 'self-check: the app rejected CRON_SECRET',
-        fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
-      },
-    ]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: 'self-check: the app rejected CRON_SECRET',
+      fix: 'the running app has a different CRON_SECRET: restart it so it reads the current value',
+    })
   }
   if (report.status === 404) {
-    return [{ group: 'live', status: 'skip', message: 'self-check: the running app predates it' }]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: the running app predates it',
+    })
   }
   const checks = readSelfChecks(report.body)
   if (!checks) {
-    return [
-      {
-        group: 'live',
-        status: 'warn',
-        message: `self-check: unexpected response (HTTP ${report.status})`,
-      },
-    ]
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'warn',
+      message: `self-check: unexpected response (HTTP ${report.status})`,
+    })
   }
+  const covered = new Set(
+    checks.filter((check) => check.status !== 'skip').map((check) => check.name)
+  )
   const problems: Finding[] = checks.flatMap((check) =>
     check.status === 'fail' || check.status === 'warn'
       ? [
@@ -972,28 +1007,40 @@ async function checkSelfCheck(ctx: CheckContext): Promise<Finding[]> {
         ]
       : []
   )
-  if (problems.length > 0) return problems
+  if (problems.length > 0) return { findings: problems, covered }
   const passed = checks.filter((check) => check.status === 'pass').map((check) => check.name)
-  return [{ group: 'live', status: 'pass', message: `self-check passed (${passed.join(', ')})` }]
+  return {
+    findings: [
+      { group: 'live', status: 'pass', message: `self-check passed (${passed.join(', ')})` },
+    ],
+    covered,
+  }
 }
 
 /**
- * The six probes are independent, so they run concurrently — serially this is
- * the sum of every timeout (~32s worst case) on a command whose whole job is to
- * tell you what's broken. Results are concatenated in a fixed order so the
- * report stays deterministic regardless of which probe settles first.
+ * The app's self-check is the authority on the database, migrations, Redis and
+ * realtime, so their host probes run only for what it did not report: no
+ * CRON_SECRET, the app down, or an image that predates it. Independent probes
+ * run concurrently, and results are concatenated in a fixed order so the report
+ * stays deterministic regardless of which probe settles first.
  */
 async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const sim = ctx.primary
-  const [database, redis, app, realtime, ollama, selfCheck] = await Promise.all([
-    checkDatabase(sim),
-    checkRedis(sim),
-    checkService('app', 3000, 'http://localhost:3000/api/health'),
-    checkService('realtime', 3002, 'http://localhost:3002/health'),
-    checkOllama(sim, ctx.layout === 'root'),
+  const compose = ctx.layout === 'root'
+  const [selfCheck, app, ollama] = await Promise.all([
     checkSelfCheck(ctx),
+    checkService('app', 3000, 'http://localhost:3000/api/health', compose),
+    checkOllama(sim, compose),
   ])
-  return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck]
+  const { covered } = selfCheck
+  const [database, redis, realtime] = await Promise.all([
+    covered.has('database') && covered.has('migrations') ? [] : checkDatabase(sim, compose),
+    covered.has('redis') ? [] : checkRedis(sim),
+    covered.has('realtime')
+      ? []
+      : checkService('realtime', 3002, 'http://localhost:3002/health', compose),
+  ])
+  return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck.findings]
 }
 
 export async function runChecks(ctx: CheckContext, groups?: CheckGroup[]): Promise<Finding[]> {

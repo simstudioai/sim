@@ -1,23 +1,34 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PgProbeResult } from './probes'
 
-const { fakeRoot, mockSpawnSync, mockHttpHealth, mockPortOpen, mockSelfCheckReport } = vi.hoisted(
-  () => {
-    const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
-    const { tmpdir } = require('node:os') as typeof import('node:os')
-    const { join } = require('node:path') as typeof import('node:path')
-    return {
-      fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
-      mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
-      mockHttpHealth: vi.fn(async (_url: string) => false),
-      mockPortOpen: vi.fn(async (_port: number) => false),
-      mockSelfCheckReport: vi.fn(
-        async (_secret: string): Promise<{ status: number; body: unknown } | null> => null
-      ),
-    }
+const {
+  fakeRoot,
+  mockSpawnSync,
+  mockHttpHealth,
+  mockPortOpen,
+  mockSelfCheckReport,
+  mockPgProbe,
+  mockRedisPing,
+} = vi.hoisted(() => {
+  const { mkdtempSync } = require('node:fs') as typeof import('node:fs')
+  const { tmpdir } = require('node:os') as typeof import('node:os')
+  const { join } = require('node:path') as typeof import('node:path')
+  return {
+    fakeRoot: mkdtempSync(join(tmpdir(), 'sim-setup-checks-')),
+    mockSpawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
+    mockHttpHealth: vi.fn(async (_url: string) => false),
+    mockPortOpen: vi.fn(async (_port: number) => false),
+    mockSelfCheckReport: vi.fn(
+      async (_secret: string): Promise<{ status: number; body: unknown } | null> => null
+    ),
+    mockPgProbe: vi.fn(
+      async (_dsn: string): Promise<PgProbeResult> => ({ ok: false, error: 'refused' })
+    ),
+    mockRedisPing: vi.fn(async (_url: string) => ({ ok: false, error: 'refused' })),
   }
-)
+})
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
@@ -26,7 +37,13 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 vi.mock('./probes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./probes')>()
-  return { ...actual, httpHealth: mockHttpHealth, selfCheckReport: mockSelfCheckReport }
+  return {
+    ...actual,
+    httpHealth: mockHttpHealth,
+    selfCheckReport: mockSelfCheckReport,
+    pgProbe: mockPgProbe,
+    redisPing: mockRedisPing,
+  }
 })
 
 vi.mock('./detect', async (importOriginal) => {
@@ -141,6 +158,24 @@ describe('setup coherence checks', () => {
         fix: 'remove NEXT_PUBLIC_ENTERPRISE_ENABLED',
       })
     )
+  })
+})
+
+describe('sign-in configuration checks', () => {
+  it('accepts SSO_ENABLED alone, since SSO providers are registered in the app', async () => {
+    const findings = await runChecks(rootContext({ SSO_ENABLED: 'true' }), ['coherence'])
+
+    expect(findings.filter((finding) => finding.status === 'fail')).toEqual([])
+  })
+
+  it.each([
+    ['Google', { GOOGLE_CLIENT_ID: 'id' }],
+    ['Microsoft', { MICROSOFT_CLIENT_SECRET: 'secret' }],
+    ['GitHub', { GITHUB_CLIENT_ID: 'id' }],
+  ])('reports a half-configured %s login exactly once', async (_, values) => {
+    const findings = await runChecks(rootContext(values), ['coherence'])
+
+    expect(findings.filter((finding) => finding.status === 'fail')).toHaveLength(1)
   })
 })
 
@@ -494,6 +529,88 @@ describe('doctor running the app self-check', () => {
   })
 })
 
+describe('doctor live probes alongside the app self-check', () => {
+  const SECRET = 'c'.repeat(64)
+  const values = {
+    CRON_SECRET: SECRET,
+    DATABASE_URL: 'postgresql://postgres:hunter2@localhost:5432/sim',
+    REDIS_URL: 'redis://localhost:6379',
+  }
+  const passing = (name: string) => ({ name, status: 'pass', durationMs: 1, detail: 'ok' })
+
+  beforeEach(() => {
+    mockPortOpen.mockImplementation(async (port) => port === 3000 || port === 3002)
+    mockHttpHealth.mockImplementation(async () => true)
+    mockPgProbe.mockClear()
+    mockRedisPing.mockClear()
+    mockSelfCheckReport.mockReset()
+  })
+
+  it('takes the database, migrations, Redis and realtime from the self-check report', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockPgProbe).not.toHaveBeenCalled()
+    expect(mockRedisPing).not.toHaveBeenCalled()
+    expect(findings.map((finding) => finding.message)).toEqual([
+      'app healthy on :3000',
+      'self-check passed (database, migrations, redis, realtime)',
+    ])
+  })
+
+  it('probes from the host what the self-check skipped', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: true,
+        checks: [
+          ...['database', 'migrations', 'redis'].map(passing),
+          { name: 'realtime', status: 'skip', durationMs: 0, detail: 'not requested' },
+        ],
+      },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockPgProbe).not.toHaveBeenCalled()
+    expect(findings.map((finding) => finding.message)).toContain('realtime healthy on :3002')
+  })
+
+  it('falls back to host probes when the app cannot run its self-check', async () => {
+    const { CRON_SECRET: _, ...withoutSecret } = values
+
+    await runChecks({ ...rootContext(withoutSecret), live: true }, ['live'])
+
+    expect(mockPgProbe).toHaveBeenCalledWith(values.DATABASE_URL)
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
+  })
+
+  it('gives a Compose install Compose commands, not source-checkout ones', async () => {
+    mockPortOpen.mockImplementation(async (port) => port === 3002)
+    mockHttpHealth.mockImplementation(async () => false)
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: true,
+      migrations: { applied: null, journal: null },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+    const fixes = findings.flatMap((finding) => (finding.fix ? [finding.fix] : []))
+
+    expect(fixes).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('npx sim-setup start'),
+        expect.stringContaining('npx sim-setup logs'),
+      ])
+    )
+    expect(fixes.join('\n')).not.toMatch(/bun run|dev server/)
+  })
+})
+
 describe('doctor --fix on env files', () => {
   const files = {
     sim: path.join(fakeRoot, 'apps/sim/.env'),
@@ -571,5 +688,16 @@ describe('doctor --fix on env files', () => {
     writeFiles({ sim: `DB_USER=alice\n${line}`, realtime: '', db: line })
 
     expect(await fixConsistency()).toBeUndefined()
+  })
+
+  it('names the packages/db example a missing db env file is seeded from', async () => {
+    writeFiles({ sim: 'DATABASE_URL=postgresql://localhost/sim\n', realtime: '', db: '' })
+    rmSync(files.db)
+
+    const findings = await runChecks(loadCheckContext(false), ['files'])
+
+    expect(findings.find((finding) => finding.message.includes('packages/db/.env'))?.fix).toBe(
+      'run doctor --fix to seed it from packages/db/.env.example + apps/sim/.env'
+    )
   })
 })
