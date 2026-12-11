@@ -52,7 +52,6 @@ export function organizationRoutes(organizationId: string) {
     meetings: `${root}/meetings`,
     meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     people: `${root}/people`,
-    meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
     skills: `${root}/skills`,
