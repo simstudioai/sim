@@ -5,7 +5,7 @@ description: Check authentication, collaboration, execution, storage, and schedu
 
 import { Callout } from '@/components/ui/callout'
 
-Run these checks after installing, upgrading, or restoring. Use a test workspace, and also test the optional features you enabled, such as SSO, SCIM, data drains, and remote sandboxes.
+Run these checks after installing, upgrading, or restoring, in a test workspace, plus the optional features you enabled, such as SSO, SCIM, data drains, and remote sandboxes.
 
 ## Run doctor [#sim-setup-doctor]
 
@@ -21,9 +21,9 @@ npx sim-setup doctor
 | Schema | Required keys are set, not placeholders, and well-formed. `ENCRYPTION_KEY` must be 64 hex characters. Optional secrets, including `API_ENCRYPTION_KEY`, are not shape-checked. |
 | Consistency | Shared secrets agree between app and realtime, and the app and migrations use the same database. |
 | Coherence | Feature flags agree with their dependencies, and storage configuration is complete. |
-| Live | Database reachability, pgvector, applied migrations, Redis, and HTTP health, where configured. With the app running and `CRON_SECRET` set, also the app's own self-check (the one `helm test` runs, without the sandbox check). |
+| Live | With the app running and `CRON_SECRET` set, the database, pgvector, migrations, Redis, and realtime results come from the app's own self-check (the one `helm test` runs, without the sandbox check). Otherwise doctor probes them from the host where it can, plus HTTP health. |
 
-Doctor reads env files, not running containers. Compose sets `DATABASE_URL` and `REDIS_URL` on the services, so those probes can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you then apply by recreating the containers. Doctor does not inspect Helm releases.
+Doctor reads env files, not running containers, so a host probe for a value Compose sets on the services, such as `DATABASE_URL` or `REDIS_URL`, can be skipped; read the skipped findings. `--json` prints structured findings, the command exits `1` when a check fails, and `--fix` writes repairs you apply by recreating the containers. Doctor does not inspect Helm releases.
 
 <Callout type="warn">
   Use your own domain. A `NEXT_PUBLIC_APP_URL` on `sim.ai` or a subdomain identifies the instance as Sim Cloud and disables self-hosted behavior. Doctor flags it.
@@ -65,11 +65,12 @@ kubectl get pods -n simstudio
 kubectl logs -n simstudio deploy/sim-app -c migrations --tail=50
 curl -fsS https://sim.yourdomain.com/api/health
 kubectl get cronjobs -n simstudio
+helm test sim -n simstudio --logs --timeout 10m
 ```
 
-The migrations init container must complete before the app starts. Inspect failed CronJob pods and their logs; the presence of a schedule alone does not prove the endpoint call succeeded.
+The migrations init container must complete before the app starts. A CronJob's schedule does not prove its endpoint call succeeded; inspect failed Job pods and their logs.
 
-Then run `helm test sim -n simstudio --logs --timeout 10m`. One test pod checks the app and realtime Services answer; the other calls the app's authenticated self-check, which passes only when the database answers and is migrated, Redis answers, realtime is healthy, the Mothership is healthy when the chart runs it, and, with the Kubernetes sandbox provider, a sandbox runs user code confined (sandbox user, no cloud metadata credentials or Kubernetes API, no reach into the app, its data stores, or another sandbox). `--logs` prints each check's result. It skips, passing, when `CRON_SECRET` is not in the app Secret.
+`helm test` runs two pods. One checks that the app and realtime Services answer. The other calls the app's authenticated self-check, which passes only when the database answers and is migrated, Redis answers, realtime is healthy, the Mothership is healthy when the chart runs it, and, with the Kubernetes sandbox provider, a sandbox runs user code confined (sandbox user, no cloud metadata credentials or Kubernetes API, no reach into the app, its data stores, or another sandbox). `--logs` prints each check's result. It skips, passing, when `CRON_SECRET` is not in the app Secret.
 
 For Compose:
 
@@ -83,22 +84,8 @@ Expect `simstudio`, `realtime`, `db`, `redis`, and `cron` running, and `migratio
 
 ## Read failures [#reading-the-failures]
 
-| Failure | Check |
-| --- | --- |
-| App does not load | Database connectivity and migrations logs. Failed migrations keep the app from starting. |
-| Sign-in loops or is rejected | The public origin and scheme, `TRUSTED_ORIGINS`, and the same `BETTER_AUTH_SECRET` on app and realtime. |
-| Socket unavailable | WebSocket upgrades and `/socket.io` routing. A separate realtime host needs `NEXT_PUBLIC_SOCKET_URL`. |
-| Edits do not propagate | Realtime reachability and the same Redis on every replica. |
-| Workflow fails on a saved credential | A decryption error means the current `ENCRYPTION_KEY` is not the one that encrypted it. |
-| Cloud upload fails | Bucket CORS for the Sim origin; for S3, `s3:ListMultipartUploadParts` on the server's identity. |
-| Local upload fails | Writable upload storage and proxy body limits. |
-| Knowledge upload fails | Embedding credentials, model and width, and `vector` availability. |
-| Email never arrives | Provider configuration. Without one, Sim reports success and sends nothing; set `LOG_LEVEL=INFO` to see the skipped sends. |
-| OAuth connection fails | Exact callback URI, client credentials, scopes, and provider approval. |
-| Schedule does not run | Scheduler logs. `401` means `CRON_SECRET` differs between the scheduler and the app. |
-
-More symptoms are in [Troubleshooting](/platform/self-hosting/troubleshooting).
+[Troubleshooting](/platform/self-hosting/troubleshooting) maps each failed check to its cause.
 
 ## After an upgrade or restore
 
-After an upgrade, repeat sign-in, collaboration, a workflow run, a file upload, and a scheduled run, plus any feature the release changed. After a restore, also run a workflow that uses a previously saved provider key and an OAuth integration: the app can load and sign in while stored credentials are unreadable under the wrong `ENCRYPTION_KEY`.
+After an [upgrade](/platform/self-hosting/upgrades), repeat sign-in, collaboration, a workflow run, a file upload, and a scheduled run, plus any feature the release changed. After a restore, also run a workflow that uses a previously saved provider key and an OAuth integration: the app can load and sign in while stored credentials are unreadable under the wrong `ENCRYPTION_KEY`.

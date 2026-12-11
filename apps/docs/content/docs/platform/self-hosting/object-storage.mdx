@@ -5,43 +5,36 @@ description: Configure where Sim stores uploaded files — local disk, AWS S3, A
 
 import { Tab, Tabs } from '@/components/ui/tabs'
 import { Callout } from '@/components/ui/callout'
-import { Step, Steps } from '@/components/ui/steps'
 
-Configure file storage before uploading durable files or adding app replicas. Sim supports local disk, AWS S3, Azure Blob Storage, and Google Cloud Storage (GCS).
+Configure file storage before uploading durable files or adding app replicas.
 
 | Backend | When to use |
 |---------|-------------|
 | **Local disk** | Single-node Docker, local development, evaluation |
-| **[AWS S3](https://aws.amazon.com/s3/)** | Production, especially when running more than one app replica |
+| **[AWS S3](https://aws.amazon.com/s3/)** or an S3-compatible store | Production, especially with more than one app replica |
 | **[Azure Blob](https://learn.microsoft.com/azure/storage/blobs/)** | Production on Azure |
 | **[Google Cloud Storage](https://cloud.google.com/storage)** | Production on GCP |
 
 <Callout type="warn">
-  Local disk writes to `/app/apps/sim/uploads` inside the container. `docker-compose.prod.yml` mounts the `sim_uploads` volume there, so files survive container recreation, but they stay on that one host and are **not** shared across replicas. The Helm chart mounts no volume there, so recreating a pod loses them. For any multi-replica or production deployment, use S3, Azure Blob, or Google Cloud Storage.
+  Local disk writes to `/app/apps/sim/uploads` inside the container. `docker-compose.prod.yml` mounts the `sim_uploads` volume there, so files survive container recreation but stay on that one host. The Helm chart mounts no volume there, so recreating a pod loses them. For any multi-replica or production deployment, use cloud storage.
 </Callout>
 
 ## How the backend is selected
 
-Set `STORAGE_PROVIDER` to `local`, `s3`, `azure`, or `gcs` to select a backend explicitly. When it is unset, Sim infers the backend from the configured environment variables in this order:
+Set `STORAGE_PROVIDER` to `local`, `s3`, `azure`, or `gcs` to select a backend; it must then be valid and complete. Unset, Sim uses the first complete backend in this order:
 
-1. **Azure Blob Storage** — used if `AZURE_STORAGE_CONTAINER_NAME` is set **and** either (`AZURE_ACCOUNT_NAME` + `AZURE_ACCOUNT_KEY`) or `AZURE_CONNECTION_STRING` is set.
-2. **AWS S3** — used if `S3_BUCKET_NAME` **and** `AWS_REGION` are set (and Azure is not configured).
-3. **Google Cloud Storage** — used if `GCS_BUCKET_NAME` is set (and neither Azure nor S3 is configured).
-4. **Local disk** — the fallback when no cloud backend is activated. Azure activates from its main container or credentials; S3 activates from any of its bucket names or `S3_ENDPOINT`; GCS activates from `GCS_BUCKET_NAME`. Dedicated Azure container names or GCS bucket names alone do not activate those providers.
+1. **Azure Blob Storage**: `AZURE_STORAGE_CONTAINER_NAME` and either `AZURE_ACCOUNT_NAME` + `AZURE_ACCOUNT_KEY` or `AZURE_CONNECTION_STRING`.
+2. **AWS S3**: `S3_BUCKET_NAME` and `AWS_REGION`.
+3. **Google Cloud Storage**: `GCS_BUCKET_NAME`.
+4. **Local disk**, when no cloud backend is activated.
 
-If `STORAGE_PROVIDER` is unset, Sim uses the first backend whose configuration is complete, in that order. An explicit `STORAGE_PROVIDER` takes precedence and must be valid and complete.
-
-A partially configured backend is skipped, so a fully configured one later in the order still wins. A backend whose values are present but malformed is different: it stops startup immediately, and a later fully configured one does not take over. An activated but incomplete backend does not fall back to local disk: if no other backend is complete, startup fails with `File storage is partially or incorrectly configured`. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are checked as a pair — set both or neither.
+A backend is activated by any of its settings: Azure by its main container or credentials, S3 by any of its bucket names or `S3_ENDPOINT`, GCS by `GCS_BUCKET_NAME` (dedicated Azure container or GCS bucket names alone do not). A partially configured backend is skipped, so a complete one later in the order still wins; if none is complete, startup fails with `File storage is partially or incorrectly configured` rather than falling back to local disk. A present but malformed value stops startup even when a later backend is complete. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are a pair: set both or neither.
 
 ## Set up AWS S3
 
-<Steps>
-
-<Step>
-
 ### Create the buckets
 
-Sim needs two buckets: one for workflow execution files, and one for everything else. **Sim never creates buckets** — create them yourself before configuring them. Every file type has its own key prefix, so they share a bucket safely. To keep a file type in its own bucket, set its variable from the reference table below.
+S3 needs two buckets: one for workflow execution files, and one for everything else. **Sim never creates buckets.** Every file type has its own key prefix, so they share a bucket safely; to give one its own bucket, see the [bucket reference](#s3-bucket-reference).
 
 ```bash
 # Set your region once
@@ -63,17 +56,11 @@ for name in ${SIM_BUCKETS:?run the export above first}; do
 done
 ```
 
-The command omits `LocationConstraint` in `us-east-1`, which requires that exception. See [AWS CreateBucket](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateBucket.html).
-
-Keep all buckets **private** (block public access). Uploads use short-lived signed URLs and downloads are proxied through the app. Buckets do not need public read access.
-
-</Step>
-
-<Step>
+`us-east-1` requires omitting `LocationConstraint` ([AWS CreateBucket](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateBucket.html)). Keep every bucket **private** (block public access): uploads use short-lived signed URLs and downloads are proxied through the app.
 
 ### Configure CORS on every bucket
 
-Uploads are sent **directly from the browser** to S3 via presigned `PUT` requests, so each bucket needs a CORS policy that allows your Sim origin. A missing or mismatched policy can block browser uploads even when server credentials work.
+Browsers upload **directly** to S3 with presigned `PUT` requests, so each bucket needs a CORS policy that allows your Sim origin. Without it, browser uploads fail even when server credentials work.
 
 ```bash
 cat > /tmp/cors.json <<'EOF'
@@ -94,15 +81,11 @@ for name in ${SIM_BUCKETS:?run the export above first}; do
 done
 ```
 
-Set `AllowedOrigins` to your exact Sim origin (scheme + host, no trailing slash). Add every origin users reach Sim from, including an apex/`www` pair if both are live.
-
-</Step>
-
-<Step>
+Set `AllowedOrigins` to every exact origin users reach Sim from (scheme + host, no trailing slash), including an apex/`www` pair if both are live.
 
 ### Grant access with an IAM policy
 
-Create an IAM policy scoped to your buckets and attach it to the user (or role) Sim runs as:
+Attach this policy to the identity Sim runs as:
 
 ```json
 {
@@ -127,57 +110,38 @@ Create an IAM policy scoped to your buckets and attach it to the user (or role) 
 }
 ```
 
-You then have two ways to supply credentials:
-
-- **Static keys** — create an IAM user with this policy and set `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`.
-- **Instance/role credentials (recommended)** — attach the policy to the EC2 instance role, ECS task role, or EKS IRSA role. Leave `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` unset and Sim falls back to the default AWS credential chain automatically.
-
-</Step>
-
-<Step>
+Prefer a role: attach the policy to the EC2 instance role, ECS task role, or EKS IRSA role and leave `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` unset, so Sim uses the default AWS credential chain. Otherwise create an IAM user with the policy and set both keys.
 
 ### Configure environment variables
 
-Set the region, optionally the credentials, and the bucket names:
-
 ```bash
-# Region + credentials
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=AKIA...          # omit when using an instance/IRSA role
 AWS_SECRET_ACCESS_KEY=...          # omit when using an instance/IRSA role
 
-# Buckets
 S3_BUCKET_NAME=myorg-sim-workspace-files
 S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
 ```
 
-`AWS_REGION` and `S3_BUCKET_NAME` switch Sim into S3 mode. Execution files need their own variable because, unset, they go to a bucket named `sim-execution-files`, which on AWS belongs to another account and elsewhere has to exist already. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
+Always set `S3_EXECUTION_FILES_BUCKET_NAME`: unset, execution files go to a bucket named `sim-execution-files`, which on AWS belongs to another account and elsewhere has to exist already. `npx sim-setup` asks for it, and `npx sim-setup doctor` warns when it is unset.
 
-</Step>
+### Bucket reference [#s3-bucket-reference]
 
-</Steps>
+Each file type can have its own bucket or container. Unset, it uses the general one (`S3_BUCKET_NAME`, `AZURE_STORAGE_CONTAINER_NAME`, or `GCS_BUCKET_NAME`), except execution files on S3 and Azure, which default to the literal name `sim-execution-files`.
 
-### S3 bucket reference
-
-| Variable | Stores | Required |
-|----------|--------|----------|
-| `AWS_REGION` | Region for all buckets | **Yes** (enables S3) |
-| `AWS_ACCESS_KEY_ID` | Access key | No (uses credential chain if unset) |
-| `AWS_SECRET_ACCESS_KEY` | Secret key | No (uses credential chain if unset) |
-| `S3_BUCKET_NAME` | Every file type below that has no bucket of its own | **Yes** (enables S3) |
-| `S3_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files. Unset, it is the literal name `sim-execution-files`, which on AWS belongs to another account | **Yes** |
-| `S3_KB_BUCKET_NAME` | Knowledge base documents | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_CHAT_BUCKET_NAME` | Deployed chat assets | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_COPILOT_BUCKET_NAME` | Chat attachments | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_PROFILE_PICTURES_BUCKET_NAME` | User avatars | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Optional (defaults to `S3_BUCKET_NAME`) |
-| `S3_ENDPOINT` | Custom endpoint for S3-compatible storage (R2, MinIO, B2) | Optional (AWS S3 if unset) |
-| `S3_FORCE_PATH_STYLE` | `true` for path-style addressing (MinIO/Ceph) | Optional (defaults `false`) |
+| File type | S3 | Azure Blob | GCS |
+|---|---|---|---|
+| Workflow execution files | `S3_EXECUTION_FILES_BUCKET_NAME` (set it) | `AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME` (set it) | `GCS_EXECUTION_FILES_BUCKET_NAME` |
+| Knowledge base documents | `S3_KB_BUCKET_NAME` | `AZURE_STORAGE_KB_CONTAINER_NAME` | `GCS_KB_BUCKET_NAME` |
+| Deployed chat assets | `S3_CHAT_BUCKET_NAME` | `AZURE_STORAGE_CHAT_CONTAINER_NAME` | `GCS_CHAT_BUCKET_NAME` |
+| Chat attachments | `S3_COPILOT_BUCKET_NAME` | `AZURE_STORAGE_COPILOT_CONTAINER_NAME` | `GCS_COPILOT_BUCKET_NAME` |
+| User avatars | `S3_PROFILE_PICTURES_BUCKET_NAME` | `AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME` | `GCS_PROFILE_PICTURES_BUCKET_NAME` |
+| OpenGraph preview images | `S3_OG_IMAGES_BUCKET_NAME` | `AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME` | `GCS_OG_IMAGES_BUCKET_NAME` |
+| Workspace logos | `S3_WORKSPACE_LOGOS_BUCKET_NAME` | `AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME` | `GCS_WORKSPACE_LOGOS_BUCKET_NAME` |
 
 ## Set up Azure Blob Storage
 
-Create two private containers, one for workflow execution files and one for everything else; Sim does not create them. Authenticate with either a connection string or an account name and key.
+Create two private containers, one for workflow execution files and one for everything else; Sim does not create them. Authenticate with a connection string or an account name and key.
 
 ```bash
 # Credentials — provide ONE of these forms
@@ -191,7 +155,7 @@ AZURE_STORAGE_CONTAINER_NAME=workspace-files
 AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME=execution-files
 ```
 
-Create both containers before applying the variables. For example, with account-name/key credentials:
+Create both containers before applying the variables, for example with account-name/key credentials (for a connection string, replace the account options with `--connection-string "$AZURE_CONNECTION_STRING"`):
 
 ```bash
 for name in workspace-files execution-files; do
@@ -203,17 +167,7 @@ for name in workspace-files execution-files; do
 done
 ```
 
-For connection-string credentials, replace the account options with `--connection-string "$AZURE_CONNECTION_STRING"`.
-
-| Container variable | Fallback when unset |
-|---|---|
-| `AZURE_STORAGE_EXECUTION_FILES_CONTAINER_NAME` | Literal `sim-execution-files`; set your intended name explicitly |
-| `AZURE_STORAGE_KB_CONTAINER_NAME`, `AZURE_STORAGE_CHAT_CONTAINER_NAME`, `AZURE_STORAGE_COPILOT_CONTAINER_NAME`, `AZURE_STORAGE_PROFILE_PICTURES_CONTAINER_NAME`, `AZURE_STORAGE_OG_IMAGES_CONTAINER_NAME`, `AZURE_STORAGE_WORKSPACE_LOGOS_CONTAINER_NAME` | `AZURE_STORAGE_CONTAINER_NAME` |
-
-Direct browser uploads require a Blob service CORS rule on the storage account. Allow your exact
-Sim origin, `GET` and `PUT`, the `Content-Type` header, and the `x-ms-*` prefix used by signed blob
-and metadata headers. Small-file uploads also send `If-None-Match`; the signature itself is
-create-only, so a signed URL cannot overwrite an existing final object. Multipart completion verifies uploaded parts on the server:
+Browser uploads need a Blob service CORS rule on the storage account, which applies to all its containers. Allow your exact Sim origin, `GET` and `PUT`, and the `Content-Type`, `If-None-Match`, and `x-ms-*` headers. The signed URL is create-only, so it cannot overwrite an existing object, and multipart completion verifies uploaded parts on the server:
 
 ```bash
 az storage cors add \
@@ -227,21 +181,13 @@ az storage cors add \
   --account-key '<account-key>'
 ```
 
-If you authenticate with a connection string, replace the last two options with
-`--connection-string "$AZURE_CONNECTION_STRING"`. CORS is configured once for the account's Blob
-service and applies to all of its containers.
-
-A full Helm example lives at `helm/sim/examples/values-azure.yaml`.
+Sim has no workload-identity path for Blob. A Helm example is at `helm/sim/examples/values-azure.yaml`.
 
 ## Set up Google Cloud Storage
 
-<Steps>
-
-<Step>
-
 ### Create the buckets
 
-GCS needs one bucket; every file type has its own key prefix in it:
+GCS needs one bucket; every file type has its own key prefix in it.
 
 ```bash
 export PROJECT_ID=your-project-id
@@ -259,9 +205,7 @@ for name in ${SIM_BUCKETS:?run the export above first}; do
 done
 ```
 
-Keep all buckets **private** (no `allUsers` bindings). Uploads use short-lived V4 signed URLs and downloads are proxied through the app. Buckets do not need public read access.
-
-Because uploads are sent **directly from the browser** via signed `PUT` requests, each bucket needs a CORS policy that allows your Sim origin:
+Keep buckets **private** (no `allUsers` bindings). Browsers upload directly with V4 signed `PUT` requests, so each bucket needs CORS for your Sim origin:
 
 ```bash
 cat > /tmp/cors.json <<'EOF'
@@ -294,15 +238,11 @@ for name in ${SIM_BUCKETS:?run the export above first}; do
 done
 ```
 
-Keep the explicit metadata and `x-goog-if-generation-match` headers in this policy: Sim signs create-only uploads, which prevent a reused URL from replacing existing bytes. Multipart completion reads provider-authoritative part state on the server; the browser does not need `ETag` for completion. See [GCS CORS configuration](https://docs.cloud.google.com/storage/docs/cross-origin).
-
-</Step>
-
-<Step>
+Keep the metadata and `x-goog-if-generation-match` headers: Sim signs create-only uploads, so a reused URL cannot replace existing bytes. See [GCS CORS configuration](https://docs.cloud.google.com/storage/docs/cross-origin).
 
 ### Grant access
 
-Create a service account (or reuse the one your workload runs as) and grant it object access on the buckets:
+Grant the service account your workload runs as object access on the buckets:
 
 ```bash
 gcloud iam service-accounts create sim-storage --project "$PROJECT_ID"
@@ -314,9 +254,7 @@ for name in ${SIM_BUCKETS:?run the export above first}; do
 done
 ```
 
-You then have two ways to supply credentials:
-
-- **Application Default Credentials (recommended on GCP)** — run Sim with the service account via GKE Workload Identity (or attach it to the GCE instance) and leave `GCS_CREDENTIALS_JSON` unset. Because there is no private key in this mode, generating signed URLs uses the IAM `signBlob` API — grant the service account `roles/iam.serviceAccountTokenCreator` **on itself**:
+- **Application Default Credentials (recommended on GCP).** Run Sim as the service account through GKE Workload Identity, or attach it to the GCE instance, and leave `GCS_CREDENTIALS_JSON` unset. With no private key, signed URLs use the IAM `signBlob` API, so grant the service account `roles/iam.serviceAccountTokenCreator` **on itself**, or signed uploads fail:
 
   ```bash
   gcloud iam service-accounts add-iam-policy-binding \
@@ -325,11 +263,7 @@ You then have two ways to supply credentials:
     --role roles/iam.serviceAccountTokenCreator
   ```
 
-- **Inline key (for Docker Compose or non-GCP hosts)** — create a JSON key for the service account and set `GCS_CREDENTIALS_JSON` to its contents. With a private key present, signed URLs are generated locally and no extra IAM role is needed.
-
-</Step>
-
-<Step>
+- **Inline key (Compose or non-GCP hosts).** Set `GCS_CREDENTIALS_JSON` to a JSON key for the service account. Signed URLs are then generated locally.
 
 ### Configure environment variables
 
@@ -342,113 +276,42 @@ GCS_CREDENTIALS_JSON='{"type":"service_account","client_email":"...","private_ke
 GCS_BUCKET_NAME=myorg-sim-workspace-files
 ```
 
-`GCS_BUCKET_NAME` switches Sim into GCS mode and is the only bucket required. To keep a file type in its own bucket, set its variable from the reference table below.
-
-</Step>
-
-</Steps>
-
 ### GCS bucket reference
 
-| Variable | Stores | Required |
-|----------|--------|----------|
-| `GCS_BUCKET_NAME` | Every file type that has no bucket of its own | **Yes** (enables GCS) |
-| `GCS_PROJECT_ID` | GCP project ID | No (inferred from credentials/ADC) |
-| `GCS_CREDENTIALS_JSON` | Inline service-account JSON | No (uses Application Default Credentials if unset) |
-| `GCS_KB_BUCKET_NAME` | Knowledge base documents | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_EXECUTION_FILES_BUCKET_NAME` | Workflow execution files | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_CHAT_BUCKET_NAME` | Deployed chat assets | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_COPILOT_BUCKET_NAME` | Chat attachments | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_PROFILE_PICTURES_BUCKET_NAME` | User avatars | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_OG_IMAGES_BUCKET_NAME` | OpenGraph preview images | Optional (defaults to `GCS_BUCKET_NAME`) |
-| `GCS_WORKSPACE_LOGOS_BUCKET_NAME` | Workspace logos | Optional (defaults to `GCS_BUCKET_NAME`) |
-
-A full Helm example (Workload Identity, GKE) lives at `helm/sim/examples/values-gcp.yaml`.
+`GCS_BUCKET_NAME` is the only bucket GCS requires; per-file-type buckets are in the [bucket reference](#s3-bucket-reference). A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
 
 ## Set up S3-compatible storage
 
-Sim works with any S3-compatible store by pointing the S3 client at a custom endpoint. Configure it exactly like AWS S3 (buckets, access key, secret), then add `S3_ENDPOINT` — and `S3_FORCE_PATH_STYLE` where the provider requires path-style addressing. The examples below cover [Cloudflare R2](https://developers.cloudflare.com/r2/), [MinIO](https://min.io/), and [RustFS](https://rustfs.com/). For other providers, including [Backblaze B2](https://www.backblaze.com/cloud-storage), verify signed uploads, multipart completion, and lifecycle behavior against that provider's current S3 support.
+Configure the store like AWS S3 (buckets, access key, secret), then set `S3_ENDPOINT`, and `S3_FORCE_PATH_STYLE=true` where the store needs path-style addressing. `S3_ENDPOINT` is trusted operator configuration: Sim accepts HTTP and private hosts there without its outbound-request guard, so never derive it from untrusted input.
 
-`S3_ENDPOINT` is trusted operator configuration. Sim accepts HTTP and private hosts without its outbound-request guard; do not derive it from untrusted input.
+| Store | `AWS_REGION` | `S3_ENDPOINT` | `S3_FORCE_PATH_STYLE` |
+|---|---|---|---|
+| [Cloudflare R2](https://developers.cloudflare.com/r2/api/s3/) | `auto` | `https://<account-id>.r2.cloudflarestorage.com` | Unset |
+| [MinIO](https://min.io/docs/minio/linux/index.html) without bucket subdomain routing | The region its operator configured, e.g. `us-east-1` | `https://minio.example.com` | `true` |
+| [RustFS](https://rustfs.com/) | Your installation's region | `https://rustfs.example.com` | `true` |
+| [Ceph RGW](https://docs.ceph.com/en/latest/radosgw/s3/commons/) | Your installation's region | Your RGW endpoint | Either, when DNS is configured |
+
+For another provider, such as [Backblaze B2](https://www.backblaze.com/cloud-storage), verify signed uploads, multipart completion, and lifecycle behavior against its S3 support.
 
 <Callout type="warn">
-  **The endpoint must be reachable from your users' browsers, and the bucket needs CORS.** Uploads use presigned `PUT` requests sent **directly from the browser** to `S3_ENDPOINT` (downloads are proxied back through the app, so they only need server-side reachability). This means:
+  **Browsers must reach the endpoint, and the bucket needs CORS.** Uploads are presigned `PUT` requests sent from the browser to `S3_ENDPOINT`; downloads are proxied through the app.
 
-  - A purely internal endpoint (e.g. `https://minio.internal:9000` that only the app pods can resolve) will let the server start cleanly but **uploads will fail in the browser**. Use an endpoint your users can reach.
-  - Configure a **CORS policy** on the bucket that allows your Sim origin with `PUT` and `GET`, and `AllowedHeaders: ["*"]`. With a custom endpoint, the browser sends the upload's metadata as signed `x-amz-meta-*` headers alongside `Content-Type` and `If-None-Match`, because many S3-compatible stores ignore metadata passed in the URL. If you list headers individually, include all of them. On MinIO, check the server-wide origin settings and any reverse proxy as well as the bucket policy; do not assume CORS is already configured.
-  - Sim adds the `S3_ENDPOINT` origin (and its bucket subdomains, unless `S3_FORCE_PATH_STYLE` is set) to its Content Security Policy, so the browser may upload there.
+  - An endpoint only the app can resolve (e.g. `https://minio.internal:9000`) starts cleanly, but **uploads fail in the browser**. On an `https://` Sim origin, an `http://` endpoint is blocked as mixed content.
+  - Allow your Sim origin with `PUT` and `GET` and `AllowedHeaders: ["*"]`. The browser sends the upload's metadata as signed `x-amz-meta-*` headers with `Content-Type` and `If-None-Match`; if you list headers individually, include all of them. On MinIO, check the server-wide origin settings and any reverse proxy too.
+  - Sim adds the `S3_ENDPOINT` origin (and its bucket subdomains, unless `S3_FORCE_PATH_STYLE` is set) to its Content Security Policy.
 </Callout>
-
-<Tabs items={['Cloudflare R2', 'MinIO', 'RustFS']}>
-  <Tab value="Cloudflare R2">
-
-[Cloudflare R2](https://developers.cloudflare.com/r2/api/s3/) uses virtual-hosted style (the default) and the region `auto`:
-
-```bash
-AWS_REGION=auto
-S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-AWS_ACCESS_KEY_ID='<r2-access-key-id>'
-AWS_SECRET_ACCESS_KEY='<r2-secret-access-key>'
-S3_BUCKET_NAME=myorg-sim-workspace-files
-S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
-```
-
-Leave `S3_FORCE_PATH_STYLE` unset — R2 supports the default virtual-hosted addressing.
-
-  </Tab>
-  <Tab value="MinIO">
-
-For a [MinIO](https://min.io/docs/minio/linux/index.html) endpoint without bucket subdomain routing, use path-style addressing and the region configured by its operator. [Ceph RGW](https://docs.ceph.com/en/latest/radosgw/s3/commons/) supports both addressing styles when DNS is configured:
-
-```bash
-AWS_REGION=us-east-1
-S3_ENDPOINT=https://minio.example.com   # must be reachable from users' browsers, not app-pods-only
-S3_FORCE_PATH_STYLE=true
-AWS_ACCESS_KEY_ID='<minio-access-key>'
-AWS_SECRET_ACCESS_KEY='<minio-secret-key>'
-S3_BUCKET_NAME=myorg-sim-workspace-files
-S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
-```
-
-`http://` works server-side, but since the browser uploads directly to this endpoint, prefer a TLS endpoint your users can reach (a mixed-content `http://` target will be blocked on an `https://` Sim origin).
-
-  </Tab>
-  <Tab value="RustFS">
-
-For [RustFS](https://rustfs.com/), configure the endpoint, access key/secret, and region for your installation. This example uses path-style addressing:
-
-```bash
-AWS_REGION=us-east-1
-S3_ENDPOINT=https://rustfs.example.com   # must be reachable from users' browsers
-S3_FORCE_PATH_STYLE=true
-AWS_ACCESS_KEY_ID='<rustfs-access-key>'
-AWS_SECRET_ACCESS_KEY='<rustfs-secret-key>'
-S3_BUCKET_NAME=myorg-sim-workspace-files
-S3_EXECUTION_FILES_BUCKET_NAME=myorg-sim-execution-files
-```
-
-The same browser-reachability and CORS requirements apply.
-
-  </Tab>
-</Tabs>
 
 ## Apply the configuration
 
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Add the storage variables to the `.env` file used by `docker-compose.prod.yml`, then restart:
-
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
-
-New uploads now use the selected backend. Preserve any existing local files until you have migrated them; changing the storage configuration does not copy their bytes.
+Add the variables to `.env` and run `docker compose -f docker-compose.prod.yml up -d`, or let `npx sim-setup add storage` write them.
 
   </Tab>
   <Tab value="Kubernetes (Helm)">
 
-Set the variables under `app.env` (non-secret, e.g. region and bucket names) and supply credentials through a secret. The chart ships a complete example at `helm/sim/examples/values-aws.yaml`:
+Set region and bucket names under `app.env` and supply credentials through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores); on EKS, prefer IRSA and leave the access keys unset. `helm/sim/examples/values-aws.yaml` has a complete example.
 
 ```yaml
 app:
@@ -458,39 +321,24 @@ app:
     S3_EXECUTION_FILES_BUCKET_NAME: "myorg-sim-execution-files"
 ```
 
-On EKS, prefer **IRSA**: attach the IAM policy to the service account's role and leave the access-key variables unset.
-
   </Tab>
 </Tabs>
 
+New uploads use the selected backend. Changing the configuration does not copy existing files, so keep local files until you have migrated them.
+
 ## Configure incomplete multipart cleanup
 
-Sim uploads directly to a create-only final object key and keeps upload-session state in PostgreSQL.
-The `/api/cron/cleanup-tasks` endpoint claims expired sessions before deleting uploaded objects or aborting provider multipart state. **Neither shipped scheduler calls this endpoint.** Configure an authenticated operator-owned schedule as shown in [Background jobs](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Provider lifecycle cleanup is a second layer for multipart state that outlives its database row:
+Sim uploads directly to a create-only final object key and keeps upload-session state in PostgreSQL. The `/api/cron/cleanup-tasks` endpoint expires sessions and aborts their provider multipart state, but **no shipped scheduler calls it**: schedule it yourself as in [Background jobs](/platform/self-hosting/background-jobs#schedule-upload-session-cleanup). Provider lifecycle rules are a second layer for multipart state that outlives its database row:
 
-- On AWS S3 and Google Cloud Storage, abort incomplete multipart uploads after two days on every
-  Sim bucket.
-- Azure automatically removes uncommitted blocks after seven days.
-- For an S3-compatible provider, configure incomplete-multipart cleanup when its lifecycle
-  implementation supports it. Check the provider's documentation because support varies.
+- On S3 and GCS, abort incomplete multipart uploads after two days on every Sim bucket.
+- Azure removes uncommitted blocks after seven days on its own.
+- On an S3-compatible store, configure incomplete-multipart cleanup where its lifecycle support allows.
 
-The provider window should exceed the 24-hour upload-session lifetime so an in-progress completion
-can still recover. Do not add an object-expiration rule for final upload keys.
-
-<Callout type="warn">
-  Object expiration and incomplete-multipart cleanup are different lifecycle operations. Configure
-  the incomplete-multipart operation; expiring objects does not remove abandoned multipart parts.
-</Callout>
+Keep the provider window above the 24-hour upload-session lifetime so an in-progress completion can recover. Configure the incomplete-multipart operation, not object expiration: expiring objects does not remove abandoned parts, and final upload keys must not expire.
 
 ## Verify storage
 
-After restarting with the new configuration:
-
-1. Open the app and upload a document to a knowledge base (or set a profile picture).
-2. Confirm an object appears in the corresponding bucket/container.
-3. Reload the page — the file should still render (downloads stream back through the app at `/api/files/serve`).
-
-If uploads fail, check the app logs for credential or permission errors (see [Troubleshooting](/platform/self-hosting/troubleshooting)).
+Upload a document to a knowledge base (or set a profile picture), confirm an object appears in the bucket or container, then reload the page: the file is served back through the app at `/api/files/serve`. If uploads fail, see [Troubleshooting](/platform/self-hosting/troubleshooting#file-uploads-fail).
 
 ## Related docs
 

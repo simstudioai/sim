@@ -15,7 +15,7 @@ Every endpoint expects `CRON_SECRET` as a bearer token, and the app and schedule
 curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/schedules/execute
 ```
 
-Generate it with `openssl rand -hex 32`. The shipped schedulers call the app's internal address; keep these endpoints off the public internet, where `CRON_SECRET` would be their only protection.
+The shipped schedulers call the app's internal address; keep these endpoints off the public internet, where `CRON_SECRET` would be their only protection.
 
 ## Kubernetes
 
