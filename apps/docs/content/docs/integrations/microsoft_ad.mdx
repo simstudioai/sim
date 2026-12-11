@@ -46,10 +46,12 @@ Sim requests these scopes when someone connects an Azure AD account. For a self-
 | `offline_access` | Access account when not using the application |
 | `User-PasswordProfile.ReadWrite.All` |  |
 | `User.DeleteRestore.All` |  |
+| `IdentityRiskyUser.Read.All` |  |
+| `IdentityRiskyUser.ReadWrite.All` |  |
 
 ## Use the block [#usage-instructions]
 
-Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.
+Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, act on risky users, and read registered devices and conditional access policies. Can also trigger a workflow when a user or group changes. Device writes are not supported.
 
 ## Actions
 
@@ -1612,4 +1614,140 @@ Re-apply a user's group-based licenses, for example after fixing a license error
 
 </ReferenceDetails>
 
+### List Azure AD Risky Users
+
+List the users Microsoft Entra ID Protection considers at risk. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Reader, Security Operator, Security Administrator or Global Reader.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | OData $filter, e.g. riskLevel eq 'high' or riskState eq 'atRisk' |
+| `top` | number | No | Maximum number of risky users to return per page \(max 500\) |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `riskyUsers` | array | Users considered at risk |
+|   ↳ `id` | string | User object ID |
+|   ↳ `userDisplayName` | string | Display name |
+|   ↳ `userPrincipalName` | string | User principal name |
+|   ↳ `riskLevel` | string | low, medium, high, hidden or none |
+|   ↳ `riskState` | string | none, confirmedSafe, remediated, dismissed, atRisk or confirmedCompromised |
+|   ↳ `riskDetail` | string | Details of the detected risk |
+|   ↳ `riskLastUpdatedDateTime` | string | When the risk last changed |
+|   ↳ `isDeleted` | boolean | Whether the user is deleted |
+|   ↳ `isProcessing` | boolean | Whether Microsoft is still updating the risk state |
+| `riskyUserCount` | number | Number of risky users returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### Dismiss Azure AD User Risk
+
+Dismiss the risk of one or more users in Microsoft Entra ID Protection, setting their risk level to none. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userIds` | string | Yes | Comma-separated object IDs of the users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `dismissed` | boolean | Whether the risk was dismissed |
+| `userIds` | array | Object IDs of the users |
+
+</ReferenceDetails>
+
+### Confirm Azure AD User Compromised
+
+Confirm that one or more users are compromised in Microsoft Entra ID Protection, setting their risk level to high. Risk-based policies can then block them. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userIds` | string | Yes | Comma-separated object IDs of the users |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `confirmed` | boolean | Whether the users were confirmed compromised |
+| `userIds` | array | Object IDs of the users |
+
+</ReferenceDetails>
+
+
+
+## Triggers
+
+A trigger starts a workflow when a supported event occurs in this service.
+
+These triggers poll for new data on a schedule.
+
+### Azure AD Change Trigger
+
+Triggers when users or groups are created, updated, or deleted in Azure AD (Microsoft Entra ID)
+
+<ReferenceDetails label="Configuration and outputs">
+
+#### Configuration
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `triggerCredentials` | string | Yes | Connect a Microsoft account that can read users and groups. |
+| `watchedResource` | string | Yes | Which directory objects to watch. |
+| `changeTypeFilter` | string | No | Only trigger for one kind of change. Defaults to all changes. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `eventType` | string | Change type: "created", "updated", "deleted", or "members_changed". A restored object is reported as updated. |
+| `resource` | string | What changed: "users" or "groups" |
+| `objectId` | string | Object ID of the user or group |
+| `permanentlyDeleted` | boolean | For a deletion, whether the object can no longer be restored. A deleted user can be reported again about 30 days later, when the deletion becomes permanent. |
+| `user` | object |  |
+|   ↳ `id` | string | User object ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `givenName` | string | First name |
+|   ↳ `surname` | string | Last name |
+|   ↳ `userPrincipalName` | string | User principal name |
+|   ↳ `mail` | string | Email address |
+|   ↳ `jobTitle` | string | Job title |
+|   ↳ `department` | string | Department |
+|   ↳ `companyName` | string | Company name |
+|   ↳ `officeLocation` | string | Office location |
+|   ↳ `employeeId` | string | Employee ID |
+|   ↳ `userType` | string | Member or Guest |
+|   ↳ `accountEnabled` | boolean | Whether the account can sign in |
+|   ↳ `usageLocation` | string | Two-letter country code |
+|   ↳ `createdDateTime` | string | When the user was created |
+| `group` | object |  |
+|   ↳ `id` | string | Group object ID |
+|   ↳ `displayName` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `mail` | string | Group email address |
+|   ↳ `mailEnabled` | boolean | Whether mail is enabled |
+|   ↳ `securityEnabled` | boolean | Whether it is a security group |
+|   ↳ `groupTypes` | json | Group types |
+|   ↳ `visibility` | string | Group visibility |
+|   ↳ `createdDateTime` | string | When the group was created |
+|   ↳ `membersAdded` | json | Object IDs of members added |
+|   ↳ `membersRemoved` | json | Object IDs of members removed |
+| `timestamp` | string | When Sim read the change, in ISO format |
+
+</ReferenceDetails>
 

@@ -5,7 +5,7 @@ import { safeUrlPathSegment } from '@/tools/url-path'
  * Splits a comma or newline separated list of identifiers into a trimmed, de-duplicated array.
  * Used for Microsoft Graph parameters that take GUID collections (SKU IDs, service plan IDs).
  */
-function parseIdList(value: string | undefined | null): string[] {
+export function parseIdList(value: string | undefined | null): string[] {
   if (!value) return []
   const seen = new Set<string>()
   for (const raw of value.split(/[\n,]/)) {

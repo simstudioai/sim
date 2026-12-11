@@ -3,6 +3,7 @@ import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, parseOptionalBooleanInput, toolCallArg } from '@/blocks/utils'
+import { getTrigger } from '@/triggers'
 
 /**
  * A Yes/No dropdown value as a boolean: `'true'` is true and any other string (including a blank
@@ -93,6 +94,7 @@ const PAGED_OPERATIONS = [
   'list_conditional_access_policies',
   'list_deleted_items',
   'list_group_owners',
+  'list_risky_users',
 ]
 
 /**
@@ -138,6 +140,7 @@ const FILTER_FIELD_BY_OPERATION: Record<string, string> = {
   list_conditional_access_policies: 'policyFilter',
   list_role_definitions: 'roleDefinitionFilter',
   list_role_assignments: 'roleAssignmentFilter',
+  list_risky_users: 'riskyUserFilter',
 }
 
 /** The subBlock each operation reads its `$search` term from. */
@@ -154,6 +157,9 @@ const LICENSE_CHANGE_OPERATIONS = ['assign_license', 'assign_group_license']
 /** Operations that add or remove a group owner. */
 const GROUP_OWNER_OPERATIONS = ['add_group_owner', 'remove_group_owner']
 
+/** Operations that change the risk of a list of users. */
+const USER_RISK_OPERATIONS = ['dismiss_user_risk', 'confirm_user_compromised']
+
 /** Operations that act on a single device object. */
 const DEVICE_ID_OPERATIONS = ['get_device']
 
@@ -169,7 +175,7 @@ export const MicrosoftAdBlock: BlockConfig = {
   name: 'Azure AD',
   description: 'Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)',
   longDescription:
-    'Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.',
+    'Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, act on risky users, and read registered devices and conditional access policies. Can also trigger a workflow when a user or group changes. Device writes are not supported.',
   docsLink: 'https://docs.sim.ai/integrations/microsoft_ad',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -177,6 +183,13 @@ export const MicrosoftAdBlock: BlockConfig = {
   icon: AzureIcon,
   canvasPresentation: {
     defaultTitle: 'Azure AD',
+    triggerSentences: {
+      default: [
+        'Run on a directory change',
+        { text: 'in', field: 'watchedResource', core: true },
+        { text: ', limited to', field: 'changeTypeFilter' },
+      ],
+    },
     sentences: {
       byOperation: {
         list_users: [
@@ -324,6 +337,9 @@ export const MicrosoftAdBlock: BlockConfig = {
           { text: ', adding', field: 'addSkuIds' },
           { text: ', removing', field: 'removeSkuIds' },
         ],
+        list_risky_users: ['List risky users', { text: ', where', field: 'riskyUserFilter' }],
+        dismiss_user_risk: [{ text: 'Dismiss the risk of', field: 'userIds', core: true }],
+        confirm_user_compromised: [{ text: 'Confirm compromised', field: 'userIds', core: true }],
         reprocess_license_assignment: [
           { text: 'Reprocess licenses for', field: 'userId', core: true },
         ],
@@ -396,6 +412,9 @@ export const MicrosoftAdBlock: BlockConfig = {
         { label: 'Delete Role Assignment', id: 'delete_role_assignment' },
         { label: 'Assign Group License', id: 'assign_group_license' },
         { label: 'Reprocess License Assignment', id: 'reprocess_license_assignment' },
+        { label: 'List Risky Users', id: 'list_risky_users' },
+        { label: 'Dismiss User Risk', id: 'dismiss_user_risk' },
+        { label: 'Confirm User Compromised', id: 'confirm_user_compromised' },
       ],
       value: () => 'list_users',
     },
@@ -1080,6 +1099,23 @@ export const MicrosoftAdBlock: BlockConfig = {
       condition: { field: 'operation', value: 'delete_role_assignment' },
       required: { field: 'operation', value: 'delete_role_assignment' },
     },
+    {
+      id: 'riskyUserFilter',
+      title: 'Filter',
+      type: 'short-input',
+      placeholder: "e.g., riskLevel eq 'high'",
+      condition: { field: 'operation', value: 'list_risky_users' },
+      mode: 'advanced',
+    },
+    {
+      id: 'userIds',
+      title: 'User IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated user object IDs',
+      condition: { field: 'operation', value: USER_RISK_OPERATIONS },
+      required: { field: 'operation', value: USER_RISK_OPERATIONS },
+    },
+    ...getTrigger('microsoft_ad_poller').subBlocks,
   ],
   tools: {
     access: [
@@ -1136,6 +1172,9 @@ export const MicrosoftAdBlock: BlockConfig = {
       'microsoft_ad_delete_role_assignment',
       'microsoft_ad_assign_group_license',
       'microsoft_ad_reprocess_license_assignment',
+      'microsoft_ad_list_risky_users',
+      'microsoft_ad_dismiss_user_risk',
+      'microsoft_ad_confirm_user_compromised',
     ],
     config: {
       tool: (params) => `microsoft_ad_${params.operation}`,
@@ -1281,6 +1320,8 @@ export const MicrosoftAdBlock: BlockConfig = {
     roleDefinitionId: { type: 'string' },
     directoryScopeId: { type: 'string' },
     roleAssignmentId: { type: 'string' },
+    riskyUserFilter: { type: 'string' },
+    userIds: { type: 'string' },
   },
   outputs: {
     users: {
@@ -1488,6 +1529,15 @@ export const MicrosoftAdBlock: BlockConfig = {
         'The administrator role assignment that was created (id, principalId, roleDefinitionId, directoryScopeId)',
     },
     roleAssignmentId: { type: 'string', description: 'ID of the role assignment that was removed' },
+    riskyUsers: {
+      type: 'array',
+      description:
+        'Risky users (id, userDisplayName, userPrincipalName, riskLevel, riskState, riskDetail, riskLastUpdatedDateTime, isDeleted, isProcessing)',
+    },
+    riskyUserCount: { type: 'number', description: 'Number of risky users returned' },
+    dismissed: { type: 'boolean', description: "True when the users' risk was dismissed" },
+    confirmed: { type: 'boolean', description: 'True when the users were confirmed compromised' },
+    userIds: { type: 'array', description: 'Object IDs of the users whose risk changed' },
     reprocessed: {
       type: 'boolean',
       description: "True when the user's group-based licenses were reprocessed",
@@ -1496,6 +1546,10 @@ export const MicrosoftAdBlock: BlockConfig = {
       type: 'string',
       description: 'Continuation URL for the next page, present only when more results exist',
     },
+  },
+  triggers: {
+    enabled: true,
+    available: ['microsoft_ad_poller'],
   },
 }
 

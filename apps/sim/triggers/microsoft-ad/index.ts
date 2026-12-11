@@ -1,0 +1,1 @@
+export { microsoftAdPollingTrigger } from './poller'
