@@ -4,8 +4,8 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
   GraphUploadSessionError,
-  ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
   uploadToGraphSession,
 } from '@/lib/internal/microsoft-graph/upload-session'
 import {
@@ -166,7 +166,7 @@ async function uploadToOneDrive(
       uploadUrl,
       content: [buffer],
       totalBytes: buffer.length,
-      fragmentBytes: ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
+      fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
       signal,
     })
   } catch (error) {

@@ -1,6 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { toRecord } from '@sim/utils/object'
+import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import {
   createPinnedConnectionPool,
   type SecureFetchOptions,
@@ -11,6 +13,7 @@ import { extractGraphErrorMessage } from '@/tools/microsoft_ad/utils'
 
 const MAX_UPLOAD_RESPONSE_BYTES = 2 * 1024 * 1024
 const SESSION_CANCEL_TIMEOUT_MS = 10_000
+const MAX_FRAGMENT_ATTEMPTS = 3
 
 const GRAPH_UPLOAD_UNIT_BYTES = 320 * 1024
 
@@ -22,12 +25,12 @@ const GRAPH_UPLOAD_UNIT_BYTES = 320 * 1024
 export const OUTLOOK_UPLOAD_FRAGMENT_BYTES = 10 * GRAPH_UPLOAD_UNIT_BYTES
 
 /**
- * OneDrive sessions need every fragment but the last to be a multiple of 320 KiB, under 60 MiB;
+ * OneDrive and SharePoint sessions need every fragment but the last to be a multiple of 320 KiB, under 60 MiB;
  * Microsoft recommends 5–10 MiB.
  *
  * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
  */
-export const ONEDRIVE_UPLOAD_FRAGMENT_BYTES = 32 * GRAPH_UPLOAD_UNIT_BYTES
+export const DRIVE_UPLOAD_FRAGMENT_BYTES = 32 * GRAPH_UPLOAD_UNIT_BYTES
 
 const logger = createLogger('GraphUploadSession')
 
@@ -48,6 +51,11 @@ function parseJson(text: string): Record<string, unknown> {
   } catch {
     return {}
   }
+}
+
+/** 507 Insufficient Storage is a full drive, which a retry cannot fix. */
+function isRetryable(status: number): boolean {
+  return status === 429 || (status >= 500 && status !== 507)
 }
 
 /** Splits bytes into fragments of exactly `size`, plus a shorter final one. */
@@ -87,7 +95,7 @@ interface GraphSessionUpload {
 /**
  * Sends `content` to a Graph upload session in sequential fragments of `fragmentBytes` and returns
  * the final response's JSON body (`{}` when Graph returns none, as Outlook attachment sessions do).
- * A failed or cancelled upload deletes the session.
+ * Throttling and server errors are retried. A failed or cancelled upload deletes the session.
  *
  * The URL is preauthenticated and on another host: Graph documents that an `Authorization` header
  * can fail the request with a 401, so none is sent. It comes from a Graph response rather than
@@ -117,19 +125,26 @@ export async function uploadToGraphSession({
       profile: 'contentFetch',
       connectionPool,
     })
-  const fragments = fragmentsOf(content, fragmentBytes)
-  try {
-    signal?.throwIfAborted()
-    let start = 0
-    for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
-      const fragment = next.value
-      const end = start + fragment.length
-      const isLast = end === totalBytes
-      // Graph commits the file on the fragment that reaches the declared total, so confirm nothing
-      // follows it before sending it.
-      if (end > totalBytes || (isLast && !(await fragments.next()).done)) {
-        throw new GraphUploadSessionError('File is larger than its expected size', 500)
-      }
+
+  /**
+   * Whether the session already holds every byte before `end`. A retried fragment that Graph
+   * stored before failing the first attempt comes back 416; the session status says so.
+   */
+  const holdsBytesBefore = async (end: number): Promise<boolean> => {
+    const response = await request({ method: 'GET', signal })
+    const { nextExpectedRanges } = parseJson(await response.text())
+    if (!response.ok || !Array.isArray(nextExpectedRanges)) return false
+    return Number.parseInt(nextExpectedRanges[0], 10) >= end
+  }
+
+  /** Sends the bytes from `start`, and returns Graph's answer to the range that completes the file. */
+  const sendFragment = async (
+    fragment: Buffer,
+    start: number
+  ): Promise<Record<string, unknown> | undefined> => {
+    const end = start + fragment.length
+    const isLast = end === totalBytes
+    for (let attempt = 1; ; attempt++) {
       signal?.throwIfAborted()
       const response = await request({
         method: 'PUT',
@@ -142,21 +157,51 @@ export async function uploadToGraphSession({
       })
       const body = parseJson(await response.text())
       signal?.throwIfAborted()
-      if (!response.ok) {
-        throw new GraphUploadSessionError(
-          extractGraphErrorMessage(body, `Upload failed with HTTP ${response.status}`),
-          response.status
-        )
-      }
-      if (isLast) {
+      if (response.ok) {
+        if (!isLast) return undefined
         if (response.status === 202) {
           throw new GraphUploadSessionError('Microsoft Graph did not finish the upload', 502)
         }
         return body
       }
+      if (isRetryable(response.status) && attempt < MAX_FRAGMENT_ATTEMPTS) {
+        await interruptibleSleep(
+          backoffWithJitter(attempt, parseRetryAfter(response.headers.get('retry-after'))),
+          signal
+        )
+        continue
+      }
+      // Only a range before the last can be confirmed: completing the file ends the session.
+      if (response.status === 416 && attempt > 1 && !isLast && (await holdsBytesBefore(end))) {
+        return undefined
+      }
+      throw new GraphUploadSessionError(
+        extractGraphErrorMessage(body, `Upload failed with HTTP ${response.status}`),
+        response.status
+      )
+    }
+  }
+
+  const fragments = fragmentsOf(content, fragmentBytes)
+  try {
+    signal?.throwIfAborted()
+    const changedSize = () =>
+      new GraphUploadSessionError('File changed size while it was being uploaded', 500)
+    let start = 0
+    for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
+      const end = start + next.value.length
+      // Graph refuses a short fragment anywhere but the end of the file.
+      if (end > totalBytes || (end < totalBytes && next.value.length < fragmentBytes)) {
+        throw changedSize()
+      }
+      // Graph commits the file on the fragment that reaches the declared total, so confirm nothing
+      // follows it before sending it.
+      if (end === totalBytes && !(await fragments.next()).done) throw changedSize()
+      const completed = await sendFragment(next.value, start)
+      if (completed) return completed
       start = end
     }
-    throw new GraphUploadSessionError('File is smaller than its expected size', 500)
+    throw changedSize()
   } catch (error) {
     try {
       // The run's signal may already be aborted, so the cleanup gets its own short deadline.

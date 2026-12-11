@@ -258,6 +258,15 @@ export class RateLimiter {
     }
   }
 
+  /** Empties a {@link checkRateLimitDirect} bucket. Never throws: a bucket left in place refills. */
+  async resetRateLimitDirect(storageKey: string): Promise<void> {
+    try {
+      await this.storage.resetBucket(storageKey)
+    } catch (error) {
+      logger.error('Failed to reset rate limit', { error: toError(error).message, storageKey })
+    }
+  }
+
   async resetRateLimit(rateLimitKey: string): Promise<void> {
     try {
       await Promise.all([

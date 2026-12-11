@@ -15,8 +15,8 @@ import {
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
   GraphUploadSessionError,
-  ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
   uploadToGraphSession,
 } from '@/lib/internal/microsoft-graph/upload-session'
 import { OneDriveOperationError } from '@/lib/internal/onedrive/errors'
@@ -531,7 +531,7 @@ async function uploadInSession(
         uploadUrl: session.uploadUrl,
         content: storedFileBytes(userFile),
         totalBytes,
-        fragmentBytes: ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
+        fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
         signal: context.signal,
       })
     )
