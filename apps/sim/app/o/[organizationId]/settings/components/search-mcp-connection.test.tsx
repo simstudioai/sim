@@ -90,6 +90,10 @@ describe('Search MCP client connection', () => {
     { allowed: ['devin', 'https://claude.ai'], offered: ['Claude', 'Devin'] },
     { allowed: ['devin', 'cursor'], offered: ['Devin'] },
     {
+      allowed: ['command-line', 'https://www.cursor.com'],
+      offered: ['Codex', 'Claude Code', 'Other'],
+    },
+    {
       allowed: ['cursor', 'command-line'],
       offered: ['Codex', 'Claude Code', 'Cursor'],
     },

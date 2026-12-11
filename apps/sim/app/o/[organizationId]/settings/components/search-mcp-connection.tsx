@@ -32,6 +32,7 @@ const CLIENTS = [
     value: 'cursor',
     label: 'Cursor',
     callbacks: [
+      'cursor://anysphere.cursor-mcp/oauth/callback',
       'https://www.cursor.com/agents/mcp/oauth/callback',
       'http://localhost:8787/callback',
     ],
