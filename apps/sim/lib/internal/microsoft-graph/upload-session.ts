@@ -104,7 +104,6 @@ export async function uploadToGraphSession({
   if (totalBytes === 0) {
     throw new GraphUploadSessionError('Cannot upload an empty file through an upload session', 400)
   }
-  signal?.throwIfAborted()
   const validation = await validateUrlWithDNS(uploadUrl, 'uploadUrl', 'contentFetch')
   if (!validation.isValid) {
     throw new GraphUploadSessionError(validation.error || 'Invalid upload URL', 502)
@@ -120,6 +119,7 @@ export async function uploadToGraphSession({
     })
   const fragments = fragmentsOf(content, fragmentBytes)
   try {
+    signal?.throwIfAborted()
     let start = 0
     for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
       const fragment = next.value
@@ -165,6 +165,9 @@ export async function uploadToGraphSession({
         signal: AbortSignal.timeout(SESSION_CANCEL_TIMEOUT_MS),
       })
       await response.body?.cancel()
+      if (!response.ok && response.status !== 404) {
+        logger.warn('Graph refused to cancel an upload session', { status: response.status })
+      }
     } catch (cancelError) {
       logger.warn('Failed to cancel Graph upload session', { error: getErrorMessage(cancelError) })
     }

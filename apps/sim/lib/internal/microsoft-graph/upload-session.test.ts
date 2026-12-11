@@ -52,6 +52,23 @@ describe('uploadToGraphSession', () => {
     expect(Buffer.concat(received).equals(file)).toBe(true)
   })
 
+  it('cancels the session when the run is cancelled before the first fragment', async () => {
+    mockSecureFetchWithPinnedIP.mockImplementation(async () => new Response(null, { status: 204 }))
+
+    await expect(
+      uploadToGraphSession({
+        uploadUrl: 'https://contoso-my.sharepoint.com/upload/session-1',
+        content: [Buffer.from('file')],
+        totalBytes: 4,
+        fragmentBytes: ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
+        signal: AbortSignal.abort(),
+      })
+    ).rejects.toThrow()
+    expect(mockSecureFetchWithPinnedIP.mock.calls.map(([, , init]) => init.method)).toEqual([
+      'DELETE',
+    ])
+  })
+
   it('cancels the session and fails when Graph accepts the last fragment without finishing', async () => {
     mockSecureFetchWithPinnedIP.mockImplementation(async () => new Response(null, { status: 202 }))
 
