@@ -65,7 +65,10 @@ interface NativeProvider {
   involvingMeOnly?: true
   /** The permission finding someone other than `me` by email needs; without it only `me` applies. */
   involvingByEmailScope?: string
-  /** Plain queries must contain every word, so an underfilled search retries with any term. */
+  /**
+   * Plain queries must contain every word, so an underfilled search retries with any term. GitLab
+   * also requires every word but is too slow for a second pass, so it drops stopwords instead.
+   */
   requiresEveryTerm?: true
   /**
    * Full text for a search preview, for providers whose search returns only an excerpt or
@@ -298,7 +301,7 @@ const LIVE_SEARCH_PROVIDERS = {
       'issues and merge requests they authored or are assigned to and merge requests they review, plus, with kind commits, commits they authored within a project; code and wiki are skipped',
     guide: {
       syntax:
-        'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches every type the source serves except commits (issues, merge requests, code, and wiki where configured). Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude.',
+        'Plain search terms with kind issues, merge_requests, code, wiki or commits, on administrator-configured projects only; no kind searches every type the source serves except commits (issues, merge requests, code, and wiki where configured). Under basic or advanced search, code and wiki accept filename:, path: and extension: filters (-filename: or -extension: excludes files); where exact code search handles code, use file:<regex> and lang: instead. Advanced search also accepts "exact phrase", | for OR and -word to exclude. GitLab matches only items holding every word, so issue, merge request and wiki searches leave out common words such as how, to and the unless the query quotes a phrase.',
       scope:
         'accountId targets one configured project or group source; project narrows a group to one project. Follow skipped-account statuses by repeating the query in nativeQueries with one accountId per entry, up to nine query entries per call. kind commits searches commit messages; dates filter commits by commit date, newest first, within a project.',
       example: 'connection timeout',

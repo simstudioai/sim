@@ -94,6 +94,23 @@ export function significantTerms(query: string): string[] {
 const isStopword = (term: string) =>
   STOPWORDS.has(term.toLowerCase()) && !(term.length === 2 && term === term.toUpperCase())
 
+/**
+ * A query without its stopwords, its other words and operators kept in order, for providers whose
+ * text search requires every word: a question such as `how to diagnose the battery` otherwise
+ * matches only items that also contain `how`, `to` and `the`. Sentence punctuation ending a word is
+ * dropped, but brackets are kept since they are search syntax. A query quoting a phrase
+ * is kept as written, since the phrase is exact text, and so is one made only of stopwords.
+ */
+export function withoutStopwords(query: string): string {
+  const text = query.trim()
+  if (text.includes('"')) return text
+  const kept = text
+    .split(/\s+/)
+    .map((word) => word.replace(/[,;:!?]+$/, ''))
+    .filter((word) => word && !isStopword(word))
+  return kept.length ? kept.join(' ') : text
+}
+
 function distinctTerms(
   query: string,
   keyOf: (term: string) => string,

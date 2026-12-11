@@ -4,6 +4,7 @@ import {
   holdsHalfTheTerms,
   jiraTextClause,
   queryRelevance,
+  withoutStopwords,
 } from '@/lib/sim-search/live/text-match'
 
 describe('text match clauses', () => {
@@ -114,6 +115,19 @@ describe('text match clauses', () => {
     it('ranks a two-letter acronym in capitals but not the same word in lowercase', () => {
       expect(queryRelevance('IT onboarding')('IT onboarding', '')).toEqual([2, 2, 1])
       expect(queryRelevance('reset it')('Reset it', '')).toEqual([1, 1, 0.5])
+    })
+  })
+
+  describe('withoutStopwords', () => {
+    it('keeps filters, operators and acronyms while dropping common words', () => {
+      expect(withoutStopwords('how is IT handling the path:src/ cache | redis -legacy?')).toBe(
+        'IT handling path:src/ cache | redis -legacy'
+      )
+    })
+
+    it('keeps a query that quotes a phrase, or holds only stopwords, as written', () => {
+      expect(withoutStopwords('"how to" in the docs')).toBe('"how to" in the docs')
+      expect(withoutStopwords('how to')).toBe('how to')
     })
   })
 })
