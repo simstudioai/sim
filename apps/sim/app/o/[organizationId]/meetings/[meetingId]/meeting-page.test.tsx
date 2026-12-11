@@ -2,6 +2,10 @@
 
 import { act, useState } from 'react'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
+import {
+  organizationProviderMock,
+  organizationProviderMockFns,
+} from '@sim/testing/mocks/organization-provider.mock'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,12 +35,7 @@ vi.mock('@/hooks/queries/meetings', () => ({
   isRefused: () => false,
   isRecording: () => false,
 }))
-vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => ({
-  useOrganizationContext: () => ({
-    mothershipAvailable: true,
-    searchAccess: { memberScoped: true },
-  }),
-}))
+vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/app/o/[organizationId]/meetings/use-record-meeting', () => ({
   useResumeMeeting: () => null,
 }))
@@ -78,6 +77,10 @@ const isChatShown = () => container.querySelector('section')?.classList.contains
 
 describe('asking about a meeting on its page', () => {
   beforeEach(async () => {
+    organizationProviderMockFns.mockUseOrganizationContext.mockReturnValue({
+      mothershipAvailable: true,
+      searchAccess: { memberScoped: true },
+    })
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     chats = 0
     ask.mockImplementation(function Chat({ className }: { className?: string }) {
