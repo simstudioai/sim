@@ -2155,7 +2155,6 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -2530,7 +2529,6 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -3930,7 +3928,6 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -4011,7 +4008,6 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -4168,7 +4164,6 @@ export type CreatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4246,7 +4241,6 @@ type CreatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -5669,7 +5663,6 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -5750,7 +5743,6 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -6830,7 +6822,6 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -6940,7 +6931,6 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -8673,7 +8663,6 @@ type GetPermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -11171,7 +11160,6 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -11734,7 +11722,6 @@ export type ListBillingLogsQuery = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
-    | 'meeting'
   workspaceId?: string
   period?: '1d' | '7d' | '30d' | 'all' | 'custom'
   startDate?: string
@@ -11757,7 +11744,6 @@ type ListBillingLogsResponseRef0 = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
-    | 'meeting'
   workspaceId: string | null
   workflow: {
     id: string
@@ -12731,7 +12717,6 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -12841,7 +12826,6 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -12952,7 +12936,6 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -13156,7 +13139,6 @@ export type ListOrganizationUsageEventsQuery = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
-    | 'meeting'
   limit?: number
   cursor?: string
   sortBy?: 'createdAt'
@@ -13177,7 +13159,6 @@ type ListOrganizationUsageEventsResponseRef0 = {
     | 'enrichment'
     | 'voice-output'
     | 'api-tool'
-    | 'meeting'
   description: string
   workflowName: string | null
   credits: number
@@ -13379,7 +13360,6 @@ type ListPermissionGroupsResponseRef0 = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -15776,7 +15756,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
-            | 'disableMeetingRecording'
         }
       | {
           kind: 'integration'
@@ -15870,7 +15849,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
-      | 'disableMeetingRecording'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15938,7 +15916,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
-            | 'disableMeetingRecording'
         }
       | {
           kind: 'integration'
@@ -16032,7 +16009,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
-      | 'disableMeetingRecording'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17750,7 +17726,6 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
-          | 'disableMeetingRecording'
       }
     | {
         kind: 'integration'
@@ -19573,7 +19548,6 @@ export type UpdatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19651,7 +19625,6 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
-    disableMeetingRecording: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -25280,7 +25253,6 @@ export const V2_OPERATIONS = {
           'enrichment',
           'voice-output',
           'api-tool',
-          'meeting',
         ] as const,
         describe: 'Restrict results to one usage source.',
       },
@@ -26669,7 +26641,6 @@ export const V2_OPERATIONS = {
           'enrichment',
           'voice-output',
           'api-tool',
-          'meeting',
         ] as const,
         describe: 'Restrict events to one product surface.',
       },

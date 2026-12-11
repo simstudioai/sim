@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import {
   createPermissionGroupBodySchema,
-  permissionGroupFullConfigSchema,
   updatePermissionGroupBodySchema,
 } from '@/lib/api/contracts/permission-groups'
 import {
@@ -19,7 +18,10 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 import { MAX_PERMISSION_GROUP_BULK_MEMBERS } from '@/lib/permission-groups/constants'
-import { permissionGroupConfigSchema } from '@/lib/permission-groups/fields'
+import {
+  releasedPermissionGroupReadShape,
+  releasedPermissionGroupWriteShape,
+} from '@/lib/permission-groups/fields'
 
 const v2PermissionGroupOrganizationParamsSchema = z.object({
   organizationId: organizationIdSchema.describe('Organization that owns the permission groups.'),
@@ -31,13 +33,15 @@ const v2PermissionGroupMemberParamsSchema = v2PermissionGroupParamsSchema.extend
   userId: nonEmptyIdSchema.describe('User identifier of the member to remove.'),
 })
 
+export const v2PermissionGroupConfigSchema = z.object(releasedPermissionGroupReadShape)
+
 const v2PermissionGroupSchema = z
   .object({
     id: z.string().describe('Permission group identifier.'),
     organizationId: z.string().describe('Organization that owns the group.'),
     name: z.string().describe('Group name, unique within the organization.'),
     description: z.string().nullable().describe('Optional description of the group.'),
-    config: permissionGroupFullConfigSchema.describe(
+    config: v2PermissionGroupConfigSchema.describe(
       'Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection.'
     ),
     isDefault: z
@@ -96,7 +100,7 @@ const v2ListPermissionGroupMembersQuerySchema = z
   })
   .strict()
 
-const configPatchSchema = permissionGroupConfigSchema.strict()
+const configPatchSchema = z.object(releasedPermissionGroupWriteShape).strict()
 
 export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
   .safeExtend({

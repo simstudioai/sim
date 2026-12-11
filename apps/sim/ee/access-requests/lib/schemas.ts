@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
+  isReleasedConfigKey,
   PERMISSION_GROUP_FIELDS,
   PERMISSION_GROUP_RESTRICTION_KEYS,
 } from '@/lib/permission-groups/fields'
@@ -21,6 +22,10 @@ export const storedAccessRequestTargetSchema = z.discriminatedUnion('kind', [
       kind: z.literal('feature').describe('Kind of access being requested.'),
       configKey: z
         .enum(PLATFORM_FEATURES.map((feature) => feature.configKey))
+        /** What the public API lists. An unreleased key is accepted, as one may be stored. */
+        .meta({
+          enum: PLATFORM_FEATURES.map(({ configKey }) => configKey).filter(isReleasedConfigKey),
+        })
         .describe('Feature restriction key returned by access discovery.'),
     })
     .strict(),
@@ -84,6 +89,7 @@ export const storedAccessRequestPolicyChangeSchema = z
   .object({
     configKey: z
       .enum(PERMISSION_GROUP_RESTRICTION_KEYS)
+      .meta({ enum: PERMISSION_GROUP_RESTRICTION_KEYS.filter(isReleasedConfigKey) })
       .describe('Permission restriction changed by approval.'),
     label: z.string().min(1).max(512).describe('Human-readable permission name.'),
     before: storedAccessRequestPolicyValueSchema.describe('Current value of the restriction.'),

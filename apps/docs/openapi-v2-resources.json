@@ -7447,8 +7447,7 @@
                             "defaultAgentModel": null,
                             "deniedAccessRequests": [],
                             "disableComputerUse": false,
-                            "allowedOAuthApps": null,
-                            "disableMeetingRecording": false
+                            "allowedOAuthApps": null
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7611,8 +7610,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null,
-                          "disableMeetingRecording": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7775,8 +7773,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null,
-                          "disableMeetingRecording": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7947,8 +7944,7 @@
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
                           "disableComputerUse": false,
-                          "allowedOAuthApps": null,
-                          "disableMeetingRecording": false
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -13701,8 +13697,7 @@
                 "voice-input",
                 "enrichment",
                 "voice-output",
-                "api-tool",
-                "meeting"
+                "api-tool"
               ]
             }
           },
@@ -23736,10 +23731,6 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableMeetingRecording": {
-                "type": "boolean",
-                "description": "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace."
               }
             },
             "required": [
@@ -23789,8 +23780,7 @@
               "defaultAgentModel",
               "deniedAccessRequests",
               "disableComputerUse",
-              "allowedOAuthApps",
-              "disableMeetingRecording"
+              "allowedOAuthApps"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -23925,8 +23915,7 @@
                   "defaultAgentModel": null,
                   "deniedAccessRequests": [],
                   "disableComputerUse": false,
-                  "allowedOAuthApps": null,
-                  "disableMeetingRecording": false
+                  "allowedOAuthApps": null
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -24006,8 +23995,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null,
-                "disableMeetingRecording": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24336,10 +24324,6 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableMeetingRecording": {
-                "type": "boolean",
-                "description": "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace."
               }
             },
             "additionalProperties": false,
@@ -24436,8 +24420,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null,
-                "disableMeetingRecording": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24515,8 +24498,7 @@
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
                 "disableComputerUse": false,
-                "allowedOAuthApps": null,
-                "disableMeetingRecording": false
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24852,10 +24834,6 @@
                   }
                 ],
                 "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
-              },
-              "disableMeetingRecording": {
-                "type": "boolean",
-                "description": "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace."
               }
             },
             "additionalProperties": false,
@@ -28624,10 +28602,6 @@
                       }
                     ],
                     "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
-                  },
-                  "disableMeetingRecording": {
-                    "type": "boolean",
-                    "description": "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace."
                   }
                 },
                 "required": [
@@ -28677,8 +28651,7 @@
                   "defaultAgentModel",
                   "deniedAccessRequests",
                   "disableComputerUse",
-                  "allowedOAuthApps",
-                  "disableMeetingRecording"
+                  "allowedOAuthApps"
                 ],
                 "additionalProperties": false
               },
@@ -29306,8 +29279,7 @@
               "voice-input",
               "enrichment",
               "voice-output",
-              "api-tool",
-              "meeting"
+              "api-tool"
             ],
             "description": "Product surface that recorded the usage."
           },
@@ -29440,8 +29412,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableMeetingRecording"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -29754,8 +29725,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableMeetingRecording"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30156,8 +30126,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableMeetingRecording"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30556,8 +30525,7 @@
                       "hideSandboxesTab",
                       "disableOAuthAppAccess",
                       "disableKnowledgeBaseExport",
-                      "disableComputerUse",
-                      "disableMeetingRecording"
+                      "disableComputerUse"
                     ],
                     "description": "Feature restriction key returned by access discovery."
                   }
@@ -30914,8 +30882,7 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse",
-                          "disableMeetingRecording"
+                          "disableComputerUse"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -31226,8 +31193,7 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthApps",
-                    "disableMeetingRecording"
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -31481,8 +31447,7 @@
                           "hideSandboxesTab",
                           "disableOAuthAppAccess",
                           "disableKnowledgeBaseExport",
-                          "disableComputerUse",
-                          "disableMeetingRecording"
+                          "disableComputerUse"
                         ],
                         "description": "Feature restriction key returned by access discovery."
                       }
@@ -31793,8 +31758,7 @@
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
                     "disableComputerUse",
-                    "allowedOAuthApps",
-                    "disableMeetingRecording"
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },

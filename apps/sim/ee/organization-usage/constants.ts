@@ -143,5 +143,4 @@ export const USAGE_SOURCE_CATEGORY: Record<OrganizationUsageSource, UsageSourceC
   'voice-input': 'other',
   'voice-output': 'other',
   'api-tool': 'other',
-  meeting: 'other',
 }
