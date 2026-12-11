@@ -67,7 +67,7 @@ export const sortRangeTool: ToolConfig<
   description: 'Sort a range or table by one or more fields in a Microsoft Excel worksheet',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

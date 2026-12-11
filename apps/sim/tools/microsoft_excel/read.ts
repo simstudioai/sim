@@ -4,6 +4,7 @@ import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   assertExcelSuccess,
   EXCEL_RANGE_OUTPUTS,
+  EXCEL_RETRY_CONFIG,
   EXCEL_VALUES_OUTPUT,
   EXCEL_WORKBOOK_PARAMS,
   excelHeaders,
@@ -19,9 +20,9 @@ import type {
 import {
   buildWorksheetRangeUrl,
   escapeODataString,
+  formatExcelGraphErrorText,
   getItemBasePath,
   getSpreadsheetWebUrl,
-  parseGraphErrorMessage,
   trimTrailingEmptyRowsAndColumns,
 } from '@/tools/microsoft_excel/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
@@ -45,21 +46,13 @@ function unquoteSheetName(sheetName: string): string {
     : sheetName
 }
 
-const EXCEL_RETRY_CONFIG = {
-  enabled: true,
-  maxRetries: 3,
-  initialDelayMs: 500,
-  maxDelayMs: 30000,
-  retryIdempotentOnly: true,
-} as const
-
 export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadResponse> = {
   id: 'microsoft_excel_read',
   name: 'Read from Microsoft Excel',
   description: 'Read data from a Microsoft Excel spreadsheet',
   version: '1.0',
   effect: 'read',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -160,7 +153,7 @@ export const readTool: ToolConfig<MicrosoftExcelToolParams, MicrosoftExcelReadRe
           label: 'Excel error',
           signal: context?.signal,
         })
-        const detail = parseGraphErrorMessage(rangeResp.status, rangeResp.statusText, errorText)
+        const detail = formatExcelGraphErrorText(rangeResp.status, rangeResp.statusText, errorText)
         throw new Error(
           `Failed to read worksheet "${firstSheetName}": ${detail}. Provide a range like "Sheet1!A1:B2" or just the sheet name to read the whole sheet.`
         )
@@ -262,7 +255,7 @@ export const readV2Tool: ToolConfig<MicrosoftExcelV2ToolParams, MicrosoftExcelV2
   version: '2.0.0',
   effect: 'read',
   assistant: { version: 1 },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,

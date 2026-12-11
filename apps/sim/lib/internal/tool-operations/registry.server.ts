@@ -1020,6 +1020,8 @@ const SEARCH_TOOL_IDS = ['search_tool'] as const
 
 const SMS_TOOL_IDS = ['sms_send'] as const
 
+const POWERBI_TOOL_IDS = ['powerbi_export_report'] as const
+
 const MICROSOFT_WORD_TOOL_IDS = [
   'microsoft_word_append',
   'microsoft_word_create',
@@ -1790,6 +1792,9 @@ registerFamily(handlerLoaders, SEARCH_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, SMS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/sms/execute-tool')).executeSmsTool
+})
+registerFamily(handlerLoaders, POWERBI_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/powerbi/execute-tool')).executePowerBITool
 })
 registerFamily(handlerLoaders, MICROSOFT_WORD_TOOL_IDS, async () => {
   return (await import('@/lib/internal/microsoft-word/execute-tool')).executeMicrosoftWordTool
