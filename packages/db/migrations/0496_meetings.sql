@@ -1,8 +1,9 @@
 -- Meeting notes: a meeting, its transcript, notes, summary, attendees, shares and chats.
 -- Every table is new and empty, so its indexes are built on no rows; its foreign keys take a brief
--- SHARE ROW EXCLUSIVE on "user", "organization" and "copilot_chats". The new "organization" column
--- comes last, so its ACCESS EXCLUSIVE lock waits for nothing else. Every statement is idempotent so
--- a replay re-runs cleanly.
+-- SHARE ROW EXCLUSIVE on "user", "organization" and "copilot_chats". The COMMIT lets go of what
+-- earlier files in the batch have locked, and has each statement here hold only its own lock: none
+-- waits while holding another. Every statement is idempotent so a replay re-runs cleanly.
+COMMIT;--> statement-breakpoint
 DO $$ BEGIN
   CREATE TYPE "public"."meeting_ended_by" AS ENUM('owner', 'watchdog', 'takeover', 'access_lost');
 EXCEPTION WHEN duplicate_object THEN NULL;

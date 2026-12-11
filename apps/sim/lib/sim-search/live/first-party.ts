@@ -41,7 +41,7 @@ export interface FirstPartySource {
   id: FirstPartySearchSourceId
   /** How to read what this source returns, for a search that returned some of it. */
   guidance: string
-  isAvailable(reader: FirstPartyReader): Promise<boolean>
+  isAvailable(organizationId: string): Promise<boolean>
   search(reader: FirstPartyReader, query: FirstPartyQuery): Promise<FirstPartyDocument[]>
   /** Rechecks access. */
   read(reader: FirstPartyReader, reference: FirstPartyReference): Promise<NativeDocument>
@@ -105,6 +105,19 @@ async function isPrivateChat(chatId: string, userId: string, organizationId: str
   return Boolean(chat)
 }
 
+/**
+ * Who may read a source, or null when nobody asking here may. Whether the organization has it comes
+ * first, so that where it does not, looking the person up can neither fail a search nor slow it.
+ */
+async function readerOf(
+  source: FirstPartySource,
+  principal: Principal,
+  owner: ResourceOwner
+): Promise<FirstPartyReader | null> {
+  if (!owner.organizationId || !(await source.isAvailable(owner.organizationId))) return null
+  return firstPartyReader(principal, owner)
+}
+
 interface FirstPartySearchResult {
   /** Sources that were asked, whether or not they answered. */
   searched: FirstPartySearchSourceId[]
@@ -131,8 +144,8 @@ export async function searchFirstParty(
   await Promise.all(
     SOURCES.filter(({ id }) => !named || named === id).map(async (source) => {
       try {
-        const reader = await waitWithAbort(firstPartyReader(principal, owner), deadline)
-        if (!reader || !(await waitWithAbort(source.isAvailable(reader), deadline))) return
+        const reader = await waitWithAbort(readerOf(source, principal, owner), deadline)
+        if (!reader) return
         result.searched.push(source.id)
         const found = await waitWithAbort(
           source.search(reader, { ...query, timeoutMs: SEARCH_TIMEOUT_MS }),
@@ -158,10 +171,8 @@ export async function availableFirstParty(
   principal: Principal,
   owner: ResourceOwner
 ): Promise<FirstPartySearchSourceId[]> {
-  const reader = await firstPartyReader(principal, owner)
-  if (!reader) return []
-  const available = await Promise.all(SOURCES.map((source) => source.isAvailable(reader)))
-  return SOURCES.flatMap(({ id }, index) => (available[index] ? [id] : []))
+  const readers = await Promise.all(SOURCES.map((source) => readerOf(source, principal, owner)))
+  return SOURCES.flatMap(({ id }, index) => (readers[index] ? [id] : []))
 }
 
 /** The document a reference names, as the person may read it now. */
@@ -170,9 +181,8 @@ export async function readFirstParty(
   owner: ResourceOwner,
   reference: FirstPartyReference
 ): Promise<NativeDocument> {
-  const reader = await firstPartyReader(principal, owner)
   const source = SOURCES.find(({ id }) => id === reference.source)
-  if (!reader || !source || !(await source.isAvailable(reader)))
-    throw new OrchestrationError('not_found', 'Document not found')
+  const reader = source && (await readerOf(source, principal, owner))
+  if (!reader) throw new OrchestrationError('not_found', 'Document not found')
   return source.read(reader, reference)
 }
