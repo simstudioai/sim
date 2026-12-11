@@ -66,7 +66,7 @@ export function isRefused(error: unknown): boolean {
   return isApiClientError(error) && (error.status === 403 || error.status === 404)
 }
 
-const retry = (failures: number, error: unknown) => !isRefused(error) && failures < 1
+const retry = (failures: number, error: Error) => !isRefused(error) && failures < 1
 
 export function useMeetings(organizationId: string, view: MeetingView) {
   return useInfiniteQuery({
