@@ -858,7 +858,7 @@ async function mapEmbeddingBatches<T, R>(
       )
     if (terminalFailure) throw terminalFailure
     if (failures.length === 1) throw failures[0]
-    /** Kept an AggregateError so the quota predicates still read every credential's failure. */
+    // Still an AggregateError so the quota predicates read every credential's failure.
     throw new AggregateError(
       failures,
       failures.every(isEmbeddingQuotaExhaustion)
@@ -1013,7 +1013,7 @@ async function embedBatches(
     width
   )
   const inputHash = checkpoints ? sha256Hex(JSON.stringify(boundedInputs)) : ''
-  /** Named only when the chain has one provider; behind a fallback the failure spans several. */
+  // Behind a fallback one batch failure spans several providers, so none is named.
   const logProviderId = chain.providers.length === 1 ? chain.providers[0].providerId : undefined
   const batchResults = await mapEmbeddingBatches(batches, async (batch, i) => {
     try {
@@ -1041,7 +1041,7 @@ async function embedBatches(
 
   const results = [...probeResults, ...batchResults]
   const { embeddings, totalTokens } = combineEmbeddingBatches(results)
-  /** With no batch to report on, the first provider in the chain speaks for the call. */
+  // With no batch to report on, the first provider in the chain speaks for the call.
   const reportingProviders =
     results.length > 0 ? results.map((result) => result.provider) : [chain.providers[0]]
   const modelNames = new Set(reportingProviders.map((provider) => provider.modelName))
