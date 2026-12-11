@@ -549,7 +549,7 @@ export const MicrosoftAdBlock: BlockConfig = {
       id: 'top',
       title: 'Max Results',
       type: 'short-input',
-      placeholder: 'e.g., 100 (max 999)',
+      placeholder: 'e.g., 100 (max 999, or 500 for risky users)',
       condition: { field: 'operation', value: PAGED_OPERATIONS },
       mode: 'advanced',
     },

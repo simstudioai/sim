@@ -36,6 +36,7 @@ const watching = (overrides: Record<string, unknown> = {}) => ({
   deltaCursor: `${LINK}start`,
   deltaCursorSavedAt: ago(60_000),
   watchingSince: ago(HOUR_MS),
+  caughtUpAt: ago(60_000),
   ...overrides,
 })
 
@@ -57,7 +58,6 @@ const saved = () => Object.assign({}, ...mockSave.mock.calls.map(([, updates]) =
 
 describe('microsoftAdPollingHandler', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     mockFetch.mockReset()
     mockProcess.mockReset().mockResolvedValue({ success: true })
     mockResolveOAuthCredential.mockResolvedValue('token')
@@ -99,6 +99,27 @@ describe('microsoftAdPollingHandler', () => {
     expect(events()[0].eventType).toBe('updated')
   })
 
+  it('still reports a user as created when polling was paused for days', async () => {
+    respond({
+      value: [{ id: 'u1', createdDateTime: ago(48 * HOUR_MS) }],
+      '@odata.nextLink': `${LINK}2`,
+    })
+    respond({
+      value: [{ id: 'u2', createdDateTime: ago(48 * HOUR_MS) }],
+      '@odata.deltaLink': `${LINK}3`,
+    })
+    const pausedAt = ago(72 * HOUR_MS)
+    await poll(
+      watching({
+        watchingSince: ago(96 * HOUR_MS),
+        caughtUpAt: pausedAt,
+        deltaCursorSavedAt: pausedAt,
+      })
+    )
+
+    expect(events().map((event) => event.eventType)).toEqual(['created', 'created'])
+  })
+
   it('keeps the cursor on a page with a failed run so the change is not lost', async () => {
     respond({ value: [{ id: 'u1' }], '@odata.nextLink': `${LINK}page2` })
     respond({ value: [{ id: 'u2' }, { id: 'u3' }], '@odata.deltaLink': `${LINK}end` })
@@ -107,8 +128,7 @@ describe('microsoftAdPollingHandler', () => {
       .mockResolvedValueOnce({ success: false, statusCode: 500, error: 'boom' })
       .mockResolvedValueOnce({ success: true })
 
-    await poll(watching())
-
+    expect(await poll(watching())).toBe('failure')
     expect(saved().deltaCursor).toBe(`${LINK}page2`)
   })
 

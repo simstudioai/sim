@@ -10,7 +10,6 @@ import {
   type PollWebhookContext,
 } from '@/lib/webhooks/polling/types'
 import {
-  holdsCursorPastCompletedItems,
   isUncountedPollFailure,
   markWebhookFailed,
   markWebhookSuccess,
@@ -32,8 +31,8 @@ const MAX_EVENTS_PER_POLL = 50
 /** Graph expires a directory delta token after seven days, so an older one is not worth sending. */
 const DELTA_TOKEN_MAX_AGE_MS = 6.5 * 24 * 60 * 60_000
 /**
- * How long after an object is created its first appearance still counts as `created`: long enough
- * to cover directory replication delay and a trigger that was backed off.
+ * How far before the last time a poll caught up an object may have been created and still count as
+ * `created`, to cover directory replication delay.
  */
 const CREATED_WINDOW_MS = 24 * 60 * 60_000
 const MAX_RECENTLY_CREATED = 2000
@@ -56,6 +55,8 @@ interface MicrosoftAdWebhookConfig {
   deltaCursorSavedAt?: string
   deltaResource?: WatchedResource
   watchingSince?: string
+  /** When a poll last read every change there was. */
+  caughtUpAt?: string
   /** Object ID → `createdDateTime` of objects already reported as created. */
   recentlyCreated?: Record<string, string>
 }
@@ -109,15 +110,13 @@ export const microsoftAdPollingHandler: PollingProviderHandler = {
         pollStartedAt
       )
 
-      if (failedCount > 0 && processedCount === 0) {
+      if (failedCount > 0) {
         await markWebhookFailed(webhookId, logger)
-        logger.warn('All directory changes failed to process', { failedCount })
+        logger.warn('Some directory changes failed to process', { processedCount, failedCount })
         return 'failure'
       }
       await markWebhookSuccess(webhookId, logger)
-      if (processedCount > 0 || failedCount > 0) {
-        logger.info('Processed directory changes', { processedCount, failedCount })
-      }
+      if (processedCount > 0) logger.info('Processed directory changes', { processedCount })
       return 'success'
     } catch (error) {
       const skipped = skipUncountedPollFailure(error, logger, webhookId)
@@ -158,6 +157,7 @@ async function startFromNow(
       deltaCursorSavedAt: startedAt,
       deltaResource: resource,
       watchingSince: startedAt,
+      caughtUpAt: startedAt,
       recentlyCreated: {},
     },
     logger
@@ -203,8 +203,9 @@ async function fetchDeltaPage(
 
 /**
  * Reads pages from the saved cursor, moving it only past a page whose every change was delivered.
- * A page that partly failed is read again by the next poll; the changes already delivered from it
- * are recognized by their idempotency key.
+ * A page that partly failed is read again by the next poll, where the changes already delivered
+ * from it are recognized by their idempotency key, and counts as a failed poll so a change that
+ * never succeeds turns the trigger off and tells its owner instead of stalling unnoticed.
  */
 async function processChanges(
   ctx: PollWebhookContext,
@@ -216,7 +217,7 @@ async function processChanges(
   const { webhookData, logger } = ctx
   const createdSince = Math.max(
     Date.parse(config.watchingSince ?? '') || now,
-    now - CREATED_WINDOW_MS
+    (Date.parse(config.caughtUpAt ?? '') || now) - CREATED_WINDOW_MS
   )
   const recentlyCreated = new Map(
     Object.entries(config.recentlyCreated ?? {}).filter(
@@ -238,12 +239,7 @@ async function processChanges(
           await deliverChange(ctx, resource, entry, eventType, cursorHash)
           processedCount++
         } catch (error) {
-          if (
-            holdsCursorPastCompletedItems(error) ||
-            (isUncountedPollFailure(error) && processedCount === 0)
-          ) {
-            throw error
-          }
+          if (isUncountedPollFailure(error)) throw error
           logger.error('Failed to process directory change', {
             objectId: entry.id,
             error: getErrorMessage(error),
@@ -264,6 +260,7 @@ async function processChanges(
       {
         deltaCursor: cursor,
         deltaCursorSavedAt: new Date(now).toISOString(),
+        ...(hasMore ? {} : { caughtUpAt: new Date(now).toISOString() }),
         recentlyCreated: Object.fromEntries([...recentlyCreated].slice(-MAX_RECENTLY_CREATED)),
       },
       logger
