@@ -14,6 +14,9 @@ interface MeetingInput {
   organizationId: string
   meetingId: string
 }
+interface ShareInput extends MeetingInput {
+  userIds: string[]
+}
 interface PersonInput extends MeetingInput {
   userId: string
 }
@@ -43,16 +46,11 @@ export const listMeetingShares = defineAuthorizedOrganizationUseCase({
 export const shareMeeting = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.share,
   /** The answer names people, so sharing takes the right to look them up. */
-  async authorizeResource({ input, context }: OrganizationUseCaseContext<MeetingInput>) {
+  async authorizeResource({ input, context }: OrganizationUseCaseContext<ShareInput>) {
     await requireMeetingsEnabled(input.organizationId)
     await requireOrganizationMemberDirectory(input.organizationId, context.role)
   },
-  async execute({
-    principal,
-    request,
-    input,
-    context,
-  }: OrganizationUseCaseContext<MeetingInput & { userIds: string[] }>) {
+  async execute({ principal, request, input, context }: OrganizationUseCaseContext<ShareInput>) {
     const { people, added } = await shares.shareMeeting(context, input, (tx, userId) =>
       recordUseCaseAuditTx(
         tx,

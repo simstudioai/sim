@@ -133,10 +133,14 @@ async function leave(userId: string) {
   })
 }
 
-/** Runs `act` while another transaction holds a lock it needs, until that one commits. */
+/**
+ * Runs `act`, then `next` if there is one, while another transaction holds a lock `act` needs. Each
+ * is waiting for a lock before anything moves on, and all of them when the first one is let go.
+ */
 async function whileHeld<T>(
   hold: (tx: DbTransaction) => Promise<unknown>,
-  act: () => Promise<T>
+  act: () => Promise<T>,
+  next?: () => Promise<unknown>
 ): Promise<T> {
   const held = createDeferred<void>()
   const release = createDeferred<void>()
@@ -146,20 +150,28 @@ async function whileHeld<T>(
     await release.promise
   })
   await held.promise
-  const acting = Promise.allSettled([act()])
-  try {
-    await vi.waitFor(
+  const waiting = (count: number) =>
+    vi.waitFor(
       async () => {
         const blocked = await db.execute(
           sql`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
         )
-        expect(blocked).not.toHaveLength(0)
+        expect(blocked).toHaveLength(count)
       },
       { timeout: 3_000 }
     )
+  const acting = Promise.allSettled([act()])
+  let following: Promise<unknown> | undefined
+  try {
+    await waiting(1)
+    if (next) {
+      following = Promise.allSettled([next()])
+      await waiting(2)
+    }
   } finally {
     release.resolve()
     await holder
+    await following
   }
   const [result] = await acting
   if (result.status === 'rejected') throw result.reason
@@ -306,20 +318,13 @@ describe('sharing at the same moment as', () => {
 
   it('the recipient leaving just after, leaving no share behind', async () => {
     const id = await addMeeting()
-    const [, left] = await whileHeld(
-      (tx) => tx.select().from(user).where(eq(user.id, colleague)).for('update'),
-      async () => {
-        const sharing = share(id)
-        await vi.waitFor(async () => {
-          const held = await db.execute(
-            sql`SELECT 1 FROM pg_locks WHERE relation = 'meeting_share'::regclass`
-          )
-          expect(held).not.toHaveLength(0)
-        })
-        return Promise.all([sharing, leave(colleague)])
-      }
+    const left = vi.fn()
+    await whileHeld(
+      (tx) => tx.select().from(meeting).where(eq(meeting.id, id)).for('update'),
+      () => share(id),
+      async () => left(await leave(colleague))
     )
-    expect(left).toMatchObject({ success: true })
+    expect(left).toHaveBeenCalledWith(expect.objectContaining({ success: true }))
     expect(await sharedWith(id)).toEqual([])
   })
 })
