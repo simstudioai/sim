@@ -13,8 +13,7 @@ import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billi
 import { getCostMultiplier } from '@/lib/core/config/env-flags'
 import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import type { MeetingActor } from '@/lib/meetings/access'
-import { areMeetingsIncluded } from '@/lib/meetings/feature-flag'
-import { type MeetingUsage, meetingUsageSchema } from '@/lib/meetings/usage'
+import { areMeetingsIncluded, type MeetingUsage, meetingUsageSchema } from '@/lib/meetings/usage'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 
 const logger = createLogger('MeetingUsage')
@@ -72,7 +71,7 @@ async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
     logger.warn('Skipped usage of a meeting whose owner or organization is gone', usage)
     return
   }
-  const included = await areMeetingsIncluded(usage.organizationId)
+  const included = usage.included ?? (await areMeetingsIncluded(usage.organizationId))
   if (included === null) throw new Error('Whether meetings are included could not be read')
   const attribution = await resolveOrganizationBillingAttribution({
     actorUserId: usage.ownerUserId,

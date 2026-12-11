@@ -88,17 +88,16 @@ const holdingLines = (meetingId: string, work: () => Promise<void>) =>
     await work()
   })
 
-/** Sweeps while a change to the organization's settings holds the sweep up at the meeting. */
-async function changingWhileSwept(meetingId: string, settings: DataRetentionSettings) {
+/** Sweeps while a change to the organization's settings is being saved. */
+async function changingWhileSwept(settings: DataRetentionSettings) {
   let sweep: ReturnType<typeof cleanUpMeetings> | undefined
   await db.transaction(async (tx) => {
-    await tx.select().from(meeting).where(eq(meeting.id, meetingId)).for('update')
-    sweep = runOutsideTransactionContext(() => cleanUpMeetings(BUDGET_MS))
-    await sleep(500)
     await tx
       .update(organization)
       .set({ dataRetentionSettings: settings })
       .where(eq(organization.id, organizationId))
+    sweep = runOutsideTransactionContext(() => cleanUpMeetings(BUDGET_MS))
+    await sleep(500)
   })
   expect(await sweep).toMatchObject({ failed: 0 })
 }
@@ -255,7 +254,7 @@ describe('transcript retention', () => {
 
   it('keeps a transcript whose retention is lengthened as the sweep reaches it', async () => {
     const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 3)
-    await changingWhileSwept(id, { meetingTranscriptRetentionHours: 72 })
+    await changingWhileSwept({ meetingTranscriptRetentionHours: 72 })
     expect(await lineCount(id)).toBe(3)
     expect((await meetingRow(id)).transcriptDeletedAt).toBeNull()
   })
@@ -329,7 +328,7 @@ describe('purging deleted meetings', () => {
   it('touches nothing of a meeting whose retention is lengthened as the sweep reaches it', async () => {
     const id = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) }, 3)
     const chat = await addChat({ meetingId: id })
-    await changingWhileSwept(id, { deletedMeetingRetentionHours: 60 * 24 })
+    await changingWhileSwept({ deletedMeetingRetentionHours: 60 * 24 })
     expect(await lineCount(id)).toBe(3)
     expect(await survivingChats([chat])).toEqual([chat])
     await expect(restore(id)).resolves.toMatchObject({ id, transcriptUnavailable: null })
@@ -366,10 +365,26 @@ describe('purging deleted meetings', () => {
     expect(await survivingChats(chats)).toHaveLength(1)
     expect(await meetingRow(other)).toBeUndefined()
 
+    await setRetention({ deletedMeetingRetentionHours: null })
+    await expect(restore(id)).rejects.toMatchObject({ code: 'not_found' })
     deletion.fail = null
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1, failed: 0 })
     expect(await meetingRow(id)).toBeUndefined()
     expect(await survivingChats(chats)).toEqual([])
+  })
+
+  it('leaves a meeting in use for the next run, rather than hold up its organization', async () => {
+    const id = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) })
+    await db.transaction(async (tx) => {
+      await tx.select().from(meeting).where(eq(meeting.id, id)).for('update')
+      const swept = await runOutsideTransactionContext(() => cleanUpMeetings(BUDGET_MS))
+      expect(swept).toMatchObject({ purgedMeetings: 0, failed: 0 })
+      await tx
+        .update(organization)
+        .set({ name: 'Renamed' })
+        .where(eq(organization.id, organizationId))
+    })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1 })
   })
 
   it('can be restored to the very moment it is due, and not once its purge may have begun', async () => {

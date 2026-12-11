@@ -1,6 +1,8 @@
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import { env } from '@/lib/core/config/env'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 
 const logger = createLogger('SpeechToken')
 const ELEVENLABS_TOKEN_URL = 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe'
@@ -38,10 +40,14 @@ export async function requestProviderToken(options: {
     options.maxSessionSeconds === undefined
       ? ELEVENLABS_TOKEN_URL
       : `${ELEVENLABS_TOKEN_URL}?max_session_duration_seconds=${options.maxSessionSeconds}`
-  const response = await options.fetch(url, {
-    method: 'POST',
-    headers: { 'xi-api-key': apiKey },
-  })
+  const response = await options
+    .fetch(url, { method: 'POST', headers: { 'xi-api-key': apiKey } })
+    .catch((error: unknown) => {
+      /** The organization's own routing refused it, which is not the provider's failure. */
+      if (error instanceof OutboundRoutingError) throw error
+      logger.error('ElevenLabs could not be reached', { error: getErrorMessage(error) })
+      throw new SpeechTokenError('provider_failed', 'Speech-to-text service could not be reached')
+    })
   if (!response.ok) {
     const error = providerErrorSchema.safeParse(await response.json().catch(() => ({})))
     const message =
@@ -51,6 +57,10 @@ export async function requestProviderToken(options: {
     throw new SpeechTokenError('provider_failed', message)
   }
 
-  const { token } = providerTokenSchema.parse(await response.json())
-  return token
+  const answer = providerTokenSchema.safeParse(await response.json().catch(() => null))
+  if (!answer.success) {
+    logger.error('ElevenLabs answered without a token')
+    throw new SpeechTokenError('provider_failed', 'Speech-to-text service gave no token')
+  }
+  return answer.data.token
 }

@@ -3,7 +3,7 @@
  * stretch is billed once however its capture ends and reopens, and when speech is refused.
  */
 import { db } from '@sim/db'
-import { meetingShare, outboxEvent, usageLog } from '@sim/db/schema'
+import { meetingShare, organization, outboxEvent, usageLog } from '@sim/db/schema'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -29,6 +29,7 @@ vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
 }))
 
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   recordMeetingHeartbeat,
   startMeeting,
@@ -223,6 +224,35 @@ describe('billing', () => {
     expect(await usageOf(id)).toHaveLength(1)
   })
 
+  it('bills as each speech session opens, and no time twice', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: 10 * MINUTE_MS })
+    await Promise.all([openSession(id), openSession(id, { track: 'others' })])
+    await silence(id, 30 * SECOND_MS)
+    await openSession(id)
+    await Promise.allSettled([beat(id), openSession(id), stop(id)])
+    const { recordedMs } = await meetingRow(id)
+    const stretches = (await usageEvents(id))
+      .map(({ payload }) => payload as { fromMs: number; toMs: number })
+      .sort((a, b) => a.fromMs - b.fromMs)
+    expect(stretches[0]).toMatchObject({ fromMs: 0, toMs: 10 * MINUTE_MS })
+    expect(stretches.slice(1).map(({ fromMs }) => fromMs)).toEqual(
+      stretches.slice(0, -1).map(({ toMs }) => toMs)
+    )
+    expect(stretches.at(-1)?.toMs).toBe(recordedMs)
+    expect(seconds(recordedMs)).toBe(630)
+  })
+
+  it('bills nothing past the longest a meeting may be', async () => {
+    const id = await start()
+    await backdate(id, {
+      startedAt: ago(3 * HOUR_MS + 20 * SECOND_MS),
+      lastHeartbeatAt: ago(50 * SECOND_MS),
+    })
+    await stop(id)
+    expect(await recordedSeconds(id)).toBe(30)
+  })
+
   it('bills nothing for a recording with no time in it', async () => {
     const id = await start()
     await beat(id, 'paused')
@@ -241,11 +271,20 @@ describe('billing', () => {
     ])
   })
 
-  it('waits rather than charge an organization whose plan could not be read', async () => {
+  it('charges by the plan there was when it was recorded, however late it is delivered', async () => {
+    flags.included = true
     const id = await start()
     await backdate(id, { recordedMs: HOUR_MS })
     await stop(id)
+    flags.included = false
+    expect(await usageOf(id)).toEqual([expect.objectContaining({ cost: '0' })])
+  })
+
+  it('waits rather than charge an organization whose plan could not be read', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
     flags.included = null
+    await stop(id)
     expect((await openSession(await start())).status).toBe(503)
     const [event] = await usageEvents(id)
     expect(await deliver(event.id, MEETING_USAGE_EVENT)).toBe('pending')
@@ -295,11 +334,12 @@ describe('speech sessions', () => {
   it('never outlasts the meeting', async () => {
     const id = await start()
     await backdate(id, { startedAt: ago(3 * HOUR_MS - MINUTE_MS) })
-    await openSession(id)
+    const { maxDurationMs } = await (await openSession(id)).json()
+    expect(maxDurationMs).toBeLessThan(MINUTE_MS)
     const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     const cap = Number(requested.searchParams.get('max_session_duration_seconds'))
     expect(cap).toBeGreaterThan(50)
-    expect(cap).toBeLessThanOrEqual(60)
+    expect(cap).toBeLessThan(60)
   })
 
   it('separates speakers only on the track that has several', async () => {
@@ -317,6 +357,35 @@ describe('speech sessions', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ reason: 'stopped' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['expired', { startedAt: ago(2 * HOUR_MS) }],
+    ['been withdrawn', { transcriptDeletedAt: new Date() }],
+  ])('refuses a recording whose transcript has %s', async (_name, values) => {
+    const id = await start()
+    await db
+      .update(organization)
+      .set({ dataRetentionSettings: { meetingTranscriptRetentionHours: 1 } })
+      .where(eq(organization.id, organizationId))
+    await backdate(id, values)
+    expect((await openSession(id)).status).toBe(410)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['cannot be reached', () => Promise.reject(new TypeError('fetch failed')), 502],
+    ['answers without a token', async () => Response.json({}), 502],
+    ['answers something else', async () => new Response('<html>'), 502],
+    [
+      'may not be reached from the organization',
+      () => Promise.reject(new OutboundRoutingError('ROUTE_BLOCKED')),
+      503,
+    ],
+  ])('says whose fault it is when the provider %s', async (_name, answer, status) => {
+    const id = await start()
+    vi.mocked(fetch).mockImplementation(answer)
+    expect((await openSession(id)).status).toBe(status)
   })
 
   it('asks the recorder to try again while paused, or closed while its Mac was offline', async () => {

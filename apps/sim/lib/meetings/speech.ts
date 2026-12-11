@@ -19,7 +19,7 @@ export async function createSpeechSession(
   track: SpeechTrack,
   maxMs: number
 ): Promise<SpeechSession> {
-  const maxSessionSeconds = Math.ceil(maxMs / 1_000)
+  const maxSessionSeconds = Math.max(Math.floor(maxMs / 1_000), 1)
   const token = await requestProviderToken({ fetch: outboundFetch, maxSessionSeconds })
   const query = new URLSearchParams({
     model_id: MEETING_STT_MODEL,
@@ -38,6 +38,6 @@ export async function createSpeechSession(
     protocol: 'elevenlabs-realtime',
     url: `${ELEVENLABS_WS_URL}?${query}`,
     sampleRate: SAMPLE_RATE,
-    maxDurationMs: maxSessionSeconds * 1_000,
+    maxDurationMs: Math.min(maxSessionSeconds * 1_000, maxMs),
   }
 }

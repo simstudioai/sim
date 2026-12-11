@@ -2542,6 +2542,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'transcriptDeleting',
     'deletedAt',
     'ownerLeftAt',
+    'purgeStartedAt',
     'updatedAt',
   ],
   meetingAttendee: ['meetingId', 'email', 'name', 'isOrganizer'],

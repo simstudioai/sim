@@ -15,7 +15,6 @@ import { afterAll } from 'vitest'
  * that needs a fixture declares it itself.
  */
 isolateIntegrationWorker()
-
 const databaseUrl = readTestDatabaseUrl()
 const redisUrl = readTestRedisUrl()
 const encryptionKey = process.env.TEST_ENCRYPTION_KEY ?? '0'.repeat(64)

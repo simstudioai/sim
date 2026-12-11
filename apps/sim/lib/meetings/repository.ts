@@ -51,9 +51,13 @@ const listKeys = [
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
-/** Deleted by its owner, rather than by their leaving the organization. */
+/** Deleted by its owner, rather than by their leaving the organization, and not yet being purged. */
 function restorable() {
-  return and(isNotNull(meeting.deletedAt), isNull(meeting.ownerLeftAt))
+  return and(
+    isNotNull(meeting.deletedAt),
+    isNull(meeting.ownerLeftAt),
+    isNull(meeting.purgeStartedAt)
+  )
 }
 
 function viewCondition(actor: MeetingActor, view: MeetingView) {
@@ -183,7 +187,7 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
 
 /**
  * Brings a deleted meeting back, with the people it was shared with who are still members. One due
- * to be purged stays gone, because the purge may already have begun.
+ * to be purged stays gone, even before its purge has begun.
  */
 export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
   await db.transaction(async (tx) => {

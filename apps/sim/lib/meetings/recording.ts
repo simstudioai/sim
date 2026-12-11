@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -97,8 +97,13 @@ function isStale(row: Recording, now: Date): boolean {
   return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
 }
 
+/** When a meeting reaches the longest one may be. */
+function latestEnd(row: Recording): number {
+  return row.startedAt.getTime() + MEETING_MAX_DURATION_MS
+}
+
 function isSpent(row: Recording, now: Date): boolean {
-  return now.getTime() - row.startedAt.getTime() > MEETING_MAX_DURATION_MS
+  return now.getTime() > latestEnd(row)
 }
 
 function ended(row: Pick<Recording, 'endedBy'>): MeetingConflictError {
@@ -129,18 +134,11 @@ async function lockOwnMeeting(
   meetingId: string,
   strength: 'share' | 'update'
 ): Promise<Recording> {
-  const [row] = await selectOwnMeeting(tx, actor, meetingId).for(strength)
-  return requirePresent(row)
-}
-
-function selectOwnMeeting(executor: DbOrTx, actor: MeetingActor, meetingId: string) {
-  return executor
+  const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
     .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
-}
-
-function requirePresent(row: Recording | undefined): Recording {
+    .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
   return row
@@ -155,23 +153,30 @@ function requireCurrentCapture(row: Recording, capture: number): void {
 }
 
 /**
- * How long the owner's meeting may go on recording this capture. Refused unless it is recording
- * now: a paused one hears nothing, and its time is not counted. One that a heartbeat can still
- * bring back is refused for now rather than for good.
+ * Lets the owner's meeting be transcribed, and tells for how long it may be. Refused unless it is
+ * recording now: a paused one hears nothing, and its time is not counted. One that a heartbeat can
+ * still bring back is refused for now rather than for good. The time recorded so far is billed, so
+ * that a long meeting counts towards the organization's usage as it goes.
  */
-export async function remainingRecordingMs(
-  actor: MeetingActor,
+export async function admitSpeech(
+  reader: MeetingReader,
   input: { meetingId: string; capture: number }
 ): Promise<number> {
-  const [found] = await selectOwnMeeting(db, actor, input.meetingId)
-  const row = requirePresent(found)
-  requireCurrentCapture(row, input.capture)
-  const remainingMs = row.startedAt.getTime() + MEETING_MAX_DURATION_MS - Date.now()
-  if (remainingMs <= 0) throw ended(row)
-  if (row.status === 'recording') return remainingMs
-  throw isActive(row) || (await reopens(db, row))
-    ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
-    : ended(row)
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, reader, input.meetingId, 'update')
+    if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
+    requireCurrentCapture(row, input.capture)
+    const remainingMs = latestEnd(row) - Date.now()
+    if (remainingMs <= 0) throw ended(row)
+    if (row.status !== 'recording') {
+      throw isActive(row) || (await reopens(tx, row))
+        ? new MeetingConflictError('not_recording', 'This meeting is not recording right now')
+        : ended(row)
+    }
+    await billUpTo(tx, row, row.recordedMs)
+    await tx.update(meeting).set({ billedMs: row.recordedMs }).where(eq(meeting.id, row.id))
+    return remainingMs
+  })
 }
 
 async function isTranscriptExpired(
@@ -186,8 +191,8 @@ async function isTranscriptExpired(
   return row?.unavailable === 'retention'
 }
 
-async function isShared(executor: DbOrTx, meetingId: string): Promise<boolean> {
-  const [share] = await executor
+async function isShared(tx: DbTransaction, meetingId: string): Promise<boolean> {
+  const [share] = await tx
     .select({ userId: meetingShare.userId })
     .from(meetingShare)
     .where(eq(meetingShare.meetingId, meetingId))
@@ -196,10 +201,8 @@ async function isShared(executor: DbOrTx, meetingId: string): Promise<boolean> {
 }
 
 /** Whether a heartbeat brings an ended meeting back: its Mac was offline, and it is still unshared. */
-async function reopens(executor: DbOrTx, row: Recording): Promise<boolean> {
-  return (
-    row.endedBy !== null && AFTER_END[row.endedBy].reopens && !(await isShared(executor, row.id))
-  )
+async function reopens(tx: DbTransaction, row: Recording): Promise<boolean> {
+  return row.endedBy !== null && AFTER_END[row.endedBy].reopens && !(await isShared(tx, row.id))
 }
 
 /** Whether a meeting that ended may go on, if the Mac that recorded it asks. */
@@ -225,11 +228,27 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
   )
 }
 
-/** Recording time up to `now`. A Mac gone long enough to be abandoned recorded nothing since. */
+/**
+ * Recording time up to `now`, none of it past the longest a meeting may be. A Mac gone long enough
+ * to be abandoned recorded nothing since.
+ */
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
-  const sinceHeartbeat = Math.max(now.getTime() - row.lastHeartbeatAt.getTime(), 0)
+  const until = Math.min(now.getTime(), latestEnd(row))
+  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
+}
+
+/** Bills what of a locked meeting's recorded time has not been. The caller saves how far it went. */
+async function billUpTo(tx: DbTransaction, row: Recording, recordedMs: number): Promise<void> {
+  if (recordedMs <= row.billedMs) return
+  await queueMeetingUsage(tx, {
+    meetingId: row.id,
+    ownerUserId: row.ownerUserId,
+    organizationId: row.organizationId,
+    fromMs: row.billedMs,
+    toMs: recordedMs,
+  })
 }
 
 /**
@@ -244,15 +263,7 @@ async function endCapture(
   now: Date
 ): Promise<Recording> {
   const recordedMs = recordedMsBy(row, now)
-  if (recordedMs > row.billedMs) {
-    await queueMeetingUsage(tx, {
-      meetingId: row.id,
-      ownerUserId: row.ownerUserId,
-      organizationId: row.organizationId,
-      fromMs: row.billedMs,
-      toMs: recordedMs,
-    })
-  }
+  await billUpTo(tx, row, recordedMs)
   const endedAt = endedBy === 'watchdog' ? await lastActivityAt(tx, row) : now
   const [closed] = await tx
     .update(meeting)

@@ -10225,6 +10225,8 @@ export const meeting = pgTable(
     deletedAt: timestamp('deleted_at'),
     /** Set when its owner left the organization. It is then deleted for good. */
     ownerLeftAt: timestamp('owner_left_at'),
+    /** Set when its purge began. Nothing restores it after that. */
+    purgeStartedAt: timestamp('purge_started_at'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
