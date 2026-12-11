@@ -24,7 +24,8 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
-import { startRecording } from '@/lib/meetings/recording'
+import { startRecording, type TranscriptLine } from '@/lib/meetings/recording'
+import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repository'
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
@@ -69,17 +70,20 @@ function start(
   })
 }
 
-const line = (seq: number, overrides: { capture?: number; startMs?: number } = {}) => ({
+const line = (
+  seq: number,
+  overrides: { capture?: number; startMs?: number } = {}
+): TranscriptLine => ({
   seq,
   capture: overrides.capture ?? 1,
-  kind: 'speech' as const,
-  track: 'me' as const,
+  kind: 'speech',
+  track: 'me',
   text: `line ${seq}`,
   startMs: overrides.startMs ?? seq * 1_000,
   endMs: (overrides.startMs ?? seq * 1_000) + 500,
 })
 
-const append = (meetingId: string, lines: ReturnType<typeof line>[], userId = owner) =>
+const append = (meetingId: string, lines: TranscriptLine[], userId = owner) =>
   appendMeetingLines.execute({ principal: as(userId), input: { organizationId, meetingId, lines } })
 const beat = (meetingId: string, capture = 1, status: 'recording' | 'paused' = 'recording') =>
   recordMeetingHeartbeat.execute({
@@ -237,8 +241,17 @@ describe('uploads', () => {
   it('does not acknowledge a line whose number already holds another', async () => {
     const { id } = await start()
     await append(id, [line(1)])
-    const reused = { ...line(1), text: 'something else' }
-    await expect(append(id, [reused, line(2)])).resolves.toEqual({ accepted: [2], reused: [1] })
+    for (const change of [
+      { text: 'something else' },
+      { endMs: 9_000 },
+      { track: 'others' as const },
+    ]) {
+      const different = { ...line(1), ...change }
+      await expect(append(id, [different, line(2)])).resolves.toEqual({
+        accepted: [2],
+        reused: [1],
+      })
+    }
   })
 
   it('takes no lines after the owner stops', async () => {
@@ -323,6 +336,15 @@ describe('resume', () => {
     await expect(beat(id, 1)).rejects.toMatchObject({ reason: 'superseded' })
     await stop(id, 2)
     expect((await read(id)).status).toBe('processing')
+  })
+
+  it('still takes lines its Mac was holding from before the resume', async () => {
+    const id = await abandoned()
+    await resume(id)
+    await expect(append(id, [line(2), line(3, { capture: 2 })])).resolves.toEqual({
+      accepted: [2, 3],
+      reused: [],
+    })
   })
 
   it('is refused on another Mac, after half an hour, and once shared', async () => {
@@ -515,6 +537,9 @@ it('leaving the organization deletes a person’s meetings and ends their shares
       { userId: colleague, organizationId },
       { id: generateId(), title: 'Late', timeZone: 'UTC', deviceId: MAC, takeover: false }
     )
+  ).rejects.toMatchObject({ code: 'not_found' })
+  await expect(
+    restoreStoredMeeting({ userId: colleague, organizationId }, theirs.id)
   ).rejects.toMatchObject({ code: 'not_found' })
   await db.insert(member).values(membership)
   await expect(read(shared, colleague)).rejects.toMatchObject({ code: 'not_found' })

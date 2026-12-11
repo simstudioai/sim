@@ -1,5 +1,5 @@
 {
-  "id": "d840bc66-b7cd-4ec4-a24f-04b25040ca56",
+  "id": "76565f92-d232-42d9-97fe-7ce05d0763d8",
   "prevId": "81b6515a-6c85-4ee9-ae12-9c1572a06dc4",
   "version": "7",
   "dialect": "postgresql",
@@ -16424,7 +16424,9 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
-          "with": {}
+          "with": {
+            "fastupdate": "off"
+          }
         }
       },
       "foreignKeys": {

@@ -10278,7 +10278,10 @@ export const meetingSegment = pgTable(
   },
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
-    index('meeting_segment_search_idx').using('gin', table.meetingId, table.search),
+    /** `fastupdate` is off so an upload never stalls merging other recordings' lines. */
+    index('meeting_segment_search_idx')
+      .using('gin', table.meetingId, table.search)
+      .with({ fastupdate: 'off' }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
   ]
 )

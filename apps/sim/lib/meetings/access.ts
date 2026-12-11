@@ -2,6 +2,8 @@ import { db } from '@sim/db'
 import { meeting, meetingShare, organization } from '@sim/db/schema'
 import { and, eq, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
+import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 
 const HOUR_MS = 3_600_000
@@ -24,6 +26,20 @@ export interface MeetingActor {
 
 export interface MeetingReader extends MeetingActor {
   policy: MeetingPolicy
+}
+
+/**
+ * Checks the membership again and holds it until commit, for a write that would otherwise survive
+ * the person leaving at the same moment.
+ */
+export async function holdMembership(
+  tx: DbTransaction,
+  { userId, organizationId }: MeetingActor
+): Promise<void> {
+  await requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', undefined, {
+    executor: tx,
+    forShare: true,
+  })
 }
 
 /** A setting that does not fit its schema throws, so a bad one never widens who can read. */

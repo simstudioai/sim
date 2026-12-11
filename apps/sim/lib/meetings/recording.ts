@@ -3,9 +3,10 @@ import { meeting, meetingSegment, meetingShare } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, max, ne } from 'drizzle-orm'
-import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
+import { isEqual } from 'es-toolkit'
 import type { DbTransaction } from '@/lib/db/types'
 import {
+  holdMembership,
   type MeetingActor,
   type MeetingReader,
   ownedMeetings,
@@ -235,14 +236,7 @@ async function tryStart(actor: MeetingActor, input: StartInput): Promise<Recordi
       if (existing.deletedAt) throw new MeetingGoneError()
       return existing
     }
-    await requireOrganizationSubjectMembership(
-      actor.userId,
-      actor.organizationId,
-      'member',
-      'none',
-      undefined,
-      { executor: tx, forShare: true }
-    )
+    await holdMembership(tx, actor)
     const now = new Date()
     await releaseActiveRecording(tx, actor.userId, { ...input, exceptId: input.id }, now)
     const [started] = await tx
@@ -287,7 +281,11 @@ export async function startRecording(actor: MeetingActor, input: StartInput): Pr
   }
 }
 
-/** Whether an ended or recording meeting takes this line. */
+/**
+ * Whether a meeting takes this line. Lines keep the capture they were heard in, so a resumed
+ * meeting still takes what its Mac was holding from before: after a crash that speech is nowhere
+ * else.
+ */
 function takesLine(row: Recording, line: TranscriptLine): boolean {
   if (line.capture > row.capture) return false
   if (isActive(row)) return true
@@ -322,9 +320,12 @@ async function storeLines(
   const held = await tx
     .select({
       seq: meetingSegment.seq,
+      capture: meetingSegment.capture,
+      kind: meetingSegment.kind,
       track: meetingSegment.track,
       text: meetingSegment.text,
       startMs: meetingSegment.startMs,
+      endMs: meetingSegment.endMs,
     })
     .from(meetingSegment)
     .where(
@@ -337,10 +338,7 @@ async function storeLines(
       )
     )
   const bySeq = new Map(held.map((row) => [row.seq, row]))
-  const isStored = (line: TranscriptLine) => {
-    const row = bySeq.get(line.seq)
-    return row?.track === line.track && row.text === line.text && row.startMs === line.startMs
-  }
+  const isStored = (line: TranscriptLine) => isEqual(bySeq.get(line.seq), line)
   const accepted = lines.filter(isStored).map((line) => line.seq)
   const reused = lines.filter((line) => !isStored(line)).map((line) => line.seq)
   if (reused.length > 0)

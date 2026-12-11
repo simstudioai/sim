@@ -13,6 +13,7 @@ import {
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
+  holdMembership,
   type MeetingActor,
   type MeetingReader,
   ownedMeetings,
@@ -107,13 +108,6 @@ export async function readTranscript(
   reader: MeetingReader,
   { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
 ) {
-  const [readable] = await db
-    .select({ unavailable: transcriptUnavailable(reader) })
-    .from(meeting)
-    .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
-  if (!readable) throw new MeetingNotFoundError()
-  if (readable.unavailable)
-    throw new OrchestrationError('forbidden', 'The transcript of this meeting is not available')
   const rows = await db
     .select({
       seq: meetingSegment.seq,
@@ -126,14 +120,19 @@ export async function readTranscript(
       endMs: meetingSegment.endMs,
     })
     .from(meetingSegment)
+    .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
     .where(
       and(
         eq(meetingSegment.meetingId, meetingId),
+        readableMeetings(reader),
+        isNull(transcriptUnavailable(reader)),
         afterSeq === undefined ? undefined : gt(meetingSegment.seq, afterSeq)
       )
     )
     .orderBy(asc(meetingSegment.seq))
     .limit(MEETING_TRANSCRIPT_PAGE_SIZE + 1)
+  if (rows.length === 0 && (await getMeeting(reader, meetingId)).transcriptUnavailable)
+    throw new OrchestrationError('forbidden', 'The transcript of this meeting is not available')
   const lines = rows.slice(0, MEETING_TRANSCRIPT_PAGE_SIZE)
   return {
     lines,
@@ -178,10 +177,13 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
 
 /** Brings a deleted meeting back, with the people it was shared with who are still members. */
 export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
-  const restored = await db
-    .update(meeting)
-    .set({ deletedAt: null, updatedAt: new Date() })
-    .where(and(ownMeeting(actor, meetingId), isNotNull(meeting.deletedAt)))
-    .returning({ id: meeting.id })
-  if (restored.length === 0) throw new MeetingNotFoundError()
+  await db.transaction(async (tx) => {
+    await holdMembership(tx, actor)
+    const restored = await tx
+      .update(meeting)
+      .set({ deletedAt: null, updatedAt: new Date() })
+      .where(and(ownMeeting(actor, meetingId), isNotNull(meeting.deletedAt)))
+      .returning({ id: meeting.id })
+    if (restored.length === 0) throw new MeetingNotFoundError()
+  })
 }

@@ -177,7 +177,7 @@ CREATE INDEX IF NOT EXISTS "meeting_chat_user_idx" ON "meeting_chat" USING btree
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "meeting_note_search_idx" ON "meeting_note" USING gin ("search");
 --> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "meeting_segment_search_idx" ON "meeting_segment" USING gin ("meeting_id","search");
+CREATE INDEX IF NOT EXISTS "meeting_segment_search_idx" ON "meeting_segment" USING gin ("meeting_id","search") WITH (fastupdate=off);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "meeting_share_user_idx" ON "meeting_share" USING btree ("user_id");
 --> statement-breakpoint
