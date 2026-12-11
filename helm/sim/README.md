@@ -157,7 +157,7 @@ Published charts carry Sigstore keyless signatures and SLSA build-provenance att
 helm upgrade sim oci://ghcr.io/simstudioai/charts/sim --version <chart-version> --namespace sim --values my-values.yaml
 ```
 
-Read [Upgrading to 1.25.9](#upgrading-to-1259) first; notes for older charts are in [CHANGELOG.md](CHANGELOG.md).
+Read [Upgrading to 1.25.x](#upgrading-to-125x) first; notes for older charts are in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -340,7 +340,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ---
 
-## Upgrading to 1.25.10
+## Upgrading to 1.25.x
 
 Covers 1.25.0–1.25.10; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 

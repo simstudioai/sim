@@ -1,7 +1,7 @@
 # Sim Helm Chart Changelog
 
 Upgrade notes for chart versions before 1.25, newest first. Notes for the current release
-are in [README.md](README.md#upgrading-to-1259).
+are in [README.md](README.md#upgrading-to-125x).
 
 ## Upgrading to 1.24.2
 
