@@ -8037,7 +8037,7 @@ describe('Hosted Key Injection', () => {
       },
       transformResponse: async () => ({ success: true, output: {} }),
     }
-    const metered = vi.fn(async () => {})
+    const metered = vi.fn(async () => undefined)
     try {
       const result = await observeServiceCosts(metered, () =>
         executeTool(
