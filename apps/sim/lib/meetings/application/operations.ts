@@ -122,4 +122,9 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  openChat: defineOrganizationOperation({
+    id: 'organization.meetings.chat.open',
+    capability: 'copilot.use',
+    ...member,
+  }),
 } as const

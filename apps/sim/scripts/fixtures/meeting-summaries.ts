@@ -33,6 +33,7 @@ function meeting(said: Said[], overrides: Partial<Omit<SummaryInput, 'lines'>> =
     ownerName: 'Mara Lindt',
     description: null,
     notes: null,
+    transcriptFullAtMs: null,
     url: 'https://sim.example/o/org/meetings/fixture',
     lines: lines(said),
     ...overrides,

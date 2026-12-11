@@ -3487,6 +3487,13 @@
       "when": 1796998553288,
       "tag": "0498_meeting_summary_request",
       "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1796998663731,
+      "tag": "0499_meeting_chats",
+      "breakpoints": true
     }
   ]
 }

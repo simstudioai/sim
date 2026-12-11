@@ -282,6 +282,13 @@ describe('worker stream helpers', () => {
       'This Sim build speaks a different mothership protocol version. Update the older side.',
     ],
     [
+      'a worker that predates what was asked',
+      400,
+      'application/json',
+      '{"error":"Invalid chat payload","issues":[": Unrecognized key: \\"chatPolicy\\""]}',
+      'This needs a newer version of Mothership.',
+    ],
+    [
       'an internal validation detail',
       400,
       'application/json',

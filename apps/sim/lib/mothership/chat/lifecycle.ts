@@ -15,6 +15,7 @@ import {
   chatEffortSelection,
   conversationModeSelection,
 } from '@/lib/mothership/chat/intent'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import {
   authorizeOrganizationChat,
   authorizeOrganizationChatCancellation,
@@ -24,6 +25,7 @@ import {
   type PersistedMessage,
   stripToolResultOutput,
 } from '@/lib/mothership/chat/persisted-message'
+import { isSubjectReadable } from '@/lib/mothership/chat/subject'
 import { detoastedMessageContent, textMessageContent } from '@/lib/mothership/chat/text-transcript'
 import {
   encodeTranscriptCursor,
@@ -465,8 +467,8 @@ async function loadAccessibleCopilotChatAuth(
 }
 
 /**
- * Load a copilot chat's detail columns after authorization, without its
- * transcript. The transcript is unbounded — no per-chat message cap on write
+ * Load a copilot chat's detail columns, for reading or continuing it, after authorization and
+ * while its owner may read what it is about, without its transcript. The transcript is unbounded — no per-chat message cap on write
  * and no pruning — so callers that only need the chat's scope and metadata
  * (such as `resolveOrCreateChat`) must not pay to materialize it.
  */
@@ -482,7 +484,8 @@ async function getAccessibleCopilotChatDetail(
     .where(ownedLiveChatWhere(chatId, userId))
     .limit(1)
 
-  return authorizeCopilotChatRow(chat, chatId, userId, principal)
+  const authorized = await authorizeCopilotChatRow(chat, chatId, userId, principal)
+  return authorized && (await isSubjectReadable(authorized)) ? authorized : null
 }
 
 /**
@@ -617,7 +620,8 @@ export async function resolveOrCreateChat(params: {
         return { chatId, chat: null, isNew: false }
       }
 
-      if (type && chat.type !== type) {
+      const asked = type === 'mothership' ? isConversation(chat.type) : chat.type === type
+      if (type && !asked) {
         logger.warn('Copilot chat type mismatch', {
           chatId,
           userId,
