@@ -192,10 +192,13 @@ export function toOAuthAppOrigin(input: string): string | null {
     : null
 }
 
-/** Whether `value` is a canonical HTTPS origin, the form a custom app is listed in. */
+/**
+ * Whether `value` is a canonical HTTPS origin, the form a custom app is listed in.
+ * A wildcard parses as a hostname but matches no callback, so it is refused.
+ */
 export function isOAuthAppOrigin(value: string): boolean {
   const target = classifyOAuthRedirectUri(value)
-  return target.kind === 'web' && target.origin === value
+  return target.kind === 'web' && target.origin === value && !value.includes('*')
 }
 
 /**
