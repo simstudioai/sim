@@ -21,6 +21,7 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { queueMeetingUsage } from '@/lib/meetings/usage'
+import { requestSummary, startSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
 
 const logger = createLogger('MeetingRecording')
 
@@ -238,6 +239,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
+  await requestSummary(tx, row.id)
   return closed
 }
 
@@ -411,13 +413,16 @@ export async function appendLines(
   reader: MeetingReader,
   input: { meetingId: string; lines: TranscriptLine[] }
 ): Promise<AppendResult> {
-  return db.transaction(async (tx) => {
+  const { late, ...result } = await db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, reader, input.meetingId, 'share')
     if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
     const lines = input.lines.filter((line) => takesLine(row, line))
     if (lines.length === 0) throw ended(row)
-    return storeLines(tx, row.id, lines)
+    return { ...(await storeLines(tx, row.id, lines)), late: !isActive(row) }
   })
+  /** Uploads share the meeting's lock, so none may write to it until theirs has committed. */
+  if (late) await summarizeLateLines(input.meetingId)
+  return result
 }
 
 /**
@@ -470,7 +475,7 @@ export async function stopRecording(
   actor: MeetingActor,
   input: { meetingId: string; capture: number }
 ): Promise<Recording> {
-  return db.transaction(async (tx) => {
+  const stopped = await db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
     if (row.capture !== input.capture) return row
     const now = new Date()
@@ -483,6 +488,8 @@ export async function stopRecording(
       .returning(recordingColumns)
     return confirmed
   })
+  if (stopped.status === 'processing') startSummary(stopped.id)
+  return stopped
 }
 
 function abandoned(now: Date) {
