@@ -57,7 +57,9 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { lines: recording.TranscriptLine[] }>) {
+  }: OrganizationUseCaseContext<
+    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+  >) {
     return recording.appendLines(await loadMeetingReader(context), input)
   },
 })

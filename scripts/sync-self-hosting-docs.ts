@@ -289,9 +289,13 @@ export function escapeTableCell(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
 }
 
+/** Jobs of features not released yet. They run, but the guide does not name them. */
+const UNRELEASED_JOBS = new Set(['meetings-watchdog', 'cleanup-meetings'])
+
 export function renderCronTable(jobs: readonly CronJob[]): string {
   const lines = ['', '| Job | Endpoint | Schedule | Does |', '| --- | --- | --- | --- |']
   for (const job of jobs) {
+    if (UNRELEASED_JOBS.has(job.name)) continue
     lines.push(
       `| \`${job.name}\` | \`${job.path}\` | \`${job.schedule}\` | ${escapeTableCell(job.description)} |`
     )

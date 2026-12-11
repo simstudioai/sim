@@ -11,6 +11,6 @@ export const POST = defineInternalJsonRoute({
   mapInput: ({ params, body }) => ({
     organizationId: params.id,
     meetingId: params.meetingId,
-    lines: body.lines,
+    ...body,
   }),
 })

@@ -17,6 +17,7 @@ import {
 } from '@/lib/knowledge/documents/checkpoint-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import {
   WORKSPACE_FILE_LIVE_DOC_OUTBOX_EVENT,
@@ -60,6 +61,7 @@ const PRUNABLE_OUTBOX_EVENT_TYPES = [
   CHAT_BACKEND_CLEANUP_EVENT,
   CHAT_INLINE_IMAGE_CLEANUP_EVENT,
   CONNECTION_REQUEST_EMAIL_EVENT,
+  MEETING_USAGE_EVENT,
 ] as const
 
 /**

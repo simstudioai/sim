@@ -3,12 +3,16 @@ import {
   getMeetingContract,
   updateMeetingContract,
 } from '@/lib/api/contracts/meetings'
-import { meetingRoutePolicy, presentMeeting } from '@/lib/api/server/meeting-routes'
+import {
+  meetingReadRoutePolicy,
+  meetingRoutePolicy,
+  presentMeeting,
+} from '@/lib/api/server/meeting-routes'
 import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 import { deleteMeeting, getMeeting, renameMeeting } from '@/lib/meetings/application/use-cases'
 
 export const GET = defineInternalJsonRoute({
-  ...meetingRoutePolicy,
+  ...meetingReadRoutePolicy,
   contract: getMeetingContract,
   operation: getMeeting.operation,
   useCase: getMeeting,
