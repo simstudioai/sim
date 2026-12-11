@@ -53,7 +53,7 @@ it('shows nothing until Sim says yes', async () => {
   expect(changes).toEqual([])
 
   answer = async () => false
-  await vi.advanceTimersByTimeAsync(6 * 60 * 60_000)
+  await vi.advanceTimersByTimeAsync(60 * 60_000)
   expect(changes).toEqual([{ organizationId: ORG }])
 })
 
@@ -119,9 +119,9 @@ it('asks every few minutes while the answer is yes, and seldom once it is no', a
   answer = refuse
   await vi.advanceTimersByTimeAsync(5 * 60_000)
   expect(asked).toBe(5)
-  await vi.advanceTimersByTimeAsync(60 * 60_000)
+  await vi.advanceTimersByTimeAsync(55 * 60_000)
   expect(asked).toBe(5)
-  await vi.advanceTimersByTimeAsync(6 * 60 * 60_000)
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
   expect(asked).toBe(6)
 })
 

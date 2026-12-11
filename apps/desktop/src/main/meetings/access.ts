@@ -3,7 +3,7 @@ import { MeetingRequestError } from '@/main/meetings/client'
 
 const RECHECK_MS = 5 * 60_000
 /** After Sim said no, which seldom changes soon: a new session or account checks at once. */
-const REFUSED_RECHECK_MS = 6 * 60 * 60_000
+const REFUSED_RECHECK_MS = 60 * 60_000
 
 /** Where this person can record meetings. */
 export interface MeetingAccess {
