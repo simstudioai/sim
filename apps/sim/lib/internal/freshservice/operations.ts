@@ -4,10 +4,10 @@ import { z } from 'zod'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
+import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { RawFileInputArraySchema } from '@/lib/uploads/utils/file-schemas'
-import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import {
   freshserviceHeaders,
@@ -90,8 +90,9 @@ export async function executeFreshserviceWrite(
           signal: context.signal,
         })
       } catch (error) {
-        const notReady = docNotReadyResponse(error)
-        if (notReady) return notReady
+        if (isDocNotReadyError(error)) {
+          return Response.json({ message: docNotReadyMessage() }, { status: 409 })
+        }
         throw error
       }
       remainingBytes -= downloaded.buffer.length

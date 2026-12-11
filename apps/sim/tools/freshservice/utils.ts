@@ -133,7 +133,7 @@ export function freshserviceId(value: unknown, name: string): string {
 }
 
 export function freshserviceNumber(value: unknown, name: string): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
+  if (value === undefined || value === null || String(value).trim() === '') return undefined
   const parsed = Number(value)
   if (!Number.isSafeInteger(parsed)) throw new Error(`${name} must be a whole number`)
   return parsed
@@ -152,8 +152,8 @@ export function freshservicePage(params: { page?: number; perPage?: number }, ma
 /** Freshservice names the next page in the `link` header and omits the header on the last page. */
 export function freshserviceNextPage(response: Response): number | null {
   const next = /<([^>]+)>\s*;\s*rel="?next"?/.exec(response.headers.get('link') ?? '')
-  if (!next || !URL.canParse(next[1])) return null
-  const page = Number(new URL(next[1]).searchParams.get('page'))
+  if (!next) return null
+  const page = Number(new URLSearchParams(next[1].split('?')[1]).get('page'))
   return Number.isInteger(page) && page > 0 ? page : null
 }
 
@@ -234,7 +234,7 @@ export function freshserviceTicketBody(params: FreshserviceTicketFields): Record
     description: params.description,
     email: params.email?.trim(),
     requester_id: freshserviceNumber(params.requesterId, 'requesterId'),
-    phone: params.phone?.trim(),
+    phone: String(params.phone ?? '').trim(),
     name: params.requesterName,
     status: freshserviceNumber(params.status, 'status'),
     priority: freshserviceNumber(params.priority, 'priority'),

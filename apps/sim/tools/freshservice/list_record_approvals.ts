@@ -10,7 +10,6 @@ import {
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
   freshserviceApprovalPath,
-  freshserviceNextPage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -55,20 +54,14 @@ export const freshserviceListRecordApprovalsTool: ToolConfig<
         approvals: toArray(data.approvals).map((entry) =>
           mapFreshservice(entry, FRESHSERVICE_APPROVAL_PROPERTIES)
         ),
-        nextPage: freshserviceNextPage(response),
       },
     }
   },
   outputs: {
     approvals: {
       type: 'array',
-      description: 'Approvals on this page',
+      description: 'Approvals on the record',
       items: { type: 'object', properties: FRESHSERVICE_APPROVAL_PROPERTIES },
-    },
-    nextPage: {
-      type: 'number',
-      description: 'Page to ask for next, or null on the last page',
-      nullable: true,
     },
   },
 }

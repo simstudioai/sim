@@ -71,6 +71,14 @@ function operationFields(
   }
 }
 
+/** Picked files, or a single file ID for the executor to resolve rather than drop. */
+function attachments(value: unknown): unknown {
+  const files = normalizeFileInput(value)
+  if (files || typeof value !== 'string') return files
+  const text = value.trim()
+  return text && !text.startsWith('[') ? text : undefined
+}
+
 export const FreshserviceBlock: BlockConfig = {
   type: 'freshservice',
   name: 'Freshservice',
@@ -276,12 +284,12 @@ export const FreshserviceBlock: BlockConfig = {
       title: 'Record Type',
       type: 'dropdown',
       options: [
-        { label: 'Ticket', id: 'ticket' },
+        { label: 'Ticket (default)', id: '' },
         { label: 'Problem', id: 'problem' },
         { label: 'Change', id: 'change' },
         { label: 'Release', id: 'release' },
       ],
-      value: () => 'ticket',
+      value: () => '',
       condition: { field: 'operation', value: ['create_task', 'list_tasks', 'update_task'] },
     },
     {
@@ -289,10 +297,10 @@ export const FreshserviceBlock: BlockConfig = {
       title: 'Record Type',
       type: 'dropdown',
       options: [
-        { label: 'Service Request', id: 'ticket' },
+        { label: 'Service Request (default)', id: '' },
         { label: 'Change', id: 'change' },
       ],
-      value: () => 'ticket',
+      value: () => '',
       condition: {
         field: 'operation',
         value: [
@@ -345,6 +353,15 @@ export const FreshserviceBlock: BlockConfig = {
       canvasNoun: 'a query',
       condition: { field: 'operation', value: ['search_tickets'] },
       required: { field: 'operation', value: ['search_tickets'] },
+      wandConfig: {
+        enabled: true,
+        prompt: `Write a Freshservice ticket filter query of at most 512 characters.
+Fields: status (2 open, 3 pending, 4 resolved, 5 closed), priority (1 low, 2 medium, 3 high, 4 urgent), agent_id, group_id, requester_id, email, tag, due_by, created_at, updated_at.
+Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers do not. Use :> for at least and :< for at most, with dates and numbers only.
+Example: "urgent open tickets since January 2026" -> priority:4 AND status:2 AND created_at:>'2026-01-01'
+Return ONLY the query.`,
+        placeholder: 'Describe the tickets to find',
+      },
     },
     {
       id: 'subject',
@@ -434,22 +451,24 @@ export const FreshserviceBlock: BlockConfig = {
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       searchable: true,
+      emptyIsValid: true,
     },
     {
       id: 'priority',
       title: 'Priority',
       type: 'dropdown',
       options: [
+        { label: 'Not set', id: '' },
         { label: 'Low', id: '1' },
         { label: 'Medium', id: '2' },
         { label: 'High', id: '3' },
         { label: 'Urgent', id: '4' },
       ],
+      value: () => '',
       condition: {
         field: 'operation',
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
-      placeholder: 'Select a priority',
     },
     {
       id: 'responderId',
@@ -565,6 +584,13 @@ export const FreshserviceBlock: BlockConfig = {
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+        generationType: 'timestamp',
+      },
     },
     {
       id: 'firstResponseDueBy',
@@ -576,6 +602,13 @@ export const FreshserviceBlock: BlockConfig = {
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+        generationType: 'timestamp',
+      },
     },
     {
       id: 'tags',
@@ -705,12 +738,13 @@ export const FreshserviceBlock: BlockConfig = {
       title: 'Task Status',
       type: 'dropdown',
       options: [
+        { label: 'Not set', id: '' },
         { label: 'Open', id: '1' },
         { label: 'In Progress', id: '2' },
         { label: 'Completed', id: '3' },
       ],
+      value: () => '',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      placeholder: 'Select a status',
     },
     {
       id: 'agentId',
@@ -725,6 +759,13 @@ export const FreshserviceBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+        generationType: 'timestamp',
+      },
     },
     {
       id: 'notifyBefore',
@@ -826,14 +867,15 @@ export const FreshserviceBlock: BlockConfig = {
       title: 'Stage',
       type: 'dropdown',
       options: [
+        { label: 'No change', id: '' },
         { label: 'Requested', id: '1' },
         { label: 'Delivered', id: '2' },
         { label: 'Cancelled', id: '3' },
         { label: 'Fulfilled', id: '4' },
         { label: 'Partially Fulfilled', id: '5' },
       ],
+      value: () => '',
       condition: { field: 'operation', value: ['update_requested_item'] },
-      placeholder: 'Select a stage',
     },
     {
       id: 'customFields',
@@ -895,12 +937,13 @@ export const FreshserviceBlock: BlockConfig = {
       title: 'Approval Status',
       type: 'dropdown',
       options: [
+        { label: 'Any', id: '' },
         { label: 'Requested', id: 'requested' },
         { label: 'Approved', id: 'approved' },
         { label: 'Rejected', id: 'rejected' },
         { label: 'Cancelled', id: 'cancelled' },
       ],
-      value: () => 'requested',
+      value: () => '',
       condition: { field: 'operation', value: ['list_approvals'] },
     },
     {
@@ -1002,6 +1045,13 @@ export const FreshserviceBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-01-31T00:00:00Z; defaults to tickets from the past 30 days',
       condition: { field: 'operation', value: ['list_tickets'] },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
+        placeholder: 'Describe the date and time',
+        generationType: 'timestamp',
+      },
     },
     {
       id: 'ticketType',
@@ -1144,7 +1194,7 @@ export const FreshserviceBlock: BlockConfig = {
         const fields: Record<string, unknown> = {
           ...params,
           ...operationFields(mapperOperation(params, context), params, context),
-          files: normalizeFileInput(params.files),
+          files: attachments(params.files),
           private: parseOptionalBooleanInput(params.private),
           bypassMandatory: parseOptionalBooleanInput(params.bypassMandatory),
         }

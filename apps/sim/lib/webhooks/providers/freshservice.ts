@@ -18,6 +18,8 @@ const logger = createLogger('WebhookProvider:Freshservice')
  * user chose in a custom header.
  */
 export const freshserviceHandler: WebhookProviderHandler = {
+  deliveryIdOptional: true,
+
   verifyAuth({ request, requestId, providerConfig }: AuthContext): NextResponse | null {
     const secret = toStringOrNull(providerConfig.webhookSecret)?.trim()
     if (!secret) {

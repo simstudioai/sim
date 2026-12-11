@@ -13,6 +13,12 @@ import {
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
 
+/** The name the server gave the file, without any folders. */
+function sentFileName(response: Response): string | undefined {
+  const name = /filename="?([^";]+)"?/i.exec(response.headers.get('content-disposition') ?? '')?.[1]
+  return name?.split(/[\\/]/).pop()?.trim()
+}
+
 export const freshserviceDownloadAttachmentTool: ToolConfig<
   FreshserviceDownloadAttachmentParams,
   FreshserviceFileResponse
@@ -56,7 +62,10 @@ export const freshserviceDownloadAttachmentTool: ToolConfig<
       success: true,
       output: {
         file: {
-          name: params?.fileName?.trim() || `attachment-${params?.attachmentId}`,
+          name:
+            params?.fileName?.trim() ||
+            sentFileName(response) ||
+            `attachment-${params?.attachmentId}`,
           mimeType: response.headers.get('content-type') || 'application/octet-stream',
           data,
           size: data.length,

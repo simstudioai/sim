@@ -385,7 +385,6 @@ export interface FreshserviceApprovalsSearchResponse extends ToolResponse {
 export interface FreshserviceApprovalsResponse extends ToolResponse {
   output: {
     approvals: FreshserviceRecord[]
-    nextPage: number | null
   }
 }
 
