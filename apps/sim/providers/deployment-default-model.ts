@@ -5,7 +5,9 @@ import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
+  getModelSunsetStatus,
   isAutoModel,
+  isEvaluationModel,
   isKnownModelId,
   PROVIDER_DEFINITIONS,
 } from '@/providers/models'
@@ -39,9 +41,10 @@ function canonicalModelId(model: string): string {
 
 /** Why `model` cannot be the default, or `null` when it can. */
 function rejectionReason(model: string, blockedProviders: readonly string[]): string | null {
-  if (isAutoModel(model) || !isKnownModelId(model) || !MODEL_ID_SHAPE.test(model)) {
-    return 'not a known model id'
-  }
+  if (!MODEL_ID_SHAPE.test(model)) return 'not shaped like a model id'
+  if (isAutoModel(model) || !isKnownModelId(model)) return 'not a known model id'
+  if (getModelSunsetStatus(model) === 'deprecated') return 'the provider has retired it'
+  if (isEvaluationModel(model)) return 'it only serves evaluation requests, not chat'
   const provider = findProviderFromModel(model)
   if (provider && blockedProviders.includes(provider.toLowerCase())) {
     return 'its provider is in BLACKLISTED_PROVIDERS'
@@ -53,7 +56,7 @@ function rejectionReason(model: string, blockedProviders: readonly string[]): st
 
 /**
  * The model the deployment runs when none is picked: `DEFAULT_MODEL` when it names a catalog
- * model the deployment does not hide, otherwise {@link DEFAULT_BLOCK_MODEL}. A rejected value
+ * chat model the deployment does not hide and the provider has not retired, otherwise {@link DEFAULT_BLOCK_MODEL}. A rejected value
  * logs one warning per process rather than one per run.
  *
  * Server truth. In the browser, where server env is absent, this is always
@@ -70,7 +73,8 @@ export function resolveDeploymentDefaultModel(): string {
     const reason = rejectionReason(configured, blockedProviders)
     if (reason) {
       logger.warn('DEFAULT_MODEL is not usable, falling back to the built-in default', {
-        configured,
+        // A value that is not shaped like a model id may be a URL or a credential.
+        configured: MODEL_ID_SHAPE.test(configured) ? configured : '[redacted]',
         reason,
         fallback: DEFAULT_BLOCK_MODEL,
       })

@@ -37,11 +37,29 @@ describe('resolveDeploymentDefaultModel', () => {
     'sim-auto',
     'https://models.example.com/v1',
     'litellm/https://user:token@models.internal.example.com',
-  ])('falls back to the built-in default, warning once, for an unknown id: %s', (configured) => {
+    'jev-latest',
+    'nebius/deepseek-ai/DeepSeek-V4-Pro',
+  ])(
+    'falls back to the built-in default, warning once, for an id it cannot run: %s',
+    (configured) => {
+      setEnv({ DEFAULT_MODEL: configured })
+      expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+      expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
+      expect(warn).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it.each([
+    ['https://user:token@logs.internal.example.com/v1', '[redacted]'],
+    ['claude-sonnet-98', 'claude-sonnet-98'],
+  ])('logs a rejected value only when it is shaped like a model id: %s', (configured, logged) => {
     setEnv({ DEFAULT_MODEL: configured })
-    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
-    expect(resolveDeploymentDefaultModel()).toBe(DEFAULT_BLOCK_MODEL)
-    expect(warn).toHaveBeenCalledTimes(1)
+    resolveDeploymentDefaultModel()
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ configured: logged })
+    )
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('token')
   })
 
   it('falls back when BLACKLISTED_PROVIDERS hides the model', () => {

@@ -1,6 +1,5 @@
-import { LLM_KEY_POOLS } from '@sim/deployment-config/env-capabilities'
 import { z } from 'zod'
-import { getRotatingApiKey } from '@/lib/core/config/api-keys'
+import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import {
   COMBINE_SYSTEM_PROMPT,
@@ -13,7 +12,9 @@ import {
 import { renderSummary } from '@/lib/meetings/summary/render'
 import { type SummaryAnswer, summarySchema } from '@/lib/meetings/summary/schema'
 import { executeProviderRequest } from '@/providers'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { getMaxOutputTokensForModel } from '@/providers/models'
 import type { ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 
@@ -37,13 +38,41 @@ interface SummaryServices {
   onUsage: (call: string, response: ProviderResponse) => Promise<void>
 }
 
+/** The model a summary runs on, with the credentials and output budget for it. */
+interface SummaryModel {
+  model: string
+  provider: string
+  /** Absent for Bedrock, which signs with the deployment's AWS credential chain. */
+  apiKey?: string
+  maxTokens: number
+}
+
+function summaryModelFor(model: string, apiKey: string | undefined): SummaryModel {
+  return {
+    model,
+    provider: getProviderFromModel(model),
+    apiKey,
+    maxTokens: Math.min(MAX_OUTPUT_TOKENS, getMaxOutputTokensForModel(model)),
+  }
+}
+
 /**
- * The platform key for a provider with a key pool (Google's pool is `gemini`). A provider
- * without one, such as Bedrock on the AWS credential chain, signs requests on its own.
+ * The deployment's default model when this path can sign for it: a platform key pool that
+ * holds a key (Google's pool is `gemini`), or Bedrock on the AWS credential chain. Otherwise
+ * the built-in default on its own platform key, as summaries ran before `DEFAULT_MODEL`.
  */
-function platformKeyFor(provider: string): string | undefined {
-  const pool = provider === 'google' ? 'gemini' : provider
-  return pool in LLM_KEY_POOLS ? getRotatingApiKey(pool) : undefined
+function selectSummaryModel(): SummaryModel {
+  const configured = resolveDeploymentDefaultModel()
+  if (configured !== DEFAULT_BLOCK_MODEL) {
+    const provider = getProviderFromModel(configured)
+    if (provider === 'bedrock') return summaryModelFor(configured, undefined)
+    const pool = provider === 'google' ? 'gemini' : provider
+    if (hasRotatingApiKey(pool)) return summaryModelFor(configured, getRotatingApiKey(pool))
+  }
+  return summaryModelFor(
+    DEFAULT_BLOCK_MODEL,
+    getRotatingApiKey(getProviderFromModel(DEFAULT_BLOCK_MODEL))
+  )
 }
 
 /** One answer from the model. It is given no tools, so nothing said in a meeting can make it act. */
@@ -52,19 +81,17 @@ async function ask<T>(
   schema: z.ZodType<T>,
   systemPrompt: string,
   prompt: string,
-  { signal, onUsage }: SummaryServices
+  { signal, onUsage, target }: SummaryServices & { target: SummaryModel }
 ): Promise<T> {
-  const model = resolveDeploymentDefaultModel()
-  const provider = getProviderFromModel(model)
   const { $schema: _draft, ...jsonSchema } = z.toJSONSchema(schema)
-  const response = await executeProviderRequest(provider, {
-    model,
-    apiKey: platformKeyFor(provider),
+  const response = await executeProviderRequest(target.provider, {
+    model: target.model,
+    apiKey: target.apiKey,
     systemPrompt,
     messages: [{ role: 'user', content: prompt }],
     responseFormat: { name: 'meeting_summary', schema: jsonSchema, strict: true },
     thinkingLevel: 'low',
-    maxTokens: MAX_OUTPUT_TOKENS,
+    maxTokens: target.maxTokens,
     abortSignal: signal,
   })
   if (response instanceof ReadableStream || 'stream' in response)
@@ -101,7 +128,10 @@ function chunkTranscript({ lines, ownerName }: SummaryInput): string[] {
   return chunk ? [...chunks, chunk] : chunks
 }
 
-async function answer(input: SummaryInput, services: SummaryServices): Promise<SummaryAnswer> {
+async function answer(
+  input: SummaryInput,
+  services: SummaryServices & { target: SummaryModel }
+): Promise<SummaryAnswer> {
   const chunks = chunkTranscript(input)
   if (chunks.length === 1)
     return ask('draft', summarySchema, DRAFT_SYSTEM_PROMPT, draftPrompt(input, chunks[0]), services)
@@ -124,6 +154,7 @@ export async function writeSummary(
   input: SummaryInput,
   services: SummaryServices
 ): Promise<WrittenSummary> {
-  const model = resolveDeploymentDefaultModel()
-  return { ...renderSummary(await answer(input, services), input), model }
+  const target = selectSummaryModel()
+  const summary = renderSummary(await answer(input, { ...services, target }), input)
+  return { ...summary, model: target.model }
 }

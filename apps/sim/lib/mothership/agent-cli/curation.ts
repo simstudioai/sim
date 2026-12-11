@@ -24,6 +24,7 @@ import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { isAutoModel } from '@/providers/models'
 
 export interface CurationViewer {
   workspaceId: string
@@ -80,8 +81,9 @@ async function curatePermittedBlockDetail(
 /**
  * The model a new block of this viewer's actually starts on, as block creation decides it
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
- * the group denies it, which leaves the field to the deployment's default. A published
- * default that is the built-in one stands for the deployment's default.
+ * the group denies it. A field that starts on the built-in default (or on Auto, which only those
+ * fields offer) takes the deployment's default for both; a block with its own default, such as
+ * Pi, falls back to the built-in one, which its narrower model list supports.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -90,12 +92,16 @@ function withViewerModelDefault(
   const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
   if (typeof field?.defaultValue !== 'string') return detail
   const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
-  const deploymentDefault = resolveDeploymentDefaultModel()
+  const startsOnBuiltInDefault =
+    field.defaultValue === DEFAULT_BLOCK_MODEL || isAutoModel(field.defaultValue)
+  const fallbackDefault = startsOnBuiltInDefault
+    ? resolveDeploymentDefaultModel()
+    : DEFAULT_BLOCK_MODEL
   const publishedDefault =
-    field.defaultValue === DEFAULT_BLOCK_MODEL ? deploymentDefault : field.defaultValue
+    field.defaultValue === DEFAULT_BLOCK_MODEL ? fallbackDefault : field.defaultValue
   const viewerDefault =
     groupDefault ??
-    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : deploymentDefault)
+    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : fallbackDefault)
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,

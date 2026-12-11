@@ -235,6 +235,20 @@ describe('curateBlockDetail', () => {
         resetEnvMock()
       }
     })
+
+    it('drops a denied block-specific default to the built-in one, not DEFAULT_MODEL', async () => {
+      setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+      permissionConfig.current = { deniedModels: ['claude-sonnet-4-6'] }
+      try {
+        const pi = agentWithAutoDefault()
+        pi.id = 'pi'
+        pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
+        const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe('claude-sonnet-5-5')
+      } finally {
+        resetEnvMock()
+      }
+    })
   })
 
   it('applies denied operation projection before adding model hints', async () => {
