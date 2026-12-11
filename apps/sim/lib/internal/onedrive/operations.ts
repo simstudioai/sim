@@ -375,12 +375,11 @@ export async function uploadOneDriveFile(
     if (denied) throw new OneDriveOperationError('File not found', denied.status)
     mimeType = userFile.type || 'application/octet-stream'
     // Sim pages and generated documents upload their rendered bytes, which only the buffered
-    // servable download produces, so only files served byte-for-byte can stream, and only when
-    // the stored object itself (not the caller's recorded size) is over the simple-upload limit.
-    const storedBytes =
-      userFile.size > MAX_SIMPLE_UPLOAD_BYTES && servesStoredBytes(userFile.type, userFile.name)
-        ? await storedObjectSize(userFile, context.signal)
-        : undefined
+    // servable download produces, so only files served byte-for-byte can stream. Their stored
+    // object's own size decides the path, since a recorded size can understate or overstate it.
+    const storedBytes = servesStoredBytes(userFile.type, userFile.name)
+      ? await storedObjectSize(userFile, context.signal)
+      : undefined
     if (storedBytes !== undefined && storedBytes > MAX_SIMPLE_UPLOAD_BYTES) {
       largeFile = { userFile, totalBytes: storedBytes }
     } else {

@@ -251,6 +251,22 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     expect(mockSecureFetchWithValidation.mock.calls[0][0]).toMatch(/:\/content$/)
   })
 
+  it('streams a stored object over the limit even when its recorded size is small', async () => {
+    graphAnswers((range) =>
+      range.endsWith(`-${total - 1}/${total}`)
+        ? Response.json({ id: 'item-1', size: total }, { status: 201 })
+        : Response.json({}, { status: 202 })
+    )
+
+    const result = await uploadOneDriveFile(
+      { accessToken: 'token', fileName: 'big.bin', file: { ...largeFile, size: 1024 } },
+      { userId: 'user-1' }
+    )
+
+    expect(result.output.file).toMatchObject({ id: 'item-1' })
+    expect(mockDownloadFileStream).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps generated documents on the simple-upload limit instead of streaming their source', async () => {
     fileUtilsServerMockFns.mockDownloadServableFileFromStorage.mockRejectedValueOnce(
       new PayloadSizeLimitError({
