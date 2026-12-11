@@ -206,6 +206,8 @@ export function inlineLiteralConsts(
   if (!candidates) return { over: null, removed }
   const bytesOf = (node: Node) => utf8ByteLengthRange(text, node.start ?? 0, node.end ?? 0)
   let room = maxBytes - utf8ByteLengthRange(text)
+  // The values written at least once: the first copy takes the declaration's place in the size.
+  const placed = new Set<Expression>()
   let over: Node | null = null
   const expanding = new Set<string>()
   const inlinable = (statement: Statement, references: boolean) => {
@@ -231,7 +233,6 @@ export function inlineLiteralConsts(
         if (values === null) return true
         for (const [name, value] of values) own.set(name, value)
         removed.push(statement)
-        room += bytesOf(statement)
         return false
       })
       if (own.size > 0) {
@@ -252,7 +253,10 @@ export function inlineLiteralConsts(
         visit(child, inner)
         continue
       }
-      room -= bytesOf(value) - bytesOf(child)
+      // A shorthand property's name stays, as its key.
+      if (node.type !== 'ObjectProperty' || !node.shorthand) room += bytesOf(child)
+      if (placed.has(value)) room -= bytesOf(value)
+      placed.add(value)
       if (room < 0) {
         over = child
         return

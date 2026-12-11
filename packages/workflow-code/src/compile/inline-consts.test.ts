@@ -174,6 +174,15 @@ describe('literal consts', () => {
     expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
   })
 
+  it('gives no room for a removed const whose comment stays in the file', () => {
+    const top = `const UNREAD = {\n// ${'c'.repeat(500)}\nv: 1 }\nconst LONG = '${'x'.repeat(40)}'`
+    const body = `${START}\nconst a = api('A', { url: LONG, body: LONG })`
+    const result = compile(top, body, {
+      limits: { maxTotalBytes: utf8ByteLength(source(top, body)) + 10 },
+    })
+    expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
   it('accepts a const read once in a file at the limit, since writing it in place adds nothing', () => {
     const top = `const LONG = '${'x'.repeat(1_000)}'`
     const body = `${START}\nconst a = api('A', { url: LONG })`
