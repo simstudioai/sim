@@ -706,8 +706,6 @@ describe('time', () => {
       await settle()
     }
 
-    afterEach(() => vi.restoreAllMocks())
-
     it('stops listening, and does not listen again until asked to', async () => {
       await startRecording()
       await advance(MINUTE)
@@ -764,6 +762,18 @@ describe('time', () => {
 })
 
 describe('tracks', () => {
+  it('hears again when its page dies, but not over and over', async () => {
+    await startRecording()
+    await advance(MINUTE)
+    capture.start.mockClear()
+    recorder.captureCrashed()
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3))
+    await advance(30 * SECOND)
+    recorder.captureCrashed()
+    await settle()
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
+  })
+
   it('goes on with one track, and stops when both have failed', async () => {
     await startRecording()
     recorder.heard({ type: 'track', track: 'others', status: 'failed' })
