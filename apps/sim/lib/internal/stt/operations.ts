@@ -28,6 +28,12 @@ import type { TranscriptSegment } from '@/tools/stt/types'
 
 const logger = createLogger('SttOperations')
 const ELEVENLABS_STT_MODEL = 'scribe_v2'
+const GPT_TRANSCRIBE_MODEL = 'gpt-transcribe'
+const LEGACY_OPENAI_STT_MODEL = 'whisper-1'
+
+function needsWhisperFeatures(timestamps?: SttOperationInput['timestamps'], translate?: boolean) {
+  return translate === true || (timestamps !== undefined && timestamps !== 'none')
+}
 
 interface TimedWord {
   text: string
@@ -46,6 +52,7 @@ interface WhisperApiResponse {
   segments?: TimedWord[]
   words?: TimedWord[]
   language?: string
+  languages?: Array<{ code: string }>
   duration?: number
   error?: { message?: string }
   message?: string
@@ -172,6 +179,20 @@ export async function executeSttOperation(
       piiRedaction,
       summarization,
     } = body
+
+    if (
+      provider === 'whisper' &&
+      model === GPT_TRANSCRIBE_MODEL &&
+      needsWhisperFeatures(timestamps, translateToEnglish)
+    ) {
+      return Response.json(
+        {
+          error:
+            'GPT Transcribe does not support timestamps or translation. Choose a model or provider that supports them.',
+        },
+        { status: 400 }
+      )
+    }
 
     let audioBuffer: Buffer
     let audioFileName: string
@@ -470,10 +491,17 @@ async function transcribeWithWhisper(
   const actualFileName = fileName || 'audio.mp3'
   const blob = new Blob([new Uint8Array(audioBuffer)], { type: actualMimeType })
   formData.append('file', blob, actualFileName)
-  formData.append('model', model || 'whisper-1')
+  const selectedModel =
+    model === 'auto' && !needsWhisperFeatures(timestamps, translate)
+      ? GPT_TRANSCRIBE_MODEL
+      : model === 'auto' || !model
+        ? LEGACY_OPENAI_STT_MODEL
+        : model
+  const usesGptTranscribe = selectedModel === GPT_TRANSCRIBE_MODEL
+  formData.append('model', selectedModel)
 
   if (language && language !== 'auto') {
-    formData.append('language', language)
+    formData.append(usesGptTranscribe ? 'languages[]' : 'language', language)
   }
 
   if (prompt) {
@@ -484,12 +512,14 @@ async function transcribeWithWhisper(
     formData.append('temperature', temperature.toString())
   }
 
-  formData.append('response_format', 'verbose_json')
+  if (!usesGptTranscribe) {
+    formData.append('response_format', 'verbose_json')
 
-  if (timestamps === 'word') {
-    formData.append('timestamp_granularities[]', 'word')
-  } else if (timestamps === 'sentence') {
-    formData.append('timestamp_granularities[]', 'segment')
+    if (timestamps === 'word') {
+      formData.append('timestamp_granularities[]', 'word')
+    } else if (timestamps === 'sentence') {
+      formData.append('timestamp_granularities[]', 'segment')
+    }
   }
 
   const endpoint = translate ? 'translations' : 'transcriptions'
@@ -511,7 +541,7 @@ async function transcribeWithWhisper(
   const data = (await response.json()) as WhisperApiResponse
 
   let segments: TranscriptSegment[] | undefined
-  if (timestamps !== 'none') {
+  if (!usesGptTranscribe && timestamps !== 'none') {
     segments = (data.segments || data.words || []).map((seg) => ({
       text: seg.text,
       start: seg.start,
@@ -522,7 +552,7 @@ async function transcribeWithWhisper(
   return {
     transcript: data.text,
     segments,
-    language: data.language,
+    language: usesGptTranscribe ? data.languages?.[0]?.code : data.language,
     duration: data.duration,
   }
 }
