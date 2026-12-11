@@ -55,7 +55,7 @@ describe('signDuoRequest', () => {
       queryString: '',
       body: '',
       expected:
-        'Basic RElBQkNERUZHSElKS0xNTk9QUVI6YzQ1NDYzOWQ3NWI0ZTNkOTliOGIxZDVlNDFjZDdiYjJkMmQ4YmE1NWY2ODExZjc4NmRmYjBlZGQ0ZmFjZDJmM2E1ZTZkNmM4MzdmMzFmNjgyNjcwNjMyNWI0ZWQ3ZGNkYzVmMTExNjQ5NDhlNTdhNzAzMmE1MjQ5OTBlMDE1ODM=',
+        'c454639d75b4e3d99b8b1d5e41cd7bb2d2d8ba55f6811f786dfb0edd4facd2f3a5e6d6c837f31f6826706325b4ed7dcdc5f11164948e57a7032a524990e01583',
     },
     {
       name: 'a POST without parameters',
@@ -63,7 +63,7 @@ describe('signDuoRequest', () => {
       queryString: '',
       body: '{}',
       expected:
-        'Basic RElBQkNERUZHSElKS0xNTk9QUVI6MTJhMDVkNzgzYjJlNThlMzZmMzdkZjhhNjkwNzgzNTQ5NmZiZTIwZmIzZDA0YjE1MDM2YzgyYjE2OTRmYzU4ZDFjMDQ1MWI5MzdmYjliYTZlN2MyYjQ0ZDg5YjQ3M2FmNzA4MTY2MTgzZDIxNmFlYTEzZTUyNzQyYTU3ZjIzOWY=',
+        '12a05d783b2e58e36f37df8a6907835496fbe20fb3d04b15036c82b1694fc58d1c0451b937fb9ba6e7c2b44d89b473af708166183d216aea13e52742a57f239f',
     },
     {
       name: 'a GET with a parameter',
@@ -71,7 +71,7 @@ describe('signDuoRequest', () => {
       queryString: 'foo=bar',
       body: '',
       expected:
-        'Basic RElBQkNERUZHSElKS0xNTk9QUVI6ODhmZTgwZjNiMjQyYjk5MmY0YjMwMTQwOGQ1MjRhODg2Mjc0ZDNlZDBjNGM3YmQxODRlMWI0ZmYzNzhlNjhlYTA1ZDk0MzNjMDk5MzgwNzhjNDk1MTdhNmM0MjY0Yzk1MGJlOWZmNWNjMjhhZDJkNDQ4Y2VhMjRiYzkzODg3Y2E=',
+        '88fe80f3b242b992f4b301408d524a886274d3ed0c4c7bd184e1b4ff378e68ea05d9433c09938078c49517a6c4264c950be9ff5cc28ad2d448cea24bc93887ca',
     },
     {
       name: 'a POST with a parameter',
@@ -79,21 +79,22 @@ describe('signDuoRequest', () => {
       queryString: '',
       body: '{"foo":"bar"}',
       expected:
-        'Basic RElBQkNERUZHSElKS0xNTk9QUVI6NjQzNzcwYWYzMTAwNmM1ODRhNzU4ZDkyNjI1MGU0NmE5MGQ3OTEwMGQyMWY3YTAzMTNjM2U3N2Q2NGZhM2M1ZDJjOTRlMmM5MDgxYTJiNjUzNDNjYzNkNWYyZWQyMWY3MzAwZWE1MGIwMDY0MGNiMTc2MGYzMjMxOTIzMDdkMzc=',
+        '643770af31006c584a758d926250e46a90d79100d21f7a0313c3e77d64fa3c5d2c94e2c9081a2b65343cc3d5f2ed21f7300ea50b00640cb1760f323192307d37',
     },
   ])("matches Duo's published signature for $name", ({ method, queryString, body, expected }) => {
-    expect(
-      signDuoRequest({
-        method,
-        host: 'api-xxxxxxxx.duosecurity.com',
-        path: '/api/path',
-        queryString,
-        body,
-        integrationKey: AUTH.providerWorkspaceId,
-        secretKey: AUTH.accessToken,
-        date: 'Fri, 24 May 2024 12:00:00 -0000',
-      }).Authorization
-    ).toBe(expected)
+    const { Authorization } = signDuoRequest({
+      method,
+      host: 'api-xxxxxxxx.duosecurity.com',
+      path: '/api/path',
+      queryString,
+      body,
+      integrationKey: AUTH.providerWorkspaceId,
+      secretKey: AUTH.accessToken,
+      date: 'Fri, 24 May 2024 12:00:00 -0000',
+    })
+    expect(atob(Authorization.slice('Basic '.length))).toBe(
+      `${AUTH.providerWorkspaceId}:${expected}`
+    )
   })
 })
 

@@ -27,10 +27,7 @@ function duoAnswers(preauth: unknown, auth: unknown) {
 }
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock))
-afterEach(() => {
-  fetchMock.mockReset()
-  vi.unstubAllGlobals()
-})
+afterEach(() => fetchMock.mockReset())
 
 describe('a Duo answer counts as verified', () => {
   it('only when Duo reports both an allow result and an allow status', () => {

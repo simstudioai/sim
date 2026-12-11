@@ -18,10 +18,7 @@ function duoAnswers(answers: Record<string, () => Response>) {
 }
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock))
-afterEach(() => {
-  fetchMock.mockReset()
-  vi.unstubAllGlobals()
-})
+afterEach(() => fetchMock.mockReset())
 
 describe('validateDuoServiceAccount', () => {
   it.each([
