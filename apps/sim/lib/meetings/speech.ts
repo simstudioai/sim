@@ -10,14 +10,17 @@ interface SpeechSession {
   /** Opens one transcription session as it stands; the desktop adds nothing to it. */
   url: string
   sampleRate: typeof SAMPLE_RATE
+  /** The provider closes the session after this, so the desktop opens another before then. */
+  maxDurationMs: number
 }
 
-/** A transcription session for one track, which the provider closes after `maxSeconds`. */
+/** A transcription session for one track, of at most `maxMs`. */
 export async function createSpeechSession(
   track: SpeechTrack,
-  maxSeconds: number
+  maxMs: number
 ): Promise<SpeechSession> {
-  const token = await requestProviderToken({ fetch: outboundFetch, maxSessionSeconds: maxSeconds })
+  const maxSessionSeconds = Math.ceil(maxMs / 1_000)
+  const token = await requestProviderToken({ fetch: outboundFetch, maxSessionSeconds })
   const query = new URLSearchParams({
     model_id: MEETING_STT_MODEL,
     audio_format: `pcm_${SAMPLE_RATE}`,
@@ -33,5 +36,6 @@ export async function createSpeechSession(
     protocol: 'elevenlabs-realtime',
     url: `${ELEVENLABS_WS_URL}?${query}`,
     sampleRate: SAMPLE_RATE,
+    maxDurationMs: maxSessionSeconds * 1_000,
   }
 }

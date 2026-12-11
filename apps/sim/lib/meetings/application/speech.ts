@@ -4,6 +4,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { requireMeetingUsage } from '@/lib/meetings/billing'
+import { MEETING_SPEECH_SESSION_MAX_MS } from '@/lib/meetings/constants'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { remainingRecordingMs } from '@/lib/meetings/recording'
 import { createSpeechSession, type SpeechTrack } from '@/lib/meetings/speech'
@@ -22,6 +23,6 @@ export const openMeetingSpeechSession = defineAuthorizedOrganizationUseCase({
   async execute({ input, context }: OrganizationUseCaseContext<SpeechSessionInput>) {
     const remainingMs = await remainingRecordingMs(context, input)
     await requireMeetingUsage(context)
-    return createSpeechSession(input.track, Math.ceil(remainingMs / 1_000))
+    return createSpeechSession(input.track, Math.min(remainingMs, MEETING_SPEECH_SESSION_MAX_MS))
   },
 })

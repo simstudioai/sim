@@ -3,13 +3,13 @@
  * stretch is billed once however its capture ends and reopens, and when speech is refused.
  */
 import { db } from '@sim/db'
-import { outboxEvent, usageLog } from '@sim/db/schema'
+import { meetingShare, outboxEvent, usageLog } from '@sim/db/schema'
 import { authMock, authMockFns, createMockRequest } from '@sim/testing'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const flags = vi.hoisted(() => ({ included: false }))
+const flags = vi.hoisted(() => ({ included: false as boolean | null }))
 const limits = vi.hoisted(() => ({ check: vi.fn() }))
 vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
@@ -20,10 +20,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
     ...actual,
-    isFeatureEnabled: (...args: Parameters<typeof actual.isFeatureEnabled>) =>
-      args[0] === 'meetings-included'
-        ? Promise.resolve(flags.included)
-        : actual.isFeatureEnabled(...args),
+    isFeatureKnownEnabled: async () => flags.included,
   }
 })
 vi.mock('@/lib/billing/core/attribution', async (importOriginal) => ({
@@ -244,6 +241,17 @@ describe('billing', () => {
     ])
   })
 
+  it('waits rather than charge an organization whose plan could not be read', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    await stop(id)
+    flags.included = null
+    expect((await openSession(await start())).status).toBe(503)
+    const [event] = await usageEvents(id)
+    expect(await deliver(event.id, MEETING_USAGE_EVENT)).toBe('pending')
+    expect(await db.select().from(usageLog).where(eq(usageLog.userId, owner))).toEqual([])
+  })
+
   it('lets go of usage whose organization is gone', async () => {
     const id = await start()
     await backdate(id, { recordedMs: HOUR_MS })
@@ -255,13 +263,17 @@ describe('billing', () => {
 })
 
 describe('speech sessions', () => {
-  it('opens one the desktop can use as it is, capped at the time the meeting has left', async () => {
+  it('opens one the desktop can use as it is, for a quarter of an hour', async () => {
     const id = await start()
     await backdate(id, { startedAt: ago(2 * HOUR_MS) })
     const response = await openSession(id, { track: 'others' })
     expect(response.status).toBe(200)
     const session = await response.json()
-    expect(session).toMatchObject({ protocol: 'elevenlabs-realtime', sampleRate: 16_000 })
+    expect(session).toMatchObject({
+      protocol: 'elevenlabs-realtime',
+      sampleRate: 16_000,
+      maxDurationMs: 15 * MINUTE_MS,
+    })
     const url = new URL(session.url)
     expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -276,8 +288,17 @@ describe('speech sessions', () => {
     })
     const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     const cap = Number(requested.searchParams.get('max_session_duration_seconds'))
-    expect(cap).toBeGreaterThan(3_590)
-    expect(cap).toBeLessThanOrEqual(3_600)
+    expect(cap).toBe(900)
+  })
+
+  it('never outlasts the meeting', async () => {
+    const id = await start()
+    await backdate(id, { startedAt: ago(3 * HOUR_MS - MINUTE_MS) })
+    await openSession(id)
+    const requested = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
+    const cap = Number(requested.searchParams.get('max_session_duration_seconds'))
+    expect(cap).toBeGreaterThan(50)
+    expect(cap).toBeLessThanOrEqual(60)
   })
 
   it('separates speakers only on the track that has several', async () => {
@@ -286,7 +307,6 @@ describe('speech sessions', () => {
   })
 
   it.each([
-    ['paused', { status: 'paused' as const }],
     ['ended', { status: 'processing' as const, endedBy: 'owner' as const }],
     ['past three hours', { startedAt: ago(3 * HOUR_MS + 1) }],
   ])('refuses a recording that is %s', async (_name, values) => {
@@ -295,6 +315,20 @@ describe('speech sessions', () => {
     const response = await openSession(id)
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ reason: 'stopped' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks the recorder to try again while paused, or closed while its Mac was offline', async () => {
+    const id = await start()
+    const closed = { status: 'processing' as const, endedBy: 'watchdog' as const }
+    for (const values of [{ status: 'paused' as const }, closed]) {
+      await backdate(id, values)
+      const response = await openSession(id)
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({ reason: 'not_recording' })
+    }
+    await db.insert(meetingShare).values({ meetingId: id, userId: await addMember(organizationId) })
+    expect(await (await openSession(id)).json()).toMatchObject({ reason: 'stopped' })
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -324,6 +358,15 @@ describe('speech sessions', () => {
   it('does not report usage it could not read as used up', async () => {
     limits.check.mockResolvedValue({ isExceeded: true, reason: 'usage_unavailable' })
     expect((await openSession(await start())).status).toBe(503)
+  })
+
+  it('limits a person across meetings, however often they move to a new one', async () => {
+    const statuses: number[] = []
+    for (let move = 0; move < 5; move++) {
+      const id = await start(`mac-${move}`, true)
+      for (let attempt = 0; attempt < 6; attempt++) statuses.push((await openSession(id)).status)
+    }
+    expect(statuses).toEqual([...Array(24).fill(200), ...Array(6).fill(429)])
   })
 
   it('limits each track alone', async () => {

@@ -7,16 +7,13 @@ import {
   resolveOrganizationBillingAttribution,
   toBillingContext,
 } from '@/lib/billing/core/attribution'
-import { recordUsage, type UsageLogSource } from '@/lib/billing/core/usage-log'
+import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import type { SummarySource } from '@/lib/meetings/summary/store'
 import type { ProviderResponse } from '@/providers/types'
 
 const logger = createLogger('MeetingSummaryUsage')
-
-/** Counted with the rest of Sim's own model use until meetings have a source of their own. */
-const USAGE_SOURCE: UsageLogSource = 'copilot'
 
 /** Who pays for a summary. */
 export interface SummaryBilling {
@@ -53,7 +50,7 @@ export async function recordSummaryUsage(
       entries: [
         {
           category: charge > 0 ? 'model' : 'model_unbilled',
-          source: USAGE_SOURCE,
+          source: 'meeting',
           description: model,
           cost: charge,
           sourceReference: `meeting:${meetingId}:${generateId()}`,

@@ -8,6 +8,7 @@ import { meetingOperations } from '@/lib/meetings/application/operations'
 import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import * as recording from '@/lib/meetings/recording'
 import * as repository from '@/lib/meetings/repository'
+import { startSummary } from '@/lib/meetings/summary/start'
 
 interface OrganizationInput {
   organizationId: string
@@ -57,7 +58,9 @@ export const appendMeetingLines = defineAuthorizedOrganizationUseCase({
   async execute({
     input,
     context,
-  }: OrganizationUseCaseContext<MeetingInput & { lines: recording.TranscriptLine[] }>) {
+  }: OrganizationUseCaseContext<
+    MeetingInput & { lines: recording.TranscriptLine[]; speakers?: recording.LineSpeaker[] }
+  >) {
     return recording.appendLines(await loadMeetingReader(context), input)
   },
 })
@@ -82,7 +85,9 @@ export const stopMeeting = defineAuthorizedOrganizationUseCase({
     input,
     context,
   }: OrganizationUseCaseContext<MeetingInput & { capture: number }>) {
-    return recording.stopRecording(context, input)
+    const stopped = await recording.stopRecording(context, input)
+    if (stopped.status === 'processing') startSummary(stopped.id)
+    return stopped
   },
 })
 

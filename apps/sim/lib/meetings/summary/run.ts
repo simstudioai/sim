@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { areMeetingsIncluded } from '@/lib/meetings/feature-flag'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import {
   failSummary,
@@ -17,8 +18,6 @@ const logger = createLogger('MeetingSummaryRun')
 
 /** Leaves the task time to save, or to record that it failed. */
 const WRITE_TIMEOUT_MS = 240_000
-/** No organization's plan includes meetings yet. */
-const MEETINGS_INCLUDED = false
 /** Less speech than this is not worth summarizing. */
 const MIN_SPEECH_MS = 60_000
 
@@ -31,7 +30,7 @@ function speechMs({ lines }: SummarySource): number {
 async function write(source: SummarySource): Promise<WrittenSummary | null> {
   if (speechMs(source) < MIN_SPEECH_MS) return null
   const signal = AbortSignal.timeout(WRITE_TIMEOUT_MS)
-  const billing = await openSummaryBilling(source, MEETINGS_INCLUDED)
+  const billing = await openSummaryBilling(source, await areMeetingsIncluded(source.organizationId))
   const { root } = organizationRoutes(source.organizationId)
   try {
     return await writeSummary(
