@@ -25,10 +25,14 @@ function open({ origin, cookie, userDataPath, nowMs }: Init): void {
   const fetchAsSession = async (url: string, init: RequestInit = {}): Promise<Response> => {
     requests += 1
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         ...init,
         headers: { ...Object.fromEntries(new Headers(init.headers)), cookie },
       })
+      // Read whole, since a request is not over once its headers have come.
+      const body = await response.arrayBuffer()
+      const { status, headers } = response
+      return new Response(body, { status, headers })
     } finally {
       requests -= 1
     }

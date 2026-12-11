@@ -132,6 +132,8 @@ export class Mac {
   readonly spoken: Spoken[] = []
 
   private readonly userDataPath = mkdtempSync(path.join(tmpdir(), 'sim-mac-'))
+  /** Requests Sim is still dealing with, as it goes on doing when the Mac that sent them dies. */
+  private readonly answering = new Set<Promise<void>>()
   private child: ChildProcess | null = null
   private server: Server | null = null
   private nextId = 0
@@ -143,9 +145,13 @@ export class Mac {
   static async start(options: MacOptions): Promise<Mac> {
     const mac = new Mac(options)
     mac.server = createServer((request, response) => {
-      void mac.answer(request, response).catch((error: unknown) => {
-        response.writeHead(599).end(String(error))
-      })
+      const answering: Promise<void> = mac
+        .answer(request, response)
+        .catch((error: unknown) => {
+          response.writeHead(599).end(String(error))
+        })
+        .finally(() => mac.answering.delete(answering))
+      mac.answering.add(answering)
     })
     mac.server.listen(0, '127.0.0.1')
     await once(mac.server, 'listening')
@@ -188,6 +194,7 @@ export class Mac {
 
   async pass(ms: number): Promise<void> {
     if (this.child) await this.run('advance', ms)
+    await Promise.all(this.answering)
   }
 
   record(takeover = false): Promise<ActionResult> {
