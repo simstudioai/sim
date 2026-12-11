@@ -222,10 +222,11 @@ const BILLED_NANO_USD = 40_000_000
 
 /**
  * A fal queue whose request completes on the first poll. The billing-event lookup answers at
- * once, answers only once `answered` settles (whatever its caller does), or (`hangs`) never.
+ * once, answers only once `answered` settles (whatever its caller does), or (`hangs`) never;
+ * `unrecorded` answers with no event, as fal does before it records the charge.
  */
 function stubCompletedFalQueue(
-  billing: { answered?: Promise<void>; hangs?: boolean } = {},
+  billing: { answered?: Promise<void>; hangs?: boolean; unrecorded?: boolean } = {},
   result: Record<string, unknown> = { audio: { url: MEDIA_URL }, video: { url: MEDIA_URL } }
 ) {
   const billingLookups: string[] = []
@@ -243,6 +244,7 @@ function stubCompletedFalQueue(
           init.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
         })
       await billing.answered
+      if (billing.unrecorded) return jsonResponse({ billing_events: [] })
       return jsonResponse({
         billing_events: [
           {
@@ -408,6 +410,89 @@ describe('billing a fal generation', () => {
     expect(await generation).toEqual(new Error('watchdog'))
     expect(fal.cancels()).toHaveLength(1)
     expect(onCost).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Each request's price as fal itself states it: its request-estimate API (kling, seedance
+ * tokens), its price list (veo per second) or its model page (minimax per video).
+ */
+const FAL_VIDEO_PRICES = [
+  ['veo-3.1-fast at its defaults: 8 s, 720p, audio', {}, 1.2],
+  [
+    'veo-3.1 at 4k without audio',
+    { model: 'veo-3.1', resolution: '4k', duration: 6, generateAudio: false },
+    2.4,
+  ],
+  ['kling-v3-pro at its default 5 s with audio', { model: 'kling-v3-pro' }, 0.84],
+  [
+    'kling-v3-pro for 10 s without audio',
+    { model: 'kling-v3-pro', duration: 10, generateAudio: false },
+    1.12,
+  ],
+  [
+    'seedance-2.0 for 5 s at 720p',
+    { model: 'seedance-2.0', duration: 5, resolution: '720p' },
+    1.5246,
+  ],
+  [
+    'seedance-2.0-fast for 5 s at its default 720p',
+    { model: 'seedance-2.0-fast', duration: 5 },
+    1.21968,
+  ],
+  [
+    'minimax-hailuo-2.3-pro, a flat price per video',
+    { model: 'minimax-hailuo-2.3-pro', duration: 10 },
+    0.49,
+  ],
+] as const
+
+describe('pricing a Chat video before fal records its charge', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubEnv('FALAI_API_KEY', 'key')
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function generateUnrecorded(request: Partial<Parameters<typeof generateFalVideo>[0]>) {
+    stubCompletedFalQueue({ unrecorded: true }, { unexpected: true })
+    const holdCost = vi.fn().mockResolvedValue(undefined)
+    const onCost = vi.fn().mockResolvedValue(undefined)
+    const generation = generateFalVideo({ prompt: 'p', ...request, holdCost, onCost }).catch(
+      () => undefined
+    )
+    await vi.advanceTimersByTimeAsync(15_000)
+    await generation
+    expect(holdCost).toHaveBeenCalledTimes(1)
+    expect(onCost).toHaveBeenCalledTimes(1)
+    const [held] = holdCost.mock.calls[0] as [number]
+    const [billed] = onCost.mock.calls[0] as [{ costDollars: number; source: string }]
+    return { held, billed }
+  }
+
+  it.each(FAL_VIDEO_PRICES)(
+    'holds fal’s price and bills 80 percent of it: %s',
+    async (_case, request, falPrice) => {
+      const { held, billed } = await generateUnrecorded(request)
+
+      expect(held).toBeCloseTo(falPrice, 4)
+      expect(billed.source).toBe('list_price')
+      expect(billed.costDollars).toBeCloseTo(0.8 * falPrice, 4)
+    }
+  )
+
+  it('holds the longest clip and bills under the shortest when the model picks the length', async () => {
+    // seedance-2.0 picks 4 to 15 s when none is given; fal bills 24 frames a second plus one,
+    // at 900 tokens a 720p frame and $0.014 per thousand tokens.
+    const fifteenSeconds = (15 * 24 + 1) * 900 * 0.000014
+    const fourSeconds = (4 * 24 + 1) * 900 * 0.000014
+
+    const { held, billed } = await generateUnrecorded({ model: 'seedance-2.0' })
+
+    expect(held).toBeGreaterThanOrEqual(fifteenSeconds)
+    expect(billed.costDollars).toBeLessThanOrEqual(0.8 * fourSeconds)
   })
 })
 

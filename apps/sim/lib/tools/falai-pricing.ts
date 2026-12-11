@@ -12,6 +12,13 @@ import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 export const FALAI_IMAGE_FALLBACK_PROVIDER_COST_DOLLARS = 0.05
 export const FALAI_AUDIO_FALLBACK_PROVIDER_COST_DOLLARS = 0.02
 export const FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS = 0.25
+/**
+ * The share of a request's lowest list price billed before fal records its charge. fal's own
+ * charge can come in under its list price (an account discount, a price cut, an approximate
+ * token count), and the exact-cost settlement only adds, so the bill stays below the receipt and
+ * settlement tops it up.
+ */
+export const FALAI_LIST_PRICE_BILLED_SHARE = 0.8
 const FALAI_BILLING_EVENT_ATTEMPTS = 2
 const FALAI_BILLING_EVENT_RETRY_MS = 500
 const FALAI_PRICING_RESPONSE_MAX_BYTES = 2 * 1024 * 1024
@@ -55,7 +62,7 @@ export interface FalAICostMetadata {
   endpointId: string
   requestId: string
   costDollars: number
-  source: 'billing_events' | 'historical_estimate' | 'fallback_floor'
+  source: 'billing_events' | 'historical_estimate' | 'fallback_floor' | 'list_price'
   outputUnits?: number | null
   unitPrice?: number | null
   percentDiscount?: number | null
@@ -310,6 +317,26 @@ function fallbackFloorCost(
     source: 'fallback_floor',
     currency: 'USD',
     error,
+  }
+}
+
+/**
+ * The cost of a completed request whose list price is known: fal's receipt when it has recorded
+ * one, otherwise {@link FALAI_LIST_PRICE_BILLED_SHARE} of the request's lowest list price, which
+ * the exact-cost settlement tops up to the receipt.
+ */
+export async function getFalAIListPricedCost(
+  lookup: FalAICostLookup,
+  lowestListPriceDollars: number
+): Promise<FalAICostMetadata> {
+  const receipt = await getFalAIBillingReceipt(lookup)
+  if (receipt) return receipt
+  return {
+    endpointId: lookup.endpointId,
+    requestId: lookup.requestId,
+    costDollars: lowestListPriceDollars * FALAI_LIST_PRICE_BILLED_SHARE,
+    source: 'list_price',
+    currency: 'USD',
   }
 }
 
