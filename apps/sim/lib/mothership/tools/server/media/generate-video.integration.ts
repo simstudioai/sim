@@ -1,11 +1,20 @@
 /**
- * Chat's video tool against real PostgreSQL and Redis, with only fal and Trigger.dev stubbed. fal
- * records a video's charge minutes after it finishes, so a capped payer's video holds its highest
- * list price before fal starts it: parallel videos start only while their holds fit the payer's
- * remaining allowance, and a finished video's hold stands until its settlement bills fal's receipt.
+ * Chat's video tool against real PostgreSQL and Redis, with only fal, Trigger.dev and the Chat
+ * worker stubbed. fal records a video's charge minutes after it finishes, so a capped payer's
+ * video holds its highest list price before fal starts it: parallel videos start only while their
+ * holds fit the payer's remaining allowance, and a finished video's hold stands until both fal's
+ * receipt is billed and Chat's own charge for the video has been delivered.
  */
 import { db } from '@sim/db'
-import { permissions, subscription, usageLog, user, userStats, workspace } from '@sim/db/schema'
+import {
+  copilotServiceUsage,
+  permissions,
+  subscription,
+  usageLog,
+  user,
+  userStats,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred, type Deferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
@@ -20,6 +29,8 @@ import {
 import { resetMidRunUsageCaches } from '@/lib/billing/core/mid-run-usage'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { recordUsage } from '@/lib/billing/core/usage-log'
+import { withToolServiceMeter } from '@/lib/mothership/billing/service-meter'
+import { finishServiceUsage } from '@/lib/mothership/billing/service-store'
 import type { ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
 import { generateVideoServerTool } from '@/lib/mothership/tools/server/media/generate-video'
 import { type FalAICostSettlementPayload, settleFalAICost } from '@/lib/tools/falai-settlement'
@@ -83,6 +94,7 @@ const falReceipts = new Map<string, number>()
 
 const userIds: string[] = []
 const workspaceIds: string[] = []
+const streamIds: string[] = []
 
 interface Payer {
   workspaceId: string
@@ -173,6 +185,27 @@ function generateVideo(payer: Payer) {
   )
 }
 
+/**
+ * A video under the meter Chat's tool executor runs it in, which saves its charge as a receipt
+ * for delivery to the Chat worker. The worker is unreachable, so the receipt stays undelivered.
+ */
+function generateMeteredVideo(payer: Payer) {
+  const streamId = generateId()
+  streamIds.push(streamId)
+  return withToolServiceMeter(
+    {
+      userId: payer.attribution.actorUserId,
+      workflowId: '',
+      workspaceId: payer.workspaceId,
+      copilotToolExecution: true,
+      messageId: streamId,
+      toolCallId: generateId(),
+      mothershipBaseURL: 'http://127.0.0.1:9',
+    },
+    () => generateVideo(payer)
+  )
+}
+
 beforeEach(() => {
   resetMidRunUsageCaches()
   falQueue.requests.length = 0
@@ -183,7 +216,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: string | URL) => {
       const url = new URL(String(input))
-      if (url.pathname !== '/v1/models/billing-events') throw new Error(`Unexpected fetch ${url}`)
+      if (url.pathname !== '/v1/models/billing-events') throw new Error('Unreachable host')
       const requestId = url.searchParams.get('request_id') ?? ''
       const nanoUsd = falReceipts.get(requestId)
       return Response.json({
@@ -203,6 +236,9 @@ beforeEach(() => {
 })
 
 afterAll(async () => {
+  if (streamIds.length > 0) {
+    await db.delete(copilotServiceUsage).where(inArray(copilotServiceUsage.streamId, streamIds))
+  }
   if (workspaceIds.length > 0) {
     await db.delete(usageLog).where(inArray(usageLog.workspaceId, workspaceIds))
     await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
@@ -246,11 +282,11 @@ describe('a capped payer’s Chat videos on Sim’s fal key', () => {
     expect(falQueue.requests).toHaveLength(3)
   })
 
-  it('keeps a finished video’s hold until its settlement bills fal’s receipt', async () => {
+  it('keeps a finished video’s hold until fal’s receipt is billed and Chat’s own charge is delivered', async () => {
     // One $1.20 video fits in $2; two do not.
     const payer = await createPayer(2)
 
-    const first = generateVideo(payer)
+    const first = generateMeteredVideo(payer)
     await vi.waitFor(() => expect(falQueue.requests).toHaveLength(1))
     const requestId = `fal-request-${generateId()}`
     falQueue.requests[0]?.resolve({
@@ -270,10 +306,35 @@ describe('a capped payer’s Chat videos on Sim’s fal key', () => {
     expect(await generateVideo(payer)).toMatchObject({ success: false, retryable: false })
     expect(falQueue.requests).toHaveLength(1)
 
+    // fal's charge is billed, but Chat's own charge for the video has not reached the ledger.
     falReceipts.set(requestId, VIDEO_LIST_PRICE * 1_000_000_000)
+    expect(await settleFalAICost(payload)).toBe('undelivered')
+    expect(await generateVideo(payer)).toMatchObject({ success: false, retryable: false })
+    expect(falQueue.requests).toHaveLength(1)
+
+    // The worker acknowledges Chat's charge; the retried settlement bills nothing twice.
+    await finishServiceUsage(payload.chargeReceiptId ?? '')
     expect(await settleFalAICost(payload)).toBe('charged')
 
     await generateVideo(payer)
     expect(falQueue.requests).toHaveLength(2)
+  })
+
+  it('leaves a finished video’s hold to expire when its settlement cannot be scheduled', async () => {
+    const payer = await createPayer(2)
+    mockTrigger.mockRejectedValueOnce(new Error('Trigger.dev unavailable'))
+
+    const first = generateVideo(payer)
+    await vi.waitFor(() => expect(falQueue.requests).toHaveLength(1))
+    falQueue.requests[0]?.resolve({
+      requestId: `fal-request-${generateId()}`,
+      data: { video: { url: 'https://media.example/out.mp4' } },
+    })
+    expect(await first).toMatchObject({ success: false })
+
+    // Nothing will bill the rest of fal's charge, so the hold is not released early.
+    falQueue.failsAtOnce = true
+    expect(await generateVideo(payer)).toMatchObject({ success: false, retryable: false })
+    expect(falQueue.requests).toHaveLength(1)
   })
 })

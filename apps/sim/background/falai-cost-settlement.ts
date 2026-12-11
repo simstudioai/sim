@@ -9,9 +9,10 @@ import {
 const logger = createLogger('FalAICostSettlementTask')
 
 /**
- * Settles a hosted fal generation billed on an estimate to fal's exact charge. A receipt fal
- * has not recorded yet fails the attempt so the retries keep looking for about an hour; past
- * that the estimate stands.
+ * Settles a hosted fal generation billed on an estimate to fal's exact charge. A receipt fal has
+ * not recorded yet, or a held generation whose caller's own charge has not been delivered, fails
+ * the attempt so the retries keep looking for about an hour; past that the estimate stands and
+ * the hold expires on its own.
  */
 export const falaiCostSettlementTask = task({
   id: FALAI_COST_SETTLEMENT_TASK_ID,
@@ -26,6 +27,9 @@ export const falaiCostSettlementTask = task({
     const outcome = await settleFalAICost(payload)
     if (outcome === 'pending') {
       throw new Error(`fal has not recorded the charge for request ${payload.requestId} yet`)
+    }
+    if (outcome === 'undelivered') {
+      throw new Error(`The charge billed for request ${payload.requestId} is not delivered yet`)
     }
     logger.info('fal cost settlement finished', {
       requestId: payload.requestId,
