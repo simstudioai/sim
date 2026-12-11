@@ -41,6 +41,17 @@ const UNAVAILABLE = {
   retention: 'This transcript has been deleted',
 } as const
 
+function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
+  switch (row.kind) {
+    case 'resumed':
+      return 'Resumed'
+    case 'gap':
+      return `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`
+    case 'full':
+      return `Transcript full, not kept after ${formatOffset(row.atMs)}`
+  }
+}
+
 interface TranscriptRowContentProps {
   row: TranscriptRow
   search: string
@@ -53,9 +64,7 @@ function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRow
     return (
       <div className='flex items-center gap-3 px-4 py-3 text-[var(--text-muted)] text-caption'>
         <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
-        {row.kind === 'resumed'
-          ? 'Resumed'
-          : `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`}
+        {dividerText(row)}
         <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
       </div>
     )
@@ -182,8 +191,11 @@ export function TranscriptPanel({
   const microphone = microphoneName(meeting)
   const lines = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
   const rows = useMemo(
-    () => (query ? matchingRows(lines, microphone, query) : transcriptRows(lines, microphone)),
-    [lines, microphone, query]
+    () =>
+      query
+        ? matchingRows(lines, microphone, query)
+        : transcriptRows(lines, microphone, hasNextPage ? null : meeting.transcriptFullAtMs),
+    [lines, microphone, query, hasNextPage, meeting.transcriptFullAtMs]
   )
 
   const lastSeq = lines.at(-1)?.seq ?? -1
@@ -208,7 +220,11 @@ export function TranscriptPanel({
         if (result.error) throw result.error
       }
       await writeTextToClipboard(
-        transcriptText(result.data?.pages.flatMap((page) => page.lines) ?? [], microphone)
+        transcriptText(
+          result.data?.pages.flatMap((page) => page.lines) ?? [],
+          microphone,
+          meeting.transcriptFullAtMs
+        )
       )
       toast.success('Transcript copied')
     } catch (error) {

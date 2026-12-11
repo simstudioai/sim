@@ -222,7 +222,7 @@ async function queryEstimatedGlobalWorkUnits(
       FROM copilot_messages cm
       JOIN copilot_chats cc ON cc.id = cm.chat_id
       JOIN workspace_billing wb ON wb.workspace_id = cc.workspace_id
-      WHERE cc.type IN ('mothership', 'meeting')
+      WHERE cc.type = 'mothership'
         AND cm.role = 'user'
         AND cm.deleted_at IS NULL
         AND cm.created_at >= ${mothershipPeriodStart}

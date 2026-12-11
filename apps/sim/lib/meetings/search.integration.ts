@@ -4,13 +4,15 @@
  */
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { copilotChats, meeting, meetingShare, organization } from '@sim/db/schema'
+import { copilotChats, meeting, meetingPassage, meetingShare, organization } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadMeetingReader } from '@/lib/meetings/access'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import { appendMeetingLines, startMeeting } from '@/lib/meetings/application/use-cases'
+import { formatTranscript, readMeetingContent } from '@/lib/meetings/content'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { searchWorkspaceServerTool } from '@/lib/mothership/tools/server/knowledge/workspace-search'
@@ -155,6 +157,13 @@ describe('what matches', () => {
       upload(4, 'the budget'),
       upload(30, 'the severance'),
     ])
+    const passages = await db
+      .select({ words: sql<string>`${meetingPassage.search}::text` })
+      .from(meetingPassage)
+      .where(eq(meetingPassage.meetingId, id))
+    expect(passages).toHaveLength(2)
+    /** Nothing uses where in a passage a word is. */
+    for (const { words } of passages) expect(words).not.toContain(':')
     for (const word of ['halyard', 'budget', 'severance'])
       expect(await titles(word)).toEqual(['Uploaded'])
     expect(await titles('what about the')).toEqual([])
@@ -171,6 +180,25 @@ describe('what matches', () => {
     } finally {
       flags.broken = false
     }
+  })
+
+  it('opens a match where it is, however much was said after it', async () => {
+    const id = await org.meeting(owner, { title: 'Long' })
+    for (let from = 0; from < 400; from += 100)
+      await org.say(
+        id,
+        Array.from({ length: 100 }, (_, index) =>
+          from + index === 24 ? 'the halyard' : 'x'.repeat(2_500)
+        ),
+        from
+      )
+    const { results } = await find('halyard')
+    const opened = await read(results[0]?.documentId ?? '')
+    expect(opened.chunks[0]?.content).toMatch(/^\[0:24\] Others: the halyard/)
+    const reader = await loadMeetingReader({ userId: owner, organizationId: org.organizationId })
+    const spoken = formatTranscript(await readMeetingContent(reader, id, 24))
+    expect(spoken.at(-1)).toContain('Later lines are left out')
+    expect(spoken[0]).not.toContain('left out')
   })
 
   it('treats search syntax in a question as words', async () => {

@@ -24,7 +24,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
-import { appendMeetingLines, startMeeting, stopMeeting } from '@/lib/meetings/application/use-cases'
+import {
+  appendMeetingLines,
+  getMeeting,
+  startMeeting,
+  stopMeeting,
+} from '@/lib/meetings/application/use-cases'
 import {
   MEETING_TRANSCRIPT_MAX_BYTES,
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
@@ -334,11 +339,21 @@ describe('what it reads', () => {
             kind: 'speech' as const,
             track: 'me' as const,
             text: 'é'.repeat(1_900),
-            startMs: 0,
-            endMs: 1,
+            startMs: (from + index) * 1_000,
+            endMs: (from + index) * 1_000 + 1,
           })),
         },
       })
+    const fullAt = async () =>
+      (
+        await getMeeting.execute({
+          principal: as(owner),
+          input: { organizationId: org.organizationId, meetingId: id },
+        })
+      ).transcriptFullAtMs
+    /** Sent again, lines already stored take no more room. */
+    for (const from of [0, 100, 0, 100]) await upload(from)
+    expect(await fullAt()).toBeNull()
     const results = await Promise.all([0, 100, 200, 300].map((from) => upload(from)))
     for (const [index, result] of results.entries()) {
       expect(result.reused).toEqual([])
@@ -356,6 +371,32 @@ describe('what it reads', () => {
     expect(stored?.bytes).toBeLessThanOrEqual(MEETING_TRANSCRIPT_MAX_BYTES)
     expect(stored?.lines).toBeGreaterThan(200)
     expect((await upload(0)).accepted).toHaveLength(100)
+    const marked = await fullAt()
+    expect(marked).toBeGreaterThanOrEqual(200_000)
+    /** A line that would still fit is not kept either: the transcript has an end, and no holes. */
+    const short = await appendMeetingLines.execute({
+      principal: as(owner),
+      input: {
+        organizationId: org.organizationId,
+        meetingId: id,
+        lines: [
+          {
+            seq: 900,
+            capture: 1,
+            kind: 'speech',
+            track: 'me',
+            text: 'x',
+            startMs: 9e5,
+            endMs: 9e5,
+          },
+        ],
+      },
+    })
+    expect(short.accepted).toEqual([900])
+    expect(await fullAt()).toBe(marked)
+    expect(await db.$count(meetingSegment, eq(meetingSegment.meetingId, id))).toBe(stored?.lines)
+    const told = await ask(await open(owner, id), owner, id)
+    expect(await told.text()).toContain('The transcript is full and ends at')
     await expect(
       stopMeeting.execute({
         principal: as(owner),

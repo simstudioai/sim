@@ -7,7 +7,7 @@ import {
   meetingSummary,
   user,
 } from '@sim/db/schema'
-import { and, asc, eq, isNull, lte, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
 import {
@@ -15,6 +15,7 @@ import {
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { formatOffset } from '@/lib/meetings/offset'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000
@@ -23,6 +24,7 @@ const INVITE_CHARACTERS = 20_000
 const GIST_CHARACTERS = 2_000
 const ATTENDEES = 200
 const EARLIER_LEFT_OUT = '[Earlier lines are left out: the meeting is too long to show whole.]'
+const LATER_LEFT_OUT = '[Later lines are left out: the meeting is too long to show whole.]'
 const REST_LEFT_OUT = '[The rest is left out.]'
 /** Lines per part of a transcript, so that all but the last part stay as they were when it grows. */
 const LINES_PER_PART = 100
@@ -32,8 +34,12 @@ export type MeetingLine = Pick<
   'seq' | 'capture' | 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'
 >
 
-/** The newest lines of a transcript that fit in one read, in order, and whether any did not. */
-function newestLines(where: SQL | undefined) {
+/**
+ * As many lines of a transcript as fit in one read, in order: those that follow line `from`, or the
+ * newest. `total` says whether there are more.
+ */
+function transcriptLines(where: SQL | undefined, from: number | undefined) {
+  const nearest = from === undefined ? desc(meetingSegment.seq) : asc(meetingSegment.seq)
   const measured = db
     .select({
       seq: meetingSegment.seq,
@@ -46,13 +52,13 @@ function newestLines(where: SQL | undefined) {
       endMs: meetingSegment.endMs,
       total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
       bytes:
-        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${meetingSegment.seq} DESC)`
+        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`
           .mapWith(Number)
           .as('bytes'),
     })
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
-    .where(where)
+    .where(and(where, from === undefined ? undefined : gte(meetingSegment.seq, from)))
     .as('measured')
   return db
     .select()
@@ -66,8 +72,15 @@ function leading(text: AnyPgColumn | SQL, characters: number): SQL<string | null
   return sql`CASE WHEN length(${text}) > ${characters} THEN left(${text}, ${characters}) || ${`\n${REST_LEFT_OUT}`} ELSE ${text} END`
 }
 
-/** Everything about one meeting this reader may read now; notes and the invite only as its owner. */
-export async function readMeetingContent(reader: MeetingReader, meetingId: string) {
+/**
+ * Everything about one meeting this reader may read now; notes and the invite only as its owner.
+ * The transcript starts at line `fromLine`, or ends with its newest.
+ */
+export async function readMeetingContent(
+  reader: MeetingReader,
+  meetingId: string,
+  fromLine?: number
+) {
   const isOwner = eq(meeting.ownerUserId, reader.userId)
   const readable = and(eq(meeting.id, meetingId), readableMeetings(reader))
   const [[row], attendees, lines] = await Promise.all([
@@ -82,6 +95,7 @@ export async function readMeetingContent(reader: MeetingReader, meetingId: strin
         ownerName: user.name,
         isOwner: sql<boolean>`${isOwner}`,
         transcriptUnavailable: transcriptUnavailable(reader),
+        transcriptFullAtMs: meeting.transcriptFullAtMs,
         gist: leading(meetingSummary.gist, GIST_CHARACTERS),
         body: leading(meetingSummary.body, SUMMARY_CHARACTERS),
         notes: leading(meetingNote.content, NOTES_CHARACTERS),
@@ -102,27 +116,18 @@ export async function readMeetingContent(reader: MeetingReader, meetingId: strin
       .where(readable)
       .orderBy(asc(meetingAttendee.email))
       .limit(ATTENDEES),
-    newestLines(and(readable, isNull(transcriptUnavailable(reader)))),
+    transcriptLines(and(readable, isNull(transcriptUnavailable(reader))), fromLine),
   ])
   if (!row) throw new MeetingNotFoundError()
-  return { ...row, attendees, lines, earlierLeftOut: (lines[0]?.total ?? 0) > lines.length }
+  const isCut = (lines[0]?.total ?? 0) > lines.length
+  const leftOut = isCut ? (fromLine === undefined ? 'earlier' : 'later') : null
+  return { ...row, attendees, lines, leftOut } as const
 }
 export type MeetingContent = Awaited<ReturnType<typeof readMeetingContent>>
 
-const twoDigits = (value: number) => String(value).padStart(2, '0')
-
-/** `1:02:03`, or `2:03` within the first hour. */
-function meetingOffset(ms: number): string {
-  const seconds = Math.floor(ms / 1_000)
-  const hours = Math.floor(seconds / 3_600)
-  const minutes = Math.floor(seconds / 60) % 60
-  const rest = twoDigits(seconds % 60)
-  return hours ? `${hours}:${twoDigits(minutes)}:${rest}` : `${minutes}:${rest}`
-}
-
 export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): string {
-  const time = meetingOffset(line.startMs)
-  if (line.kind === 'gap') return `[${time} to ${meetingOffset(line.endMs)}: audio lost]`
+  const time = formatOffset(line.startMs)
+  if (line.kind === 'gap') return `[${time} to ${formatOffset(line.endMs)}: audio lost]`
   const voice =
     line.track === 'me' ? 'Me' : line.speakerLabel ? `Others (${line.speakerLabel})` : 'Others'
   return `[${time}] ${voice}: ${line.text}`
@@ -131,18 +136,26 @@ export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): s
 /** A transcript as text, in parts of which all but the last stay the same as the meeting goes on. */
 export function formatTranscript({
   lines,
-  earlierLeftOut,
-}: Pick<MeetingContent, 'lines' | 'earlierLeftOut'>): string[] {
+  leftOut,
+  transcriptFullAtMs,
+}: Pick<MeetingContent, 'lines' | 'leftOut' | 'transcriptFullAtMs'>): string[] {
   const parts: string[] = []
   for (let start = 0; start < lines.length; start += LINES_PER_PART) {
     const part = lines.slice(start, start + LINES_PER_PART).map((line, index) => {
       const previous = lines[start + index - 1]
       const resumed = previous && previous.capture !== line.capture ? '[recording resumed]\n' : ''
-      const leftOut = !previous && earlierLeftOut ? `${EARLIER_LEFT_OUT}\n` : ''
-      return leftOut + resumed + formatMeetingLine(line)
+      const opening = !previous && leftOut === 'earlier' ? `${EARLIER_LEFT_OUT}\n` : ''
+      return opening + resumed + formatMeetingLine(line)
     })
     parts.push(part.join('\n'))
   }
+  const ending =
+    leftOut === 'later'
+      ? LATER_LEFT_OUT
+      : transcriptFullAtMs === null
+        ? undefined
+        : `[The transcript is full and ends at ${formatOffset(transcriptFullAtMs)}. What was said after that is not known.]`
+  if (ending && parts.length) parts.push(`${parts.pop()}\n${ending}`)
   return parts
 }
 

@@ -23,16 +23,18 @@ describe('transcriptRows', () => {
   it('marks a resume once, however late the lines from before it were uploaded', () => {
     const rows = transcriptRows(
       [line(0), line(1, { capture: 2 }), line(2), line(3, { capture: 2 }), line(4, { capture: 3 })],
-      'Me'
+      'Me',
+      null
     )
     expect(rows.filter(({ kind }) => kind === 'resumed')).toHaveLength(2)
     expect(new Set(rows.map(({ key }) => key)).size).toBe(rows.length)
   })
 
-  it('says who is speaking again after a gap or a resume', () => {
+  it('says who is speaking again after a gap or a resume, and where the transcript filled up', () => {
     const rows = transcriptRows(
       [line(0), line(1), line(2, { kind: 'gap', text: '' }), line(3), line(4, { capture: 2 })],
-      'Me'
+      'Me',
+      90_000
     )
     expect(rows.map((row) => (row.kind === 'speech' ? row.speaker : row.kind))).toEqual([
       'Me',
@@ -41,6 +43,7 @@ describe('transcriptRows', () => {
       'Me',
       'resumed',
       'Me',
+      'full',
     ])
   })
 })

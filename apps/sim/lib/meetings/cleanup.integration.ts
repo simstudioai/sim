@@ -227,6 +227,18 @@ describe('transcript retention', () => {
     expect(await lineCount(id)).toBe(0)
   })
 
+  it('removes the search passages of a transcript deleted by a version without them', async () => {
+    const gone = await addMeeting(owner, { transcriptDeletedAt: new Date() })
+    const kept = await addMeeting(owner, {})
+    for (const meetingId of [gone, kept])
+      await db
+        .insert(meetingPassage)
+        .values({ meetingId, passage: 0, search: sql`to_tsvector('simple', 'said')` })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 0, failed: 0 })
+    expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, gone))).toBe(0)
+    expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
+  })
+
   it('takes up a long transcript that an earlier run left part of', async () => {
     const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 2_500)
     await cleanUpMeetings(0)

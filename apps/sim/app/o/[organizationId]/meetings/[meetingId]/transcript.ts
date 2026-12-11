@@ -4,6 +4,8 @@ import { formatOffset } from '@/lib/meetings/offset'
 export type TranscriptRow =
   | { kind: 'resumed'; key: string }
   | { kind: 'gap'; key: string; line: TranscriptLine }
+  /** The transcript reached its size limit. */
+  | { kind: 'full'; key: string; atMs: number }
   /** `speaker` is null when the same voice is still talking. */
   | { kind: 'speech'; key: string; line: TranscriptLine; speaker: string | null }
 
@@ -25,10 +27,14 @@ export function lineKey(seq: number): string {
   return `line-${seq}`
 }
 
-/** The whole transcript as it is read, with where it was resumed and who is speaking. */
+/**
+ * The whole transcript as it is read, with where it was resumed, who is speaking, and where it
+ * stopped being kept.
+ */
 export function transcriptRows(
   lines: readonly TranscriptLine[],
-  microphone: string
+  microphone: string,
+  fullAtMs: number | null
 ): TranscriptRow[] {
   const rows: TranscriptRow[] = []
   let capture = lines[0]?.capture ?? 0
@@ -50,6 +56,7 @@ export function transcriptRows(
     rows.push({ kind: 'speech', key, line, speaker: speaker === speaking ? null : speaker })
     speaking = speaker
   }
+  if (fullAtMs !== null) rows.push({ kind: 'full', key: 'full', atMs: fullAtMs })
   return rows
 }
 
@@ -76,12 +83,16 @@ export function matchingRows(
 }
 
 /** The transcript as plain text, for copying. */
-export function transcriptText(lines: readonly TranscriptLine[], microphone: string): string {
-  return lines
-    .map((line) =>
-      line.kind === 'gap'
-        ? `[${formatOffset(line.startMs)}] (not transcribed)`
-        : `[${formatOffset(line.startMs)}] ${speakerName(line, microphone)}: ${line.text}`
-    )
-    .join('\n')
+export function transcriptText(
+  lines: readonly TranscriptLine[],
+  microphone: string,
+  fullAtMs: number | null
+): string {
+  const text = lines.map((line) =>
+    line.kind === 'gap'
+      ? `[${formatOffset(line.startMs)}] (not transcribed)`
+      : `[${formatOffset(line.startMs)}] ${speakerName(line, microphone)}: ${line.text}`
+  )
+  if (fullAtMs !== null) text.push(`[${formatOffset(fullAtMs)}] (transcript full)`)
+  return text.join('\n')
 }
