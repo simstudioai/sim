@@ -2,7 +2,6 @@ import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
-import { storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { uploadsMock } from '@sim/testing/mocks/uploads.mock'
 import {
   uploadsExecutionMock,
@@ -40,8 +39,6 @@ const { mockUploadExecutionFile } = uploadsExecutionMockFns
 
 const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockIsModelSafeWorkspaceFileKey } = workspaceFileSecretProvenanceMockFns
-
-const { mockUploadFile } = storageServiceMockFns
 
 const file = {
   id: 'file-1',
@@ -114,32 +111,5 @@ describe('executeVideoOperation', () => {
       message: 'File cannot be sent to a model because its secret provenance is unavailable',
     })
     expect(mocks.generateVideo).not.toHaveBeenCalled()
-  })
-
-  it('preserves Fal.ai hosted cost metadata', async () => {
-    mocks.generateVideo.mockResolvedValue({
-      buffer: Buffer.from('video'),
-      falaiCost: {
-        endpointId: 'fal-ai/veo3.1',
-        requestId: 'fal-request-1',
-        costDollars: 0.4,
-        source: 'billing_events',
-      },
-    })
-    mockUploadFile.mockResolvedValue({ path: '/api/files/video.mp4', size: 5 })
-
-    const result = await executeVideoOperation(
-      {
-        provider: 'falai',
-        apiKey: 'key',
-        model: 'veo-3.1',
-        prompt: 'A cinematic sunrise',
-        useHostedCostTracking: true,
-      },
-      { headers: new Headers(), requestId: 'request-1', userId: 'user-1' }
-    )
-
-    expect(result.__falaiCostDollars).toBe(0.4)
-    expect(result.__falaiBilling).toMatchObject({ source: 'billing_events' })
   })
 })

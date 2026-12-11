@@ -2479,9 +2479,6 @@
   "apps/sim/tools/enrow-hosting.test.ts": {
     "TS2345": 7
   },
-  "apps/sim/tools/falai-hosting.test.ts": {
-    "TS2739": 2
-  },
   "apps/sim/tools/file-message-operation-security.test.ts": {
     "TS2345": 1
   },

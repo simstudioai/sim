@@ -1,4 +1,3 @@
-import { FALAI_HOSTED_KEY_MARKUP_MULTIPLIER } from '@/lib/tools/falai-pricing'
 import type { InternalToolConfig } from '@/tools/types'
 import type { VideoParams, VideoResponse } from '@/tools/video/types'
 import { parseBooleanParam } from '@/tools/video/utils'
@@ -76,36 +75,10 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
     },
   },
 
-  hosting: {
-    envKeyPrefix: 'FALAI_API_KEY',
+  byok: {
+    providerId: 'falai',
+    providerName: 'Fal.ai',
     apiKeyParam: 'apiKey',
-    byokProviderId: 'falai',
-    exactCostSettlement: 'falai',
-    pricing: {
-      type: 'custom',
-      getCost: (_params, output) => {
-        const providerCostDollars = output.__falaiCostDollars
-        if (typeof providerCostDollars !== 'number' || Number.isNaN(providerCostDollars)) {
-          throw new Error('Fal.ai video response missing cost data')
-        }
-
-        return {
-          cost: providerCostDollars * FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
-          metadata: {
-            ...(typeof output.__falaiBilling === 'object' && output.__falaiBilling !== null
-              ? (output.__falaiBilling as Record<string, unknown>)
-              : {}),
-            providerCostDollars,
-            markupMultiplier: FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
-          },
-        }
-      },
-    },
-    rateLimit: {
-      mode: 'per_request',
-      requestsPerMinute: 40,
-      burstMultiplier: 1,
-    },
   },
 
   operation: {
@@ -113,11 +86,7 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
       mode: 'project',
       select: (params) => ({ prompt: params.prompt }),
     },
-    input: (
-      params: VideoParams & {
-        __usingHostedKey?: boolean
-      }
-    ) => ({
+    input: (params: VideoParams) => ({
       provider: 'falai',
       apiKey: params.apiKey,
       model: params.model,
@@ -128,7 +97,6 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
       promptOptimizer: parseBooleanParam(params.promptOptimizer),
       generateAudio: parseBooleanParam(params.generateAudio),
       visualReference: params.visualReference,
-      useHostedCostTracking: params.__usingHostedKey === true,
     }),
   },
 
@@ -166,8 +134,6 @@ export const falaiVideoTool: InternalToolConfig<VideoParams, VideoResponse> = {
         provider: 'falai',
         model: data.model,
         jobId: data.jobId,
-        __falaiCostDollars: data.__falaiCostDollars,
-        __falaiBilling: data.__falaiBilling,
       },
     }
   },

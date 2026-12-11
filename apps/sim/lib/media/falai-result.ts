@@ -4,12 +4,6 @@ import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseJsonWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import {
-  FALAI_COST_LOOKUP_TIMEOUT_MS,
-  type FalAICostMetadata,
-  getFalAIBillingReceipt,
-  getFalAIEstimatedCostMetadata,
-} from '@/lib/tools/falai-pricing'
 
 const FALAI_RESULT_TIMEOUT_MS = 30_000
 const SAFE_ERROR_TYPES = new Set([
@@ -61,86 +55,39 @@ function safeErrorTypes(value: unknown): string[] {
   ]
 }
 
-/**
- * Starts exact receipt tracking at queue completion while bounding result retrieval. Only explicit
- * model failures skip estimates; transport failures still need a reconciliation record.
- */
+/** Fetches a completed fal request's result, bounded by its own deadline. */
 export async function fetchFalAIResult({
   fetchResponse,
-  apiKey,
-  endpointId,
-  requestId,
-  trackCost,
-  onCost,
   signal,
   maxResponseBytes,
   queueError,
 }: {
   fetchResponse: (signal: AbortSignal) => Promise<FalAIResultResponse>
-  apiKey: string
-  endpointId: string
-  requestId: string
-  trackCost?: boolean
-  onCost?: (cost: FalAICostMetadata) => void
   signal?: AbortSignal
   maxResponseBytes: number
   queueError?: unknown
-}): Promise<{ data: unknown; cost?: FalAICostMetadata }> {
-  const lookup = {
-    apiKey,
-    endpointId,
-    requestId,
-    deadlineAt: Date.now() + FALAI_COST_LOOKUP_TIMEOUT_MS,
-  }
-  let cost: FalAICostMetadata | undefined
-  let data: unknown
-  let generationFailed = Boolean(queueError)
-  const receipt = trackCost
-    ? getFalAIBillingReceipt(lookup).then((value) => {
-        if (value) {
-          cost = value
-          onCost?.(value)
-        }
-        return value
+}): Promise<{ data: unknown }> {
+  const data = await withinDeadline(
+    async (resultSignal) => {
+      if (queueError) throw new FalAIResultError(undefined, safeErrorTypes(queueError))
+      const response = await fetchResponse(resultSignal)
+      if (!response.ok) {
+        const errorData = await readResponseJsonWithLimit(response, {
+          maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
+          label: 'Fal.ai result error response',
+          signal: resultSignal,
+        }).catch(() => undefined)
+        throw new FalAIResultError(response.status, safeErrorTypes(errorData))
+      }
+      return readResponseJsonWithLimit(response, {
+        maxBytes: maxResponseBytes,
+        label: 'Fal.ai result response',
+        signal: resultSignal,
       })
-    : Promise.resolve(undefined)
-  try {
-    const [resultData] = await Promise.all([
-      withinDeadline(
-        async (resultSignal) => {
-          if (generationFailed) throw new FalAIResultError(undefined, safeErrorTypes(queueError))
-          const response = await fetchResponse(resultSignal)
-          if (!response.ok) {
-            generationFailed = response.status === 422
-            const errorData = await readResponseJsonWithLimit(response, {
-              maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
-              label: 'Fal.ai result error response',
-              signal: resultSignal,
-            }).catch(() => undefined)
-            const types = safeErrorTypes(errorData)
-            generationFailed ||= response.status >= 500 && types.length > 0
-            throw new FalAIResultError(response.status, types)
-          }
-          return readResponseJsonWithLimit(response, {
-            maxBytes: maxResponseBytes,
-            label: 'Fal.ai result response',
-            signal: resultSignal,
-          })
-        },
-        Date.now() + FALAI_RESULT_TIMEOUT_MS,
-        signal
-      ),
-      receipt,
-    ])
-    data = resultData
-  } finally {
-    // Stop cannot erase a receipt; both pricing phases share the original ten-second deadline.
-    await receipt
-    if (trackCost && !cost && !generationFailed) {
-      cost = await getFalAIEstimatedCostMetadata(lookup)
-      onCost?.(cost)
-    }
-  }
+    },
+    Date.now() + FALAI_RESULT_TIMEOUT_MS,
+    signal
+  )
   signal?.throwIfAborted()
-  return { data, cost }
+  return { data }
 }

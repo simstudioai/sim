@@ -34,8 +34,6 @@ import {
   higgsfieldStatusUrl,
 } from '@/lib/media/higgsfield'
 import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
-import { recordServiceMeteringFailure } from '@/lib/mothership/billing/service-observer'
-import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import {
@@ -65,7 +63,6 @@ interface GeneratedImageResult {
   revisedPrompt?: string
   seed?: number
   jobId?: string
-  falaiCost?: FalAICostMetadata
 }
 
 interface StoredImageResponse {
@@ -85,8 +82,6 @@ interface StoredImageResponse {
     jobId?: string
     contentType: string
   }
-  __falaiCostDollars?: number
-  __falaiBilling?: FalAICostMetadata
 }
 
 export interface ImageOperationContext {
@@ -109,7 +104,6 @@ export async function executeImageGeneration(
   context: ImageOperationContext
 ): Promise<Response> {
   const { requestId } = context
-  let undeliveredFalCost: FalAICostMetadata | undefined
   logger.info('Image generation request started', { requestId })
 
   try {
@@ -155,17 +149,7 @@ export async function executeImageGeneration(
     } else if (provider === 'gemini') {
       imageResult = await generateWithGemini(apiKey, prepared, requestId, logger, context.signal)
     } else if (provider === 'falai') {
-      imageResult = await generateWithFalAI(
-        apiKey,
-        body,
-        prepared,
-        requestId,
-        logger,
-        (cost) => {
-          undeliveredFalCost = cost
-        },
-        context.signal
-      )
+      imageResult = await generateWithFalAI(apiKey, prepared, requestId, logger, context.signal)
     } else if (provider === 'higgsfield') {
       imageResult = await generateWithHiggsfield(
         apiKey,
@@ -189,21 +173,6 @@ export async function executeImageGeneration(
 
     return Response.json(storedImage)
   } catch (error) {
-    if (undeliveredFalCost) {
-      logger.warn('Hosted fal image result delivery interrupted', {
-        requestId,
-        falaiBilling: undeliveredFalCost,
-      })
-      const { requestId: jobId, endpointId, costDollars } = undeliveredFalCost
-      await recordServiceMeteringFailure(
-        `Undelivered fal image ${jobId} (${endpointId}): USD ${costDollars} (${undeliveredFalCost.source}); reconciliation required`
-      ).catch((meteringError) => {
-        logger.error('Failed to record undelivered fal image for reconciliation', {
-          requestId,
-          error: getErrorMessage(meteringError),
-        })
-      })
-    }
     context.signal?.throwIfAborted()
     logger.error('Image generation operation error:', error, { requestId })
     const errorMessage = getUserFacingErrorMessage(error, 'Unknown error')
@@ -530,11 +499,9 @@ function getFalAIErrorMessage(error: unknown): string {
 
 async function generateWithFalAI(
   apiKey: string,
-  body: ImageGenerationInput,
   prepared: ReturnType<typeof buildImageGenerationRequest>,
   requestId: string,
   logger: ReturnType<typeof createLogger>,
-  onFalCost: (cost: FalAICostMetadata) => void,
   signal?: AbortSignal
 ): Promise<GeneratedImageResult> {
   const model = prepared.model.id
@@ -635,14 +602,9 @@ async function generateWithFalAI(
       const status = getStringProperty(statusData, 'status')
       if (status === 'COMPLETED') {
         reachedTerminalStatus = true
-        const { data: resultData, cost: falaiCost } = await fetchFalAIResult({
-          apiKey,
-          endpointId: endpoint,
-          requestId: falRequestId,
+        const { data: resultData } = await fetchFalAIResult({
           queueError: statusData.error,
           maxResponseBytes: MAX_IMAGE_JSON_BYTES,
-          trackCost: body.useHostedCostTracking,
-          onCost: onFalCost,
           signal,
           fetchResponse: async (resultSignal) => {
             const resultUrl = falQueueUrl(
@@ -701,7 +663,6 @@ async function generateWithFalAI(
           revisedPrompt: getStringProperty(resultData, 'revised_prompt'),
           seed: getNumberProperty(resultData, 'seed'),
           jobId: falRequestId,
-          falaiCost,
         }
       }
 
@@ -860,7 +821,5 @@ async function storeGeneratedImage(
       jobId: imageResult.jobId,
       contentType,
     },
-    __falaiCostDollars: imageResult.falaiCost?.costDollars,
-    __falaiBilling: imageResult.falaiCost,
   }
 }

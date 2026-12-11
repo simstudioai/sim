@@ -62,13 +62,7 @@ function resolveImageModel(input: ImageGenerationInput): ImageModel {
       `Reference images need a listed model: ${customId} is not one, so it takes the prompt only`
     )
   }
-  if (provider === 'falai') {
-    if (!customId.includes('/')) throw retiredError
-    if (input.useHostedCostTracking)
-      throw new Error(
-        `Custom Fal.ai endpoints need your own Fal.ai API key: ${customId} is not a listed model`
-      )
-  }
+  if (provider === 'falai' && !customId.includes('/')) throw retiredError
   assertNoCustomModelSettings(customId, {
     ...Object.fromEntries(imageOptionFields.map((key) => [key, input[key]])),
     seed: input.seed,

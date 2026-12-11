@@ -249,9 +249,16 @@ function assertRequiredCallerInputsPresent(
   tool: ExecutableToolConfig,
   toolId: string,
   params: Record<string, unknown>,
+  resolvedParams: Record<string, unknown>,
   hasCredential: boolean
 ): void {
-  const hostedKeyParam = hostedKeyParamFor(tool, params)
+  // Which provider a call selects can hide behind a {{VAR}}, so the key gates read resolved values.
+  const hostedKeyParam = hostedKeyParamFor(tool, resolvedParams)
+  // On hosted Sim the registry fills a BYOK-only key from the workspace, or says where to add one.
+  const workspaceKeyParam =
+    isHosted && tool.byok && (!tool.byok.appliesTo || tool.byok.appliesTo(resolvedParams))
+      ? tool.byok.apiKeyParam
+      : undefined
   // A saved credential fills these server-side; the caller does not pass them.
   const credentialSupplied = new Set(hasCredential ? tool.oauth?.credentialSuppliedParams : [])
 
@@ -260,6 +267,7 @@ function assertRequiredCallerInputsPresent(
       if (!declaration?.required) return false
       if (declaration.visibility === 'hidden') return false
       if (name === hostedKeyParam) return false
+      if (name === workspaceKeyParam) return false
       if (credentialSupplied.has(name)) return false
       const value = params[name]
       return value === undefined || value === null || value === ''
@@ -365,12 +373,24 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
       ...input.input,
       ...(input.credentialId ? { [selector ?? 'credential']: input.credentialId } : {}),
     }
-    assertRequiredCallerInputsPresent(tool, toolId, callerParams, Boolean(input.credentialId))
-
     const userId = principalUserId(principal)
     if (!userId) {
       throw new OrchestrationError('forbidden', 'Tool execution requires an acting user')
     }
+
+    const resolvedCallerParams = await resolveUserOnlyReferences(
+      tool,
+      callerParams,
+      userId,
+      context.workspaceId
+    )
+    assertRequiredCallerInputsPresent(
+      tool,
+      toolId,
+      callerParams,
+      resolvedCallerParams,
+      Boolean(input.credentialId)
+    )
 
     // The executor authorizes credentials with no workflow, so only this ties the credential
     // to the workspace whose allowedIntegrations and deniedTools govern the call.
@@ -401,12 +421,7 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
      * has charged it. A BYOK workspace is gated too, since only the registry can
      * see that key — the same standing every workflow run is held to.
      */
-    if (
-      hostedKeyParamFor(
-        tool,
-        await resolveUserOnlyReferences(tool, callerParams, userId, context.workspaceId)
-      )
-    ) {
+    if (hostedKeyParamFor(tool, resolvedCallerParams)) {
       const usage = await checkExecutionUsageLimits(billingAttribution)
       if (usage.isExceeded) {
         throw new ToolUsageLimitExceededError(
