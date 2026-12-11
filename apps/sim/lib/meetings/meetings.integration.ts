@@ -8,7 +8,7 @@ import { meeting, meetingSegment, meetingShare, member, organization, user } fro
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
   appendMeetingLines,
@@ -175,6 +175,10 @@ beforeEach(async () => {
 afterEach(async () => {
   await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
   await db.delete(user).where(inArray(user.id, createdUsers.splice(0)))
+})
+
+afterAll(() => {
+  vi.unstubAllEnvs()
 })
 
 describe('one recording per person', () => {

@@ -2,8 +2,9 @@ import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
 import { defineRouteContract } from '@/lib/api/contracts'
-import { INT4_MAX, organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import {
+  MEETING_MAX_DURATION_MS,
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
   MEETING_TITLE_MAX_LENGTH,
@@ -18,7 +19,9 @@ const meetingParams = params.extend({ meetingId: z.uuid() })
 
 const capture = z.number().int().min(1).max(MAX_CAPTURE)
 const seq = z.number().int().min(0).max(MAX_SEQ)
-const offsetMs = z.number().transform((ms) => Math.min(Math.max(Math.round(ms), 0), INT4_MAX))
+const offsetMs = z
+  .number()
+  .transform((ms) => Math.min(Math.max(Math.round(ms), 0), MEETING_MAX_DURATION_MS))
 const deviceId = z.uuid()
 /** PostgreSQL text cannot hold a NUL. */
 const withoutNul = (value: string) => value.replaceAll('\u0000', '')
