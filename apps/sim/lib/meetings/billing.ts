@@ -25,7 +25,7 @@ const TRACK_COST_PER_HOUR = 0.22
 const TRACKS = 2
 
 /** Who pays for a meeting. */
-interface MeetingBilling {
+export interface MeetingBilling {
   attribution: BillingAttributionSnapshot
   /** Meetings come with the organization's plan, so they are metered but never charged or limited. */
   included: boolean

@@ -79,4 +79,10 @@ export const meetingOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people change only meetings they recorded.
+  retrySummary: defineOrganizationOperation({
+    id: 'organization.meetings.summary.retry',
+    capability: 'none',
+    ...member,
+  }),
 } as const
