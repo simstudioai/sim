@@ -55,9 +55,13 @@ function resolveConfiguredEmbeddingModel(): string {
   const configured = env.KB_EMBEDDING_MODEL
   if (!configured?.trim()) return DEFAULT_EMBEDDING_MODEL
   if (isKbEmbeddingModel(configured)) return configured
+  logger.error('KB_EMBEDDING_MODEL names no model knowledge bases can use', {
+    configured,
+    supported: getKbEligibleModels(),
+  })
   throw new OrchestrationError(
-    'validation',
-    `KB_EMBEDDING_MODEL="${configured}" is not an embedding model knowledge bases can use. Set it to one of ${getKbEligibleModels().join(', ')}, or ollama/<model>, or unset it for ${DEFAULT_EMBEDDING_MODEL}.`
+    'conflict',
+    `Knowledge bases cannot be created: this deployment's embedding model (KB_EMBEDDING_MODEL="${configured}") is not supported. Ask your administrator to set it to one of ${getKbEligibleModels().join(', ')}, or ollama/<model>, or to unset it.`
   )
 }
 

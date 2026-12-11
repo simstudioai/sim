@@ -74,6 +74,7 @@ describe('getBedrockInferenceProfileId', () => {
   it.each([
     ['anthropic.claude-sonnet-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-sonnet-5-5'],
     ['anthropic.claude-fable-5-2', 'us-gov-east-1', 'us-gov.anthropic.claude-fable-5-2'],
+    ['openai.gpt-5.6-terra', 'us-gov-east-1', 'us-gov.openai.gpt-5.6-terra'],
     ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
   ])('calls %s in %s as %s', (model, region, expected) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(expected)

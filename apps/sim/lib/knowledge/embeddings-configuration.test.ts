@@ -78,7 +78,7 @@ describe('getConfiguredKbEmbedding', () => {
     async (model) => {
       mockEnvObject.KB_EMBEDDING_MODEL = model
       await expect(getConfiguredKbEmbedding()).rejects.toThrow(
-        `KB_EMBEDDING_MODEL="${model}" is not an embedding model`
+        `embedding model (KB_EMBEDDING_MODEL="${model}") is not supported`
       )
     }
   )

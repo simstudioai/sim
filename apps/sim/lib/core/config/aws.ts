@@ -90,7 +90,8 @@ function resolveWorkloadCredentials(
 
 /**
  * Credentials for Sim's own AWS clients: file storage (S3), AppConfig, email (SES), hosted-key
- * metrics and hosted Bedrock. Never for a user's integration, which brings its own keys.
+ * metrics, and Bedrock on a self-hosted deployment (hosted Sim refuses keyless Bedrock calls).
+ * Never for a user's integration, which brings its own keys.
  *
  * With `TRIGGER_AWS_ROLE_ARN` set (deployed Trigger.dev runs), temporary credentials for that
  * role, exchanged for the run's Trigger.dev workload-identity token. It takes precedence over any
