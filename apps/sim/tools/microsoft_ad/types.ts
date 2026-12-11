@@ -871,7 +871,6 @@ export interface MicrosoftAdRemoveGroupMemberResponse extends ToolResponse {
 
 export interface MicrosoftAdListDirectReportsParams extends MicrosoftAdBaseParams {
   userId?: string
-  top?: number
   nextLink?: string
 }
 

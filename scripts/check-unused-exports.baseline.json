@@ -351,7 +351,6 @@
   "apps/sim/tools/microsoft_ad/types.ts#DIRECTORY_AUDIT_TARGET_RESOURCE_PROPERTIES",
   "apps/sim/tools/microsoft_ad/types.ts#PREPAID_UNITS_OUTPUT_PROPERTIES",
   "apps/sim/tools/microsoft_ad/types.ts#SERVICE_PLAN_OUTPUT_PROPERTIES",
-  "apps/sim/tools/microsoft_ad/utils.ts#isGraphObjectId",
   "apps/sim/tools/microsoft_dynamics_365/index.ts#DataverseCloseCaseParams",
   "apps/sim/tools/microsoft_dynamics_365/index.ts#DataverseCloseCaseResponse",
   "apps/sim/tools/microsoft_dynamics_365/index.ts#DataverseCloseOpportunityParams",

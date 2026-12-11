@@ -41,12 +41,6 @@ export const listDirectReportsTool: ToolConfig<
       description:
         'User ID or user principal name of the manager. Required unless continuing from a nextLink.',
     },
-    top: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Maximum number of direct reports to return per page (default 100, max 999)',
-    },
     nextLink: {
       type: 'string',
       required: false,
@@ -65,7 +59,6 @@ export const listDirectReportsTool: ToolConfig<
         `users/${safeUrlPathSegment(userId, 'userId')}/directReports`,
         {
           select: DIRECTORY_OBJECT_MEMBER_SELECT,
-          top: params.top,
         }
       )
     },

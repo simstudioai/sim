@@ -11,10 +11,16 @@ import {
 import { assertGraphNextPageUrlForCollection, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
-/** The OData casts `/directory/deletedItems` needs: Graph rejects the bare collection. */
-const DELETED_ITEM_CASTS: Record<string, string> = {
-  user: 'microsoft.graph.user',
-  group: 'microsoft.graph.group',
+/**
+ * The OData cast `/directory/deletedItems` needs (Graph rejects the bare collection) and the
+ * properties to select: `userPrincipalName` exists only on users, so a group query must omit it.
+ */
+const DELETED_ITEM_TYPES: Record<string, { cast: string; select: string }> = {
+  user: {
+    cast: 'microsoft.graph.user',
+    select: `${DIRECTORY_OBJECT_MEMBER_SELECT},deletedDateTime`,
+  },
+  group: { cast: 'microsoft.graph.group', select: 'id,displayName,mail,deletedDateTime' },
 }
 
 export const listDeletedItemsTool: ToolConfig<
@@ -61,12 +67,18 @@ export const listDeletedItemsTool: ToolConfig<
   },
   request: {
     url: (params) => {
-      const objectType = params.objectType?.trim() || 'user'
-      const cast = DELETED_ITEM_CASTS[objectType]
-      if (!cast) throw new Error('Object type must be "user" or "group"')
-      if (params.nextLink) return assertGraphNextPageUrlForCollection(params.nextLink, [cast])
-      return buildGraphCollectionUrl(`directory/deletedItems/${cast}`, {
-        select: `${DIRECTORY_OBJECT_MEMBER_SELECT},deletedDateTime`,
+      const objectType = params.objectType?.trim()
+      if (params.nextLink) {
+        const casts = objectType
+          ? [DELETED_ITEM_TYPES[objectType]?.cast].filter((cast): cast is string => Boolean(cast))
+          : Object.values(DELETED_ITEM_TYPES).map((type) => type.cast)
+        if (casts.length === 0) throw new Error('Object type must be "user" or "group"')
+        return assertGraphNextPageUrlForCollection(params.nextLink, casts)
+      }
+      const type = DELETED_ITEM_TYPES[objectType || 'user']
+      if (!type) throw new Error('Object type must be "user" or "group"')
+      return buildGraphCollectionUrl(`directory/deletedItems/${type.cast}`, {
+        select: type.select,
         top: params.top,
       })
     },

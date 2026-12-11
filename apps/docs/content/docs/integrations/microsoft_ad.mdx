@@ -1218,7 +1218,6 @@ List the users and contacts who report directly to a user in Azure AD (Microsoft
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `userId` | string | No | User ID or user principal name of the manager. Required unless continuing from a nextLink. |
-| `top` | number | No | Maximum number of direct reports to return per page \(default 100, max 999\) |
 | `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
 
 #### Output
@@ -1294,7 +1293,7 @@ Invite an external user to the tenant as a guest (B2B collaboration). Creates th
 | `inviteRedirectUrl` | string | Yes | URL the guest is sent to after redeeming the invitation \(e.g., https://myapps.microsoft.com) |
 | `invitedUserDisplayName` | string | No | Display name for the guest |
 | `sendInvitationMessage` | boolean | No | Whether Microsoft emails the invitation to the guest. Defaults to false. |
-| `customizedMessageBody` | string | No | Custom message added to the invitation email |
+| `customizedMessageBody` | string | No | Custom message added to the invitation email. Requires sendInvitationMessage. |
 
 #### Output
 

@@ -55,7 +55,7 @@ export const inviteGuestTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Custom message added to the invitation email',
+      description: 'Custom message added to the invitation email. Requires sendInvitationMessage.',
     },
   },
   request: {
@@ -78,7 +78,12 @@ export const inviteGuestTool: ToolConfig<
       const displayName = params.invitedUserDisplayName?.trim()
       if (displayName) body.invitedUserDisplayName = displayName
       const messageBody = params.customizedMessageBody?.trim()
-      if (messageBody) body.invitedUserMessageInfo = { customizedMessageBody: messageBody }
+      if (messageBody) {
+        if (!body.sendInvitationMessage) {
+          throw new Error('An invitation message is only sent when Send Invitation Email is on')
+        }
+        body.invitedUserMessageInfo = { customizedMessageBody: messageBody }
+      }
       return body
     },
   },

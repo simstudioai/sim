@@ -91,7 +91,6 @@ const PAGED_OPERATIONS = [
   'list_user_devices',
   'list_user_memberships',
   'list_conditional_access_policies',
-  'list_direct_reports',
   'list_deleted_items',
   'list_group_owners',
 ]
@@ -106,6 +105,7 @@ const NEXT_LINK_OPERATIONS = [
   'list_service_principal_app_role_assignments',
   'list_role_definitions',
   'list_role_assignments',
+  'list_direct_reports',
 ]
 
 /** Operations that own the shared `filter` and `search` fields. */
