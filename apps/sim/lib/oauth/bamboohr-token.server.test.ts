@@ -1,6 +1,6 @@
 import { resetEnvMock, setEnv } from '@sim/testing'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeAll(() => {
   setEnv({ BAMBOOHR_CLIENT_ID: 'client-id', BAMBOOHR_CLIENT_SECRET: 'client-secret' })
@@ -24,9 +24,6 @@ beforeEach(() => {
   mockFetch.mockImplementation(async () => Response.json(TOKENS))
   vi.stubGlobal('fetch', mockFetch)
   urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.test')
-})
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function sentRequest() {

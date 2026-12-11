@@ -12,7 +12,8 @@ function authorize(query: Record<string, string>) {
       undefined,
       undefined,
       `https://sim.test/api/auth/bamboohr/authorize?${new URLSearchParams(query)}`
-    )
+    ),
+    { params: Promise.resolve({}) }
   )
 }
 
