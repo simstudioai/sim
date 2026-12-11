@@ -76,6 +76,7 @@ import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
@@ -1016,6 +1017,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user: resetUser }, request) => {
       await db.delete(schema.session).where(eq(schema.session.userId, resetUser.id))
       await revokeUserOAuthGrants(resetUser.id)
+      await clearFailedSignIns(resetUser.email)
       await recordPasswordResetAudit({ kind: 'completed', userId: resetUser.id, request })
     },
   },
@@ -1173,6 +1175,10 @@ export const auth = betterAuth({
             })
           }
 
+          if (ctx.path === '/sign-in/email' && requestEmail) {
+            await assertSignInNotLocked(requestEmail)
+          }
+
           if (
             isSignupMxValidationEnabled &&
             ctx.path.startsWith('/sign-up/email') &&
@@ -1257,6 +1263,10 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-in/email' && ctx.context.newSession) {
+        await clearFailedSignIns(ctx.context.newSession.user.email)
+      }
+
       if (
         ctx.path === '/change-password' &&
         ctx.body?.revokeOtherSessions === true &&
