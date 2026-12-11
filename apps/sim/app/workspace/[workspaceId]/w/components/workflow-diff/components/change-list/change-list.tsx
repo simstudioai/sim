@@ -119,7 +119,7 @@ export function ChangeList({
   if (!summary.hasChanges) {
     return (
       <div className='flex h-full items-center justify-center px-6 text-center text-[var(--text-placeholder)] text-small'>
-        These two versions are identical.
+        These versions are identical
       </div>
     )
   }

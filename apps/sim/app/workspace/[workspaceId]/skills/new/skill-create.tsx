@@ -83,8 +83,8 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
       } else {
-        toast.error("Couldn't create skill", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
+        toast.error('Failed to create skill', {
+          description: getErrorMessage(error, 'Try again.'),
         })
       }
       logger.error('Failed to create skill', error)

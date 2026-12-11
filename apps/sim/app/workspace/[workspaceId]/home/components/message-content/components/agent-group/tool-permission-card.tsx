@@ -129,7 +129,7 @@ export function ToolPermissionCard({
         }
         // Anything else may be transient. Put the cards back so the user can
         // try again, since the turn is still blocked on this answer.
-        toast.error('Could not record your choice. Please try again.')
+        toast.error('Failed to save your choice. Try again.')
         clearSubmitted(ids)
         setSubmitting(null)
       }

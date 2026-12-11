@@ -93,7 +93,7 @@ export function DashboardPreview({
   const parsed = useMemo(() => parseDashboardSpec(content), [content])
   const loading = (
     <p role='status' className='p-6 text-[var(--text-muted)] text-caption'>
-      Loading dashboard…
+      Loading dashboard...
     </p>
   )
   if (!parsed.spec)
@@ -110,7 +110,7 @@ export function DashboardPreview({
   if (readOnly)
     return (
       <p className='p-6 text-[var(--text-muted)] text-small'>
-        Open this dashboard inside its workspace to view live table data.
+        Open this dashboard in its workspace to see live data.
       </p>
     )
   return (

@@ -1928,7 +1928,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target) return <span role='status'>This resource needs an explicit workspace target.</span>
+    if (!target) return <span role='status'>This resource is unavailable.</span>
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -2189,7 +2189,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       onSaved?.()
       toast.success(`Saved ${secretName}`)
     } catch {
-      toast.error(`Couldn't save ${secretName}. Please try again.`)
+      toast.error(`Failed to save ${secretName}. Try again.`)
     }
   }
 
@@ -2319,7 +2319,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
 
   const hint = (data.name ?? '').trim()
   const label = grantedName
-    ? `Access granted — ${grantedName}`
+    ? `Access granted to ${grantedName}`
     : hint
       ? `Grant access to ${hint}`
       : 'Grant access to a local folder'
@@ -2336,7 +2336,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
         toast.success(`Granted access to ${response.data.mount.name}`)
       }
     } catch {
-      toast.error("Couldn't open the folder picker. Please try again.")
+      toast.error('Failed to open the folder picker. Try again.')
     } finally {
       setPicking(false)
     }
@@ -2560,10 +2560,10 @@ function CredentialLinkDisplay({
       ? `Connect another ${integrationName}`
       : `Connect ${integrationName}`
   const retryLabel = reconnectCredentialId
-    ? `Not connected — reconnect ${reconnectCredential?.displayName ?? integrationName}`
+    ? `Not connected. Reconnect ${reconnectCredential?.displayName ?? integrationName}`
     : hasExistingCredential
-      ? `Not connected — connect another ${integrationName}`
-      : `Not connected — connect ${integrationName}`
+      ? `Not connected. Connect another ${integrationName}`
+      : `Not connected. Connect ${integrationName}`
   const displayLabel = connected
     ? `Connected ${integrationName}`
     : !isReady
@@ -2630,7 +2630,7 @@ function PersonalCredentialLinkDisplay({
         : connection.status === 'pending'
           ? `Waiting for ${name} connection`
           : connection.status === 'failed'
-            ? `Not connected — connect ${name}`
+            ? `Not connected. Connect ${name}`
             : `Connect ${name}`
   return (
     <>
@@ -3208,14 +3208,14 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error(`Couldn't save all secrets. Retry the remaining entries.`)
+      toast.error('Failed to save some secrets. Try the remaining ones again.')
       return false
     }
     if (
       currentOrganizationSource.current !== organizationSourceKey &&
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
-      toast.error('Generic Secrets changed. Review the remaining entries before submitting.')
+      toast.error('Generic Secrets changed. Review the remaining secrets before submitting.')
       return false
     }
 
@@ -3303,7 +3303,8 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        Organization Generic Secrets require an organization conversation and no workspace target.
+        This Generic Secrets request isn't valid here. Ask again in an organization chat, without
+        naming a workspace.
       </p>
     )
   const targeted = props.data.filter(
@@ -3332,7 +3333,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
     (organizationId && targeted.some((item) => !item.workspaceId)) ||
     (!organizationId && target && target !== workspaceId)
   if (invalid)
-    return <p role='status'>This credential request needs one explicit workspace target.</p>
+    return <p role='status'>This credential request isn't valid here. Ask Sim to send it again.</p>
   const content =
     organizationSecrets.length > 0 && !props.submitted && !props.abandoned ? (
       <OrganizationSecretInputHost organizationId={organizationId ?? ''}>
@@ -3450,7 +3451,7 @@ function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
             aria-hidden
             className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
           />
-          Run Spend Limit Reached
+          Run spend limit reached
         </span>
       }
     >
@@ -3486,7 +3487,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             aria-hidden
             className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
           />
-          {planRequired ? 'Paid Plan Required' : 'Usage Limit Reached'}
+          {planRequired ? 'Paid plan required' : 'Usage limit reached'}
         </span>
       }
     >

@@ -121,7 +121,7 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
     return (
       <DesktopHandoffShell
         title='Wrong account in this browser'
-        description={`This browser is signed in as ${session.user.email}, but the connection was started from a Sim desktop app signed in as a different account. Switch accounts here to continue.`}
+        description={`This browser is signed in as ${session.user.email}, but the Sim desktop app is signed in to a different account. Switch accounts to continue.`}
       >
         <SwitchAccount
           returnTo={buildDesktopConnectPath(providerId, state, port, {

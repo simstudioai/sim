@@ -110,7 +110,7 @@ export function AccessRequestsSettings({
         >
           {requestsPaused && (
             <p className='text-[var(--text-muted)] text-sm'>
-              Your organization has paused new requests. Your request history is still available.
+              Your organization has paused new requests.
             </p>
           )}
           {searchPending || currentQuery.isPending ? (
@@ -121,7 +121,7 @@ export function AccessRequestsSettings({
             <SettingsQueryErrorState
               variant='inline'
               error={currentQuery.error}
-              fallback='Unable to load access requests'
+              fallback='Failed to load access requests'
               isRetrying={currentQuery.isFetching}
               onRetry={() => void currentQuery.refetch()}
             />
@@ -129,9 +129,7 @@ export function AccessRequestsSettings({
             <div className={RESOURCE_LIST_STACK}>
               {requests.data?.requests.length === 0 && (
                 <SettingsEmptyState variant='inline'>
-                  {page > 0
-                    ? 'No requests on this page. Go to the previous page to see your requests.'
-                    : 'No requests yet. Requests you send will appear here.'}
+                  {page > 0 ? 'No requests on this page' : 'No requests yet'}
                 </SettingsEmptyState>
               )}
               {requests.data?.requests.map((request) => (
@@ -158,10 +156,10 @@ export function AccessRequestsSettings({
                   <div className='flex flex-col items-center gap-2'>
                     <span>
                       {debouncedSearch
-                        ? 'No matching results. Try another search.'
+                        ? 'No results found'
                         : page > 0
-                          ? 'No more access to request.'
-                          : `Nothing to request in this ${scope.kind}.`}
+                          ? 'No more access to request'
+                          : `Nothing to request in this ${scope.kind}`}
                     </span>
                     {debouncedSearch && <Chip onClick={() => setSearch('')}>Clear search</Chip>}
                   </div>

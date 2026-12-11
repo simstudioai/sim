@@ -880,7 +880,7 @@ export function ConditionInput({
   if (!isReady || conditionalBlocks.length === 0) {
     return (
       <div className='flex min-h-[150px] items-center justify-center text-muted-foreground'>
-        Loading conditions…
+        Loading conditions...
       </div>
     )
   }
@@ -926,10 +926,12 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <Plus className='size-[14px]' />
-                      <span className='sr-only'>Add Block</span>
+                      <span className='sr-only'>
+                        {isRouterMode ? 'Add route' : 'Add condition'}
+                      </span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Add Block</Tooltip.Content>
+                  <Tooltip.Content>{isRouterMode ? 'Add route' : 'Add condition'}</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -946,10 +948,10 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <ChevronUp className='size-[14px]' />
-                      <span className='sr-only'>Move Up</span>
+                      <span className='sr-only'>Move up</span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Move Up</Tooltip.Content>
+                  <Tooltip.Content>Move up</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -968,10 +970,10 @@ export function ConditionInput({
                       className='h-auto p-0'
                     >
                       <ChevronDown className='size-[14px]' />
-                      <span className='sr-only'>Move Down</span>
+                      <span className='sr-only'>Move down</span>
                     </Button>
                   </Tooltip.Trigger>
-                  <Tooltip.Content>Move Down</Tooltip.Content>
+                  <Tooltip.Content>Move down</Tooltip.Content>
                 </Tooltip.Root>
 
                 <Tooltip.Root>
@@ -985,11 +987,13 @@ export function ConditionInput({
                       className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
                     >
                       <Trash className='size-[14px]' />
-                      <span className='sr-only'>Delete Block</span>
+                      <span className='sr-only'>
+                        {isRouterMode ? 'Delete route' : 'Delete condition'}
+                      </span>
                     </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
-                    {isRouterMode ? 'Delete Route' : 'Delete Condition'}
+                    {isRouterMode ? 'Delete route' : 'Delete condition'}
                   </Tooltip.Content>
                 </Tooltip.Root>
               </div>

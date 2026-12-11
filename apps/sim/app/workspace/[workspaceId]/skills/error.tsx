@@ -8,7 +8,7 @@ export default function SkillsError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load skills'
-      description='Something went wrong while loading your skills. Please try again.'
+      description='Try again or refresh the page.'
       loggerName='SkillsError'
     />
   )

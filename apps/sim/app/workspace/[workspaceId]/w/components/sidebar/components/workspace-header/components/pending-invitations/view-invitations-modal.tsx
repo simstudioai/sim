@@ -88,7 +88,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       toast.error(
         getInvitationErrorMessage(
           getErrorMessage(error, ''),
-          'Could not accept the invitation. It may have expired.'
+          'Failed to accept invitation. It may have expired.'
         )
       )
     }
@@ -100,7 +100,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
     } catch (error) {
       logger.error('Failed to decline invitation', { error })
       toast.error(
-        getInvitationErrorMessage(getErrorMessage(error, ''), 'Could not decline the invitation.')
+        getInvitationErrorMessage(getErrorMessage(error, ''), 'Failed to decline invitation')
       )
     }
   }
@@ -112,15 +112,15 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
         {invitationsQuery.isError ? (
           <SettingsQueryErrorState
             error={invitationsQuery.error}
-            fallback='Could not load invitations'
+            fallback='Failed to load invitations'
             isRetrying={invitationsQuery.isFetching}
             onRetry={() => void invitationsQuery.refetch()}
             variant='inline'
           />
         ) : invitationsQuery.isPending ? (
-          <SettingsEmptyState variant='inline'>Loading invitations…</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Loading invitations...</SettingsEmptyState>
         ) : invitations.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No pending invitations.</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>No pending invitations</SettingsEmptyState>
         ) : (
           invitations.map((inv, index) => {
             const isDisclosureMissing = inv.membershipIntent === 'internal' && !inv.joinPreview

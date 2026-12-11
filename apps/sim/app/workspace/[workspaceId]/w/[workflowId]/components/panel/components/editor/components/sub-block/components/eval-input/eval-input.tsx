@@ -150,10 +150,10 @@ export function EvalInput({
               className='h-auto p-0'
             >
               <Plus className='size-[14px]' />
-              <span className='sr-only'>Add Metric</span>
+              <span className='sr-only'>Add metric</span>
             </Button>
           </Tooltip.Trigger>
-          <Tooltip.Content>Add Metric</Tooltip.Content>
+          <Tooltip.Content>Add metric</Tooltip.Content>
         </Tooltip.Root>
 
         <Tooltip.Root key={`remove-${metric.id}`}>
@@ -165,10 +165,10 @@ export function EvalInput({
               className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
             >
               <Trash className='size-[14px]' />
-              <span className='sr-only'>Delete Metric</span>
+              <span className='sr-only'>Delete metric</span>
             </Button>
           </Tooltip.Trigger>
-          <Tooltip.Content>Delete Metric</Tooltip.Content>
+          <Tooltip.Content>Delete metric</Tooltip.Content>
         </Tooltip.Root>
       </div>
     </div>

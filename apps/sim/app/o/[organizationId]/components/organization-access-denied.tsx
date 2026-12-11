@@ -14,8 +14,7 @@ export function OrganizationAccessDenied() {
         <div className='space-y-1'>
           <h1 className='text-[var(--text-primary)] text-lg'>Organization access denied</h1>
           <p className='text-[var(--text-muted)] text-sm'>
-            You are not a member of this organization. Ask an organization admin to add you, or head
-            back to your workspaces.
+            You are not a member of this organization. Ask an organization admin to add you.
           </p>
         </div>
         <ChipLink href={WORKSPACES_PATH} variant='primary'>

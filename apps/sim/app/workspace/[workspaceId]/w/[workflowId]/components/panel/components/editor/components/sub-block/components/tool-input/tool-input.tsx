@@ -126,7 +126,7 @@ const ADVANCED_MCP_SERVER_TOOL_SCHEMA: McpToolSchema = {
   properties: {
     serverId: {
       type: 'string',
-      description: 'MCP server or managed connection ID, or upstream reference',
+      description: 'MCP server or managed connection ID, or reference',
     },
   },
   required: ['serverId'],
@@ -189,7 +189,7 @@ function WorkflowToolDeployBadge({
       <Tooltip.Content>
         <span className='text-sm'>
           {!userPermissions.canAdmin
-            ? 'Admin permission required to deploy'
+            ? 'Only workspace admins can deploy'
             : !isDeployed
               ? 'Click to deploy'
               : 'Click to redeploy'}
@@ -354,8 +354,8 @@ function IconComponent({
   return <Icon className={className} />
 }
 
-const UNSUPPORTED_CUSTOM_TOOL_MESSAGE = 'Custom tools are not supported by this block yet'
-const UNSUPPORTED_MCP_TOOL_MESSAGE = 'MCP tools are not supported by this block yet'
+const UNSUPPORTED_CUSTOM_TOOL_MESSAGE = 'This block does not support custom tools'
+const UNSUPPORTED_MCP_TOOL_MESSAGE = 'This block does not support MCP tools'
 
 /**
  * Trailing "Unavailable" affordance for a tool category the consuming block
@@ -1285,7 +1285,7 @@ export const ToolInput = memo(function ToolInput({
     }
     if (!permissionConfig.disableMcpTools) {
       actionItems.push({
-        label: 'Add MCP Server',
+        label: 'Add MCP server',
         value: 'action-add-mcp',
         icon: McpIcon,
         onSelect: () => {
@@ -1442,7 +1442,7 @@ export const ToolInput = memo(function ToolInput({
         section: 'Advanced',
         items: [
           {
-            label: 'MCP Server (Advanced)',
+            label: 'MCP server (advanced)',
             value: 'action-mcp-server-advanced',
             icon: Server,
             onSelect: () => {
@@ -1592,7 +1592,7 @@ export const ToolInput = memo(function ToolInput({
           // (same policy as the canvas summary — see resolveStoredToolName).
           const toolDisplayName = isAdvancedMcpServer
             ? (mcpServers.find((server) => server.id === tool.params?.serverId)?.name ??
-              'MCP Server (Advanced)')
+              'MCP server (advanced)')
             : (resolveStoredToolName(tool, { customTools, mcpToolNamesById }) ?? 'Unknown Tool')
 
           /**

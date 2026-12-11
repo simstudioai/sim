@@ -44,7 +44,7 @@ export function ConnectorSyncHistory({
     return (
       <SettingsQueryErrorState
         error={query.error}
-        fallback='Could not load sync history'
+        fallback='Failed to load sync history'
         isRetrying={query.isFetching}
         onRetry={() => void query.refetch()}
         variant='inline'
@@ -65,7 +65,7 @@ export function ConnectorSyncHistory({
 type SyncLogState = 'running' | 'interrupted' | 'failed' | 'completed' | 'partial' | 'continuing'
 
 const SYNC_LOG_LABELS: Record<SyncLogState, string> = {
-  running: 'In progress…',
+  running: 'In progress...',
   interrupted: 'Interrupted',
   failed: 'Failed',
   completed: 'Completed',
@@ -129,9 +129,9 @@ interface SyncHistoryProps {
 
 function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
   if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading sync history…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
   if (logs.length === 0)
-    return <SettingsEmptyState variant='inline'>No sync history yet.</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>No sync history yet</SettingsEmptyState>
 
   const now = Date.now()
   return (
@@ -184,7 +184,7 @@ interface MemberSyncHistoryProps {
 /** Several partial member runs can form one drain; they are not failed syncs. */
 function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps) {
   if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading member sync history…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
 
   const now = Date.now()
   const accountWarnings = [
@@ -201,7 +201,7 @@ function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps)
     <div className={RESOURCE_LIST_STACK}>
       {accountWarnings && <SettingsResourceRow title={accountWarnings} />}
       {logs.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No member sync history yet.</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>No sync history yet</SettingsEmptyState>
       ) : (
         logs.map((log) => {
           const continuing =

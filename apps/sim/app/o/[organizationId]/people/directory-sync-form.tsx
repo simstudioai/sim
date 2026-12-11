@@ -82,10 +82,10 @@ export function DirectorySyncForm({
       <ChipModalBody>
         <ChipModalDescription>
           {source === 'okta'
-            ? 'Use an Okta API token with permission to list users in your organization.'
+            ? 'Use an Okta API token that can list users in your organization.'
             : source === 'entra'
-              ? 'Register an app in your Microsoft Entra tenant and grant administrator consent for the Microsoft Graph User.Read.All application permission. Use the client secret value.'
-              : 'Use profiles from your organization’s existing SCIM provisioning connection.'}
+              ? 'Register an app in your Microsoft Entra tenant and grant admin consent for the Microsoft Graph User.Read.All application permission. Use the client secret value.'
+              : 'Use profiles from your SCIM provisioning connection.'}
         </ChipModalDescription>
         {source === 'okta' && (
           <>
@@ -171,12 +171,12 @@ export function DirectorySyncForm({
                 <div aria-live='polite'>
                   <p className='text-[var(--text-body)] text-small'>
                     {provisioning.isPending
-                      ? 'Checking provisioning…'
+                      ? 'Checking provisioning...'
                       : provisioning.isError
-                        ? 'Could not read the provisioning connection.'
+                        ? 'Failed to load the provisioning connection.'
                         : scimReady
                           ? 'Active'
-                          : 'Enable provisioning before connecting this source.'}
+                          : 'Enable provisioning first.'}
                   </p>
                   {isOrganizationSettingsSectionAvailable('sso', settingsFeatures) && (
                     <ChipLink
@@ -202,9 +202,7 @@ export function DirectorySyncForm({
           </ChipModalDescription>
         )}
         {disabled && (
-          <ChipModalDescription>
-            Sync is running. You can close this window and return for the result.
-          </ChipModalDescription>
+          <ChipModalDescription>Sync is running. You can close this window.</ChipModalDescription>
         )}
         <ChipModalError>{actions.error?.message}</ChipModalError>
       </ChipModalBody>
@@ -213,7 +211,7 @@ export function DirectorySyncForm({
         cancelLabel='Back'
         cancelDisabled={disabled}
         primaryAction={{
-          label: disabled ? 'Syncing…' : current ? 'Save and sync' : 'Connect and sync',
+          label: disabled ? 'Syncing...' : current ? 'Save and sync' : 'Connect and sync',
           disabled: Boolean(disabled || !canSubmit),
           onClick: connect,
         }}

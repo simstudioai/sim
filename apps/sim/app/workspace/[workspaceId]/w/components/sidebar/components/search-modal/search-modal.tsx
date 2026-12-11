@@ -1371,7 +1371,7 @@ function SearchModalContent({
                 )}
               >
                 <Command.Empty className='flex items-center justify-center px-4 py-6 text-[var(--text-subtle)] text-sm'>
-                  No results found.
+                  No results found
                 </Command.Empty>
 
                 {askMode ? (

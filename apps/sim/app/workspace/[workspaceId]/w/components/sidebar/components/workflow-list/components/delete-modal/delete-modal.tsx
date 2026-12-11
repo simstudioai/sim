@@ -90,108 +90,80 @@ export function DeleteModal({
   const buildDescriptionSegments = (): ChipConfirmTextSegment[] => {
     if (itemType === 'workflow') {
       const warning = {
-        text: 'All associated blocks, executions, and configuration will be removed.',
+        text: isMultiple
+          ? 'Their APIs, chats, schedules, and triggers will stop working.'
+          : 'Its API, chat, schedules, and triggers will stop working.',
         error: true,
       }
+      const restoreNote = isMultiple
+        ? ' Past runs stay in Logs. You can restore them from Recently Deleted in Settings, but must redeploy them.'
+        : ' Past runs stay in Logs. You can restore it from Recently Deleted in Settings, but must redeploy it.'
       if (isMultiple) {
         return [
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: displayNames.join(', '), bold: true },
           '? ',
           warning,
+          restoreNote,
         ]
       }
       if (isSingle && displayNames.length > 0) {
-        return [
-          'Are you sure you want to delete ',
-          { text: displayNames[0], bold: true },
-          '? ',
-          warning,
-        ]
+        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning, restoreNote]
       }
-      return ['Are you sure you want to delete this workflow? ', warning]
+      return ['Delete this workflow? ', warning, restoreNote]
     }
 
     if (itemType === 'folder') {
       if (isMultiple) {
         return [
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: displayNames.join(', '), bold: true },
           '? ',
           {
-            text: 'All workflows and contents within these folders will be archived.',
+            text: 'Everything inside these folders will be deleted too.',
             error: true,
           },
         ]
       }
       const warning = {
-        text: 'All associated workflows and contents will be archived.',
+        text: 'Everything inside will be deleted too.',
         error: true,
       }
       if (isSingle && displayNames.length > 0) {
-        return [
-          'Are you sure you want to delete ',
-          { text: displayNames[0], bold: true },
-          '? ',
-          warning,
-        ]
+        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning]
       }
-      return ['Are you sure you want to delete this folder? ', warning]
+      return ['Delete this folder? ', warning]
     }
 
     if (itemType === 'task') {
-      const warning = {
-        text: 'The chat and its conversation history will be archived.',
-        error: true,
-      }
       if (isMultiple) {
-        return [
-          'Are you sure you want to delete ',
-          { text: `${displayNames.length} chats`, bold: true },
-          '? ',
-          warning,
-        ]
+        return ['Delete ', { text: `${displayNames.length} chats`, bold: true }, '?']
       }
       if (isSingle && displayNames.length > 0) {
-        return [
-          'Are you sure you want to delete ',
-          { text: displayNames[0], bold: true },
-          '? ',
-          warning,
-        ]
+        return ['Delete ', { text: displayNames[0], bold: true }, '?']
       }
-      return ['Are you sure you want to delete this chat? ', warning]
+      return ['Delete this chat?']
     }
 
     if (itemType === 'mixed') {
       const warning = {
-        text: 'All selected workflows and folders, including their contents, will be archived.',
+        text: 'Everything inside the selected folders will be deleted too.',
         error: true,
       }
       if (displayNames.length > 0) {
-        return [
-          'Are you sure you want to delete ',
-          { text: displayNames.join(', '), bold: true },
-          '? ',
-          warning,
-        ]
+        return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
       }
-      return ['Are you sure you want to delete the selected items? ', warning]
+      return ['Delete the selected items? ', warning]
     }
 
     const workspaceWarning = {
-      text: 'This will permanently remove all associated workflows, tables, files, logs, and knowledge bases.',
+      text: 'All its workflows, tables, files, logs, and knowledge bases will be permanently deleted.',
       error: true,
     }
     if (isSingle && displayNames.length > 0) {
-      return [
-        'Are you sure you want to delete ',
-        { text: displayNames[0], bold: true },
-        '? ',
-        workspaceWarning,
-      ]
+      return ['Delete ', { text: displayNames[0], bold: true }, '? ', workspaceWarning]
     }
-    return ['Are you sure you want to delete this workspace? ', workspaceWarning]
+    return ['Delete this workspace? ', workspaceWarning]
   }
 
   const handleClose = () => {
@@ -210,8 +182,8 @@ export function DeleteModal({
         ...buildDescriptionSegments(),
         ' ',
         RESTORABLE_TYPES.has(itemType)
-          ? 'You can restore it from Recently deleted in Settings.'
-          : 'This action cannot be undone.',
+          ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings.`
+          : 'This cannot be undone.',
       ]}
       confirm={{
         label: 'Delete',

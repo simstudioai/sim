@@ -121,7 +121,7 @@ const COLUMNS: ResourceColumn[] = [
   { id: 'rows', header: 'Rows' },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last Updated' },
+  { id: 'updated', header: 'Last updated' },
 ]
 
 const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
@@ -689,7 +689,7 @@ function TablesContent() {
         { id: 'rows', label: 'Rows' },
         { id: 'created', label: 'Created' },
         { id: 'owner', label: 'Owner' },
-        { id: 'updated', label: 'Last Updated' },
+        { id: 'updated', label: 'Last updated' },
       ],
       active: activeSort,
       onSort: setListSort,
@@ -732,7 +732,7 @@ function TablesContent() {
   const filterContent = useMemo(
     () => (
       <ResourceFilterPanel>
-        <ResourceFilterSection label='Row Count'>
+        <ResourceFilterSection label='Row count'>
           <ChipCombobox
             options={[
               { value: 'empty', label: 'Empty' },
@@ -1488,11 +1488,11 @@ function TablesContent() {
           setIsDeleteDialogOpen(open)
           if (!open) setActiveTable(null)
         }}
-        srTitle='Delete Table'
-        title='Delete Table'
+        srTitle='Delete table'
+        title='Delete table'
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: activeTable?.name ?? 'this table', bold: true },
           '? ',
           { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.`, error: true },
@@ -1512,14 +1512,14 @@ function TablesContent() {
           setIsDeleteFolderDialogOpen(open)
           if (!open) setActiveFolder(null)
         }}
-        srTitle='Delete Folder'
-        title='Delete Folder'
+        srTitle='Delete folder'
+        title='Delete folder'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: activeFolder?.name ?? 'this folder', bold: true },
           '? ',
           { text: 'Every table and subfolder inside it will be deleted too.', error: true },
-          ' You can restore those tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently Deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1532,10 +1532,10 @@ function TablesContent() {
       <ChipConfirmModal
         open={isBulkDeleteDialogOpen}
         onOpenChange={setIsBulkDeleteDialogOpen}
-        srTitle='Delete Selected'
-        title='Delete Selected'
+        srTitle='Delete selected'
+        title='Delete selected'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: bulkDeleteLabel, bold: true },
           '? ',
           {
@@ -1545,7 +1545,7 @@ function TablesContent() {
                 : 'All of their rows will be removed.',
             error: true,
           },
-          ' You can restore those tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently Deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',

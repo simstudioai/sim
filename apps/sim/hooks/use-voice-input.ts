@@ -106,7 +106,7 @@ export function useVoiceInput({
           openMicrophoneSettings
             ? {
                 action: {
-                  label: 'Open Settings',
+                  label: 'Open settings',
                   onClick: () => void openMicrophoneSettings(),
                 },
               }
@@ -126,7 +126,7 @@ export function useVoiceInput({
       toast.error('No microphone found. Connect one and try again.')
       return
     }
-    toast.error('Could not start voice input. Try again.')
+    toast.error('Failed to start voice input. Try again.')
   }
 
   const {

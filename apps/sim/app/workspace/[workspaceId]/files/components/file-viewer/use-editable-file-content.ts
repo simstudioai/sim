@@ -375,9 +375,7 @@ export function useEditableFileContent({
     onRestoreDraft: setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
-      toast.error(
-        `Failed to discard "${file.name}" — the server may still have the discarded edit`
-      ),
+      toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
   })
   const saveStatus = hasConflict ? 'error' : autosaveStatus
 

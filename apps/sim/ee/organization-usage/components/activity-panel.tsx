@@ -116,11 +116,11 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
           </div>
           {breakdown.isError ? (
             <SettingsEmptyState variant='inline'>
-              Couldn't load the breakdown.{' '}
+              Failed to load the breakdown.{' '}
               <Chip onClick={() => void breakdown.refetch()}>Retry</Chip>
             </SettingsEmptyState>
           ) : !breakdown.data ? (
-            <SettingsEmptyState variant='inline'>Loading breakdown…</SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>Loading breakdown...</SettingsEmptyState>
           ) : breakdown.data.rows.length === 0 ? (
             <SettingsEmptyState variant='inline'>No activity in this period.</SettingsEmptyState>
           ) : (

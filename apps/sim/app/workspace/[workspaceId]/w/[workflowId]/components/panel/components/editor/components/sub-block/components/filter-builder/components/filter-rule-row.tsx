@@ -138,7 +138,7 @@ export function FilterRuleRow({
       >
         <Button variant='ghost' onClick={onAdd} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add Condition</span>
+          <span className='sr-only'>Add condition</span>
         </Button>
         <Button
           variant='ghost'
@@ -147,7 +147,7 @@ export function FilterRuleRow({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Condition</span>
+          <span className='sr-only'>Delete condition</span>
         </Button>
       </div>
     </div>

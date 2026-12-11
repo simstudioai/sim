@@ -384,7 +384,7 @@ export function ChooseConnectOption({
     <CredentialGroupPageShell>
       <AuthHeader
         title={`Connect your ${integration} account`}
-        description={`${organizationName} collects more than one ${integration} account. Choose which to connect.`}
+        description={`Choose which account to connect for ${organizationName}.`}
       />
       <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
         {options.map((option) => (

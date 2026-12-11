@@ -9,11 +9,11 @@ export const metadata: Metadata = {
 const COPY = {
   auth: {
     title: 'You’re signed in',
-    description: 'Return to the Sim desktop app — you can close this tab.',
+    description: 'You can close this tab and return to the Sim desktop app.',
   },
   connect: {
     title: 'Connection finished',
-    description: 'Return to the Sim desktop app — you can close this tab.',
+    description: 'You can close this tab and return to the Sim desktop app.',
   },
   stale: {
     title: 'This link is no longer active',

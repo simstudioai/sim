@@ -474,7 +474,7 @@ export function McpDeploy({
   if (!isDeployed) {
     return (
       <div className='flex h-full items-center justify-center text-[var(--text-muted)] text-small'>
-        Deploy your workflow first to add it as an MCP tool.
+        Deploy your workflow to add it as an MCP tool
       </div>
     )
   }
@@ -505,10 +505,10 @@ export function McpDeploy({
       <>
         <div className='flex h-full flex-col items-center justify-center gap-3'>
           <p className='text-[var(--text-muted)] text-small'>
-            Create an MCP Server to expose your workflows as tools.
+            Create an MCP server to use your workflows as tools
           </p>
           <Chip variant='primary' onClick={() => setShowCreateModal(true)}>
-            Create MCP Server
+            Create MCP server
           </Chip>
         </div>
         <CreateWorkflowMcpServerModal
@@ -580,9 +580,6 @@ export function McpDeploy({
           <Label className='mb-[6.5px] block pl-0.5 text-small'>
             Parameters ({inputFormat.length})
           </Label>
-          <p className='mb-[6.5px] pl-0.5 text-[var(--text-secondary)] text-xs'>
-            Descriptions default to your Start block inputs; edit to override for this tool.
-          </p>
           <div className='flex flex-col gap-2'>
             {inputFormat.map((field) => (
               <div

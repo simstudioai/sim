@@ -52,7 +52,7 @@ export function useGitHubInstallationSetup({
         !result.credentialId ||
         !credentials.some((credential) => credential.id === result.credentialId)
       )
-        throw new Error('GitHub is not available for this source. Try connecting again.')
+        throw new Error('Failed to connect GitHub. Try again.')
       await Promise.all([
         client.invalidateQueries({ queryKey: oauthCredentialKeys.lists() }),
         client.invalidateQueries({
@@ -110,7 +110,7 @@ export function useGitHubInstallationSetup({
       if (isCredentialGroupOAuthFailure(data) || data === 'connected') void refetch()
     }
     const timer = window.setTimeout(
-      () => fail('GitHub connection timed out. Try connecting again.'),
+      () => fail('GitHub connection timed out. Try again.'),
       10 * 60_000
     )
     return () => {
@@ -150,9 +150,7 @@ export function useGitHubInstallationSetup({
       setSetupId(undefined)
       setError(
         query.error?.message ??
-          (result?.status === 'failed'
-            ? result.error
-            : 'This GitHub connection attempt expired. Try connecting again.')
+          (result?.status === 'failed' ? result.error : 'GitHub connection timed out. Try again.')
       )
       void cancelSetup({ organizationId, setupId }).catch(() => undefined)
     }
@@ -191,7 +189,7 @@ export function useGitHubInstallationSetup({
         await refetch()
       } catch (failure) {
         if (active.current === attempt && manual)
-          setError(getErrorMessage(failure, 'Could not check GitHub. Try again.'))
+          setError(getErrorMessage(failure, 'Failed to check GitHub. Try again.'))
       } finally {
         if (checking.current === attempt.setupId) checking.current = null
       }
@@ -222,7 +220,7 @@ export function useGitHubInstallationSetup({
           callback.current(credentialId)
         } catch (failure) {
           if (!controller.signal.aborted)
-            setError(getErrorMessage(failure, 'Could not connect GitHub'))
+            setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
         } finally {
           if (nativeAbort.current === controller) nativeAbort.current = null
         }
@@ -252,7 +250,7 @@ export function useGitHubInstallationSetup({
         tab.close()
         active.current = null
         setSetupId(undefined)
-        setError(getErrorMessage(failure, 'Could not connect GitHub'))
+        setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
         void cancelSetup({ organizationId, setupId: id }).catch(() => undefined)
       }
     },

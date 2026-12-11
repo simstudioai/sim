@@ -256,10 +256,7 @@ export function ForkWorkspaceModal({
                 {hasDeselection ? (
                   <div className='flex items-start gap-1.5 text-[var(--text-secondary)] text-caption'>
                     <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
-                    <span>
-                      Some resources are not selected — references to them in your workflows will be
-                      cleared in the fork.
-                    </span>
+                    <span>References to unselected resources will be cleared in the fork.</span>
                   </div>
                 ) : null}
               </div>
@@ -268,7 +265,7 @@ export function ForkWorkspaceModal({
 
           {noDeployedWorkflows ? (
             <p className='text-[var(--text-muted)] text-caption'>
-              No deployed workflows to copy — your fork will start with a blank workflow.
+              No deployed workflows to copy. Your fork will start with a blank workflow.
             </p>
           ) : null}
         </div>
@@ -285,7 +282,7 @@ export function ForkWorkspaceModal({
           // before `resources.data` arrives would clear every reference (P1-C).
           disabled: isForking || (canFork && (!name.trim() || !resources.data)),
           disabledTooltip:
-            canFork && name.trim() && !resources.data ? 'Loading workspace resources…' : undefined,
+            canFork && name.trim() && !resources.data ? 'Loading resources...' : undefined,
         }}
       />
     </ChipModal>

@@ -439,7 +439,7 @@ function StreamedMediaPlayer({
     return (
       <UnsupportedPreview
         name={file.name}
-        reason={`This ${kind} can't be played in your browser. Use the download button to view it.`}
+        reason={`This ${kind} cannot be played in your browser. Download it instead.`}
       />
     )
   }

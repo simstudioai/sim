@@ -200,7 +200,7 @@ describe('Assistant credential card', () => {
     await click('Connect Slack')
     expect(popup.location.href).toBe('about:blank')
     expect(popup.close).toHaveBeenCalledOnce()
-    expect(container.textContent).toContain('Not connected — connect Slack')
+    expect(container.textContent).toContain('Not connected. Connect Slack')
   })
 
   it('does not offer GitLab token creation to a reader', async () => {

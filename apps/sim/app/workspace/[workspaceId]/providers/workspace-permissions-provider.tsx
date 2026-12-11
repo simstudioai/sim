@@ -153,11 +153,11 @@ export function WorkspacePermissionsProvider({
   // Offline mode only recovers via workspace switch or refresh; the join block
   // lifts when the user targets a different workflow or refreshes.
   usePersistentErrorToast(isOfflineMode ? 'Connection unavailable' : null, {
-    description: 'Recent changes may not have been saved. Refresh to resync.',
+    description: 'Recent changes may not have been saved. Refresh to reconnect.',
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
-  usePersistentErrorToast(isJoinBlocked ? 'Unable to connect to workflow' : null, {
-    description: 'Changes cannot be saved. Refresh to retry.',
+  usePersistentErrorToast(isJoinBlocked ? 'Failed to connect to workflow' : null, {
+    description: 'Changes cannot be saved. Refresh to try again.',
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
 

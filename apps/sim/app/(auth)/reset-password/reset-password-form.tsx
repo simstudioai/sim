@@ -129,10 +129,10 @@ export function SetNewPasswordForm({
 
       <AuthSubmitButton
         loading={isSubmitting}
-        loadingLabel='Resetting…'
+        loadingLabel='Resetting...'
         disabled={!token || password.length === 0 || confirmPassword.length === 0}
       >
-        Reset Password
+        Reset password
       </AuthSubmitButton>
     </form>
   )

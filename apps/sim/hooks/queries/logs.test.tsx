@@ -310,7 +310,7 @@ describe('useCancelExecution', () => {
             workflowId: 'workflow-1',
             executionId: 'execution-1',
           })
-        ).rejects.toThrow(`Run finished as ${status} before cancellation was confirmed`)
+        ).rejects.toThrow(`Run ${status} before it could be stopped`)
       })
       expect(queryClient.getQueryData(key)).toMatchObject({
         pages: [{ logs: [{ id: 'log-1', status }], snapshotAt: SNAPSHOT_AT }],
@@ -342,7 +342,7 @@ describe('useCancelExecution', () => {
         executionId: 'execution-1',
       })
       const assertion = expect(mutation).rejects.toThrow(
-        'Unable to confirm that the run stopped: network unavailable'
+        'Failed to confirm that the run stopped: network unavailable'
       )
       await vi.runAllTimersAsync()
       await assertion

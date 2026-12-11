@@ -141,14 +141,14 @@ export function Person({ organizationId, memberId }: PersonProps) {
         ) : (
           <SettingsQueryErrorState
             error={loadError}
-            fallback='Could not load this person'
+            fallback='Failed to load this person'
             isRetrying={query.isFetching}
             onRetry={() => void query.refetch()}
             variant='inline'
           />
         )
       ) : !data ? (
-        <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
       ) : (
         <>
           <CredentialDetailHeading

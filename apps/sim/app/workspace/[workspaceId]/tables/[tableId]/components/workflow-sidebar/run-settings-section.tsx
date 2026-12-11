@@ -35,12 +35,12 @@ export function RunSettingsSection({
       <ChipCombobox
         multiSelect
         searchable
-        searchPlaceholder='Search…'
+        searchPlaceholder='Search...'
         className='w-full'
         dropdownWidth='trigger'
         maxHeight={240}
         disabled={depOptions.length === 0}
-        emptyMessage='No upstream columns.'
+        emptyMessage='No columns to run after'
         options={options}
         multiSelectValues={deps}
         onMultiSelectChange={onChangeDeps}

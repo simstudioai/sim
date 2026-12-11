@@ -55,7 +55,7 @@ function getSearchParam(
 
 const UNAVAILABLE_MESSAGE =
   'This link isn’t available. Ask whoever sent it to check it’s still set up.'
-const TRY_AGAIN_MESSAGE = 'Something went wrong. Try again in a moment.'
+const TRY_AGAIN_MESSAGE = 'Try again in a moment.'
 
 /**
  * The secret-free link a workflow shows when someone has not connected an account yet. Signs the

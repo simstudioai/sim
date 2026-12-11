@@ -24,7 +24,7 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
 }: DeleteConfirmModalProps) {
   const totalCount = fileCount + folderCount
   const hasFolders = folderCount > 0
-  const title = totalCount > 1 ? 'Delete Items' : hasFolders ? 'Delete Folder' : 'Delete File'
+  const title = totalCount > 1 ? 'Delete items' : hasFolders ? 'Delete folder' : 'Delete file'
   const consequence = hasFolders
     ? totalCount > 1
       ? 'This will also delete files and folders inside any selected folders.'
@@ -41,7 +41,7 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
       title={title}
       defaultAction={totalCount === 1 && !hasFolders ? 'confirm' : 'dismiss'}
       text={[
-        'Are you sure you want to delete ',
+        'Delete ',
         fileName
           ? { text: fileName, bold: true }
           : `${totalCount} item${totalCount === 1 ? '' : 's'}`,

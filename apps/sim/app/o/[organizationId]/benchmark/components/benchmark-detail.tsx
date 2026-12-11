@@ -127,8 +127,7 @@ function BenchmarkEditor({
     <div className='flex flex-col gap-8 divide-y divide-[var(--border)] [&>section+section]:pt-8'>
       {edit && edit.version !== benchmark.version && (
         <div role='alert' className='flex items-center gap-3 text-[var(--text-muted)] text-small'>
-          This benchmark changed on the server. Your edits are preserved; copy any text you need
-          before loading the latest version.
+          This benchmark changed. Copy any edits you need, then load the latest version.
           <Chip onClick={() => setEdit(null)}>Discard local edits</Chip>
         </div>
       )}
@@ -158,7 +157,6 @@ function BenchmarkEditor({
       <BenchmarkStep
         number={2}
         title='Build the new plan'
-        description='Run the benchmark Mothership in Plan mode with the task brief and the selected user’s enterprise context.'
         pending={stage === 'plan'}
         action={
           <Chip
@@ -166,7 +164,11 @@ function BenchmarkEditor({
             disabled={busy || dirty || !canPlan || !hasPlannerInputs}
             onClick={() => onRun('plan', undefined, planner)}
           >
-            {stage === 'plan' ? 'Planning…' : artifacts.generatedSpec ? 'Run again' : 'Run planner'}
+            {stage === 'plan'
+              ? 'Planning...'
+              : artifacts.generatedSpec
+                ? 'Run again'
+                : 'Run planner'}
           </Chip>
         }
       >
@@ -187,9 +189,7 @@ function BenchmarkEditor({
         <div className='flex flex-col gap-3 rounded-lg border border-[var(--border)] p-4'>
           <h3 className='text-[var(--text-primary)] text-base'>Compare models</h3>
           <p className='text-[var(--text-muted)] text-small'>
-            Each model plans, reconstructs, and grades in fresh conversations. All planners use{' '}
-            {planner.effort} effort and the same evaluator for reconstruction and grading. Completed
-            results are saved as each model finishes.
+            All models use {planner.effort} effort and the same evaluator.
           </p>
           <div className='flex flex-wrap items-center gap-2'>
             <ChipSelect
@@ -221,13 +221,14 @@ function BenchmarkEditor({
               }
             >
               {comparing
-                ? 'Running comparison…'
+                ? 'Running comparison...'
                 : `Run and grade ${comparisonModels.length} ${comparisonModels.length === 1 ? 'model' : 'models'}`}
             </Chip>
           </div>
           {comparing && (
             <p role='status' className='text-[var(--text-muted)] text-small'>
-              Keep this page open. {stage ? `Current step: ${stage}.` : 'Starting the next model…'}
+              Keep this page open.{' '}
+              {stage ? `Current step: ${stage}.` : 'Starting the next model...'}
             </p>
           )}
         </div>
@@ -247,21 +248,20 @@ function BenchmarkEditor({
           />
         ) : (
           <p className='text-[var(--text-muted)] text-small'>
-            Review and save the reference and blanks before running the planner.
+            Save the reference and blanks before running the planner.
           </p>
         )}
       </BenchmarkStep>
       <BenchmarkStep
         number={3}
         title='Fill in the blanks'
-        description='A fresh reader fills the blanks from the generated plan and may look up references already named there. Lookups cannot supply missing workflow rules. The reader never sees expected answers or the completed workspace.'
         pending={stage === 'reconstruct'}
         action={
           <Chip
             disabled={busy || dirty || !artifacts.generatedSpec}
             onClick={() => onRun('reconstruct', undefined, evaluator)}
           >
-            {stage === 'reconstruct' ? 'Reconstructing…' : 'Reconstruct'}
+            {stage === 'reconstruct' ? 'Reconstructing...' : 'Reconstruct'}
           </Chip>
         }
       >
@@ -270,14 +270,13 @@ function BenchmarkEditor({
       <BenchmarkStep
         number={4}
         title='Grade the result'
-        description='Check each recovered answer and save the result to run history.'
         pending={stage === 'grade'}
         action={
           <Chip
             disabled={busy || dirty || !artifacts.reconstruction}
             onClick={() => onRun('grade', runLabel, evaluator)}
           >
-            {stage === 'grade' ? 'Grading…' : 'Grade'}
+            {stage === 'grade' ? 'Grading...' : 'Grade'}
           </Chip>
         }
       >
@@ -336,7 +335,7 @@ export function BenchmarkDetail({
         role={benchmarkQuery.error ? 'alert' : 'status'}
         className='text-[var(--text-muted)] text-small'
       >
-        {benchmarkQuery.error?.message ?? 'Loading benchmark…'}
+        {benchmarkQuery.error?.message ?? 'Loading benchmark...'}
       </p>
     )
   }
@@ -344,8 +343,7 @@ export function BenchmarkDetail({
   if ((benchmark.runAsUserId ?? benchmark.userId) !== runAsUserId)
     return (
       <p role='alert' className='text-[var(--text-error)] text-small'>
-        This benchmark belongs to a different execution user. Select a saved benchmark for the
-        current user.
+        This benchmark runs as a different user. Select another benchmark.
       </p>
     )
 
@@ -415,7 +413,7 @@ export function BenchmarkDetail({
       )}
       {benchmark.runningStage && !activeLease && !runStage.isPending && !comparison.isPending && (
         <p role='status' className='text-[var(--text-muted)] text-small'>
-          The previous attempt expired. You can run that step again.
+          The previous attempt expired. Run that step again.
         </p>
       )}
       <div className='flex gap-1' aria-label='Benchmark views'>
@@ -493,7 +491,7 @@ export function BenchmarkDetail({
         text={`Delete “${benchmark.name}” and its saved results? The source workspace is unaffected.`}
         confirm={{
           label: 'Delete',
-          pendingLabel: 'Deleting…',
+          pendingLabel: 'Deleting...',
           pending: deleteBenchmark.isPending,
           disabled: deleteBenchmark.isPending,
           onClick: () =>

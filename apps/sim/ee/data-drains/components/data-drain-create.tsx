@@ -95,7 +95,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
       onCreated(drain.id)
     } catch (error) {
       const message = toError(error).message
-      toast.error("Couldn't create drain", { description: message })
+      toast.error('Failed to create drain', { description: message })
       logger.error('Failed to create data drain', { error: message })
     }
   }
@@ -119,11 +119,7 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
       >
         <fieldset disabled={createDrain.isPending} className='min-w-0'>
           <div className='flex flex-col gap-7'>
-            <CredentialDetailHeading
-              leading={<ResourceTile icon={Database} />}
-              title='New drain'
-              subtitle='Export logs, chats, and runs to your own storage or observability stack on a schedule.'
-            />
+            <CredentialDetailHeading leading={<ResourceTile icon={Database} />} title='New drain' />
 
             <SettingsSection label='Drain'>
               <div className='flex flex-col gap-4'>

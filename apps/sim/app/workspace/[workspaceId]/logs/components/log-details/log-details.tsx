@@ -597,7 +597,7 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
                   <div className='flex h-10 items-center justify-between px-3'>
                     <span className='text-[var(--text-tertiary)] text-caption'>Snapshot</span>
                     <Chip leftIcon={Eye} onClick={() => setIsExecutionSnapshotOpen(true)}>
-                      View Snapshot
+                      View snapshot
                     </Chip>
                   </div>
                 )}
@@ -687,13 +687,11 @@ export function LogDetailsContent({ log, onActiveTabChange }: LogDetailsContentP
               <TraceView traceSpans={traceSpans} runCostDollars={log.cost?.total} />
             ) : log.executionData ? (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>
-                  No trace data available for this run
-                </span>
+                <span className='text-[var(--text-tertiary)] text-sm'>No trace for this run</span>
               </div>
             ) : (
               <div className='flex h-full items-center justify-center px-4 text-center'>
-                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace…</span>
+                <span className='text-[var(--text-tertiary)] text-sm'>Loading trace...</span>
               </div>
             )}
           </div>
@@ -808,7 +806,7 @@ export const LogDetails = memo(function LogDetails({
         <div className='flex h-full flex-col px-3.5 pt-3'>
           {/* Header */}
           <div className='flex items-center justify-between'>
-            <h2 className='text-[var(--text-primary)] text-sm'>Log Details</h2>
+            <h2 className='text-[var(--text-primary)] text-sm'>Log details</h2>
             <div className='flex items-center gap-[1px]'>
               {log.status === 'failed' &&
                 (log.workflow?.id || log.workflowId) &&

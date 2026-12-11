@@ -118,8 +118,8 @@ export function TestsEmptyState() {
   return (
     <EmptyState
       graphic={<TestsGraphic />}
-      title='Tests'
-      description='Write tests to check your workflows behave before you deploy.'
+      title='No tests yet'
+      description='Write tests to check your workflows before you deploy.'
     />
   )
 }

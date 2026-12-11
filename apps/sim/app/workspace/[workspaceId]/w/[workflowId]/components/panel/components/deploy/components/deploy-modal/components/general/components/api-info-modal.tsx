@@ -203,16 +203,16 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
       <ChipModal
         open={open}
         onOpenChange={(openState) => !openState && handleCloseAttempt()}
-        srTitle='Edit API Info'
+        srTitle='Edit API info'
       >
-        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API Info</ChipModalHeader>
+        <ChipModalHeader onClose={() => onOpenChange(false)}>Edit API info</ChipModalHeader>
         <ChipModalBody>
           <ChipModalField
             type='textarea'
             title='Description'
             value={description}
             onChange={setDescription}
-            placeholder='Describe what this workflow API does...'
+            placeholder='Describe what this API does...'
             minHeight={80}
           />
 
@@ -222,14 +222,14 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                 value={accessMode}
                 onValueChange={(val) => setAccessMode(val as 'api_key' | 'public')}
               >
-                <ChipButtonGroupItem value='api_key'>API Key</ChipButtonGroupItem>
+                <ChipButtonGroupItem value='api_key'>API key</ChipButtonGroupItem>
                 <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
               </ChipButtonGroup>
-              <p className='mt-1 text-[var(--text-secondary)] text-caption'>
-                {accessMode === 'public'
-                  ? 'Anyone can call this API without authentication. You will be billed for all usage.'
-                  : 'Requires a valid API key to call this endpoint.'}
-              </p>
+              {accessMode === 'public' && (
+                <p className='mt-1 text-[var(--text-secondary)] text-caption'>
+                  Anyone can call this API without authentication. You will be billed for all usage.
+                </p>
+              )}
             </ChipModalField>
           )}
 
@@ -257,7 +257,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
                         <Input
                           value={paramDescriptions[field.name] || ''}
                           onChange={(e) => handleParamDescriptionChange(field.name, e.target.value)}
-                          placeholder={`Enter description for ${field.name}`}
+                          placeholder={`Describe ${field.name}`}
                         />
                       </div>
                     </div>
@@ -283,12 +283,12 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
       <ChipConfirmModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved Changes'
-        title='Unsaved Changes'
-        text='You have unsaved changes. Are you sure you want to discard them?'
+        srTitle='Unsaved changes'
+        title='Unsaved changes'
+        text='Discard unsaved changes?'
         dismissLabel='Keep editing'
         confirm={{
-          label: 'Discard Changes',
+          label: 'Discard changes',
           onClick: handleDiscardChanges,
         }}
       />

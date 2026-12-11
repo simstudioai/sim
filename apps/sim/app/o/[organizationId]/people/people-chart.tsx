@@ -70,9 +70,7 @@ function FindPerson({ organizationId, onSelect, rootsLabel }: FindPersonProps) {
       dropdownWidth={300}
       align='start'
       onChange={onSelect}
-      emptyMessage={
-        rootsLabel && !search ? 'No top-level teams with reporting lines yet' : 'No matching people'
-      }
+      emptyMessage={rootsLabel && !search ? 'No teams with reporting lines yet' : 'No people found'}
     />
   )
 }
@@ -289,7 +287,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
           <ResourceLoadError message={chart.error.message} onRetry={() => void chart.refetch()} />
         )
       ) : (
-        <LoadingStatus>Loading org chart…</LoadingStatus>
+        <LoadingStatus>Loading org chart...</LoadingStatus>
       )}
     </>
   )

@@ -58,9 +58,9 @@ export function ConnectorsSection({
   return (
     <div className={cn('mt-4', className)}>
       {isLoading ? (
-        <SettingsEmptyState variant='inline'>Loading connections…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading connections...</SettingsEmptyState>
       ) : connectors.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No connected sources yet.</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>No connected sources yet</SettingsEmptyState>
       ) : (
         <div className='divide-y divide-[var(--border)] px-2'>
           {connectors.map((connector) => (

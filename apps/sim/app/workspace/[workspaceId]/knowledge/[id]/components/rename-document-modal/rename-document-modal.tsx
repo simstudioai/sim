@@ -75,8 +75,8 @@ export function RenameDocumentModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Rename Document'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Rename Document</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Rename document'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Rename document</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'

@@ -109,7 +109,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
   const enrollments = people.data?.pages.flatMap((page) => page.enrollments) ?? []
   return (
     <SettingsPanel
-      search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people…' }}
+      search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people...' }}
       actions={[
         {
           text: 'Request connections',
@@ -120,11 +120,11 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
         },
       ]}
     >
-      {people.isPending && <SettingsEmptyState variant='inline'>Loading…</SettingsEmptyState>}
+      {people.isPending && <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>}
       {people.error && !people.isFetchNextPageError && (
         <SettingsQueryErrorState
           error={people.error}
-          fallback='Could not load people'
+          fallback='Failed to load people'
           isRetrying={people.isFetching}
           onRetry={() => void people.refetch()}
           variant='inline'
@@ -139,7 +139,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
         <>
           {enrollments.length === 0 ? (
             <SettingsEmptyState variant='inline'>
-              {search ? 'No people match your search' : 'No connection requests yet'}
+              {search ? 'No people found' : 'No connection requests yet'}
             </SettingsEmptyState>
           ) : (
             <div className={RESOURCE_LIST_STACK}>
@@ -227,7 +227,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
           )}
           {people.hasNextPage && !people.isFetchNextPageError && (
             <Chip disabled={people.isFetchingNextPage} onClick={() => void people.fetchNextPage()}>
-              {people.isFetchingNextPage ? 'Loading…' : 'Load more'}
+              {people.isFetchingNextPage ? 'Loading...' : 'Load more'}
             </Chip>
           )}
         </>
@@ -235,7 +235,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
       {people.isFetchNextPageError && (
         <SettingsQueryErrorState
           error={people.error}
-          fallback='Could not load more people'
+          fallback='Failed to load more people'
           isRetrying={people.isFetchingNextPage}
           onRetry={() => void people.fetchNextPage()}
           variant='inline'
@@ -258,7 +258,7 @@ export function OrganizationAccountPeople({ organizationId }: OrganizationAccoun
           defaultAction='none'
           confirm={{
             label: 'Revoke',
-            pendingLabel: 'Revoking…',
+            pendingLabel: 'Revoking...',
             pending: revoke.isPending,
             onClick: () =>
               revoke.mutate(

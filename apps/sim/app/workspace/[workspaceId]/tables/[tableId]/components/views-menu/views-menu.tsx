@@ -213,13 +213,13 @@ export const ViewsMenu = memo(function ViewsMenu({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeleteTargetId(null)
         }}
-        srTitle='Delete View'
-        title='Delete View'
+        srTitle='Delete view'
+        title='Delete view'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: deleteTarget?.name ?? 'this view', bold: true },
           '? ',
-          { text: 'This action cannot be undone.', error: true },
+          { text: 'This cannot be undone.', error: true },
         ]}
         confirm={{
           label: 'Delete',

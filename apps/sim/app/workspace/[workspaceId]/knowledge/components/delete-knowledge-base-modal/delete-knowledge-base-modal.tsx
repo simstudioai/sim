@@ -41,25 +41,25 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
     <ChipConfirmModal
       open={isOpen}
       onOpenChange={onClose}
-      srTitle='Delete Knowledge Base'
-      title='Delete Knowledge Base'
+      srTitle='Delete knowledge base'
+      title='Delete knowledge base'
       defaultAction='dismiss'
       text={
         knowledgeBaseName
           ? [
-              'Are you sure you want to delete ',
+              'Delete ',
               { text: knowledgeBaseName, bold: true },
               '? ',
               {
-                text: 'All associated documents, chunks, and embeddings will be removed.',
+                text: 'All of its documents will be removed.',
                 error: true,
               },
               ' You can restore it from Recently Deleted in Settings.',
             ]
           : [
-              'Are you sure you want to delete this knowledge base? ',
+              'Delete this knowledge base? ',
               {
-                text: 'All associated documents, chunks, and embeddings will be removed.',
+                text: 'All of its documents will be removed.',
                 error: true,
               },
               ' You can restore it from Recently Deleted in Settings.',

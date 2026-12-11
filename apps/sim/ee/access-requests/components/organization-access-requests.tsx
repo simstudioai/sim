@@ -70,7 +70,7 @@ export function OrganizationAccessRequests({
         <SettingsQueryErrorState
           variant='inline'
           error={settings.error}
-          fallback='Unable to load request settings'
+          fallback='Failed to load request settings'
           isRetrying={settings.isFetching}
           onRetry={() => void settings.refetch()}
         />
@@ -79,8 +79,8 @@ export function OrganizationAccessRequests({
           title='Allow requests'
           description={
             settings.data.allowRequests === false
-              ? 'New requests and approvals are paused. You can still view history and decline pending requests.'
-              : 'People can send requests for administrators to review.'
+              ? 'New requests and approvals are paused. You can still decline pending requests.'
+              : undefined
           }
           trailing={
             <ChipSwitch
@@ -132,7 +132,7 @@ export function OrganizationAccessRequests({
           <SettingsQueryErrorState
             variant='inline'
             error={requests.error}
-            fallback='Unable to load requests'
+            fallback='Failed to load requests'
             isRetrying={requests.isFetching}
             onRetry={() => void requests.refetch()}
           />
@@ -141,12 +141,12 @@ export function OrganizationAccessRequests({
             {requests.data.requests.length === 0 && (
               <SettingsEmptyState variant='inline'>
                 {debouncedSearch
-                  ? `No matching requests for "${debouncedSearch}".`
+                  ? 'No requests found'
                   : status === 'pending'
-                    ? 'No pending requests. Requests that need your review will appear here.'
+                    ? 'No pending requests'
                     : status === 'all'
-                      ? 'No requests yet. Requests will appear here once someone sends one.'
-                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests.`}
+                      ? 'No requests yet'
+                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`}
               </SettingsEmptyState>
             )}
             {requests.data.requests.map((request) => (

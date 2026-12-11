@@ -104,7 +104,7 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
       return 'Cannot deploy an empty workflow'
     }
     if (!canDeploy) {
-      return 'Admin permissions required'
+      return 'Only workspace admins can deploy'
     }
     if (disabled) {
       return 'Workflow is locked'
@@ -113,7 +113,7 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
       return 'Deploying...'
     }
     if (isDeploymentSettling) {
-      return 'Syncing deployment state...'
+      return 'Checking for changes...'
     }
     if (deployReadiness.isBlocked && !isDeployed) {
       return deployReadiness.tooltip

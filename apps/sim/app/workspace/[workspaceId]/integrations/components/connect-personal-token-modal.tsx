@@ -102,7 +102,7 @@ function PersonalTokenForm({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: pending ? 'Connecting…' : credentialId ? 'Reconnect' : 'Connect',
+          label: pending ? 'Connecting...' : credentialId ? 'Reconnect' : 'Connect',
           onClick: submit,
           disabled: pending || !host.trim() || !token.trim(),
         }}

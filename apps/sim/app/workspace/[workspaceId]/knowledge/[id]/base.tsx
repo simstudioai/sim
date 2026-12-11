@@ -1375,21 +1375,21 @@ export function KnowledgeBase({
       <ChipConfirmModal
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
-        srTitle='Delete Knowledge Base'
-        title='Delete Knowledge Base'
+        srTitle='Delete knowledge base'
+        title='Delete knowledge base'
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: knowledgeBaseName, bold: true },
           '? ',
           {
-            text: `The knowledge base and all ${pagination.total} document${pagination.total === 1 ? '' : 's'} within it will be removed.`,
+            text: 'All of its documents will be removed.',
             error: true,
           },
           ' You can restore it from Recently Deleted in Settings.',
         ]}
         confirm={{
-          label: 'Delete Knowledge Base',
+          label: 'Delete knowledge base',
           onClick: handleDeleteKnowledgeBase,
           pending: isDeleting,
           pendingLabel: 'Deleting...',
@@ -1402,12 +1402,12 @@ export function KnowledgeBase({
           setShowDeleteDocumentModal(open)
           if (!open) setDocumentToDelete(null)
         }}
-        srTitle='Delete Document'
-        title='Delete Document'
+        srTitle='Delete document'
+        title='Delete document'
         text={(() => {
           const docToDelete = documents.find((doc) => doc.id === documentToDelete)
           const base: ChipConfirmTextSegment[] = [
-            'Are you sure you want to delete ',
+            'Delete ',
             { text: docToDelete?.filename ?? 'this document', bold: true },
             '? ',
           ]
@@ -1415,18 +1415,14 @@ export function KnowledgeBase({
             ? [
                 ...base,
                 {
-                  text: 'This document is synced from a connector. Deleting it will permanently exclude it from future syncs. To temporarily hide it from search, disable it instead.',
+                  text: 'It will be excluded from future syncs. To only hide it from search, disable it instead.',
                   error: true,
                 },
               ]
-            : [
-                ...base,
-                { text: 'This will permanently delete the document.', error: true },
-                ' This action cannot be undone.',
-              ]
+            : [...base, { text: 'This cannot be undone.', error: true }]
         })()}
         confirm={{
-          label: 'Delete Document',
+          label: 'Delete document',
           onClick: confirmDeleteDocument,
         }}
       />
@@ -1434,18 +1430,14 @@ export function KnowledgeBase({
       <ChipConfirmModal
         open={showBulkDeleteModal}
         onOpenChange={setShowBulkDeleteModal}
-        srTitle='Delete Documents'
-        title='Delete Documents'
+        srTitle='Delete documents'
+        title='Delete documents'
         text={[
-          `Are you sure you want to delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
-          {
-            text: `This will permanently delete the selected document${selectedDocumentCount === 1 ? '' : 's'}.`,
-            error: true,
-          },
-          ' This action cannot be undone.',
+          `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
+          { text: 'This cannot be undone.', error: true },
         ]}
         confirm={{
-          label: `Delete ${selectedDocumentCount} Document${selectedDocumentCount === 1 ? '' : 's'}`,
+          label: `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}`,
           onClick: confirmBulkDelete,
           pending: isBulkOperating,
           pendingLabel: 'Deleting...',
@@ -1493,10 +1485,10 @@ export function KnowledgeBase({
       <ChipModal
         open={showConnectorsModal}
         onOpenChange={setShowConnectorsModal}
-        srTitle='Connected Sources'
+        srTitle='Connected sources'
       >
         <ChipModalHeader onClose={() => setShowConnectorsModal(false)}>
-          Connected Sources
+          Connected sources
         </ChipModalHeader>
         <ChipModalBody>
           <ConnectorsSection

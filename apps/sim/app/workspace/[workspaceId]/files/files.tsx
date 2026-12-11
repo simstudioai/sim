@@ -220,7 +220,7 @@ const COLUMNS: ResourceColumn[] = [
   { id: 'type', header: 'Type', widthMultiplier: 1.0 },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last Updated' },
+  { id: 'updated', header: 'Last updated' },
 ]
 
 /**
@@ -1686,7 +1686,7 @@ function FilesContent() {
           : []),
       {
         id: 'copy-link',
-        text: copiedFileLink ? 'Copied!' : 'Copy Link',
+        text: copiedFileLink ? 'Copied' : 'Copy link',
         icon: copiedFileLink ? Check : Link,
         onSelect: () =>
           void copyFileLink(
@@ -1948,7 +1948,7 @@ function FilesContent() {
         { id: 'size', label: 'Size' },
         { id: 'type', label: 'Type' },
         { id: 'created', label: 'Created' },
-        { id: 'updated', label: 'Last Updated' },
+        { id: 'updated', label: 'Last updated' },
         { id: 'owner', label: 'Owner' },
       ],
       active: activeSort,
@@ -1991,7 +1991,7 @@ function FilesContent() {
 
     return (
       <ResourceFilterPanel>
-        <ResourceFilterSection label='File Type'>
+        <ResourceFilterSection label='File type'>
           <ChipCombobox
             options={[
               { value: 'document', label: 'Documents' },
@@ -2027,7 +2027,7 @@ function FilesContent() {
           />
         </ResourceFilterSection>
         {memberOptions.length > 0 && (
-          <ResourceFilterSection label='Uploaded By'>
+          <ResourceFilterSection label='Uploaded by'>
             <ChipCombobox
               options={memberOptions}
               multiSelect
@@ -2150,7 +2150,7 @@ function FilesContent() {
         <Resource.Header icon={FILES_HEADER.rootIcon} breadcrumbs={loadingBreadcrumbs} />
         <div className='flex flex-1 items-center justify-center bg-[var(--bg)]'>
           <EmptyState
-            title='Could not load this file'
+            title='Failed to load file'
             description={getErrorMessage(selectedFileRecord.error, 'Try again in a moment.')}
             action={
               <Chip variant='border' onClick={() => void selectedFileRecord.refetch()}>
@@ -2197,11 +2197,11 @@ function FilesContent() {
             <ChipConfirmModal
               open={showUnsavedChangesAlert}
               onOpenChange={setShowUnsavedChangesAlert}
-              srTitle='Unsaved Changes'
-              title='Unsaved Changes'
-              text='You have unsaved changes. Are you sure you want to discard them?'
+              srTitle='Unsaved changes'
+              title='Unsaved changes'
+              text='Discard your unsaved changes?'
               dismissLabel='Keep editing'
-              confirm={{ label: 'Discard Changes', onClick: handleDiscardChanges }}
+              confirm={{ label: 'Discard changes', onClick: handleDiscardChanges }}
             />
           </Resource>
         </FileDocRoomProvider>
@@ -2312,12 +2312,7 @@ function FilesContent() {
               {isDraggingOver ? (
                 <div className='pointer-events-none absolute inset-0 z-[var(--z-dropdown)] flex flex-col items-center justify-center gap-2 border border-[var(--brand-secondary)] border-dashed bg-[var(--white)] transition-colors dark:bg-[var(--surface-4)]'>
                   <Upload className='size-5 text-[var(--brand-secondary)]' />
-                  <div className='flex flex-col gap-0.5 text-center'>
-                    <p className='text-[var(--brand-secondary)] text-sm'>Drop to upload</p>
-                    <p className='text-[var(--text-tertiary)] text-xs'>
-                      Release files here to add them to this workspace
-                    </p>
-                  </div>
+                  <p className='text-[var(--brand-secondary)] text-sm'>Drop to upload</p>
                 </div>
               ) : null}
             </>
@@ -2371,9 +2366,9 @@ function FilesContent() {
         title='Unzip archive?'
         defaultAction='confirm'
         text={[
-          'This will unzip ',
+          'Unzip ',
           { text: extractTarget?.name ?? 'this archive', bold: true },
-          ' into a new folder beside it.',
+          ' into a new folder next to it.',
         ]}
         confirm={{
           label: 'Unzip',

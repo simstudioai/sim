@@ -8,7 +8,7 @@ export default function PeopleLoading() {
   return (
     <Resource>
       <Resource.Header icon={Users} title='People' />
-      <LoadingStatus>Loading people…</LoadingStatus>
+      <LoadingStatus>Loading people...</LoadingStatus>
     </Resource>
   )
 }

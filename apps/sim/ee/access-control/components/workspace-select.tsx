@@ -51,12 +51,12 @@ export function WorkspaceSelect({
       showAllOption={allowAllWorkspaces}
       allLabel={
         isLoading
-          ? 'Loading workspaces…'
+          ? 'Loading workspaces...'
           : allowAllWorkspaces
             ? 'All workspaces'
-            : 'Select workspaces…'
+            : 'Select workspaces...'
       }
-      searchPlaceholder='Search workspaces…'
+      searchPlaceholder='Search workspaces...'
       fullWidth={fullWidth}
       className={className}
     />

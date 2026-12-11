@@ -312,7 +312,7 @@ export function useConnectorSettingsForm({
         })
       : undefined
   const accessSetupHint = missingAdminField
-    ? `Set ${missingAdminField.title} and save your settings before changing the connection method.`
+    ? `Set ${missingAdminField.title} and save before changing the connection method.`
     : undefined
   const accessComplete =
     searchSourceSupported &&

@@ -73,7 +73,7 @@ export function DatabricksMcpConnectorModal({
       toast.success(adding ? 'Databricks added' : 'Databricks configuration saved')
       onOpenChange(false)
     } catch (submitError) {
-      toast.error(getErrorMessage(submitError, 'Could not save Databricks'))
+      toast.error(getErrorMessage(submitError, 'Failed to save Databricks'))
     }
   }
 

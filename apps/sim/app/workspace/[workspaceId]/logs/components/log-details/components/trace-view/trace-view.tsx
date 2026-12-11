@@ -55,7 +55,7 @@ import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
  */
 const CHILD_TRACE_ACCESS_LABEL: Record<string, string> = {
   missing: 'Not available',
-  truncated: 'Not expanded (nesting limit)',
+  truncated: 'Steps not loaded',
   disabled: 'Not traced',
 }
 
@@ -659,7 +659,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   if (!span) {
     return (
       <div className='flex h-full items-center justify-center p-6 text-[var(--text-tertiary)] text-caption'>
-        Select a span to see details.
+        Select a step to see details.
       </div>
     )
   }
@@ -998,7 +998,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   if (!traceSpans || traceSpans.length === 0) {
     return (
       <div className='flex h-full items-center justify-center text-[var(--text-tertiary)] text-caption'>
-        No trace data available
+        No trace for this run
       </div>
     )
   }
@@ -1040,7 +1040,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             type='text'
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Filter spans'
+            placeholder='Filter steps'
             className='w-[140px]'
           />
           <Tooltip.Root>
@@ -1103,7 +1103,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           role='tree'
         >
           {flatList.length === 0 && (
-            <div className='p-3 text-[var(--text-tertiary)] text-caption'>No matching spans</div>
+            <div className='p-3 text-[var(--text-tertiary)] text-caption'>No steps found</div>
           )}
           {flatList.map((entry) => {
             const id = getSpanId(entry.span)

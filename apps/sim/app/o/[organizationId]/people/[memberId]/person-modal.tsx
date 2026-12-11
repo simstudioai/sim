@@ -127,7 +127,7 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
               }}
               overlayContent={managerLabel}
               searchPlaceholder='Search people...'
-              emptyMessage='No one matches'
+              emptyMessage='No people found'
               disabled={update.isPending}
               className='w-full'
             />

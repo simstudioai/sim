@@ -149,7 +149,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         placeholder='123456789012'
         required
         autoComplete='off'
-        hint='The numeric project number (not the project ID) of the project that holds the workload identity pool.'
+        hint='The number, not the ID, of the project that holds the workload identity pool.'
       />
       <ChipModalField
         type='input'
@@ -179,7 +179,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         placeholder='name@project-id.iam.gserviceaccount.com'
         required
         autoComplete='off'
-        hint='A user-managed service account only; default …@developer.gserviceaccount.com accounts are refused. Grant it the roles your workflows need, such as BigQuery or Vertex AI roles.'
+        hint='Must be user-managed, not a default …@developer.gserviceaccount.com account. Grant it the roles your workflows need, such as BigQuery or Vertex AI roles.'
       />
       <ChipModalField type='custom' title='Domain-wide delegation'>
         {(aria) => (
@@ -218,7 +218,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
             type='copy'
             title='Scopes to authorize'
             value={googleDelegationScopesFor(value.delegatedServices).join(',')}
-            hint='A Google Workspace super administrator authorizes the service account’s client ID (its numeric Unique ID) for these scopes under Security > Access and data control > API controls > Manage Domain Wide Delegation. Enable each service’s API in the service account’s project.'
+            hint='A Google Workspace super admin authorizes the service account’s client ID (its numeric Unique ID) for these scopes under Security > Access and data control > API controls > Manage Domain Wide Delegation. Enable each service’s API in the service account’s project.'
           />
         </>
       )}
@@ -231,11 +231,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         <ChipModalField
           type='custom'
           title='Setup commands'
-          hint={
-            delegated
-              ? 'They run in the project above and create the pool and an OIDC provider that accepts only this credential’s subject, then let that subject impersonate and sign for the service account. If the pool already exists, skip the first command.'
-              : 'They run in the project above and create the pool and an OIDC provider that accepts only this credential’s subject, then let that subject impersonate the service account. If the pool already exists, skip the first command.'
-          }
+          hint='Run these in the project above. They create a pool and a provider that accepts only this credential, which can then act as the service account. If the pool already exists, skip the first command.'
         >
           {(aria) => (
             <ChipTextarea

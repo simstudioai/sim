@@ -22,7 +22,7 @@ export function mentionItemMatches(item: MentionItem, query: string): boolean {
  * "no results" until the files answering the query have landed.
  */
 function mentionEmptyLabel(menu: MentionMenuData): string {
-  return menu.items.length === 0 || menu.filesPending ? 'Loading…' : 'No results'
+  return menu.items.length === 0 || menu.filesPending ? 'Loading...' : 'No results'
 }
 
 export type MentionListHandle = SuggestionKeyDownHandler

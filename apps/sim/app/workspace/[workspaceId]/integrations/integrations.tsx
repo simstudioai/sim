@@ -105,7 +105,7 @@ function IntegrationItem({
       title={name}
       description={
         unavailable
-          ? 'Unavailable in this deployment. Contact your administrator.'
+          ? 'Unavailable in this deployment. Contact your admin.'
           : description || undefined
       }
       badge={
@@ -476,7 +476,7 @@ function IntegrationsContent() {
               <SettingsQueryErrorState
                 variant='inline'
                 error={availabilityError}
-                fallback='Unable to load integrations'
+                fallback='Failed to load integrations'
                 isRetrying={isAvailabilityFetching}
                 onRetry={() => void refetchAvailability()}
               />
@@ -511,11 +511,7 @@ function IntegrationsContent() {
             ))}
 
             {showNoResults && (
-              <SettingsEmptyState variant='inline'>
-                {urlSearchTerm.trim()
-                  ? `No integrations found matching “${urlSearchTerm}”`
-                  : 'No integrations in this category'}
-              </SettingsEmptyState>
+              <SettingsEmptyState variant='inline'>No integrations found</SettingsEmptyState>
             )}
           </div>
         </div>

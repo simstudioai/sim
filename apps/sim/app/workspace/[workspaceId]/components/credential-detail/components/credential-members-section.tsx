@@ -82,8 +82,8 @@ export function CredentialMembersSection({
       setIsLeaveConfirmOpen(false)
       router.push(leaveHref)
     } catch (error) {
-      toast.error("Couldn't leave credential", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to leave credential', {
+        description: getErrorMessage(error, 'Try again.'),
       })
       logger.error('Failed to leave credential', error)
     }
@@ -138,9 +138,9 @@ export function CredentialMembersSection({
         onOpenChange={setIsLeaveConfirmOpen}
         title='Leave credential'
         text={[
-          'Are you sure you want to leave ',
+          'Leave ',
           { text: credentialName, bold: true },
-          '? You will lose access to it until an admin adds you back.',
+          '? You will lose access until an admin adds you back.',
         ]}
         confirm={{
           label: 'Leave',

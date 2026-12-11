@@ -178,10 +178,9 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Unable to load the current sharing settings. Close and try again.'
-    if (modeDisallowed) return 'This sharing method is disabled by an administrator.'
-    if (enableBlockedByPolicy)
-      return 'Public sharing is disabled for this workspace by an administrator.'
+    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
+    if (modeDisallowed) return 'This sharing method is disabled by an admin.'
+    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
     if (effectiveMode === 'password')
       return 'Anyone with the link and the password can view and download this file.'
     if (effectiveMode === 'email')
@@ -261,7 +260,7 @@ export function ShareModal({
                   {
                     custom: (
                       <Chip leftIcon={copied ? Check : Link} onClick={() => copy(saved.url)}>
-                        {copied ? 'Copied!' : 'Copy link'}
+                        {copied ? 'Copied' : 'Copy link'}
                       </Chip>
                     ),
                   },
@@ -288,7 +287,7 @@ export function ShareModal({
         open={open && unshareConfirmOpen}
         onOpenChange={setUnshareConfirmOpen}
         title='Unshare file?'
-        text='Are you sure you want to unshare this file? Anyone with the link will lose access.'
+        text='Anyone with the link will lose access.'
         confirm={{
           label: 'Unshare',
           onClick: submitPrimaryAction,

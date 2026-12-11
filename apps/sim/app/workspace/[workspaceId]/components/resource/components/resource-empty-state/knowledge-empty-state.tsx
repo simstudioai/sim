@@ -21,7 +21,7 @@ export function KnowledgeEmptyState(props: KnowledgeEmptyStateProps) {
   return (
     <EmptyState
       graphic={<KnowledgeIsoMark />}
-      title={content?.title ?? 'Knowledge bases'}
+      title={content?.title ?? 'No knowledge bases yet'}
       description={
         content?.description ?? 'Upload documents to give your agents a memory they can search.'
       }
