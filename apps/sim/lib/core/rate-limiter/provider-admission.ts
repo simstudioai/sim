@@ -24,6 +24,8 @@ interface ProviderAdmissionInput extends ProviderIdentity {
   /** True only for platform-owned credentials resolved on hosted Sim. Does not change bucket identity. */
   isHostedCredential?: boolean
   inputTokens?: number
+  /** Provider calls this admission stands for, when one request fans out into several. Defaults to 1. */
+  requestCost?: number
   signal?: AbortSignal
   maxWaitMs: number
   /** Bulk work is capped at {@link BULK_LANE_SHARE}; cooldown and quota gates still stop every caller. */
@@ -118,12 +120,14 @@ export async function waitForProviderAdmission(input: ProviderAdmissionInput): P
         },
       })
     }
+    /** A burst of one leaves no share to carve out, so the lane then matches the aggregate. */
+    const maxTokens = Math.max(1, Math.floor(requestBurst * share))
     reservations.push({
       key: `${bucketKey}:requests`,
-      cost: 1,
+      /** Capped at the bucket size, which a fan-out wider than the burst could otherwise never fit. */
+      cost: Math.min(Math.max(1, input.requestCost ?? 1), maxTokens),
       config: {
-        /** A burst of one leaves no share to carve out, so the lane then matches the aggregate. */
-        maxTokens: Math.max(1, Math.floor(requestBurst * share)),
+        maxTokens,
         refillRate: (requestsPerMinute * share) / 60,
         refillIntervalMs: 1000,
       },

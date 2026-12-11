@@ -70,6 +70,11 @@ export interface EmbeddingProviderAdapter {
    * stay the same for every provider.
    */
   send?: (request: EmbeddingProviderRequest, signal: AbortSignal) => Promise<Response>
+  /**
+   * Set when {@link send} makes one provider call per input (Bedrock Titan), so
+   * request admission counts those calls rather than one per request.
+   */
+  callPerInput?: boolean
 }
 
 /** What every adapter needs regardless of how its provider is reached. */

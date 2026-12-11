@@ -372,8 +372,9 @@ function resolveAzureOverride(info: EmbeddingModelInfo, model: string) {
  * sign as the caller, a BYOK credential; without them the request signs with
  * the deployment's own AWS credentials, which only a self-hosted deployment may
  * lend out (on hosted Sim they are Sim's). Those are the operator's, like the
- * Azure OpenAI override, so a rejection reads as a deployment problem rather
- * than as a customer key to replace.
+ * Azure OpenAI override or a self-hosted OpenAI key: a rejection reads as a
+ * deployment problem rather than a customer key to replace, and the tokens are
+ * recorded as usage, which is charged only where the operator enables billing.
  */
 function resolveBedrockProvider(
   model: string,
@@ -609,6 +610,7 @@ async function callEmbeddingAPI(
             (sum, text) => sum + estimateTokenCount(text, tokenizerProvider).count,
             0
           ),
+          requestCost: adapter.callPerInput ? inputs.length : 1,
           signal: operationSignal,
           maxWaitMs: Math.min(admissionWaitMs, Math.max(0, deadlineAt - Date.now())),
           bulk,

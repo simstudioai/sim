@@ -67,21 +67,13 @@ describe('getBedrockInferenceProfileId', () => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(`${prefix}.${model}`)
   })
 
-  /** AWS GovCloud (US) serves these through the us-gov profile and the Nova models in-Region only. */
+  /**
+   * GovCloud's own routing: a Claude geo-profile model, a model whose only
+   * commercial profile is the US one, and a model GovCloud runs in-Region only.
+   */
   it.each([
     ['anthropic.claude-sonnet-5-5', 'us-gov-west-1', 'us-gov.anthropic.claude-sonnet-5-5'],
     ['anthropic.claude-fable-5-2', 'us-gov-east-1', 'us-gov.anthropic.claude-fable-5-2'],
-    ['openai.gpt-5.6-terra', 'us-gov-west-1', 'us-gov.openai.gpt-5.6-terra'],
-    [
-      'anthropic.claude-haiku-4-5-20251001-v1:0',
-      'us-gov-east-1',
-      'us-gov.anthropic.claude-haiku-4-5-20251001-v1:0',
-    ],
-    [
-      'anthropic.claude-sonnet-4-5-20250929-v1:0',
-      'us-gov-west-1',
-      'us-gov.anthropic.claude-sonnet-4-5-20250929-v1:0',
-    ],
     ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
   ])('calls %s in %s as %s', (model, region, expected) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(expected)

@@ -7752,7 +7752,7 @@ export const EMBEDDING_MODEL_PRICING: Record<string, ModelPricing> = {
     updatedAt: '2026-04-01',
   },
   'amazon.titan-embed-text-v2:0': {
-    input: 0.02, // $0.02 per 1M tokens
+    input: 0.02, // $0.02 per 1M tokens, the commercial-Region list price
     output: 0.0,
     updatedAt: '2026-12-11',
   },

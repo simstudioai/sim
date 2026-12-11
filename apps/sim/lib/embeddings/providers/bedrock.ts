@@ -20,7 +20,7 @@ import { getCachedProviderClient } from '@/providers/client-cache'
  * is sent as that many calls. Batching keeps the client's per-request work
  * (admission, quota checks, checkpoints) per batch rather than per chunk.
  */
-const TITAN_MAX_ITEMS_PER_REQUEST = 16
+const TITAN_MAX_ITEMS_PER_REQUEST = 8
 
 /** InvokeModel calls in flight for one batch. */
 const TITAN_CALLS_PER_BATCH = 4
@@ -38,7 +38,18 @@ interface TitanBatchRequestBody {
 /** One batch's vectors in input order, as `send` assembles them from its calls. */
 interface TitanBatchResponse {
   embeddings: number[][]
-  inputTextTokenCount: number
+  /** Absent when any call omitted its count, so the client estimates instead. */
+  inputTextTokenCount?: number
+}
+
+/** A body that is not a JSON object yields no vector, which the client's response validation rejects. */
+function parseTitanBody(text: string): TitanEmbeddingResponse {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return typeof parsed === 'object' && parsed !== null ? (parsed as TitanEmbeddingResponse) : {}
+  } catch {
+    return {}
+  }
 }
 
 /**
@@ -109,6 +120,7 @@ export const createBedrockAdapter: EmbeddingAdapterFactory<BedrockEmbeddingAdapt
   const { modelName, region } = context
   return {
     maxItemsPerRequest: TITAN_MAX_ITEMS_PER_REQUEST,
+    callPerInput: true,
     buildRequest: ({ inputs, dimensions }) => ({
       apiUrl: `bedrock-runtime:${region}/${modelName}`,
       headers: {},
@@ -143,19 +155,19 @@ export const createBedrockAdapter: EmbeddingAdapterFactory<BedrockEmbeddingAdapt
               }),
               { abortSignal: batchController.signal }
             )
-            return JSON.parse(output.body.transformToString()) as TitanEmbeddingResponse
+            return parseTitanBody(output.body.transformToString())
           } catch (error) {
             batchController.abort()
             throw error
           }
         })
+        const counts = results.map((result) => result.inputTextTokenCount)
         /** A missing vector stays empty so the client's response validation rejects it. */
         return Response.json({
           embeddings: results.map((result) => result.embedding ?? []),
-          inputTextTokenCount: results.reduce(
-            (sum, result) => sum + (result.inputTextTokenCount ?? 0),
-            0
-          ),
+          inputTextTokenCount: counts.every((count): count is number => typeof count === 'number')
+            ? counts.reduce((sum, count) => sum + count, 0)
+            : undefined,
         } satisfies TitanBatchResponse)
       } catch (error) {
         signal.throwIfAborted()
