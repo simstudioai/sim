@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { isLoopbackIp, unwrapIpv6Brackets } from '@sim/security/ssrf'
+import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
@@ -29,7 +30,6 @@ import {
   markFailureLogged,
 } from '@/lib/core/errors/failure-log'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
-import { UserFailure } from '@/lib/core/errors/user-failure'
 import {
   createTimeoutAbortController,
   DEFAULT_EXECUTION_TIMEOUT_MS,
@@ -109,6 +109,8 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import { isFalAICostSource } from '@/lib/tools/falai-pricing'
+import { scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
 import { markWorkspaceFileSecretProvenanceUnknown } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
@@ -663,35 +665,6 @@ function applyCredentialParams(
 }
 
 /**
- * Fills a {@link ToolDefinition.byok} key from the workspace's saved key on hosted Sim, where the
- * block hides the key field. Sim has no key of its own to fall back on, so a workspace without one
- * is told where to add it.
- */
-async function injectWorkspaceKeyIfNeeded(
-  tool: ToolDefinition,
-  params: Record<string, unknown>,
-  executionContext: ExecutionContext | undefined,
-  requestId: string,
-  signal: AbortSignal | undefined
-): Promise<void> {
-  if (!isHosted || !tool.byok) return
-  const { providerId, providerName, apiKeyParam, appliesTo } = tool.byok
-  if (appliesTo && !appliesTo(params)) return
-  const supplied = params[apiKeyParam]
-  if (typeof supplied === 'string' && supplied.trim().length > 0) return
-
-  const { workspaceId } = resolveToolScope(params, executionContext)
-  const byokResult = workspaceId ? await getBYOKKey(workspaceId, providerId, { signal }) : null
-  if (!byokResult) {
-    throw new UserFailure(
-      `${tool.name} needs your own ${providerName} API key. Add one under Settings → BYOK.`
-    )
-  }
-  params[apiKeyParam] = byokResult.apiKey
-  logger.info('Using workspace BYOK key for a BYOK-only tool', { requestId, toolId: tool.id })
-}
-
-/**
  * Inject hosted API key if tool supports it and user didn't provide one.
  * Checks BYOK workspace keys first, refuses Sim's key to a payer without paid access, then uses the
  * HostedKeyRateLimiter for round-robin key selection.
@@ -1142,6 +1115,49 @@ export function postProcessToolOutput(toolId: string, output: Record<string, unk
 }
 
 /**
+ * Schedules the exact-cost settlement for a hosted charge billed before the provider recorded
+ * its receipt, for a tool whose hosting declares one.
+ */
+async function scheduleExactCostSettlement(
+  tool: ToolDefinition,
+  metadata: Record<string, unknown> | undefined,
+  scope: ToolExecutionScope,
+  envVarName: string | undefined
+): Promise<void> {
+  if (tool.hosting?.exactCostSettlement !== 'falai' || !envVarName) return
+  const endpointId = toStringOrNull(metadata?.endpointId)
+  const falRequestId = toStringOrNull(metadata?.requestId)
+  const costSource = metadata?.source
+  const providerCostDollars = toNumberOrNull(metadata?.providerCostDollars)
+  const markupMultiplier = toNumberOrNull(metadata?.markupMultiplier)
+  if (
+    !endpointId ||
+    !falRequestId ||
+    !isFalAICostSource(costSource) ||
+    providerCostDollars === null ||
+    markupMultiplier === null
+  ) {
+    return
+  }
+
+  const { billingAttribution, copilotToolExecution, workflowId, executionId } = scope
+  await scheduleFalAICostSettlement({
+    cost: {
+      endpointId,
+      requestId: falRequestId,
+      costDollars: providerCostDollars,
+      source: costSource,
+    },
+    envVarName,
+    markupMultiplier,
+    source: copilotToolExecution ? 'copilot' : executionId ? 'workflow' : 'api-tool',
+    billingAttribution,
+    workflowId,
+    executionId,
+  })
+}
+
+/**
  * Apply post-execution hosted-key cost tracking to a successful tool result.
  * Reports custom dimension usage, calculates cost, and merges it into the output.
  *
@@ -1193,6 +1209,8 @@ async function applyHostedKeyCostToResult(
   hostedKeyMetrics.recordCostCharged(hostedKeyCost, { provider, tool: tool.id })
 
   const scope = resolveToolScope(params, executionContext)
+  // A zero estimate is not proof the generation was free; settlement bills the receipt.
+  await scheduleExactCostSettlement(tool, metadata, scope, envVarName)
 
   if (hostedKeyCost > 0) {
     // Copilot-only: workflow runs bill through the execution ledger, so a
@@ -2007,13 +2025,6 @@ async function executeToolImplementation(
       ? unsentReadFor({ tool, params: contextParams, executionContext })
       : unsentWriteFor({ toolId: normalizedToolId, params: contextParams, executionContext })
 
-    await injectWorkspaceKeyIfNeeded(
-      tool,
-      contextParams,
-      executionContext,
-      requestId,
-      effectiveSignal
-    )
     const hostedKeyInfo = await injectHostedKeyIfNeeded(
       tool,
       contextParams,

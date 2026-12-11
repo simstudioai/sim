@@ -30,6 +30,7 @@ import {
   higgsfieldFailureMessage,
   higgsfieldStatusUrl,
 } from '@/lib/media/higgsfield'
+import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { UserFile } from '@/executor/types'
 
@@ -53,6 +54,7 @@ export interface VideoGenerationInput {
   endpoint?: string
   promptOptimizer?: boolean
   generateAudio?: boolean
+  useHostedCostTracking?: boolean
 }
 
 export interface VideoGenerationResult {
@@ -61,9 +63,11 @@ export interface VideoGenerationResult {
   height?: number
   jobId?: string
   duration?: number
+  falaiCost?: FalAICostMetadata
 }
 
 export interface VideoGenerationContext {
+  onFalCost?: (receipt: FalAICostMetadata) => void
   requestId: string
   signal?: AbortSignal
 }
@@ -396,7 +400,7 @@ async function generateWithFalAI(
   input: VideoGenerationInput,
   context: VideoGenerationContext
 ): Promise<VideoGenerationResult> {
-  const { apiKey, model, duration, aspectRatio, resolution } = input
+  const { apiKey, model, duration, aspectRatio, resolution, useHostedCostTracking } = input
   const { requestId, signal } = context
   signal?.throwIfAborted()
   logger.info(`Starting Fal.ai generation with model: ${model}`, { requestId })
@@ -475,9 +479,14 @@ async function generateWithFalAI(
 
       if (getStringProperty(statusData, 'status') === 'COMPLETED') {
         reachedTerminalStatus = true
-        const { data: resultData } = await fetchFalAIResult({
+        const { data: resultData, cost: falaiCost } = await fetchFalAIResult({
+          apiKey,
+          endpointId: endpoint,
+          requestId: requestIdFal,
           queueError: statusData.error,
           maxResponseBytes: MAX_VIDEO_JSON_BYTES,
+          trackCost: useHostedCostTracking,
+          onCost: context.onFalCost,
           signal,
           fetchResponse: (resultSignal) =>
             outboundFetch(
@@ -524,6 +533,7 @@ async function generateWithFalAI(
             getNumberProperty(resultData, 'duration') ??
             duration ??
             (legacyMetadata ? 5 : undefined),
+          falaiCost,
         }
       }
 

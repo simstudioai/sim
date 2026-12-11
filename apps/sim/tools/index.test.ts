@@ -130,8 +130,10 @@ const {
   mockGetInternalToolOperationHandler,
   mockExecuteInternalToolOperation,
   mockPayerHasPaidAccess,
+  mockScheduleFalAICostSettlement,
 } = vi.hoisted(() => ({
   mockPayerHasPaidAccess: vi.fn(),
+  mockScheduleFalAICostSettlement: vi.fn(),
   mockGetToolAsync: vi.fn(),
   mockRateLimiterFns: {
     acquireKey: vi.fn(),
@@ -195,6 +197,10 @@ vi.mock('@/lib/core/rate-limiter/hosted-key', () => ({
 
 vi.mock('@/lib/billing/core/chat-access', () => ({
   payerHasPaidAccess: mockPayerHasPaidAccess,
+}))
+
+vi.mock('@/lib/tools/falai-settlement', () => ({
+  scheduleFalAICostSettlement: mockScheduleFalAICostSettlement,
 }))
 
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
@@ -8043,84 +8049,73 @@ describe('Hosted Key Injection', () => {
     }
   })
 
-  describe('BYOK-only keys', () => {
-    const BYOK_ONLY_TOOL_ID = 'test_byok_only'
-
-    beforeEach(() => {
-      setEnvFlags({ isHosted: true })
-      mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
-      mockSecureFetchWithPinnedIP.mockResolvedValue({
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        headers: { get: () => null, toRecord: () => ({}) },
-        json: async () => ({ ok: true }),
-        text: async () => '{"ok":true}',
-      })
-      tools[BYOK_ONLY_TOOL_ID] = {
-        id: BYOK_ONLY_TOOL_ID,
-        name: 'BYOK-only fixture',
-        description: 'Key only the workspace supplies',
-        version: '1.0.0',
-        effect: 'write',
-        params: { apiKey: { type: 'string', required: true, visibility: 'user-only' } },
-        request: {
-          url: 'https://example.com/fixture',
-          method: 'GET',
-          headers: (params: Record<string, unknown>) => ({ Authorization: `Key ${params.apiKey}` }),
+  it('schedules the exact-cost settlement for a hosted fal charge estimated at zero', async () => {
+    setEnvFlags({ isHosted: true })
+    mockGetBYOKKey.mockResolvedValue(null)
+    mockRateLimiterFns.acquireKey.mockResolvedValue({
+      success: true,
+      key: 'platform-fixture-key',
+      keyIndex: 0,
+      envVarName: 'FALAI_API_KEY_1',
+    })
+    mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
+    mockSecureFetchWithPinnedIP.mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: { get: () => null, toRecord: () => ({}) },
+      json: async () => ({ ok: true }),
+      text: async () => '{"ok":true}',
+    })
+    tools.test_fal_zero_estimate = {
+      id: 'test_fal_zero_estimate',
+      name: 'Zero-estimate fal fixture',
+      description: 'Hosted fal charge whose estimate is zero',
+      version: '1.0.0',
+      effect: 'write',
+      params: {},
+      request: { url: 'https://example.com/fixture', method: 'GET', headers: () => ({}) },
+      hosting: {
+        envKeyPrefix: 'FALAI_API_KEY',
+        apiKeyParam: 'apiKey',
+        byokProviderId: 'falai',
+        exactCostSettlement: 'falai',
+        pricing: {
+          type: 'custom',
+          getCost: () => ({
+            cost: 0,
+            metadata: {
+              endpointId: 'fal-ai/fixture/text-to-video',
+              requestId: 'fal-request-1',
+              source: 'historical_estimate',
+              providerCostDollars: 0,
+              markupMultiplier: 1.5,
+            },
+          }),
         },
-        byok: { providerId: 'falai', providerName: 'Fal.ai', apiKeyParam: 'apiKey' },
-        transformResponse: async () => ({ success: true, output: {} }),
-      }
-    })
-
-    afterEach(() => {
-      Reflect.deleteProperty(tools, BYOK_ONLY_TOOL_ID)
-      resetEnvFlagsMock()
-    })
-
-    function runByokOnlyTool(params: Record<string, unknown> = {}) {
-      return executeTool(BYOK_ONLY_TOOL_ID, params, {
-        executionContext: createToolExecutionContext({
-          userId: 'user-1',
-          workspaceId: 'workspace-456',
-        }),
-      })
+        rateLimit: { mode: 'per_request', requestsPerMinute: 100 },
+      },
+      transformResponse: async () => ({ success: true, output: {} }),
     }
-
-    it("sends the workspace's saved key when the caller leaves it blank", async () => {
-      mockGetBYOKKey.mockResolvedValue({ apiKey: 'workspace-fal-key' })
-
-      const result = await runByokOnlyTool()
+    try {
+      const result = await executeTool(
+        'test_fal_zero_estimate',
+        {},
+        { executionContext: createToolExecutionContext({ userId: 'user-1' }) }
+      )
 
       expect(result.success).toBe(true)
-      expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
+      expect(mockScheduleFalAICostSettlement).toHaveBeenCalledWith(
         expect.objectContaining({
-          headers: expect.objectContaining({ authorization: 'Key workspace-fal-key' }),
+          cost: expect.objectContaining({ requestId: 'fal-request-1', costDollars: 0 }),
+          envVarName: 'FALAI_API_KEY_1',
+          source: 'workflow',
         })
       )
-      expect(mockRateLimiterFns.acquireKey).not.toHaveBeenCalled()
-    })
-
-    it('never falls back to a Sim key when the workspace has none', async () => {
-      mockGetBYOKKey.mockResolvedValue(null)
-
-      const result = await runByokOnlyTool()
-
-      expect(result.success).toBe(false)
-      expect(result.error).toContain('needs your own Fal.ai API key')
-      expect(mockRateLimiterFns.acquireKey).not.toHaveBeenCalled()
-      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
-    })
-
-    it("keeps the caller's own key over the workspace's", async () => {
-      const result = await runByokOnlyTool({ apiKey: 'caller-key' })
-
-      expect(result.success).toBe(true)
-      expect(mockGetBYOKKey).not.toHaveBeenCalled()
-    })
+    } finally {
+      Reflect.deleteProperty(tools, 'test_fal_zero_estimate')
+      resetEnvFlagsMock()
+    }
   })
 
   describe('hosted key paid access', () => {

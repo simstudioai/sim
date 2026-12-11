@@ -1,4 +1,6 @@
 import { MAX_REFERENCE_IMAGES_TOTAL_MB } from '@/lib/media/image-catalog'
+import { FALAI_HOSTED_KEY_MARKUP_MULTIPLIER } from '@/lib/tools/falai-pricing'
+import { hostedKeyEnabledWhen } from '@/tools/hosting'
 import type { ImageGenerationParams, ImageGenerationResponse } from '@/tools/image/types'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -125,11 +127,41 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
     },
   },
 
-  byok: {
-    providerId: 'falai',
-    providerName: 'Fal.ai',
+  hosting: {
+    enabled: hostedKeyEnabledWhen<ImageGenerationParams>({
+      field: 'provider',
+      operator: 'equals',
+      value: 'falai',
+    }),
+    envKeyPrefix: 'FALAI_API_KEY',
     apiKeyParam: 'apiKey',
-    appliesTo: (params) => params.provider === 'falai',
+    byokProviderId: 'falai',
+    exactCostSettlement: 'falai',
+    pricing: {
+      type: 'custom',
+      getCost: (_params, output) => {
+        const providerCostDollars = output.__falaiCostDollars
+        if (typeof providerCostDollars !== 'number' || Number.isNaN(providerCostDollars)) {
+          throw new Error('Fal.ai image response missing cost data')
+        }
+
+        return {
+          cost: providerCostDollars * FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
+          metadata: {
+            ...(typeof output.__falaiBilling === 'object' && output.__falaiBilling !== null
+              ? (output.__falaiBilling as Record<string, unknown>)
+              : {}),
+            providerCostDollars,
+            markupMultiplier: FALAI_HOSTED_KEY_MARKUP_MULTIPLIER,
+          },
+        }
+      },
+    },
+    rateLimit: {
+      mode: 'per_request',
+      requestsPerMinute: 40,
+      burstMultiplier: 1,
+    },
   },
 
   operation: {
@@ -137,7 +169,7 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       mode: 'project',
       select: (params) => ({ prompt: params.prompt }),
     },
-    input: (params: ImageGenerationParams) => ({
+    input: (params: ImageGenerationParams & { __usingHostedKey?: boolean }) => ({
       provider: params.provider,
       apiKey: params.apiKey,
       model: params.model,
@@ -156,6 +188,7 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       enableWebSearch: params.enableWebSearch,
       thinkingLevel: params.thinkingLevel,
       referenceImages: params.referenceImages,
+      useHostedCostTracking: params.__usingHostedKey === true,
     }),
   },
 
@@ -171,6 +204,8 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
       provider?: string
       model?: string
       metadata?: ImageGenerationResponse['output']['metadata']
+      __falaiCostDollars?: number
+      __falaiBilling?: ImageGenerationResponse['output']['__falaiBilling']
     }
 
     if (!response.ok || data.error) {
@@ -215,6 +250,8 @@ export const imageGenerateTool: ImageGenerationToolConfig = {
           model: data.model || data.metadata?.model || '',
           ...data.metadata,
         },
+        __falaiCostDollars: data.__falaiCostDollars,
+        __falaiBilling: data.__falaiBilling,
       },
     }
   },

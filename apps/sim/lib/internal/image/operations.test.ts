@@ -23,6 +23,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
+  getFalAIEstimatedCostMetadata: vi.fn(),
+  getFalAIBillingReceipt: vi.fn(),
 }))
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
@@ -30,6 +32,12 @@ vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock
 vi.mock('@sim/utils/helpers', () => utilsHelpersMock)
 
 vi.mock('@/lib/core/execution-limits', () => executionLimitsMock)
+
+vi.mock('@/lib/tools/falai-pricing', () => ({
+  FALAI_COST_LOOKUP_TIMEOUT_MS: 10_000,
+  getFalAIEstimatedCostMetadata: mocks.getFalAIEstimatedCostMetadata,
+  getFalAIBillingReceipt: mocks.getFalAIBillingReceipt,
+}))
 
 vi.mock('@/lib/uploads/contexts/copilot', () => uploadsCopilotMock)
 
@@ -46,6 +54,7 @@ const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationM
 
 import { PRIVATE_MODEL_INPUT_PROVENANCE_HEADER } from '@/lib/execution/model-input-provenance'
 import { executeImageGeneration } from '@/lib/internal/image/operations'
+import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
 
 const { mockInterruptibleSleep } = utilsHelpersMockFns
 
@@ -66,6 +75,8 @@ const falInput = {
 describe('image operations', () => {
   beforeEach(() => {
     mocks.fetch.mockReset()
+    mocks.getFalAIEstimatedCostMetadata.mockReset()
+    mocks.getFalAIBillingReceipt.mockReset().mockResolvedValue(undefined)
     mockSecureFetchWithPinnedIP.mockReset()
     vi.stubGlobal('fetch', mocks.fetch)
     mockInterruptibleSleep.mockResolvedValue(undefined)
@@ -207,8 +218,44 @@ describe('image operations', () => {
     }
   )
 
+  it('retains the completed fal receipt when delivery is interrupted', async () => {
+    const controller = new AbortController()
+    mocks.fetch.mockResolvedValueOnce(Response.json({ request_id: 'paid-job' }))
+    mocks.getFalAIBillingReceipt.mockImplementation(
+      async ({ signal }: { signal?: AbortSignal }) => {
+        signal?.throwIfAborted()
+        return {
+          requestId: 'paid-job',
+          endpointId: 'fal-ai/nano-banana-2',
+          costDollars: 0.1,
+          source: 'billing_events',
+        }
+      }
+    )
+    mockSecureFetchWithPinnedIP.mockResolvedValueOnce(Response.json({ status: 'COMPLETED' }))
+    mockSecureFetchWithPinnedIP.mockImplementationOnce(async () => {
+      controller.abort()
+      return Response.json({ status: 'COMPLETED' })
+    })
+
+    await expect(
+      executeImageGeneration(
+        { ...falInput, useHostedCostTracking: true },
+        {
+          headers: new Headers(),
+          userId: 'user-1',
+          requestId: 'completed-job',
+          signal: controller.signal,
+        }
+      )
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(mocks.getFalAIBillingReceipt).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: 'paid-job' })
+    )
+    expect(mocks.getFalAIBillingReceipt.mock.calls[0][0].signal).toBeUndefined()
+  })
   it.each([422, 500])(
-    'reports HTTP %i generation failures without echoing provider input',
+    'reports HTTP %i generation failures without speculative delivery receipts',
     async (status) => {
       mocks.fetch.mockResolvedValueOnce(Response.json({ request_id: 'rejected-job' }))
       mockSecureFetchWithPinnedIP
@@ -223,11 +270,23 @@ describe('image operations', () => {
             { status }
           )
         )
-      const response = await executeImageGeneration(falInput, {
-        headers: new Headers(),
-        userId: 'user',
-        requestId: 'rejected',
+      mocks.getFalAIEstimatedCostMetadata.mockResolvedValue({
+        requestId: 'rejected-job',
+        source: 'fallback_floor',
+        costDollars: 0.05,
       })
+      const receipts: string[] = []
+      const response = await observeServiceCosts(
+        async () => {},
+        () =>
+          executeImageGeneration(
+            { ...falInput, useHostedCostTracking: true },
+            { headers: new Headers(), userId: 'user', requestId: 'rejected' }
+          ),
+        async (receipt) => {
+          receipts.push(receipt)
+        }
+      )
       expect(response.status).toBe(status === 422 ? 422 : 502)
       const body = await response.json()
       expect(body.error).toContain('no_media_generated')
@@ -235,6 +294,8 @@ describe('image operations', () => {
       expect(JSON.stringify(getMockLogger('ImageOperations').error.mock.calls)).not.toContain(
         'secret-prompt'
       )
+      expect(receipts).toEqual([])
+      expect(mocks.getFalAIEstimatedCostMetadata).not.toHaveBeenCalled()
       expect(mockUploadCopilotFile).not.toHaveBeenCalled()
     }
   )
@@ -286,18 +347,33 @@ describe('image operations', () => {
       }
     }
   )
-  it('hides the provider error a completed queue status carries', async () => {
+  it('reconciles exact image receipts when a completed queue status contains an error', async () => {
     mocks.fetch.mockResolvedValueOnce(Response.json({ request_id: 'image-queue-error' }))
     mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
       Response.json({ status: 'COMPLETED', error: 'sensitive provider error' })
     )
-    const response = await executeImageGeneration(falInput, {
-      headers: new Headers(),
-      userId: 'user',
-      requestId: 'queue-error',
+    mocks.getFalAIBillingReceipt.mockResolvedValueOnce({
+      requestId: 'image-queue-error',
+      endpointId: 'fal-ai/nano-banana-2',
+      source: 'billing_events',
+      costDollars: 0.1,
     })
+    const receipts: string[] = []
+    const response = await observeServiceCosts(
+      async () => {},
+      () =>
+        executeImageGeneration(
+          { ...falInput, useHostedCostTracking: true },
+          { headers: new Headers(), userId: 'user', requestId: 'queue-error' }
+        ),
+      async (receipt) => {
+        receipts.push(receipt)
+      }
+    )
     expect(response.ok).toBe(false)
     expect(JSON.stringify(await response.json())).not.toContain('sensitive provider error')
+    expect(receipts).toHaveLength(1)
+    expect(receipts[0]).toContain('0.1 (billing_events)')
     expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledTimes(1)
   })
 })

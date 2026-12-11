@@ -1733,10 +1733,9 @@ async function resolveAdvisoryAgentToolReference(
  * - Validates oauth-input (credential) IDs are accessible to the user in the workflow workspace
  * - Filters out apiKey inputs when isHosted is true and the key is platform-managed: either a
  *   hosted LLM model (model in getHostedModels) or a block whose active tool declares
- *   `hosting` - the canonical signal also used by injectHostedKeyIfNeeded at execution - or
- *   `byok`, whose hidden key field the workspace's saved key fills. The Pi Coding Agent block in
- *   Create PR mode is exempt from the hosted-model rule because it always runs on the user's own
- *   key
+ *   `hosting` (e.g. Fal-backed video/image generators) - the canonical signal also used by
+ *   injectHostedKeyIfNeeded at execution. The Pi Coding Agent block in Create PR mode is
+ *   exempt from the hosted-model rule because it always runs on the user's own key
  * - Also validates credentials and apiKeys in nestedNodes (blocks inside loop/parallel)
  * Returns validation errors for any removed inputs.
  */
@@ -1765,7 +1764,7 @@ export async function preValidateCredentialInputs(
     blockId: string
     blockType: string
     fieldName: string
-    reason: 'hosted_model' | 'hosted_tool' | 'workspace_key'
+    reason: 'hosted_model' | 'hosted_tool'
     model?: string
     nestedBlockId?: string
   }> = []
@@ -1839,12 +1838,11 @@ export async function preValidateCredentialInputs(
   /**
    * Collect inputs targeting a hosted tool's key param. `tool.hosting` is the canonical
    * "Sim provides this key" signal — the same one injectHostedKeyIfNeeded uses at execution. It
-   * names the managed field (`apiKeyParam`) and gates per-provider (`enabled`). A `byok` tool's
-   * key field is hidden the same way and filled from the workspace's saved key, so a key authored
-   * there would silently override it. We resolve the tool the block's current inputs select (via
-   * the block's `tools.config.tool` selector), so multi-provider blocks and per-provider gates
-   * match execution exactly. The UI hides these fields, but the copilot can still author them,
-   * so strip them here.
+   * names the managed field (`apiKeyParam`) and gates per-provider (`enabled`). We resolve the
+   * tool the block's current inputs select (via the block's `tools.config.tool` selector), so
+   * multi-provider blocks (video routing falai -> video_falai) and per-provider gates
+   * (image_generate, falai-only) match execution exactly. The UI hides these fields, but the
+   * copilot can still author them, so strip them here.
    */
   function collectHostedToolApiKeyInput(
     blockConfig: ReturnType<typeof getBlock>,
@@ -1873,21 +1871,9 @@ export async function preValidateCredentialInputs(
       candidateToolIds = accessToolIds
     }
 
-    const managedFieldIds = new Map<string, 'hosted_tool' | 'workspace_key'>()
+    const managedFieldIds = new Set<string>()
     for (const toolId of candidateToolIds) {
       const tool = getTool(toolId)
-      if (tool?.byok && !tool.hosting) {
-        let applies: boolean
-        try {
-          applies = !tool.byok.appliesTo || tool.byok.appliesTo(toolParams)
-        } catch {
-          applies = true
-        }
-        if (applies && !managedFieldIds.has(tool.byok.apiKeyParam)) {
-          managedFieldIds.set(tool.byok.apiKeyParam, 'workspace_key')
-        }
-        continue
-      }
       if (!tool?.hosting) continue
       // The enabled predicate is tool-defined; guard it so a throw can't break edit_workflow. On
       // a throw the hosting state is unknown, so fail toward treating the key as managed (strip)
@@ -1901,10 +1887,10 @@ export async function preValidateCredentialInputs(
         }
         if (!isManaged) continue
       }
-      managedFieldIds.set(tool.hosting.apiKeyParam, 'hosted_tool')
+      managedFieldIds.add(tool.hosting.apiKeyParam)
     }
 
-    for (const [fieldId, reason] of managedFieldIds) {
+    for (const fieldId of managedFieldIds) {
       const value = inputs[fieldId]
       if (typeof value !== 'string' || value.trim() === '') continue
 
@@ -1922,7 +1908,7 @@ export async function preValidateCredentialInputs(
         blockId,
         blockType,
         fieldName: fieldId,
-        reason,
+        reason: 'hosted_tool',
         nestedBlockId,
       })
     }
@@ -2070,9 +2056,7 @@ export async function preValidateCredentialInputs(
     const stripMessage = (input: (typeof hostedApiKeyInputs)[number]): string =>
       input.reason === 'hosted_tool'
         ? `Cannot set "${input.fieldName}" for "${input.blockType}" - it is managed by Sim on the hosted platform. Leave "${input.fieldName}" unset.`
-        : input.reason === 'workspace_key'
-          ? `Cannot set "${input.fieldName}" for "${input.blockType}" - on the hosted platform it comes from the workspace's saved key (Settings → BYOK). Leave "${input.fieldName}" unset.`
-          : `Cannot set API key for hosted model "${input.model}" - API keys are managed by the platform when using hosted models`
+        : `Cannot set API key for hosted model "${input.model}" - API keys are managed by the platform when using hosted models`
 
     for (const apiKeyInput of hostedApiKeyInputs) {
       const op = filteredOperations[apiKeyInput.operationIndex]
