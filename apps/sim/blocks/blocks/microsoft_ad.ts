@@ -1,5 +1,5 @@
 import { AzureIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, parseOptionalBooleanInput, toolCallArg } from '@/blocks/utils'
@@ -28,6 +28,11 @@ const USER_ID_OPERATIONS = [
   'remove_user_app_role_assignment',
   'list_user_devices',
   'list_user_memberships',
+  'list_direct_reports',
+  'set_manager',
+  'remove_manager',
+  'create_temporary_access_pass',
+  'reprocess_license_assignment',
 ]
 
 /**
@@ -39,6 +44,7 @@ const PAGED_USER_ID_OPERATIONS = [
   'list_user_app_role_assignments',
   'list_user_devices',
   'list_user_memberships',
+  'list_direct_reports',
 ]
 
 /** Per-user operations that always require a User ID, whichever page is being fetched. */
@@ -54,6 +60,10 @@ const GROUP_ID_OPERATIONS = [
   'list_group_members',
   'add_group_member',
   'remove_group_member',
+  'list_group_owners',
+  'add_group_owner',
+  'remove_group_owner',
+  'assign_group_license',
 ]
 
 /**
@@ -61,7 +71,7 @@ const GROUP_ID_OPERATIONS = [
  * addresses the group, so these are the only group operations that can run without a Group ID,
  * and only when continuing from a previous page.
  */
-const PAGED_GROUP_ID_OPERATIONS = ['list_group_members']
+const PAGED_GROUP_ID_OPERATIONS = ['list_group_members', 'list_group_owners']
 
 /** Group operations that always require a Group ID, whichever page is being fetched. */
 const ALWAYS_GROUP_ID_OPERATIONS = GROUP_ID_OPERATIONS.filter(
@@ -81,6 +91,9 @@ const PAGED_OPERATIONS = [
   'list_user_devices',
   'list_user_memberships',
   'list_conditional_access_policies',
+  'list_direct_reports',
+  'list_deleted_items',
+  'list_group_owners',
 ]
 
 /**
@@ -88,7 +101,12 @@ const PAGED_OPERATIONS = [
  * `PAGED_OPERATIONS`: `appRoleAssignedTo` pages through `@odata.nextLink` but the tool does not
  * expose a `$top` page size.
  */
-const NEXT_LINK_OPERATIONS = [...PAGED_OPERATIONS, 'list_service_principal_app_role_assignments']
+const NEXT_LINK_OPERATIONS = [
+  ...PAGED_OPERATIONS,
+  'list_service_principal_app_role_assignments',
+  'list_role_definitions',
+  'list_role_assignments',
+]
 
 /** Operations that own the shared `filter` and `search` fields. */
 const SHARED_FILTER_OPERATIONS = ['list_users', 'list_groups']
@@ -118,6 +136,8 @@ const FILTER_FIELD_BY_OPERATION: Record<string, string> = {
   list_service_principals: 'servicePrincipalFilter',
   list_devices: 'deviceFilter',
   list_conditional_access_policies: 'policyFilter',
+  list_role_definitions: 'roleDefinitionFilter',
+  list_role_assignments: 'roleAssignmentFilter',
 }
 
 /** The subBlock each operation reads its `$search` term from. */
@@ -127,6 +147,12 @@ const SEARCH_FIELD_BY_OPERATION: Record<string, string> = {
   list_service_principals: 'servicePrincipalSearch',
   list_devices: 'deviceSearch',
 }
+
+/** Operations that add or remove licenses, sharing the SKU fields. */
+const LICENSE_CHANGE_OPERATIONS = ['assign_license', 'assign_group_license']
+
+/** Operations that add or remove a group owner. */
+const GROUP_OWNER_OPERATIONS = ['add_group_owner', 'remove_group_owner']
 
 /** Operations that act on a single device object. */
 const DEVICE_ID_OPERATIONS = ['get_device']
@@ -143,7 +169,7 @@ export const MicrosoftAdBlock: BlockConfig = {
   name: 'Azure AD',
   description: 'Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)',
   longDescription:
-    'Create, update, and delete users and groups, manage group memberships, assign and remove licenses, reset passwords, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.',
+    'Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.',
   docsLink: 'https://docs.sim.ai/integrations/microsoft_ad',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -252,6 +278,55 @@ export const MicrosoftAdBlock: BlockConfig = {
         get_conditional_access_policy: [
           { text: 'Fetch conditional access policy', field: 'policyId', core: true },
         ],
+        list_direct_reports: [{ text: 'List direct reports of', field: 'userId', core: true }],
+        set_manager: [
+          { text: 'Set the manager of', field: 'userId', core: true },
+          { text: 'to', field: 'managerId', core: true },
+        ],
+        remove_manager: [{ text: 'Remove the manager of', field: 'userId', core: true }],
+        invite_guest: [{ text: 'Invite guest', field: 'invitedUserEmailAddress', core: true }],
+        list_deleted_items: [
+          'List deleted directory objects',
+          { text: ', of type', field: 'objectType' },
+        ],
+        restore_deleted_item: [
+          { text: 'Restore deleted object', field: 'deletedItemId', core: true },
+        ],
+        list_group_owners: [{ text: 'List owners of group', field: 'groupId', core: true }],
+        add_group_owner: [
+          { text: 'Add owner', field: 'ownerId', core: true },
+          { text: 'to group', field: 'groupId', core: true },
+        ],
+        remove_group_owner: [
+          { text: 'Remove owner', field: 'ownerId', core: true },
+          { text: 'from group', field: 'groupId', core: true },
+        ],
+        create_temporary_access_pass: [
+          { text: 'Create a Temporary Access Pass for', field: 'userId', core: true },
+        ],
+        list_role_definitions: [
+          'List role definitions',
+          { text: ', where', field: 'roleDefinitionFilter' },
+        ],
+        list_role_assignments: [
+          'List role assignments',
+          { text: ', where', field: 'roleAssignmentFilter' },
+        ],
+        create_role_assignment: [
+          { text: 'Assign role', field: 'roleDefinitionId', core: true },
+          { text: 'to', field: 'principalId', core: true },
+        ],
+        delete_role_assignment: [
+          { text: 'Remove role assignment', field: 'roleAssignmentId', core: true },
+        ],
+        assign_group_license: [
+          { text: 'Change licenses for group', field: 'groupId', core: true },
+          { text: ', adding', field: 'addSkuIds' },
+          { text: ', removing', field: 'removeSkuIds' },
+        ],
+        reprocess_license_assignment: [
+          { text: 'Reprocess licenses for', field: 'userId', core: true },
+        ],
       },
     },
   },
@@ -305,6 +380,22 @@ export const MicrosoftAdBlock: BlockConfig = {
           id: 'list_conditional_access_policies',
         },
         { label: 'Get Conditional Access Policy', id: 'get_conditional_access_policy' },
+        { label: 'List Direct Reports', id: 'list_direct_reports' },
+        { label: 'Set Manager', id: 'set_manager' },
+        { label: 'Remove Manager', id: 'remove_manager' },
+        { label: 'Invite Guest', id: 'invite_guest' },
+        { label: 'List Deleted Users or Groups', id: 'list_deleted_items' },
+        { label: 'Restore Deleted User or Group', id: 'restore_deleted_item' },
+        { label: 'List Group Owners', id: 'list_group_owners' },
+        { label: 'Add Group Owner', id: 'add_group_owner' },
+        { label: 'Remove Group Owner', id: 'remove_group_owner' },
+        { label: 'Create Temporary Access Pass', id: 'create_temporary_access_pass' },
+        { label: 'List Role Definitions', id: 'list_role_definitions' },
+        { label: 'List Role Assignments', id: 'list_role_assignments' },
+        { label: 'Create Role Assignment', id: 'create_role_assignment' },
+        { label: 'Delete Role Assignment', id: 'delete_role_assignment' },
+        { label: 'Assign Group License', id: 'assign_group_license' },
+        { label: 'Reprocess License Assignment', id: 'reprocess_license_assignment' },
       ],
       value: () => 'list_users',
     },
@@ -313,7 +404,7 @@ export const MicrosoftAdBlock: BlockConfig = {
       title: 'Microsoft Account',
       type: 'oauth-input',
       serviceId: 'microsoft-ad',
-      requiredScopes: getScopesForService('microsoft-ad'),
+      requiredScopes: getDefaultToolScopesForProvider('microsoft-ad'),
       required: true,
     },
     // User ID field (for get, update, delete user)
@@ -598,21 +689,21 @@ export const MicrosoftAdBlock: BlockConfig = {
       title: 'Licenses To Add',
       type: 'short-input',
       placeholder: 'Comma-separated SKU IDs (GUIDs)',
-      condition: { field: 'operation', value: 'assign_license' },
+      condition: { field: 'operation', value: LICENSE_CHANGE_OPERATIONS },
     },
     {
       id: 'removeSkuIds',
       title: 'Licenses To Remove',
       type: 'short-input',
       placeholder: 'Comma-separated SKU IDs (GUIDs)',
-      condition: { field: 'operation', value: 'assign_license' },
+      condition: { field: 'operation', value: LICENSE_CHANGE_OPERATIONS },
     },
     {
       id: 'disabledPlanIds',
       title: 'Disabled Service Plans',
       type: 'short-input',
       placeholder: 'Comma-separated service plan IDs to disable on the added licenses',
-      condition: { field: 'operation', value: 'assign_license' },
+      condition: { field: 'operation', value: LICENSE_CHANGE_OPERATIONS },
       mode: 'advanced',
     },
     {
@@ -820,6 +911,175 @@ export const MicrosoftAdBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_conditional_access_policies' },
       mode: 'advanced',
     },
+    {
+      id: 'groupMemberScope',
+      title: 'Membership',
+      type: 'dropdown',
+      options: [
+        { label: 'Direct Members', id: 'direct' },
+        { label: 'Include Nested Groups', id: 'transitive' },
+      ],
+      value: () => 'direct',
+      condition: { field: 'operation', value: 'list_group_members' },
+    },
+    {
+      id: 'managerId',
+      title: 'Manager ID',
+      type: 'short-input',
+      placeholder: 'Object ID of the new manager',
+      condition: { field: 'operation', value: 'set_manager' },
+      required: { field: 'operation', value: 'set_manager' },
+    },
+    {
+      id: 'ownerId',
+      title: 'Owner ID',
+      type: 'short-input',
+      placeholder: 'Object ID of the user or service principal',
+      condition: { field: 'operation', value: GROUP_OWNER_OPERATIONS },
+      required: { field: 'operation', value: GROUP_OWNER_OPERATIONS },
+    },
+    {
+      id: 'invitedUserEmailAddress',
+      title: 'Guest Email',
+      type: 'short-input',
+      placeholder: 'e.g., partner@example.com',
+      condition: { field: 'operation', value: 'invite_guest' },
+      required: { field: 'operation', value: 'invite_guest' },
+    },
+    {
+      id: 'inviteRedirectUrl',
+      title: 'Redirect URL',
+      type: 'short-input',
+      placeholder: 'e.g., https://myapps.microsoft.com',
+      value: () => 'https://myapps.microsoft.com',
+      condition: { field: 'operation', value: 'invite_guest' },
+      required: { field: 'operation', value: 'invite_guest' },
+    },
+    {
+      id: 'invitedUserDisplayName',
+      title: 'Guest Display Name',
+      type: 'short-input',
+      placeholder: 'e.g., Jane Partner',
+      condition: { field: 'operation', value: 'invite_guest' },
+    },
+    {
+      id: 'sendInvitationMessage',
+      title: 'Send Invitation Email',
+      type: 'dropdown',
+      options: [
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => 'true',
+      condition: { field: 'operation', value: 'invite_guest' },
+    },
+    {
+      id: 'customizedMessageBody',
+      title: 'Invitation Message',
+      type: 'long-input',
+      placeholder: 'Optional message added to the invitation email',
+      condition: { field: 'operation', value: 'invite_guest' },
+      mode: 'advanced',
+    },
+    {
+      id: 'objectType',
+      title: 'Object Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Users', id: 'user' },
+        { label: 'Groups', id: 'group' },
+      ],
+      value: () => 'user',
+      condition: { field: 'operation', value: 'list_deleted_items' },
+    },
+    {
+      id: 'deletedItemId',
+      title: 'Deleted Object ID',
+      type: 'short-input',
+      placeholder: 'Object ID of the deleted user or group',
+      condition: { field: 'operation', value: 'restore_deleted_item' },
+      required: { field: 'operation', value: 'restore_deleted_item' },
+    },
+    {
+      id: 'lifetimeInMinutes',
+      title: 'Lifetime (Minutes)',
+      type: 'short-input',
+      placeholder: '10 to 43200; leave empty for the tenant default',
+      condition: { field: 'operation', value: 'create_temporary_access_pass' },
+    },
+    {
+      id: 'isUsableOnce',
+      title: 'Usable Once',
+      type: 'dropdown',
+      options: [
+        { label: 'Tenant Default', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'create_temporary_access_pass' },
+    },
+    {
+      id: 'startDateTime',
+      title: 'Start Time',
+      type: 'short-input',
+      placeholder: 'ISO 8601 timestamp; leave empty to start now',
+      condition: { field: 'operation', value: 'create_temporary_access_pass' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 timestamp with a UTC offset for when a Temporary Access Pass should become usable. Return ONLY the timestamp.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'roleDefinitionFilter',
+      title: 'Filter',
+      type: 'short-input',
+      placeholder: "e.g., displayName eq 'User Administrator'",
+      condition: { field: 'operation', value: 'list_role_definitions' },
+      mode: 'advanced',
+    },
+    {
+      id: 'roleAssignmentFilter',
+      title: 'Filter',
+      type: 'short-input',
+      placeholder: "e.g., principalId eq '<object ID>'",
+      condition: { field: 'operation', value: 'list_role_assignments' },
+    },
+    {
+      id: 'principalId',
+      title: 'Principal ID',
+      type: 'short-input',
+      placeholder: 'Object ID of the user, group or service principal',
+      condition: { field: 'operation', value: 'create_role_assignment' },
+      required: { field: 'operation', value: 'create_role_assignment' },
+    },
+    {
+      id: 'roleDefinitionId',
+      title: 'Role Definition ID',
+      type: 'short-input',
+      placeholder: 'ID from List Role Definitions',
+      condition: { field: 'operation', value: 'create_role_assignment' },
+      required: { field: 'operation', value: 'create_role_assignment' },
+    },
+    {
+      id: 'directoryScopeId',
+      title: 'Scope',
+      type: 'short-input',
+      placeholder: '/ for the whole tenant, or /administrativeUnits/{id}',
+      condition: { field: 'operation', value: 'create_role_assignment' },
+      mode: 'advanced',
+    },
+    {
+      id: 'roleAssignmentId',
+      title: 'Role Assignment ID',
+      type: 'short-input',
+      placeholder: 'ID from List Role Assignments',
+      condition: { field: 'operation', value: 'delete_role_assignment' },
+      required: { field: 'operation', value: 'delete_role_assignment' },
+    },
   ],
   tools: {
     access: [
@@ -860,6 +1120,22 @@ export const MicrosoftAdBlock: BlockConfig = {
       'microsoft_ad_list_user_devices',
       'microsoft_ad_list_conditional_access_policies',
       'microsoft_ad_get_conditional_access_policy',
+      'microsoft_ad_list_direct_reports',
+      'microsoft_ad_set_manager',
+      'microsoft_ad_remove_manager',
+      'microsoft_ad_invite_guest',
+      'microsoft_ad_list_deleted_items',
+      'microsoft_ad_restore_deleted_item',
+      'microsoft_ad_list_group_owners',
+      'microsoft_ad_add_group_owner',
+      'microsoft_ad_remove_group_owner',
+      'microsoft_ad_create_temporary_access_pass',
+      'microsoft_ad_list_role_definitions',
+      'microsoft_ad_list_role_assignments',
+      'microsoft_ad_create_role_assignment',
+      'microsoft_ad_delete_role_assignment',
+      'microsoft_ad_assign_group_license',
+      'microsoft_ad_reprocess_license_assignment',
     ],
     config: {
       tool: (params) => `microsoft_ad_${params.operation}`,
@@ -885,6 +1161,21 @@ export const MicrosoftAdBlock: BlockConfig = {
           result.transitive = params.membershipScope
             ? params.membershipScope === 'transitive'
             : (parseOptionalBooleanInput(toolCallArg(context, params.transitive)) ?? false)
+        } else if (operation === 'list_group_members') {
+          // Its own dropdown, so a scope left over from List User Memberships never applies here.
+          result.transitive = params.groupMemberScope
+            ? params.groupMemberScope === 'transitive'
+            : (parseOptionalBooleanInput(toolCallArg(context, params.transitive)) ?? false)
+        }
+        if (operation === 'invite_guest') {
+          result.sendInvitationMessage =
+            parseOptionalBooleanInput(params.sendInvitationMessage) ?? false
+        }
+        if (operation === 'create_temporary_access_pass') {
+          const lifetime = Number(params.lifetimeInMinutes)
+          result.lifetimeInMinutes =
+            params.lifetimeInMinutes && Number.isFinite(lifetime) ? lifetime : undefined
+          result.isUsableOnce = parseOptionalBooleanInput(params.isUsableOnce)
         }
         if (operation === 'set_password') {
           result.forceChangePasswordNextSignIn =
@@ -971,6 +1262,25 @@ export const MicrosoftAdBlock: BlockConfig = {
     membershipScope: { type: 'string' },
     policyId: { type: 'string' },
     policyFilter: { type: 'string' },
+    groupMemberScope: { type: 'string' },
+    managerId: { type: 'string' },
+    ownerId: { type: 'string' },
+    invitedUserEmailAddress: { type: 'string' },
+    inviteRedirectUrl: { type: 'string' },
+    invitedUserDisplayName: { type: 'string' },
+    sendInvitationMessage: { type: 'string' },
+    customizedMessageBody: { type: 'string' },
+    objectType: { type: 'string' },
+    deletedItemId: { type: 'string' },
+    lifetimeInMinutes: { type: 'string' },
+    isUsableOnce: { type: 'string' },
+    startDateTime: { type: 'string' },
+    roleDefinitionFilter: { type: 'string' },
+    roleAssignmentFilter: { type: 'string' },
+    principalId: { type: 'string' },
+    roleDefinitionId: { type: 'string' },
+    directoryScopeId: { type: 'string' },
+    roleAssignmentId: { type: 'string' },
   },
   outputs: {
     users: {
@@ -1097,7 +1407,8 @@ export const MicrosoftAdBlock: BlockConfig = {
     },
     accepted: {
       type: 'boolean',
-      description: 'True when Graph accepted the password reset for asynchronous processing',
+      description:
+        'True when Graph accepted the password reset or group license change for asynchronous processing',
     },
     forceChangePasswordNextSignIn: {
       type: 'boolean',
@@ -1108,6 +1419,79 @@ export const MicrosoftAdBlock: BlockConfig = {
     updated: { type: 'boolean', description: 'True when the resource was updated' },
     deleted: { type: 'boolean', description: 'True when the resource was deleted' },
     revoked: { type: 'boolean', description: "True when the user's sign-in sessions were revoked" },
+    directReports: {
+      type: 'array',
+      description:
+        'Users and contacts reporting directly to the user (id, displayName, mail, odataType, userPrincipalName)',
+    },
+    directReportCount: { type: 'number', description: 'Number of direct reports returned' },
+    managerId: { type: 'string', description: 'Object ID of the manager that was set' },
+    owners: {
+      type: 'array',
+      description: 'Group owners (id, displayName, mail, odataType, userPrincipalName)',
+    },
+    ownerCount: { type: 'number', description: 'Number of group owners returned' },
+    ownerId: { type: 'string', description: 'Object ID of the owner the operation acted on' },
+    invitationId: { type: 'string', description: 'ID of the guest invitation' },
+    invitedUserId: { type: 'string', description: 'Object ID of the invited guest user' },
+    invitedUserEmailAddress: { type: 'string', description: 'Email address that was invited' },
+    inviteRedeemUrl: {
+      type: 'string',
+      description: 'Link the guest opens to accept the invitation',
+    },
+    status: { type: 'string', description: 'Invitation status, such as PendingAcceptance' },
+    deletedItems: {
+      type: 'array',
+      description:
+        'Deleted users or groups that can still be restored (id, displayName, userPrincipalName, mail, deletedDateTime, odataType)',
+    },
+    deletedItemCount: { type: 'number', description: 'Number of deleted objects returned' },
+    restored: { type: 'boolean', description: 'True when the deleted object was restored' },
+    id: {
+      type: 'string',
+      description: 'Object ID of the restored object, or ID of the Temporary Access Pass',
+    },
+    odataType: { type: 'string', description: 'Directory object type of the restored object' },
+    temporaryAccessPass: {
+      type: 'string',
+      description: 'The Temporary Access Pass passcode, returned only when it is created',
+    },
+    startDateTime: { type: 'string', description: 'When the Temporary Access Pass becomes usable' },
+    lifetimeInMinutes: {
+      type: 'number',
+      description: 'How long the Temporary Access Pass is valid, in minutes',
+    },
+    isUsableOnce: {
+      type: 'boolean',
+      description: 'Whether the Temporary Access Pass can be used only once',
+    },
+    isUsable: { type: 'boolean', description: 'Whether the Temporary Access Pass can be used now' },
+    methodUsabilityReason: {
+      type: 'string',
+      description: 'Why the Temporary Access Pass is or is not usable',
+    },
+    roleDefinitions: {
+      type: 'array',
+      description:
+        'Administrator role definitions (id, displayName, description, isBuiltIn, isEnabled, templateId)',
+    },
+    roleDefinitionCount: { type: 'number', description: 'Number of role definitions returned' },
+    roleAssignments: {
+      type: 'array',
+      description:
+        'Administrator role assignments (id, principalId, roleDefinitionId, directoryScopeId)',
+    },
+    roleAssignmentCount: { type: 'number', description: 'Number of role assignments returned' },
+    roleAssignment: {
+      type: 'json',
+      description:
+        'The administrator role assignment that was created (id, principalId, roleDefinitionId, directoryScopeId)',
+    },
+    roleAssignmentId: { type: 'string', description: 'ID of the role assignment that was removed' },
+    reprocessed: {
+      type: 'boolean',
+      description: "True when the user's group-based licenses were reprocessed",
+    },
     nextLink: {
       type: 'string',
       description: 'Continuation URL for the next page, present only when more results exist',

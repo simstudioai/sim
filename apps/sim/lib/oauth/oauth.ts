@@ -231,6 +231,37 @@ const ONEDRIVE_DEFAULT_TOOL_SCOPES = [
  */
 const ONEDRIVE_SHARED_DRIVE_SCOPES = ['Files.Read.All', 'Files.ReadWrite.All']
 
+const MICROSOFT_AD_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'User.ReadWrite.All',
+  'Group.ReadWrite.All',
+  'GroupMember.ReadWrite.All',
+  'LicenseAssignment.Read.All',
+  'LicenseAssignment.ReadWrite.All',
+  'UserAuthenticationMethod.ReadWrite.All',
+  'AuditLog.Read.All',
+  'Application.Read.All',
+  'AppRoleAssignment.ReadWrite.All',
+  'RoleManagement.ReadWrite.Directory',
+  'Device.Read.All',
+  'Policy.Read.All',
+  'offline_access',
+]
+
+/**
+ * Microsoft Graph permissions that `User.ReadWrite.All` does not cover: setting a password
+ * profile, and restoring or permanently deleting users. Optional, so an account connected before
+ * Sim requested them stays valid; only Set Password and user restores fail for it until it is
+ * reconnected.
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const MICROSOFT_AD_OPTIONAL_SCOPES = [
+  'User-PasswordProfile.ReadWrite.All',
+  'User.DeleteRestore.All',
+]
+
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
  * them stays valid; only those tools fail for it, with an error that asks for a reconnect.
@@ -696,24 +727,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         icon: AzureIcon,
         baseProviderIcon: MicrosoftIcon,
         serviceAccountProviderId: 'microsoft-app-service-account',
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'User.ReadWrite.All',
-          'Group.ReadWrite.All',
-          'GroupMember.ReadWrite.All',
-          'LicenseAssignment.Read.All',
-          'LicenseAssignment.ReadWrite.All',
-          'UserAuthenticationMethod.ReadWrite.All',
-          'AuditLog.Read.All',
-          'Application.Read.All',
-          'AppRoleAssignment.ReadWrite.All',
-          'RoleManagement.ReadWrite.Directory',
-          'Device.Read.All',
-          'Policy.Read.All',
-          'offline_access',
-        ],
+        scopes: [...MICROSOFT_AD_DEFAULT_TOOL_SCOPES, ...MICROSOFT_AD_OPTIONAL_SCOPES],
+        defaultToolScopes: MICROSOFT_AD_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_AD_OPTIONAL_SCOPES,
       },
       'azure-data-explorer': {
         name: 'Azure Data Explorer',

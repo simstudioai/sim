@@ -12,7 +12,7 @@ export const deleteUserTool: ToolConfig<
   id: 'microsoft_ad_delete_user',
   name: 'Delete Azure AD User',
   description:
-    'Delete a user from Azure AD (Microsoft Entra ID). The user is moved to a temporary container and can be restored within 30 days.',
+    'Delete a user from Azure AD (Microsoft Entra ID). The user is moved to deleted items and can be restored within 30 days. The signed-in user needs User Administrator or Privileged Authentication Administrator. Deleting a user who holds an administrator role needs a higher administrator role and the Directory.AccessAsUser.All permission, which Sim does not request.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: 'nested-error-object',

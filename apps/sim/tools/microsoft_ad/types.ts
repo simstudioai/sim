@@ -81,6 +81,7 @@ export interface MicrosoftAdDeleteGroupParams extends MicrosoftAdBaseParams {
 
 export interface MicrosoftAdListGroupMembersParams extends MicrosoftAdBaseParams {
   groupId?: string
+  transitive?: boolean
   top?: number
   nextLink?: string
 }
@@ -867,3 +868,224 @@ export interface MicrosoftAdRemoveGroupMemberResponse extends ToolResponse {
     memberId: string
   }
 }
+
+export interface MicrosoftAdListDirectReportsParams extends MicrosoftAdBaseParams {
+  userId?: string
+  top?: number
+  nextLink?: string
+}
+
+export interface MicrosoftAdListDirectReportsResponse extends ToolResponse {
+  output: {
+    directReports: Array<Record<string, unknown>>
+    directReportCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdSetManagerParams extends MicrosoftAdBaseParams {
+  userId: string
+  managerId: string
+}
+
+export interface MicrosoftAdSetManagerResponse extends ToolResponse {
+  output: {
+    updated: boolean
+    userId: string
+    managerId: string
+  }
+}
+
+export interface MicrosoftAdRemoveManagerParams extends MicrosoftAdBaseParams {
+  userId: string
+}
+
+export interface MicrosoftAdRemoveManagerResponse extends ToolResponse {
+  output: {
+    removed: boolean
+    userId: string
+  }
+}
+
+export interface MicrosoftAdInviteGuestParams extends MicrosoftAdBaseParams {
+  invitedUserEmailAddress: string
+  inviteRedirectUrl: string
+  invitedUserDisplayName?: string
+  sendInvitationMessage?: boolean
+  customizedMessageBody?: string
+}
+
+export interface MicrosoftAdInviteGuestResponse extends ToolResponse {
+  output: {
+    invitationId: string | null
+    invitedUserId: string | null
+    invitedUserEmailAddress: string | null
+    inviteRedeemUrl: string | null
+    status: string | null
+  }
+}
+
+export interface MicrosoftAdListDeletedItemsParams extends MicrosoftAdBaseParams {
+  objectType?: string
+  top?: number
+  nextLink?: string
+}
+
+export interface MicrosoftAdListDeletedItemsResponse extends ToolResponse {
+  output: {
+    deletedItems: Array<Record<string, unknown>>
+    deletedItemCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdRestoreDeletedItemParams extends MicrosoftAdBaseParams {
+  deletedItemId: string
+}
+
+export interface MicrosoftAdRestoreDeletedItemResponse extends ToolResponse {
+  output: {
+    restored: boolean
+    id: string | null
+    displayName: string | null
+    odataType: string | null
+  }
+}
+
+export interface MicrosoftAdListGroupOwnersParams extends MicrosoftAdBaseParams {
+  groupId?: string
+  top?: number
+  nextLink?: string
+}
+
+export interface MicrosoftAdListGroupOwnersResponse extends ToolResponse {
+  output: {
+    owners: Array<Record<string, unknown>>
+    ownerCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdGroupOwnerParams extends MicrosoftAdBaseParams {
+  groupId: string
+  ownerId: string
+}
+
+export interface MicrosoftAdAddGroupOwnerResponse extends ToolResponse {
+  output: {
+    added: boolean
+    groupId: string
+    ownerId: string
+  }
+}
+
+export interface MicrosoftAdRemoveGroupOwnerResponse extends ToolResponse {
+  output: {
+    removed: boolean
+    groupId: string
+    ownerId: string
+  }
+}
+
+export interface MicrosoftAdCreateTemporaryAccessPassParams extends MicrosoftAdBaseParams {
+  userId: string
+  lifetimeInMinutes?: number
+  isUsableOnce?: boolean
+  startDateTime?: string
+}
+
+export interface MicrosoftAdCreateTemporaryAccessPassResponse extends ToolResponse {
+  output: {
+    id: string | null
+    temporaryAccessPass: string | null
+    startDateTime: string | null
+    lifetimeInMinutes: number | null
+    isUsableOnce: boolean | null
+    isUsable: boolean | null
+    methodUsabilityReason: string | null
+  }
+}
+
+export interface MicrosoftAdListRoleDefinitionsParams extends MicrosoftAdBaseParams {
+  filter?: string
+  nextLink?: string
+}
+
+export interface MicrosoftAdListRoleDefinitionsResponse extends ToolResponse {
+  output: {
+    roleDefinitions: Array<Record<string, unknown>>
+    roleDefinitionCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdListRoleAssignmentsParams extends MicrosoftAdBaseParams {
+  filter?: string
+  nextLink?: string
+}
+
+export interface MicrosoftAdListRoleAssignmentsResponse extends ToolResponse {
+  output: {
+    roleAssignments: Array<Record<string, unknown>>
+    roleAssignmentCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdCreateRoleAssignmentParams extends MicrosoftAdBaseParams {
+  principalId: string
+  roleDefinitionId: string
+  directoryScopeId?: string
+}
+
+export interface MicrosoftAdCreateRoleAssignmentResponse extends ToolResponse {
+  output: {
+    roleAssignment: Record<string, unknown>
+  }
+}
+
+export interface MicrosoftAdDeleteRoleAssignmentParams extends MicrosoftAdBaseParams {
+  roleAssignmentId: string
+}
+
+export interface MicrosoftAdDeleteRoleAssignmentResponse extends ToolResponse {
+  output: {
+    deleted: boolean
+    roleAssignmentId: string
+  }
+}
+
+export interface MicrosoftAdAssignGroupLicenseParams extends MicrosoftAdBaseParams {
+  groupId: string
+  addSkuIds?: string
+  removeSkuIds?: string
+  disabledPlanIds?: string
+}
+
+export interface MicrosoftAdAssignGroupLicenseResponse extends ToolResponse {
+  output: {
+    accepted: boolean
+    groupId: string
+  }
+}
+
+export interface MicrosoftAdReprocessLicenseAssignmentParams extends MicrosoftAdBaseParams {
+  userId: string
+}
+
+export interface MicrosoftAdReprocessLicenseAssignmentResponse extends ToolResponse {
+  output: {
+    reprocessed: boolean
+    userId: string | null
+  }
+}
+
+export const ROLE_ASSIGNMENT_OUTPUT_PROPERTIES = {
+  id: { type: 'string', description: 'Role assignment ID' },
+  principalId: { type: 'string', description: 'Object ID of the user, group or service principal' },
+  roleDefinitionId: { type: 'string', description: 'ID of the assigned role definition' },
+  directoryScopeId: {
+    type: 'string',
+    description: 'Scope of the assignment, "/" for the whole tenant',
+  },
+} as const satisfies Record<string, OutputProperty>
