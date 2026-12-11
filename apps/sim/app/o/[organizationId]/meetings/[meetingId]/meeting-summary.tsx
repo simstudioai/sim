@@ -18,7 +18,7 @@ function RetrySummary({ organizationId, meeting }: MeetingSummaryProps) {
   const { mutate: retry, isPending } = useRetryMeetingSummary(organizationId, meeting.id)
   return (
     <Chip
-      variant='primary'
+      variant='border'
       disabled={isPending}
       onClick={() => retry(undefined, { onError: (error) => toast.error(error.message) })}
     >

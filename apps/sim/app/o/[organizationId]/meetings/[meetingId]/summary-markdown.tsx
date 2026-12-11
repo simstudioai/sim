@@ -7,20 +7,63 @@ import { defaultRehypePlugins, Streamdown } from 'streamdown'
 /** Meeting text is untrusted, so the plugin that turns raw HTML into elements is left out. */
 const REHYPE_PLUGINS = [defaultRehypePlugins.sanitize, defaultRehypePlugins.harden]
 
-/** An image would be fetched from wherever the text says as soon as the page opens. */
-const DISALLOWED_ELEMENTS = ['img']
-
 const LINK_CLASS =
-  'text-[var(--brand-blue)] no-underline hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
+  'text-[var(--brand-blue)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--brand-secondary)]'
 
-const PROSE_CLASS = [
-  'prose prose-base dark:prose-invert max-w-none break-words text-[var(--text-primary)]',
-  'prose-headings:mt-6 prose-headings:mb-2 prose-headings:font-medium prose-headings:text-[var(--text-primary)] prose-headings:text-base',
-  'prose-p:my-2 prose-p:text-[var(--text-primary)] prose-p:text-base',
-  'prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-li:text-[var(--text-primary)] prose-li:text-base',
-  'prose-strong:font-medium prose-strong:text-[var(--text-primary)]',
-  'prose-hr:my-6 prose-hr:border-[var(--border)]',
-].join(' ')
+const heading = ({ children }: ComponentProps<'h3'>) => (
+  <h3 className='mt-6 mb-2 font-medium text-[var(--text-primary)] text-base'>{children}</h3>
+)
+
+/** The page's title is its only other heading, so a summary's are all one level. */
+const COMPONENTS = {
+  h1: heading,
+  h2: heading,
+  h3: heading,
+  h4: heading,
+  h5: heading,
+  h6: heading,
+  p: ({ children }: ComponentProps<'p'>) => <p className='my-2'>{children}</p>,
+  ul: ({ children }: ComponentProps<'ul'>) => (
+    <ul className='my-2 list-disc space-y-1.5 pl-5 marker:text-[var(--text-icon)] [&_ol]:my-1.5 [&_ul]:my-1.5'>
+      {children}
+    </ul>
+  ),
+  ol: ({ children, start }: ComponentProps<'ol'>) => (
+    <ol
+      start={start}
+      className='my-2 list-decimal space-y-1.5 pl-5 marker:text-[var(--text-icon)] [&_ol]:my-1.5 [&_ul]:my-1.5'
+    >
+      {children}
+    </ol>
+  ),
+  li: ({ children }: ComponentProps<'li'>) => <li>{children}</li>,
+  strong: ({ children }: ComponentProps<'strong'>) => (
+    <strong className='font-medium'>{children}</strong>
+  ),
+  blockquote: ({ children }: ComponentProps<'blockquote'>) => (
+    <blockquote className='my-2 border-[var(--border)] border-l-2 pl-4'>{children}</blockquote>
+  ),
+  hr: () => <hr className='my-6 border-[var(--border)]' />,
+  pre: ({ children }: ComponentProps<'pre'>) => (
+    <pre className='my-2 overflow-x-auto rounded-lg bg-[var(--surface-5)] p-3'>{children}</pre>
+  ),
+  code: ({ children }: ComponentProps<'code'>) => (
+    <code className='rounded bg-[var(--surface-5)] px-1 font-mono text-small'>{children}</code>
+  ),
+  table: ({ children }: ComponentProps<'table'>) => (
+    <div className='my-2 overflow-x-auto'>
+      <table className='w-full text-sm'>{children}</table>
+    </div>
+  ),
+  th: ({ children }: ComponentProps<'th'>) => (
+    <th className='border-[var(--border)] border-b px-3 py-2 text-left font-medium'>{children}</th>
+  ),
+  td: ({ children }: ComponentProps<'td'>) => (
+    <td className='border-[var(--border)] border-b px-3 py-2'>{children}</td>
+  ),
+  /** Showing it would fetch it from wherever the text says as soon as the page opens. */
+  img: ({ alt }: ComponentProps<'img'>) => <>{alt}</>,
+}
 
 /** The transcript line a link names, if it is a link to this meeting. */
 function linkedLine(url: URL, meetingPath: string): number | null {
@@ -66,6 +109,7 @@ interface SummaryMarkdownProps {
 export function SummaryMarkdown({ children, meetingPath }: SummaryMarkdownProps) {
   const components = useMemo(
     () => ({
+      ...COMPONENTS,
       a: ({ href, children: label }: ComponentProps<'a'>) => (
         <SummaryLink href={href} meetingPath={meetingPath}>
           {label}
@@ -75,13 +119,12 @@ export function SummaryMarkdown({ children, meetingPath }: SummaryMarkdownProps)
     [meetingPath]
   )
   return (
-    <div className={PROSE_CLASS}>
+    <div className='mt-5 break-words text-[var(--text-primary)] text-base leading-relaxed'>
       <Streamdown
         mode='static'
         controls={false}
         components={components}
         rehypePlugins={REHYPE_PLUGINS}
-        disallowedElements={DISALLOWED_ELEMENTS}
       >
         {children}
       </Streamdown>

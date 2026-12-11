@@ -9,11 +9,5 @@ const LENGTH = { id: 'length', header: 'Length' }
 export const MEETING_COLUMNS: Record<MeetingView, readonly ResourceColumn[]> = {
   mine: [TITLE, SUMMARY, DATE, LENGTH],
   shared: [TITLE, SUMMARY, { id: 'owner', header: 'Owner', widthMultiplier: 1.2 }, DATE, LENGTH],
-  deleted: [
-    TITLE,
-    SUMMARY,
-    DATE,
-    { id: 'deleted', header: 'Deleted' },
-    { id: 'restore', header: '', widthMultiplier: 0.8 },
-  ],
+  deleted: [TITLE, SUMMARY, DATE, { id: 'deleted', header: 'Deleted' }],
 }

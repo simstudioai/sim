@@ -90,14 +90,16 @@ function SharedPersonRow({
         </Chip>
       </div>
       {emailFailed && (
-        <div role='status' className='flex flex-wrap items-center gap-1'>
+        <div role='status' className='flex flex-wrap items-center gap-1 pl-6'>
           <p className='mr-auto text-[var(--text-error)] text-caption'>
             Shared, but the email didn't send
           </p>
-          <Chip disabled={resend.isPending} onClick={resendEmail}>
-            {resend.isPending ? 'Sending' : 'Resend email'}
-          </Chip>
-          <Chip onClick={() => void copyLink()}>Copy link</Chip>
+          <div className='flex gap-1'>
+            <Chip disabled={resend.isPending} onClick={resendEmail}>
+              {resend.isPending ? 'Sending' : 'Resend email'}
+            </Chip>
+            <Chip onClick={() => void copyLink()}>Copy link</Chip>
+          </div>
         </div>
       )}
     </li>
@@ -126,14 +128,13 @@ export function ShareMeetingModal({
 
   const people = shares.data ?? []
   const hasAccess = new Set([meeting.owner.id, ...people.map(({ userId }) => userId)])
-  const options = (roster.data?.members ?? [])
-    .filter(({ userId, suspendedAt }) => !suspendedAt && !hasAccess.has(userId))
-    .map(({ userId, name, email, image }) => ({
-      value: userId,
-      label: name,
-      detail: email,
-      iconElement: <Avatar size='xs' name={name} src={image} aria-hidden />,
-    }))
+  const candidates = (roster.data?.members ?? []).filter(
+    ({ userId, suspendedAt }) => !suspendedAt && !hasAccess.has(userId)
+  )
+  const selectedNames = candidates
+    .filter(({ userId }) => selected.includes(userId))
+    .map(({ name }) => name)
+    .join(', ')
 
   const close = () => {
     setSelected([])
@@ -183,12 +184,18 @@ export function ShareMeetingModal({
               aria-label='Add people'
               multiSelect
               searchable
-              options={options}
+              options={candidates.map(({ userId, name, email, image }) => ({
+                value: userId,
+                label: `${name} · ${email}`,
+                iconElement: <Avatar size='xs' name={name} src={image} aria-hidden />,
+              }))}
               multiSelectValues={selected}
               onMultiSelectChange={(next) => {
                 setSelected(next)
                 if (share.isError) share.reset()
               }}
+              overlayContent={selectedNames || undefined}
+              overlayLabel={selectedNames || undefined}
               placeholder='Add people in your organization'
               searchPlaceholder='Search people...'
               emptyMessage='No one to add'
