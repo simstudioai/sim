@@ -48,17 +48,28 @@ export function buildEventDateTime(value: string, timeZone: string | undefined):
   return result
 }
 
-/** Normalize a comma/newline-separated string or array of attendee emails into `[{ email }]`. */
-export function normalizeAttendees(
-  attendees: string | string[] | undefined
-): Array<{ email: string }> {
-  if (!attendees) return []
+/**
+ * Normalizes attendees into `[{ email }]`: comma-separated emails, a list of emails or of another
+ * event's attendee objects, or either list as JSON text. Entries without an email are skipped.
+ */
+export function normalizeAttendees(attendees: unknown): Array<{ email: string }> {
+  return attendeeEntries(attendees).flatMap((entry) => {
+    const email = trimmed(isRecordLike(entry) ? entry.email : entry)
+    return email ? [{ email }] : []
+  })
+}
 
-  const list = Array.isArray(attendees)
-    ? attendees
-    : attendees.split(',').map((email) => email.trim())
-
-  return list.filter((email) => email.length > 0).map((email) => ({ email }))
+/** The entries of an attendee list, which a resolved reference may deliver as JSON text. */
+function attendeeEntries(attendees: unknown): unknown[] {
+  if (Array.isArray(attendees)) return attendees
+  if (typeof attendees !== 'string') return []
+  if (attendees.trim().startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(attendees)
+      if (Array.isArray(parsed)) return parsed
+    } catch {}
+  }
+  return attendees.split(',')
 }
 
 /**
