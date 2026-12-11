@@ -78,13 +78,22 @@ describe('Search MCP client connection', () => {
     )
   })
 
-  it('offers only the apps the organization allows, and Databricks only by its own address', async () => {
-    await render(ENDPOINT, ['claude', 'command-line'])
-    expect(await offeredClients()).toEqual(['Claude', 'Codex', 'Claude Code'])
-
-    await act(async () => root.unmount())
-    root = createRoot(container)
-    await render(ENDPOINT, ['devin', 'https://example.cloud.databricks.com'])
-    expect(await offeredClients()).toEqual(['Devin', 'Databricks'])
+  it.each([
+    { allowed: ['claude', 'command-line'], offered: ['Claude', 'Codex', 'Claude Code'] },
+    {
+      allowed: ['devin', 'https://example.cloud.databricks.com'],
+      offered: ['Devin', 'Databricks'],
+    },
+    { allowed: ['devin', 'https://tool.example.com'], offered: ['Devin', 'Other'] },
+    { allowed: ['devin', 'https://notdatabricks.com'], offered: ['Devin', 'Other'] },
+    { allowed: ['devin', 'https://claude.ai'], offered: ['Claude', 'Devin'] },
+    { allowed: ['devin', 'cursor'], offered: ['Devin'] },
+    {
+      allowed: ['cursor', 'command-line'],
+      offered: ['Codex', 'Claude Code', 'Cursor'],
+    },
+  ])('offers $offered when the organization allows $allowed', async ({ allowed, offered }) => {
+    await render(ENDPOINT, allowed)
+    expect(await offeredClients()).toEqual(offered)
   })
 })

@@ -141,6 +141,20 @@ describe('getOrganizationSurfaceContext', () => {
     }
   )
 
+  it('turns Search MCP off when knowledge bases are, since every search would be refused', async () => {
+    queueTableRows(member, [{ role: 'member' }])
+    queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
+    queueTableRows(member, [{ memberCount: 1 }])
+    mockPermissionConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      hideKnowledgeBaseTab: true,
+    })
+
+    await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
+      viewer: { canUseSearchMcp: false },
+    })
+  })
+
   it('permits Search MCP when only managing API keys is disabled', async () => {
     queueTableRows(member, [{ role: 'member' }])
     queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])

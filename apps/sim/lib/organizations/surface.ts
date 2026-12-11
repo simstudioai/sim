@@ -139,7 +139,9 @@ async function resolveOrganizationSurfaceContext(
       canUsePersonalApiKeys:
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('api_keys.manage', config),
-      canUseSearchMcp: !capabilityDeniedBy('oauth_apps.use', config),
+      canUseSearchMcp:
+        !capabilityDeniedBy('oauth_apps.use', config) &&
+        !capabilityDeniedBy('knowledge.use', config),
       allowedOAuthApps: config?.allowedOAuthApps ?? null,
     },
     connectedAccountsAvailable,

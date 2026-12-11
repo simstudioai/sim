@@ -79,13 +79,14 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   },
   cursor: {
     label: 'Cursor',
+    description: 'Requires Command-line apps, because Cursor also signs in on the member’s device.',
     matches: (target) =>
       (target.kind === 'scheme' && target.scheme === 'cursor:') || isCursorCloud(target),
   },
   'command-line': {
     label: 'Command-line apps',
     description:
-      'Any app on a member’s device, including the Sim CLI, Claude Code, Codex, and some versions of Cursor.',
+      'Any app on a member’s device, including the Sim CLI, Claude Code, Codex, and Cursor.',
     matches: (target) => target.kind === 'loopback',
   },
 }

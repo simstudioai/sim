@@ -10,28 +10,35 @@ import {
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
-import { isOAuthAppId, isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
+import { isOAuthAppOrigin, isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
 
 /**
- * The apps this page explains how to connect. `callback` is where the app
- * receives its sign-in code, judged by the same matcher the server enforces;
- * Databricks calls back to each customer's own workspace address, so it is
- * offered when the policy lists any custom address, and "Other" only when
- * nothing is restricted.
+ * The apps this page explains how to connect. `callbacks` are the addresses an
+ * app registers to receive its sign-in code. The server refuses an app unless
+ * it allows every one, so this page offers the app on the same terms. Cursor
+ * registers a local callback alongside its own, whichever one it signs in with.
+ * Databricks and "Other" have no fixed address; see {@link allowedClients}.
  */
 const CLIENTS = [
-  { value: 'claude', label: 'Claude', callback: 'https://claude.ai/api/mcp/auth_callback' },
+  { value: 'claude', label: 'Claude', callbacks: ['https://claude.ai/api/mcp/auth_callback'] },
   {
     value: 'chatgpt',
     label: 'ChatGPT',
-    callback: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    callbacks: ['https://chatgpt.com/connector_platform_oauth_redirect'],
   },
-  { value: 'codex', label: 'Codex', callback: 'http://127.0.0.1/callback' },
-  { value: 'claude-code', label: 'Claude Code', callback: 'http://localhost/callback' },
-  { value: 'cursor', label: 'Cursor', callback: 'cursor://anysphere.cursor-mcp/oauth/callback' },
-  { value: 'devin', label: 'Devin', callback: 'https://api.devin.ai/mcp/oauth/callback' },
-  { value: 'databricks', label: 'Databricks', callback: 'custom' },
-  { value: 'other', label: 'Other', callback: 'any' },
+  { value: 'codex', label: 'Codex', callbacks: ['http://127.0.0.1/callback'] },
+  { value: 'claude-code', label: 'Claude Code', callbacks: ['http://localhost/callback'] },
+  {
+    value: 'cursor',
+    label: 'Cursor',
+    callbacks: [
+      'https://www.cursor.com/agents/mcp/oauth/callback',
+      'http://localhost:8787/callback',
+    ],
+  },
+  { value: 'devin', label: 'Devin', callbacks: ['https://api.devin.ai/mcp/oauth/callback'] },
+  { value: 'databricks', label: 'Databricks', callbacks: [] },
+  { value: 'other', label: 'Other', callbacks: [] },
 ] as const
 
 type SearchMcpClient = (typeof CLIENTS)[number]['value']
@@ -52,13 +59,33 @@ const HINTS: Record<Exclude<SearchMcpClient, 'cursor'>, string> = {
     'Add this URL in an app that supports remote MCP with OAuth. Choose Streamable HTTP if asked, then sign in to Sim.',
 }
 
-/** The clients the organization's `allowedOAuthApps` policy lets a member connect. */
+/** Databricks workspaces, each of which calls back to its own address. */
+const DATABRICKS_HOST = /\.(?:databricks\.com|azuredatabricks\.net)$/
+
+/**
+ * The clients the organization's `allowedOAuthApps` policy lets a member
+ * connect. "Other" stands for a listed address no offered app uses.
+ */
 function allowedClients(allowedApps: readonly string[] | null) {
   if (allowedApps === null) return CLIENTS
-  return CLIENTS.filter(({ callback }) =>
-    callback === 'custom'
-      ? allowedApps.some((entry) => !isOAuthAppId(entry))
-      : callback !== 'any' && isOAuthRedirectAllowed(allowedApps, callback)
+  const named = CLIENTS.filter(
+    ({ callbacks }: { callbacks: readonly string[] }) =>
+      callbacks.length > 0 && callbacks.every((uri) => isOAuthRedirectAllowed(allowedApps, uri))
+  )
+  const namedOrigins = new Set<string>(
+    named.flatMap(({ callbacks }: { callbacks: readonly string[] }) =>
+      callbacks.map((uri) => new URL(uri).origin)
+    )
+  )
+  const custom = allowedApps.filter((entry) => isOAuthAppOrigin(entry) && !namedOrigins.has(entry))
+  const isDatabricks = (origin: string) => DATABRICKS_HOST.test(new URL(origin).hostname)
+  const hasDatabricks = custom.some(isDatabricks)
+  const hasOther = custom.some((origin) => !isDatabricks(origin))
+  return CLIENTS.filter(
+    (client) =>
+      named.includes(client) ||
+      (client.value === 'databricks' && hasDatabricks) ||
+      (client.value === 'other' && hasOther)
   )
 }
 
