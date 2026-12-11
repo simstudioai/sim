@@ -96,13 +96,33 @@ export const jamfPageParams = {
   },
 } as const satisfies ToolConfig['params']
 
-/** Required on every call that interrupts, releases, or erases a device. */
+/** Required on every call that interrupts a device. */
 export const jamfConfirmParam = {
   confirmAction: {
     type: 'boolean',
     required: true,
     visibility: 'user-only',
     description: 'Explicit user confirmation to run this action on the device',
+  },
+} as const satisfies ToolConfig['params']
+
+/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
+export const jamfConfirmUnmanageParam = {
+  confirmUnmanage: {
+    type: 'boolean',
+    required: true,
+    visibility: 'user-only',
+    description: 'Explicit user confirmation to stop managing the device',
+  },
+} as const satisfies ToolConfig['params']
+
+/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
+export const jamfConfirmEraseParam = {
+  confirmErase: {
+    type: 'boolean',
+    required: true,
+    visibility: 'user-only',
+    description: 'Explicit user confirmation to permanently erase the device',
   },
 } as const satisfies ToolConfig['params']
 
@@ -184,12 +204,20 @@ export function jamfManagementId(value: unknown): string {
   return id
 }
 
+function parseJson(text: string, name: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`${name} must be valid JSON`)
+  }
+}
+
 /** Accepts an array, a JSON array, or a comma-separated string. */
 export function jamfList(value: unknown, name: string): string[] {
   let values: unknown = value
   if (typeof values === 'string') {
     const text = values.trim()
-    values = text.startsWith('[') ? JSON.parse(text) : text.split(',')
+    values = text.startsWith('[') ? parseJson(text, name) : text.split(',')
   }
   const entries = (Array.isArray(values) ? values : [values])
     .map((entry) => String(entry ?? '').trim())
@@ -233,9 +261,12 @@ export function jamfText(value: unknown): string | undefined {
 }
 
 /** Refuses a disruptive action unless the user turned its confirmation on. */
-export function requireJamfConfirmation(confirmAction: unknown): void {
-  if (confirmAction !== true) {
-    throw new Error('Turn on Confirm Action before running this on a device')
+export function requireJamfConfirmation(
+  confirmed: unknown,
+  field: 'Confirm Action' | 'Confirm Unmanage' | 'Confirm Erase' = 'Confirm Action'
+): void {
+  if (confirmed !== true) {
+    throw new Error(`Turn on ${field} before running this on a device`)
   }
 }
 
@@ -261,7 +292,7 @@ export function jamfGroup(value: Record<string, unknown>): Record<string, unknow
 
 export function jamfExtensionAttributes(value: unknown): Record<string, unknown>[] | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
+  const parsed = typeof value === 'string' ? parseJson(value, 'Extension attributes') : value
   if (!Array.isArray(parsed) || parsed.length === 0 || !parsed.every(isRecordLike)) {
     throw new Error('Extension attributes must be a JSON array of objects')
   }
@@ -300,8 +331,8 @@ export function jamfMdmCommand(
   }
 }
 
-/** Keys that hold a password and must not reach run logs. */
-const SECRET_KEYS = new Set(['airplaypassword'])
+/** Keys whose values unlock a device and must not reach run logs. */
+const SECRET_KEYS = new Set(['airplaypassword', 'bootstraptoken', 'unlocktoken'])
 
 function withoutSecrets(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutSecrets)
@@ -313,7 +344,7 @@ function withoutSecrets(value: unknown): unknown {
   )
 }
 
-/** Reads one record, without the passwords some inventory records carry. */
+/** Reads one record, without the passwords and unlock tokens some inventory records carry. */
 export async function readJamfRecord(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json()
   if (!isRecordLike(body)) throw new Error('Jamf Pro returned an unexpected response')
@@ -403,6 +434,7 @@ export const JAMF_COMPUTER_PROPERTIES = {
   udid: { type: 'string', description: 'Hardware UDID' },
   general: {
     type: 'object',
+    optional: true,
     open: true,
     description: 'General section',
     properties: {
@@ -419,6 +451,7 @@ export const JAMF_COMPUTER_PROPERTIES = {
   },
   hardware: {
     type: 'object',
+    optional: true,
     open: true,
     description: 'Hardware section',
     properties: {
@@ -431,6 +464,7 @@ export const JAMF_COMPUTER_PROPERTIES = {
   },
   operatingSystem: {
     type: 'object',
+    optional: true,
     open: true,
     description: 'Operating system section',
     properties: {
@@ -442,6 +476,7 @@ export const JAMF_COMPUTER_PROPERTIES = {
   },
   userAndLocation: {
     type: 'object',
+    optional: true,
     open: true,
     description: 'User and location section',
     properties: {

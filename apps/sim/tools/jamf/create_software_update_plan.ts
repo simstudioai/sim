@@ -41,12 +41,13 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
   if (versionType === 'SPECIFIC_VERSION' && !specificVersion) {
     throw new Error('Enter the OS version to install')
   }
-  const { maxDeferrals } = params
-  if (updateAction === 'DOWNLOAD_INSTALL_ALLOW_DEFERRAL' && maxDeferrals === undefined) {
-    throw new Error('Enter how many times the update can be deferred')
-  }
-  if (maxDeferrals !== undefined && (!Number.isInteger(maxDeferrals) || maxDeferrals < 0)) {
-    throw new Error('Max deferrals must be a whole number')
+  const allowsDeferral = updateAction === 'DOWNLOAD_INSTALL_ALLOW_DEFERRAL'
+  const maxDeferrals = allowsDeferral ? params.maxDeferrals : undefined
+  if (
+    allowsDeferral &&
+    (maxDeferrals === undefined || !Number.isInteger(maxDeferrals) || maxDeferrals < 0)
+  ) {
+    throw new Error('Enter how many times the update can be deferred, as a whole number')
   }
   return {
     devices: [

@@ -255,7 +255,7 @@ export interface JamfRedeployManagementFrameworkResponse extends ToolResponse {
 
 export interface JamfEraseComputerParams extends JamfAuth {
   computerId: string
-  confirmAction: boolean
+  confirmErase: boolean
   pin?: string
 }
 
@@ -268,7 +268,7 @@ export interface JamfEraseComputerResponse extends ToolResponse {
 
 export interface JamfEraseMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
-  confirmAction: boolean
+  confirmErase: boolean
   preserveDataPlan?: boolean
   disallowProximitySetup?: boolean
   clearActivationLock?: boolean
@@ -284,7 +284,7 @@ export interface JamfEraseMobileDeviceResponse extends ToolResponse {
 
 export interface JamfUnmanageComputerParams extends JamfAuth {
   computerId: string
-  confirmAction: boolean
+  confirmUnmanage: boolean
 }
 
 export interface JamfUnmanageComputerResponse extends ToolResponse {
@@ -296,7 +296,7 @@ export interface JamfUnmanageComputerResponse extends ToolResponse {
 
 export interface JamfUnmanageMobileDeviceParams extends JamfAuth {
   mobileDeviceId: string
-  confirmAction: boolean
+  confirmUnmanage: boolean
 }
 
 export interface JamfUnmanageMobileDeviceResponse extends ToolResponse {

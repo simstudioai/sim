@@ -4,7 +4,7 @@ import {
   JAMF_ACCEPTED_OUTPUT,
   JAMF_COMMAND_UUID_OUTPUT,
   jamfAuthParams,
-  jamfConfirmParam,
+  jamfConfirmUnmanageParam,
   jamfId,
   jamfOAuth,
   jamfUrl,
@@ -34,13 +34,13 @@ export const jamfUnmanageComputerTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Jamf Pro computer ID (a number)',
     },
-    ...jamfConfirmParam,
+    ...jamfConfirmUnmanageParam,
   },
   request: {
     ...jamfWriteRequest,
     method: 'POST',
     url: (params) => {
-      requireJamfConfirmation(params.confirmAction)
+      requireJamfConfirmation(params.confirmUnmanage, 'Confirm Unmanage')
       return jamfUrl(
         params.instanceUrl,
         'api',

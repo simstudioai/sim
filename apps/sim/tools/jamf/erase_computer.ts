@@ -5,7 +5,7 @@ import {
   JAMF_ACCEPTED_OUTPUT,
   JAMF_COMMAND_UUID_OUTPUT,
   jamfAuthParams,
-  jamfConfirmParam,
+  jamfConfirmEraseParam,
   jamfId,
   jamfOAuth,
   jamfPin,
@@ -33,7 +33,7 @@ export const jamfEraseComputerTool: ToolConfig<JamfEraseComputerParams, JamfEras
         visibility: 'user-or-llm',
         description: 'Jamf Pro computer ID (a number)',
       },
-      ...jamfConfirmParam,
+      ...jamfConfirmEraseParam,
       pin: {
         type: 'string',
         required: false,
@@ -46,7 +46,7 @@ export const jamfEraseComputerTool: ToolConfig<JamfEraseComputerParams, JamfEras
       ...jamfWriteRequest,
       method: 'POST',
       url: (params) => {
-        requireJamfConfirmation(params.confirmAction)
+        requireJamfConfirmation(params.confirmErase, 'Confirm Erase')
         return jamfUrl(
           params.instanceUrl,
           'api',

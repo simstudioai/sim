@@ -16,6 +16,11 @@ import {
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
+function groupKind(value: unknown): 'smart' | 'static' {
+  if (value !== 'smart' && value !== 'static') throw new Error('Group kind must be smart or static')
+  return value
+}
+
 export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
   JamfListMobileDeviceGroupMembersParams,
   JamfListMobileDeviceGroupMembersResponse
@@ -50,7 +55,7 @@ export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
       jamfUrl(
         params.instanceUrl,
         'api',
-        `/v2/mobile-device-groups/${params.groupKind === 'smart' ? 'smart' : 'static'}-group-membership/${jamfId(params.groupId, 'Group ID')}`,
+        `/v2/mobile-device-groups/${groupKind(params.groupKind)}-group-membership/${jamfId(params.groupId, 'Group ID')}`,
         { ...jamfPage(params) }
       ),
   },

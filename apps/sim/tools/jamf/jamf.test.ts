@@ -26,18 +26,35 @@ const disruptive = [
   jamfTools.jamfCreateSoftwareUpdatePlanTool,
 ]
 
-function urlOf(tool: (typeof disruptive)[number], confirmAction: unknown): string {
+function urlOf(tool: (typeof disruptive)[number], confirmed: unknown): string {
   const build = tool.request.url as (input: unknown) => string
-  return build({ ...params, confirmAction })
+  return build({
+    ...params,
+    confirmAction: confirmed,
+    confirmUnmanage: confirmed,
+    confirmErase: confirmed,
+  })
 }
 
 describe('Jamf device actions', () => {
   it.each(disruptive)('$id refuses to run unconfirmed and never retries', (tool) => {
     for (const unconfirmed of [undefined, false, 'false', 'true', 1]) {
-      expect(() => urlOf(tool, unconfirmed)).toThrow('Confirm Action')
+      expect(() => urlOf(tool, unconfirmed)).toThrow('Turn on Confirm')
     }
     expect(urlOf(tool, true)).toMatch(/^https:\/\/acme\.jamfcloud\.com\/api\//)
     expect(tool.request.retry).toEqual({ enabled: false })
+  })
+})
+
+describe('Jamf erase and unmanage', () => {
+  it.each([
+    jamfTools.jamfUnmanageComputerTool,
+    jamfTools.jamfUnmanageMobileDeviceTool,
+    jamfTools.jamfEraseComputerTool,
+    jamfTools.jamfEraseMobileDeviceTool,
+  ])('$id ignores a confirmation given for a milder action', (tool) => {
+    const build = tool.request.url as (input: unknown) => string
+    expect(() => build({ ...params, confirmAction: true })).toThrow('Turn on Confirm')
   })
 })
 
@@ -64,11 +81,19 @@ describe('Jamf request building', () => {
 })
 
 describe('Jamf responses', () => {
-  it('keeps AirPlay passwords out of inventory records', async () => {
+  it('keeps passwords and unlock tokens out of device records', async () => {
     const record = await readJamfRecord(
-      Response.json({ id: '1', tvos: { airplayPassword: 'hunter2', model: 'Apple TV' } })
+      Response.json({
+        id: '1',
+        ios: { security: { unlockToken: 'a', bootstrapToken: 'b', passcodePresent: true } },
+        tvos: { airplayPassword: 'c', model: 'Apple TV' },
+      })
     )
-    expect(record).toEqual({ id: '1', tvos: { model: 'Apple TV' } })
+    expect(record).toEqual({
+      id: '1',
+      ios: { security: { passcodePresent: true } },
+      tvos: { model: 'Apple TV' },
+    })
   })
 
   it('drops the HTML page the Classic API answers errors with', () => {

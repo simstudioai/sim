@@ -55,9 +55,9 @@ export function jamfSetupInstructions(event: string): string {
   const instructions = [
     'Copy the <strong>Webhook URL</strong> above, and enter a long random <strong>Webhook Secret</strong>.',
     'In Jamf Pro, go to <strong>Settings &gt; Global &gt; Webhooks</strong> and click <strong>New</strong>.',
-    'Paste the webhook URL, and set the content type to <strong>JSON</strong>.',
+    'Paste the webhook URL, and choose the <strong>JSON</strong> format.',
     'Set the authentication type to <strong>Header Authentication</strong> and enter <code>{"X-Sim-Webhook-Secret":"your secret"}</code>.',
-    `Set the webhook event to <strong>${event}</strong>. Jamf Pro sends one event per webhook, so add another webhook with the same URL and header for each extra event.`,
+    `Set the webhook event to <strong>${event}</strong>. Each Jamf Pro webhook sends one event, so to receive several, add a webhook for each with the same URL and header.`,
     'Save the webhook, then deploy this workflow.',
   ]
   return instructions

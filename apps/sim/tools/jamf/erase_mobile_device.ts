@@ -4,7 +4,7 @@ import {
   JAMF_ACCEPTED_OUTPUT,
   JAMF_COMMAND_UUID_OUTPUT,
   jamfAuthParams,
-  jamfConfirmParam,
+  jamfConfirmEraseParam,
   jamfId,
   jamfOAuth,
   jamfUrl,
@@ -34,7 +34,7 @@ export const jamfEraseMobileDeviceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Jamf Pro mobile device ID (a number)',
     },
-    ...jamfConfirmParam,
+    ...jamfConfirmEraseParam,
     preserveDataPlan: {
       type: 'boolean',
       required: false,
@@ -64,7 +64,7 @@ export const jamfEraseMobileDeviceTool: ToolConfig<
     ...jamfWriteRequest,
     method: 'POST',
     url: (params) => {
-      requireJamfConfirmation(params.confirmAction)
+      requireJamfConfirmation(params.confirmErase, 'Confirm Erase')
       return jamfUrl(
         params.instanceUrl,
         'api',
