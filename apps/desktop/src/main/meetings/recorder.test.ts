@@ -648,6 +648,24 @@ describe('starting', () => {
     expect(sim.meetings.size).toBe(1)
   })
 
+  it.each(['start', 'resume'] as const)(
+    'can be stopped while Sim is still to answer its %s',
+    async (how) => {
+      if (how === 'resume') {
+        await startRecording()
+        await recorder.stop()
+        await settle()
+      }
+      const opening = how === 'start' ? recorder.start({ organizationId: ORG }) : recorder.resume()
+      const stopped = recorder.stop()
+      await settle()
+      await Promise.all([opening, stopped])
+      await settle()
+      expect(sim.only()).toMatchObject({ endedBy: 'owner', capture: how === 'start' ? 1 : 2 })
+      expect(state?.phase).toBe('stopped')
+    }
+  )
+
   it('hears out the last meeting before the next, so no line lands in the wrong one', async () => {
     await startRecording()
     const first = sim.only().id

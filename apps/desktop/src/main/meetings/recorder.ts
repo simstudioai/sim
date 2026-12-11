@@ -136,7 +136,8 @@ function refuse(error: MeetingRequestError): DesktopMeetingActionResult {
  */
 export class MeetingRecorder {
   private meeting: Meeting | null = null
-  private starting = false
+  /** A start or resume under way, which Sim has yet to answer. */
+  private opening: Promise<DesktopMeetingActionResult> | null = null
   /** Sim answered as it should, answered that it cannot, or did not answer. */
   private connection: 'online' | 'failing' | 'offline' = 'online'
   private asleepSince: number | null = null
@@ -242,6 +243,7 @@ export class MeetingRecorder {
 
   /** Ends the recording; its lines, and then the Stop itself, follow as Sim can be reached. */
   async stop(notice: DesktopMeetingNotice | null = null): Promise<void> {
+    if (this.opening) await this.opening.catch(() => {})
     await this.finish('stopping', notice)
   }
 
@@ -404,16 +406,15 @@ export class MeetingRecorder {
   private async begin(
     open: () => Promise<DesktopMeetingActionResult>
   ): Promise<DesktopMeetingActionResult> {
-    if (this.starting || this.live()) return { ok: false, reason: 'already_recording' }
-    this.starting = true
+    if (this.opening || this.live()) return { ok: false, reason: 'already_recording' }
+    this.opening = this.ending.then(open)
     try {
-      await this.ending
-      return await open()
+      return await this.opening
     } catch (error) {
       if (error instanceof MeetingRequestError) return refuse(error)
       throw error
     } finally {
-      this.starting = false
+      this.opening = null
     }
   }
 
@@ -817,7 +818,7 @@ export class MeetingRecorder {
       meeting.resumable =
         resumes && meeting.notice !== 'access_removed' ? this.resumable(entry) : null
       this.changed()
-    } else if (resumes && !meeting && !this.starting) {
+    } else if (resumes && !meeting && !this.opening) {
       // Cut off by a crash or a quit, and only now over.
       const resumable = this.resumable(entry)
       if (!resumable) return
