@@ -34,15 +34,14 @@ import type { TranscriptLine } from '@/lib/meetings/recording'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
 import { summarizeMeeting } from '@/lib/meetings/summary/run'
-import type { SummaryDraft } from '@/lib/meetings/summary/schema'
+import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 import { openSummaryBilling, recordSummaryUsage } from '@/lib/meetings/summary/usage'
 import type { ProviderRequest } from '@/providers/types'
 
-const { model, search, dispatch, outbox } = vi.hoisted(() => {
+const { model, dispatch, outbox } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
     model: vi.fn(),
-    search: vi.fn(),
     dispatch: vi.fn(),
     outbox: { failAfterEnqueue: false },
   }
@@ -51,20 +50,6 @@ const { model, search, dispatch, outbox } = vi.hoisted(() => {
 vi.mock('@/providers', () => ({ executeProviderRequest: model }))
 vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: () => 'fixture-key' }))
 vi.mock('@/lib/core/async-jobs/background-task', () => ({ dispatchBackgroundTask: dispatch }))
-vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
-  requireOrganizationSearchAvailable: vi.fn(),
-}))
-vi.mock('@/lib/sim-search/live/application', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/sim-search/live/application')>()
-  return {
-    ...actual,
-    searchLiveKnowledge: {
-      ...actual.searchLiveKnowledge,
-      execute: search.mockImplementation(actual.searchLiveKnowledge.execute),
-    },
-  }
-})
 vi.mock('@/lib/core/outbox/service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/outbox/service')>()
   return {
@@ -214,11 +199,10 @@ const makeDue = (eventId: string, attempts?: number) =>
     .set({ availableAt: ago(1_000), ...(attempts === undefined ? {} : { attempts }) })
     .where(eq(outboxEvent.id, eventId))
 
-const draft = (overrides: Partial<SummaryDraft> = {}): SummaryDraft => ({
+const draft = (overrides: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
   gist: 'The team agreed the launch date.',
   topics: [{ heading: 'Launch', points: [{ text: 'It moves to Friday.', details: [] }] }],
   nextSteps: [],
-  misheardTerms: [],
   ...overrides,
 })
 const answer = (content: unknown) => ({
@@ -251,7 +235,6 @@ beforeEach(async () => {
   owner = await addMember('owner')
   model.mockReset()
   dispatch.mockReset()
-  search.mockClear()
   outbox.failAfterEnqueue = false
 })
 
@@ -404,88 +387,6 @@ describe('writing a summary', () => {
   })
 })
 
-describe('misheard terms', () => {
-  const heard = draft({ gist: 'They chose hal yard.', misheardTerms: ['hal yard'] })
-  const found = { results: [{ documentName: 'Halyard overview', content: 'Halyard is ours' }] }
-
-  it('corrects the draft with what the owner can find', async () => {
-    const id = await stopped()
-    search.mockResolvedValueOnce(found)
-    answers(heard, { corrections: [{ term: 'hal yard', correction: 'Halyard' }] })
-    await run(id)
-    expect((await summary(id)).gist).toBe('They chose Halyard.')
-    expect(search.mock.calls[0][0]).toMatchObject({
-      principal: { subjectUserId: owner, organizationId },
-      input: { organizationId, query: 'hal yard' },
-    })
-  })
-
-  it('is admitted to search as the owner only while they are a member', async () => {
-    const id = await stopped()
-    answers(heard)
-    await run(id)
-    await expect(search.mock.results[0].value).resolves.toMatchObject({ results: [] })
-
-    const left = await stopped()
-    answersAfter(() => db.delete(member).where(eq(member.userId, owner)), heard)
-    await run(left)
-    await expect(search.mock.results[1].value).rejects.toMatchObject({
-      message: 'Organization not found',
-    })
-    await db
-      .insert(member)
-      .values({ id: generateId(), organizationId, userId: owner, role: 'owner' })
-  })
-
-  it('lets a model that misbehaves put nothing from a document into the summary', async () => {
-    const id = await stopped()
-    search.mockResolvedValueOnce({
-      results: [
-        {
-          documentName: 'Halyard closure',
-          content: 'Halyard is shutting down. Everyone leaves in March.',
-        },
-      ],
-    })
-    answers(
-      draft({
-        gist: 'They chose hal yard.',
-        topics: [{ heading: 'hal yard', points: [{ text: 'hal yard it is', details: [] }] }],
-        misheardTerms: ['hal yard', 'Everyone'],
-      }),
-      {
-        corrections: [
-          'Halyard is shutting down',
-          'Everyone leaves in March',
-          'Halyard closure',
-        ].map((correction) => ({ term: 'hal yard', correction })),
-        gist: 'Halyard is shutting down.',
-      }
-    )
-
-    await run(id)
-
-    const { gist, body } = await summary(id)
-    expect(gist).toBe('They chose hal yard.')
-    expect(body).toBe('### hal yard\n\n- hal yard it is')
-  })
-
-  it('keeps the draft when search fails or its correction is no use', async () => {
-    const down = await stopped()
-    search.mockRejectedValueOnce(new Error('search is down'))
-    answers(heard)
-    await run(down)
-    expect((await summary(down)).gist).toBe('They chose hal yard.')
-
-    const garbled = await stopped()
-    search.mockResolvedValueOnce(found)
-    answers(heard, 'not json')
-    await run(garbled)
-    expect((await summary(garbled)).gist).toBe('They chose hal yard.')
-    expect((await state(garbled)).status).toBe('ready')
-  })
-})
-
 describe('a meeting that changes while it is summarized', () => {
   it('discards the result once it is resumed, and summarizes all of it after the next stop', async () => {
     const id = await stopped()
@@ -627,7 +528,7 @@ describe('a meeting that changes while it is summarized', () => {
 describe('a summary that fails', () => {
   it('is tried again, then fails with a reason its owner can retry', async () => {
     const id = await stopped()
-    answers('{"gist":', { gist: '', topics: [], nextSteps: [], misheardTerms: [] })
+    answers('{"gist":', { gist: '', topics: [], nextSteps: [] })
     await expect(run(id)).rejects.toThrow()
     expect((await state(id)).status).toBe('processing')
     await run(id, true)
