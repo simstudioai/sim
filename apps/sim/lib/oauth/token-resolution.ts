@@ -134,10 +134,7 @@ function validateOAuthCredentialContext(
   } catch (error) {
     return {
       ok: false,
-      error: getErrorMessage(
-        error,
-        'Company identity is invalid. Reconnect the credential.'
-      ),
+      error: getErrorMessage(error, 'Company identity is invalid. Reconnect the credential.'),
     }
   }
 }
