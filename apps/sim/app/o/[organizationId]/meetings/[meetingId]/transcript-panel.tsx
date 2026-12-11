@@ -1,168 +1,60 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  ChipInput,
-  cn,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  toast,
-  useScrollEdges,
-  writeTextToClipboard,
-} from '@sim/emcn'
-import { Duplicate, Loader, Search, X } from '@sim/emcn/icons'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, ChipInput, cn, toast, writeTextToClipboard } from '@sim/emcn'
+import { Duplicate, Search, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
-import { formatOffset } from '@/lib/meetings/offset'
 import {
-  lineKey,
+  type LiveTranscript,
+  NOTHING_HEARD,
+  withHeard,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/live-transcript'
+import {
   matchingRows,
   microphoneName,
-  type TranscriptRow,
+  speakerName,
   transcriptRows,
   transcriptText,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
+import { TranscriptList } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-list'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { isInProgress, useMeetingTranscript } from '@/hooks/queries/meetings'
 import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel'
 
 const logger = createLogger('MeetingTranscript')
-
-const ROW_HEIGHT_ESTIMATE = 64
-const ROW_OVERSCAN = 8
 
 const UNAVAILABLE = {
   sharing_off: "Your organization doesn't share transcripts",
   retention: 'This transcript has been deleted',
 } as const
 
-function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
-  switch (row.kind) {
-    case 'resumed':
-      return 'Resumed'
-    case 'gap':
-      return `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`
-    case 'full':
-      return `Transcript full, not kept after ${formatOffset(row.atMs)}`
-  }
+const TRACKS = ['me', 'others'] as const
+
+interface BeingSaidProps {
+  partials: LiveTranscript['partials']
+  microphone: string
 }
 
-interface TranscriptRowContentProps {
-  row: TranscriptRow
-  search: string
-  selected: boolean
-  onSelect: (seq: number) => void
-}
-
-function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRowContentProps) {
-  if (row.kind !== 'speech')
-    return (
-      <div className='flex items-center gap-3 px-4 py-3 text-[var(--text-muted)] text-caption'>
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
-        {dividerText(row)}
-        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
-      </div>
-    )
-  const { line, speaker } = row
-  const time = formatOffset(line.startMs)
-  return (
-    <div
-      className={cn(
-        'flex gap-3 px-4 pb-1',
-        speaker ? 'pt-2' : 'pt-0',
-        selected && 'bg-[var(--surface-active)]'
-      )}
-    >
-      <Button
-        variant='ghost-secondary'
-        className='w-12 shrink-0 justify-start self-start p-0 text-caption tabular-nums leading-5 focus-visible:underline'
-        aria-label={`Go to ${time}`}
-        onClick={() => onSelect(line.seq)}
-      >
-        {time}
-      </Button>
-      <div className='min-w-0 flex-1'>
-        {speaker && <p className='text-[var(--text-muted)] text-caption leading-5'>{speaker}</p>}
-        <p className='break-words text-[var(--text-body)] text-sm leading-5'>
-          {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
-        </p>
-      </div>
-    </div>
-  )
-}
-
-interface TranscriptListProps {
-  rows: readonly TranscriptRow[]
-  search: string
-  /** The line to bring into view and mark. */
-  line: number | null
-  onLineSelect: (seq: number) => void
-  loadMoreRef: (sentinel: HTMLDivElement | null) => void
-  isLoadingMore: boolean
-}
-
-function TranscriptList({
-  rows,
-  search,
-  line,
-  onLineSelect,
-  loadMoreRef,
-  isLoadingMore,
-}: TranscriptListProps) {
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const edges = useScrollEdges(scrollRef)
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT_ESTIMATE,
-    overscan: ROW_OVERSCAN,
-    getItemKey: (index) => rows[index].key,
-  })
-  const selectedKey = line === null ? null : lineKey(line)
-  const selectedIndex = useMemo(
-    () => rows.findIndex(({ key }) => key === selectedKey),
-    [rows, selectedKey]
-  )
-
-  useEffect(() => {
-    if (selectedIndex >= 0) virtualizer.scrollToIndex(selectedIndex, { align: 'center' })
-  }, [selectedIndex, virtualizer])
-
-  return (
-    <div
-      ref={scrollRef}
-      className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
-      {...scrollFadeAttributes(edges)}
-    >
-      <div role='list' className='relative' style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((item) => (
-          <div
-            key={item.key}
-            ref={virtualizer.measureElement}
-            data-index={item.index}
-            role='listitem'
-            aria-current={item.index === selectedIndex || undefined}
-            className='absolute inset-x-0 top-0'
-            style={{ transform: `translateY(${item.start}px)` }}
-          >
-            <TranscriptRowContent
-              row={rows[item.index]}
-              search={search}
-              selected={item.index === selectedIndex}
-              onSelect={onLineSelect}
-            />
+/** The words of a line that isn't finished yet. */
+function BeingSaid({ partials, microphone }: BeingSaidProps) {
+  return TRACKS.map(
+    (track) =>
+      partials[track] && (
+        <div key={track} className='flex gap-3 px-4 pt-2 pb-1'>
+          <span aria-hidden className='w-12 shrink-0' />
+          <div className='min-w-0 flex-1'>
+            <p className='text-[var(--text-muted)] text-caption leading-5'>
+              {speakerName({ track, speakerLabel: null }, microphone)}
+            </p>
+            <p className='break-words text-[var(--text-muted)] text-sm leading-5'>
+              {partials[track]}
+            </p>
           </div>
-        ))}
-      </div>
-      <div ref={loadMoreRef} className='flex min-h-px items-center justify-center'>
-        {isLoadingMore && <Loader className='my-3 size-[16px]' animate />}
-      </div>
-    </div>
+        </div>
+      )
   )
 }
 
@@ -172,7 +64,10 @@ interface TranscriptPanelProps {
   /** The line a link asked for. */
   line: number | null
   onLineChange: (line: number) => void
-  onClose: () => void
+  /** Absent where there is nothing to close it to. */
+  onClose?: () => void
+  /** What this Mac is hearing, where this is the meeting being recorded. */
+  heard?: LiveTranscript
 }
 
 export function TranscriptPanel({
@@ -181,15 +76,22 @@ export function TranscriptPanel({
   line,
   onLineChange,
   onClose,
+  heard,
 }: TranscriptPanelProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
-  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = transcript
+  const { data, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch } = transcript
   const [search, setSearch] = useState('')
   const [copying, setCopying] = useState(false)
 
   const query = search.trim()
   const microphone = microphoneName(meeting)
-  const lines = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
+  const live = heard !== undefined
+  const stored = useMemo(() => data?.pages.flatMap((page) => page.lines) ?? [], [data])
+  const { lines: heardLines, speakers, partials } = heard ?? NOTHING_HEARD
+  const lines = useMemo(
+    () => withHeard(stored, { lines: heardLines, speakers }),
+    [stored, heardLines, speakers]
+  )
   const rows = useMemo(
     () =>
       query
@@ -199,10 +101,12 @@ export function TranscriptPanel({
   )
 
   const lastSeq = lines.at(-1)?.seq ?? -1
-  const needsMore = query !== '' || (line !== null && line > lastSeq)
+  const needsMore = live || query !== '' || (line !== null && line > lastSeq)
   const searching = query !== '' && hasNextPage && !isFetchNextPageError
-  /** Why the search went no further than what is loaded. */
-  const searchError = query !== '' && hasNextPage && isFetchNextPageError ? transcript.error : null
+  /** Why lines are missing from what is shown, as a failed check for changes to them is not. */
+  const missingError =
+    data === undefined || (isFetchNextPageError && (live || query !== '')) ? transcript.error : null
+  const readMissing = () => void (data === undefined ? refetch() : fetchNextPage())
   useEffect(() => {
     if (needsMore && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
   }, [needsMore, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
@@ -217,13 +121,17 @@ export function TranscriptPanel({
     setCopying(true)
     try {
       let result: Pick<typeof transcript, 'data' | 'hasNextPage' | 'error'> = transcript
-      while (result.hasNextPage) {
+      // With nothing read yet, the next page is the first.
+      while (!result.data || result.hasNextPage) {
         result = await fetchNextPage()
         if (result.error) throw result.error
       }
       await writeTextToClipboard(
         transcriptText(
-          result.data?.pages.flatMap((page) => page.lines) ?? [],
+          withHeard(result.data?.pages.flatMap((page) => page.lines) ?? [], {
+            lines: heardLines,
+            speakers,
+          }),
           microphone,
           meeting.transcriptFullAtMs
         )
@@ -242,38 +150,53 @@ export function TranscriptPanel({
     onLineChange(seq)
   }
 
-  const available = meeting.transcriptUnavailable === null
+  const saying = TRACKS.some((track) => partials[track])
+  // A live transcript shows once it is all here, and stays as more of it comes.
+  const [caughtUp, setCaughtUp] = useState(!live)
+  if (!caughtUp && !transcript.isPending && (!hasNextPage || isFetchNextPageError))
+    setCaughtUp(true)
+  const copyButton = lines.length > 0 && meeting.transcriptUnavailable === null && (
+    <Button
+      variant='quiet'
+      size='icon'
+      aria-label='Copy transcript'
+      disabled={copying}
+      onClick={() => void copy()}
+    >
+      <Duplicate className='size-[14px]' />
+    </Button>
+  )
 
   return (
     <aside
       aria-label='Transcript'
-      className='flex min-h-0 @max-3xl:w-full w-[400px] shrink-0 flex-col border-[var(--border)] @3xl:border-l'
+      className={cn(
+        'flex min-h-0 flex-col',
+        onClose
+          ? '@max-3xl:w-full w-[400px] shrink-0 border-[var(--border)] @3xl:border-l'
+          : 'min-w-0 flex-1'
+      )}
     >
-      <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-        <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Transcript</h2>
-        {available && lines.length > 0 && (
-          <Button
-            variant='quiet'
-            size='icon'
-            aria-label='Copy transcript'
-            disabled={copying}
-            onClick={() => void copy()}
-          >
-            <Duplicate className='size-[14px]' />
+      {onClose && (
+        <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
+          <h2 className='min-w-0 flex-1 text-[var(--text-body)] text-sm'>Transcript</h2>
+          {copyButton}
+          <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
+            <X className='size-[14px]' />
           </Button>
-        )}
-        <Button variant='quiet' size='icon' aria-label='Close transcript' onClick={onClose}>
-          <X className='size-[14px]' />
-        </Button>
-      </div>
+        </div>
+      )}
       {meeting.transcriptUnavailable ? (
         <EmptyState title={UNAVAILABLE[meeting.transcriptUnavailable]} />
-      ) : lines.length > 0 ? (
+      ) : !caughtUp ? (
+        <LoadingStatus>Loading transcript…</LoadingStatus>
+      ) : lines.length > 0 || saying ? (
         <>
-          <div className='shrink-0 px-4 pb-2'>
+          <div className='flex shrink-0 items-center gap-2 px-4 pb-2'>
             <ChipInput
               icon={Search}
               value={search}
+              className='min-w-0 flex-1'
               placeholder='Search transcript...'
               aria-label='Search transcript'
               onChange={(event) => setSearch(event.target.value)}
@@ -281,8 +204,9 @@ export function TranscriptPanel({
                 if (event.key === 'Escape') setSearch('')
               }}
             />
+            {!onClose && copyButton}
           </div>
-          {rows.length > 0 ? (
+          {rows.length > 0 || query === '' ? (
             <TranscriptList
               rows={rows}
               search={query}
@@ -290,23 +214,23 @@ export function TranscriptPanel({
               onLineSelect={goToLine}
               loadMoreRef={loadMoreRef}
               isLoadingMore={transcript.isFetchingNextPage}
-            />
+              follow={live && query === ''}
+            >
+              {query === '' && <BeingSaid partials={partials} microphone={microphone} />}
+            </TranscriptList>
           ) : searching ? (
             <LoadingStatus>Searching…</LoadingStatus>
           ) : (
-            !searchError && <EmptyState title={`No results for “${query}”`} />
+            !missingError && <EmptyState title={`No results for “${query}”`} />
           )}
-          {searchError && (
-            <ResourceLoadError message={searchError.message} onRetry={() => void fetchNextPage()} />
+          {missingError && (
+            <ResourceLoadError message={missingError.message} onRetry={readMissing} />
           )}
         </>
       ) : transcript.isPending ? (
         <LoadingStatus>Loading transcript…</LoadingStatus>
       ) : transcript.error ? (
-        <ResourceLoadError
-          message={transcript.error.message}
-          onRetry={() => void transcript.refetch()}
-        />
+        <ResourceLoadError message={transcript.error.message} onRetry={() => void refetch()} />
       ) : (
         <EmptyState
           title={

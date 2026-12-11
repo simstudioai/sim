@@ -1,0 +1,1282 @@
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import type { DesktopMeetingRecording, DesktopMeetingTranscriptEvent } from '@sim/desktop-bridge'
+import { safeStorage } from 'electron'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('electron', () => import('@/test/electron-mock'))
+
+import { createMeetingClient, type TranscriptLine } from '@/main/meetings/client'
+import { createMeetingOutbox, type MeetingOutbox } from '@/main/meetings/outbox'
+import { MeetingRecorder } from '@/main/meetings/recorder'
+import type { HeardLine } from '@/shared/meeting-capture'
+
+const ORG = 'org-1'
+const SECOND = 1_000
+const MINUTE = 60 * SECOND
+
+interface SimMeeting {
+  id: string
+  capture: number
+  status: 'recording' | 'paused' | 'processing'
+  endedBy: 'owner' | 'watchdog' | 'takeover' | null
+  endedAt: number | null
+  startedAt: number
+  lines: Map<number, TranscriptLine>
+  speakers: Map<number, string>
+}
+
+interface RequestBody {
+  id: string
+  takeover: boolean
+  lines: TranscriptLine[]
+  speakers?: { seq: number; label: string }[]
+  capture: number
+  status: 'recording' | 'paused'
+}
+
+type Fault =
+  | 'offline'
+  | 'reply_lost'
+  | 'error_page'
+  | { status: number; body: unknown; headers?: Record<string, string> }
+
+/** Sim's side of the recorder routes, keeping the rules `lib/meetings/recording.ts` keeps. */
+class FakeSim {
+  meetings = new Map<string, SimMeeting>()
+  requests: { action: string }[] = []
+  /** Consulted before each request; a fault answers in Sim's place. */
+  fault: (action: string) => Fault | null = () => null
+  /** How far its clock is from this Mac's. */
+  clockOffMs = 0
+  /** Heartbeats take effect only after it. */
+  delayHeartbeat: Promise<void> | null = null
+  reused = 0
+
+  readonly fetch = async (url: string, init: RequestInit): Promise<Response> => {
+    const [, id = '', action = 'start'] =
+      /\/meetings(?:\/([^/]+)\/([^/]+))?$/.exec(new URL(url).pathname) ?? []
+    const body: RequestBody = JSON.parse(String(init.body))
+    const fault = this.fault(action)
+    if (fault === 'offline') throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
+    if (fault === 'error_page') return new Response('<h1>Forbidden</h1>', { status: 403 })
+    if (fault && fault !== 'reply_lost') {
+      return Response.json(fault.body, { status: fault.status, headers: fault.headers })
+    }
+    this.requests.push({ action })
+    if (action === 'heartbeat') await this.delayHeartbeat
+    const [status, answer] = this.answer(action, id, body)
+    if (fault === 'reply_lost') throw new TypeError('net::ERR_CONNECTION_RESET')
+    const date = new Date(Date.now() + this.clockOffMs).toUTCString()
+    return Response.json(answer, { status, headers: { date } })
+  }
+
+  count(action: string): number {
+    return this.requests.filter((request) => request.action === action).length
+  }
+
+  only(): SimMeeting {
+    return [...this.meetings.values()][0]
+  }
+
+  texts(): string[] {
+    return [...this.only().lines.values()]
+      .sort((a, b) => a.seq - b.seq)
+      .map(({ kind, text }) => (kind === 'gap' ? '[gap]' : text))
+  }
+
+  end(meeting: SimMeeting, endedBy: NonNullable<SimMeeting['endedBy']>): void {
+    Object.assign(meeting, { status: 'processing', endedBy, endedAt: Date.now() })
+  }
+
+  private answer(action: string, id: string, body: RequestBody): [number, unknown] {
+    const conflict = (reason: string, more = {}): [number, unknown] => [
+      409,
+      { error: reason, reason, ...more },
+    ]
+    const ok = (meeting: SimMeeting): [number, unknown] => [
+      200,
+      {
+        meeting: {
+          id: meeting.id,
+          title: 'Standup',
+          status: meeting.status,
+          capture: meeting.capture,
+          startedAt: new Date(meeting.startedAt + this.clockOffMs).toISOString(),
+          endedAt: null,
+        },
+      },
+    ]
+    const isActive = (meeting: SimMeeting) => meeting.status !== 'processing'
+
+    if (action === 'start') {
+      const known = this.meetings.get(body.id)
+      if (known) return ok(known)
+      const active = [...this.meetings.values()].find(isActive)
+      if (active && !body.takeover) {
+        return conflict('recording_elsewhere', {
+          activeMeeting: {
+            id: active.id,
+            title: 'Standup',
+            startedAt: new Date(active.startedAt).toISOString(),
+            onThisDevice: true,
+          },
+        })
+      }
+      if (active) this.end(active, 'takeover')
+      const meeting: SimMeeting = {
+        id: body.id,
+        capture: 1,
+        status: 'recording',
+        endedBy: null,
+        endedAt: null,
+        startedAt: Date.now(),
+        lines: new Map(),
+        speakers: new Map(),
+      }
+      this.meetings.set(meeting.id, meeting)
+      return ok(meeting)
+    }
+
+    const meeting = this.meetings.get(id)
+    if (!meeting) return [404, { error: 'Meeting not found' }]
+    const over = () => conflict(meeting.endedBy === 'takeover' ? 'stopped_elsewhere' : 'stopped')
+    switch (action) {
+      case 'segments': {
+        const taken = body.lines.filter(
+          (line) =>
+            isActive(meeting) ||
+            meeting.endedBy === 'watchdog' ||
+            (meeting.endedBy === 'takeover' &&
+              meeting.startedAt + line.startMs <= (meeting.endedAt ?? 0))
+        )
+        if (!isActive(meeting) && meeting.endedBy === 'owner') return over()
+        if (body.lines.length > 0 && taken.length === 0) return over()
+        for (const { seq, label } of body.speakers ?? []) {
+          // Sim can only label a line it has, so a label sent too soon would be lost.
+          if (meeting.lines.has(seq)) meeting.speakers.set(seq, label)
+        }
+        const accepted: number[] = []
+        const reused: number[] = []
+        for (const line of taken) {
+          const held = meeting.lines.get(line.seq)
+          if (held && !isDeepStrictEqual(held, line)) {
+            reused.push(line.seq)
+            this.reused += 1
+          } else {
+            meeting.lines.set(line.seq, line)
+            accepted.push(line.seq)
+          }
+        }
+        return [200, { accepted, reused }]
+      }
+      case 'heartbeat':
+        if (body.capture !== meeting.capture) {
+          return isActive(meeting) ? conflict('superseded') : over()
+        }
+        if (!isActive(meeting) && meeting.endedBy !== 'watchdog') return over()
+        Object.assign(meeting, { status: body.status, endedBy: null, endedAt: null })
+        return ok(meeting)
+      case 'stop':
+        if (body.capture === meeting.capture) {
+          if (isActive(meeting)) this.end(meeting, 'owner')
+          else if (meeting.endedBy === 'watchdog') meeting.endedBy = 'owner'
+        }
+        return [200, { resumable: meeting.endedBy === 'owner' }]
+      case 'resume':
+        if (isActive(meeting) && body.capture === meeting.capture) return ok(meeting)
+        if (body.capture !== meeting.capture + 1 || meeting.endedBy === 'takeover') {
+          return conflict('not_resumable')
+        }
+        Object.assign(meeting, {
+          status: 'recording',
+          capture: body.capture,
+          endedBy: null,
+          endedAt: null,
+        })
+        return ok(meeting)
+      case 'speech-session':
+        if (meeting.status !== 'recording' || body.capture !== meeting.capture) {
+          return conflict(
+            isActive(meeting) || meeting.endedBy === 'watchdog' ? 'not_recording' : 'stopped'
+          )
+        }
+        return [
+          200,
+          {
+            protocol: 'elevenlabs-realtime',
+            url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=t',
+            sampleRate: 16_000,
+          },
+        ]
+    }
+    return [404, { error: 'Not found' }]
+  }
+}
+
+let sim: FakeSim
+let filePath: string
+let signedOut: boolean
+/** The app fails to show that a recording is over, once. */
+let failsWhenStopped: boolean
+let outbox: MeetingOutbox
+let recorder: MeetingRecorder
+let capture: ReturnType<typeof fakeCapture>
+let state: DesktopMeetingRecording | null
+let transcript: DesktopMeetingTranscriptEvent[]
+
+function fakeCapture() {
+  return {
+    start: vi.fn(),
+    pause: vi.fn(async () => {}),
+    flush: vi.fn(async () => {}),
+    halt: vi.fn(async () => {}),
+    abort: vi.fn(),
+    retry: vi.fn(),
+  }
+}
+
+/** The app as it is after a launch, with whatever the last run left on disk. */
+async function launch(): Promise<void> {
+  outbox = createMeetingOutbox(filePath)
+  await outbox.load()
+  capture = fakeCapture()
+  recorder = new MeetingRecorder({
+    client: createMeetingClient({ origin: () => 'https://sim.test', fetch: sim.fetch }),
+    outbox,
+    capture,
+    deviceId: 'device-1',
+    isSignedOut: async () => signedOut,
+    onState: (next) => {
+      state = next
+      if (failsWhenStopped && next?.phase === 'stopped') {
+        failsWhenStopped = false
+        throw new Error('The pill failed')
+      }
+    },
+    onTranscript: (event) => transcript.push(event),
+  })
+  recorder.restore()
+  await settle()
+}
+
+/** The process dies: nothing more happens, and only what reached the disk is left. */
+async function crash(): Promise<void> {
+  await outbox.saved()
+  recorder.dispose()
+}
+
+/** Lets requests and file writes already under way finish, without moving the clock. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 12; i += 1) {
+    await outbox.saved()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+}
+
+async function advance(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= SECOND) {
+    vi.advanceTimersByTime(Math.min(left, SECOND))
+    await settle()
+  }
+}
+
+/** The unsent lines on disk; the mocked keychain leaves them readable. */
+function textsOnDisk(): string[] {
+  if (!existsSync(filePath)) return []
+  const { ciphertext } = JSON.parse(readFileSync(filePath, 'utf8'))
+  const { meetings } = JSON.parse(Buffer.from(ciphertext, 'base64').toString('utf8'))
+  return meetings.flatMap((meeting: { lines: TranscriptLine[] }) =>
+    meeting.lines.map(({ text }) => text)
+  )
+}
+
+function say(text: string, line: Partial<HeardLine> = {}): void {
+  recorder.heard({
+    type: 'line',
+    line: { track: 'me', kind: 'speech', text, startMs: 0, endMs: 1, ...line },
+  })
+}
+
+async function startRecording(input = {}): Promise<void> {
+  const started = recorder.start({ organizationId: ORG, ...input })
+  await settle()
+  expect(await started).toEqual({ ok: true })
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+  })
+  sim = new FakeSim()
+  failsWhenStopped = false
+  signedOut = false
+  state = null
+  transcript = []
+  filePath = join(await mkdtemp(join(tmpdir(), 'sim-meetings-')), 'outbox.json')
+  await launch()
+})
+
+afterEach(() => {
+  recorder.dispose()
+  vi.useRealTimers()
+})
+
+describe('uploading', () => {
+  it('sends Stop only after every line is stored, however long that takes', async () => {
+    await startRecording()
+    say('one')
+    await advance(3 * SECOND)
+    sim.fault = () => 'offline'
+    say('two')
+    void recorder.stop()
+    await advance(2 * MINUTE)
+    expect(state).toMatchObject({ phase: 'saving', unsentLines: 1, connection: 'reconnecting' })
+
+    sim.fault = (action) => (action === 'segments' ? 'reply_lost' : null)
+    await advance(MINUTE)
+    expect(sim.count('stop')).toBe(0)
+
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(['one', 'two'])
+    expect(sim.only().endedBy).toBe('owner')
+    expect(state).toMatchObject({ phase: 'stopped', unsentLines: 0 })
+  })
+
+  it('stores a line once when Sim kept it but the answer was lost', async () => {
+    await startRecording()
+    sim.fault = (action) => (action === 'segments' ? 'reply_lost' : null)
+    say('once')
+    await advance(3 * SECOND)
+    sim.fault = () => null
+    await advance(10 * SECOND)
+    expect(sim.texts()).toEqual(['once'])
+    expect(outbox.meetings()[0].lines).toEqual([])
+  })
+
+  it('sends a line again under a new number when Sim holds another under its own', async () => {
+    await startRecording()
+    const stale = { seq: 0, capture: 1, kind: 'speech', track: 'me', text: 'old' } as const
+    sim.only().lines.set(0, { ...stale, startMs: 0, endMs: 1 })
+    say('new')
+    say('newer')
+    await advance(5 * SECOND)
+    expect(sim.texts()).toEqual(['old', 'newer', 'new'])
+    const shown = new Map<number, string>()
+    for (const event of transcript) {
+      if (event.type !== 'line') continue
+      if (event.replacesSeq !== undefined) shown.delete(event.replacesSeq)
+      shown.set(event.seq, event.text)
+    }
+    expect([...shown]).toEqual([...sim.only().lines].slice(1).map(([seq, { text }]) => [seq, text]))
+  })
+
+  it('keeps the last line, heard as the recording is stopped', async () => {
+    await startRecording()
+    capture.halt.mockImplementation(async () => say('goodbye'))
+    await recorder.stop()
+    await settle()
+    expect(sim.texts()).toEqual(['goodbye'])
+    expect(sim.only().endedBy).toBe('owner')
+  })
+
+  it('keeps every line through hours of Sim being unavailable, and sends them in order', async () => {
+    const said: string[] = []
+    await startRecording()
+    say('before', { ref: 'others:a:0' })
+    await advance(3 * SECOND)
+    sim.fault = (action) =>
+      action === 'start' ? null : { status: 503, body: { error: 'Not available right now' } }
+    const label = { type: 'speaker', ref: 'others:a:0', session: 'others:a', speaker: 'x' } as const
+    recorder.heard(label)
+    await advance(10 * SECOND)
+    for (let i = 0; i < 170; i += 1) {
+      said.push(`line ${i}`)
+      say(`line ${i}`)
+      await advance(MINUTE)
+    }
+    expect(state).toMatchObject({
+      phase: 'recording',
+      connection: 'reconnecting',
+      unsentLines: 170,
+    })
+    expect(textsOnDisk()).toEqual(said)
+    const { length } = sim.requests
+    void recorder.stop()
+    await advance(5 * MINUTE)
+    expect(state?.phase).toBe('saving')
+    expect(sim.requests).toHaveLength(length)
+
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(['before', ...said])
+    expect([...sim.only().speakers.values()]).toEqual(['Speaker 1'])
+    expect(sim.only().endedBy).toBe('owner')
+  }, 60_000)
+
+  it('goes on after something that followed a pass went wrong', async () => {
+    await startRecording()
+    sim.end(sim.only(), 'takeover')
+    failsWhenStopped = true
+    await advance(30 * SECOND)
+    expect(failsWhenStopped).toBe(false)
+
+    await startRecording()
+    say('heard after it')
+    await advance(MINUTE)
+    expect([...sim.meetings.values()][1].lines.size).toBe(1)
+  })
+
+  it('has not stopped until its last words are in, however often it is asked', async () => {
+    await startRecording()
+    let heardOut = () => {}
+    capture.halt.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          heardOut = resolve
+        })
+    )
+    void recorder.stop()
+    const stopped = vi.fn()
+    void recorder.stop().then(stopped)
+    await settle()
+    expect(stopped).not.toHaveBeenCalled()
+    heardOut()
+    await settle()
+    expect(stopped).toHaveBeenCalled()
+  })
+
+  it('waits as long as Sim asks, though a line comes meanwhile', async () => {
+    await startRecording()
+    const limited = {
+      status: 429,
+      body: { error: 'Too many requests' },
+      headers: { 'retry-after': '60' },
+    }
+    let attempts = 0
+    sim.fault = (action) => {
+      if (action !== 'segments') return null
+      attempts += 1
+      if (attempts === 1) say('while it was refused')
+      return limited
+    }
+    say('first')
+    await advance(3 * SECOND)
+    expect(attempts).toBe(1)
+    await advance(50 * SECOND)
+    expect(attempts).toBe(1)
+    sim.fault = () => null
+    await advance(20 * SECOND)
+    expect(sim.texts()).toEqual(['first', 'while it was refused'])
+  })
+
+  it('numbers each line itself, whatever the page says', async () => {
+    await startRecording()
+    const line = { track: 'me', kind: 'speech', text: 'mine', startMs: 0, endMs: 1 } as const
+    const claimed = { ...line, seq: 41, capture: 7 }
+    recorder.heard({ type: 'line', line: claimed })
+    await advance(3 * SECOND)
+    expect([...sim.only().lines.values()]).toEqual([{ ...line, seq: 0, capture: 1 }])
+  })
+
+  it('does not send again what Sim took as the app let go of the account', async () => {
+    await startRecording()
+    sim.fault = (action) => {
+      if (action === 'segments') recorder.dispose()
+      return null
+    }
+    say('taken')
+    await advance(3 * SECOND)
+    await outbox.saved()
+    expect(textsOnDisk()).toEqual([])
+  })
+
+  it('does not end a recording because of a proxy error page', async () => {
+    await startRecording()
+    say('kept')
+    sim.fault = () => 'error_page'
+    await advance(MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', connection: 'reconnecting' })
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(['kept'])
+  })
+})
+
+describe('after a crash', () => {
+  it('sends what was left, with Stop last, and never uses a number twice', async () => {
+    await startRecording()
+    say('before')
+    await advance(3 * SECOND)
+    sim.fault = (action) => (action === 'segments' ? 'reply_lost' : null)
+    say('stored, unanswered')
+    await advance(3 * SECOND)
+    sim.fault = () => 'offline'
+    say('never sent')
+    await crash()
+
+    sim.fault = () => null
+    await launch()
+    expect(sim.texts()).toEqual(['before', 'stored, unanswered', 'never sent'])
+    expect(sim.only().endedBy).toBe('owner')
+
+    expect(state).toMatchObject({ phase: 'stopped', resumableUntil: expect.any(String) })
+    const resumed = recorder.resume()
+    await settle()
+    expect(await resumed).toEqual({ ok: true })
+    say('after')
+    await advance(3 * SECOND)
+    expect(sim.texts()).toEqual(['before', 'stored, unanswered', 'never sent', 'after'])
+    expect(sim.only().lines.get(3)?.capture).toBe(2)
+    expect(sim.reused).toBe(0)
+  })
+
+  it('has a line on disk before Sim sees its number', async () => {
+    await startRecording()
+    let onDisk: string[] = []
+    sim.fault = (action) => {
+      if (action === 'segments') onDisk = textsOnDisk()
+      return null
+    }
+    say('durable')
+    vi.advanceTimersByTime(2 * SECOND)
+    await settle()
+    expect(sim.count('segments')).toBe(1)
+    expect(onDisk).toEqual(['durable'])
+  })
+
+  it('lets a new recording start while the crashed one is still unsent', async () => {
+    await startRecording()
+    say('first meeting')
+    await settle()
+    await crash()
+    sim.fault = (action) => (action === 'segments' ? { status: 500, body: { error: 'x' } } : null)
+    await launch()
+
+    await startRecording()
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(['first meeting'])
+    expect([...sim.meetings.values()].map(({ status }) => status)).toEqual([
+      'processing',
+      'recording',
+    ])
+  })
+
+  it('drops lines nobody collected for a week', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('old news', { ref: 'others:a:0' })
+    recorder.heard({ type: 'speaker', ref: 'others:a:0', session: 'others:a', speaker: 'x' })
+    await settle()
+    await crash()
+    vi.setSystemTime(Date.now() + 7 * 24 * 60 * MINUTE)
+    await launch()
+    expect(outbox.meetings()[0].speakers).toEqual([])
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual([])
+    expect(sim.only().endedBy).toBe('owner')
+  })
+})
+
+describe('when Sim refuses', () => {
+  it.each([
+    ['a deletion', 410, { error: 'gone' }, 'deleted', 0],
+    ['losing the meeting', 404, { error: 'Meeting not found' }, 'deleted', 0],
+    ['losing permission to record', 403, { error: 'off' }, 'access_removed', 1],
+  ])('stops at once on %s, deleting what is unsent', async (_name, status, body, notice, stops) => {
+    await startRecording()
+    sim.fault = (action) => (action === 'segments' ? 'offline' : null)
+    say('unsent')
+    await advance(3 * SECOND)
+    expect(textsOnDisk()).toEqual(['unsent'])
+    sim.fault = (action) => (action === 'heartbeat' ? { status, body } : null)
+    await advance(30 * SECOND)
+    expect(capture.abort).toHaveBeenCalled()
+    expect(state).toMatchObject({ phase: 'stopped', notice, unsentLines: 0, resumableUntil: null })
+    expect(sim.count('stop')).toBe(stops)
+    expect(textsOnDisk()).toEqual([])
+  })
+
+  it('believes a 401 only when the person really is signed out', async () => {
+    await startRecording()
+    const refused = { status: 401, body: { error: 'Unauthorized' } }
+    sim.fault = () => refused
+    say('mine')
+    await advance(35 * SECOND)
+    expect(state).toMatchObject({ phase: 'recording', unsentLines: 1 })
+
+    signedOut = true
+    await advance(35 * SECOND)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'signed_out' })
+    expect(capture.abort).toHaveBeenCalled()
+  })
+
+  it('keeps what is unsent when the session ends, and sends nothing more of it as anyone', async () => {
+    await startRecording()
+    sim.fault = () => ({ status: 401, body: { error: 'Unauthorized' } })
+    signedOut = true
+    say('for her return')
+    await advance(35 * SECOND)
+    sim.fault = () => null
+    const requests = sim.requests.length
+    await advance(10 * MINUTE)
+    expect(await recorder.start({ organizationId: ORG })).toEqual({
+      ok: false,
+      reason: 'signed_out',
+    })
+    expect(sim.requests).toHaveLength(requests)
+    expect(textsOnDisk()).toEqual(['for her return'])
+
+    recorder.dispose()
+    await outbox.close()
+    await launch()
+    expect(sim.texts()).toEqual(['for her return'])
+    expect(sim.only().endedBy).toBe('owner')
+  })
+
+  it('hands over to another Mac, sending only what it heard before', async () => {
+    await startRecording()
+    sim.fault = (action) => (action === 'segments' ? 'offline' : null)
+    say('before the takeover', { startMs: 1 })
+    await advance(5 * SECOND)
+    sim.end(sim.only(), 'takeover')
+    say('after the takeover', { startMs: 10 * SECOND })
+    await advance(30 * SECOND)
+    expect(state).toMatchObject({ notice: 'stopped_elsewhere' })
+
+    sim.fault = () => null
+    await advance(MINUTE)
+    expect(sim.texts()).toEqual(['before the takeover'])
+    expect(sim.count('stop')).toBe(0)
+    expect(state).toMatchObject({ phase: 'stopped', resumableUntil: null, unsentLines: 0 })
+    expect(outbox.meetings()).toEqual([])
+  })
+
+  it('reopens a meeting Sim closed while the Mac was offline', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('in the tunnel')
+    await advance(11 * MINUTE)
+    sim.end(sim.only(), 'watchdog')
+    sim.fault = () => null
+    // The tracks reconnect first, and Sim refuses a session for a meeting it has closed.
+    const session = recorder.openSpeechSession('me')
+    await advance(SECOND)
+    expect(await session).not.toHaveProperty('url')
+    await advance(5 * SECOND)
+    expect(sim.only().status).toBe('recording')
+    expect(await recorder.openSpeechSession('me')).toHaveProperty('url')
+    await advance(30 * SECOND)
+    expect(state?.phase).toBe('recording')
+    expect(sim.texts()).toEqual(['in the tunnel'])
+  })
+
+  it('stops, keeping every line, when the organization runs out of usage', async () => {
+    await startRecording()
+    say('paid for')
+    sim.fault = (action) =>
+      action === 'speech-session' ? { status: 402, body: { error: 'limit' } } : null
+    void recorder.openSpeechSession('me')
+    await advance(3 * SECOND)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'out_of_usage' })
+    expect(sim.texts()).toEqual(['paid for'])
+  })
+
+  it('ignores the answer to a heartbeat sent before the meeting was resumed', async () => {
+    await startRecording()
+    let release = () => {}
+    const late = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    sim.delayHeartbeat = late
+    await advance(30 * SECOND)
+    sim.delayHeartbeat = null
+    await recorder.stop()
+    await settle()
+    const resumed = recorder.resume()
+    await settle()
+    expect(await resumed).toEqual({ ok: true })
+    release()
+    await settle()
+    expect(state).toMatchObject({ phase: 'recording', capture: 2 })
+  })
+})
+
+describe('starting', () => {
+  it('sends the same start again when the answer was lost, making one meeting', async () => {
+    sim.fault = (action) => (action === 'start' ? 'reply_lost' : null)
+    const failed = recorder.start({ organizationId: ORG })
+    await settle()
+    await advance(5 * SECOND)
+    expect(await failed).toEqual({ ok: false, reason: 'offline' })
+
+    sim.fault = () => null
+    await advance(20 * SECOND)
+    await startRecording()
+    expect(sim.meetings.size).toBe(1)
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(25 * SECOND, -3.5))
+  })
+
+  it.each(
+    [0, 60 * MINUTE, -60 * MINUTE].flatMap((clockOffMs) => [
+      { clockOffMs, fault: 'reply_lost' as const, afterMs: 5 * MINUTE, elapsedMs: 5 * MINUTE },
+      { clockOffMs, fault: 'offline' as const, afterMs: 5 * MINUTE, elapsedMs: 0 },
+      { clockOffMs, fault: 'offline' as const, afterMs: 240 * MINUTE, elapsedMs: 0 },
+    ])
+  )(
+    'counts from when Sim has the meeting starting, however late that was heard: %o',
+    async (is) => {
+      sim.clockOffMs = is.clockOffMs
+      sim.fault = (action) => (action === 'start' ? is.fault : null)
+      const failed = recorder.start({ organizationId: ORG })
+      await settle()
+      await advance(5 * SECOND)
+      expect(await failed).toMatchObject({ ok: false })
+
+      sim.fault = () => null
+      await advance(is.afterMs - 5 * SECOND)
+      await startRecording()
+      expect(capture.start).toHaveBeenLastCalledWith(expect.closeTo(is.elapsedMs, -3.5))
+      await advance(MINUTE)
+      expect(state?.phase).toBe('recording')
+    }
+  )
+
+  it('makes a new meeting when Sim has given up on the lost one', async () => {
+    sim.fault = (action) => (action === 'start' ? 'reply_lost' : null)
+    const failed = recorder.start({ organizationId: ORG })
+    await advance(5 * SECOND)
+    await failed
+    sim.end(sim.only(), 'watchdog')
+    sim.fault = () => null
+    await startRecording()
+    expect(sim.meetings.size).toBe(2)
+  })
+
+  it('asks before ending a recording on another Mac', async () => {
+    sim.meetings.set('other', {
+      id: 'other',
+      capture: 1,
+      status: 'recording',
+      endedBy: null,
+      endedAt: null,
+      startedAt: Date.now(),
+      lines: new Map(),
+      speakers: new Map(),
+    })
+    expect(await recorder.start({ organizationId: ORG })).toMatchObject({
+      ok: false,
+      reason: 'recording_elsewhere',
+      activeMeeting: { id: 'other' },
+    })
+    expect(sim.only().status).toBe('recording')
+    await startRecording({ takeover: true })
+    expect(sim.only().endedBy).toBe('takeover')
+  })
+
+  it('never runs two recordings at once', async () => {
+    const first = recorder.start({ organizationId: ORG })
+    expect(await recorder.start({ organizationId: ORG })).toEqual({
+      ok: false,
+      reason: 'already_recording',
+    })
+    await settle()
+    await first
+    expect(sim.meetings.size).toBe(1)
+  })
+
+  it.each(['start', 'resume'] as const)(
+    'can be stopped while Sim is still to answer its %s',
+    async (how) => {
+      if (how === 'resume') {
+        await startRecording()
+        await recorder.stop()
+        await settle()
+      }
+      const opening = how === 'start' ? recorder.start({ organizationId: ORG }) : recorder.resume()
+      const stopped = recorder.stop()
+      await settle()
+      await Promise.all([opening, stopped])
+      await settle()
+      expect(sim.only()).toMatchObject({ endedBy: 'owner', capture: how === 'start' ? 1 : 2 })
+      expect(state?.phase).toBe('stopped')
+    }
+  )
+
+  it('hears out the last meeting before the next, so no line lands in the wrong one', async () => {
+    await startRecording()
+    const first = sim.only().id
+    let heardOut = () => {}
+    capture.halt.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          heardOut = resolve
+        })
+    )
+    void recorder.stop()
+    const next = recorder.start({ organizationId: ORG, takeover: true })
+    await settle()
+    say('last words')
+    heardOut()
+    await settle()
+    expect(await next).toEqual({ ok: true })
+    await advance(3 * SECOND)
+    expect(sim.only().id).toBe(first)
+    expect(sim.texts()).toEqual(['last words'])
+  })
+})
+
+describe('time', () => {
+  it('pauses and resumes at once for Sim, and hears nothing in between', async () => {
+    await startRecording()
+    recorder.pause()
+    await settle()
+    expect(sim.only().status).toBe('paused')
+    expect(await recorder.openSpeechSession('me')).not.toHaveProperty('url')
+    await advance(MINUTE)
+
+    capture.start.mockClear()
+    sim.delayHeartbeat = new Promise((resolve) => setImmediate(resolve))
+    await recorder.resume()
+    expect(await recorder.openSpeechSession('me')).toHaveProperty('url')
+    expect(sim.only().status).toBe('recording')
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3))
+  })
+
+  it('stops after three hours of the meeting, whatever the system clock does', async () => {
+    await startRecording()
+    vi.setSystemTime(Date.now() - 24 * 60 * MINUTE)
+    await advance(169 * MINUTE)
+    expect(state?.prompt).toBeNull()
+    vi.setSystemTime(Date.now() + 48 * 60 * MINUTE)
+    await advance(2 * MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', prompt: 'stopping_soon' })
+    await advance(10 * MINUTE)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'time_limit', resumableUntil: null })
+  }, 60_000)
+
+  describe('asleep', () => {
+    /** Closes the lid for a while. */
+    async function sleepFor(ms: number, clockRunsOn = false): Promise<void> {
+      recorder.suspend()
+      await settle()
+      vi.setSystemTime(Date.now() + ms)
+      // The process's own clock may run on meanwhile, or may not.
+      const now = performance.now.bind(performance)
+      if (clockRunsOn) vi.spyOn(performance, 'now').mockImplementation(() => now() + ms)
+      recorder.wake()
+      await settle()
+    }
+
+    it('stops listening, and does not listen again until asked to', async () => {
+      await startRecording()
+      await advance(MINUTE)
+      capture.start.mockClear()
+      await sleepFor(9 * MINUTE)
+      await advance(MINUTE)
+      expect(capture.pause).toHaveBeenCalled()
+      expect(capture.start).not.toHaveBeenCalled()
+      expect(state).toMatchObject({ phase: 'paused', notice: 'sleep_paused' })
+      expect(sim.only().status).toBe('paused')
+
+      await recorder.resume()
+      expect(capture.start).toHaveBeenCalledWith(expect.closeTo(11 * MINUTE, -3))
+    })
+
+    it('ends the recording after ten minutes, paused or not', async () => {
+      await startRecording()
+      recorder.pause()
+      await sleepFor(10 * MINUTE)
+      await settle()
+      expect(state).toMatchObject({ phase: 'stopped', notice: 'sleep_stopped' })
+      expect(sim.only().endedBy).toBe('owner')
+    })
+
+    it('does not count on once it is over, and goes on from then when resumed', async () => {
+      await startRecording()
+      await advance(MINUTE)
+      await recorder.stop()
+      await advance(5 * MINUTE)
+      expect(recorder.state()?.elapsedMs).toBe(MINUTE)
+      await recorder.resume()
+      expect(recorder.state()?.elapsedMs).toBe(6 * MINUTE)
+    })
+
+    it('does not offer to resume a meeting another Mac took over meanwhile', async () => {
+      await startRecording()
+      recorder.suspend()
+      await settle()
+      sim.end(sim.only(), 'takeover')
+      await sleepFor(10 * MINUTE)
+      await settle()
+      expect(state).toMatchObject({ phase: 'stopped', resumableUntil: null })
+    })
+
+    it.each([true, false])(
+      'keeps a question waiting that nobody could have answered (%s)',
+      async (clockRunsOn) => {
+        await startRecording({ scheduledEndAt: new Date(Date.now() + MINUTE).toISOString() })
+        await advance(9 * MINUTE + 30 * SECOND)
+        expect(state?.prompt).toBe('still_recording')
+        await sleepFor(9 * MINUTE, clockRunsOn)
+        expect(state).toMatchObject({ phase: 'paused', prompt: 'still_recording' })
+        await advance(2 * MINUTE + 10 * SECOND)
+        expect(state?.phase).toBe('stopped')
+      }
+    )
+  })
+
+  it('asks after its calendar event, then stops unless told to go on', async () => {
+    const scheduledEndAt = () => new Date(Date.now() + MINUTE).toISOString()
+    await startRecording({ scheduledEndAt: scheduledEndAt() })
+    await advance(9 * MINUTE + 5 * SECOND)
+    expect(state?.prompt).toBe('still_recording')
+    recorder.keepRecording()
+    await advance(5 * MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', prompt: null })
+    await recorder.stop()
+    await settle()
+
+    await startRecording({ scheduledEndAt: scheduledEndAt() })
+    await advance(11 * MINUTE + 5 * SECOND)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'calendar_event_ended' })
+  })
+})
+
+describe('tracks', () => {
+  it('hears again when its page dies, but not over and over', async () => {
+    await startRecording()
+    await advance(MINUTE)
+    capture.start.mockClear()
+    recorder.captureCrashed()
+    expect(capture.start).toHaveBeenCalledWith(expect.closeTo(MINUTE, -3))
+    await advance(30 * SECOND)
+    recorder.captureCrashed()
+    await settle()
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
+  })
+
+  it('says what may be missing when its page dies, since each track’s last line', async () => {
+    await startRecording()
+    await advance(MINUTE)
+    say('just now', { track: 'me', startMs: 50 * SECOND, endMs: 55 * SECOND })
+    recorder.captureCrashed()
+    await settle()
+    recorder.pause()
+    await advance(10 * SECOND)
+    await recorder.resume()
+    await advance(5 * SECOND)
+    recorder.captureCrashed()
+    await settle()
+    const gaps = transcript.flatMap((event) =>
+      event.type === 'line' && event.kind === 'gap'
+        ? [[event.track, Math.round(event.startMs / SECOND), Math.round(event.endMs / SECOND)]]
+        : []
+    )
+    expect(gaps).toEqual([
+      ['me', 55, 60],
+      ['others', 30, 60],
+      ['me', 70, 75],
+      ['others', 70, 75],
+    ])
+  })
+
+  it('goes on with one track, and stops when both have failed', async () => {
+    await startRecording()
+    recorder.heard({ type: 'track', track: 'others', status: 'failed' })
+    expect(state).toMatchObject({ phase: 'recording', tracks: { others: 'failed' } })
+    recorder.heard({ type: 'track', track: 'me', status: 'failed' })
+    await settle()
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
+  })
+
+  it('pauses after two minutes without transcription, but only while Sim is reachable', async () => {
+    await startRecording()
+    recorder.heard({ type: 'track', track: 'me', status: 'reconnecting' })
+    sim.fault = () => 'offline'
+    await advance(5 * MINUTE)
+    expect(state?.phase).toBe('recording')
+    sim.fault = () => null
+    await advance(3 * MINUTE)
+    expect(state).toMatchObject({ phase: 'paused', notice: 'transcription_unavailable' })
+  })
+})
+
+describe('speakers', () => {
+  const speaker = (ref: string, name: string) => {
+    const session = ref.slice(0, ref.lastIndexOf(':'))
+    recorder.heard({ type: 'speaker', ref, session, speaker: name })
+  }
+  const labelled = () =>
+    Object.fromEntries(
+      [...sim.only().speakers].map(([seq, label]) => [sim.only().lines.get(seq)?.text, label])
+    )
+
+  it('labels a line once Sim has it, under whatever number it ended up with', async () => {
+    await startRecording()
+    const held = { seq: 0, capture: 1, kind: 'speech', track: 'me', text: 'old' } as const
+    sim.only().lines.set(0, { ...held, startMs: 0, endMs: 1 })
+    say('moved', { ref: 'others:1:0' })
+    speaker('others:1:0', 'Speaker 1')
+    say('plain', { ref: 'others:1:1' })
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ moved: 'Speaker 1' })
+    speaker('others:1:0', 'Speaker 2')
+    speaker('others:1:1', 'Speaker 3')
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({ moved: 'Speaker 2', plain: 'Speaker 3' })
+  })
+
+  it('sends a label changed while the old one was on its way', async () => {
+    await startRecording()
+    say('corrected', { ref: 'others:1:0' })
+    await advance(3 * SECOND)
+    speaker('others:1:0', 'Speaker 1')
+    sim.fault = (action) => {
+      if (action === 'segments') speaker('others:1:0', 'Speaker 2')
+      return null
+    }
+    await advance(3 * SECOND)
+    sim.fault = () => null
+    await advance(3 * SECOND)
+    expect(labelled()).toEqual({ corrected: 'Speaker 2' })
+  })
+
+  it('keeps a label through a crash', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('who said it', { ref: 'others:1:0' })
+    speaker('others:1:0', 'Speaker 2')
+    await settle()
+    await crash()
+    sim.fault = () => null
+    await launch()
+    expect(labelled()).toEqual({ 'who said it': 'Speaker 1' })
+    expect(sim.only().endedBy).toBe('owner')
+  })
+
+  it('never gives two people one name, though their sessions do', async () => {
+    await startRecording()
+    say('first', { ref: 'others:a:0' })
+    speaker('others:a:0', 'speaker_0')
+    say('first again', { ref: 'others:a:1' })
+    speaker('others:a:1', 'speaker_0')
+    say('renewed', { ref: 'others:b:0' })
+    speaker('others:b:0', 'speaker_0')
+    await advance(5 * SECOND)
+    await recorder.stop()
+    await settle()
+    const resumed = recorder.resume()
+    await settle()
+    await resumed
+    say('resumed', { ref: 'others:c:0' })
+    speaker('others:c:0', 'speaker_0')
+    await advance(5 * SECOND)
+    expect(labelled()).toEqual({
+      first: 'Speaker 1',
+      'first again': 'Speaker 1',
+      renewed: 'Speaker 2',
+      resumed: 'Speaker 3',
+    })
+  })
+
+  it('calls people who turn out to be one by one name, in what they said before too', async () => {
+    await startRecording()
+    const merge = (from: string, to: string) =>
+      recorder.heard({ type: 'speakers-merged', session: 'others:a', from, to })
+    for (const [i, name] of ['x', 'y', 'z', 'x', 'w'].entries()) {
+      say(`${name}${i}`, { ref: `others:a:${i}` })
+      speaker(`others:a:${i}`, name)
+    }
+    await advance(5 * SECOND)
+    merge('x', 'y')
+    merge('y', 'z')
+    // Someone it has not named anyone by yet.
+    merge('w', 'v')
+    merge('unheard', 'y')
+    say('v5', { ref: 'others:a:5' })
+    speaker('others:a:5', 'v')
+    say('y6', { ref: 'others:a:6' })
+    speaker('others:a:6', 'y')
+    await advance(5 * SECOND)
+    const z = 'Speaker 3'
+    const w = 'Speaker 4'
+    expect(labelled()).toEqual({ x0: z, y1: z, z2: z, x3: z, w4: w, v5: w, y6: z })
+  })
+
+  it('never lets a refused label hold up the Stop', async () => {
+    await startRecording()
+    say('said', { ref: 'others:1:0' })
+    await advance(3 * SECOND)
+    sim.fault = (action) =>
+      action === 'segments' ? { status: 400, body: { error: 'lines: too small' } } : null
+    speaker('others:1:0', 'Speaker 1')
+    await recorder.stop()
+    await settle()
+    expect(sim.only().endedBy).toBe('owner')
+    expect(state?.phase).toBe('stopped')
+  })
+})
+
+it('ends when Sim refuses speech-to-text because the recording is over', async () => {
+  await startRecording()
+  sim.end(sim.only(), 'takeover')
+  expect(await recorder.openSpeechSession('me')).not.toHaveProperty('url')
+  await settle()
+  expect(state?.phase).toBe('stopped')
+})
+
+describe('asking whether the call is over', () => {
+  it('stops two minutes later unless told to go on, and then never asks again', async () => {
+    await startRecording()
+    recorder.askStillRecording()
+    expect(state?.prompt).toBe('still_recording')
+    recorder.keepRecording()
+    recorder.askStillRecording()
+    await advance(5 * MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', prompt: null })
+    await recorder.stop()
+    await settle()
+
+    await startRecording()
+    recorder.askStillRecording()
+    await advance(2 * MINUTE + 5 * SECOND)
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'call_ended' })
+  })
+
+  it('takes the question back when the call goes on', async () => {
+    await startRecording()
+    recorder.askStillRecording()
+    recorder.callWentOn()
+    await advance(5 * MINUTE)
+    expect(state).toMatchObject({ phase: 'recording', prompt: null })
+  })
+
+  it('waits longer, once, while someone in the call is still speaking', async () => {
+    await startRecording()
+    await advance(MINUTE)
+    recorder.askStillRecording()
+    await advance(MINUTE + 50 * SECOND)
+    say('mine', { track: 'me', endMs: 2 * MINUTE })
+    say('said before the question', { track: 'others', endMs: 30 * SECOND })
+    say('still here', { track: 'others', endMs: 2 * MINUTE })
+    await advance(MINUTE + 50 * SECOND)
+    expect(state?.phase).toBe('recording')
+    say('and still', { track: 'others', endMs: 4 * MINUTE })
+    await advance(30 * SECOND)
+    expect(state?.phase).toBe('stopped')
+  })
+
+  it.each([
+    ['me', 2 * MINUTE],
+    ['others', 30 * SECOND],
+  ] as const)('is not put off by %s speaking until %i', async (track, endMs) => {
+    await startRecording()
+    await advance(MINUTE)
+    recorder.askStillRecording()
+    await advance(MINUTE + 50 * SECOND)
+    say('not the call', { track, endMs })
+    await advance(30 * SECOND)
+    expect(state?.phase).toBe('stopped')
+  })
+})
+
+describe('the unsent lines on disk', () => {
+  const directory = () => dirname(filePath)
+  const files = () => readdirSync(directory())
+
+  it.each([
+    ['damaged', '{"version":1,"ciphertext":"bm90IGpzb24="}'],
+    ['from another version', '{"version":2,"ciphertext":""}'],
+    ['holding something else', '{"version":1,"ciphertext":"eyJtZWV0aW5ncyI6W3t9XX0="}'],
+  ])('are set aside, not written over, when %s', async (_name, contents) => {
+    recorder.dispose()
+    writeFileSync(filePath, contents)
+    await launch()
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('new')
+    await settle()
+    expect(textsOnDisk()).toEqual(['new'])
+    const [aside] = files().filter((name) => name.endsWith('.unreadable'))
+    expect(readFileSync(join(directory(), aside), 'utf8')).toBe(contents)
+  })
+
+  it('are left alone while there is no keychain to read them with', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    say('old')
+    await settle()
+    await crash()
+    vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValue(false)
+    sim.fault = () => null
+    await launch()
+    await startRecording({ takeover: true })
+    say('in memory only')
+    await advance(3 * SECOND)
+    vi.mocked(safeStorage.isEncryptionAvailable).mockReturnValue(true)
+    expect(textsOnDisk()).toEqual(['old'])
+    expect([...sim.meetings.values()][1].lines.size).toBe(1)
+  })
+
+  it('are saved once they can be, and until then the person is told', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    const diskFull = vi.mocked(safeStorage.encryptString).mockImplementation(() => {
+      throw new Error('ENOSPC')
+    })
+    say('kept')
+    await advance(10 * SECOND)
+    expect(state?.cannotSave).toBe(true)
+    diskFull.mockRestore()
+    await advance(10 * SECOND)
+    expect(textsOnDisk()).toEqual(['kept'])
+    expect(state?.cannotSave).toBe(false)
+  })
+
+  it('never grow past what can be read back, and say so instead', async () => {
+    await startRecording()
+    sim.fault = () => 'offline'
+    const tooMuch = vi
+      .mocked(safeStorage.encryptString)
+      .mockImplementation(() => Buffer.alloc(49 * 1024 * 1024))
+    say('one too many')
+    await advance(10 * SECOND)
+    tooMuch.mockRestore()
+    expect(state?.cannotSave).toBe(true)
+    expect(statSync(filePath).size).toBeLessThan(64 * 1024 * 1024)
+  })
+
+  it('are not rewritten for nothing', async () => {
+    await startRecording()
+    say('kept')
+    await settle()
+    const { mtimeMs } = statSync(filePath)
+    await crash()
+    sim.fault = () => 'offline'
+    await launch()
+    await advance(MINUTE)
+    expect(statSync(filePath).mtimeMs).toBe(mtimeMs)
+  })
+})
+
+it('leaves nothing behind for the next account when signing out mid-recording', async () => {
+  await startRecording()
+  sim.fault = () => 'offline'
+  say('private')
+  await settle()
+  recorder.dispose()
+  await outbox.close()
+  const requests = sim.requests.length
+
+  say('more')
+  await advance(MINUTE)
+  expect(state).toBeNull()
+  expect(sim.requests).toHaveLength(requests)
+})

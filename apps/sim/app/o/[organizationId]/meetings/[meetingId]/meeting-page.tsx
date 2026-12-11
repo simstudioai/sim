@@ -12,13 +12,14 @@ import {
   toast,
   useScrollEdges,
 } from '@sim/emcn'
-import { FileText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
+import { FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
+import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
@@ -26,10 +27,13 @@ import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { useResumeMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
+import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   hasSpeech,
+  isRecording,
   isRefused,
   useDeleteMeeting,
   useMeeting,
@@ -51,11 +55,10 @@ const TABS: readonly MeetingTab[] = [
 
 /** "Dec 8 · 32 min", led by the owner's name on a meeting someone shared. */
 function describeMeeting({ isOwner, owner, startedAt, endedAt, status }: Meeting): string {
-  const active = status === 'recording' || status === 'paused'
   return [
     !isOwner && owner.name,
     formatMeetingDate(startedAt),
-    !active && formatMeetingLength(startedAt, endedAt),
+    !isRecording(status) && formatMeetingLength(startedAt, endedAt),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -120,9 +123,19 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const opensByDefault = unsummarized && hasSpeech(transcript)
   const transcriptOpen =
     panel === 'transcript' || line !== null || (panel === null && opensByDefault)
-  const closeTranscript = () =>
-    void setPanel({ panel: opensByDefault ? 'closed' : null, line: null })
-  const stopped = meeting.status !== 'recording' && meeting.status !== 'paused'
+  const { mothershipAvailable, searchAccess } = useOrganizationContext()
+  const canAsk = mothershipAvailable && searchAccess.memberScoped
+  const askOpen = canAsk && panel === 'ask'
+  // Once opened it stays, so putting it away loses neither a draft nor an answer.
+  const [askOpened, setAskOpened] = useState(askOpen)
+  if (askOpen && !askOpened) setAskOpened(true)
+  const closed = opensByDefault ? 'closed' : null
+  const showLine = (next: number) => void setPanel({ line: next })
+  const closeTranscript = () => void setPanel({ panel: askOpen ? 'ask' : closed, line: null })
+  const closeAsk = () => void setPanel({ panel: transcriptOpen ? 'transcript' : closed })
+  const bothOpen = askOpen && transcriptOpen
+  const resume = useResumeMeeting(meeting.id)
+  const stopped = !isRecording(meeting.status)
   const { Content } = (meeting.isOwner && TABS.find(({ value }) => value === tab)) || TABS[0]
   const description = describeMeeting(meeting)
 
@@ -175,8 +188,26 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
             active: transcriptOpen,
             onSelect: transcriptOpen
               ? closeTranscript
-              : () => void setPanel({ panel: 'transcript' }),
+              : () => void setPanel({ panel: 'transcript', line: null }),
           },
+          ...(canAsk
+            ? [
+                {
+                  id: 'ask',
+                  text: 'Ask',
+                  icon: MessageSquareText,
+                  active: askOpen,
+                  // With a line over it, this goes back to it.
+                  onSelect:
+                    askOpen && !transcriptOpen
+                      ? closeAsk
+                      : () => void setPanel({ panel: 'ask', line: null }),
+                },
+              ]
+            : []),
+          ...(resume
+            ? [{ id: 'resume', text: 'Resume', icon: Mic, onSelect: () => void resume() }]
+            : []),
           ...(meeting.isOwner && stopped
             ? [
                 {
@@ -196,7 +227,8 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           className={cn(
             scrollFadeClass,
             'min-w-0 flex-1 overflow-y-auto',
-            transcriptOpen && '@max-3xl:hidden'
+            (transcriptOpen || askOpen) && '@max-3xl:hidden',
+            bothOpen && '@4xl:@max-6xl:hidden'
           )}
           {...scrollFadeAttributes(contentEdges)}
         >
@@ -222,8 +254,20 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
             organizationId={organizationId}
             meeting={meeting}
             line={line}
-            onLineChange={(next) => void setPanel({ line: next })}
+            onLineChange={showLine}
             onClose={closeTranscript}
+          />
+        )}
+        {askOpened && (
+          <AskPanel
+            className={cn(
+              !askOpen && 'hidden',
+              bothOpen && '@max-4xl:hidden @4xl:@max-6xl:w-auto @4xl:@max-6xl:flex-1'
+            )}
+            organizationId={organizationId}
+            meeting={meeting}
+            onLineSelect={showLine}
+            onClose={closeAsk}
           />
         )}
       </div>

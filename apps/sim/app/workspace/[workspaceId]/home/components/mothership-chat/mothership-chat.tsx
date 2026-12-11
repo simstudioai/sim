@@ -123,6 +123,8 @@ interface MothershipChatProps {
   onCancelQueueEdit: () => void
   userId?: string
   chatId?: string
+  /** Replies can only be copied, for a chat whose text must not be kept or moved elsewhere. */
+  copyOnly?: boolean
   onContextAdd?: (context: ChatContext) => void
   /**
    * Receives the input's context list AFTER the removal, so the owner can tell
@@ -483,6 +485,7 @@ export function MothershipChat({
   onCancelQueueEdit,
   userId,
   chatId,
+  copyOnly,
   onContextAdd,
   onContextRemove,
   onViewSources,
@@ -1030,6 +1033,7 @@ export function MothershipChat({
       SearchConnectionComponent={SearchConnectionComponent}
       chatId={chatId}
       userId={userId}
+      copyOnly={copyOnly}
       onContextAdd={onContextAdd}
       onContextRemove={onContextRemove}
       onViewSources={onViewSources}
