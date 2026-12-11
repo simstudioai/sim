@@ -271,7 +271,7 @@ export const EmbeddingsBlock: BlockConfig = {
       placeholder: 'Enter your AWS Access Key ID',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: { field: 'provider', value: 'bedrock' },
     },
     {
@@ -282,7 +282,7 @@ export const EmbeddingsBlock: BlockConfig = {
       placeholder: 'Enter your AWS Secret Access Key',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: { field: 'provider', value: 'bedrock' },
     },
     {

@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { isHosted } from '@/lib/core/config/env-flags'
+import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import {
   DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
@@ -66,8 +66,16 @@ export async function executeEmbedding(
     provider === 'bedrock' && input.bedrockAccessKeyId && input.bedrockSecretKey
       ? { accessKeyId: input.bedrockAccessKeyId, secretAccessKey: input.bedrockSecretKey }
       : undefined
-  if (provider === 'bedrock' && !bedrockAccessKeys && isHosted) {
-    return failureResponse('AWS access keys are required for Bedrock embeddings', 400)
+  if (provider === 'bedrock' && !bedrockAccessKeys) {
+    if (isHosted) {
+      return failureResponse('AWS access keys are required for Bedrock embeddings', 400)
+    }
+    if (!isBedrockDeploymentCredentialsEnabled) {
+      return failureResponse(
+        'This deployment does not lend its AWS credentials to Bedrock embeddings. Add your AWS access keys.',
+        400
+      )
+    }
   }
   const texts = normalizeEmbeddingInput(input.input)
   if (texts.length === 0) return failureResponse('input must contain at least one text', 400)

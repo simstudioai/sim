@@ -265,24 +265,21 @@ app:
     CREDENTIAL_GROUPS: ""                                 # Enable Credential Groups on self-hosted ("true" to enable)
     SANDBOXES_ENABLED: ""                                 # Entitle custom sandboxes; also needs a remote sandbox provider ("true" to enable)
 
-    # AWS Bedrock Credential Mode
-    # Set to "true" when the deployment uses AWS default credential chain (IAM roles, instance
-    # profiles, ECS task roles, IRSA, etc.) instead of explicit access key/secret per workflow.
-    # When enabled, the AWS Access Key ID and Secret fields are hidden in the Agent block UI.
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: ""           # Set to "true" to hide Bedrock credential fields
-    AWS_BEDROCK_REGION: ""                                # Region for Agent blocks on Bedrock that name none (default AWS_REGION in GovCloud, else "us-east-1")
+    # AWS Bedrock deployment credentials
+    # Set to "true" to let Bedrock calls that bring no AWS access keys or saved AWS credential sign
+    # with the deployment's own AWS credentials (IRSA, instance profile, ECS task role, etc.): blocks,
+    # model fallbacks, Copilot, the API, the Embeddings block, and Titan knowledge-base embeddings.
+    # The AWS key fields are then hidden, so blocks on access keys sign as the deployment too.
+    # Empty refuses such calls. Ignored on Sim Cloud.
+    # Replaces NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS, which still works for now but is deprecated.
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: ""                # Set to "true" to lend the deployment's AWS credentials to Bedrock calls
+    AWS_BEDROCK_REGION: ""                                # Region for Bedrock calls that name none (default AWS_REGION in GovCloud, else "us-east-1")
 
-    # Azure Provider Credential Mode
-    # Set to "true" when AZURE_OPENAI_ENDPOINT/API_KEY (and/or AZURE_ANTHROPIC_*) are configured
-    # server-side. When enabled, the Azure endpoint, API key, and API version fields are hidden
-    # in the Agent block UI — users just pick an Azure model and run.
-    NEXT_PUBLIC_AZURE_CONFIGURED: ""                      # Set to "true" to hide Azure credential fields
-
-    # Cohere Reranker (Knowledge block)
-    # Set COHERE_API_KEY (or COHERE_API_KEY_1/2/3 for rotation) and NEXT_PUBLIC_COHERE_CONFIGURED=true
-    # to pre-configure the Cohere reranker server-side. When configured, the Cohere API Key field is
-    # hidden in the Knowledge block UI.
-    NEXT_PUBLIC_COHERE_CONFIGURED: ""                     # Set to "true" to hide the Cohere API Key field on the Knowledge block
+    # Azure and Cohere need no extra flag: with the AZURE_OPENAI_* and AZURE_ANTHROPIC_* endpoint and key
+    # pairs both set, the Agent block hides its Azure fields, and with COHERE_API_KEY (or
+    # COHERE_API_KEY_1/2/3) set, the Knowledge block hides its Cohere API Key field.
+    # NEXT_PUBLIC_AZURE_CONFIGURED (still honored, e.g. with one Azure family) and
+    # NEXT_PUBLIC_COHERE_CONFIGURED are deprecated.
 
     # Optional file storage override. One of: local, s3, azure, gcs.
     # Empty preserves legacy Azure → S3 → GCS → local precedence.

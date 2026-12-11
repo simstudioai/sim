@@ -17,7 +17,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { getAwsCredentials, getDefaultBedrockRegion } from '@/lib/core/config/aws'
-import { isHosted } from '@/lib/core/config/env-flags'
+import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
@@ -184,7 +184,7 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
   if (hasAccessKey !== hasSecretKey) {
     throw new Error(
       'Both bedrockAccessKeyId and bedrockSecretKey must be provided together. ' +
-        'Provide both for explicit credentials, or omit both to use the AWS default credential chain.'
+        'Provide both for explicit credentials, or omit both to use the deployment AWS credentials where BEDROCK_USE_DEPLOYMENT_CREDENTIALS allows it.'
     )
   }
 
@@ -203,10 +203,16 @@ function resolveBedrockClientCredentials(request: ProviderRequest): {
   /**
    * On hosted Sim the deployment's credentials are Sim's own AWS account, which a
    * Bedrock call never borrows: choosing Bedrock means the caller's AWS account.
+   * A self-hosted deployment lends its own only when the operator turns that on.
    */
   if (isHosted) {
     throw new UserFailure(
       'AWS Bedrock needs your AWS access keys or a saved AWS credential. To run Claude without an AWS account, choose the Anthropic model instead.'
+    )
+  }
+  if (!isBedrockDeploymentCredentialsEnabled) {
+    throw new UserFailure(
+      'This deployment does not lend its AWS credentials to Bedrock calls. Add your AWS access keys or a saved AWS credential.'
     )
   }
   // The deployment's own credentials stay on Sim's network, never an organization's route.

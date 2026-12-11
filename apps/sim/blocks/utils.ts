@@ -1,9 +1,7 @@
 import type { ComponentType } from 'react'
-import { isTruthyEnv } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv } from '@/lib/core/config/env'
 import { isOllamaConfigured } from '@/lib/core/config/env-flags'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
@@ -625,10 +623,10 @@ export function getApiKeyRequiredCondition() {
 /**
  * Visibility condition for the Cohere reranker API key field on the Knowledge block.
  * Hidden on hosted Sim (platform supplies the key via workspace BYOK or rotating env keys)
- * and on self-hosted deployments that have set `NEXT_PUBLIC_COHERE_CONFIGURED=true` to
- * indicate `COHERE_API_KEY` is pre-configured server-side. Otherwise shown (and required)
- * whenever reranking is enabled for a search operation, mirroring the agent block's
- * `getApiKeyCondition` pattern.
+ * and on self-hosted deployments whose server holds `COHERE_API_KEY` (or
+ * `COHERE_API_KEY_1/2/3`), which the deployment shape reports as `cohereConfigured`.
+ * Otherwise shown (and required) whenever reranking is enabled for a search operation,
+ * mirroring the agent block's `getApiKeyCondition` pattern.
  */
 export function getCohereRerankerApiKeyCondition() {
   return () => {
@@ -647,9 +645,9 @@ export function getCohereRerankerApiKeyCondition() {
 /**
  * Whether `model` can only run with credentials that live on the block beyond an
  * API key: a Vertex credential, Bedrock AWS keys, or an Azure endpoint,
- * unless the deployment supplies them server-side (the same env flags that hide
- * those fields). The fields render only while the block's own `model` is in
- * that provider family, so nothing outside the family can inherit them.
+ * unless the deployment supplies them server-side (the same deployment-shape
+ * facts that hide those fields). The fields render only while the block's own
+ * `model` is in that provider family, so nothing outside the family can inherit them.
  */
 export function requiresProviderFamilyCredentials(model: string): boolean {
   return providerRequiresFamilyCredentials(findProviderFromModel(model.trim()))
@@ -662,7 +660,7 @@ export function requiresProviderFamilyCredentials(model: string): boolean {
  */
 export function providerRequiresFamilyCredentials(provider: string | null | undefined): boolean {
   if (provider === 'vertex') return true
-  if (provider === 'bedrock') return !isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
+  if (provider === 'bedrock') return getDeploymentShape().bedrockDeploymentCredentials !== true
   if (provider === 'azure-openai' || provider === 'azure-anthropic') {
     return !getDeploymentShape().azureConfigured
   }
@@ -778,7 +776,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Access Key ID',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -789,7 +787,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Secret Access Key',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -857,7 +855,7 @@ export function getProviderCredentialSubBlocks(
       password: true,
       placeholder: 'https://your-resource.services.ai.azure.com',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -866,7 +864,7 @@ export function getProviderCredentialSubBlocks(
       type: 'short-input',
       placeholder: 'Enter API version',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {

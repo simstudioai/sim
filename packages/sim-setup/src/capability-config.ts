@@ -1075,14 +1075,20 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
       ],
     },
     bedrock: {
-      hint: 'Amazon Titan Text Embeddings V2 with the deployment AWS credentials; works in GovCloud',
+      hint: 'Amazon Titan Text Embeddings V2; lends the deployment AWS credentials to every Bedrock call without its own saved credential; works in GovCloud',
       /**
        * Like Gemini, picking Bedrock is the choice of model: Titan Text
        * Embeddings V2 is the one Bedrock model knowledge bases can use, and the
        * only one Bedrock serves in both GovCloud Regions. It has one width
-       * knowledge bases can store, so that is written too.
+       * knowledge bases can store, so that is written too. Titan signs with the
+       * deployment's AWS credentials, which Sim lends to Bedrock calls only
+       * with `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`, so that is written as well.
        */
-      env: { KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0', EMBEDDING_OUTPUT_DIMS: '1024' },
+      env: {
+        KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+        EMBEDDING_OUTPUT_DIMS: '1024',
+        BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
+      },
       prompts: [
         {
           type: 'field',

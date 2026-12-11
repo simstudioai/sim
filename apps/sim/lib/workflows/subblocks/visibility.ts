@@ -429,8 +429,7 @@ export function isToolInputOnlySubBlock(subBlock: Pick<SubBlockConfig, 'context'
  *
  * A gate may name several vars, comma-separated, meaning "any of these" — that
  * is what lets a renamed flag ship without every existing deployment losing the
- * field until it sets the new var. Shared by both gates so the two cannot
- * interpret their value differently.
+ * field until it sets the new var.
  */
 function anyEnvSet(spec: string): boolean {
   return spec.split(',').some((name) => isTruthyEnv(getEnv(name.trim())))
@@ -453,18 +452,20 @@ export function isSubBlockFeatureEnabled(
 }
 
 /**
- * Check if a subblock should be hidden based on environment conditions.
+ * Check if a subblock should be hidden based on deployment conditions.
  * Covers two cases:
  * - `hideWhenHosted`: hidden when running on hosted Sim (tool API key fields)
- * - `hideWhenEnvSet`: hidden when a specific NEXT_PUBLIC_ env var is truthy
- *   (credential fields hidden when the deployment provides them server-side)
+ * - `hideWhenDeploymentSupplies`: hidden when the deployment shape reports the deployment
+ *   supplies those credentials itself (Azure endpoint and key, Bedrock AWS credentials)
  */
 export function isSubBlockHidden(
   subBlock: SubBlockConfig,
   options?: { hosted?: boolean }
 ): boolean {
-  const hosted = options?.hosted ?? getDeploymentShape().hosted
+  const shape = getDeploymentShape()
+  const hosted = options?.hosted ?? shape.hosted
   if (subBlock.hideWhenHosted && hosted) return true
-  if (subBlock.hideWhenEnvSet && anyEnvSet(subBlock.hideWhenEnvSet)) return true
+  const supplied = subBlock.hideWhenDeploymentSupplies
+  if (supplied && shape[supplied] === true) return true
   return false
 }

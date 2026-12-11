@@ -1,4 +1,4 @@
-import { resetEnvMock, setEnv } from '@sim/testing'
+import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SummaryInput } from '@/lib/meetings/summary/prompt'
@@ -38,11 +38,15 @@ beforeEach(() => {
   })
 })
 
-afterEach(resetEnvMock)
+afterEach(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 describe('writeSummary model selection', () => {
   it('runs a Bedrock default on the AWS credential chain, within its output limit', async () => {
     setEnv({ DEFAULT_MODEL: 'bedrock/deepseek.v3.2' })
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
 
     const summary = await writeSummary(input, services)
 
@@ -65,6 +69,22 @@ describe('writeSummary model selection', () => {
       model: 'gemini-3.8-flash',
       apiKey: 'gemini-platform-key',
     })
+  })
+
+  it('runs the built-in default when the deployment does not lend its AWS credentials to a Bedrock default', async () => {
+    setEnv({
+      DEFAULT_MODEL: 'bedrock/deepseek.v3.2',
+      ANTHROPIC_API_KEY_1: 'anthropic-platform-key',
+    })
+
+    const summary = await writeSummary(input, services)
+
+    expect(requested()).toMatchObject({
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      apiKey: 'anthropic-platform-key',
+    })
+    expect(summary.model).toBe('claude-sonnet-5-5')
   })
 
   it('runs the built-in default when the platform holds no key for the configured model', async () => {

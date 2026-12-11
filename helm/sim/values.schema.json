@@ -224,9 +224,13 @@
               "type": "string",
               "description": "AWS region for SES (e.g., 'us-east-1'). Credentials are resolved via the standard AWS provider chain (env vars, IRSA, EC2/ECS task role, SSO)."
             },
+            "BEDROCK_USE_DEPLOYMENT_CREDENTIALS": {
+              "type": "string",
+              "description": "Set to 'true' to let Bedrock calls without AWS access keys or a saved AWS credential (blocks, the Embeddings block, Titan knowledge-base embeddings) sign with the deployment's AWS credentials, such as an IRSA role. Empty refuses them. Replaces the deprecated NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS."
+            },
             "AWS_BEDROCK_REGION": {
               "type": "string",
-              "description": "Region for Agent blocks on Bedrock that name none. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
+              "description": "Region for Bedrock calls that name none, knowledge-base embeddings included. Defaults to AWS_REGION when that is a GovCloud Region, otherwise 'us-east-1'."
             },
             "DEFAULT_MODEL": {
               "type": "string",

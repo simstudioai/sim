@@ -12,6 +12,7 @@ import {
   isAccessControlEnabled,
   isAuditLogsEnabled,
   isAzureConfigured,
+  isBedrockDeploymentCredentialsEnabled,
   isBillingEnabled,
   isChatEnabled,
   isCohereConfigured,
@@ -120,6 +121,7 @@ export function resolveDeploymentShape(): DeploymentShape {
     slackExtendedScopes: isSlackExtendedScopesEnabled,
     invitationsDisabled: isInvitationsDisabled,
     publicApiDisabled: isPublicApiDisabled,
+    bedrockDeploymentCredentials: isBedrockDeploymentCredentialsEnabled,
     features: {
       accessControl: isAccessControlEnabled,
       auditLogs: isAuditLogsEnabled,

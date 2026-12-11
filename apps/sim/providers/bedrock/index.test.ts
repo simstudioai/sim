@@ -10,7 +10,7 @@ import {
 } from '@sim/testing/mocks/providers-models.mock'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockSend = vi.fn()
 const capturedRequestHistories = vi.hoisted(() => [] as unknown[])
@@ -90,6 +90,7 @@ toolsMockFns.mockExecuteTool.mockResolvedValue({ success: true, output: false })
 
 describe('bedrockProvider credential handling', () => {
   beforeEach(() => {
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
     capturedRequestHistories.length = 0
     clearProviderClientCacheForTests()
     mockGetAwsCredentials.mockClear()
@@ -98,6 +99,8 @@ describe('bedrockProvider credential handling', () => {
       usage: { inputTokens: 10, outputTokens: 5 },
     })
   })
+
+  afterEach(resetEnvFlagsMock)
 
   const baseRequest = {
     model: 'us.anthropic.claude-3-5-sonnet-20241022-v2:0',
@@ -177,6 +180,36 @@ describe('bedrockProvider credential handling', () => {
     } finally {
       resetEnvMock()
     }
+  })
+
+  it('signs a call with no keys or saved credential with the deployment credentials once lent', async () => {
+    await bedrockProvider.executeRequest(baseRequest)
+
+    expect(mockGetAwsCredentials).toHaveBeenCalled()
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({ credentials: 'deployment-credential-chain' })
+    )
+  })
+
+  it('refuses a call with no keys or saved credential on a self-hosted deployment that does not lend its AWS credentials', async () => {
+    setEnvFlags({ isHosted: false, isBedrockDeploymentCredentialsEnabled: false })
+
+    await expect(bedrockProvider.executeRequest(baseRequest)).rejects.toThrow(
+      'This deployment does not lend its AWS credentials to Bedrock calls'
+    )
+    expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+    expect(mockSend).not.toHaveBeenCalled()
+
+    await bedrockProvider.executeRequest({
+      ...baseRequest,
+      bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      bedrockSecretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    })
+    expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        credentials: expect.objectContaining({ accessKeyId: 'AKIAIOSFODNN7EXAMPLE' }),
+      })
+    )
   })
 
   /** On hosted Sim the deployment's AWS account is Sim's, so Bedrock never falls back to it. */

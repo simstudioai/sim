@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
+import { isBedrockDeploymentCredentialsEnabled } from '@/lib/core/config/env-flags'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import {
   COMBINE_SYSTEM_PROMPT,
@@ -58,14 +59,17 @@ function summaryModelFor(model: string, apiKey: string | undefined): SummaryMode
 
 /**
  * The deployment's default model when this path can sign for it: a platform key pool that
- * holds a key (Google's pool is `gemini`), or Bedrock on the AWS credential chain. Otherwise
- * the built-in default on its own platform key, as summaries ran before `DEFAULT_MODEL`.
+ * holds a key (Google's pool is `gemini`), or Bedrock on the deployment's AWS credentials where
+ * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` lends them. Otherwise the built-in default on its own
+ * platform key, as summaries ran before `DEFAULT_MODEL`.
  */
 function selectSummaryModel(): SummaryModel {
   const configured = resolveDeploymentDefaultModel()
   if (configured !== DEFAULT_BLOCK_MODEL) {
     const provider = getProviderFromModel(configured)
-    if (provider === 'bedrock') return summaryModelFor(configured, undefined)
+    if (provider === 'bedrock' && isBedrockDeploymentCredentialsEnabled) {
+      return summaryModelFor(configured, undefined)
+    }
     const pool = provider === 'google' ? 'gemini' : provider
     if (hasRotatingApiKey(pool)) return summaryModelFor(configured, getRotatingApiKey(pool))
   }

@@ -8,7 +8,11 @@ import {
   type EnterpriseFeatureState,
   resolveEnterpriseFeatures,
 } from '@sim/deployment-config/enterprise-features'
-import { isSandboxKindAvailable } from '@sim/deployment-config/env-capabilities'
+import {
+  isSandboxKindAvailable,
+  knowledgeEmbeddingFamily,
+  LLM_KEY_POOLS,
+} from '@sim/deployment-config/env-capabilities'
 import {
   getRegistrationPolicy,
   type RegistrationMode,
@@ -508,20 +512,104 @@ export const isDocSandboxEnabled = isSandboxKindAvailable(env, 'doc')
 export const isOllamaConfigured = Boolean(env.OLLAMA_URL)
 
 /**
- * Whether Azure OpenAI / Azure Anthropic credentials are pre-configured at the server level
- * (via AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT, etc.).
- * When true, the endpoint, API key, and API version fields are hidden in the Agent block UI.
- * Set NEXT_PUBLIC_AZURE_CONFIGURED=true in self-hosted deployments on Azure.
+ * Logs, once per server process, that a deprecated `NEXT_PUBLIC_*` setting is set. These
+ * settings are read on the server only now, so the browser stays silent about them.
  */
-export const isAzureConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED'))
+function warnDeprecatedSetting(name: string, guidance: string): void {
+  if (typeof window !== 'undefined' || !isTruthyEnv(getEnv(name))) return
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(`${name} is deprecated and will be removed. ${guidance}`)
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
 
 /**
- * Whether a Cohere API key is pre-configured server-side for the Knowledge block reranker
- * (`COHERE_API_KEY` or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden
- * in the Knowledge block UI.
- * Set NEXT_PUBLIC_COHERE_CONFIGURED=true in self-hosted deployments that ship a Cohere key.
+ * Whether a self-hosted deployment supplies Azure for its blocks. The Agent block's Azure endpoint,
+ * key, and version fields serve both Azure families, so they are hidden only when the server holds
+ * an endpoint and an API key for both: `AZURE_OPENAI_ENDPOINT` + `AZURE_OPENAI_API_KEY` and
+ * `AZURE_ANTHROPIC_ENDPOINT` + `AZURE_ANTHROPIC_API_KEY` (the API versions have defaults). Hiding
+ * them with only one family configured would strand the other family's blocks without the fields
+ * they need. Not derived on hosted Sim, whose Azure credentials serve Sim's own features. The
+ * deprecated `NEXT_PUBLIC_AZURE_CONFIGURED` still turns it on.
  */
-export const isCohereConfigured = isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED'))
+export const isAzureConfigured = resolveServerSwitch(
+  (!isHosted &&
+    Boolean(env.AZURE_OPENAI_ENDPOINT && env.AZURE_OPENAI_API_KEY) &&
+    Boolean(env.AZURE_ANTHROPIC_ENDPOINT && env.AZURE_ANTHROPIC_API_KEY)) ||
+    isTruthyEnv(getEnv('NEXT_PUBLIC_AZURE_CONFIGURED')),
+  'azureConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_AZURE_CONFIGURED',
+  'Sim hides the Azure fields on its own once AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_ANTHROPIC_ENDPOINT and AZURE_ANTHROPIC_API_KEY are all set; keep it only to hide them with one Azure family configured.'
+)
+
+/**
+ * Whether the server holds a Cohere API key for the Knowledge block reranker (`COHERE_API_KEY`
+ * or `COHERE_API_KEY_1/2/3`). When true, the Cohere API Key field is hidden in the Knowledge
+ * block UI. The deprecated `NEXT_PUBLIC_COHERE_CONFIGURED` still turns it on.
+ */
+export const isCohereConfigured = resolveServerSwitch(
+  [...LLM_KEY_POOLS.cohere.keys, LLM_KEY_POOLS.cohere.fallbackKey].some((key) =>
+    Boolean(env[key])
+  ) || isTruthyEnv(getEnv('NEXT_PUBLIC_COHERE_CONFIGURED')),
+  'cohereConfigured'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_COHERE_CONFIGURED',
+  'Sim now detects Cohere from COHERE_API_KEY or COHERE_API_KEY_1/2/3; remove it.'
+)
+
+/**
+ * Whether a Bedrock call made without AWS access keys or a saved AWS credential may sign with
+ * this deployment's own AWS credentials (its IAM role, IRSA, task role, or environment keys).
+ * The one rule for every such call: Agent and other model blocks, provider fallbacks, Copilot,
+ * the API, the Embeddings block, and knowledge-base embeddings on a Bedrock model.
+ *
+ * Never on hosted Sim, whose AWS credentials are Sim's own. On a self-hosted deployment, on when
+ * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is true or the deprecated
+ * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` is; off otherwise. The browser reads the server's
+ * answer to hide the Bedrock key fields.
+ */
+export const isBedrockDeploymentCredentialsEnabled = resolveServerSwitch(
+  !isHosted &&
+    (isTruthyEnv(env.BEDROCK_USE_DEPLOYMENT_CREDENTIALS) ||
+      isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))),
+  'bedrockDeploymentCredentials'
+)
+
+warnDeprecatedSetting(
+  'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+  'Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true instead.'
+)
+
+/**
+ * A self-hosted deployment whose own configuration runs Bedrock without keys (a Titan
+ * knowledge-base model, or a Bedrock `DEFAULT_MODEL`) but does not lend its AWS credentials gets
+ * those calls refused, so say which setting is missing once at startup instead of only in
+ * per-call errors.
+ */
+if (
+  typeof window === 'undefined' &&
+  !isHosted &&
+  !isBedrockDeploymentCredentialsEnabled &&
+  (knowledgeEmbeddingFamily(env) === 'bedrock' || env.DEFAULT_MODEL?.startsWith('bedrock/'))
+) {
+  import('@sim/logger')
+    .then(({ createLogger }) => {
+      createLogger('EnvFlags').warn(
+        'KB_EMBEDDING_MODEL or DEFAULT_MODEL runs on Bedrock, but BEDROCK_USE_DEPLOYMENT_CREDENTIALS is not true, so those Bedrock calls are refused. Set BEDROCK_USE_DEPLOYMENT_CREDENTIALS=true to let them use the deployment AWS credentials.'
+      )
+    })
+    .catch(() => {
+      // Fallback during config compilation when logger is unavailable
+    })
+}
 
 /**
  * Are workspace invitations disabled for every user (`DISABLE_INVITATIONS`).
