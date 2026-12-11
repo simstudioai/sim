@@ -35,7 +35,11 @@ const DELTA_TOKEN_MAX_AGE_MS = 6.5 * 24 * 60 * 60_000
  * `created`, to cover directory replication delay.
  */
 const CREATED_WINDOW_MS = 24 * 60 * 60_000
-const MAX_RECENTLY_CREATED = 2000
+/**
+ * Bounds the stored config. A tenant that creates more objects than this within the window can see
+ * one reported as created twice, which is better than a creation never being reported.
+ */
+const MAX_RECENTLY_CREATED = 20_000
 
 type WatchedResource = 'users' | 'groups'
 type ChangeType = 'created' | 'updated' | 'deleted' | 'members_changed'
@@ -261,7 +265,7 @@ async function processChanges(
         deltaCursor: cursor,
         deltaCursorSavedAt: new Date(now).toISOString(),
         ...(hasMore ? {} : { caughtUpAt: new Date(now).toISOString() }),
-        ...capRecentlyCreated(recentlyCreated),
+        recentlyCreated: Object.fromEntries([...recentlyCreated].slice(-MAX_RECENTLY_CREATED)),
       },
       logger
     )
@@ -269,23 +273,6 @@ async function processChanges(
   }
 
   return { processedCount, failedCount }
-}
-
-/**
- * The newest reported creations, up to the limit. Dropping any moves `watchingSince` past them, so
- * a forgotten object is later reported as updated rather than as created twice.
- */
-function capRecentlyCreated(
-  recentlyCreated: ReadonlyMap<string, string>
-): Pick<MicrosoftAdWebhookConfig, 'recentlyCreated' | 'watchingSince'> {
-  const newestFirst = [...recentlyCreated].sort(([, a], [, b]) => Date.parse(b) - Date.parse(a))
-  const newestDropped = newestFirst.at(MAX_RECENTLY_CREATED)
-  return {
-    recentlyCreated: Object.fromEntries(newestFirst.slice(0, MAX_RECENTLY_CREATED)),
-    ...(newestDropped && {
-      watchingSince: new Date(Date.parse(newestDropped[1]) + 1).toISOString(),
-    }),
-  }
 }
 
 /**
