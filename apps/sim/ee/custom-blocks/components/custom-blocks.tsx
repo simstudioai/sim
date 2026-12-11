@@ -87,7 +87,9 @@ export function CustomBlocks() {
   }
 
   if (!canManage) {
-    return <SettingsEmptyState>Custom blocks require an Enterprise plan.</SettingsEmptyState>
+    return (
+      <SettingsEmptyState>Custom blocks aren’t enabled for your organization.</SettingsEmptyState>
+    )
   }
 
   if ((isCreating || (selectedBlock && canAdmin)) && workspaceId) {

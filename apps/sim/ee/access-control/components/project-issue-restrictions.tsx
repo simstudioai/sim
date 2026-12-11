@@ -36,8 +36,8 @@ export function ProjectIssueRestrictions({
       label='Project Issues'
       headerAccessory={
         <Info side='top'>
-          People in this group need access to every environment of a selected project to use its
-          Issues.
+          People in this group need access to every active environment of a selected project to use
+          its Issues.
         </Info>
       }
       action={

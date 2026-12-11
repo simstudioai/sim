@@ -172,7 +172,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
           <HourField
             id='max-session-hours'
             title='Max session lifetime (hours)'
-            hint='Leave empty for the default of 30 days without activity.'
+            hint='Leave empty to sign members out after 30 days without activity.'
             value={maxSessionHours}
             onChange={setMaxSessionHours}
           />

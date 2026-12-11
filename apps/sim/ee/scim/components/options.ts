@@ -21,7 +21,7 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description: 'Members and access managed by your identity provider can’t be changed in Sim.',
+    description: 'Prevent manual changes to members and access your identity provider manages.',
   },
   {
     key: 'disableJit',

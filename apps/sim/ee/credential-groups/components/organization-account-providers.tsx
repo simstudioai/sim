@@ -351,7 +351,7 @@ export function OrganizationAccountProviders({
             if (!open && !update.isPending) setReapplyOpen(false)
           }}
           title='Re-apply app configuration'
-          text='Some accounts may need to reconnect.'
+          text='This updates every integration. Some accounts may need to reconnect.'
           confirm={{
             label: 'Re-apply',
             pendingLabel: 'Re-applying…',

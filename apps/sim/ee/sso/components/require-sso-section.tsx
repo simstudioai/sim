@@ -19,7 +19,7 @@ const OPTIONS = [
 
 function describePolicy(policy: OrganizationSsoPolicy): string {
   if (policy.requireSso && !policy.isEnforced) {
-    return 'Not enforced. Add an identity provider on a verified domain.'
+    return 'Not enforced. Check your plan and identity provider, or switch back to any method.'
   }
   if (!policy.hasVerifiedProvider) {
     return 'Add an identity provider on a verified domain to require single sign-on.'

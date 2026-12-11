@@ -566,7 +566,7 @@ export function BYOK() {
       : undefined
 
   const keyUsageDescription = isOrganizationScope
-    ? 'Pi coding agents in every workspace can read this key.'
+    ? 'Pi coding agents can read this key in workspaces without their own.'
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope

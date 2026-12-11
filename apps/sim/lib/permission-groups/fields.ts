@@ -458,7 +458,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-bulk-file-download',
     label: 'Bulk Download',
     category: 'Files',
-    hint: 'Prevent members from downloading folders.',
+    hint: 'Prevent members from downloading folders as archives.',
   }),
   disablePersonalCredentials: booleanRestriction('capability', {
     scope: 'workspace',
@@ -493,7 +493,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-webhook-triggers',
     label: 'Webhook Triggers',
     category: 'Deployment',
-    hint: 'Prevent members from adding webhook triggers.',
+    hint: 'Prevent members from deploying webhook triggers.',
   }),
   disableToolAutoApproval: booleanRestriction('capability', {
     scope: 'workspace',
@@ -514,7 +514,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-oauth-app-access',
     label: 'OAuth App Access',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using OAuth apps.',
+    hint: "Prevent OAuth apps from accessing this group's workspaces.",
   }),
   disableKnowledgeBaseExport: booleanRestriction('capability', {
     scope: 'workspace',

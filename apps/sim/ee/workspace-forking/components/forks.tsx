@@ -419,7 +419,7 @@ export function Forks() {
       >
         <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
-          <span>This cannot be undone.</span>
+          <span>Their mappings and sync history will be deleted. This cannot be undone.</span>
         </div>
       </ChipConfirmModal>
 

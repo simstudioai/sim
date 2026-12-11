@@ -23615,7 +23615,7 @@
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent members from downloading folders."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
@@ -23635,7 +23635,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from adding webhook triggers."
+                "description": "Prevent members from deploying webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -23647,7 +23647,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using OAuth apps."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -24193,7 +24193,7 @@
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent members from downloading folders."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
@@ -24213,7 +24213,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from adding webhook triggers."
+                "description": "Prevent members from deploying webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -24225,7 +24225,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using OAuth apps."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -24685,7 +24685,7 @@
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent members from downloading folders."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
@@ -24705,7 +24705,7 @@
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent members from adding webhook triggers."
+                "description": "Prevent members from deploying webhook triggers."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
@@ -24717,7 +24717,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using OAuth apps."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -28432,7 +28432,7 @@
                   },
                   "disableBulkFileDownload": {
                     "type": "boolean",
-                    "description": "Prevent members from downloading folders."
+                    "description": "Prevent members from downloading folders as archives."
                   },
                   "disablePersonalCredentials": {
                     "type": "boolean",
@@ -28452,7 +28452,7 @@
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",
-                    "description": "Prevent members from adding webhook triggers."
+                    "description": "Prevent members from deploying webhook triggers."
                   },
                   "disableToolAutoApproval": {
                     "type": "boolean",
@@ -28464,7 +28464,7 @@
                   },
                   "disableOAuthAppAccess": {
                     "type": "boolean",
-                    "description": "Prevent members from using OAuth apps."
+                    "description": "Prevent OAuth apps from accessing this group's workspaces."
                   },
                   "disableKnowledgeBaseExport": {
                     "type": "boolean",

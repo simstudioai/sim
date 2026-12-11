@@ -629,7 +629,10 @@ export function SsoProviderSettings({
         </SettingsSection>
 
         <SettingsSection label='First sign-in'>
-          <SettingRow label='On first SSO sign-in'>
+          <SettingRow
+            label='On first SSO sign-in'
+            labelTooltip='SCIM provisioning rules can turn off automatic membership.'
+          >
             <p className='text-[var(--text-body)] text-small'>
               {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
             </p>
@@ -1189,7 +1192,10 @@ export function SsoProviderSettings({
           </SettingsSection>
 
           <SettingsSection label='First sign-in'>
-            <SettingRow label='On first SSO sign-in'>
+            <SettingRow
+              label='On first SSO sign-in'
+              labelTooltip='SCIM provisioning rules can turn off automatic membership.'
+            >
               <ChipSwitch
                 value={formData.jitProvisioningEnabled ? 'automatic' : 'invite-only'}
                 onChange={(value) =>
