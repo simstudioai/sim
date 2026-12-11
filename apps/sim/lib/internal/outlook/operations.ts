@@ -243,7 +243,13 @@ async function attachFile(
   if (!uploadUrl) {
     throw new OutlookOperationError(`Failed to start uploading "${file.name}": no upload URL`, 502)
   }
-  await uploadToGraphSession(uploadUrl, file.buffer, OUTLOOK_UPLOAD_FRAGMENT_BYTES, signal)
+  await uploadToGraphSession({
+    uploadUrl,
+    content: [file.buffer],
+    totalBytes: file.buffer.length,
+    fragmentBytes: OUTLOOK_UPLOAD_FRAGMENT_BYTES,
+    signal,
+  })
 }
 
 /**
