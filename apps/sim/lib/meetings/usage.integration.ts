@@ -16,6 +16,8 @@ vi.hoisted(() => {
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
 })
 vi.mock('@/lib/auth', () => authMock)
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {

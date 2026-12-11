@@ -2528,6 +2528,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'seriesKey',
     'status',
     'statusReason',
+    'summaryRequestId',
     'capture',
     'startedAt',
     'timeZone',

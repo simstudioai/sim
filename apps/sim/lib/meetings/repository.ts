@@ -25,6 +25,7 @@ import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meet
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
+import { requestSummary } from '@/lib/meetings/summary/request'
 
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
@@ -208,7 +209,13 @@ export async function restoreMeeting(actor: MeetingActor, meetingId: string): Pr
           cutoff ? gte(meeting.deletedAt, cutoff) : undefined
         )
       )
-      .returning({ id: meeting.id })
+      .returning({
+        id: meeting.id,
+        status: meeting.status,
+        capture: meeting.capture,
+        endedAt: meeting.endedAt,
+      })
     if (!restored) throw new MeetingNotFoundError()
+    if (restored.status === 'processing') await requestSummary(tx, restored)
   })
 }

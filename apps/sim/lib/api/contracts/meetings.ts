@@ -226,7 +226,7 @@ const meetingDetailSchema = z.object({
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })
-const meetingResponse = {
+export const meetingResponse = {
   mode: 'json' as const,
   schema: z.object({ meeting: meetingDetailSchema }),
 }

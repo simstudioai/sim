@@ -31,6 +31,8 @@ import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repositor
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
