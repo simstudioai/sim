@@ -104,7 +104,10 @@ async function run(
     return notFound()
   }
 
-  async function execute(current: ToolConfig, input: Record<string, unknown>) {
+  async function execute(
+    current: ToolConfig,
+    input: Record<string, unknown>
+  ): Promise<ToolResponse> {
     const { url, method, headers, body } = current.request
     const verb = typeof method === 'function' ? method(input) : method
     const target = new URL(typeof url === 'function' ? url(input) : url)
@@ -178,23 +181,38 @@ describe('Notion tools on databases with data sources', () => {
       [TASKS_SOURCE, ARCHIVE_SOURCE]
     )
 
-    expect(sent).toEqual([
-      {
-        method: 'POST',
-        path: '/v1/pages',
-        version: '2025-09-03',
-        body: {
-          parent: { type: 'data_source_id', data_source_id: ARCHIVE_SOURCE },
-          properties: { Name: {} },
-        },
+    expect(sent[1]).toEqual({
+      method: 'POST',
+      path: '/v1/pages',
+      version: '2025-09-03',
+      body: {
+        parent: { type: 'data_source_id', data_source_id: ARCHIVE_SOURCE },
+        properties: { Name: {} },
       },
-    ])
+    })
     expect(result).toMatchObject({ success: true, output: { id: 'row-1', title: 'Ship it' } })
+  })
+
+  it('refuses a data source that belongs to another database, before writing', async () => {
+    const { result, sent } = await run(
+      notionAddDatabaseRowTool,
+      { databaseId: DATABASE_ID, dataSourceId: ARCHIVE_SOURCE, properties: {} },
+      [TASKS_SOURCE]
+    )
+
+    expect(sent.map(({ method }) => method)).toEqual(['GET'])
+    expect(result).toMatchObject({ success: false })
+    expect(result.error).toContain(TASKS_SOURCE)
   })
 
   it("reads the data source's schema under the database's own id, title and url", async () => {
     const v1 = await run(notionReadDatabaseTool, { databaseId: DATABASE_ID }, [TASKS_SOURCE])
     const v2 = await run(notionReadDatabaseV2Tool, { databaseId: DATABASE_ID }, [TASKS_SOURCE])
+    const chosen = await run(
+      notionReadDatabaseV2Tool,
+      { databaseId: DATABASE_ID, dataSourceId: ARCHIVE_SOURCE },
+      [TASKS_SOURCE, ARCHIVE_SOURCE]
+    )
 
     const described = {
       id: DATABASE_ID,
@@ -205,6 +223,7 @@ describe('Notion tools on databases with data sources', () => {
       properties: TASKS_SCHEMA,
     }
     expect(v2.result).toEqual({ success: true, output: described })
+    expect(chosen.result).toEqual({ success: true, output: described })
     expect(v1.result.output.metadata).toEqual({
       id: described.id,
       title: described.title,

@@ -1,7 +1,7 @@
 import {
   DATA_SOURCE_ID_PARAM,
   databaseLookupResponse,
-  hasDataSourceId,
+  isDataSourceCall,
   type NotionDatabaseLookupResponse,
   notionDatabaseUrl,
   notionDataSourceHeaders,
@@ -31,7 +31,7 @@ export const notionAddDatabaseRowTool: ToolConfig<
   description: 'Add a new row to a Notion database with specified properties',
   version: '1.0.0',
   effect: 'write',
-  readsWhen: (params) => !hasDataSourceId(params),
+  readsWhen: (params) => !isDataSourceCall(params),
 
   oauth: {
     required: true,
@@ -63,17 +63,17 @@ export const notionAddDatabaseRowTool: ToolConfig<
 
   request: {
     url: (params: NotionAddDatabaseRowParams) =>
-      hasDataSourceId(params)
+      isDataSourceCall(params)
         ? 'https://api.notion.com/v1/pages'
         : notionDatabaseUrl(params.databaseId),
-    method: (params: NotionAddDatabaseRowParams) => (hasDataSourceId(params) ? 'POST' : 'GET'),
+    method: (params: NotionAddDatabaseRowParams) => (isDataSourceCall(params) ? 'POST' : 'GET'),
     headers: notionDataSourceHeaders,
     body: (params: NotionAddDatabaseRowParams) => {
-      if (!hasDataSourceId(params)) return undefined
+      if (!isDataSourceCall(params)) return undefined
       return {
         parent: {
           type: 'data_source_id',
-          data_source_id: params.dataSourceId.trim(),
+          data_source_id: params.resolvedDataSourceId,
         },
         properties: params.properties,
       }
@@ -82,7 +82,7 @@ export const notionAddDatabaseRowTool: ToolConfig<
 
   transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
 
     // Extract title from properties if available
     let rowTitle = 'Untitled'

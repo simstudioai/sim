@@ -2,7 +2,7 @@ import { toError } from '@sim/utils/errors'
 import {
   DATA_SOURCE_ID_PARAM,
   databaseLookupResponse,
-  hasDataSourceId,
+  isDataSourceCall,
   type NotionDatabaseLookupResponse,
   notionDatabaseUrl,
   notionDataSourceHeaders,
@@ -71,13 +71,13 @@ export const notionQueryDatabaseTool: ToolConfig<
 
   request: {
     url: (params: NotionQueryDatabaseParams) =>
-      hasDataSourceId(params)
-        ? notionDataSourceUrl(params.dataSourceId, '/query')
+      isDataSourceCall(params)
+        ? notionDataSourceUrl(params.resolvedDataSourceId, '/query')
         : notionDatabaseUrl(params.databaseId),
-    method: (params: NotionQueryDatabaseParams) => (hasDataSourceId(params) ? 'POST' : 'GET'),
+    method: (params: NotionQueryDatabaseParams) => (isDataSourceCall(params) ? 'POST' : 'GET'),
     headers: notionDataSourceHeaders,
     body: (params: NotionQueryDatabaseParams) => {
-      if (!hasDataSourceId(params)) return undefined
+      if (!isDataSourceCall(params)) return undefined
       const body: Record<string, unknown> = {}
 
       if (params.filter) {
@@ -111,7 +111,7 @@ export const notionQueryDatabaseTool: ToolConfig<
 
   transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     const results = data.results || []
 
     // Format the results into readable content
@@ -191,7 +191,7 @@ export const notionQueryDatabaseV2Tool: ToolConfig<
 
   transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     const results = data.results || []
 
     return {

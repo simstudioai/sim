@@ -494,6 +494,8 @@ export interface NotionDataSourceParams {
   databaseId: string
   /** Picks one data source of a database that has several. */
   dataSourceId?: string
+  /** Set by `runOnDataSource` on its own call, once it has read the database. */
+  resolvedDataSourceId?: string
   accessToken: string
 }
 

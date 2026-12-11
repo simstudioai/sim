@@ -2,7 +2,7 @@ import { isPlainRecord, toRecord } from '@sim/utils/object'
 import {
   DATA_SOURCE_ID_PARAM,
   databaseLookupResponse,
-  hasDataSourceId,
+  isDataSourceCall,
   type NotionDatabaseLookupResponse,
   notionDatabaseUrl,
   notionDataSourceHeaders,
@@ -51,7 +51,7 @@ function describe(
   }
 }
 
-/** From the data source alone, for a call that named its data source and skipped the database. */
+/** The data source read; `runOnDataSource` lays the database's own fields over it. */
 function describeDataSource(dataSource: Record<string, unknown>): DatabaseDescription {
   return describe(
     dataSource,
@@ -98,8 +98,8 @@ function v1Output(description: DatabaseDescription): NotionResponse['output'] {
 
 const request: ToolConfig<NotionDataSourceParams>['request'] = {
   url: (params) =>
-    hasDataSourceId(params)
-      ? notionDataSourceUrl(params.dataSourceId)
+    isDataSourceCall(params)
+      ? notionDataSourceUrl(params.resolvedDataSourceId)
       : notionDatabaseUrl(params.databaseId),
   method: 'GET',
   headers: notionDataSourceHeaders,
@@ -140,7 +140,7 @@ export const notionReadDatabaseTool: ToolConfig<
 
   transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     return { success: true, output: v1Output(describeDataSource(data)) }
   },
 
@@ -187,7 +187,7 @@ export const notionReadDatabaseV2Tool: ToolConfig<
 
   transformResponse: async (response: Response, params) => {
     const data = await response.json()
-    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
+    if (!isDataSourceCall(params)) return databaseLookupResponse(data)
     return { success: true, output: describeDataSource(data) }
   },
 

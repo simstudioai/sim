@@ -51,11 +51,14 @@ export function notionDataSourceUrl(dataSourceId: string, suffix = ''): string {
   return `${NOTION_API_BASE_URL}/data_sources/${encodeURIComponent(dataSourceId.trim())}${suffix}`
 }
 
-/** Whether the call already names its data source, so it runs without reading the database. */
-export function hasDataSourceId<T extends { dataSourceId?: string }>(
+/**
+ * Whether this is the call `runOnDataSource` makes once it has read the database, rather than the
+ * caller's own call, which always reads the database first.
+ */
+export function isDataSourceCall<T extends { resolvedDataSourceId?: string }>(
   params: T | undefined
-): params is T & { dataSourceId: string } {
-  return Boolean(params?.dataSourceId?.trim())
+): params is T & { resolvedDataSourceId: string } {
+  return Boolean(params?.resolvedDataSourceId)
 }
 
 export function databaseLookupResponse(database: unknown): NotionDatabaseLookupResponse {
@@ -63,10 +66,11 @@ export function databaseLookupResponse(database: unknown): NotionDatabaseLookupR
 }
 
 /**
- * The one data source of `database`, or the error naming every data source when it has several,
- * so a caller can pick one. Never guesses: a row added to the wrong data source is silent.
+ * The data source of `database` to run against: the `requested` one, which must belong to it, or
+ * its only one. A database with several and none requested fails with the error naming each, so
+ * a caller can pick one. Never guesses: a row added to the wrong data source is silent.
  */
-export function pickDataSourceId(database: unknown): string {
+function pickDataSourceId(database: unknown, requested: string | undefined): string {
   const references =
     isPlainRecord(database) && Array.isArray(database.data_sources) ? database.data_sources : []
   const dataSources = references.flatMap((reference) =>
@@ -74,21 +78,29 @@ export function pickDataSourceId(database: unknown): string {
       ? [{ id: reference.id, name: typeof reference.name === 'string' ? reference.name : '' }]
       : []
   )
-  if (dataSources.length === 1) return dataSources[0].id
   if (dataSources.length === 0) {
     throw new Error('Notion returned no data sources for this database')
   }
   const listed = dataSources.map(({ id, name }) => (name ? `"${name}" (${id})` : id)).join(', ')
+  const wanted = requested?.trim()
+  if (wanted) {
+    const normalized = wanted.replaceAll('-', '').toLowerCase()
+    const match = dataSources.find(({ id }) => id.replaceAll('-', '').toLowerCase() === normalized)
+    if (match) return match.id
+    throw new Error(
+      `Data source ${wanted} is not in this Notion database. Its data sources: ${listed}`
+    )
+  }
+  if (dataSources.length === 1) return dataSources[0].id
   throw new Error(
     `This Notion database has ${dataSources.length} data sources. Set the data source ID to one of: ${listed}`
   )
 }
 
 /**
- * `postProcess` for a tool whose first request reads the database: finds its data source and runs
+ * `postProcess` for a tool whose first request reads the database: picks its data source and runs
  * the same tool again against it. `finish` rebuilds a successful output from the database and that
- * call's output, for a tool that reports fields of the database itself. A call that already names
- * its data source passes through.
+ * call's output, for a tool that reports fields of the database itself.
  */
 export function runOnDataSource<R extends ToolResponse>(
   toolId: string,
@@ -99,12 +111,12 @@ export function runOnDataSource<R extends ToolResponse>(
     params: NotionDataSourceParams,
     executeTool: (toolId: string, params: Record<string, unknown>) => Promise<ToolResponse>
   ): Promise<R> => {
-    if (hasDataSourceId(params)) return result
+    if (isDataSourceCall(params)) return result
     try {
       const database = result.output[DATABASE_LOOKUP_KEY]
       const next = await executeTool(toolId, {
         ...params,
-        dataSourceId: pickDataSourceId(database),
+        resolvedDataSourceId: pickDataSourceId(database, params.dataSourceId),
       })
       if (!finish || !next.success) return next as R
       return { ...next, output: finish(database, next.output) } as R
