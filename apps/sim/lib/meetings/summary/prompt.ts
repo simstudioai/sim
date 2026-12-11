@@ -1,6 +1,7 @@
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
+import type { TermEvidence } from '@/lib/meetings/summary/evidence'
+import type { SummaryDraft } from '@/lib/meetings/summary/schema'
 
 /** Sim's interface has no language setting, so the language of the app is English for everyone. */
 const APP_LANGUAGE = 'English'
@@ -54,13 +55,23 @@ ${TRUST}
 
 ${TRANSCRIPT}
 
-${CONTENT}`
+${CONTENT}
+
+misheardTerms: up to 10 names, acronyms or product names in your summary that were probably misheard, exactly as you wrote them, most important first. They will be looked up. Leave out ordinary words and anything you are sure of.`
 
 export const COMBINE_SYSTEM_PROMPT = `You write the notes of a long meeting for the person who recorded it. The meeting was split into consecutive parts and each part was summarized. Combine the parts into one summary of the whole meeting: join topics that continue across parts, drop repetition, and keep the line number of every next step exactly as it is.
 
 ${TRUST}
 
-${CONTENT}`
+${CONTENT}
+
+misheardTerms: up to 10 of the parts' misheard terms that are still in your summary, exactly as you wrote them, most important first.`
+
+export const CORRECT_SYSTEM_PROMPT = `Speech recognition may have misheard some names, acronyms and product names in a meeting. Each was searched for in the documents of the person who recorded it. For each term, work out from its results which name was said, judging by sound.
+
+Return a correction only when the results make clear what was meant: the name alone, spelled exactly as the results spell it. Leave out every other term.
+
+${TRUST}`
 
 /** `14:32`, or `1:04:32` past an hour. */
 export function formatOffset(ms: number): string {
@@ -130,9 +141,13 @@ export function draftPrompt(
   ].join('\n\n')
 }
 
-export function combinePrompt(input: SummaryInput, parts: SummaryAnswer[]): string {
+export function combinePrompt(input: SummaryInput, parts: SummaryDraft[]): string {
   return [
     about(input),
     ...parts.map((part, index) => block(`part-${index + 1}`, JSON.stringify(part))),
   ].join('\n\n')
+}
+
+export function correctPrompt(evidence: TermEvidence[]): string {
+  return block('search-results', JSON.stringify(evidence))
 }
