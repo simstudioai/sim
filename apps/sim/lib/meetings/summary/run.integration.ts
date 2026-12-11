@@ -37,7 +37,7 @@ import { summarizeMeeting } from '@/lib/meetings/summary/run'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 import type { ProviderRequest } from '@/providers/types'
 
-const { model, dispatch, outbox, flags, usage } = vi.hoisted(() => {
+const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   return {
     model: vi.fn(),
@@ -45,6 +45,20 @@ const { model, dispatch, outbox, flags, usage } = vi.hoisted(() => {
     outbox: { failAfterEnqueue: false },
     flags: { included: false as boolean | null, triggerDev: true },
     usage: vi.fn(),
+    detached: [] as Promise<void>[],
+  }
+})
+
+vi.mock('@/lib/core/utils/background', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/core/utils/background')>()
+  return {
+    ...actual,
+    runDetached: (label: string, work: () => Promise<unknown>) => {
+      const finished = new Promise<void>((resolve) => {
+        actual.runDetached(label, () => work().finally(resolve))
+      })
+      detached.push(finished)
+    },
   }
 })
 
@@ -163,11 +177,17 @@ const expireTranscripts = () =>
     .set({ dataRetentionSettings: { meetingTranscriptRetentionHours: 24 } })
     .where(eq(organization.id, organizationId))
 
-/** A meeting with two minutes of speech, stopped and waiting for its summary. */
+/** Every start that nothing waits for has run. */
+async function startsFinished(): Promise<void> {
+  await Promise.all(detached.splice(0))
+}
+
+/** A meeting with two minutes of speech, stopped, with its summary started. */
 async function stopped(): Promise<string> {
   const id = await start()
   await append(id, lines(14))
   await stop(id)
+  await startsFinished()
   return id
 }
 
@@ -265,13 +285,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   /** A start left running would outlive the rows it reads. */
-  await vi.waitFor(async () => {
-    const running = await db
-      .select({ id: outboxEvent.id })
-      .from(outboxEvent)
-      .where(eq(outboxEvent.status, 'processing'))
-    expect(running).toEqual([])
-  })
+  await startsFinished()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT))
   await db.delete(usageLog).where(inArray(usageLog.userId, createdUsers))
   await db.delete(organization).where(inArray(organization.id, createdOrganizations.splice(0)))
@@ -679,16 +693,17 @@ describe('starting a summary', () => {
     await stop(id)
     const [request] = await requests(id)
     await Promise.all([deliver(request.id), deliver(request.id)])
-    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
+    await startsFinished()
+    expect(dispatch).toHaveBeenCalledTimes(1)
     expect(dispatch.mock.calls[0].slice(0, 2)).toEqual(['meetings-summarize', request.payload])
   })
 
   it('leaves a start that failed to the outbox', async () => {
     dispatch.mockRejectedValueOnce(new Error('Trigger.dev is down'))
     const id = await stopped()
-    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
-    await vi.waitFor(async () => expect((await requests(id))[0].status).toBe('pending'))
+    expect(dispatch).toHaveBeenCalledTimes(1)
     const [request] = await requests(id)
+    expect(request.status).toBe('pending')
     await makeDue(request.id)
     await deliver(request.id)
     expect(dispatch).toHaveBeenCalledTimes(2)
@@ -696,11 +711,9 @@ describe('starting a summary', () => {
 
   it('starts again after a run that died, and in the end gives up', async () => {
     const id = await stopped()
-    await vi.waitFor(async () => {
-      expect(dispatch).toHaveBeenCalledTimes(1)
-      expect((await requests(id))[0].status).toBe('pending')
-    })
+    expect(dispatch).toHaveBeenCalledTimes(1)
     const [request] = await requests(id)
+    expect(request.status).toBe('pending')
     await makeDue(request.id)
     await deliver(request.id)
     expect(dispatch).toHaveBeenCalledTimes(2)
@@ -712,14 +725,12 @@ describe('starting a summary', () => {
   })
 
   it('drops a request whose ending has passed, without starting or failing the next one', async () => {
-    const id = await start()
-    await append(id, lines(14))
-    await stop(id)
-    await vi.waitFor(async () => expect((await requests(id))[0].status).toBe('pending'))
+    const id = await stopped()
     const [stale] = await requests(id)
     await resume(id)
     await stop(id, 2)
-    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(2))
+    await startsFinished()
+    expect(dispatch).toHaveBeenCalledTimes(2)
     dispatch.mockClear()
 
     for (const attempts of [0, stale.maxAttempts - 1]) {
@@ -737,9 +748,7 @@ describe('starting a summary', () => {
     flags.triggerDev = false
     model.mockRejectedValue(new Error('overloaded'))
     const id = await stopped()
-    await vi.waitFor(async () => {
-      expect((await requests(id))[0]).toMatchObject({ status: 'pending', attempts: 1 })
-    })
+    expect((await requests(id))[0]).toMatchObject({ status: 'pending', attempts: 1 })
     expect((await state(id)).status).toBe('processing')
     const [request] = await requests(id)
     await makeDue(request.id, request.maxAttempts - 1)
@@ -749,16 +758,15 @@ describe('starting a summary', () => {
     model.mockReset()
     answers(draft())
     await retry(id)
-    await vi.waitFor(async () => expect((await state(id)).status).toBe('ready'))
+    await startsFinished()
+    expect((await state(id)).status).toBe('ready')
     expect(dispatch).not.toHaveBeenCalled()
   })
 
   it('does not start one for a meeting already summarized', async () => {
     const id = await stopped()
-    await vi.waitFor(async () => {
-      expect(dispatch).toHaveBeenCalledTimes(1)
-      expect((await requests(id))[0].status).toBe('pending')
-    })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect((await requests(id))[0].status).toBe('pending')
     answers(draft())
     await run(id)
     const [request] = await requests(id)

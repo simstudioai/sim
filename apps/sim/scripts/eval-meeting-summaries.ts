@@ -26,7 +26,7 @@ for (const fixture of MEETING_FIXTURES.filter(({ name }) => name.toLowerCase().i
   try {
     const { gist, body } = await writeSummary(fixture.input, {
       signal: AbortSignal.timeout(240_000),
-      onUsage: async (response) => {
+      onUsage: async (_call, response) => {
         cost += response.cost?.total ?? 0
       },
     })
