@@ -698,7 +698,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     explicitOnly: true,
     extract: (errorInfo) => {
       if (errorInfo?.status === 404) {
-        return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: search or list messages, then call Get Profile and store its historyId as the new starting point.'
+        return 'Gmail history ID is invalid or too old (history is typically kept for about a week, sometimes only hours). Do a full sync instead: capture the current historyId with Get Profile, search or list every page of messages, then replay history starting from the captured ID.'
       }
       return extractNestedErrorObject(errorInfo)
     },

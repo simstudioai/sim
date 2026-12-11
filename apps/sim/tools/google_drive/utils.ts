@@ -106,7 +106,7 @@ export const ALL_REVISION_FIELDS = [
 ].join(',')
 
 /** All reply fields requested from the Google Drive API v3. */
-export const ALL_REPLY_FIELDS = [
+const ALL_REPLY_FIELDS = [
   'id',
   'kind',
   'createdTime',

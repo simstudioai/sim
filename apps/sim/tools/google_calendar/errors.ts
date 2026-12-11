@@ -126,7 +126,10 @@ function isOwnerRefusal(
   if (reasons.some((reason) => RATE_LIMIT_REASONS.has(reason) || AUTH_REASONS.has(reason))) {
     return false
   }
-  if (OWNER_MESSAGE.test(base.replace(EMAIL_ADDRESS, ''))) return true
+  const message = base.replace(EMAIL_ADDRESS, '')
+  // A primary calendar can never be deleted, so the data-owner rule is the wrong explanation.
+  if (/primary/i.test(message)) return false
+  if (OWNER_MESSAGE.test(message)) return true
   return (
     status === 403 && refusalReasons !== undefined && reasons.some((r) => refusalReasons.has(r))
   )

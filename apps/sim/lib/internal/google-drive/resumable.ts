@@ -77,7 +77,7 @@ async function startSession(options: GoogleDriveResumableUploadOptions): Promise
   }
   await response.text()
   const sessionUri = response.headers.get('location')
-  if (!sessionUri || new URL(sessionUri).origin !== UPLOAD_ORIGIN) {
+  if (!sessionUri || !URL.canParse(sessionUri) || new URL(sessionUri).origin !== UPLOAD_ORIGIN) {
     throw new GoogleDriveOperationError(502, {
       success: false,
       error: 'Google Drive did not return a valid upload session',

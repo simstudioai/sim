@@ -369,24 +369,6 @@ export const EVENT_DETAIL_OUTPUTS: Record<keyof GoogleCalendarEventDetails, Tool
   },
 }
 
-/** Output declarations for {@link transformEventV2Response}. */
-export const EVENT_V2_OUTPUTS: Record<string, ToolOutputProperty> = {
-  ...EVENT_DETAIL_OUTPUTS,
-  id: { type: 'string', description: 'Event ID' },
-  htmlLink: { type: 'string', description: 'Event link' },
-  hangoutLink: { type: 'string', description: 'Google Meet link', optional: true },
-  status: { type: 'string', description: 'Event status' },
-  summary: { type: 'string', description: 'Event title', optional: true },
-  description: { type: 'string', description: 'Event description', optional: true },
-  location: { type: 'string', description: 'Event location', optional: true },
-  recurrence: { type: 'json', description: 'Recurrence rules', optional: true },
-  start: { type: 'json', description: 'Event start' },
-  end: { type: 'json', description: 'Event end' },
-  attendees: { type: 'json', description: 'Event attendees', optional: true },
-  creator: { type: 'json', description: 'Event creator', optional: true },
-  organizer: { type: 'json', description: 'Event organizer', optional: true },
-}
-
 /** Optional create/update params for visibility, show-as, color, and reminders. */
 export const EVENT_OPTION_PARAMS: ToolConfig['params'] = {
   visibility: {

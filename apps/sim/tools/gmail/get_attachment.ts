@@ -78,6 +78,7 @@ export const gmailGetAttachmentV2Tool: ToolConfig<
     url: (params: GmailGetAttachmentParams) =>
       `${GMAIL_API_BASE}/messages/${safeUrlPathSegment(params.messageId, 'messageId')}/attachments/${safeUrlPathSegment(params.attachmentId, 'attachmentId')}`,
     method: 'GET',
+    responseType: 'binary',
     headers: (params: GmailGetAttachmentParams) => ({
       Authorization: `Bearer ${params.accessToken}`,
     }),
