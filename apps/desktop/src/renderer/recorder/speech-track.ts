@@ -120,6 +120,12 @@ export class SpeechTrack {
     }
   }
 
+  /** Settles what is being said right now, if anything is. */
+  async flush(): Promise<void> {
+    const { listener } = this
+    if (listener?.ready && listener.segmentStartMs !== null) await this.lastWords(listener)
+  }
+
   /** Ends the track once its last words are in. */
   async finish(): Promise<void> {
     if (this.over) return

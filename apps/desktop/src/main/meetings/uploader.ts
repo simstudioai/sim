@@ -39,7 +39,7 @@ interface MeetingUploaderDeps {
  */
 export class MeetingUploader {
   private timer: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
   private again = false
   private failedPasses = 0
   private disposed = false
@@ -51,10 +51,14 @@ export class MeetingUploader {
     if (this.failedPasses === 0) this.setTimer(BATCH_DELAY_MS)
   }
 
-  sendNow(): void {
+  /** Sends now, and finishes once everything has been sent or could not be. */
+  sendNow(): Promise<void> {
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    void this.run()
+    if (this.disposed) return Promise.resolve()
+    if (this.running) this.again = true
+    this.running ??= this.run()
+    return this.running
   }
 
   dispose(): void {
@@ -64,23 +68,17 @@ export class MeetingUploader {
 
   private setTimer(delayMs: number): void {
     if (this.disposed || this.timer) return
-    this.timer = setTimeout(() => this.sendNow(), delayMs)
+    this.timer = setTimeout(() => void this.sendNow(), delayMs)
   }
 
   private async run(): Promise<void> {
-    if (this.disposed) return
-    if (this.running) {
-      this.again = true
-      return
-    }
-    this.running = true
     let failure: MeetingRequestError | null
     do {
       this.again = false
       failure = await this.sendAll()
       if (this.disposed) return
     } while (this.again)
-    this.running = false
+    this.running = null
 
     this.failedPasses = failure ? this.failedPasses + 1 : 0
     if (failure) {

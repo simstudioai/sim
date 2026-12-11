@@ -220,6 +220,7 @@ function fakeCapture() {
   return {
     start: vi.fn(),
     sync: vi.fn(),
+    flush: vi.fn(async () => {}),
     halt: vi.fn(async () => {}),
     abort: vi.fn(),
     retry: vi.fn(),

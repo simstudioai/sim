@@ -7,7 +7,7 @@ import { MeetingClock } from '@/shared/meeting-clock'
 declare global {
   interface Window {
     simRecorder: CapturePageApi
-    meetingCapture(command: CaptureCommand): void
+    meetingCapture(command: CaptureCommand): Promise<void> | undefined
   }
 }
 
@@ -22,7 +22,7 @@ function release(): Promise<unknown> {
   return Promise.all(released.map((track) => track.finish()))
 }
 
-window.meetingCapture = (command) => {
+window.meetingCapture = (command): Promise<void> | undefined => {
   switch (command.type) {
     case 'start':
       void release()
@@ -40,6 +40,8 @@ window.meetingCapture = (command) => {
     case 'retry':
       void tracks.get(command.track)?.open()
       break
+    case 'flush':
+      return Promise.all([...tracks.values()].map((track) => track.flush())).then(() => undefined)
     case 'halt':
       void release().then(() => api.send({ type: 'halted' }))
       break
