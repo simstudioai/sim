@@ -15,8 +15,9 @@ export const FALAI_VIDEO_FALLBACK_PROVIDER_COST_DOLLARS = 0.25
 /**
  * The share of a request's lowest list price billed before fal records its charge. fal's own
  * charge can come in under its list price (an account discount, a price cut, an approximate
- * token count), and the exact-cost settlement only adds, so the bill stays below the receipt and
- * settlement tops it up.
+ * token count), and the exact-cost settlement only adds, so this keeps the first bill under fal's
+ * receipt while fal charges at least this share of list. A deeper cut leaves the difference
+ * billed, since settlement cannot lower a charge.
  */
 export const FALAI_LIST_PRICE_BILLED_SHARE = 0.8
 const FALAI_BILLING_EVENT_ATTEMPTS = 2

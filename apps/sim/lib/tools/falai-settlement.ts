@@ -12,6 +12,7 @@ import { type BillingEntity, recordUsage, stableEventKey } from '@/lib/billing/c
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
 import { env } from '@/lib/core/config/env'
 import { isBillingEnabled, isHosted, isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { isServiceUsageDelivered } from '@/lib/mothership/billing/service-store'
 import { type FalAICostMetadata, getFalAIBillingReceipt } from '@/lib/tools/falai-pricing'
 
 const logger = createLogger('FalAICostSettlement')
@@ -104,6 +105,11 @@ export interface FalAICostSettlementPayload {
   markupMultiplier: number
   /** The capped payer's hold on the generation, released once fal's charge is billed. */
   spendHoldId?: string
+  /**
+   * The metered receipt of the caller's own charge for the generation, which reaches the ledger
+   * only once delivered; the hold waits for it.
+   */
+  chargeReceiptId?: string
   ledger: {
     source: FalAISettlementSource
     workflowId?: string
@@ -113,8 +119,12 @@ export interface FalAICostSettlementPayload {
   }
 }
 
-/** The outcome of one settlement attempt. `pending` means fal has not recorded the charge yet. */
-type FalAICostSettlementOutcome = 'pending' | 'charged' | 'exact' | 'overbilled'
+/**
+ * The outcome of one settlement attempt. `pending` means fal has not recorded the charge yet;
+ * `undelivered` means fal's charge is billed but the caller's own charge has not been delivered,
+ * so the generation's hold still stands in for it.
+ */
+type FalAICostSettlementOutcome = 'pending' | 'undelivered' | 'charged' | 'exact' | 'overbilled'
 
 interface ScheduleFalAICostSettlementParams {
   cost: Pick<FalAICostMetadata, 'endpointId' | 'requestId' | 'costDollars' | 'source'>
@@ -125,6 +135,8 @@ interface ScheduleFalAICostSettlementParams {
   billingAttribution: BillingAttributionSnapshot | undefined
   /** The generation's hold, which the scheduled settlement then releases. */
   spendHold?: FalAISpendHold
+  /** The metered receipt of the caller's own charge, which the hold's release waits on. */
+  chargeReceiptId?: string
   workflowId?: string
   executionId?: string
 }
@@ -134,21 +146,21 @@ interface ScheduleFalAICostSettlementParams {
  * generation billed from its own receipt is already exact and schedules nothing, unless it holds
  * spend: its caller bills that receipt through its own path, which can land after the generation
  * ends, so the hold waits for the settlement. Settlement only adds what the estimate missed, so a
- * failure here leaves the estimate billed and never fails the generation. Answers whether the
- * settlement was scheduled, and so owns the hold; the caller releases a hold it does not own.
+ * failure here leaves the estimate billed, and a hold that settlement was meant to release
+ * expires on its own; it never fails the generation.
  */
 export async function scheduleFalAICostSettlement(
   params: ScheduleFalAICostSettlementParams
-): Promise<boolean> {
+): Promise<void> {
   const { cost, billingAttribution, spendHold } = params
-  if (!isHosted || !isBillingEnabled || !billingAttribution) return false
-  if (cost.source === 'billing_events' && !spendHold) return false
+  if (!isHosted || !isBillingEnabled || !billingAttribution) return
+  if (cost.source === 'billing_events' && !spendHold) return
   if (!isTriggerDevEnabled || !env.TRIGGER_SECRET_KEY) {
     logger.warn('Trigger.dev not configured; fal charge stays on its estimate', {
       endpointId: cost.endpointId,
       requestId: cost.requestId,
     })
-    return false
+    return
   }
 
   const payload: FalAICostSettlementPayload = {
@@ -158,6 +170,7 @@ export async function scheduleFalAICostSettlement(
     billedProviderCostDollars: cost.costDollars,
     markupMultiplier: params.markupMultiplier,
     spendHoldId: spendHold?.holderId,
+    chargeReceiptId: params.chargeReceiptId,
     ledger: {
       source: params.source,
       workflowId: params.workflowId,
@@ -172,34 +185,36 @@ export async function scheduleFalAICostSettlement(
       idempotencyKey: `falai-cost-settlement-${cost.requestId}`,
       region: await resolveTriggerRegion(),
     })
-    return true
   } catch (error) {
     logger.warn('Failed to schedule the fal exact-cost settlement; the estimate stays billed', {
       endpointId: cost.endpointId,
       requestId: cost.requestId,
       error: getErrorMessage(error),
     })
-    return false
   }
 }
 
 /**
  * Bills the difference between fal's exact charge for a request and the estimate billed at
- * completion, then releases the generation's spend hold. The ledger row's event key is the
- * request, so a retried settlement never bills twice. An estimate above the exact charge is left
- * as billed: the ledger records charges only. A settlement that outlives the run's billing period
- * bills the payer's current period, since the ended one may already be closed and invoiced.
+ * completion, then releases the generation's spend hold once the caller's own charge has been
+ * delivered too: until both are in the ledger, the hold stands in for what is missing. The ledger
+ * row's event key is the request, so a retried settlement never bills twice. An estimate above
+ * the exact charge is left as billed: the ledger records charges only. A settlement that outlives
+ * the run's billing period bills the payer's current period, since the ended one may already be
+ * closed and invoiced.
  */
 export async function settleFalAICost(
   payload: FalAICostSettlementPayload
 ): Promise<FalAICostSettlementOutcome> {
   const outcome = await billExactCostShortfall(payload)
-  if (outcome !== 'pending' && payload.spendHoldId) {
-    await releaseFalAISpendHold({
-      holderId: payload.spendHoldId,
-      payer: payload.ledger.billingAttribution.billingEntity,
-    })
+  if (outcome === 'pending' || !payload.spendHoldId) return outcome
+  if (payload.chargeReceiptId && !(await isServiceUsageDelivered(payload.chargeReceiptId))) {
+    return 'undelivered'
   }
+  await releaseFalAISpendHold({
+    holderId: payload.spendHoldId,
+    payer: payload.ledger.billingAttribution.billingEntity,
+  })
   return outcome
 }
 

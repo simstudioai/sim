@@ -86,7 +86,7 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
       }
     }
 
-    // Released here unless the exact-cost settlement takes it over.
+    // Released here only for a video fal never charged for; the settlement releases the rest.
     let spendHold: FalAISpendHold | undefined
     try {
       const outputFile = params.outputs?.files?.[0]
@@ -145,16 +145,20 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
           spendHold = await holdFalAISpend(context.billingAttribution, maxCostDollars, 'This video')
         },
         onCost: async (cost, { envVarName }) => {
-          await recordServiceCost('falai_video', cost.costDollars)
-          const settlementOwnsHold = await scheduleFalAICostSettlement({
+          // fal has charged, so only the settlement, which sees that charge billed, releases the
+          // hold; one that cannot be scheduled leaves it to expire.
+          const heldSpend = spendHold
+          spendHold = undefined
+          const chargeReceiptId = await recordServiceCost('falai_video', cost.costDollars)
+          await scheduleFalAICostSettlement({
             cost,
             envVarName,
             markupMultiplier: MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
             source: 'copilot',
             billingAttribution: context.billingAttribution,
-            spendHold,
+            spendHold: heldSpend,
+            chargeReceiptId,
           })
-          if (settlementOwnsHold) spendHold = undefined
         },
       })
 

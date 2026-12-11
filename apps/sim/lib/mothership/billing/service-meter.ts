@@ -48,6 +48,7 @@ export async function withToolServiceMeter<T>(
               error: getErrorMessage(error),
             })
           )
+          return receipt.id
         } catch (error) {
           await markFailure(getErrorMessage(error))
           throw error
