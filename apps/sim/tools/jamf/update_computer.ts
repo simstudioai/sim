@@ -20,7 +20,7 @@ export const jamfUpdateComputerTool: ToolConfig<
   id: 'jamf_update_computer',
   name: 'Jamf Update Computer',
   description:
-    'Change inventory fields on one Mac, such as its name, asset tag, or assigned person',
+    'Change inventory fields on one Mac, such as its name, asset tag, or assigned person. Blank fields are left unchanged',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,

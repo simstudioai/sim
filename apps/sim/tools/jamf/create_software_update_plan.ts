@@ -41,8 +41,14 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
   if (versionType === 'SPECIFIC_VERSION' && !specificVersion) {
     throw new Error('Enter the OS version to install')
   }
+  if (versionType !== 'SPECIFIC_VERSION' && specificVersion) {
+    throw new Error('An OS version can only be used with a specific version')
+  }
   const allowsDeferral = updateAction === 'DOWNLOAD_INSTALL_ALLOW_DEFERRAL'
-  const maxDeferrals = allowsDeferral ? params.maxDeferrals : undefined
+  const { maxDeferrals } = params
+  if (!allowsDeferral && maxDeferrals !== undefined) {
+    throw new Error('A deferral limit can only be used with an update that allows deferral')
+  }
   if (
     allowsDeferral &&
     (maxDeferrals === undefined || !Number.isInteger(maxDeferrals) || maxDeferrals < 0)
@@ -63,7 +69,7 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
     config: filterUndefined({
       updateAction,
       versionType,
-      specificVersion: versionType === 'SPECIFIC_VERSION' ? specificVersion : undefined,
+      specificVersion,
       maxDeferrals,
       forceInstallLocalDateTime,
     }),

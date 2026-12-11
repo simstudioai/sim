@@ -24,7 +24,7 @@ export const jamfUpdateMobileDeviceTool: ToolConfig<
   id: 'jamf_update_mobile_device',
   name: 'Jamf Update Mobile Device',
   description:
-    'Change fields on one mobile device, such as its name, asset tag, or assigned person',
+    'Change fields on one mobile device, such as its name, asset tag, or assigned person. Blank fields are left unchanged',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: ErrorExtractorId.JAMF_ERRORS,

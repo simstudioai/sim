@@ -8,6 +8,10 @@ function optionalNumber(value: unknown): number | undefined {
   return value === undefined || value === null || value === '' ? undefined : Number(value)
 }
 
+/**
+ * Every choice starts empty rather than on its first option: a seeded choice would be sent
+ * without anyone picking it, and on an agent it would replace the value the model passed.
+ */
 export const JamfBlock: BlockConfig = {
   type: 'jamf',
   name: 'Jamf Pro',
@@ -224,10 +228,11 @@ export const JamfBlock: BlockConfig = {
       title: 'Group Kind',
       type: 'dropdown',
       options: [
+        { label: 'Select a group kind', id: '' },
         { label: 'Static', id: 'static' },
         { label: 'Smart', id: 'smart' },
       ],
-      value: () => 'static',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_list_mobile_device_group_members'] },
       required: true,
     },
@@ -236,10 +241,11 @@ export const JamfBlock: BlockConfig = {
       title: 'Membership Action',
       type: 'dropdown',
       options: [
+        { label: 'Select add or remove', id: '' },
         { label: 'Add', id: 'add' },
         { label: 'Remove', id: 'remove' },
       ],
-      value: () => 'add',
+      value: () => '',
       condition: {
         field: 'operation',
         value: ['jamf_update_computer_group_members', 'jamf_update_mobile_device_group_members'],
@@ -262,6 +268,7 @@ export const JamfBlock: BlockConfig = {
       title: 'History Type',
       type: 'dropdown',
       options: [
+        { label: 'Select a history type', id: '' },
         { label: 'Policy logs', id: 'PolicyLogs' },
         { label: 'MDM commands', id: 'Commands' },
         { label: 'General', id: 'General' },
@@ -271,7 +278,7 @@ export const JamfBlock: BlockConfig = {
         { label: 'Screen sharing', id: 'ScreenSharingLogs' },
         { label: 'Mac App Store apps', id: 'MacAppStoreApplications' },
       ],
-      value: () => 'PolicyLogs',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_get_computer_history'] },
       required: true,
     },
@@ -288,12 +295,13 @@ export const JamfBlock: BlockConfig = {
       title: 'Device Type',
       type: 'dropdown',
       options: [
+        { label: 'Select a device type', id: '' },
         { label: 'Computer', id: 'COMPUTER' },
         { label: 'iPhone or iPad', id: 'MOBILE_DEVICE' },
         { label: 'Apple TV', id: 'APPLE_TV' },
         { label: 'Vision Pro', id: 'VISION_PRO' },
       ],
-      value: () => 'COMPUTER',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_create_software_update_plan'] },
       required: true,
     },
@@ -302,13 +310,14 @@ export const JamfBlock: BlockConfig = {
       title: 'Update Action',
       type: 'dropdown',
       options: [
+        { label: 'Select an update action', id: '' },
         { label: 'Download only', id: 'DOWNLOAD_ONLY' },
         { label: 'Download and install', id: 'DOWNLOAD_INSTALL' },
         { label: 'Download and install, allow deferral', id: 'DOWNLOAD_INSTALL_ALLOW_DEFERRAL' },
         { label: 'Download, install, and restart', id: 'DOWNLOAD_INSTALL_RESTART' },
         { label: 'Download and install on a schedule', id: 'DOWNLOAD_INSTALL_SCHEDULE' },
       ],
-      value: () => 'DOWNLOAD_ONLY',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_create_software_update_plan'] },
       required: true,
     },
@@ -317,12 +326,13 @@ export const JamfBlock: BlockConfig = {
       title: 'Version',
       type: 'dropdown',
       options: [
+        { label: 'Select a version', id: '' },
         { label: 'Latest minor', id: 'LATEST_MINOR' },
         { label: 'Latest major', id: 'LATEST_MAJOR' },
         { label: 'Latest of any kind', id: 'LATEST_ANY' },
         { label: 'Specific version', id: 'SPECIFIC_VERSION' },
       ],
-      value: () => 'LATEST_MINOR',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_create_software_update_plan'] },
       required: true,
     },
@@ -383,10 +393,11 @@ export const JamfBlock: BlockConfig = {
       title: 'Device Kind',
       type: 'dropdown',
       options: [
+        { label: 'Select a device kind', id: '' },
         { label: 'Computer', id: 'computer' },
         { label: 'Mobile device', id: 'mobile' },
       ],
-      value: () => 'computer',
+      value: () => '',
       condition: { field: 'operation', value: ['jamf_lock_device'] },
       required: true,
     },

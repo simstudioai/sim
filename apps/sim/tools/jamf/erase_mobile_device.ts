@@ -1,3 +1,4 @@
+import { filterUndefined } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfEraseMobileDeviceParams, JamfEraseMobileDeviceResponse } from '@/tools/jamf/types'
 import {
@@ -71,12 +72,13 @@ export const jamfEraseMobileDeviceTool: ToolConfig<
         `/v2/mobile-devices/${jamfId(params.mobileDeviceId, 'Mobile device ID')}/erase`
       )
     },
-    body: (params) => ({
-      preserveDataPlan: params.preserveDataPlan === true,
-      disallowProximitySetup: params.disallowProximitySetup === true,
-      clearActivationLock: params.clearActivationLock === true,
-      returnToService: params.returnToService === true,
-    }),
+    body: (params) =>
+      filterUndefined({
+        preserveDataPlan: params.preserveDataPlan,
+        disallowProximitySetup: params.disallowProximitySetup,
+        clearActivationLock: params.clearActivationLock,
+        returnToService: params.returnToService,
+      }),
   },
   transformResponse: async (response) => {
     return { success: true, output: await readJamfDeviceAction(response) }
