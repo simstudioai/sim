@@ -22,6 +22,7 @@ import {
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getServiceConfigByProviderId } from '@/lib/oauth/utils'
+import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('ConnectionReconnectNotices')
 
@@ -149,10 +150,48 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
 }
 
 /**
+ * The newest of an account's saved credentials that its owner can still open, with its page: a
+ * workspace they still have access to, or an organization they still belong to. One left behind in
+ * a workspace or organization they were removed from is skipped.
+ */
+async function firstReachableCredentialPath(
+  saved: {
+    id: string
+    displayName: string
+    workspaceId: string | null
+    organizationId: string | null
+  }[],
+  ownerId: string
+): Promise<{ path: string; displayName: string } | null> {
+  for (const candidate of saved) {
+    if (candidate.workspaceId) {
+      if (!(await checkWorkspaceAccess(candidate.workspaceId, ownerId)).hasAccess) continue
+      return {
+        path: `/workspace/${candidate.workspaceId}/integrations/connected/${encodeURIComponent(candidate.id)}`,
+        displayName: candidate.displayName,
+      }
+    }
+    if (candidate.organizationId) {
+      const [membership] = await db
+        .select({ id: member.id })
+        .from(member)
+        .where(and(eq(member.organizationId, candidate.organizationId), eq(member.userId, ownerId)))
+        .limit(1)
+      if (!membership) continue
+      return {
+        path: organizationRoutes(candidate.organizationId).integrations,
+        displayName: candidate.displayName,
+      }
+    }
+  }
+  return null
+}
+
+/**
  * Claims the personal accounts whose current revocation was not announced yet. The marker holds
  * the revoked token's fingerprint, so re-probing the same revocation never queues or emails again.
- * Every revoked account is marked, but only one behind a saved credential is emailed: a sign-in
- * identity nobody connected to a tool has nothing to reconnect.
+ * Every revoked account is marked, but only one behind a saved credential its owner can still open
+ * is emailed: a sign-in identity nobody connected to a tool has nothing to reconnect.
  */
 async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotice[]> {
   const claimed = await db
@@ -174,7 +213,7 @@ async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotic
   if (claimed.length === 0) return []
   try {
     const credentials = await db
-      .selectDistinctOn([credential.accountId], {
+      .select({
         id: credential.id,
         accountId: credential.accountId,
         displayName: credential.displayName,
@@ -191,29 +230,25 @@ async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotic
           eq(credential.type, 'oauth')
         )
       )
-      .orderBy(credential.accountId, desc(credential.updatedAt))
-    const credentialByAccount = new Map(credentials.map((row) => [row.accountId, row]))
+      .orderBy(desc(credential.updatedAt))
 
     const baseUrl = getBaseUrl()
-    return claimed.flatMap((row): ReconnectNotice[] => {
-      const saved = credentialByAccount.get(row.id)
-      const path = saved?.workspaceId
-        ? `/workspace/${saved.workspaceId}/integrations/connected/${encodeURIComponent(saved.id)}`
-        : saved?.organizationId
-          ? organizationRoutes(saved.organizationId).integrations
-          : null
-      if (!saved || !path || !row.claim) return []
-      return [
-        {
-          id: row.id,
-          claim: row.claim,
-          ownerId: row.ownerId,
-          providerName: getServiceConfigByProviderId(row.providerId)?.name ?? row.providerId,
-          connectionName: saved.displayName,
-          reconnectLink: `${baseUrl}${path}`,
-        },
-      ]
-    })
+    const notices: ReconnectNotice[] = []
+    for (const row of claimed) {
+      if (!row.claim) continue
+      const saved = credentials.filter((candidate) => candidate.accountId === row.id)
+      const reachable = await firstReachableCredentialPath(saved, row.ownerId)
+      if (!reachable) continue
+      notices.push({
+        id: row.id,
+        claim: row.claim,
+        ownerId: row.ownerId,
+        providerName: getServiceConfigByProviderId(row.providerId)?.name ?? row.providerId,
+        connectionName: reachable.displayName,
+        reconnectLink: `${baseUrl}${reachable.path}`,
+      })
+    }
+    return notices
   } catch (error) {
     await releaseClaims(
       'account',

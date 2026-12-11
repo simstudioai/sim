@@ -10,6 +10,7 @@ import {
   member,
   organization,
   outboxEvent,
+  permissions,
   user,
   workspace,
 } from '@sim/db/schema'
@@ -50,6 +51,7 @@ import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { connectionReconnectNoticeOutboxHandlers } from '@/lib/credentials/reconnect-notices'
+import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import { clearRecordedRevocation, refreshTokenIfNeeded } from '@/lib/oauth/credential-service'
 import { getOAuthRefreshCoordinationIdentity } from '@/lib/oauth/refresh-coordination'
 
@@ -64,6 +66,9 @@ const accountId = generateId()
 const credentialId = generateId()
 const managedCredentialId = generateId()
 const mcpServerId = generateId()
+const otherOwnerId = generateId()
+const formerWorkspaceId = generateId()
+const formerCredentialId = generateId()
 const mcpCredentialId = `mcp-cg-${generateId()}`
 const PROVIDER_ID = 'google-drive'
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
@@ -107,7 +112,9 @@ async function deliverPendingNotices() {
 async function revokePersonalAccount() {
   const [row] = await db.select().from(account).where(eq(account.id, accountId))
   if (!row) throw new Error('Missing fixture account')
-  await expect(refreshTokenIfNeeded('reconnect-notice', row, accountId)).rejects.toThrow()
+  await expect(refreshTokenIfNeeded('reconnect-notice', row, accountId)).rejects.toBeInstanceOf(
+    CredentialRevokedError
+  )
 }
 
 async function breakManagedGrant() {
@@ -138,6 +145,20 @@ beforeAll(async () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   })
+  await db.insert(user).values({
+    id: otherOwnerId,
+    name: 'Other workspace owner',
+    email: `${otherOwnerId}@reconnect-notice.test`,
+    emailVerified: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  await insertWorkspaceFixture(db, {
+    id: formerWorkspaceId,
+    name: 'Workspace the owner left',
+    ownerId: otherOwnerId,
+    billedAccountUserId: otherOwnerId,
+  })
   await db.insert(organization).values({
     id: organizationId,
     name: 'Reconnect fixture',
@@ -149,6 +170,13 @@ beforeAll(async () => {
     name: 'Reconnect fixture',
     ownerId,
     billedAccountUserId: ownerId,
+  })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: ownerId,
+    entityType: 'workspace',
+    entityId: workspaceId,
+    permissionType: 'admin',
   })
   await db.insert(credentialGroup).values({
     id: groupId,
@@ -194,7 +222,14 @@ beforeEach(async () => {
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, CONNECTION_RECONNECT_NOTICE_EVENT))
   await db
     .delete(credential)
-    .where(inArray(credential.id, [credentialId, managedCredentialId, mcpCredentialId]))
+    .where(
+      inArray(credential.id, [
+        credentialId,
+        managedCredentialId,
+        mcpCredentialId,
+        formerCredentialId,
+      ])
+    )
   await db.delete(account).where(eq(account.userId, ownerId))
   await db.insert(account).values({
     id: accountId,
@@ -266,9 +301,10 @@ afterAll(async () => {
   await db.delete(mcpServers).where(eq(mcpServers.id, mcpServerId))
   await db.delete(member).where(eq(member.userId, ownerId))
   await db.delete(credentialGroup).where(eq(credentialGroup.id, groupId))
-  await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
+  await db.delete(credential).where(eq(credential.id, formerCredentialId))
+  await deleteWorkspaceFixture(db, inArray(workspace.id, [workspaceId, formerWorkspaceId]))
   await db.delete(organization).where(eq(organization.id, organizationId))
-  await db.delete(user).where(eq(user.id, ownerId))
+  await db.delete(user).where(inArray(user.id, [ownerId, otherOwnerId]))
   await closeRedisConnection()
   const reportPath =
     process.env.RECONNECT_NOTICES_REPORT_PATH ?? 'test-results/reconnect-notices.json'
@@ -316,6 +352,31 @@ describe('reconnect emails for personal accounts', () => {
     await deliverPendingNotices()
 
     expect(mail.sent).toHaveLength(2)
+  })
+
+  it('links a credential the owner can still open, not one in a workspace they left', async () => {
+    await db.insert(credential).values({
+      id: formerCredentialId,
+      type: 'oauth',
+      workspaceId: formerWorkspaceId,
+      accountId,
+      providerId: PROVIDER_ID,
+      displayName: 'Left behind',
+      createdBy: ownerId,
+      updatedAt: new Date(Date.now() + 60_000),
+    })
+
+    await revokePersonalAccount()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([
+      {
+        to: ownerEmail,
+        html: expect.stringContaining(
+          `/workspace/${workspaceId}/integrations/connected/${credentialId}`
+        ),
+      },
+    ])
   })
 
   it('emails nobody for a sign-in account no credential uses, and queues nothing on re-probe', async () => {
