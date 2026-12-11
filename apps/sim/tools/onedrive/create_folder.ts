@@ -1,7 +1,6 @@
 import type { OneDriveToolParams, OneDriveUploadResponse } from '@/tools/onedrive/types'
-import { driveItemDetails } from '@/tools/onedrive/utils'
+import { DRIVE_ID_PARAM, driveItemDetails, driveItemUrl } from '@/tools/onedrive/utils'
 import type { ToolConfig } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const createFolderTool: ToolConfig<OneDriveToolParams, OneDriveUploadResponse> = {
   id: 'onedrive_create_folder',
@@ -22,6 +21,7 @@ export const createFolderTool: ToolConfig<OneDriveToolParams, OneDriveUploadResp
       visibility: 'hidden',
       description: 'The access token for the OneDrive API',
     },
+    driveId: DRIVE_ID_PARAM,
     folderName: {
       type: 'string',
       required: true,
@@ -39,11 +39,7 @@ export const createFolderTool: ToolConfig<OneDriveToolParams, OneDriveUploadResp
 
   request: {
     url: (params) => {
-      const parentFolderId = params.folderId?.trim()
-      if (parentFolderId) {
-        return `https://graph.microsoft.com/v1.0/me/drive/items/${safeUrlPathSegment(parentFolderId, 'folderId')}/children`
-      }
-      return 'https://graph.microsoft.com/v1.0/me/drive/root/children'
+      return `${driveItemUrl(params.driveId, params.folderId, 'folderId')}/children`
     },
     method: 'POST',
     headers: (params) => ({

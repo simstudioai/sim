@@ -383,7 +383,10 @@ export const selectorManifest = {
     listMode: 'paginated',
     detail: true,
   }),
-  'onedrive.files': providerSelector(['mimeType'], { listMode: 'paginated', detail: true }),
+  'onedrive.files': providerSelector(['mimeType', 'driveId'], {
+    listMode: 'paginated',
+    detail: true,
+  }),
   'onedrive.folders': providerSelector(['driveId'], { listMode: 'paginated', detail: true }),
   'sharepoint.sites': providerSelector([], {
     listMode: 'paginated',

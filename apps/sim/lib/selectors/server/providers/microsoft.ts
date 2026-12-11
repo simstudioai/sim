@@ -386,10 +386,12 @@ async function listOneDriveFiles(args: ExecuteServerSelectorArgs) {
     'id,name,file,folder,webUrl,size,createdDateTime,lastModifiedDateTime,createdBy,thumbnails'
   )
   query.set('$top', '999')
+  const driveId = requireDriveId(args.context.driveId)
+  const drivePath = driveId ? `drives/${encodeURIComponent(driveId)}` : 'me/drive'
   const page = await fetchGraphPage<DriveItem>({
     args,
     serviceId: 'onedrive',
-    initialUrl: `https://graph.microsoft.com/v1.0/me/drive/root/children?${query}`,
+    initialUrl: `https://graph.microsoft.com/v1.0/${drivePath}/root/children?${query}`,
     includeItem: (item) => (filesOnly ? Boolean(item.file && !item.folder) : true),
   })
   return {

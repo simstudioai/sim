@@ -6,6 +6,7 @@ const excelRowSchema = z.array(excelCellSchema)
 
 export const oneDriveUploadInputSchema = z.object({
   accessToken: z.string().min(1, 'Access token is required'),
+  driveId: z.string().optional().nullable(),
   fileName: z.string().min(1, 'File name is required'),
   file: RawFileInputSchema.optional().nullable(),
   content: z.string().optional().nullable(),
