@@ -44,6 +44,24 @@ function collectSubfolders(
   return subfolders
 }
 
+/** The workspace workflow folder to export, or a `not_found` failure. */
+async function requireExportableFolder(folderId: string) {
+  const [folderData] = await db
+    .select({
+      id: folderTable.id,
+      name: folderTable.name,
+      workspaceId: folderTable.workspaceId,
+      projectId: folderTable.projectId,
+    })
+    .from(folderTable)
+    .where(and(eq(folderTable.id, folderId), eq(folderTable.resourceType, 'workflow')))
+    .limit(1)
+  if (!folderData || !isWorkspaceFolder(folderData)) {
+    throw new OrchestrationError('not_found', 'Folder not found')
+  }
+  return folderData
+}
+
 /**
  * The two formats are not equivalent: `json` carries the raw stored state for backup and restore,
  * while `zip` runs every workflow through `sanitizeForExport`, which withholds credentials and
@@ -53,19 +71,7 @@ export const exportAdminFolder = defineAdminUseCase(
   adminFolderOperations.export,
   async ({ input }: AdminUseCaseArgs<{ folderId: string; format: 'zip' | 'json' }>) => {
     const { folderId, format } = input
-    const [folderData] = await db
-      .select({
-        id: folderTable.id,
-        name: folderTable.name,
-        workspaceId: folderTable.workspaceId,
-        projectId: folderTable.projectId,
-      })
-      .from(folderTable)
-      .where(and(eq(folderTable.id, folderId), eq(folderTable.resourceType, 'workflow')))
-      .limit(1)
-    if (!folderData || !isWorkspaceFolder(folderData)) {
-      throw new OrchestrationError('not_found', 'Folder not found')
-    }
+    const folderData = await requireExportableFolder(folderId)
 
     const allWorkflows = await db
       .select({
@@ -130,5 +136,10 @@ export const exportAdminFolder = defineAdminUseCase(
       archive: await zipBlob.arrayBuffer(),
       filename: exportArchiveFilename(folderData.name),
     }
+  },
+  {
+    async authorize({ input }) {
+      await requireExportableFolder(input.folderId)
+    },
   }
 )

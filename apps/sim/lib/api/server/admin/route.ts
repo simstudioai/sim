@@ -67,11 +67,33 @@ function isResponseDrift(error: unknown): boolean {
   return error instanceof ZodError
 }
 
+const ADMIN_CLIENT_ERROR_CODES: Readonly<Record<number, string>> = {
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  429: 'RATE_LIMITED',
+}
+
+/**
+ * A failure that carries its own status outside the orchestration taxonomy (an `HttpError`, or a
+ * transient database failure on a read answered 503), in the Admin envelope.
+ */
+function adminTypedError(error: Error, status: number): JsonErrorResponseDescriptor {
+  const code =
+    status === 503
+      ? 'UNAVAILABLE'
+      : status >= 500
+        ? 'INTERNAL_ERROR'
+        : ADMIN_CLIENT_ERROR_CODES[status]
+  return adminErrorEnvelope(status, code ?? 'BAD_REQUEST', error.message)
+}
+
 /**
  * Classified orchestration failures keep their status under their code, and an
- * {@link AdminOperationFailedError} is a 500 with its own message. Anything else is a 500 with
- * `failureMessage`, or with the error's own message under `exposeUnclassified`, for the routes
- * whose callers have always read it.
+ * {@link AdminOperationFailedError} is a 500 with its own message. Anything else is logged and
+ * answers a 500 with `failureMessage`, or with the error's own message under
+ * `exposeUnclassified`, for the routes whose callers have always read it.
  */
 export function adminErrorPolicy(
   failureMessage = 'Internal server error',
@@ -81,34 +103,31 @@ export function adminErrorPolicy(
     project(error) {
       const classified = projectClassified(error)
       if (classified) return classified
-      if (
-        error instanceof AdminOperationFailedError ||
-        (exposeUnclassified && !isResponseDrift(error))
-      ) {
+      if (error instanceof AdminOperationFailedError) {
+        return adminErrorEnvelope(500, 'INTERNAL_ERROR', getErrorMessage(error, failureMessage))
+      }
+      logger.error('Admin route failed', { error, failureMessage })
+      if (exposeUnclassified && !isResponseDrift(error)) {
         return adminErrorEnvelope(500, 'INTERNAL_ERROR', getErrorMessage(error, failureMessage))
       }
       return null
     },
     unhandled: () => adminErrorEnvelope(500, 'INTERNAL_ERROR', failureMessage),
     outage: projectClassified,
+    typed: adminTypedError,
   }
 }
 
 /**
  * {@link adminErrorPolicy} for a binary route. The binary builder answers a failure its policy
- * does not project with a bare `{ error }` 500, so this one projects (and logs) every failure.
+ * does not project with a bare `{ error }` 500, so this one projects every failure.
  */
 export function adminBinaryErrorPolicy(failureMessage: string): InternalErrorPolicy {
   const base = adminErrorPolicy(failureMessage)
   return {
-    project(error) {
-      const projected = base.project(error)
-      if (projected) return projected
-      logger.error('Admin binary route failed', { error, failureMessage })
-      return adminErrorEnvelope(500, 'INTERNAL_ERROR', failureMessage)
-    },
-    unhandled: base.unhandled,
-    outage: base.outage,
+    ...base,
+    project: (error) =>
+      base.project(error) ?? adminErrorEnvelope(500, 'INTERNAL_ERROR', failureMessage),
   }
 }
 
@@ -127,6 +146,7 @@ export function adminDashboardErrorPolicy(failureMessage: string): InternalError
         : adminErrorEnvelope(400, 'BAD_REQUEST', getErrorMessage(error, failureMessage))),
     unhandled: () => adminErrorEnvelope(500, 'INTERNAL_ERROR', 'Internal server error'),
     outage: projectClassified,
+    typed: adminTypedError,
   }
 }
 

@@ -12,6 +12,7 @@ import {
   type InternalRateLimitPolicy,
   type InternalRefusalResponses,
   InternalUnauthenticatedError,
+  internalTypedErrorResponse,
   projectInternalError,
   rateLimitedResponse,
   unauthenticatedResponse,
@@ -156,8 +157,8 @@ export function defineInternalBinaryRoute<
       }
     },
     {
-      typedErrorResponse: ({ error, status, requestId }) =>
-        NextResponse.json({ error: error.message, requestId }, { status }),
+      typedErrorResponse: (typedError) =>
+        internalTypedErrorResponse(options.errorPolicy, typedError),
       unhandledErrorResponse: ({ requestId }) =>
         NextResponse.json({ error: 'Internal server error', requestId }, { status: 500 }),
     }
