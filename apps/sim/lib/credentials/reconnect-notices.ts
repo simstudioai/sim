@@ -4,6 +4,7 @@ import {
   credential,
   credentialGroup,
   credentialGroupEnrollment,
+  credentialMember,
   mcpServers,
   member,
   user,
@@ -48,15 +49,51 @@ const managedNoticeOwed = and(
   )
 )
 
+/** Where a managed connection's owner reconnects it, or `null` when they cannot. */
+async function managedReconnectLink(
+  row: {
+    ownerId: string | null
+    providerId: string | null
+    optionId: string | null
+    organizationId: string | null
+    workspaceId: string | null
+    publicId: string
+    options: { id: string; label: string; status: 'active' | 'disabled' }[]
+    mcpServerName: string | null
+    mcpServerLive: boolean | null
+    ownerMembership: string | null
+  },
+  baseUrl: string
+): Promise<{ url: string; providerName: string } | null> {
+  if (!row.ownerId) return null
+  if (row.organizationId) {
+    if (!row.ownerMembership) return null
+    const url = `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
+    if (row.mcpServerName)
+      return row.mcpServerLive ? { url, providerName: row.mcpServerName } : null
+    const option = row.options.find((candidate) => candidate.id === row.optionId)
+    return option?.status === 'active' ? { url, providerName: option.label } : null
+  }
+  if (!row.workspaceId || row.mcpServerName || !row.providerId) return null
+  const option = row.options.find((candidate) => candidate.id === row.optionId)
+  if (option?.status !== 'active') return null
+  if (!(await checkWorkspaceAccess(row.workspaceId, row.ownerId)).hasAccess) return null
+  return {
+    url: buildCredentialGroupConnectUrl({ publicId: row.publicId, provider: row.providerId }),
+    providerName: option.label,
+  }
+}
+
 /**
- * Claims the managed connections owed a notice that their owner can reconnect, with where to do
- * it. An organization member goes to the organization's Integrations page, which marks the broken
- * account and offers its Reconnect; an invited owner outside the organization, or a
- * workspace-owned group, goes to the group's connect page. An MCP connection reconnects only from
- * Integrations, so one whose owner cannot open it is not announced. One broken by its option's
- * removal, its MCP server being turned off, or its group being disabled has nothing to reconnect,
- * so it stays unclaimed. A reconnect moves `granted_at` past the marker, so the next break is
- * announced again.
+ * Claims the managed connections owed a notice whose owner can still reach them, with where to
+ * reconnect: an organization's grant goes to its Integrations page, which marks the broken account
+ * and offers its Reconnect; a workspace-owned group's grant goes to the group's connect page. An
+ * owner no longer in the organization (or with no access to the workspace) is not emailed: leaving
+ * keeps the enrollment, and nothing tells a removed member from an invited outsider. An MCP
+ * connection reconnects only from Integrations, so a workspace-owned one is not announced. One
+ * broken by its option's removal, its MCP server being turned off, or its group being disabled has
+ * nothing to reconnect, so it stays unclaimed. A reconnect moves `granted_at` past the marker, so
+ * the next break is announced again.
  */
 async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNotice[]> {
   const candidates = await db
@@ -67,6 +104,7 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
       displayName: credential.displayName,
       optionId: credential.credentialGroupOptionId,
       organizationId: credentialGroup.organizationId,
+      workspaceId: credentialGroup.workspaceId,
       publicId: credentialGroup.publicId,
       options: credentialGroup.options,
       mcpServerName: mcpServers.name,
@@ -96,40 +134,19 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
     )
   const claimedAt = new Date()
   const baseUrl = getBaseUrl()
-  const reconnectable = candidates.flatMap((row): ReconnectNotice[] => {
-    if (!row.ownerId) return []
-    const organizationIntegrations =
-      row.organizationId && row.ownerMembership
-        ? `${baseUrl}${organizationRoutes(row.organizationId).integrations}`
-        : null
-    if (row.mcpServerName) {
-      if (!row.mcpServerLive || !organizationIntegrations) return []
-      return [
-        {
-          id: row.id,
-          claim: claimedAt,
-          ownerId: row.ownerId,
-          providerName: row.mcpServerName,
-          connectionName: row.displayName,
-          reconnectLink: organizationIntegrations,
-        },
-      ]
-    }
-    const option = row.options.find((candidate) => candidate.id === row.optionId)
-    if (!row.providerId || option?.status !== 'active') return []
-    return [
-      {
-        id: row.id,
-        claim: claimedAt,
-        ownerId: row.ownerId,
-        providerName: option.label,
-        connectionName: row.displayName,
-        reconnectLink:
-          organizationIntegrations ??
-          buildCredentialGroupConnectUrl({ publicId: row.publicId, provider: row.providerId }),
-      },
-    ]
-  })
+  const reconnectable: ReconnectNotice[] = []
+  for (const row of candidates) {
+    const reconnectLink = await managedReconnectLink(row, baseUrl)
+    if (!row.ownerId || !reconnectLink) continue
+    reconnectable.push({
+      id: row.id,
+      claim: claimedAt,
+      ownerId: row.ownerId,
+      providerName: reconnectLink.providerName,
+      connectionName: row.displayName,
+      reconnectLink: reconnectLink.url,
+    })
+  }
   if (reconnectable.length === 0) return []
 
   const claimed = await db
@@ -150,38 +167,38 @@ async function claimManagedNotices(credentialIds: string[]): Promise<ReconnectNo
 }
 
 /**
- * The newest of an account's saved credentials that its owner can still open, with its page: a
- * workspace they still have access to, or an organization they still belong to. One left behind in
- * a workspace or organization they were removed from is skipped.
+ * The newest of an account's saved workspace credentials its owner can still reconnect, with its
+ * page: one in a workspace they administer, or one they hold an active admin membership on (the
+ * detail page offers Reconnect only to a credential admin). A credential in a workspace they left,
+ * or one they were removed from, is skipped. An organization connection is managed by its admins in
+ * organization settings, not from the member pages, so it is never linked.
  */
-async function firstReachableCredentialPath(
-  saved: {
-    id: string
-    displayName: string
-    workspaceId: string | null
-    organizationId: string | null
-  }[],
+async function firstReconnectableCredentialPath(
+  saved: { id: string; displayName: string; workspaceId: string | null }[],
   ownerId: string
 ): Promise<{ path: string; displayName: string } | null> {
   for (const candidate of saved) {
-    if (candidate.workspaceId) {
-      if (!(await checkWorkspaceAccess(candidate.workspaceId, ownerId)).hasAccess) continue
-      return {
-        path: `/workspace/${candidate.workspaceId}/integrations/connected/${encodeURIComponent(candidate.id)}`,
-        displayName: candidate.displayName,
-      }
-    }
-    if (candidate.organizationId) {
+    if (!candidate.workspaceId) continue
+    const access = await checkWorkspaceAccess(candidate.workspaceId, ownerId)
+    if (!access.hasAccess) continue
+    if (!access.canAdmin) {
       const [membership] = await db
-        .select({ id: member.id })
-        .from(member)
-        .where(and(eq(member.organizationId, candidate.organizationId), eq(member.userId, ownerId)))
+        .select({ id: credentialMember.id })
+        .from(credentialMember)
+        .where(
+          and(
+            eq(credentialMember.credentialId, candidate.id),
+            eq(credentialMember.userId, ownerId),
+            eq(credentialMember.status, 'active'),
+            eq(credentialMember.role, 'admin')
+          )
+        )
         .limit(1)
       if (!membership) continue
-      return {
-        path: organizationRoutes(candidate.organizationId).integrations,
-        displayName: candidate.displayName,
-      }
+    }
+    return {
+      path: `/workspace/${candidate.workspaceId}/integrations/connected/${encodeURIComponent(candidate.id)}`,
+      displayName: candidate.displayName,
     }
   }
   return null
@@ -190,8 +207,8 @@ async function firstReachableCredentialPath(
 /**
  * Claims the personal accounts whose current revocation was not announced yet. The marker holds
  * the revoked token's fingerprint, so re-probing the same revocation never queues or emails again.
- * Every revoked account is marked, but only one behind a saved credential its owner can still open
- * is emailed: a sign-in identity nobody connected to a tool has nothing to reconnect.
+ * Every revoked account is marked, but only one behind a saved credential its owner can still
+ * reconnect is emailed: a sign-in identity nobody connected to a tool has nothing to reconnect.
  */
 async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotice[]> {
   const claimed = await db
@@ -218,7 +235,6 @@ async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotic
         accountId: credential.accountId,
         displayName: credential.displayName,
         workspaceId: credential.workspaceId,
-        organizationId: credential.organizationId,
       })
       .from(credential)
       .where(
@@ -237,7 +253,7 @@ async function claimAccountNotices(accountIds: string[]): Promise<ReconnectNotic
     for (const row of claimed) {
       if (!row.claim) continue
       const saved = credentials.filter((candidate) => candidate.accountId === row.id)
-      const reachable = await firstReachableCredentialPath(saved, row.ownerId)
+      const reachable = await firstReconnectableCredentialPath(saved, row.ownerId)
       if (!reachable) continue
       notices.push({
         id: row.id,

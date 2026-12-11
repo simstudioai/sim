@@ -47,7 +47,6 @@ vi.mock('@/components/emails', async (importOriginal) => ({
 import { closeRedisConnection, getRedisClient } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { connectionReconnectNoticeOutboxHandlers } from '@/lib/credentials/reconnect-notices'
@@ -273,6 +272,7 @@ beforeEach(async () => {
     .update(credentialGroup)
     .set({ options: [DRIVE_OPTION], status: 'active' })
     .where(eq(credentialGroup.id, groupId))
+  await db.delete(permissions).where(eq(permissions.entityId, formerWorkspaceId))
   await db.delete(member).where(eq(member.userId, ownerId))
   await db.insert(member).values({
     id: generateId(),
@@ -354,7 +354,14 @@ describe('reconnect emails for personal accounts', () => {
     expect(mail.sent).toHaveLength(2)
   })
 
-  it('links a credential the owner can still open, not one in a workspace they left', async () => {
+  it('links a credential the owner can still reconnect, skipping a newer one they cannot', async () => {
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId: ownerId,
+      entityType: 'workspace',
+      entityId: formerWorkspaceId,
+      permissionType: 'read',
+    })
     await db.insert(credential).values({
       id: formerCredentialId,
       type: 'oauth',
@@ -377,6 +384,18 @@ describe('reconnect emails for personal accounts', () => {
         ),
       },
     ])
+  })
+
+  it('emails nobody for an account only an organization connection uses', async () => {
+    await db
+      .update(credential)
+      .set({ workspaceId: null, organizationId })
+      .where(eq(credential.id, credentialId))
+
+    await revokePersonalAccount()
+    await deliverPendingNotices()
+
+    expect(mail.sent).toEqual([])
   })
 
   it('emails nobody for a sign-in account no credential uses, and queues nothing on re-probe', async () => {
@@ -410,18 +429,14 @@ describe('reconnect emails for managed grants', () => {
     ])
   })
 
-  it('links an invited owner outside the organization to the connect page', async () => {
+  it('emails nobody, and leaves the grant unclaimed, once the owner left the organization', async () => {
     await db.delete(member).where(eq(member.userId, ownerId))
 
     await breakManagedGrant()
     await deliverPendingNotices()
 
-    expect(mail.sent).toEqual([
-      {
-        to: ownerEmail,
-        html: buildCredentialGroupConnectUrl({ publicId, provider: PROVIDER_ID }),
-      },
-    ])
+    expect(mail.sent).toEqual([])
+    expect(await managedMarker()).toBeNull()
   })
 
   it('emails again when the grant breaks after a reconnect', async () => {
