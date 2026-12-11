@@ -23,7 +23,6 @@ import { CustomPatternsEditor } from '@/components/pii/custom-patterns-editor'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import type { UpdateOrganizationDataRetentionBody } from '@/lib/api/contracts/organization'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -40,8 +39,6 @@ import {
   type PiiStageKey,
   type PiiStagePolicy,
   type PiiStages,
-  sanitizeCustomPatterns,
-  stripNerEntities,
 } from '@/lib/guardrails/pii-entities'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -50,6 +47,14 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import {
+  MAX_RETENTION_DAYS,
+  MIN_RETENTION_DAYS,
+  type PiiOverride,
+  type RetentionState,
+  retentionChanges,
+  toRetentionHours,
+} from '@/ee/data-retention/changes'
 import {
   type DataRetentionResponse,
   useOrganizationRetention,
@@ -76,12 +81,6 @@ const DAY_OPTIONS = [
   { value: 'never', label: 'Forever' },
 ] as const
 
-interface PiiOverride {
-  id: string
-  workspaceId: string
-  stages: PiiStages
-}
-
 /**
  * Unified editable shape for one retention policy — the organization default
  * (`isOrgDefault`) or a workspace override. Retention fields hold
@@ -107,10 +106,6 @@ interface EditingPolicy {
   isNew: boolean
 }
 
-/** Day bounds the retention contract accepts (1 day … 5 years). */
-const MIN_RETENTION_DAYS = 1
-const MAX_RETENTION_DAYS = 1825
-
 /**
  * Hours → display days, clamped to the contract's range. Sub-day values would
  * otherwise round to `0` and be re-sent as `0`, wedging every save on the page.
@@ -120,23 +115,9 @@ function clampDisplayDays(hours: number): string {
   return String(Math.min(MAX_RETENTION_DAYS, Math.max(MIN_RETENTION_DAYS, days)))
 }
 
-/** Day count → hours. Throws rather than send a value the contract rejects. */
-function toRetentionHours(days: string): number {
-  const parsed = Number(days)
-  if (!Number.isFinite(parsed) || parsed < MIN_RETENTION_DAYS) {
-    throw new Error(`Invalid retention period: ${JSON.stringify(days)}`)
-  }
-  return Math.min(MAX_RETENTION_DAYS, Math.round(parsed)) * 24
-}
-
 function hoursToDisplayDays(hours: number | null): string {
   if (hours === null) return 'never'
   return clampDisplayDays(hours)
-}
-
-function daysToHours(days: string): number | null {
-  if (days === 'never') return null
-  return toRetentionHours(days)
 }
 
 /** Override field: `INHERIT` ⇄ undefined, `'never'` ⇄ null (forever), day count ⇄ hours. */
@@ -213,24 +194,6 @@ function stageHasContent(policy: PiiStagePolicy): boolean {
 
 function anyStageHasContent(stages: PiiStages): boolean {
   return PII_STAGES.some((key) => stageHasContent(stages[key]))
-}
-
-/** Persist-time guarantee that `enabled` mirrors "has content" for every stage. */
-function withSyncedEnabled(stages: PiiStages): PiiStages {
-  return PII_STAGES.reduce((acc, key) => {
-    // Block outputs are regex-only — strip any NER before persisting.
-    const entityTypes =
-      key === 'blockOutputs' ? stripNerEntities(stages[key].entityTypes) : stages[key].entityTypes
-    // Drop half-typed rows (empty regex) so the boundary contract never rejects the save.
-    const customPatterns = sanitizeCustomPatterns(stages[key].customPatterns)
-    acc[key] = {
-      ...stages[key],
-      entityTypes,
-      customPatterns,
-      enabled: entityTypes.length > 0 || customPatterns.length > 0,
-    }
-    return acc
-  }, {} as PiiStages)
 }
 
 /** Prune entity selections that the chosen language has no recognizer for. */
@@ -799,46 +762,9 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     return parts.join(' · ')
   }
 
-  /**
-   * Persist a full snapshot of org hours + PII rules + retention overrides in
-   * one PUT. The route replaces each provided key, so always sending the whole
-   * state keeps the three editable surfaces consistent.
-   */
-  async function persistSnapshot(next: {
-    logDays: string
-    softDeleteDays: string
-    taskCleanupDays: string
-    transcriptDays: string | null
-    defaultPii: Omit<PiiOverride, 'workspaceId'> | null
-    piiOverrides: PiiOverride[]
-    overrides: RetentionOverride[]
-  }) {
+  async function persist(next: RetentionState) {
     if (!orgId) return
-    const settings: UpdateOrganizationDataRetentionBody = {
-      logRetentionHours: daysToHours(next.logDays),
-      softDeleteRetentionHours: daysToHours(next.softDeleteDays),
-      taskCleanupHours: daysToHours(next.taskCleanupDays),
-      retentionOverrides: next.overrides,
-    }
-    /** Only when changed: a stored period that is not whole days must not be rounded by another save. */
-    if (next.transcriptDays !== null && next.transcriptDays !== transcriptDays) {
-      settings.meetingTranscriptRetentionHours = daysToHours(next.transcriptDays)
-    }
-    const rules: { id: string; workspaceId: string | null; stages: PiiStages }[] =
-      next.piiOverrides.map((p) => ({
-        id: p.id,
-        workspaceId: p.workspaceId,
-        stages: withSyncedEnabled(p.stages),
-      }))
-    if (next.defaultPii) {
-      rules.unshift({
-        id: next.defaultPii.id,
-        workspaceId: null,
-        stages: withSyncedEnabled(next.defaultPii.stages),
-      })
-    }
-    settings.piiRedaction = { rules }
-    await updateMutation.mutateAsync({ orgId, settings })
+    await updateMutation.mutateAsync({ orgId, settings: retentionChanges(snapshot(), next) })
     setLogDays(next.logDays)
     setSoftDeleteDays(next.softDeleteDays)
     setTaskCleanupDays(next.taskCleanupDays)
@@ -848,7 +774,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     setPiiOverrides(next.piiOverrides)
   }
 
-  function snapshot() {
+  function snapshot(): RetentionState {
     return {
       logDays,
       softDeleteDays,
@@ -918,7 +844,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     const draft = editing.draft
     try {
       if (draft.isOrgDefault) {
-        await persistSnapshot({
+        await persist({
           ...snapshot(),
           logDays: draft.logDays,
           softDeleteDays: draft.softDeleteDays,
@@ -962,7 +888,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
           })
         }
       }
-      await persistSnapshot({
+      await persist({
         ...snapshot(),
         overrides: nextOverrides,
         piiOverrides: nextPiiOverrides,
@@ -980,7 +906,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     if (!editing || editing.draft.isOrgDefault) return
     const idSet = new Set(editing.original.workspaceIds)
     try {
-      await persistSnapshot({
+      await persist({
         ...snapshot(),
         overrides: overrides.filter((o) => !idSet.has(o.workspaceId)),
         piiOverrides: piiOverrides.filter((p) => !idSet.has(p.workspaceId)),
