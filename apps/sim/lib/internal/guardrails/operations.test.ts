@@ -17,6 +17,7 @@ import {
 } from '@sim/testing/mocks/mothership-environment-context.mock'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const mocks = vi.hoisted(() => ({
   authorizeCredential: vi.fn(),
@@ -311,6 +312,18 @@ describe('executeGuardrailsValidation', () => {
         $metadata: { httpStatusCode: 400 },
       })
     )
+    await expect(
+      executeGuardrailsValidation(BEDROCK_HALLUCINATION_INPUT, HALLUCINATION_CONTEXT)
+    ).rejects.toMatchObject({ status: 503 })
+    expect(mocks.validateHallucination).not.toHaveBeenCalled()
+  })
+
+  /** An egress outage while authorizing the credential says nothing about the caller or the credential. */
+  it('reports an egress outage during credential authorization as unavailable', async () => {
+    mocks.authorizeCredential.mockRejectedValueOnce(
+      new OrchestrationError('unavailable', 'egress route down')
+    )
+
     await expect(
       executeGuardrailsValidation(BEDROCK_HALLUCINATION_INPUT, HALLUCINATION_CONTEXT)
     ).rejects.toMatchObject({ status: 503 })

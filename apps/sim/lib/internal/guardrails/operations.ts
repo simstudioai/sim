@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { authorizeCredentialUseForAuth } from '@/lib/auth/credential-access'
 import { AuthType } from '@/lib/auth/hybrid'
@@ -11,6 +11,11 @@ import {
 } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import {
+  EGRESS_UNAVAILABLE_MESSAGE,
+  isUnavailableFailure,
+  statusForOrchestrationError,
+} from '@/lib/core/orchestration/types'
 import { inspectModelInputProvenanceRequest } from '@/lib/execution/model-input-provenance'
 import { validateHallucination } from '@/lib/guardrails/validate-hallucination'
 import { validateJson } from '@/lib/guardrails/validate-json'
@@ -145,7 +150,20 @@ async function resolveBedrockSession(
       signal: context.signal,
     })
   } catch (error) {
-    if (!(error instanceof BedrockCredentialError)) throw error
+    context.signal?.throwIfAborted()
+    if (!(error instanceof BedrockCredentialError)) {
+      if (isUnavailableFailure(error)) {
+        logger.warn('Bedrock credential unavailable during an egress outage', {
+          requestId: context.requestId,
+        })
+        fail(statusForOrchestrationError('unavailable'), EGRESS_UNAVAILABLE_MESSAGE)
+      }
+      logger.error('Failed to resolve the Bedrock credential', {
+        requestId: context.requestId,
+        error: toError(error).message,
+      })
+      fail(400, getErrorMessage(error, 'Credential error'))
+    }
     if (error.reason === 'unauthorized') {
       logger.warn('Bedrock credential access denied', {
         requestId: context.requestId,
