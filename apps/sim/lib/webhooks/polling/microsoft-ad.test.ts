@@ -146,7 +146,7 @@ describe('microsoftAdPollingHandler', () => {
     expect(saved().deltaCursor).toBe(`${LINK}page2`)
   })
 
-  it('holds the cursor without counting a failure when Sim is briefly at capacity', async () => {
+  it('resumes a page that admission refused midway without repeating what it delivered', async () => {
     respond({ value: [{ id: 'u1' }, { id: 'u2' }], '@odata.deltaLink': `${LINK}2` })
     mockProcess.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({
       success: false,
@@ -156,12 +156,31 @@ describe('microsoftAdPollingHandler', () => {
     })
 
     expect(await poll(watching())).toBe('skipped')
-    expect(mockSave).not.toHaveBeenCalled()
+    expect(saved()).not.toHaveProperty('deltaCursor')
+
+    mockProcess.mockClear()
+    respond({ value: [{ id: 'u1' }, { id: 'u2' }], '@odata.deltaLink': `${LINK}2` })
+    await poll(watching(saved()))
+    expect(events().map((event) => event.objectId)).toEqual(['u2'])
+  })
+
+  it('does not report a user as created twice when they change while a page is held', async () => {
+    const user = { id: 'u1', createdDateTime: ago(60_000) }
+    respond({ value: [user, { id: 'u2' }], '@odata.deltaLink': `${LINK}2` })
+    mockProcess
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false, statusCode: 500, error: 'boom' })
+    await poll(watching())
+    respond({ value: [{ ...user, jobTitle: 'Lead' }], '@odata.deltaLink': `${LINK}2` })
+    await poll(watching(saved()))
+
+    expect(events().map((event) => event.eventType)).toEqual(['created', 'updated', 'updated'])
   })
 
   it.each([
     [410, { error: { code: 'Gone' } }],
     [400, { error: { code: 'resyncRequired' } }],
+    [404, { error: { code: 'syncStateNotFound' } }],
   ])('drops a cursor Graph rejects with %s without counting a failure', async (status, body) => {
     respond(body, status)
 
@@ -202,6 +221,21 @@ describe('microsoftAdPollingHandler', () => {
       group: { id: 'g1', membersAdded: ['a'], membersRemoved: ['b'] },
     })
   })
+
+  it.each([
+    ['updated', { id: 'g1', 'members@delta': [{ id: 'a' }] }],
+    ['members_changed', { id: 'g1', createdDateTime: ago(60_000), 'members@delta': [{ id: 'a' }] }],
+  ])(
+    'does not lose a group entry with several changes under the %s filter',
+    async (filter, entry) => {
+      respond({ value: [entry], '@odata.deltaLink': `${LINK}2` })
+      await poll(
+        watching({ watchedResource: 'groups', deltaResource: 'groups', changeTypeFilter: filter })
+      )
+
+      expect(events()).toHaveLength(1)
+    }
+  )
 
   it('runs only for the selected change type and still advances', async () => {
     respond({

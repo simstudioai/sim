@@ -44,10 +44,10 @@ Sim requests these scopes when someone connects an Azure AD account. For a self-
 | `Device.Read.All` | Read all devices |
 | `Policy.Read.All` | Read conditional access and other policies |
 | `offline_access` | Access account when not using the application |
-| `User-PasswordProfile.ReadWrite.All` |  |
-| `User.DeleteRestore.All` |  |
-| `IdentityRiskyUser.Read.All` |  |
-| `IdentityRiskyUser.ReadWrite.All` |  |
+| `User-PasswordProfile.ReadWrite.All` | Set user passwords |
+| `User.DeleteRestore.All` | Delete and restore users |
+| `IdentityRiskyUser.Read.All` | Read risky users |
+| `IdentityRiskyUser.ReadWrite.All` | Dismiss and confirm user risk |
 
 ## Use the block [#usage-instructions]
 
@@ -1709,7 +1709,7 @@ Triggers when users or groups are created, updated, or deleted in Azure AD (Micr
 | --------- | ---- | -------- | ----------- |
 | `triggerCredentials` | string | Yes | Connect a Microsoft account that can read users and groups. |
 | `watchedResource` | string | Yes | Which directory objects to watch. |
-| `changeTypeFilter` | string | No | Only trigger for one kind of change. Defaults to all changes. |
+| `changeTypeFilter` | string | No | Only trigger for one kind of change. Defaults to all changes. For groups, Updated includes membership changes. |
 
 #### Output
 

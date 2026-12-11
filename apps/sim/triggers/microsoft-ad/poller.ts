@@ -48,7 +48,8 @@ export const microsoftAdPollingTrigger: TriggerConfig = {
         { id: 'members_changed', label: 'Members Changed (groups only)' },
       ],
       defaultValue: '',
-      description: 'Only trigger for one kind of change. Defaults to all changes.',
+      description:
+        'Only trigger for one kind of change. Defaults to all changes. For groups, Updated includes membership changes.',
       required: false,
       mode: 'trigger',
     },
@@ -61,7 +62,7 @@ export const microsoftAdPollingTrigger: TriggerConfig = {
         'Connect your Microsoft work or school account',
         'Choose whether to watch users or groups',
         'Optionally limit the trigger to one kind of change',
-        'Changes made after the workflow is deployed start a run, usually within a few minutes',
+        'Changes made after the first check, about a minute after you deploy or edit this trigger, start a run',
       ]
         .map(
           (instruction, index) =>

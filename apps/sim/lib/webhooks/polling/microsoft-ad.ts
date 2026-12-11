@@ -39,7 +39,7 @@ const CREATED_WINDOW_MS = 24 * 60 * 60_000
  * Bounds the stored config. A tenant that creates more objects than this within the window can see
  * one reported as created twice, which is better than a creation never being reported.
  */
-const MAX_RECENTLY_CREATED = 20_000
+const MAX_RECENTLY_CREATED = 5000
 
 type WatchedResource = 'users' | 'groups'
 type ChangeType = 'created' | 'updated' | 'deleted' | 'members_changed'
@@ -61,6 +61,8 @@ interface MicrosoftAdWebhookConfig {
   watchingSince?: string
   /** When a poll last read every change there was. */
   caughtUpAt?: string
+  /** Hashes of changes already delivered from the page at `deltaCursor`, when it stopped midway. */
+  deliveredFromCursor?: string[]
   /** Object ID → `createdDateTime` of objects already reported as created. */
   recentlyCreated?: Record<string, string>
 }
@@ -101,6 +103,7 @@ export const microsoftAdPollingHandler: PollingProviderHandler = {
         config.deltaResource === resource &&
         cursorAge < DELTA_TOKEN_MAX_AGE_MS
       if (!hasUsableCursor) {
+        if (config.deltaCursor) logger.warn('Delta cursor is too old or for another resource')
         await startFromNow(webhookId, accessToken, resource, pollStartedAt, logger)
         await markWebhookSuccess(webhookId, logger)
         return 'success'
@@ -163,6 +166,7 @@ async function startFromNow(
       watchingSince: startedAt,
       caughtUpAt: startedAt,
       recentlyCreated: {},
+      deliveredFromCursor: undefined,
     },
     logger
   )
@@ -181,6 +185,7 @@ async function fetchDeltaPage(
     const body = await response.text().catch(() => '')
     if (
       response.status === 410 ||
+      (response.status < 500 && /resyncRequired|syncStateNotFound/i.test(body)) ||
       (response.status === 400 && /resync|syncState|deltaLink older|expired/i.test(body))
     ) {
       throw new DeltaCursorExpiredError()
@@ -207,8 +212,8 @@ async function fetchDeltaPage(
 
 /**
  * Reads pages from the saved cursor, moving it only past a page whose every change was delivered.
- * A page that partly failed is read again by the next poll, where the changes already delivered
- * from it are recognized by their idempotency key, and counts as a failed poll so a change that
+ * A page that partly failed is read again by the next poll, which skips the changes already
+ * delivered from it, and counts as a failed poll so a change that
  * never succeeds turns the trigger off and tells its owner instead of stalling unnoticed.
  */
 async function processChanges(
@@ -228,22 +233,36 @@ async function processChanges(
       ([, createdAt]) => Date.parse(createdAt) >= createdSince
     )
   )
+  const delivered = new Set(config.deliveredFromCursor)
   let cursor = config.deltaCursor ?? ''
   let processedCount = 0
   let failedCount = 0
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const { entries, nextCursor, hasMore } = await fetchDeltaPage(cursor, accessToken)
-    const cursorHash = sha256Hex(cursor)
+    const saveDelivered = () =>
+      updateWebhookProviderConfig(
+        webhookData.id,
+        {
+          deliveredFromCursor: [...delivered],
+          recentlyCreated: newestCreations(recentlyCreated),
+        },
+        logger
+      )
 
     for (const entry of entries) {
       const eventType = classifyChange(entry, createdSince, recentlyCreated)
-      if (!config.changeTypeFilter || config.changeTypeFilter === eventType) {
+      const entryHash = sha256Hex(`${cursor}:${JSON.stringify(entry)}`)
+      if (!delivered.has(entryHash) && matchesFilter(config.changeTypeFilter, eventType, entry)) {
         try {
-          await deliverChange(ctx, resource, entry, eventType, cursorHash)
+          await deliverChange(ctx, resource, entry, eventType, entryHash)
+          delivered.add(entryHash)
           processedCount++
         } catch (error) {
-          if (isUncountedPollFailure(error)) throw error
+          if (isUncountedPollFailure(error)) {
+            if (delivered.size > 0) await saveDelivered()
+            throw error
+          }
           logger.error('Failed to process directory change', {
             objectId: entry.id,
             error: getErrorMessage(error),
@@ -256,16 +275,21 @@ async function processChanges(
         recentlyCreated.set(entry.id, entry.createdDateTime)
       }
     }
-    if (failedCount > 0) break
+    if (failedCount > 0) {
+      await saveDelivered()
+      break
+    }
 
     cursor = nextCursor
+    delivered.clear()
     await updateWebhookProviderConfig(
       webhookData.id,
       {
         deltaCursor: cursor,
         deltaCursorSavedAt: new Date(now).toISOString(),
         ...(hasMore ? {} : { caughtUpAt: new Date(now).toISOString() }),
-        recentlyCreated: Object.fromEntries([...recentlyCreated].slice(-MAX_RECENTLY_CREATED)),
+        recentlyCreated: newestCreations(recentlyCreated),
+        deliveredFromCursor: undefined,
       },
       logger
     )
@@ -273,6 +297,14 @@ async function processChanges(
   }
 
   return { processedCount, failedCount }
+}
+
+function newestCreations(recentlyCreated: ReadonlyMap<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    [...recentlyCreated]
+      .sort(([, a], [, b]) => Date.parse(b) - Date.parse(a))
+      .slice(0, MAX_RECENTLY_CREATED)
+  )
 }
 
 /**
@@ -290,15 +322,27 @@ function classifyChange(
   return entry['members@delta']?.length ? 'members_changed' : 'updated'
 }
 
+/** A group's entry can carry several changes at once, so it can match more than its `eventType`. */
+function matchesFilter(
+  filter: MicrosoftAdWebhookConfig['changeTypeFilter'],
+  eventType: ChangeType,
+  entry: DeltaEntry
+): boolean {
+  if (!filter || filter === eventType) return true
+  if (eventType === 'deleted') return false
+  if (filter === 'members_changed') return Boolean(entry['members@delta']?.length)
+  return filter === 'updated' && eventType === 'members_changed'
+}
+
 async function deliverChange(
   ctx: PollWebhookContext,
   resource: WatchedResource,
   entry: DeltaEntry,
   eventType: ChangeType,
-  cursorHash: string
+  entryHash: string
 ): Promise<void> {
   const { webhookData, workflowData, requestId } = ctx
-  const idempotencyKey = `${webhookData.id}:${cursorHash}:${sha256Hex(JSON.stringify(entry))}`
+  const idempotencyKey = `${webhookData.id}:${entryHash}`
 
   await pollingIdempotency.executeWithIdempotency('microsoft-ad', idempotencyKey, async () => {
     const result = await processPolledWebhookEvent(
