@@ -2426,13 +2426,14 @@ async function executeToolImplementation(
       }).catch(async (error: unknown) => {
         const hint = codeNetwork?.failureHint()
         if (hint && error instanceof Error) error.message = `${error.message} ${hint}`
-        throw authorizedServiceAccountCredential
-          ? await explainExpiredServiceAccountToken(
-              error,
-              authorizedServiceAccountCredential.credentialId,
-              requestId
-            )
-          : error
+        if (authorizedServiceAccountCredential) {
+          throw await explainExpiredServiceAccountToken(
+            error,
+            authorizedServiceAccountCredential.credentialId,
+            requestId
+          )
+        }
+        throw connectionMissesScopes ? await explainMissingScopes(error, tool) : error
       })
 
       let finalResult = result
@@ -3275,7 +3276,7 @@ async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promi
     provider
   const explained = Object.assign(
     new Error(
-      `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it.`
+      `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
     ),
     {
       status: error.status,
