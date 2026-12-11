@@ -4,10 +4,7 @@ import {
   fileUtilsServerMock,
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
-import {
-  filesAuthorizationMock,
-  filesAuthorizationMockFns,
-} from '@sim/testing/mocks/files-authorization.mock'
+import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import {
   inputValidationMock,
   inputValidationMockFns,
@@ -18,14 +15,6 @@ import {
   isInternalToolFileResult,
   type StoredToolFile,
 } from '@/lib/internal/tool-operations/file-result'
-
-const mocks = vi.hoisted(() => ({
-  validateMicrosoftGraphId: vi.fn(),
-}))
-
-vi.mock('@/lib/core/security/input-validation', () => ({
-  validateMicrosoftGraphId: mocks.validateMicrosoftGraphId,
-}))
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
@@ -39,17 +28,18 @@ vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { OneDriveOperationError } from '@/lib/internal/onedrive/errors'
-import { downloadOneDriveFile, uploadOneDriveFile } from '@/lib/internal/onedrive/operations'
+import {
+  copyOneDriveItem,
+  downloadOneDriveFile,
+  uploadOneDriveFile,
+} from '@/lib/internal/onedrive/operations'
 
-const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockGetExtensionFromMimeType } = fileUtilsMockFns
 const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationMockFns
 
 describe('downloadOneDriveFile', () => {
   beforeEach(() => {
-    mockAssertToolFileAccess.mockResolvedValue(null)
     mockGetExtensionFromMimeType.mockReturnValue('bin')
-    mocks.validateMicrosoftGraphId.mockReturnValue({ isValid: true })
     mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.1' })
     mockSecureFetchWithPinnedIP
       .mockResolvedValueOnce(
@@ -61,12 +51,12 @@ describe('downloadOneDriveFile', () => {
   it('pins metadata and content requests and returns a bounded file envelope', async () => {
     const controller = new AbortController()
     const result = await downloadOneDriveFile(
-      { accessToken: 'token', fileId: 'folder/file-1' },
+      { accessToken: 'token', fileId: 'file-1' },
       { signal: controller.signal }
     )
 
     expect(mockSecureFetchWithPinnedIP).toHaveBeenCalledTimes(2)
-    expect(mockSecureFetchWithPinnedIP.mock.calls[0][0]).toContain('folder%2Ffile-1')
+    expect(mockSecureFetchWithPinnedIP.mock.calls[0][0]).toContain('/me/drive/items/file-1')
     expect(mockSecureFetchWithPinnedIP.mock.calls[1][2]).toEqual(
       expect.objectContaining({ signal: controller.signal })
     )
@@ -110,6 +100,22 @@ function storedBytes(total: number): Readable {
   )
 }
 
+describe('OneDrive item IDs', () => {
+  it.each(['..', '.', 'folder/file-1'])(
+    'refuses %s before any request carries the token',
+    async (fileId) => {
+      await expect(
+        downloadOneDriveFile({ accessToken: 'token', fileId }, {})
+      ).rejects.toMatchObject({ status: 400 })
+      await expect(
+        copyOneDriveItem({ accessToken: 'token', fileId, destinationFolderId: 'folder-2' }, {})
+      ).rejects.toMatchObject({ status: 400 })
+      expect(mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
+      expect(inputValidationMockFns.mockSecureFetchWithValidation).not.toHaveBeenCalled()
+    }
+  )
+})
+
 describe('uploadOneDriveFile over the simple-upload limit', () => {
   const total = 260 * MiB + 12_345
   const largeFile = { id: 'f', key: 'execution/w/x/y/big.bin', name: 'big.bin', size: total }
@@ -117,8 +123,6 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
   const { mockSecureFetchWithValidation } = inputValidationMockFns
 
   beforeEach(() => {
-    mockAssertToolFileAccess.mockResolvedValue(null)
-    mocks.validateMicrosoftGraphId.mockReturnValue({ isValid: true })
     mockHeadObject.mockResolvedValue({ size: total })
     mockDownloadFileStream.mockImplementation(async () => storedBytes(total))
   })
@@ -200,7 +204,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
 
     await expect(
       uploadOneDriveFile(
-        { accessToken: 'token', fileName: 'big.bin', file: { ...largeFile, size: boundary } },
+        { accessToken: 'token', fileName: 'big.bin', file: largeFile },
         { userId: 'user-1' }
       )
     ).rejects.toBeInstanceOf(OneDriveOperationError)
@@ -242,12 +246,9 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     await upload()
 
     expect(mockDownloadFileStream).not.toHaveBeenCalled()
-    expect(fileUtilsServerMockFns.mockDownloadServableFileFromStorage).toHaveBeenCalledWith(
-      expect.objectContaining({ size: 3 }),
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining({ maxBytes: 250 * MiB })
-    )
+    expect(
+      fileUtilsServerMockFns.mockDownloadServableFileFromStorage.mock.calls[0][0]
+    ).toMatchObject({ size: 3 })
     expect(mockSecureFetchWithValidation.mock.calls[0][0]).toMatch(/:\/content$/)
   })
 

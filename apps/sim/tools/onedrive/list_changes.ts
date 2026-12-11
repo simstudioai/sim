@@ -11,23 +11,8 @@ import {
   toOneDriveFile,
   toParentReference,
 } from '@/tools/onedrive/utils'
-import { assertGraphNextPageUrl, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
+import { assertGraphNextPageUrlForCollection, getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
-
-/**
- * Accepts only a drive delta continuation. A deltaLink ends in `delta(token='…')` and a nextLink in
- * `delta?token=…`, so the last path segment is checked by prefix rather than exactly.
- */
-function assertDeltaLink(link: string): string {
-  const url = new URL(assertGraphNextPageUrl(link))
-  const lastSegment = url.pathname.split('/').filter(Boolean).at(-1) ?? ''
-  if (!/^delta(\(|$)/i.test(decodeURIComponent(lastSegment))) {
-    throw new Error(
-      'Change token must be a deltaLink or nextPageToken from List Changes, "latest", or a timestamp'
-    )
-  }
-  return url.toString()
-}
 
 /**
  * Tracks what changed in a drive with `driveItem: delta`. Graph returns `@odata.nextLink` while
@@ -75,7 +60,9 @@ export const listChangesTool: ToolConfig<OneDriveToolParams, OneDriveChangesResp
   request: {
     url: (params) => {
       const changeToken = params.changeToken?.trim()
-      if (changeToken?.startsWith('https://')) return assertDeltaLink(changeToken)
+      if (changeToken?.startsWith('https://')) {
+        return assertGraphNextPageUrlForCollection(changeToken, ['delta'])
+      }
       const url = new URL(`${driveBaseUrl(params.driveId)}/root/delta`)
       if (changeToken) url.searchParams.append('token', changeToken)
       url.searchParams.append('$select', `${DRIVE_ITEM_SELECT},deleted`)

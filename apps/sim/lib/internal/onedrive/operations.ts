@@ -3,7 +3,6 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import * as XLSX from 'xlsx'
-import { validateMicrosoftGraphId } from '@/lib/core/security/input-validation'
 import {
   createPinnedConnectionPool,
   type PinnedConnectionPool,
@@ -41,7 +40,12 @@ import type {
   MicrosoftGraphIdentitySet,
   OneDriveToolParams,
 } from '@/tools/onedrive/types'
-import { driveBaseUrl, driveItemDetails, normalizeExcelValues } from '@/tools/onedrive/utils'
+import {
+  driveBaseUrl,
+  driveItemDetails,
+  driveItemUrl,
+  normalizeExcelValues,
+} from '@/tools/onedrive/utils'
 
 const MAX_GRAPH_JSON_BYTES = 2 * 1024 * 1024
 const MAX_SIMPLE_UPLOAD_BYTES = 250 * 1024 * 1024
@@ -123,6 +127,22 @@ function oneDriveBaseUrl(driveId: string | null | undefined): string {
   }
 }
 
+/**
+ * A driveItem URL (the drive root when the ID is empty) built with the same path-segment guard as
+ * the HTTP tools, so an ID of `.` or `..` can never collapse the path while the token is attached.
+ */
+function oneDriveItemUrl(
+  driveId: string | null | undefined,
+  itemId: string | null | undefined,
+  paramName = 'fileId'
+): string {
+  try {
+    return driveItemUrl(driveId ?? undefined, itemId ?? undefined, paramName)
+  } catch (error) {
+    throw new OneDriveOperationError(getErrorMessage(error, `Invalid ${paramName}`), 400)
+  }
+}
+
 async function readGraphJson(
   response: SecureFetchResponse,
   signal?: AbortSignal
@@ -197,18 +217,16 @@ function rectangularExcelValues(values: ReturnType<typeof normalizeExcelValues>)
 }
 
 async function writeExcelValues(
-  driveBase: string,
-  fileId: string,
+  itemUrl: string,
   accessToken: string,
   values: ReturnType<typeof normalizeExcelValues>,
   context: OneDriveOperationContext
 ): Promise<ExcelWriteResult | undefined> {
   if (!values?.length) return undefined
-  const itemBase = `${driveBase}/items/${encodeURIComponent(fileId)}`
   let sessionId: string | undefined
   try {
     const sessionResponse = await graphRequest(
-      `${itemBase}/workbook/createSession`,
+      `${itemUrl}/workbook/createSession`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -227,7 +245,7 @@ async function writeExcelValues(
     let sheetName = 'Sheet1'
     try {
       const listResponse = await graphRequest(
-        `${itemBase}/workbook/worksheets?$select=name&$orderby=position&$top=1`,
+        `${itemUrl}/workbook/worksheets?$select=name&$orderby=position&$top=1`,
         {
           method: 'GET',
           headers: {
@@ -264,7 +282,7 @@ async function writeExcelValues(
     const columnCount = processedValues[0]?.length || 0
     const range = `A1:${columnCount > 0 ? excelColumnName(columnCount) : 'A'}${rowCount || 1}`
     const rangeUrl = new URL(
-      `${itemBase}/workbook/worksheets('${encodeURIComponent(sheetName)}')/range(address='${encodeURIComponent(range)}')`
+      `${itemUrl}/workbook/worksheets('${encodeURIComponent(sheetName)}')/range(address='${encodeURIComponent(range)}')`
     )
     const writeResponse = await graphRequest(
       rangeUrl.toString(),
@@ -315,7 +333,7 @@ async function writeExcelValues(
     if (sessionId && !context.signal?.aborted) {
       try {
         const response = await graphRequest(
-          `${itemBase}/workbook/closeSession`,
+          `${itemUrl}/workbook/closeSession`,
           {
             method: 'POST',
             headers: {
@@ -376,7 +394,8 @@ export async function uploadOneDriveFile(
     mimeType = userFile.type || 'application/octet-stream'
     // Sim pages and generated documents upload their rendered bytes, which only the buffered
     // servable download produces, so only files served byte-for-byte can stream. Their stored
-    // object's own size decides the path, since a recorded size can understate or overstate it.
+    // object's own size decides the path, since a recorded size can understate or overstate it,
+    // and replaces the recorded size so the buffered download's size check measures the real object.
     const storedBytes = servesStoredBytes(userFile.type, userFile.name)
       ? await storedObjectSize(userFile, context.signal)
       : undefined
@@ -384,8 +403,6 @@ export async function uploadOneDriveFile(
       largeFile = { userFile, totalBytes: storedBytes }
     } else {
       try {
-        // The stored size, once read, replaces a recorded size that overstated it, so the
-        // download's own size check measures the real object.
         const sized = storedBytes === undefined ? userFile : { ...userFile, size: storedBytes }
         const downloaded = await downloadServableFileFromStorage(sized, requestId, logger, {
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
@@ -418,17 +435,7 @@ export async function uploadOneDriveFile(
     fileName = `${fileName.replace(/\.[^.]*$/, '')}.xlsx`
   }
 
-  const folderId = input.folderId?.trim()
-  if (isStoredFileMode && folderId) {
-    const validation = validateMicrosoftGraphId(folderId, 'folderId')
-    if (!validation.isValid) {
-      throw new OneDriveOperationError(validation.error || 'Invalid folderId', 400)
-    }
-  }
-  const driveBase = oneDriveBaseUrl(input.driveId)
-  const parentPath = folderId
-    ? `${driveBase}/items/${encodeURIComponent(folderId)}`
-    : `${driveBase}/root`
+  const parentPath = oneDriveItemUrl(input.driveId, input.folderId, 'folderId')
   const itemPath = `${parentPath}:/${encodeURIComponent(fileName)}:`
 
   let fileData: OneDriveFileData
@@ -459,7 +466,12 @@ export async function uploadOneDriveFile(
     fileData = oneDriveFileData(await readGraphJson(uploadResponse, context.signal))
   }
   const excelWriteResult = isExcelCreation
-    ? await writeExcelValues(driveBase, fileData.id, input.accessToken, excelValues, context)
+    ? await writeExcelValues(
+        oneDriveItemUrl(input.driveId, fileData.id),
+        input.accessToken,
+        excelValues,
+        context
+      )
     : undefined
   return {
     success: true as const,
@@ -674,7 +686,7 @@ export async function downloadOneDriveFile(
   context: OneDriveOperationContext
 ): Promise<InternalToolFileResult> {
   context.signal?.throwIfAborted()
-  const itemUrl = `${oneDriveBaseUrl(input.driveId)}/items/${encodeURIComponent(input.fileId)}`
+  const itemUrl = oneDriveItemUrl(input.driveId, input.fileId)
   const metadataResponse = await fetchGraph(
     itemUrl,
     'metadataUrl',
@@ -745,6 +757,7 @@ export async function copyOneDriveItem(
   context: OneDriveOperationContext
 ) {
   context.signal?.throwIfAborted()
+  const copyUrl = `${oneDriveItemUrl(input.driveId, input.fileId)}/copy`
   const sourceBase = oneDriveBaseUrl(input.driveId)
   let destinationDriveId = input.destinationDriveId?.trim() || input.driveId?.trim()
   if (!destinationDriveId) {
@@ -768,7 +781,7 @@ export async function copyOneDriveItem(
   }
 
   const response = await graphRequest(
-    `${sourceBase}/items/${encodeURIComponent(input.fileId)}/copy`,
+    copyUrl,
     {
       method: 'POST',
       headers: { Authorization: `Bearer ${input.accessToken}`, 'Content-Type': 'application/json' },
