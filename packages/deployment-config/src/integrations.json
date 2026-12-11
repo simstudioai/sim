@@ -3038,7 +3038,7 @@
       "slug": "azure-ad",
       "name": "Azure AD",
       "description": "Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)",
-      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.",
+      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, act on risky users, and read registered devices and conditional access policies. Can also trigger a workflow when a user or group changes. Device writes are not supported.",
       "bgColor": "#0078D4",
       "iconName": "AzureIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_ad",
@@ -3254,11 +3254,29 @@
         {
           "name": "Reprocess License Assignment",
           "description": "Re-apply a user's group-based licenses, for example after fixing a license error or a missing usage location. The signed-in user needs License Administrator, User Administrator or Directory Writers."
+        },
+        {
+          "name": "List Risky Users",
+          "description": "List the users Microsoft Entra ID Protection considers at risk. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Reader, Security Operator, Security Administrator or Global Reader."
+        },
+        {
+          "name": "Dismiss User Risk",
+          "description": "Dismiss the risk of one or more users in Microsoft Entra ID Protection, setting their risk level to none. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
+        },
+        {
+          "name": "Confirm User Compromised",
+          "description": "Confirm that one or more users are compromised in Microsoft Entra ID Protection, setting their risk level to high. Risk-based policies can then block them. Requires a Microsoft Entra ID P2 license. A Microsoft account connected before Sim requested risky user permissions must be reconnected, and the signed-in user needs Security Administrator."
         }
       ],
-      "operationCount": 53,
-      "triggers": [],
-      "triggerCount": 0,
+      "operationCount": 56,
+      "triggers": [
+        {
+          "id": "microsoft_ad_poller",
+          "name": "Azure AD Change Trigger",
+          "description": "Triggers when users or groups are created, updated, or deleted in Azure AD (Microsoft Entra ID)"
+        }
+      ],
+      "triggerCount": 1,
       "authType": "oauth",
       "oauthServiceId": "microsoft-ad",
       "category": "tools",

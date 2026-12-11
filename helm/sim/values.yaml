@@ -1535,6 +1535,16 @@ cronjobs:
       successfulJobsHistoryLimit: 3
       failedJobsHistoryLimit: 1
 
+    microsoftAdWebhookPoll:
+      enabled: true
+      name: microsoft-ad-webhook-poll
+      description: "Polls Microsoft Entra ID for the Azure AD trigger"
+      schedule: "*/1 * * * *"
+      path: "/api/webhooks/poll/microsoft-ad"
+      concurrencyPolicy: Forbid
+      successfulJobsHistoryLimit: 3
+      failedJobsHistoryLimit: 1
+
     renewSubscriptions:
       enabled: true
       name: renew-subscriptions

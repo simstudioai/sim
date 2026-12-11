@@ -203,6 +203,7 @@ const SKIP_TRIGGER_PROVIDERS = new Set(['generic', 'rss', 'table', 'sim', 'slack
  * colours from the block registry.
  */
 const PROVIDER_TO_BLOCK_TYPE: Record<string, string> = {
+  'microsoft-ad': 'microsoft_ad',
   'microsoft-teams': 'microsoft_teams',
   'google-calendar': 'google_calendar',
   'google-drive': 'google_drive',
@@ -237,6 +238,7 @@ const TRIGGER_PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   jira: 'Jira',
   lemlist: 'Lemlist',
   linear: 'Linear',
+  'microsoft-ad': 'Azure AD',
   'microsoft-teams': 'Microsoft Teams',
   notion: 'Notion',
   outlook: 'Outlook',
