@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { meeting, outboxEvent } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
@@ -24,11 +25,12 @@ interface EndedMeeting {
 
 /**
  * Asks for a summary in the transaction that leaves the meeting `processing`. A meeting has one
- * request waiting at a time: asking again replaces it, so an older one never starts a second run.
+ * request at a time: asking again replaces it, and what was begun for an older one can no longer
+ * finish or fail the meeting.
  */
 export async function requestSummary(
   tx: DbTransaction,
-  { id, capture, endedAt }: EndedMeeting,
+  { id: meetingId, capture, endedAt }: EndedMeeting,
   delayMs = 0
 ): Promise<void> {
   if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
@@ -38,11 +40,14 @@ export async function requestSummary(
       and(
         eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT),
         eq(outboxEvent.status, 'pending'),
-        sql`${outboxEvent.payload} ->> 'meetingId' = ${id}`
+        sql`${outboxEvent.payload} ->> 'meetingId' = ${meetingId}`
       )
     )
-  const request: SummaryRequest = { meetingId: id, capture, endedAt: endedAt.toISOString() }
+  const id = generateId()
+  await tx.update(meeting).set({ summaryRequestId: id }).where(eq(meeting.id, meetingId))
+  const request: SummaryRequest = { id, meetingId, capture, endedAt: endedAt.toISOString() }
   await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
+    id,
     availableAt: new Date(Date.now() + delayMs),
     maxAttempts: MAX_STARTS,
   })

@@ -18,6 +18,10 @@ import {
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { List, Nodes } from 'mdast'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { retryMeetingSummary } from '@/lib/meetings/application/summary'
@@ -35,6 +39,7 @@ import { MEETING_SUMMARY_EVENT, summaryRequestSchema } from '@/lib/meetings/summ
 import { meetingSummaryOutboxHandlers } from '@/lib/meetings/summary/outbox'
 import { summarizeMeeting } from '@/lib/meetings/summary/run'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
+import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
 import type { ProviderRequest } from '@/providers/types'
 
 const { model, dispatch, outbox, flags, usage, detached } = vi.hoisted(() => {
@@ -223,17 +228,15 @@ const ownerEdits = (meetingId: string) =>
       target: meetingSummary.meetingId,
       set: { gist: 'My gist', body: 'My page', editedByOwnerAt: new Date() },
     })
+const ofMeeting = (meetingId: string) =>
+  and(
+    eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT),
+    sql`${outboxEvent.payload} ->> 'meetingId' = ${meetingId}`
+  )
 const requests = (meetingId: string) =>
-  db
-    .select()
-    .from(outboxEvent)
-    .where(
-      and(
-        eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT),
-        sql`${outboxEvent.payload} ->> 'meetingId' = ${meetingId}`
-      )
-    )
-    .orderBy(outboxEvent.createdAt)
+  db.select().from(outboxEvent).where(ofMeeting(meetingId)).orderBy(outboxEvent.createdAt)
+const setRequest = (meetingId: string, values: Partial<typeof outboxEvent.$inferInsert>) =>
+  db.update(outboxEvent).set(values).where(ofMeeting(meetingId))
 const deliver = (eventId: string) => processOutboxEventById(eventId, meetingSummaryOutboxHandlers)
 const makeDue = (eventId: string, attempts?: number) =>
   db
@@ -253,6 +256,12 @@ const answer = (content: unknown) => ({
   tokens: { input: 100, output: 20 },
   cost: { input: 0.01, output: 0.02, total: 0.03, pricing: { input: 1, output: 1, updatedAt: '' } },
 })
+/** The next read of the database fails. */
+const unreadable = () =>
+  vi.spyOn(db, 'select').mockImplementationOnce(() => {
+    throw new Error('connection lost')
+  })
+
 /** The model answers with these, in order. */
 function answers(...contents: unknown[]) {
   for (const content of contents) model.mockResolvedValueOnce(answer(content))
@@ -263,6 +272,9 @@ const answersAfter = (meanwhile: () => Promise<unknown>, content: unknown = draf
     await meanwhile()
     return answer(content)
   })
+/** What a reader sees of some parsed Markdown. */
+const toText = (node: Nodes): string =>
+  'value' in node ? node.value : 'children' in node ? node.children.map(toText).join('') : ''
 const requestOf = (call: number) => model.mock.calls[call][1] as ProviderRequest
 
 beforeEach(async () => {
@@ -405,6 +417,54 @@ describe('writing a summary', () => {
     const rest = `${gist}\n${body.replace(/\[0:20\]\([^)]*\)/, '')}`
     expect(rest).not.toMatch(/[[\]]|<[a-z/!]|:\/\/|www\./i)
     expect(body.split('\n').filter((text) => text.startsWith('#'))).toHaveLength(2)
+  })
+
+  it('keeps each point a single line of text, whatever Markdown it begins with', async () => {
+    const id = await stopped()
+    const openers = ['>quote', '~~~js', '___', '* * *', '--', '- two', '+ two', '# two', '12) two']
+    openers.push('1. two', '==', '|a|b|')
+    const points = openers.map((text) => ({ text, details: openers }))
+    answers(
+      draft({
+        topics: [{ heading: 'Launch', points }],
+        nextSteps: openers.map((task) => ({ owner: '', task, line: 2 })),
+      })
+    )
+
+    await run(id)
+
+    const { children } = unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .parse((await summary(id)).body)
+    expect(children.map(({ type }) => type)).toEqual(['heading', 'list', 'heading', 'list'])
+    const [, spoken, , steps] = children as List[]
+    expect(spoken.children).toHaveLength(openers.length)
+    for (const { children: point } of spoken.children) {
+      expect(point.map(({ type }) => type)).toEqual(['paragraph', 'list'])
+      const details = (point[1] as List).children
+      expect(details.map(({ children }) => toText(children[0]))).toEqual(openers.slice(0, 10))
+    }
+    expect(spoken.children.map(({ children }) => toText(children[0]))).toEqual(openers)
+    for (const { children: step } of steps.children)
+      expect(step.map(({ type }) => type)).toEqual(['paragraph'])
+  })
+
+  it('stops reading a transcript at the line that would make it too long', async () => {
+    const id = await stopped()
+    await db.insert(meetingSegment).values(
+      Array.from({ length: 400 }, (_, index) => ({
+        meetingId: id,
+        ...line(100 + index, { text: 'word '.repeat(700) }),
+      }))
+    )
+    model.mockImplementation(async () => answer(draft()))
+
+    await run(id)
+
+    const read = model.mock.calls.map(([, { messages }]) => messages[0].content).join('')
+    expect(read).toContain('[400]')
+    expect(read).not.toContain('[460]')
   })
 
   it('keeps the transcript inside a block that the transcript cannot close', async () => {
@@ -663,6 +723,70 @@ describe('a summary that fails', () => {
     answers(draft())
     await run(id)
     expect((await state(id)).status).toBe('ready')
+  })
+
+  it('fails the meeting only while that is the summary it waits for', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    const [{ payload }] = await requests(id)
+    const older = summaryRequestSchema.parse(payload)
+    model.mockImplementationOnce(async () => {
+      answers(draft())
+      await summarizeMeeting(older, { lastAttempt: false })
+      await append(id, [line(40)])
+      throw new Error('overloaded')
+    })
+    await summarizeMeeting(older, { lastAttempt: true })
+    expect((await state(id)).status).toBe('processing')
+
+    unreadable()
+    await summarizeMeeting(older, { lastAttempt: true })
+    expect((await state(id)).status).toBe('processing')
+    answers(draft({ gist: 'With the rest.' }))
+    await run(id)
+    expect(await state(id)).toMatchObject({ status: 'ready' })
+    expect(await summary(id)).toMatchObject({ gist: 'With the rest.' })
+  })
+
+  it('fails when the meeting could not be read, for its owner to retry', async () => {
+    flags.triggerDev = false
+    model.mockRejectedValue(new Error('overloaded'))
+    const id = await stopped()
+    const [request] = await requests(id)
+    await makeDue(request.id, request.maxAttempts - 1)
+    unreadable()
+    expect(await deliver(request.id)).toBe('completed')
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'internal' })
+    await expect(retry(id)).resolves.toMatchObject({ status: 'processing' })
+  })
+
+  it.each([
+    ['its request was given up on', (id: string) => setRequest(id, { status: 'dead_letter' })],
+    ['its request is gone', (id: string) => db.delete(outboxEvent).where(ofMeeting(id))],
+    ['none was asked for', (id: string) => backdate(id, { summaryRequestId: null })],
+  ])('fails when %s, for its owner to retry', async (_name, lose) => {
+    const id = await stopped()
+    await backdate(id, { updatedAt: ago(31 * MINUTE_MS) })
+    await lose(id)
+    expect(await failAbandonedSummaries()).toBe(1)
+    expect(await state(id)).toMatchObject({ status: 'failed', statusReason: 'never_finished' })
+    await expect(retry(id)).resolves.toMatchObject({ status: 'processing' })
+    expect(await failAbandonedSummaries()).toBe(0)
+  })
+
+  it('is never given up on while it may still be written', async () => {
+    const id = await stopped()
+    await backdate(id, { updatedAt: ago(24 * HOUR_MS) })
+    for (const status of ['pending', 'processing'] as const) {
+      await setRequest(id, { status })
+      expect(await failAbandonedSummaries()).toBe(0)
+    }
+    await setRequest(id, { status: 'dead_letter' })
+    await backdate(id, { updatedAt: ago(29 * MINUTE_MS) })
+    expect(await failAbandonedSummaries()).toBe(0)
+    await backdate(id, { updatedAt: ago(24 * HOUR_MS), deletedAt: new Date() })
+    expect(await failAbandonedSummaries()).toBe(0)
   })
 
   it('fails when the model is down', async () => {

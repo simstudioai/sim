@@ -11,8 +11,13 @@ const MAX_POINTS = 30
 const MAX_DETAILS = 10
 const MAX_NEXT_STEPS = 50
 
-/** What would make a line of text a heading, list, quote, rule or table of its own. */
-const BLOCK_START = /^(?:[#>|+*=~-]+(?:\s+|$)|\d+[.)]\s+)+/
+/**
+ * Text as a list item that holds nothing but that text. A list, quote, heading, rule or fence can
+ * only begin with one of these characters, or with a number and a mark, so that one is escaped.
+ */
+function listItem(text: string): string {
+  return `- ${text.replace(/^(?=[#>|+*=~_-])|(?<=^\d+)(?=[.)](?:\s|$))/, '\\')}`
+}
 
 /**
  * Text as one line that Markdown shows as it is. Brackets become parentheses, tags are broken and
@@ -29,7 +34,6 @@ function plain(text: string, maxChars = TEXT_MAX_CHARS): string {
     .replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)+/gi, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(BLOCK_START, '')
   return truncateAtCodePoint(safe, maxChars)
 }
 
@@ -43,7 +47,7 @@ function renderTopics(topics: SummaryAnswer['topics']): string[] {
         .slice(0, MAX_DETAILS)
         .map((detail) => plain(detail))
         .filter(Boolean)
-      return [`- ${text}`, ...details.map((detail) => `  - ${detail}`)]
+      return [listItem(text), ...details.map((detail) => `  ${listItem(detail)}`)]
     })
     return title && bullets.length > 0 ? [`### ${title}\n\n${bullets.join('\n')}`] : []
   })
@@ -61,7 +65,7 @@ function renderNextSteps(steps: SummaryAnswer['nextSteps'], input: SummaryInput)
   const bullets = steps.slice(0, MAX_NEXT_STEPS).flatMap(({ owner, task, line }) => {
     const text = plain(task)
     const name = plain(owner, 100)
-    return text ? [`- ${name ? `${name}: ` : ''}${text}${source(line)}`] : []
+    return text ? [listItem(`${name ? `${name}: ` : ''}${text}`) + source(line)] : []
   })
   return bullets.length > 0 ? [`### Next steps\n\n${bullets.join('\n')}`] : []
 }

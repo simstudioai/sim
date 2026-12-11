@@ -1,13 +1,29 @@
 import { db } from '@sim/db'
-import { meeting, meetingNote, meetingSegment, meetingSummary, user } from '@sim/db/schema'
-import { and, asc, count, eq, gt, isNull, max, sql } from 'drizzle-orm'
+import {
+  meeting,
+  meetingNote,
+  meetingSegment,
+  meetingSummary,
+  outboxEvent,
+  user,
+} from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
+import { and, asc, count, eq, gt, inArray, isNull, lt, max, notExists, sql } from 'drizzle-orm'
+import { INFLIGHT_OUTBOX_STATUSES } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
 import { loadMeetingReader, type MeetingReader, transcriptUnavailable } from '@/lib/meetings/access'
 import type { SummaryRequest } from '@/lib/meetings/summary/event'
 import type { SummaryLine } from '@/lib/meetings/summary/prompt'
 import type { WrittenSummary } from '@/lib/meetings/summary/write'
 
+const logger = createLogger('MeetingSummaryStore')
+
 const LINE_PAGE_SIZE = 500
+/**
+ * Longer than the last run of a request can outlast it: three tries of five minutes each. Until
+ * then the request itself is in the outbox, however long the tries before that one take.
+ */
+const ABANDONED_AFTER_MS = 30 * 60_000
 /** Many times a three-hour meeting. A transcript past it is summarized up to here. */
 const TRANSCRIPT_MAX_CHARS = 1_200_000
 
@@ -18,15 +34,16 @@ export type SummaryFailure =
   | 'invalid_output'
   | 'timed_out'
   | 'model_failed'
+  /** Sim's own doing, such as a read of the database that failed. */
+  | 'internal'
   | 'never_finished'
 
-/** The meeting, if it is still waiting for a summary of this ending. */
-export const awaitingSummary = ({ meetingId, capture, endedAt }: SummaryRequest) =>
+/** The meeting, if this is still the summary it waits for. */
+export const awaitingSummary = ({ id, meetingId }: SummaryRequest) =>
   and(
     eq(meeting.id, meetingId),
     eq(meeting.status, 'processing'),
-    eq(meeting.capture, capture),
-    eq(meeting.endedAt, new Date(endedAt)),
+    eq(meeting.summaryRequestId, id),
     isNull(meeting.deletedAt)
   )
 
@@ -58,7 +75,7 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
   const lines: SummaryLine[] = []
   let chars = 0
   let afterSeq = -1
-  while (chars < TRANSCRIPT_MAX_CHARS) {
+  for (;;) {
     const page = await db
       .select({
         seq: meetingSegment.seq,
@@ -75,12 +92,12 @@ async function loadLines(meetingId: string): Promise<SummaryLine[]> {
       .limit(LINE_PAGE_SIZE)
     for (const line of page) {
       chars += line.text.length
+      if (chars > TRANSCRIPT_MAX_CHARS) return lines
       lines.push(line)
     }
-    if (page.length < LINE_PAGE_SIZE) break
+    if (page.length < LINE_PAGE_SIZE) return lines
     afterSeq = page[page.length - 1].seq
   }
-  return lines
 }
 
 /** A meeting waiting for its summary, as it stands now, or null when it no longer is. */
@@ -179,4 +196,40 @@ export async function failSummary(request: SummaryRequest, reason: SummaryFailur
     .update(meeting)
     .set({ status: 'failed', statusReason: reason, updatedAt: new Date() })
     .where(awaitingSummary(request))
+}
+
+/**
+ * Gives up on every summary that nothing will write, however that came about: the meeting waits,
+ * and what it waits for is no longer in the outbox to be tried.
+ */
+export async function failAbandonedSummaries(): Promise<number> {
+  const now = new Date()
+  const live = db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.id, meeting.summaryRequestId),
+        inArray(outboxEvent.status, [...INFLIGHT_OUTBOX_STATUSES])
+      )
+    )
+  const failed = await db
+    .update(meeting)
+    .set({
+      status: 'failed',
+      statusReason: 'never_finished' satisfies SummaryFailure,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        /** Spelled out to match `meeting_processing_idx`. */
+        sql`${meeting.status} = 'processing'`,
+        isNull(meeting.deletedAt),
+        lt(meeting.updatedAt, new Date(now.getTime() - ABANDONED_AFTER_MS)),
+        notExists(live)
+      )
+    )
+    .returning({ id: meeting.id })
+  for (const { id } of failed) logger.error('Gave up on a meeting summary', { meetingId: id })
+  return failed.length
 }

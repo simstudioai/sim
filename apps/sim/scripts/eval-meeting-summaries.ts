@@ -18,9 +18,14 @@ if (!hasRotatingApiKey('anthropic')) {
 }
 
 const filter = process.argv[2]?.toLowerCase() ?? ''
+const fixtures = MEETING_FIXTURES.filter(({ name }) => name.toLowerCase().includes(filter))
+if (fixtures.length === 0) {
+  process.stderr.write(`No fixture's name has "${filter}" in it.\n`)
+  process.exit(1)
+}
 const report: Record<string, unknown>[] = []
 
-for (const fixture of MEETING_FIXTURES.filter(({ name }) => name.toLowerCase().includes(filter))) {
+for (const fixture of fixtures) {
   const started = Date.now()
   let cost = 0
   try {

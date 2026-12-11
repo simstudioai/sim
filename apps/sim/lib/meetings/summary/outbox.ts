@@ -26,7 +26,6 @@ const HANDLER_TIMEOUT_MS = 300_000
 export const meetingSummaryOutboxHandlers = {
   [MEETING_SUMMARY_EVENT]: withOutboxHandlerTimeout(async (payload, context) => {
     const request = summaryRequestSchema.parse(payload)
-    if (!(await awaitsSummary(request))) return
     const lastAttempt = context.attempts + 1 >= context.maxAttempts
     if (!isTriggerDevEnabled) {
       const { summarizeMeeting } = await import('@/lib/meetings/summary/run')
@@ -37,6 +36,7 @@ export const meetingSummaryOutboxHandlers = {
       await failSummary(request, 'never_finished')
       return
     }
+    if (!(await awaitsSummary(request))) return
     const [{ tasks }, { resolveTriggerRegion }] = await Promise.all([
       import('@trigger.dev/sdk'),
       import('@/lib/core/async-jobs/region'),

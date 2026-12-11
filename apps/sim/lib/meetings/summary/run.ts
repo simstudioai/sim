@@ -51,12 +51,13 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
     )
   } catch (error) {
     if (signal.aborted) throw new SummaryError('timed_out', 'Writing the summary took too long')
-    throw error
+    if (error instanceof SummaryError) throw error
+    throw new SummaryError('model_failed', getErrorMessage(error))
   }
 }
 
 function failureOf(error: unknown): SummaryFailure {
-  return error instanceof SummaryError ? error.reason : 'model_failed'
+  return error instanceof SummaryError ? error.reason : 'internal'
 }
 
 /**
@@ -70,9 +71,9 @@ export async function summarizeMeeting(
   { lastAttempt }: { lastAttempt: boolean }
 ): Promise<void> {
   const { meetingId } = request
-  const source = await loadSummarySource(request)
-  if (!source) return
   try {
+    const source = await loadSummarySource(request)
+    if (!source) return
     const outcome = await saveSummary(source, await write(source))
     if (outcome === 'transcript_changed') await summarizeGrownTranscript(request)
     logger.info('Meeting summary finished', { meetingId, outcome })

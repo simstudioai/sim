@@ -10203,6 +10203,8 @@ export const meeting = pgTable(
     ),
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
+    /** The summary last asked for, which is also its event in the outbox. */
+    summaryRequestId: text('summary_request_id'),
     /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
     capture: integer('capture').notNull().default(1),
     startedAt: timestamp('started_at').notNull(),
@@ -10244,6 +10246,10 @@ export const meeting = pgTable(
       .on(table.ownerUserId, table.seriesKey, table.startedAt)
       .where(sql`${table.seriesKey} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     index('meeting_title_search_idx').using('gin', table.titleSearch),
+    /** How the watchdog finds summaries nothing is writing; indexing the time would cost every heartbeat. */
+    index('meeting_processing_idx')
+      .on(table.id)
+      .where(sql`${table.status} = 'processing' AND ${table.deletedAt} IS NULL`),
   ]
 )
 
