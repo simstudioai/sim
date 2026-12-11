@@ -36,7 +36,7 @@ export const outlookSetAutoRepliesTool: ToolConfig<
     'Turn automatic replies (out-of-office) on, off, or on a schedule, and set the reply messages',
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,
