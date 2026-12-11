@@ -270,6 +270,13 @@ describe('PiBlockHandler', () => {
     )) as { model: string }
 
     expect(output.model).toBe('claude-opus-4-1')
+    expect(mockValidateModelProvider).toHaveBeenCalledWith(
+      'user',
+      'ws',
+      'claude-opus-4-1',
+      expect.anything(),
+      null
+    )
     expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'claude-opus-4-1', successor: null })
     )

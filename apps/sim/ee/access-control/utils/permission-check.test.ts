@@ -392,6 +392,20 @@ describe('validateModelProvider', () => {
       validateModelProvider('user-123', 'workspace-1', retired?.id as string)
     ).rejects.toThrow(`"${retired?.id}" was retired by its provider and now runs on "${successor}"`)
   })
+
+  it('lets a retired model through when the caller keeps it, even if its successor is denied', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    expect(retired && successor).toBeTruthy()
+    queueGroupResolution([{ config: { deniedModels: [successor as string] } }])
+    mockGetProviderFromModel.mockReturnValue('anthropic')
+
+    await expect(
+      validateModelProvider('user-123', 'workspace-1', retired?.id as string, undefined, null)
+    ).resolves.toBeUndefined()
+  })
 })
 
 describe('assertPermissionsAllowed (MCP tools)', () => {

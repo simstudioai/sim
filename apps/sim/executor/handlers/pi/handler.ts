@@ -60,8 +60,8 @@ import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
-import { getModelSuccessor } from '@/providers/models'
 import { isPiSupportedProvider, resolvePiModelId } from '@/providers/pi-providers'
+import { getPiModelSuccessor } from '@/providers/pi-successor'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 
@@ -217,12 +217,8 @@ export class PiBlockHandler implements BlockHandler {
     }
     const task = taskProjection.value.task
     const configuredModel = asOptString(inputs.model) ?? DEFAULT_MODEL
-    const successor = getModelSuccessor(configuredModel)
-    // Pi runs only what its pinned catalog lists, so a successor it lacks would fail the check below.
-    const model =
-      successor && resolvePiModelId(getProviderFromModel(successor), successor)
-        ? successor
-        : configuredModel
+    const successor = getPiModelSuccessor(configuredModel)
+    const model = successor ?? configuredModel
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -234,9 +230,14 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
-    // The configured model, so a retired one is also judged by the successor it runs on.
-    await validateModelProvider(ctx.userId, ctx.workspaceId, configuredModel, ctx)
-    noticeDeprecatedModel(ctx, configuredModel, model === configuredModel ? null : model)
+    await validateModelProvider(
+      ctx.userId,
+      ctx.workspaceId,
+      configuredModel,
+      ctx,
+      successor ?? null
+    )
+    noticeDeprecatedModel(ctx, configuredModel, successor ?? null)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,

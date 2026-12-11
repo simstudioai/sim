@@ -309,7 +309,8 @@ interface PermissionSubject {
 function assertModelAllowed(
   config: PermissionGroupConfig,
   model: string,
-  subject: PermissionSubject
+  subject: PermissionSubject,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): void {
   /**
    * sim-auto has no provider to allowlist: the model router gates every pool candidate
@@ -333,14 +334,13 @@ function assertModelAllowed(
    * A retired model runs on its successor, so the successor is what the policy has to
    * allow. It shares the retired model's provider, so the provider check above covers it.
    */
-  const successor = getModelSuccessor(model)
-  if (successor && isModelDenied(config, successor)) {
+  if (runsOn && isModelDenied(config, runsOn)) {
     logger.warn('Successor of a retired model blocked by permission group', {
       ...subject,
-      model: successor,
+      model: runsOn,
       retiredModel: model,
     })
-    throw new ModelNotAllowedError(successor, model)
+    throw new ModelNotAllowedError(runsOn, model)
   }
 }
 
@@ -392,11 +392,17 @@ function assertBlockTypeAllowed(
   }
 }
 
+/**
+ * `runsOn` is the model the call runs in place of a retired `model`, judged as well; it defaults
+ * to the catalog successor. A caller that keeps the retired model (Pi, when its catalog lacks the
+ * successor) passes null, so an unused successor cannot block it.
+ */
 export async function validateModelProvider(
   userId: string | undefined,
   workspaceId: string | undefined,
   model: string,
-  ctx?: ExecutionContext
+  ctx?: ExecutionContext,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): Promise<void> {
   if (!userId || !workspaceId) {
     return
@@ -407,7 +413,12 @@ export async function validateModelProvider(
     return
   }
 
-  assertModelAllowed(config, model, { userId: governedSubjectUserId(userId, ctx), workspaceId })
+  assertModelAllowed(
+    config,
+    model,
+    { userId: governedSubjectUserId(userId, ctx), workspaceId },
+    runsOn
+  )
 }
 
 export async function validateBlockType(
