@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   userId: 'reader',
   summarize: vi.fn(),
+  askAssistant: vi.fn(),
   urlUpdate: vi.fn(),
 }))
 vi.mock('@/lib/auth/client', () => authClientMock)
@@ -144,6 +145,7 @@ async function render({
   organizationPage = false,
   filters,
   topK,
+  askAssistant = false,
 }: {
   scope?: ResourceScope
   query?: string
@@ -151,6 +153,7 @@ async function render({
   organizationPage?: boolean
   filters?: import('@/lib/api/contracts/knowledge').WorkspaceSearchFilters
   topK?: number
+  askAssistant?: boolean
 } = {}) {
   await act(async () => {
     root.render(
@@ -165,6 +168,7 @@ async function render({
               filters={filters}
               topK={topK}
               onSummarize={mocks.summarize}
+              onAskAssistant={askAssistant ? mocks.askAssistant : undefined}
             />
           )}
         </NuqsTestingAdapter>
@@ -208,6 +212,22 @@ async function complete(
     await vi.advanceTimersByTimeAsync(1)
   })
 }
+
+describe('asking Assistant from Search', () => {
+  it('hands Assistant the exact source and date scope the empty search used', async () => {
+    const question = 'how to diagnose lv battery for r1'
+    await render({ query: question, params: '?source=gitlab&updated=7d', askAssistant: true })
+    await complete(0, { empty: true })
+    const searched = requests[0].body.filters
+    expect(searched).toMatchObject({ source: 'gitlab', modifiedAfter: expect.any(String) })
+    await act(async () =>
+      [...container.querySelectorAll('button')]
+        .find((element) => element.textContent === 'ask Assistant')
+        ?.click()
+    )
+    expect(mocks.askAssistant).toHaveBeenCalledWith(question, searched)
+  })
+})
 
 describe('live search submission feedback', () => {
   it.each(['launch', 'edited draft', ''])(
