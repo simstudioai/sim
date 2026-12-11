@@ -154,6 +154,7 @@ describe('table workflow rate-limit pacing terminal state', () => {
         workflowId: 'workflow-1',
         timedOut: true,
         timeoutMs: 5_000,
+        stopReason: undefined,
       })
     ).toEqual({
       status: 'error',

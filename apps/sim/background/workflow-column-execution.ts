@@ -147,7 +147,8 @@ export function buildTableAbortState(args: {
   workflowId: string
   timedOut: boolean
   timeoutMs?: number
-  stopReason?: unknown
+  /** The aborted signal's reason, which tells a memory-guard stop from a cancellation. */
+  stopReason: unknown
 }): RowExecutionMetadata {
   const { executionId, workflowId, timedOut, timeoutMs, stopReason } = args
   return {
@@ -726,6 +727,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: detail,
             })
@@ -960,6 +962,7 @@ async function runWorkflowAndWriteTerminal(
               workflowId,
               timedOut: timeoutController.isTimedOut(),
               timeoutMs: timeoutController.timeoutMs,
+              stopReason: attemptSignal.reason,
             })
           )
           return 'error'
