@@ -11,7 +11,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { PEOPLE_COLUMNS, PEOPLE_SEARCH_PLACEHOLDER } from '@/app/o/[organizationId]/people/columns'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import {
   peopleParsers,
   peopleUrlKeys,
@@ -195,9 +194,8 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         isFetching={people.isFetching}
         loadMoreFailed={people.isFetchNextPageError}
         emptyState={
-          people.isPending || changingFilter ? (
-            <LoadingStatus>Loading people...</LoadingStatus>
-          ) : people.isLoadingError || people.isRefetchError ? (
+          people.isPending || changingFilter ? undefined : people.isLoadingError ||
+            people.isRefetchError ? (
             <ResourceLoadError
               message={people.error.message}
               onRetry={() => void people.refetch()}

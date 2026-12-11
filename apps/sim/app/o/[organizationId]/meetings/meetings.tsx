@@ -11,15 +11,14 @@ import type { MeetingListItem } from '@/lib/api/contracts/meetings'
 import { isDesktopApp } from '@/lib/desktop'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import {
   Resource,
-  type ResourceColumn,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -28,23 +27,6 @@ import {
   useMeetings,
   useRestoreMeeting,
 } from '@/hooks/queries/meetings'
-
-const TITLE = { id: 'title', header: 'Title' }
-const SUMMARY = { id: 'summary', header: 'Summary', widthMultiplier: 3 }
-const DATE = { id: 'date', header: 'Date' }
-const LENGTH = { id: 'length', header: 'Length' }
-
-const MEETING_COLUMNS: Record<MeetingView, readonly ResourceColumn[]> = {
-  mine: [TITLE, SUMMARY, DATE, LENGTH],
-  shared: [TITLE, SUMMARY, { id: 'owner', header: 'Owner', widthMultiplier: 1.2 }, DATE, LENGTH],
-  deleted: [TITLE, SUMMARY, DATE, { id: 'deleted', header: 'Deleted' }],
-}
-
-const VIEWS = [
-  { value: 'mine', label: 'My meetings' },
-  { value: 'shared', label: 'Shared with me' },
-  { value: 'deleted', label: 'Recently deleted' },
-] as const
 
 interface RestoreMeetingProps {
   organizationId: string
@@ -165,7 +147,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         <ChipSwitch
           aria-label='Meetings shown'
           value={view}
-          options={VIEWS}
+          options={MEETING_VIEWS}
           onChange={(next) => void setView({ view: next })}
         />
       </div>
@@ -185,9 +167,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         isFetching={meetings.isFetching}
         loadMoreFailed={meetings.isFetchNextPageError}
         emptyState={
-          meetings.isPending ? (
-            <LoadingStatus>Loading meetings…</LoadingStatus>
-          ) : meetings.error ? (
+          meetings.isPending ? undefined : meetings.error ? (
             <ResourceLoadError
               message={meetings.error.message}
               onRetry={() => void meetings.refetch()}
