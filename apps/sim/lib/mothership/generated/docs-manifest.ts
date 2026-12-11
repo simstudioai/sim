@@ -775,6 +775,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'models/openai/gpt-6-1-terra.mdx',
   'models/openai/gpt-6-2-astra.mdx',
   'models/openai/gpt-6-2-sol.mdx',
+  'models/openai/gpt-6-3-astra.mdx',
   'models/openai/gpt-6-astra.mdx',
   'models/openai/gpt-6-luna.mdx',
   'models/openai/gpt-6-sol.mdx',
