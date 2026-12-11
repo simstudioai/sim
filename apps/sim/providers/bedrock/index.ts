@@ -25,15 +25,28 @@ import { validateAwsRegion } from '@/lib/core/security/input-validation'
 import type { IterationToolCall, NormalizedBlockOutput, StreamingExecution } from '@/executor/types'
 import { MAX_TOOL_ITERATIONS } from '@/providers'
 import { getBedrockBaseModelId } from '@/providers/bedrock/model-id'
+import {
+  shouldCacheBedrockPrefix,
+  withSystemCachePoint,
+  withToolsCachePoint,
+} from '@/providers/bedrock/prompt-cache'
 import { convertBedrockRequestHistory } from '@/providers/bedrock/request-history'
 import { createBedrockStreamingToolLoopStream } from '@/providers/bedrock/streaming-tool-loop'
+import { buildBedrockThinkingRequest } from '@/providers/bedrock/thinking'
+import {
+  addBedrockUsage,
+  buildBedrockUsageCost,
+  buildBedrockUsageTokens,
+  createBedrockUsageAccumulator,
+  toBedrockConversationUsage,
+} from '@/providers/bedrock/usage'
 import {
   checkForForcedToolUsage,
   createReadableStreamFromBedrockStream,
   generateToolUseId,
   getBedrockInferenceProfileId,
+  getBedrockReasoningText,
   supportsToolResultStatus,
-  toBedrockConversationUsage,
 } from '@/providers/bedrock/utils'
 import { getCachedProviderClient } from '@/providers/client-cache'
 import {
@@ -65,7 +78,7 @@ import type {
 } from '@/providers/types'
 import { ProviderError } from '@/providers/types'
 import {
-  calculateCost,
+  describeModelLevel,
   prepareToolExecution,
   prepareToolsWithUsageControl,
   sumToolCosts,
@@ -102,27 +115,27 @@ function enrichLastModelSegmentFromBedrockResponse(
 
   const inputTokens = response.usage?.inputTokens
   const outputTokens = response.usage?.outputTokens
+  const usage = createBedrockUsageAccumulator(extras.model)
+  addBedrockUsage(usage, response.usage)
+  const hasCompleteUsage = typeof inputTokens === 'number' && typeof outputTokens === 'number'
 
   let cost: { input: number; output: number; total: number } | undefined
-  if (typeof inputTokens === 'number' && typeof outputTokens === 'number') {
-    const full = calculateCost(extras.model, inputTokens, outputTokens)
+  if (hasCompleteUsage) {
+    const full = buildBedrockUsageCost(usage)
     cost = { input: full.input, output: full.output, total: full.total }
   }
 
+  const thinkingContent = getBedrockReasoningText(blocks)
+
   enrichLastModelSegment(timeSegments, {
     assistantContent,
+    thinkingContent: thinkingContent || undefined,
     toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     finishReason: response.stopReason ?? undefined,
-    tokens:
-      inputTokens !== undefined || outputTokens !== undefined
-        ? {
-            input: inputTokens,
-            output: outputTokens,
-            total:
-              typeof inputTokens === 'number' && typeof outputTokens === 'number'
-                ? inputTokens + outputTokens
-                : undefined,
-          }
+    tokens: hasCompleteUsage
+      ? buildBedrockUsageTokens(usage)
+      : inputTokens !== undefined || outputTokens !== undefined
+        ? { input: inputTokens, output: outputTokens }
         : undefined,
     cost,
     provider: 'aws.bedrock',
@@ -246,7 +259,26 @@ export const bedrockProvider: ProviderConfig = {
     const canonicalModelId = `bedrock/${getBedrockBaseModelId(request.model)}`
     const knownModel = isKnownModelId(canonicalModelId)
     const modelCapabilities = getModelCapabilities(canonicalModelId)
-    const canForceTools = modelCapabilities?.forcedToolUse !== false
+    const requestedMaxTokens =
+      request.maxTokens != null ? Number.parseInt(String(request.maxTokens)) : undefined
+
+    // The 'none' sentinel sends no thinking config unless the model declares a noneMode.
+    const thinkingRequest = request.thinkingLevel
+      ? buildBedrockThinkingRequest(
+          canonicalModelId,
+          request.thinkingLevel,
+          request.agentEvents === true,
+          requestedMaxTokens
+        )
+      : null
+    if (request.thinkingLevel && request.thinkingLevel !== 'none' && !thinkingRequest) {
+      logger.warn(
+        `Thinking level "${describeModelLevel(request.thinkingLevel)}" not supported for model: ${request.model}, ignoring`
+      )
+    }
+    const additionalModelRequestFields = thinkingRequest?.additionalModelRequestFields
+    const canForceTools =
+      modelCapabilities?.forcedToolUse !== false && !thinkingRequest?.restrictsForcedTools
 
     if (messages.length === 0) {
       messages.push({
@@ -373,6 +405,19 @@ export const bedrockProvider: ProviderConfig = {
       logger.info('Using structured_output tool as only tool (forced)')
     }
 
+    /**
+     * Cache checkpoints go on the static prefix once tools and system text are final, the
+     * same placement as the Anthropic provider: after the last tool and the last system
+     * block. Converse processes them tools → system → messages, so the conversation after
+     * them can change without invalidating the cached prefix.
+     */
+    const cacheStaticPrefix = shouldCacheBedrockPrefix(request, canonicalModelId, modelCapabilities)
+    const systemPromptWithSchema = cacheStaticPrefix
+      ? withSystemCachePoint(systemContent)
+      : systemContent
+    const requestTools =
+      cacheStaticPrefix && bedrockTools ? withToolsCachePoint(bedrockTools) : bedrockTools
+
     const hasToolContentInMessages = messages.some((msg) =>
       msg.content?.some(
         (block) =>
@@ -380,9 +425,9 @@ export const bedrockProvider: ProviderConfig = {
       )
     )
 
-    const toolConfig: ToolConfiguration | undefined = bedrockTools?.length
+    const toolConfig: ToolConfiguration | undefined = requestTools?.length
       ? {
-          tools: bedrockTools,
+          tools: requestTools,
           toolChoice,
         }
       : hasToolContentInMessages && request.tools?.length
@@ -411,17 +456,18 @@ export const bedrockProvider: ProviderConfig = {
       )
     }
 
-    const systemPromptWithSchema = systemContent
-
     const inferenceConfig: { temperature?: number; maxTokens?: number } = {}
+    // Claude's thinking is not compatible with temperature modifications.
     if (
-      (knownModel && modelCapabilities?.temperature) ||
-      (!knownModel && request.temperature != null)
+      !thinkingRequest &&
+      ((knownModel && modelCapabilities?.temperature) ||
+        (!knownModel && request.temperature != null))
     ) {
       inferenceConfig.temperature = Number.parseFloat(String(request.temperature ?? 0.7))
     }
-    if (request.maxTokens != null) {
-      inferenceConfig.maxTokens = Number.parseInt(String(request.maxTokens))
+    const maxTokens = thinkingRequest?.maxTokens ?? requestedMaxTokens
+    if (maxTokens != null) {
+      inferenceConfig.maxTokens = maxTokens
     }
 
     /**
@@ -463,7 +509,8 @@ export const bedrockProvider: ProviderConfig = {
             messages,
             system: systemPromptWithSchema.length > 0 ? systemPromptWithSchema : undefined,
             inferenceConfig,
-            bedrockTools,
+            additionalModelRequestFields,
+            bedrockTools: requestTools ?? bedrockTools,
             toolChoice,
             logger,
             timeSegments,
@@ -497,6 +544,7 @@ export const bedrockProvider: ProviderConfig = {
           messages,
           system: systemPromptWithSchema.length > 0 ? systemPromptWithSchema : undefined,
           inferenceConfig,
+          ...(additionalModelRequestFields ? { additionalModelRequestFields } : {}),
           outputConfig,
         })
       )
@@ -529,18 +577,22 @@ export const bedrockProvider: ProviderConfig = {
               toBedrockConversationUsage(usage, request.model),
               { requestHistory: messages }
             )
+            const streamUsage = createBedrockUsageAccumulator(request.model)
+            addBedrockUsage(streamUsage, usage)
             output.content = content
-            output.tokens = {
-              input: usage.inputTokens,
-              output: usage.outputTokens,
-              total: usage.inputTokens + usage.outputTokens,
-            }
+            output.tokens = buildBedrockUsageTokens(streamUsage)
 
-            const costResult = calculateCost(request.model, usage.inputTokens, usage.outputTokens)
+            const costResult = buildBedrockUsageCost(streamUsage)
             output.cost = {
               input: costResult.input,
               output: costResult.output,
               total: costResult.total,
+            }
+
+            const thinking = getBedrockReasoningText(message.content ?? [])
+            const segment = output.providerTiming?.timeSegments?.[0]
+            if (segment && thinking) {
+              segment.thinkingContent = thinking
             }
 
             finalizeTiming()
@@ -588,6 +640,7 @@ export const bedrockProvider: ProviderConfig = {
           messages,
           system: systemPromptWithSchema.length > 0 ? systemPromptWithSchema : undefined,
           inferenceConfig,
+          ...(additionalModelRequestFields ? { additionalModelRequestFields } : {}),
           outputConfig,
           toolConfig,
         })
@@ -619,24 +672,8 @@ export const bedrockProvider: ProviderConfig = {
         }
       }
 
-      const tokens = {
-        input: currentResponse.usage?.inputTokens || 0,
-        output: currentResponse.usage?.outputTokens || 0,
-        total:
-          (currentResponse.usage?.inputTokens || 0) + (currentResponse.usage?.outputTokens || 0),
-      }
-
-      const initialCost = calculateCost(
-        request.model,
-        currentResponse.usage?.inputTokens || 0,
-        currentResponse.usage?.outputTokens || 0
-      )
-      const cost = {
-        input: initialCost.input,
-        output: initialCost.output,
-        total: initialCost.total,
-        pricing: initialCost.pricing,
-      }
+      const usage = createBedrockUsageAccumulator(request.model)
+      addBedrockUsage(usage, currentResponse.usage)
 
       const toolCalls: FunctionCallResponse[] = []
       const toolResults: Record<string, unknown>[] = []
@@ -903,8 +940,9 @@ export const bedrockProvider: ProviderConfig = {
             messages: currentMessages,
             system: systemPromptWithSchema.length > 0 ? systemPromptWithSchema : undefined,
             inferenceConfig,
-            toolConfig: bedrockTools?.length
-              ? { tools: bedrockTools, toolChoice: nextToolChoice }
+            ...(additionalModelRequestFields ? { additionalModelRequestFields } : {}),
+            toolConfig: requestTools?.length
+              ? { tools: requestTools, toolChoice: nextToolChoice }
               : undefined,
           })
         )
@@ -951,21 +989,7 @@ export const bedrockProvider: ProviderConfig = {
 
         modelTime += thisModelTime
 
-        if (currentResponse.usage) {
-          tokens.input += currentResponse.usage.inputTokens || 0
-          tokens.output += currentResponse.usage.outputTokens || 0
-          tokens.total +=
-            (currentResponse.usage.inputTokens || 0) + (currentResponse.usage.outputTokens || 0)
-
-          const iterationCost = calculateCost(
-            request.model,
-            currentResponse.usage.inputTokens || 0,
-            currentResponse.usage.outputTokens || 0
-          )
-          cost.input += iterationCost.input
-          cost.output += iterationCost.output
-          cost.total += iterationCost.total
-        }
+        addBedrockUsage(usage, currentResponse.usage)
 
         iterationCount++
       }
@@ -981,6 +1005,7 @@ export const bedrockProvider: ProviderConfig = {
             messages: currentMessages,
             system: systemPromptWithSchema.length > 0 ? systemPromptWithSchema : undefined,
             inferenceConfig,
+            ...(additionalModelRequestFields ? { additionalModelRequestFields } : {}),
             toolConfig: {
               tools: [structuredOutputTool],
               toolChoice: { tool: { name: structuredOutputToolName } },
@@ -1021,27 +1046,14 @@ export const bedrockProvider: ProviderConfig = {
           logger.warn('Structured output tool was forced but no tool call found in response')
         }
 
-        if (structuredResponse.usage) {
-          tokens.input += structuredResponse.usage.inputTokens || 0
-          tokens.output += structuredResponse.usage.outputTokens || 0
-          tokens.total +=
-            (structuredResponse.usage.inputTokens || 0) +
-            (structuredResponse.usage.outputTokens || 0)
-
-          const structuredCost = calculateCost(
-            request.model,
-            structuredResponse.usage.inputTokens || 0,
-            structuredResponse.usage.outputTokens || 0
-          )
-          cost.input += structuredCost.input
-          cost.output += structuredCost.output
-          cost.total += structuredCost.total
-        }
+        addBedrockUsage(usage, structuredResponse.usage)
       }
 
       const providerEndTime = Date.now()
       const providerEndTimeISO = new Date(providerEndTime).toISOString()
       const totalDuration = providerEndTime - providerStartTime
+      const tokens = buildBedrockUsageTokens(usage)
+      const cost = buildBedrockUsageCost(usage)
 
       if (request.stream && !liveToolLoopSupported) {
         logger.info('Projecting settled Bedrock response after tool processing')
@@ -1058,7 +1070,7 @@ export const bedrockProvider: ProviderConfig = {
             iterations: timeSegments.filter((segment) => segment.type === 'model').length,
             timeSegments,
           },
-          initialTokens: { input: tokens.input, output: tokens.output, total: tokens.total },
+          initialTokens: tokens,
           initialCost: {
             input: cost.input,
             output: cost.output,

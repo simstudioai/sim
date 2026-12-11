@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+import { toBedrockConversationUsage } from '@/providers/bedrock/usage'
 import {
   createReadableStreamFromBedrockStream,
   getBedrockInferenceProfileId,
   supportsToolResultStatus,
-  toBedrockConversationUsage,
 } from '@/providers/bedrock/utils'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 
@@ -197,7 +197,7 @@ describe('createReadableStreamFromBedrockStream', () => {
     })
   })
 
-  it('retains complete signed reasoning in the final callback while awaiting persistence', async () => {
+  it('streams reasoning text and retains complete signed reasoning in the final callback', async () => {
     const onComplete = vi.fn(async () => {
       await Promise.resolve()
     })
@@ -226,7 +226,11 @@ describe('createReadableStreamFromBedrockStream', () => {
       onComplete
     )
 
-    await collectEvents(stream)
+    const events = await collectEvents(stream)
+    expect(events).toEqual([
+      { type: 'thinking_delta', text: 'Think' },
+      { type: 'text_delta', text: 'Done', turn: 'final' },
+    ])
     expect(onComplete).toHaveBeenCalledWith(
       'Done',
       { inputTokens: 0, outputTokens: 0 },

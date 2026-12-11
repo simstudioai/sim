@@ -6453,6 +6453,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           forcedToolUse: false,
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-11-09',
@@ -6469,6 +6475,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           forcedToolUse: false,
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-22',
@@ -6485,6 +6497,13 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           forcedToolUse: false,
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+            noneMode: 'between_tools',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-28',
@@ -6509,6 +6528,14 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'medium',
+            streamed: 'summary',
+            noneMode: 'disabled',
+            forcedToolUse: true,
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-10-07',
@@ -6525,6 +6552,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           forcedToolUse: false,
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-09-01',
@@ -6541,6 +6574,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-07-24',
@@ -6557,6 +6596,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 1024 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-06-30',
@@ -6573,6 +6618,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 512 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-06-09',
@@ -6589,6 +6640,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 1024 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-05-28',
@@ -6605,6 +6662,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
         capabilities: {
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 4096 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'xhigh', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-04-16',
@@ -6622,6 +6685,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
           nativeStructuredOutputs: true,
           maxOutputTokens: 64000,
+          promptCaching: { minimumCacheableTokens: 1024 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-02-17',
@@ -6639,6 +6708,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
           nativeStructuredOutputs: true,
           maxOutputTokens: 128000,
+          promptCaching: { minimumCacheableTokens: 4096 },
+          thinking: {
+            levels: ['low', 'medium', 'high', 'max'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 1000000,
         releaseDate: '2026-02-05',
@@ -6656,6 +6731,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
           nativeStructuredOutputs: true,
           maxOutputTokens: 64000,
+          promptCaching: { minimumCacheableTokens: 4096 },
+          thinking: {
+            levels: ['low', 'medium', 'high'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 200000,
         releaseDate: '2025-11-24',
@@ -6673,6 +6754,11 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
           nativeStructuredOutputs: true,
           maxOutputTokens: 64000,
+          thinking: {
+            levels: ['low', 'medium', 'high'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 200000,
         releaseDate: '2025-09-29',
@@ -6690,6 +6776,12 @@ export const PROVIDER_DEFINITIONS: Record<string, ProviderDefinition> = {
           temperature: { min: 0, max: 1 },
           nativeStructuredOutputs: true,
           maxOutputTokens: 64000,
+          promptCaching: { minimumCacheableTokens: 4096 },
+          thinking: {
+            levels: ['low', 'medium', 'high'],
+            default: 'high',
+            streamed: 'summary',
+          },
         },
         contextWindow: 200000,
         releaseDate: '2025-10-15',
@@ -7967,7 +8059,8 @@ export function isKnownModelLevelValue(value: string): boolean {
 /**
  * Per-provider defaults for thinking stream visibility, used when a model does
  * not declare thinking or reasoning-effort stream visibility explicitly. Gemini and OpenAI
- * stream summaries only; Bedrock and Meta do not expose reasoning text;
+ * stream summaries only; Meta and Bedrock models without a declared visibility (Bedrock's
+ * Claude entries declare theirs) do not expose reasoning text;
  * OpenAI-compatible vendors that expose reasoning stream the raw chain of
  * thought.
  */

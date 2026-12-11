@@ -56,7 +56,9 @@ const VISIBILITY_NOTES: Partial<Record<string, string>> = {
   'anthropic:none': 'These model generations return thinking with omitted display by default.',
   'azure-anthropic:none':
     'These model generations return thinking with omitted display by default.',
-  'bedrock:none': 'Sim does not request reasoning on Bedrock.',
+  'bedrock:summary':
+    'These generations omit full thinking; Sim requests summarized thinking on streaming runs.',
+  'bedrock:none': 'Sim does not request reasoning from these Bedrock models.',
 }
 
 interface VisibilityRow {

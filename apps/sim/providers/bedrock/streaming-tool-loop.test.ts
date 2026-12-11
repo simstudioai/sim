@@ -1,10 +1,12 @@
-import type { ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime'
+import { BedrockRuntimeClient, type ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime'
+import { createLogger } from '@sim/logger'
 import { collectStream } from '@sim/testing/helpers/async'
 import { providersUtilsMock, providersUtilsMockFns } from '@sim/testing/mocks/providers-utils.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBedrockStreamingToolLoopStream } from '@/providers/bedrock/streaming-tool-loop'
 import type { AgentStreamEvent } from '@/providers/stream-events'
+import type { ProviderRequest } from '@/providers/types'
 
 const mockExecuteTool = toolsMockFns.mockExecuteTool
 providersUtilsMockFns.mockPrepareToolExecution.mockReturnValue({
@@ -30,7 +32,7 @@ describe('createBedrockStreamingToolLoopStream', () => {
     })
   })
 
-  it('preserves signed and redacted reasoning across tool turns without exposing it', async () => {
+  it('streams reasoning text and replays signed and redacted reasoning across tool turns', async () => {
     const turns = [
       (async function* () {
         yield {
@@ -156,7 +158,9 @@ describe('createBedrockStreamingToolLoopStream', () => {
       ],
     })
 
-    expect(events.some((e) => e.type === 'thinking_delta')).toBe(false)
+    expect(events.filter((e) => e.type === 'thinking_delta')).toEqual([
+      { type: 'thinking_delta', text: 'Check the endpoint.' },
+    ])
     expect(events.filter((e) => e.type === 'tool_call_start')).toEqual([
       { type: 'tool_call_start', id: 'tooluse_1', name: 'http_request' },
     ])
@@ -181,6 +185,95 @@ describe('createBedrockStreamingToolLoopStream', () => {
         toolCalls: expect.objectContaining({ count: 1 }),
       })
     )
+  })
+
+  it('sends thinking on every turn and prices cache reads and writes at catalog rates', async () => {
+    const turns = [
+      (async function* () {
+        yield {
+          contentBlockStart: {
+            contentBlockIndex: 0,
+            start: { toolUse: { toolUseId: 'tooluse_1', name: 'http_request' } },
+          },
+        }
+        yield {
+          contentBlockDelta: { contentBlockIndex: 0, delta: { toolUse: { input: '{}' } } },
+        }
+        yield {
+          metadata: {
+            usage: { inputTokens: 100, outputTokens: 10, cacheWriteInputTokens: 2000 },
+          },
+        }
+        yield { messageStop: { stopReason: 'tool_use' } }
+      })(),
+      (async function* () {
+        yield { contentBlockDelta: { contentBlockIndex: 0, delta: { text: 'Done.' } } }
+        yield {
+          metadata: {
+            usage: { inputTokens: 50, outputTokens: 20, cacheReadInputTokens: 2000 },
+          },
+        }
+        yield { messageStop: { stopReason: 'end_turn' } }
+      })(),
+    ]
+    let turnIdx = 0
+    const client = new BedrockRuntimeClient({ region: 'us-east-1' })
+    const send = vi
+      .spyOn(client, 'send')
+      .mockImplementation(async () => ({ stream: turns[turnIdx++] }))
+    const request: ProviderRequest = {
+      model: 'bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0',
+      tools: [
+        {
+          id: 'http_request',
+          description: 'HTTP',
+          params: {},
+          parameters: { type: 'object', properties: {}, required: [] },
+        },
+      ],
+    }
+    const thinking = { thinking: { type: 'enabled', budget_tokens: 2048 } }
+    const onComplete = vi.fn()
+
+    await collectStream(
+      createBedrockStreamingToolLoopStream({
+        client,
+        modelId: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
+        request,
+        messages: [{ role: 'user', content: [{ text: 'call it' }] }],
+        inferenceConfig: {},
+        additionalModelRequestFields: thinking,
+        bedrockTools: [
+          {
+            toolSpec: {
+              name: 'http_request',
+              description: 'HTTP',
+              inputSchema: { json: { type: 'object', properties: {} } },
+            },
+          },
+        ],
+        toolChoice: { auto: {} },
+        logger: createLogger('BedrockStreamingToolLoopTest'),
+        timeSegments: [],
+        onComplete,
+      })
+    )
+
+    expect(send).toHaveBeenCalledTimes(2)
+    for (const [command] of send.mock.calls) {
+      expect(command.input).toMatchObject({ additionalModelRequestFields: thinking })
+    }
+    // Catalog rates for this model: input $3, cached input $0.30, output $15 per 1M tokens;
+    // a 5-minute cache write costs 1.25x the input rate.
+    const result = onComplete.mock.calls.at(-1)?.[0]
+    expect(result.tokens).toEqual({
+      input: 150,
+      output: 30,
+      total: 4180,
+      cacheRead: 2000,
+      cacheWrite: 2000,
+    })
+    expect(result.cost).toMatchObject({ input: 0.00855, output: 0.00045, total: 0.009 })
   })
 
   it('fails an unexpected tool AbortError and reports completed usage', async () => {
