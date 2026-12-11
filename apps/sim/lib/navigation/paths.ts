@@ -49,6 +49,8 @@ export function organizationRoutes(organizationId: string) {
     benchmark: `${root}/benchmark`,
     memberSecrets: `${root}/integrations/secrets`,
     simLinks: `${root}/links`,
+    meetings: `${root}/meetings`,
+    meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     people: `${root}/people`,
     meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
