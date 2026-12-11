@@ -14,20 +14,27 @@ import { PRO_TRIAL_DAYS, PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/con
 import { syncUsageLimitsFromSubscription, updateUserUsageLimit } from '@/lib/billing/core/usage'
 import { setUsageLimitForCredits } from '@/lib/billing/credits/purchase'
 import {
+  activateSubscription,
+  sendCheckoutEmailAfterRetry,
+} from '@/lib/billing/subscriptions/activation'
+import {
   chargeConvertedTrial,
-  enforceOneTrialPerCard,
-  enforceOneTrialPerCardForCheckout,
+  enforceTrialCardEligibility,
+  enforceTrialCardEligibilityForCheckout,
   getProTrialCheckoutParams,
 } from '@/lib/billing/trial'
 import { resolveUsageUpgradePayload } from '@/lib/billing/usage-upgrade'
 
-const { stripeStub } = vi.hoisted(() => ({
+const { stripeStub, mockSendEmail } = vi.hoisted(() => ({
+  mockSendEmail: vi.fn(),
   stripeStub: {
     invoices: { finalizeInvoice: vi.fn(), pay: vi.fn() },
     paymentMethods: { retrieve: vi.fn() },
-    subscriptions: { retrieve: vi.fn(), update: vi.fn() },
+    subscriptions: { cancel: vi.fn(), retrieve: vi.fn(), update: vi.fn() },
   },
 }))
+
+vi.mock('@/lib/messaging/email/mailer', () => ({ sendEmail: mockSendEmail }))
 
 vi.mock('@/lib/billing/stripe-client', () => ({
   requireStripeClient: () => stripeStub,
@@ -88,6 +95,7 @@ function trialingStripeSubscription(
   return {
     id,
     status: 'trialing',
+    trial_start: Math.floor(Date.now() / 1000),
     default_payment_method: defaultPaymentMethod,
   } as Stripe.Subscription
 }
@@ -96,11 +104,14 @@ function payer(userId: string): { plan: string; referenceId: string } {
   return { plan: PRO_PLAN, referenceId: userId }
 }
 
-function useCard(fingerprint: string | null): void {
+function useCard(
+  fingerprint: string | null,
+  funding: Stripe.PaymentMethod.Card['funding'] = 'credit'
+): void {
   if (fingerprint) fingerprints.push(fingerprint)
   stripeStub.paymentMethods.retrieve.mockResolvedValue({
     id: `pm_${generateId()}`,
-    card: fingerprint ? { fingerprint } : undefined,
+    card: fingerprint ? { fingerprint, funding } : undefined,
   })
 }
 
@@ -118,6 +129,10 @@ beforeEach(() => {
   stripeStub.paymentMethods.retrieve.mockReset()
   stripeStub.subscriptions.retrieve.mockReset()
   stripeStub.subscriptions.update.mockReset()
+  stripeStub.subscriptions.cancel.mockReset()
+  stripeStub.subscriptions.cancel.mockResolvedValue({})
+  mockSendEmail.mockReset()
+  mockSendEmail.mockResolvedValue({ success: true })
   stripeStub.subscriptions.update.mockResolvedValue({})
 })
 
@@ -199,6 +214,41 @@ describe('getProTrialCheckoutParams', () => {
     ).toBeNull()
   })
 
+  it("lets an account whose prepaid card's trial was canceled check out Pro without a trial", async () => {
+    const userId = await createUser()
+    const refusedSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId: refusedSubscriptionId,
+    })
+    useCard(`fp_${generateId()}`, 'prepaid')
+    expect(
+      await enforceTrialCardEligibility(
+        trialingStripeSubscription(refusedSubscriptionId, 'pm_1'),
+        payer(userId)
+      )
+    ).toEqual({ status: 'canceled' })
+
+    const checkout = (skipTrial: boolean) =>
+      getProTrialCheckoutParams({ userId, referenceId: userId, planName: PRO_PLAN, skipTrial })
+    expect(await checkout(false)).not.toBeNull()
+    expect(await checkout(true)).toBeNull()
+  })
+
+  it('keeps the trial for an account without a prepaid refusal even when asked to skip it', async () => {
+    const userId = await createUser()
+
+    expect(
+      await getProTrialCheckoutParams({
+        userId,
+        referenceId: userId,
+        planName: PRO_PLAN,
+        skipTrial: true,
+      })
+    ).not.toBeNull()
+  })
+
   it("offers no trial to an account reusing a deleted account's identity", async () => {
     const userId = await createUser({ freeTierEligible: false })
 
@@ -208,7 +258,7 @@ describe('getProTrialCheckoutParams', () => {
   })
 })
 
-describe('enforceOneTrialPerCard', () => {
+describe('enforceTrialCardEligibility', () => {
   it("keeps a card's first trial and records the card", async () => {
     const userId = await createUser()
     const stripeSubscriptionId = `sub_${generateId()}`
@@ -221,11 +271,11 @@ describe('enforceOneTrialPerCard', () => {
     useCard(fingerprint)
 
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
         payer(userId)
       )
-    ).toBe(true)
+    ).toEqual({ status: 'kept' })
 
     expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
     const [claim] = await db.select().from(trialCard).where(eq(trialCard.fingerprint, fingerprint))
@@ -243,8 +293,8 @@ describe('enforceOneTrialPerCard', () => {
     useCard(`fp_${generateId()}`)
     const trial = trialingStripeSubscription(stripeSubscriptionId, 'pm_1')
 
-    expect(await enforceOneTrialPerCard(trial, payer(userId))).toBe(true)
-    expect(await enforceOneTrialPerCard(trial, payer(userId))).toBe(true)
+    expect(await enforceTrialCardEligibility(trial, payer(userId))).toEqual({ status: 'kept' })
+    expect(await enforceTrialCardEligibility(trial, payer(userId))).toEqual({ status: 'kept' })
     expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
   })
 
@@ -259,11 +309,11 @@ describe('enforceOneTrialPerCard', () => {
       stripeSubscriptionId: firstSubscriptionId,
     })
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(firstSubscriptionId, 'pm_1'),
         payer(firstUserId)
       )
-    ).toBe(true)
+    ).toEqual({ status: 'kept' })
     await db.delete(subscription).where(eq(subscription.referenceId, firstUserId))
     await db.delete(user).where(eq(user.id, firstUserId))
 
@@ -276,11 +326,11 @@ describe('enforceOneTrialPerCard', () => {
     })
 
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(secondSubscriptionId, 'pm_2'),
         payer(secondUserId)
       )
-    ).toBe(false)
+    ).toEqual({ status: 'refused', refusal: 'card-already-trialed' })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledExactlyOnceWith(
       secondSubscriptionId,
       { trial_end: 'now' },
@@ -300,12 +350,224 @@ describe('enforceOneTrialPerCard', () => {
     })
 
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(stripeSubscriptionId, null),
         payer(userId)
       )
-    ).toBe(false)
+    ).toEqual({ status: 'refused', refusal: 'card-unidentified' })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledOnce()
+  })
+
+  it("cancels a prepaid card's trial with nothing charged and leaves the account free to trial again", async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    await syncUsageLimitsFromSubscription(userId)
+    const freeUserId = await createUser()
+    await syncUsageLimitsFromSubscription(freeUserId)
+    const fingerprint = `fp_${generateId()}`
+    useCard(fingerprint, 'prepaid')
+
+    expect(
+      await enforceTrialCardEligibility(
+        trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
+        payer(userId)
+      )
+    ).toEqual({ status: 'canceled' })
+
+    expect(stripeStub.subscriptions.cancel).toHaveBeenCalledExactlyOnceWith(
+      stripeSubscriptionId,
+      { invoice_now: false, prorate: false },
+      { idempotencyKey: `cancel-prepaid-trial:${stripeSubscriptionId}` }
+    )
+    expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
+    const [row] = await db
+      .select({ status: subscription.status })
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    expect(row?.status).toBe('canceled')
+    expect(await readLimit(userId)).toBe(await readLimit(freeUserId))
+    expect(
+      await db.select().from(trialCard).where(eq(trialCard.fingerprint, fingerprint))
+    ).toHaveLength(0)
+    expect(
+      await getProTrialCheckoutParams({ userId, referenceId: userId, planName: PRO_PLAN })
+    ).not.toBeNull()
+  })
+
+  it("activates nothing for a prepaid card's trial and sends one trial-not-started email", async () => {
+    const userId = await createUser()
+    const freeUserId = await createUser()
+    await syncUsageLimitsFromSubscription(freeUserId)
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    const [row] = await db
+      .select()
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    useCard(`fp_${generateId()}`, 'prepaid')
+    const checkout = {
+      idempotencyKey: `evt_${generateId()}`,
+      stripeSubscription: trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
+      subscription: row,
+    }
+
+    await activateSubscription(checkout)
+    await activateSubscription(checkout)
+
+    expect(mockSendEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ subject: "Your Pro free trial didn't start" })
+    )
+    expect(await readLimit(userId)).toBe(await readLimit(freeUserId))
+  })
+
+  it('sends a deferred welcome email from the retried webhook only after activation finished', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    const [row] = await db
+      .select()
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    const trial = {
+      ...trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
+      trial_end: Math.floor(Date.now() / 1000) + PRO_TRIAL_DAYS * 86_400,
+    }
+    const kept = { status: 'kept' } as const
+
+    await sendCheckoutEmailAfterRetry(`evt_${generateId()}`, row, trial, kept)
+    expect(mockSendEmail).not.toHaveBeenCalled()
+
+    const idempotencyKey = `evt_${generateId()}`
+    stripeStub.paymentMethods.retrieve.mockRejectedValue(new Error('Stripe unavailable'))
+    await activateSubscription({ idempotencyKey, stripeSubscription: trial, subscription: row })
+    expect(mockSendEmail).not.toHaveBeenCalled()
+
+    await sendCheckoutEmailAfterRetry(idempotencyKey, row, trial, kept)
+    await sendCheckoutEmailAfterRetry(idempotencyKey, row, trial, kept)
+    expect(mockSendEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ subject: 'Your Pro free trial has started on Sim' })
+    )
+  })
+
+  it('finishes a prepaid cancel on retry without canceling in Stripe again', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'canceled',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    await db
+      .update(subscription)
+      .set({ metadata: { trialRefusal: 'card-prepaid' } })
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    useCard(`fp_${generateId()}`, 'prepaid')
+
+    expect(
+      await enforceTrialCardEligibility(
+        { ...trialingStripeSubscription(stripeSubscriptionId, 'pm_1'), status: 'canceled' },
+        payer(userId)
+      )
+    ).toEqual({ status: 'canceled' })
+    expect(stripeStub.subscriptions.cancel).not.toHaveBeenCalled()
+    expect(
+      await getProTrialCheckoutParams({ userId, referenceId: userId, planName: PRO_PLAN })
+    ).not.toBeNull()
+  })
+
+  it.each([
+    { label: 'a paid plan', status: 'active' as const },
+    { label: 'a trial canceled some other way', status: 'canceled' as const },
+  ])('leaves $label on a prepaid card alone when a delayed check arrives', async ({ status }) => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, { status, trialStart: new Date(), stripeSubscriptionId })
+    useCard(`fp_${generateId()}`, 'prepaid')
+
+    expect(
+      await enforceTrialCardEligibility(
+        { ...trialingStripeSubscription(stripeSubscriptionId, 'pm_1'), status },
+        payer(userId)
+      )
+    ).toEqual({ status: 'not-a-trial' })
+    expect(stripeStub.subscriptions.cancel).not.toHaveBeenCalled()
+    const [row] = await db
+      .select({ status: subscription.status })
+      .from(subscription)
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+    expect(row?.status).toBe(status)
+  })
+
+  it('cancels a trial on a prepaid card Stripe gives no fingerprint', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    stripeStub.paymentMethods.retrieve.mockResolvedValue({
+      id: 'pm_1',
+      card: { fingerprint: null, funding: 'prepaid' },
+    })
+
+    expect(
+      await enforceTrialCardEligibility(
+        trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
+        payer(userId)
+      )
+    ).toEqual({ status: 'canceled' })
+    expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
+  })
+
+  it('reports a trial that an earlier run already ended as refused, without ending it again', async () => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'active',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+
+    expect(
+      await enforceTrialCardEligibility(
+        { ...trialingStripeSubscription(stripeSubscriptionId, null), status: 'active' },
+        payer(userId)
+      )
+    ).toEqual({ status: 'refused', refusal: 'card-unidentified' })
+    expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
+  })
+
+  it.each(['debit', 'unknown'] as const)('keeps a trial on a %s card', async (funding) => {
+    const userId = await createUser()
+    const stripeSubscriptionId = `sub_${generateId()}`
+    await addSubscription(userId, {
+      status: 'trialing',
+      trialStart: new Date(),
+      stripeSubscriptionId,
+    })
+    useCard(`fp_${generateId()}`, funding)
+
+    expect(
+      await enforceTrialCardEligibility(
+        trialingStripeSubscription(stripeSubscriptionId, 'pm_1'),
+        payer(userId)
+      )
+    ).toEqual({ status: 'kept' })
+    expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
   })
 
   it("ends an account's racing second trial and keeps the first through a redelivery", async () => {
@@ -323,19 +585,19 @@ describe('enforceOneTrialPerCard', () => {
 
     useCard(firstCard)
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(firstSubscriptionId, 'pm_1'),
         payer(userId)
       )
-    ).toBe(true)
+    ).toEqual({ status: 'kept' })
 
     useCard(`fp_${generateId()}`)
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(racingSubscriptionId, 'pm_2'),
         payer(userId)
       )
-    ).toBe(false)
+    ).toEqual({ status: 'refused', refusal: 'account-already-trialed' })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledExactlyOnceWith(
       racingSubscriptionId,
       { trial_end: 'now' },
@@ -344,11 +606,11 @@ describe('enforceOneTrialPerCard', () => {
 
     useCard(firstCard)
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         trialingStripeSubscription(firstSubscriptionId, 'pm_1'),
         payer(userId)
       )
-    ).toBe(true)
+    ).toEqual({ status: 'kept' })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledOnce()
   })
 
@@ -366,19 +628,19 @@ describe('enforceOneTrialPerCard', () => {
     fingerprints.push(...cards)
     stripeStub.paymentMethods.retrieve.mockImplementation(async (id: string) => ({
       id,
-      card: { fingerprint: cards[Number(id.slice(3))] },
+      card: { fingerprint: cards[Number(id.slice(3))], funding: 'credit' },
     }))
 
-    const kept = await Promise.all(
+    const verdicts = await Promise.all(
       racing.map((stripeSubscriptionId, index) =>
-        enforceOneTrialPerCard(
+        enforceTrialCardEligibility(
           trialingStripeSubscription(stripeSubscriptionId, `pm_${index}`),
           payer(userId)
         )
       )
     )
 
-    expect(kept.filter(Boolean)).toHaveLength(1)
+    expect(verdicts.filter((verdict) => verdict.status === 'kept')).toHaveLength(1)
     expect(stripeStub.subscriptions.update).toHaveBeenCalledOnce()
   })
 
@@ -386,11 +648,11 @@ describe('enforceOneTrialPerCard', () => {
     const userId = await createUser()
 
     expect(
-      await enforceOneTrialPerCard(trialingStripeSubscription(`sub_${generateId()}`, 'pm_1'), {
+      await enforceTrialCardEligibility(trialingStripeSubscription(`sub_${generateId()}`, 'pm_1'), {
         plan: 'team_6000',
         referenceId: userId,
       })
-    ).toBe(false)
+    ).toEqual({ status: 'not-a-trial' })
     expect(stripeStub.paymentMethods.retrieve).not.toHaveBeenCalled()
     expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
   })
@@ -399,17 +661,17 @@ describe('enforceOneTrialPerCard', () => {
     const userId = await createUser()
 
     expect(
-      await enforceOneTrialPerCard(
+      await enforceTrialCardEligibility(
         { id: `sub_${generateId()}`, status: 'active' } as Stripe.Subscription,
         payer(userId)
       )
-    ).toBe(false)
+    ).toEqual({ status: 'not-a-trial' })
     expect(stripeStub.paymentMethods.retrieve).not.toHaveBeenCalled()
     expect(stripeStub.subscriptions.update).not.toHaveBeenCalled()
   })
 })
 
-describe('enforceOneTrialPerCardForCheckout', () => {
+describe('enforceTrialCardEligibilityForCheckout', () => {
   it("judges a completed checkout's trial by the subscription Sim recorded for it", async () => {
     const fingerprint = `fp_${generateId()}`
     useCard(fingerprint)
@@ -420,7 +682,7 @@ describe('enforceOneTrialPerCardForCheckout', () => {
       trialStart: new Date(),
       stripeSubscriptionId: firstSubscriptionId,
     })
-    await enforceOneTrialPerCard(
+    await enforceTrialCardEligibility(
       trialingStripeSubscription(firstSubscriptionId, 'pm_1'),
       payer(firstUserId)
     )
@@ -436,11 +698,15 @@ describe('enforceOneTrialPerCardForCheckout', () => {
       trialingStripeSubscription(stripeSubscriptionId, 'pm_2')
     )
 
-    await enforceOneTrialPerCardForCheckout({
+    const trial = await enforceTrialCardEligibilityForCheckout({
       mode: 'subscription',
       subscription: stripeSubscriptionId,
     } as Stripe.Checkout.Session)
 
+    expect(trial).toMatchObject({
+      subscription: { plan: PRO_PLAN, referenceId: userId },
+      verdict: { status: 'refused', refusal: 'card-already-trialed' },
+    })
     expect(stripeStub.subscriptions.update).toHaveBeenCalledExactlyOnceWith(
       stripeSubscriptionId,
       { trial_end: 'now' },
@@ -455,7 +721,7 @@ describe('enforceOneTrialPerCardForCheckout', () => {
     )
 
     await expect(
-      enforceOneTrialPerCardForCheckout({
+      enforceTrialCardEligibilityForCheckout({
         mode: 'subscription',
         subscription: stripeSubscriptionId,
       } as Stripe.Checkout.Session)

@@ -38,7 +38,7 @@ export const intuneListCompliancePolicyDeviceStatusesTool: ToolConfig<
     url: (params) =>
       buildIntuneCollectionUrl(
         buildIntuneResourcePath(
-          'deviceCompliancePolicies',
+          'deviceManagement/deviceCompliancePolicies',
           params.compliancePolicyId,
           'deviceStatuses'
         ),
@@ -53,7 +53,7 @@ export const intuneListCompliancePolicyDeviceStatusesTool: ToolConfig<
     const page = await readIntunePage(
       response,
       buildIntuneResourcePath(
-        'deviceCompliancePolicies',
+        'deviceManagement/deviceCompliancePolicies',
         params.compliancePolicyId,
         'deviceStatuses'
       ),

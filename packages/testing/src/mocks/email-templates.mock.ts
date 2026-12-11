@@ -81,6 +81,7 @@ export const emailTemplatesMockFns = {
   mockPaymentFailedEmail: vi.fn((_props?: unknown): null => null),
   mockPlanWelcomeEmail: vi.fn((_props?: unknown): null => null),
   mockPlanEndedEmail: vi.fn((_props?: unknown): null => null),
+  mockTrialNotStartedEmail: vi.fn((_props?: unknown): null => null),
   mockTrialEndingEmail: vi.fn((_props?: unknown): null => null),
   mockUsageLimitReachedEmail: vi.fn((_props?: unknown): null => null),
   mockUsageThresholdEmail: vi.fn((_props?: unknown): null => null),
@@ -119,6 +120,7 @@ export const emailTemplatesMockFns = {
   mockRenderLimitThresholdEmail: vi.fn(),
   mockRenderPlanWelcomeEmail: vi.fn(),
   mockRenderPlanEndedEmail: vi.fn(),
+  mockRenderTrialNotStartedEmail: vi.fn(),
   mockRenderTrialEndingEmail: vi.fn(),
   mockRenderWelcomeEmail: vi.fn(),
   mockRenderOnboardingFollowupEmail: vi.fn(),
@@ -146,6 +148,9 @@ export const emailTemplatesMockFns = {
   ),
   mockGetPlanEndedSubject: vi.fn(
     (planDisplayName: string): string => `Your ${planDisplayName} plan has ended on ${BRAND_NAME}`
+  ),
+  mockGetTrialNotStartedSubject: vi.fn(
+    (planDisplayName: string): string => `Your ${planDisplayName} free trial didn't start`
   ),
   mockGetRequestConfirmationSubject: vi.fn((userSubject: string, requestType?: string): string =>
     requestType
@@ -188,6 +193,7 @@ export const emailTemplatesMock = {
   PaymentFailedEmail: emailTemplatesMockFns.mockPaymentFailedEmail,
   PlanWelcomeEmail: emailTemplatesMockFns.mockPlanWelcomeEmail,
   PlanEndedEmail: emailTemplatesMockFns.mockPlanEndedEmail,
+  TrialNotStartedEmail: emailTemplatesMockFns.mockTrialNotStartedEmail,
   TrialEndingEmail: emailTemplatesMockFns.mockTrialEndingEmail,
   UsageLimitReachedEmail: emailTemplatesMockFns.mockUsageLimitReachedEmail,
   UsageThresholdEmail: emailTemplatesMockFns.mockUsageThresholdEmail,
@@ -226,6 +232,7 @@ export const emailTemplatesMock = {
   renderLimitThresholdEmail: emailTemplatesMockFns.mockRenderLimitThresholdEmail,
   renderPlanWelcomeEmail: emailTemplatesMockFns.mockRenderPlanWelcomeEmail,
   renderPlanEndedEmail: emailTemplatesMockFns.mockRenderPlanEndedEmail,
+  renderTrialNotStartedEmail: emailTemplatesMockFns.mockRenderTrialNotStartedEmail,
   renderTrialEndingEmail: emailTemplatesMockFns.mockRenderTrialEndingEmail,
   renderWelcomeEmail: emailTemplatesMockFns.mockRenderWelcomeEmail,
   renderOnboardingFollowupEmail: emailTemplatesMockFns.mockRenderOnboardingFollowupEmail,
@@ -242,6 +249,7 @@ export const emailTemplatesMock = {
   getPlanWelcomeSubject: emailTemplatesMockFns.mockGetPlanWelcomeSubject,
   getTrialEndingSubject: emailTemplatesMockFns.mockGetTrialEndingSubject,
   getPlanEndedSubject: emailTemplatesMockFns.mockGetPlanEndedSubject,
+  getTrialNotStartedSubject: emailTemplatesMockFns.mockGetTrialNotStartedSubject,
   getRequestConfirmationSubject: emailTemplatesMockFns.mockGetRequestConfirmationSubject,
   getOtpSubject: emailTemplatesMockFns.mockGetOtpSubject,
   getCredentialGroupInvitationSubject:

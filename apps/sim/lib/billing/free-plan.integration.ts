@@ -24,6 +24,7 @@ import {
   handleTrialWillEnd,
   type TrialEndingSubscription,
 } from '@/lib/billing/webhooks/plan-notices'
+import { handleSubscriptionDeleted } from '@/lib/billing/webhooks/subscription'
 import { executeSearchTool } from '@/lib/internal/search/execute-tool'
 import type { ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
 import { generateAudioServerTool } from '@/lib/mothership/tools/server/media/generate-audio'
@@ -443,6 +444,29 @@ describe('handleTrialWillEnd', () => {
     await handleTrialWillEnd(event)
 
     expect(mockSendEmail).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleSubscriptionDeleted', () => {
+  it.each([
+    { label: 'a canceled trial', metadata: null, emails: 1 },
+    {
+      label: 'a trial canceled for a prepaid card',
+      metadata: { trialRefusal: 'card-prepaid' },
+      emails: 0,
+    },
+  ])('sends $emails plan-ended email for $label', async ({ metadata, emails }) => {
+    const userId = await createUser()
+    const stripeSubscriptionId = await addSubscription(userId, 'trialing')
+    const [row] = await db
+      .update(subscription)
+      .set({ status: 'canceled', metadata })
+      .where(eq(subscription.stripeSubscriptionId, stripeSubscriptionId))
+      .returning()
+
+    await handleSubscriptionDeleted(row, `evt_${generateId()}`)
+
+    expect(mockSendEmail).toHaveBeenCalledTimes(emails)
   })
 })
 

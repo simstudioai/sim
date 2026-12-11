@@ -11,7 +11,9 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { env } from '@/lib/core/config/env'
 import { PlatformEvents } from '@/lib/core/telemetry'
@@ -25,6 +27,11 @@ import { getWorkflowById } from '@/lib/workflows/utils'
 import { lockActiveWorkspace } from '@/lib/workspaces/active-workspace'
 
 const logger = createLogger('WorkflowLifecycle')
+
+/** Workflows archived per statement batch inside an archive transaction. */
+export const WORKFLOW_ARCHIVE_BATCH_SIZE = 1_000
+/** Archived workflows announced at once: socket, webhook-provider and MCP calls. */
+export const ARCHIVE_NOTIFICATION_CONCURRENCY = 8
 
 interface ArchiveWorkflowOptions {
   requestId: string
@@ -55,25 +62,48 @@ async function notifyWorkflowArchived(workflowId: string, requestId: string): Pr
   }
 }
 
+function selectWebhooksForCleanup(workflowIds: string[]) {
+  return db
+    .select({
+      webhook: webhook,
+      workflow: {
+        id: workflow.id,
+        userId: workflow.userId,
+        workspaceId: workflow.workspaceId,
+      },
+    })
+    .from(webhook)
+    .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
+    .where(inArray(webhook.workflowId, workflowIds))
+}
+
+type WebhookCleanupRow = Awaited<ReturnType<typeof selectWebhooksForCleanup>>[number]
+
+/** Every listed workflow's webhooks, keyed by workflow, one statement per batch of workflows. */
+async function loadWebhooksForCleanup(
+  workflowIds: readonly string[]
+): Promise<Map<string, WebhookCleanupRow[]>> {
+  const webhooksByWorkflow = new Map<string, WebhookCleanupRow[]>(
+    workflowIds.map((workflowId) => [workflowId, []])
+  )
+  for (const batch of chunkArray([...workflowIds], WORKFLOW_ARCHIVE_BATCH_SIZE)) {
+    for (const row of await selectWebhooksForCleanup(batch)) {
+      webhooksByWorkflow.get(row.workflow.id)?.push(row)
+    }
+  }
+  return webhooksByWorkflow
+}
+
 async function cleanupExternalWebhooksForWorkflow(
   workflowId: string,
   requestId: string,
-  strict = false
+  strict = false,
+  preloaded?: WebhookCleanupRow[]
 ): Promise<void> {
   try {
+    const webhooksToCleanup = preloaded ?? (await selectWebhooksForCleanup([workflowId]))
+    if (webhooksToCleanup.length === 0) return
     const { cleanupExternalWebhook } = await import('@/lib/webhooks/provider-subscriptions')
-    const webhooksToCleanup = await db
-      .select({
-        webhook: webhook,
-        workflow: {
-          id: workflow.id,
-          userId: workflow.userId,
-          workspaceId: workflow.workspaceId,
-        },
-      })
-      .from(webhook)
-      .innerJoin(workflow, eq(webhook.workflowId, workflow.id))
-      .where(eq(webhook.workflowId, workflowId))
 
     for (const webhookData of webhooksToCleanup) {
       try {
@@ -234,21 +264,76 @@ export async function restoreWorkflow(
   }
 }
 
+/**
+ * Archives the still-active workflows among `workflowIds` in one transaction, a fixed number of
+ * statements per batch, then announces each archive after commit. Returns how many it archived:
+ * a workflow another archive got to first is neither counted nor announced twice.
+ */
 async function archiveWorkflows(
   workflowIds: string[],
   options: ArchiveWorkflowOptions
 ): Promise<number> {
   const uniqueWorkflowIds = Array.from(new Set(workflowIds))
-  let archivedCount = 0
+  if (uniqueWorkflowIds.length === 0) return 0
+  const now = options.archivedAt ?? new Date()
 
-  for (const workflowId of uniqueWorkflowIds) {
-    const result = await archiveWorkflow(workflowId, options)
-    if (result.archived) {
-      archivedCount += 1
+  const archived = await db.transaction(async (tx) => {
+    const rows: Array<{ id: string; workspaceId: string | null; serverIds: string[] }> = []
+    for (const batch of chunkArray(uniqueWorkflowIds, WORKFLOW_ARCHIVE_BATCH_SIZE)) {
+      // No row lock here: the archive takes its locks in the order every other archive path
+      // does (dependents, then the workflow row), and its final update reports what it archived.
+      const active = await tx
+        .select({ id: workflow.id, workspaceId: workflow.workspaceId })
+        .from(workflow)
+        .where(and(inArray(workflow.id, batch), isNull(workflow.archivedAt)))
+      if (active.length === 0) continue
+      const workspaceIdById = new Map(active.map((row) => [row.id, row.workspaceId]))
+      const archived = await archiveWorkflowBatchInTransaction(
+        tx,
+        active.map((row) => row.id),
+        now
+      )
+      for (const row of archived) {
+        rows.push({ ...row, workspaceId: workspaceIdById.get(row.id) ?? null })
+      }
     }
-  }
+    return rows
+  })
 
-  return archivedCount
+  if (archived.length === 0) return 0
+  // A failed batch read leaves each workflow to read its own webhooks, as a single archive does.
+  const webhooksByWorkflow = await loadWebhooksForCleanup(archived.map((row) => row.id)).catch(
+    (error: unknown) => {
+      logger.warn('Batched webhook read for archive cleanup failed', {
+        requestId: options.requestId,
+        error,
+      })
+      return undefined
+    }
+  )
+  const cleanupErrors: unknown[] = []
+  await mapWithConcurrency(archived, ARCHIVE_NOTIFICATION_CONCURRENCY, (row) =>
+    finishWorkflowArchive(
+      row.id,
+      row.workspaceId,
+      row.serverIds,
+      options,
+      webhooksByWorkflow?.get(row.id)
+    ).catch((error: unknown) => {
+      if (options.strictExternalCleanup) {
+        cleanupErrors.push(error)
+        return
+      }
+      logger.warn('Post-archive notification failed', {
+        workflowId: row.id,
+        requestId: options.requestId,
+        error,
+      })
+    })
+  )
+  if (cleanupErrors.length > 0) throw cleanupErrors[0]
+
+  return archived.length
 }
 
 export async function archiveWorkflowsForWorkspace(
@@ -390,15 +475,45 @@ export async function disableUserResources(userId: string): Promise<void> {
 }
 
 /**
- * Durable archive state shared by single-workflow and compound Project archival. Each
- * statement covers the whole batch, so the round trips do not grow with its size.
+ * Archives one batch (at most {@link WORKFLOW_ARCHIVE_BATCH_SIZE}) of active workflows in the
+ * caller's transaction. Returns each workflow this call archived with the deployed MCP servers
+ * it was a tool on, for {@link finishWorkflowArchive} after commit.
  */
-export async function archiveWorkflowsInTransaction(
+export async function archiveWorkflowBatchInTransaction(
   tx: DbTransaction,
   workflowIds: readonly string[],
   now: Date
-): Promise<void> {
-  if (workflowIds.length === 0) return
+): Promise<Array<{ id: string; serverIds: string[] }>> {
+  if (workflowIds.length === 0) return []
+  const tools = await tx
+    .select({ workflowId: workflowMcpTool.workflowId, serverId: workflowMcpTool.serverId })
+    .from(workflowMcpTool)
+    .where(
+      and(inArray(workflowMcpTool.workflowId, [...workflowIds]), isNull(workflowMcpTool.archivedAt))
+    )
+  const serverIdsByWorkflow = new Map<string, string[]>()
+  for (const tool of tools) {
+    const serverIds = serverIdsByWorkflow.get(tool.workflowId)
+    if (serverIds) serverIds.push(tool.serverId)
+    else serverIdsByWorkflow.set(tool.workflowId, [tool.serverId])
+  }
+  const archivedIds = await archiveWorkflowsInTransaction(tx, workflowIds, now)
+  return workflowIds
+    .filter((id) => archivedIds.has(id))
+    .map((id) => ({ id, serverIds: serverIdsByWorkflow.get(id) ?? [] }))
+}
+
+/**
+ * Durable archive state shared by single-workflow and batch archival. Each
+ * statement covers the whole batch, so the round trips do not grow with its size. Returns the
+ * workflows this call archived, leaving out any already archived.
+ */
+async function archiveWorkflowsInTransaction(
+  tx: DbTransaction,
+  workflowIds: readonly string[],
+  now: Date
+): Promise<Set<string>> {
+  if (workflowIds.length === 0) return new Set()
   await supersedeInFlightDeploymentOperations(tx, workflowIds)
   await releaseWebhookPathClaims(tx, workflowIds)
 
@@ -455,7 +570,7 @@ export async function archiveWorkflowsInTransaction(
       )
     )
 
-  await tx
+  const archived = await tx
     .update(workflow)
     .set({
       archivedAt: now,
@@ -464,6 +579,8 @@ export async function archiveWorkflowsInTransaction(
       isPublicApi: false,
     })
     .where(and(inArray(workflow.id, workflowIds), isNull(workflow.archivedAt)))
+    .returning({ id: workflow.id })
+  return new Set(archived.map((row) => row.id))
 }
 
 /** Best-effort external notifications run only after durable archive state commits. */
@@ -471,7 +588,9 @@ export async function finishWorkflowArchive(
   workflowId: string,
   workspaceId: string | null,
   serverIds: string[],
-  options: ArchiveWorkflowOptions
+  options: ArchiveWorkflowOptions,
+  /** The workflow's webhooks, when a batch caller already read them; read here otherwise. */
+  webhooks?: WebhookCleanupRow[]
 ): Promise<void> {
   try {
     PlatformEvents.workflowDeleted({
@@ -487,7 +606,8 @@ export async function finishWorkflowArchive(
   await cleanupExternalWebhooksForWorkflow(
     workflowId,
     options.requestId,
-    options.strictExternalCleanup
+    options.strictExternalCleanup,
+    webhooks
   )
 
   if (workspaceId) {

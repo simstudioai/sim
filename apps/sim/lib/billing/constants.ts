@@ -128,3 +128,10 @@ export const INVOICE_DAYS_UNTIL_DUE = 30
 
 /** Average calendar month in milliseconds, for pricing a billing period by its months. */
 export const AVERAGE_MONTH_MS = 30.44 * 24 * 60 * 60 * 1000
+
+/**
+ * Checkout metadata key a Pro checkout sets to skip the free trial. Honored only for an account
+ * whose trial was canceled for a prepaid card, the one case a trial checkout can never complete.
+ * Better Auth also copies checkout metadata onto the Stripe subscription, so the key stays there.
+ */
+export const SKIP_PRO_TRIAL_METADATA_KEY = 'skipTrial'

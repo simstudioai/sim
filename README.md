@@ -12,11 +12,11 @@
 
 <p align="center">
   <a href="https://sim.ai" target="_blank" rel="noopener noreferrer">
-    <img src="apps/sim/public/static/readme-banner.png" alt="Sim — Integrate, Context, Build, and Monitor AI agents" width="100%"/>
+    <img src="apps/sim/public/static/readme-banner.png" alt="Sim — translates company workflows into background agents" width="100%"/>
   </a>
 </p>
 
-<p align="center">A workspace to build, deploy and manage AI agents and workflows.</p>
+<p align="center">Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Open source.</p>
 
 ## Quickstart
 
