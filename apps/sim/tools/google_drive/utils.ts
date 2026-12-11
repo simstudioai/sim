@@ -320,6 +320,7 @@ export async function collectRevisions(
   const revisions: GoogleDriveRevision[] = []
   let pageToken: string | undefined
   for (let page = 0; page < MAX_REVISION_PAGES; page++) {
+    signal?.throwIfAborted()
     let data: GoogleDriveRevisionsPage
     try {
       data = await fetchPage(pageToken)
@@ -337,6 +338,7 @@ export async function collectRevisions(
     pageToken = data.nextPageToken
     if (!pageToken || revisions.length >= MAX_REVISIONS) break
   }
+  signal?.throwIfAborted()
   return revisions.slice(0, MAX_REVISIONS)
 }
 
