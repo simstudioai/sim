@@ -2,13 +2,14 @@
 
 import { type ComponentType, useState } from 'react'
 import { ChipConfirmModal, ChipLink, ChipModalError, ChipSwitch, cn, toast } from '@sim/emcn'
-import { FileText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
+import { FileText, MessageSquareText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
+import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
 import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
 import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
@@ -16,6 +17,9 @@ import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
+import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
+import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
@@ -108,8 +112,14 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const opensByDefault = unsummarized && hasSpeech(transcript)
   const transcriptOpen =
     panel === 'transcript' || line !== null || (panel === null && opensByDefault)
-  const closeTranscript = () =>
-    void setPanel({ panel: opensByDefault ? 'closed' : null, line: null })
+  const closePanel = () => void setPanel({ panel: opensByDefault ? 'closed' : null, line: null })
+  const showLine = (next: number) => void setPanel({ panel: 'transcript', line: next })
+  const { mothershipAvailable, searchAccess } = useOrganizationContext()
+  const canAsk = mothershipAvailable && searchAccess.memberScoped
+  const askOpen = canAsk && panel === 'ask' && !transcriptOpen
+  const recording = useRecording()
+  const { resume } = useRecordMeeting(organizationId)
+  const resumable = recording?.meetingId === meeting.id && recording.resumableUntil !== null
   const stopped = meeting.status !== 'recording' && meeting.status !== 'paused'
   const { Content } = (meeting.isOwner && TABS.find(({ value }) => value === tab)) || TABS[0]
   const description = describeMeeting(meeting)
@@ -162,9 +172,25 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
             icon: FileText,
             active: transcriptOpen,
             onSelect: transcriptOpen
-              ? closeTranscript
-              : () => void setPanel({ panel: 'transcript' }),
+              ? closePanel
+              : () => void setPanel({ panel: 'transcript', line: null }),
           },
+          ...(canAsk
+            ? [
+                {
+                  id: 'ask',
+                  text: 'Ask',
+                  icon: MessageSquareText,
+                  active: askOpen,
+                  onSelect: askOpen
+                    ? closePanel
+                    : () => void setPanel({ panel: 'ask', line: null }),
+                },
+              ]
+            : []),
+          ...(resumable
+            ? [{ id: 'resume', text: 'Resume', icon: Mic, onSelect: () => void resume() }]
+            : []),
           ...(meeting.isOwner && stopped
             ? [
                 {
@@ -179,7 +205,12 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         ]}
       />
       <div className='@container flex min-h-0 flex-1'>
-        <div className={cn('min-w-0 flex-1 overflow-y-auto', transcriptOpen && '@max-3xl:hidden')}>
+        <div
+          className={cn(
+            'min-w-0 flex-1 overflow-y-auto',
+            (transcriptOpen || askOpen) && '@max-3xl:hidden'
+          )}
+        >
           <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
             <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
               <MeetingStatus status={meeting.status} />
@@ -202,8 +233,16 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
             organizationId={organizationId}
             meeting={meeting}
             line={line}
-            onLineChange={(next) => void setPanel({ line: next })}
-            onClose={closeTranscript}
+            onLineChange={showLine}
+            onClose={closePanel}
+          />
+        )}
+        {askOpen && (
+          <AskPanel
+            organizationId={organizationId}
+            meeting={meeting}
+            onLineSelect={showLine}
+            onClose={closePanel}
           />
         )}
       </div>

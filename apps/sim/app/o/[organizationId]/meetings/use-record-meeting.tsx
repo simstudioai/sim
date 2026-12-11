@@ -1,0 +1,89 @@
+'use client'
+
+import { useState } from 'react'
+import type { DesktopMeetingActionResult } from '@sim/desktop-bridge'
+import { ChipConfirmModal, toast } from '@sim/emcn'
+import { Mic } from '@sim/emcn/icons'
+import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
+import { NO_RECORDER, REFUSALS } from '@/app/o/[organizationId]/meetings/recording'
+import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
+import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
+
+function explainRefusal(result: DesktopMeetingActionResult): void {
+  const message = result.ok ? undefined : REFUSALS[result.reason]
+  if (message) toast.error(message)
+}
+
+async function tellNoRecorder(): Promise<void> {
+  const reason = await explainNoRecorder()
+  toast(NO_RECORDER[reason], {
+    action:
+      reason === 'browser'
+        ? {
+            label: 'Download',
+            onClick: () => window.location.assign('/api/desktop/update/download'),
+          }
+        : undefined,
+  })
+}
+
+/**
+ * Recording an organization's meetings on this Mac. `start` and `resume` must be called straight
+ * from a click: Sim Desktop refuses them without one. It reminds people to tell the others itself.
+ */
+export function useRecordMeeting(organizationId: string) {
+  const recording = useRecording()
+  const policy = useRecordingPolicy(organizationId)
+  const [elsewhere, setElsewhere] = useState(false)
+  const recorder = getMeetingRecorder()
+  const active = recording?.phase === 'recording' || recording?.phase === 'paused'
+
+  const start = async (takeover = false) => {
+    if (!recorder) return tellNoRecorder()
+    const result = await recorder.start({ organizationId, takeover })
+    if (!result.ok && result.reason === 'recording_elsewhere') {
+      setElsewhere(true)
+      return
+    }
+    setElsewhere(false)
+    if (!result.ok && result.reason === 'already_recording') return recorder.openWindow()
+    explainRefusal(result)
+  }
+
+  const resume = async () => {
+    const result = await recorder?.resume()
+    if (result) explainRefusal(result)
+  }
+
+  const forbidden = policy.data?.canRecord === false
+  const action: ResourceAction =
+    recorder && active
+      ? {
+          id: 'record',
+          text: 'Open recording',
+          icon: Mic,
+          onSelect: () => void recorder.openWindow(),
+        }
+      : {
+          id: 'record',
+          text: 'Record',
+          icon: Mic,
+          variant: 'primary',
+          disabled: forbidden,
+          tooltip: forbidden ? REFUSALS.access_removed : undefined,
+          onSelect: () => void start(),
+        }
+
+  const modal = (
+    <ChipConfirmModal
+      open={elsewhere}
+      onOpenChange={setElsewhere}
+      title="You're recording on another Mac"
+      text='Recording here ends that one.'
+      confirm={{ label: 'Record here', variant: 'primary', onClick: () => void start(true) }}
+    />
+  )
+
+  return { action, modal, start, resume }
+}
