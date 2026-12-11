@@ -1226,6 +1226,9 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
             processedParams.attendees = attendeeList
           }
         }
+        if (operation === 'import_event' && Array.isArray(attendees) && attendees.length > 0) {
+          processedParams.attendees = attendees
+        }
 
         if (operation === 'invite' && replaceExisting !== undefined) {
           processedParams.replaceExisting = replaceExisting === true || replaceExisting === 'true'
