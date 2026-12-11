@@ -1917,7 +1917,7 @@ export function Table({
             { text: tableData?.name ?? 'this table', bold: true },
             '? ',
             { text: `All ${tableData?.rowCount ?? 0} rows will be removed.`, error: true },
-            ' You can restore it from Recently Deleted in Settings.',
+            ' You can restore it from Recently deleted in Settings.',
           ]}
           confirm={{
             label: 'Delete',

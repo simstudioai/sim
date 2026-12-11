@@ -1496,7 +1496,7 @@ function TablesContent() {
           { text: activeTable?.name ?? 'this table', bold: true },
           '? ',
           { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.`, error: true },
-          ' You can restore it from Recently Deleted in Settings.',
+          ' You can restore it from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1519,7 +1519,7 @@ function TablesContent() {
           { text: activeFolder?.name ?? 'this folder', bold: true },
           '? ',
           { text: 'Every table and subfolder inside it will be deleted too.', error: true },
-          ' You can restore the tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1545,7 +1545,7 @@ function TablesContent() {
                 : 'All of their rows will be removed.',
             error: true,
           },
-          ' You can restore the tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',

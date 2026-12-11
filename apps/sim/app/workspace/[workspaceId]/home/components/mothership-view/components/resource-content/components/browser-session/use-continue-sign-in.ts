@@ -27,7 +27,7 @@ function continueErrorMessage(error: BrowserContinueSignInError, browserLabel: s
     case 'chrome-not-found':
       return `That ${browserLabel} profile no longer exists. Choose another one.`
     case 'unsupported-page':
-      return 'This page cannot be opened in another browser.'
+      return 'This page cannot be continued in another browser.'
     case 'launch-failed':
       return `Failed to open ${browserLabel}. Open it, then try again.`
     default:

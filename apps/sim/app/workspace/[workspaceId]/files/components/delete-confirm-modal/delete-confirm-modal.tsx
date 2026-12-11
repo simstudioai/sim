@@ -30,8 +30,8 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
       ? 'This will also delete files and folders inside any selected folders.'
       : 'This will also delete files and folders inside it.'
     : totalCount > 1
-      ? 'You can restore them from Recently Deleted in Settings.'
-      : 'You can restore it from Recently Deleted in Settings.'
+      ? 'You can restore them from Recently deleted in Settings.'
+      : 'You can restore it from Recently deleted in Settings.'
 
   return (
     <ChipConfirmModal

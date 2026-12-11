@@ -95,22 +95,13 @@ export function DeleteModal({
           : 'Its API, chat, schedules, and triggers will stop working.',
         error: true,
       }
-      const restoreNote = isMultiple
-        ? ' Past runs stay in Logs. You can restore them from Recently Deleted in Settings, but must redeploy them.'
-        : ' Past runs stay in Logs. You can restore it from Recently Deleted in Settings, but must redeploy it.'
       if (isMultiple) {
-        return [
-          'Delete ',
-          { text: displayNames.join(', '), bold: true },
-          '? ',
-          warning,
-          restoreNote,
-        ]
+        return ['Delete ', { text: displayNames.join(', '), bold: true }, '? ', warning]
       }
       if (isSingle && displayNames.length > 0) {
-        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning, restoreNote]
+        return ['Delete ', { text: displayNames[0], bold: true }, '? ', warning]
       }
-      return ['Delete this workflow? ', warning, restoreNote]
+      return ['Delete this workflow? ', warning]
     }
 
     if (itemType === 'folder') {
@@ -182,7 +173,7 @@ export function DeleteModal({
         ...buildDescriptionSegments(),
         ' ',
         RESTORABLE_TYPES.has(itemType)
-          ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings.`
+          ? `You can restore ${isMultiple || itemType === 'mixed' ? 'them' : 'it'} from Recently deleted in Settings${itemType === 'workflow' ? ', then redeploy' : ''}.`
           : 'This cannot be undone.',
       ]}
       confirm={{

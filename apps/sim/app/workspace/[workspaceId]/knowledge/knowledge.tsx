@@ -1614,7 +1614,7 @@ function KnowledgeContent() {
         text={[
           'Delete ',
           { text: folderPendingDelete?.name ?? 'this folder', bold: true },
-          '? This also deletes the knowledge bases and folders inside it. You can restore them from Recently Deleted in Settings.',
+          '? This also deletes the knowledge bases and folders inside it. You can restore them from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1633,8 +1633,8 @@ function KnowledgeContent() {
           'Delete ',
           { text: bulkDeleteLabel, bold: true },
           selectedFolderIds.length > 0
-            ? '? This also deletes the knowledge bases and folders inside the selected folders. You can restore them from Recently Deleted in Settings.'
-            : '? You can restore them from Recently Deleted in Settings.',
+            ? '? This also deletes the knowledge bases and folders inside the selected folders. You can restore them from Recently deleted in Settings.'
+            : '? You can restore them from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',

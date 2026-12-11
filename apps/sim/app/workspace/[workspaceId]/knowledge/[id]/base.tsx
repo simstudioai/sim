@@ -1386,7 +1386,7 @@ export function KnowledgeBase({
             text: 'All of its documents will be removed.',
             error: true,
           },
-          ' You can restore it from Recently Deleted in Settings.',
+          ' You can restore it from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete knowledge base',
