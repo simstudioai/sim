@@ -741,6 +741,21 @@ describe('speakers', () => {
     expect(labelled()).toEqual({ moved: 'Speaker 2', plain: 'Speaker 3' })
   })
 
+  it('sends a label changed while the old one was on its way', async () => {
+    await startRecording()
+    say('corrected', { ref: 'others:1:0' })
+    await advance(3 * SECOND)
+    speaker('others:1:0', 'Speaker 1')
+    sim.fault = (action) => {
+      if (action === 'segments') speaker('others:1:0', 'Speaker 2')
+      return null
+    }
+    await advance(3 * SECOND)
+    sim.fault = () => null
+    await advance(3 * SECOND)
+    expect(labelled()).toEqual({ corrected: 'Speaker 2' })
+  })
+
   it('keeps a label through a crash', async () => {
     await startRecording()
     sim.fault = () => 'offline'

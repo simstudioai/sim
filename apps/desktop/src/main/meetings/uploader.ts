@@ -132,10 +132,7 @@ export class MeetingUploader {
         } else if (request === 'labels') {
           await client.label(meeting, speakers)
           if (this.disposed) return null
-          outbox.dropSpeakers(
-            id,
-            speakers.map(({ seq }) => seq)
-          )
+          outbox.dropSpeakers(id, speakers)
         } else {
           await client.stop(meeting, meeting.capture)
           if (this.disposed) return null
@@ -151,10 +148,7 @@ export class MeetingUploader {
         }
         // A label is never worth holding up a line or the Stop for.
         if (request === 'labels' && (error.failure === 'failed' || error.failure === 'conflict')) {
-          outbox.dropSpeakers(
-            id,
-            speakers.map(({ seq }) => seq)
-          )
+          outbox.dropSpeakers(id, speakers)
           continue
         }
         const seqs = lines.map((line) => line.seq)

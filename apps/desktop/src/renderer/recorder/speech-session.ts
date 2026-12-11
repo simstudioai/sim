@@ -80,7 +80,7 @@ function mainSpeaker(words: unknown): string | null {
     counts.set(word.speaker_id, (counts.get(word.speaker_id) ?? 0) + 1)
   }
   const [main] = [...counts].sort(([, a], [, b]) => b - a)
-  const number = main && /^speaker_(\d+)$/.exec(main[0])?.[1]
+  const number = main && /^speaker_(\d{1,2})$/.exec(main[0])?.[1]
   return number ? `Speaker ${Number(number) + 1}` : null
 }
 

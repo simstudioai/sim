@@ -74,7 +74,8 @@ export interface MeetingOutbox {
   dropLines(id: string, seqs: readonly number[]): void
   /** Forgets lines Sim will never take, and who spoke them. */
   discardLines(id: string, seqs: readonly number[]): void
-  dropSpeakers(id: string, seqs: readonly number[]): void
+  /** Forgets labels as they were sent; one learned for the same line meanwhile stays. */
+  dropSpeakers(id: string, speakers: readonly SpeakerLabel[]): void
   /** Gives lines new numbers, because Sim already holds others under theirs: old to new. */
   renumber(id: string, seqs: readonly number[]): Map<number, number>
   setStage(id: string, stage: Exclude<Stage, 'recording'>): void
@@ -297,9 +298,10 @@ export function createMeetingOutbox(
         meeting.speakers = without(meeting.speakers, seqs)
       })
     },
-    dropSpeakers(id, seqs) {
+    dropSpeakers(id, speakers) {
+      const sent = new Map(speakers.map(({ seq, label }) => [seq, label]))
       update(id, (meeting) => {
-        meeting.speakers = without(meeting.speakers, seqs)
+        meeting.speakers = meeting.speakers.filter(({ seq, label }) => sent.get(seq) !== label)
       })
     },
     renumber(id, seqs) {
