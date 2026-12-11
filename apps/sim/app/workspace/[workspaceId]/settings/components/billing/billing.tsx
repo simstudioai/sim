@@ -365,9 +365,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
     try {
       if (shouldUseOrganizationBillingContext && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
 
       const nextLimit = isOnDemandActive
@@ -402,7 +400,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (context === 'organization' && !billingOrganizationId) {
       portalWindow?.close()
       toast.error('Billing unavailable', {
-        description: 'Organization billing context is unavailable. Please refresh and try again.',
+        description: 'Billing is unavailable. Refresh and try again.',
       })
       return
     }
@@ -438,9 +436,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.cancel) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       const returnUrl = getBaseUrl() + window.location.pathname
@@ -466,9 +462,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     if (!betterAuthSubscription.restore) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error(
-          'Organization billing context is unavailable. Please refresh and try again.'
-        )
+        throw new Error('Billing is unavailable. Refresh and try again.')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       await betterAuthSubscription.restore({ referenceId: referenceId || '' })
@@ -643,11 +637,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                   </span>
                 </Tooltip.Trigger>
                 <Tooltip.Content className='max-w-[260px]'>
-                  <p>
-                    {
-                      "Your usage is above your plan's included amount, so on-demand can't be turned off yet. It turns off once usage drops below it — at the latest when your billing period resets."
-                    }
-                  </p>
+                  <p>{"Can't be turned off until your usage is back within your plan."}</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             ) : (

@@ -128,10 +128,10 @@ export function InboxEnableToggle() {
         srTitle='Disable email inbox'
         title='Disable email inbox'
         text={[
-          'Are you sure you want to disable the inbox',
+          'Disable the inbox',
           config?.address && ' ',
           config?.address && { text: config.address, bold: true },
-          '? Any emails sent to this address after disabling will not be delivered. This action cannot be undone.',
+          '? Any emails sent to this address after disabling will not be delivered. This cannot be undone.',
         ]}
         confirm={{
           label: 'Disable inbox',

@@ -44,7 +44,7 @@ function classifyOAuthRedirectUri(uri: string): OAuthRedirectTarget {
 
 interface OAuthAppPreset {
   label: string
-  description: string
+  description?: string
   matches: (target: OAuthRedirectTarget) => boolean
 }
 
@@ -67,30 +67,25 @@ const isCursorCloud = webOrigins('https://cursor.com', 'https://www.cursor.com')
 export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   claude: {
     label: 'Claude',
-    description: 'Claude on the web, Desktop and mobile',
     matches: webOrigins('https://claude.ai', 'https://claude.com'),
   },
   chatgpt: {
     label: 'ChatGPT',
-    description: 'ChatGPT apps and connectors, including Enterprise',
     matches: webOrigins('https://chatgpt.com'),
   },
   devin: {
     label: 'Devin',
-    description: 'Devin on the web',
     matches: webOrigins('https://api.devin.ai'),
   },
   cursor: {
     label: 'Cursor',
-    description:
-      'Cursor’s app link and cloud agents. Cursor builds that sign in on the member’s device count as command-line apps.',
     matches: (target) =>
       (target.kind === 'scheme' && target.scheme === 'cursor:') || isCursorCloud(target),
   },
   'command-line': {
     label: 'Command-line apps',
     description:
-      'The Sim CLI, Claude Code, Codex CLI, Devin CLI and any other app that signs in on the member’s own device',
+      'Any app on a member’s device, including the Sim CLI, Claude Code, Codex, and some versions of Cursor.',
     matches: (target) => target.kind === 'loopback',
   },
 }

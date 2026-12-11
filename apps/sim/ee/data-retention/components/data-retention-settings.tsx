@@ -407,9 +407,8 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
         <div className='flex items-center gap-1.5'>
           <span className='text-[var(--text-muted)] text-small'>Entity types</span>
           <Info side='top' align='start'>
-            Loose numeric recognizers (US Social Security Number, US bank account number) and Date
-            or time match aggressively and frequently over-redact. Enable these only where false
-            positives are acceptable.
+            US Social Security Number, US bank account number, and Date or time often redact more
+            than intended.
           </Info>
         </div>
         <EntityCheckboxGrid
@@ -619,7 +618,7 @@ function PolicyDetail({
               )}
               {!isOrg && draft.piiOverride && (
                 <span className='text-[var(--text-muted)] text-caption'>
-                  Overriding replaces all three redaction stages for this workspace.
+                  Replaces all of the organization’s redaction settings for this workspace.
                 </span>
               )}
               {showPiiGrid && (
@@ -1032,9 +1031,7 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
   }
 
   if (billingEnabled && !data.isEnterprise) {
-    return (
-      <SettingsEmptyState>Data retention is available on Enterprise plans only.</SettingsEmptyState>
-    )
+    return <SettingsEmptyState>Data retention requires an Enterprise plan.</SettingsEmptyState>
   }
 
   return <DataRetentionForm key={orgId} initialData={data} orgId={orgId} workspaces={workspaces} />

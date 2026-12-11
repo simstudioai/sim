@@ -25,8 +25,7 @@ export interface PermissionGroupPlatformFeature {
  * One sentence, in one place, so the editor and any other surface that has to
  * explain the row say the same thing.
  */
-export const ORGANIZATION_SCOPED_FEATURE_NOTE =
-  "Read from the organization's default group, so it applies organization-wide no matter which group sets it."
+export const ORGANIZATION_SCOPED_FEATURE_NOTE = "Set in the organization's default group."
 
 /**
  * Whether a group editor can decide this key at all.

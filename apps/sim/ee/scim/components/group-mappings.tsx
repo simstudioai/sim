@@ -156,8 +156,7 @@ function AddMapping({ organizationId, groupId, permissionGroups, workspaces }: A
       </div>
       {changesAllMembersPolicy && (
         <p className='text-[var(--text-muted)] text-caption'>
-          This permission group currently governs everyone in its workspaces. Mapping it switches it
-          permanently to selected members. Other members will use the remaining permission policy.
+          This group will apply only to mapped members. This cannot be undone.
         </p>
       )}
     </div>
@@ -312,12 +311,10 @@ export function GroupMappings({
           { text: pendingRemove ? describeMapping(pendingRemove, names) : '', bold: true },
           '? ',
           pendingRemove?.targetKind === 'permission_group'
-            ? 'Members may keep workspace access under a different permission policy.'
-            : 'Directory-managed access from this mapping will be withdrawn unless another mapping grants it. Existing manual access may remain.',
+            ? 'Members may keep access through another permission group.'
+            : 'Members lose this access unless they also have it another way.',
           ...(automaticMatchRemains
-            ? [
-                ' Name matching is enabled and can recreate this mapping. Turn off Match permission groups by name first to keep it removed.',
-              ]
+            ? [' Turn off Match permission groups by name first, or it will come back.']
             : []),
         ]}
         confirm={{

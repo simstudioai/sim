@@ -15,7 +15,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  Info,
   OverflowText,
   Skeleton,
   Switch,
@@ -922,13 +921,6 @@ export function GroupDetail({
           <ChipModalTabs tabs={tabs} value={configTab} onChange={handleTabChange} />
         </div>
 
-        {configTab !== 'general' && (
-          <p className='text-[var(--text-muted)] text-sm'>
-            Allowed permits use. Can request requires admin approval. Unavailable blocks both.
-            Workspace roles and deployment settings still apply.
-          </p>
-        )}
-
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
@@ -956,8 +948,7 @@ export function GroupDetail({
             <SettingsSection label='Default group'>
               <div className='flex items-center justify-between gap-3'>
                 <span className='text-[var(--text-muted)] text-small'>
-                  Applies to everyone in the organization not assigned to another group, including
-                  external workspace members
+                  Applies to everyone not in another group, including external members
                 </span>
                 <Switch
                   checked={viewingGroup.isDefault}
@@ -1172,12 +1163,6 @@ export function GroupDetail({
             {filteredToolBlocks.length > 0 && (
               <SettingsSection
                 label='Integrations and Triggers'
-                headerAccessory={
-                  <Info side='top' label='About integration and trigger permissions'>
-                    Choose access for an integration, then expand it to set individual tools. Parent
-                    restrictions apply to every tool.
-                  </Info>
-                }
                 action={
                   <PermissionBulkSelect
                     targets={filteredToolBlocks.map((block) => ({
@@ -1280,11 +1265,11 @@ export function GroupDetail({
         srTitle='Delete Permission Group'
         title='Delete Permission Group'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: viewingGroup.name, bold: true },
           '? ',
           { text: 'All members will be removed from this group.', error: true },
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',

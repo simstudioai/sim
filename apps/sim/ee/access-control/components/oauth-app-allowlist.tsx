@@ -45,9 +45,7 @@ export function OAuthAppAllowlist({
   const addOrigins = (inputs: string[]) => {
     const added = inputs.map(toOAuthAppOrigin).filter((origin) => origin !== null)
     if (added.length !== inputs.length) {
-      setError(
-        'Enter an HTTPS address, such as https://example.com. A pasted callback URL is saved as its address.'
-      )
+      setError('Enter an HTTPS address, such as https://example.com.')
       return false
     }
     setError(null)
@@ -94,9 +92,11 @@ export function OAuthAppAllowlist({
                 />
                 <span className='flex min-w-0 flex-col'>
                   <span className='text-sm'>{OAUTH_APPS[id].label}</span>
-                  <span className='text-[var(--text-muted)] text-caption'>
-                    {OAUTH_APPS[id].description}
-                  </span>
+                  {OAUTH_APPS[id].description && (
+                    <span className='text-[var(--text-muted)] text-caption'>
+                      {OAUTH_APPS[id].description}
+                    </span>
+                  )}
                 </span>
               </label>
             ))}
@@ -123,12 +123,6 @@ export function OAuthAppAllowlist({
           )}
         </>
       )}
-      <p className='text-[var(--text-muted)] text-caption'>
-        {value === null
-          ? 'Members can connect any app.'
-          : 'Members can connect only these apps. Apps that sign in on the member’s device can’t be told apart, so command-line apps are allowed together.'}{' '}
-        Personal API keys are governed separately.
-      </p>
     </div>
   )
 }

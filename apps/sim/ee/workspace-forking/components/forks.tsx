@@ -180,7 +180,7 @@ export function Forks() {
       })
       if (result.pendingActivations.length > 0) {
         toast.warning(`Undid sync from "${undoableRun.otherName}"`, {
-          description: `${result.pendingActivations.length} restored deployment(s) are still activating. Undo stays available until they finish, in case a retry is needed.`,
+          description: `${result.pendingActivations.length} restored deployment(s) are still activating.`,
         })
       } else {
         toast.success(`Undid sync from "${undoableRun.otherName}"`)
@@ -365,9 +365,7 @@ export function Forks() {
                   </div>
                 ) : (
                   <SettingsEmptyState variant='inline'>
-                    {searchTerm.trim()
-                      ? `No forks found matching "${searchTerm}"`
-                      : 'No forks yet — click "Create fork" above to get started'}
+                    {searchTerm.trim() ? `No forks found matching "${searchTerm}"` : 'No forks yet'}
                   </SettingsEmptyState>
                 )}
               </SettingsSection>
@@ -410,7 +408,7 @@ export function Forks() {
         text={[
           'This permanently removes the fork relationship with ',
           { text: confirmUnlink?.name ?? '', bold: true },
-          ". Both workspaces stay exactly as they are, but they will no longer appear in each other's fork lists, and syncing between them stops.",
+          '. Both workspaces are kept, but they can no longer sync.',
         ]}
         confirm={{
           label: 'Disconnect',
@@ -421,10 +419,7 @@ export function Forks() {
       >
         <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
-          <span>
-            This cannot be undone — the saved mappings and sync history for this pair are deleted,
-            and forking again creates a brand-new workspace.
-          </span>
+          <span>Their mappings and sync history will be deleted. This cannot be undone.</span>
         </div>
       </ChipConfirmModal>
 
@@ -447,10 +442,7 @@ export function Forks() {
       >
         <div className='flex items-start gap-1.5 px-2 text-[var(--text-secondary)] text-caption'>
           <TriangleAlert className='mt-[1px] size-[14px] shrink-0' />
-          <span>
-            Resources copied into this workspace during syncs may remain afterward — rollback
-            restores workflows to their prior versions but does not remove copied resources.
-          </span>
+          <span>Copied resources are not removed.</span>
         </div>
       </ChipConfirmModal>
     </>

@@ -74,8 +74,7 @@ export function SearchMcpConnection({ endpoint, allowedApps }: SearchMcpConnecti
   if (!option) {
     return (
       <p className='text-[var(--text-muted)] text-sm'>
-        Your organization’s policy allows no apps to connect to Sim Search. Contact an organization
-        admin to allow one.
+        Your organization doesn’t allow any of these apps. Contact an organization admin to add one.
       </p>
     )
   }

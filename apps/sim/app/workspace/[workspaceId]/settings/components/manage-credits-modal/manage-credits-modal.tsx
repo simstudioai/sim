@@ -123,11 +123,7 @@ export function ManageCreditsModal({
           title={
             <span className='inline-flex items-center gap-1.5'>
               Credit limit
-              <Info side='top'>
-                {
-                  "Set in credits — Sim's usage unit (1,000 credits = $5). Caps this member's usage across this organization's workspaces each billing period."
-                }
-              </Info>
+              <Info side='top'>{'Maximum credits per billing period. 1,000 credits = $5.'}</Info>
             </span>
           }
           value={draft}

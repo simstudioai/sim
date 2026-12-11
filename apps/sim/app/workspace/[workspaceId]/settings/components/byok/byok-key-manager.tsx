@@ -79,10 +79,8 @@ interface BYOKKeyManagerBaseProps {
   sections?: BYOKProviderSection[]
   /** Optional subtitle shown above the provider list. */
   description?: string
-  /** Human-readable scope used in key modal copy. */
-  scopeLabel?: string
-  /** Optional usage/security copy that replaces the add/update modal default. */
-  keyUsageDescription?: string
+  /** Optional security copy shown in the add/update modal. */
+  keyUsageDescription?: string | ((providerId: string) => string | undefined)
   /** Consequence shown when deleting a provider's last stored key. */
   lastKeyDeleteMessage?: string
   /** Show the provider search box (hidden when there are only a couple). */
@@ -171,9 +169,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     capabilities = DEFAULT_CAPABILITIES,
     sections,
     description,
-    scopeLabel = 'this workspace',
     keyUsageDescription,
-    lastKeyDeleteMessage = 'This workspace will revert to using platform hosted keys.',
+    lastKeyDeleteMessage = 'This workspace will go back to using Sim’s keys.',
     showSearch = true,
   } = props
 
@@ -214,6 +211,10 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
 
   const showNoResults = searchTerm.trim() !== '' && filteredProviders.length === 0
   const editingMeta = providers.find((p) => p.id === editing?.providerId)
+  const resolvedKeyUsageDescription =
+    typeof keyUsageDescription === 'function'
+      ? keyUsageDescription(editing?.providerId ?? '')
+      : keyUsageDescription
   const deleteMeta = providers.find((p) => p.id === deleteConfirm?.providerId)
   const managingMeta = providers.find((p) => p.id === managingProviderId) ?? null
   const isUpdatingExistingKey = props.multiKey
@@ -425,12 +426,11 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           )}
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
-            {keyUsageDescription ??
-              (props.multiKey
-                ? `Requests are distributed evenly across all ${editingMeta?.name} keys in ${scopeLabel}. Your key is encrypted and stored securely.`
-                : `This key will be used for all ${editingMeta?.name} requests in ${scopeLabel}. Your key is encrypted and stored securely.`)}
-          </p>
+          {resolvedKeyUsageDescription && (
+            <p className='px-2 text-[var(--text-secondary)] text-sm'>
+              {resolvedKeyUsageDescription}
+            </p>
+          )}
           {editingEndpoint && (
             <ChipModalField
               type='input'
@@ -529,13 +529,13 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
         srTitle='Delete API Key'
         title='Delete API Key'
         text={[
-          'Are you sure you want to delete the ',
+          'Delete the ',
           { text: deleteMeta?.name ?? 'selected', bold: true },
           ' API key? ',
           isDeletingLastKey
             ? { text: lastKeyDeleteMessage, error: true }
             : `Requests will continue using the remaining ${deleteMeta?.name ?? 'provider'} keys.`,
-          ' This action cannot be undone.',
+          ' This cannot be undone.',
         ]}
         confirm={{
           label: 'Delete',
