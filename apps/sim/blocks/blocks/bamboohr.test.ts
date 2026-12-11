@@ -66,12 +66,20 @@ function sentBody(tool: (typeof WRITES)[number]['tool'], params: Params): unknow
   return build({ ...params, accessToken: 'token', domain: 'acme' })
 }
 
+function sentUrl(tool: (typeof WRITES)[number]['tool'], params: Params): unknown {
+  const build: unknown = tool.request.url
+  if (typeof build !== 'function') throw new Error(`${tool.id} has no URL builder`)
+  return build({ ...params, accessToken: 'token', domain: 'acme' })
+}
+
 describe.each(WRITES)('$tool.id sends only what its author set ($args)', ({ tool, args, body }) => {
   it('from the editor', () => {
     const stored: Params = { ...EDITOR_FIELDS, values: undefined, ...args, operation: tool.id }
     const inputs = 'values' in args ? { ...stored, values: JSON.stringify(args.values) } : stored
     const mapped = BambooHRBlock.tools.config?.params?.(inputs) ?? {}
-    expect(sentBody(tool, { ...inputs, ...mapped })).toEqual(body)
+    const params = { ...inputs, ...mapped }
+    expect(sentBody(tool, params)).toEqual(body)
+    expect(sentUrl(tool, params)).toBe(sentUrl(tool, args))
   })
 
   it('from an agent', () => {

@@ -86,6 +86,8 @@ async function callBambooHR(
   const text = await readResponseTextWithLimit(response, {
     maxBytes: MAX_RESPONSE_BYTES,
     label: 'BambooHR webhook response',
+    // BambooHR documents some refusals as having no body; their status must still be reported.
+    allowNoBodyFallback: true,
   })
   let data: unknown = null
   try {
@@ -115,13 +117,18 @@ function getSubscriptionUrl(webhook: Record<string, unknown>): string {
   return url.toString()
 }
 
-async function findWebhookIds(connection: BambooHRConnection, url: string): Promise<string[]> {
+/** The webhooks the connected user owns, which are the only ones BambooHR lets them delete. */
+async function listWebhooks(
+  connection: BambooHRConnection
+): Promise<{ id: string; url: string | null }[]> {
   const result = await callBambooHR(connection, 'GET', '')
   if (!result.ok) throw failure('lookup', result)
   return toArray(toRecord(result.data).webhooks)
     .map(toRecord)
-    .filter((webhook) => webhook.url === url)
-    .flatMap(({ id }) => bambooHRIdOrNull(id) ?? [])
+    .flatMap(({ id, url }) => {
+      const webhookId = bambooHRIdOrNull(id)
+      return webhookId ? { id: webhookId, url: toStringOrNull(url) } : []
+    })
 }
 
 async function removeWebhook(connection: BambooHRConnection, id: string): Promise<void> {
@@ -265,8 +272,8 @@ export const bamboohrHandler: WebhookProviderHandler = {
     // key, which cannot be read back. A live registration can share its URL, so only a candidate
     // is cleared.
     if (webhook.registrationStatus === 'candidate') {
-      for (const staleId of await findWebhookIds(connection, url)) {
-        await removeWebhook(connection, staleId)
+      for (const existing of await listWebhooks(connection)) {
+        if (existing.url === url) await removeWebhook(connection, existing.id)
       }
     }
     const result = await callBambooHR(connection, 'POST', '', {
@@ -298,15 +305,24 @@ export const bamboohrHandler: WebhookProviderHandler = {
       const connection = await getConnection(config, requestId)
       if (!connection) throw new Error('Missing BambooHR account for webhook deletion')
       const externalId = toStringOrNull(config.externalId)
-      // Webhook IDs are only unique within a company, so one stored for another company must not
-      // be used here: it could name a webhook Sim did not create.
-      if (externalId && config.apiDomain !== connection.origin) {
-        throw new Error('The BambooHR account was reconnected to a different company')
+      // Webhook IDs are only unique within a company, so one stored for another company could name
+      // a webhook Sim did not create.
+      const isSameCompany = !externalId || config.apiDomain === connection.origin
+      const url = getSubscriptionUrl(webhook)
+      const owned = isSameCompany ? await listWebhooks(connection) : []
+      const targets = owned.filter((existing) =>
+        externalId ? existing.id === externalId : existing.url === url
+      )
+      if (externalId && targets.length === 0) {
+        // Already deleted, or made by a user or company this account no longer is. Failing here
+        // could never succeed, and would block the rest of the cleanup.
+        logger.warn('The connected BambooHR account has no such webhook to delete', {
+          requestId,
+          externalId,
+          isSameCompany,
+        })
       }
-      const ids = externalId
-        ? [externalId]
-        : await findWebhookIds(connection, getSubscriptionUrl(webhook))
-      for (const id of ids) await removeWebhook(connection, id)
+      for (const { id } of targets) await removeWebhook(connection, id)
     } catch (error) {
       if (strict) throw error
       logger.warn('BambooHR webhook deletion failed', error, { requestId })

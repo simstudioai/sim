@@ -196,17 +196,31 @@ describe('BambooHR webhook registration', () => {
       strict: true,
     })
 
+  const deletedUrls = () =>
+    requests.filter(({ method }) => method === 'DELETE').map(({ url }) => url)
+  const ACME = 'https://acme.bamboohr.com'
+
   it('deletes the webhook it stored, not a newer one on the same URL', async () => {
-    existing = [{ id: '12', url: URL_1 }]
-    await remove({ externalId: '9', apiDomain: 'https://acme.bamboohr.com' })
-    expect(requests.map(({ url }) => url)).toEqual(['https://acme.bamboohr.com/api/v1/webhooks/9'])
+    existing = [
+      { id: '9', url: URL_1 },
+      { id: '12', url: URL_1 },
+    ]
+    await remove({ externalId: '9', apiDomain: ACME })
+    expect(deletedUrls()).toEqual([`${ACME}/api/v1/webhooks/9`])
   })
 
-  it("never deletes by another company's webhook ID", async () => {
-    await expect(
-      remove({ externalId: '9', apiDomain: 'https://other.bamboohr.com' })
-    ).rejects.toThrow('different company')
-    expect(mockFetch).not.toHaveBeenCalled()
+  it("leaves another user's or company's webhook without blocking cleanup for good", async () => {
+    existing = [{ id: '12', url: URL_1 }]
+    await remove({ externalId: '9', apiDomain: ACME })
+    expect(deletedUrls()).toEqual([])
+    existing = [{ id: '9', url: 'https://other.test/hook' }]
+    await remove({ externalId: '9', apiDomain: 'https://other.bamboohr.com' })
+    expect(deletedUrls()).toEqual([])
+  })
+
+  it('reports cleanup that failed for a passing reason, so it is retried', async () => {
+    mockFetch.mockResolvedValue(new Response(null, { status: 503 }))
+    await expect(remove({ externalId: '9', apiDomain: ACME })).rejects.toThrow('503')
   })
 
   it("never sends another provider's token", async () => {
