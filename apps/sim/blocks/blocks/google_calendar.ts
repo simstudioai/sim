@@ -1194,6 +1194,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
           subscribeCalendarId,
           calendarColorId,
           importStatus,
+          importSummary,
           settingsSyncToken,
           settingsPageToken,
           ...rest
@@ -1304,6 +1305,11 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
 
         if (operation === 'import_event') {
           processedParams.status = importStatus || toolCallArg(context, processedParams.status)
+          processedParams.summary = blockFieldOrToolArg(
+            context,
+            importSummary,
+            processedParams.summary
+          )
         }
 
         const listTimeZone = processedParams.listTimeZone
@@ -1412,6 +1418,7 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
     },
     iCalUID: { type: 'string', description: 'iCalendar UID of the event to import' },
     importStatus: { type: 'string', description: 'Imported event status' },
+    importSummary: { type: 'string', description: 'Imported event title' },
     subscribeCalendarId: { type: 'string', description: 'Calendar ID to add to the list' },
     calendarColorId: { type: 'string', description: 'Calendar color ID' },
     backgroundColor: { type: 'string', description: 'Calendar background color (hex)' },
@@ -1498,7 +1505,7 @@ export const GoogleCalendarV2Block: BlockConfig = {
       required: true,
     },
     {
-      id: 'summary',
+      id: 'importSummary',
       title: 'Event Title',
       type: 'short-input',
       placeholder: 'Meeting with team',
