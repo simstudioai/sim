@@ -94,8 +94,11 @@ export function significantTerms(query: string): string[] {
 const isStopword = (term: string) =>
   STOPWORDS.has(term.toLowerCase()) && !(term.length === 2 && term === term.toUpperCase())
 
-/** A qualifier such as `repo:org/name` or `-path:docs/`, which narrows a search but finds nothing alone. */
-const QUALIFIER = /^-?[\w.-]+:\S/
+/**
+ * A qualifier such as `repo:org/name` or `-path:docs/`, which narrows a search but finds nothing
+ * alone. Its value is matched as written, so it keeps any punctuation; a URL is not one.
+ */
+const QUALIFIER = /^-?[\w.-]+:(?!\/\/)\S/
 
 /** Syntax relating words to each other: a quoted phrase, a group, or a boolean operator. */
 const SEARCH_SYNTAX = /["()|]|(?:^|\s)(?:AND|OR|NOT)(?:\s|$)/
@@ -113,7 +116,7 @@ export function withoutStopwords(query: string): string {
   if (SEARCH_SYNTAX.test(text)) return text
   const kept = text
     .split(/\s+/)
-    .map((word) => word.replace(/[.,;:!?]+$/, ''))
+    .map((word) => (QUALIFIER.test(word) ? word : word.replace(/[.,;:!?]+$/, '')))
     .filter((word) => word && !isStopword(word))
   const terms = kept.filter((word) => !QUALIFIER.test(word) && !word.startsWith('-'))
   return terms.length ? kept.join(' ') : text

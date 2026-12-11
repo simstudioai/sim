@@ -125,6 +125,11 @@ describe('text match clauses', () => {
       )
     })
 
+    it('keeps a qualifier value whole, and treats a URL as a search term', () => {
+      expect(withoutStopwords('the label:urgent! cache')).toBe('label:urgent! cache')
+      expect(withoutStopwords('how to https://example.com/docs.')).toBe('https://example.com/docs')
+    })
+
     it('keeps a query using search syntax as written', () => {
       for (const query of ['"how to" in the docs', 'on | off', '(the cache)', 'cache NOT the old'])
         expect(withoutStopwords(query)).toBe(query)
