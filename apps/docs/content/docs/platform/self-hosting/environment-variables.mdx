@@ -141,6 +141,25 @@ For hosted models, Sim checks catalog-supported widths and falls back to the mod
 
 On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; servers older than Ollama 0.5 report no capabilities, so their list also includes chat models.
 
+### Embedding admission
+
+Before each embedding request, Sim reserves capacity from a per-minute budget kept in Redis for that provider credential. Knowledge-base indexing, the Embeddings block, and search share it across every worker on the deployment. Indexing may use up to 90% of it, so a search still gets through during a large sync. When a provider throttles a request or reports exhausted credit, Sim pauses that credential for every caller.
+
+| Variable | Description |
+|----------|-------------|
+| `KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE` | Embedding requests per minute per credential. A Bedrock Titan request counts once for each chunk it carries. Unset, the provider's default below applies; set, the value applies to every provider, Ollama included |
+| `KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE` | Estimated input tokens per minute per credential. Unset, the provider's default below applies; set, the value applies to every provider, Ollama included. A single request larger than this budget (90% of it for indexing) fails instead of waiting |
+
+| Provider | Requests per minute | Tokens per minute | Based on |
+|----------|---------------------|-------------------|----------|
+| OpenAI | 5,000 | 1,000,000 | OpenAI's lowest paid tier for `text-embedding-3-small` and `text-embedding-3-large` |
+| Azure OpenAI | 1,000 | 1,000,000 | Azure OpenAI Tier 1 Data Zone Standard quota for the same models; lower the settings if your deployment is assigned less |
+| Amazon Bedrock (Titan V2) | 6,000 | 300,000 | Bedrock's default on-demand quotas for Titan Text Embeddings V2 in each supported Region |
+| Ollama | Unlimited | Unlimited | Your own server; only throttling pauses apply |
+| Gemini, Cohere, Mistral, OpenRouter | 600 | 600,000 | These providers publish no per-minute request and token limit Sim can apply |
+
+Raise both settings when your provider account has a higher tier or quota than the default and large syncs index slower than the provider allows. Lower them when the credential is shared with other applications, or when the provider returns rate-limit errors during indexing. Because a set value replaces every provider's default, it also caps Ollama.
+
 ## Login providers
 
 Google, GitHub, and Microsoft sign-in, their callback URLs, and the `DISABLE_*_AUTH` switches are documented in [Authentication](/platform/self-hosting/authentication#social-login).
