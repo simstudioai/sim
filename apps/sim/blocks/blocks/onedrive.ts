@@ -27,20 +27,16 @@ const COPY_DESTINATION_FIELD = [
 const SHARE_FILE_FIELD = ['shareLinkFileSelector', 'shareLinkManualFileId'] as const
 const DELETE_FILE_FIELD = ['deleteFileSelector', 'deleteManualFileId'] as const
 const ITEM_FILE_FIELD = ['itemFileSelector', 'itemManualFileId'] as const
+const VERSIONED_FILE_FIELD = ['versionedFileSelector', 'versionedManualFileId'] as const
 
 /** Selectors browse the drive named by Drive ID when one is set, and your own OneDrive otherwise. */
 const SELECTOR_DEPENDS_ON = { all: ['credential'], any: ['credential', 'driveId'] }
 
-/** Operations that act on one existing item picked with the shared item selector. */
-const ITEM_OPERATIONS = [
-  'list_versions',
-  'restore_version',
-  'list_permissions',
-  'invite',
-  'remove_permission',
-  'checkout',
-  'checkin',
-]
+/** Operations that act on a file or folder picked with the shared item selector. */
+const ITEM_OPERATIONS = ['list_permissions', 'invite', 'remove_permission']
+
+/** Operations that only apply to files (versions and check-out), picked with a files-only selector. */
+const FILE_ONLY_OPERATIONS = ['list_versions', 'restore_version', 'checkout', 'checkin']
 
 export const OneDriveBlock: BlockConfig = {
   type: 'onedrive',
@@ -106,10 +102,10 @@ export const OneDriveBlock: BlockConfig = {
         delete: [{ text: 'Delete', field: DELETE_FILE_FIELD, core: true }],
         list_changes: ['List changes', { text: 'since', field: 'changeToken' }],
         get_copy_status: [{ text: 'Check copy progress for', field: 'monitorUrl', core: true }],
-        list_versions: [{ text: 'List versions of', field: ITEM_FILE_FIELD, core: true }],
+        list_versions: [{ text: 'List versions of', field: VERSIONED_FILE_FIELD, core: true }],
         restore_version: [
           { text: 'Restore version', field: 'versionId', core: true },
-          { text: 'of', field: ITEM_FILE_FIELD, core: true },
+          { text: 'of', field: VERSIONED_FILE_FIELD, core: true },
         ],
         list_permissions: [{ text: 'List who can access', field: ITEM_FILE_FIELD, core: true }],
         invite: [
@@ -120,8 +116,8 @@ export const OneDriveBlock: BlockConfig = {
           { text: 'Remove permission', field: 'permissionId', core: true },
           { text: 'from', field: ITEM_FILE_FIELD, core: true },
         ],
-        checkout: [{ text: 'Check out', field: ITEM_FILE_FIELD, core: true }],
-        checkin: [{ text: 'Check in', field: ITEM_FILE_FIELD, core: true }],
+        checkout: [{ text: 'Check out', field: VERSIONED_FILE_FIELD, core: true }],
+        checkin: [{ text: 'Check in', field: VERSIONED_FILE_FIELD, core: true }],
       },
     },
   },
@@ -706,6 +702,32 @@ export const OneDriveBlock: BlockConfig = {
       required: true,
     },
     {
+      id: 'versionedFileSelector',
+      title: 'Select File',
+      canvasNoun: 'a file',
+      type: 'file-selector',
+      canonicalParamId: 'versionedFileId',
+      serviceId: 'onedrive',
+      selectorKey: 'onedrive.files',
+      requiredScopes: getDefaultToolScopesForProvider('onedrive'),
+      mimeType: 'file',
+      placeholder: 'Select a file',
+      mode: 'basic',
+      dependsOn: SELECTOR_DEPENDS_ON,
+      condition: { field: 'operation', value: FILE_ONLY_OPERATIONS },
+      required: true,
+    },
+    {
+      id: 'versionedManualFileId',
+      title: 'File ID',
+      type: 'short-input',
+      canonicalParamId: 'versionedFileId',
+      placeholder: 'Enter file ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: FILE_ONLY_OPERATIONS },
+      required: true,
+    },
+    {
       id: 'changeToken',
       title: 'Change Token',
       type: 'short-input',
@@ -878,6 +900,7 @@ export const OneDriveBlock: BlockConfig = {
           shareLinkFileId,
           getItemFileId,
           itemFileId,
+          versionedFileId,
           mimeType,
           values,
           downloadFileName,
@@ -932,6 +955,8 @@ export const OneDriveBlock: BlockConfig = {
           default:
             if (ITEM_OPERATIONS.includes(operation)) {
               resolvedFileId = itemFileId?.trim() || undefined
+            } else if (FILE_ONLY_OPERATIONS.includes(operation)) {
+              resolvedFileId = versionedFileId?.trim() || undefined
             }
         }
 
@@ -1031,7 +1056,11 @@ export const OneDriveBlock: BlockConfig = {
     },
     itemFileId: {
       type: 'string',
-      description: 'File or folder for versions, permissions, sharing, check-out, and check-in',
+      description: 'File or folder for listing, granting, or removing access',
+    },
+    versionedFileId: {
+      type: 'string',
+      description: 'File for versions, check-out, and check-in',
     },
     changeToken: {
       type: 'string',

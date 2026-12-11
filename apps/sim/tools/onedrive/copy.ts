@@ -79,7 +79,8 @@ export const copyTool: InternalToolConfig<OneDriveToolParams, OneDriveCopyRespon
     monitorUrl: {
       type: 'string',
       description:
-        'URL to poll with Get Copy Status for the asynchronous copy (completes in the background)',
+        'URL to poll with Get Copy Status for the asynchronous copy (completes in the background). Absent if Graph accepted the copy without one',
+      optional: true,
     },
   },
 }

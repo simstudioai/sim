@@ -242,6 +242,12 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     await upload()
 
     expect(mockDownloadFileStream).not.toHaveBeenCalled()
+    expect(fileUtilsServerMockFns.mockDownloadServableFileFromStorage).toHaveBeenCalledWith(
+      expect.objectContaining({ size: 3 }),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ maxBytes: 250 * MiB })
+    )
     expect(mockSecureFetchWithValidation.mock.calls[0][0]).toMatch(/:\/content$/)
   })
 

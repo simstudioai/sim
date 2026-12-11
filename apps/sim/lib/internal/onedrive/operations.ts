@@ -385,7 +385,10 @@ export async function uploadOneDriveFile(
       largeFile = { userFile, totalBytes: storedBytes }
     } else {
       try {
-        const downloaded = await downloadServableFileFromStorage(userFile, requestId, logger, {
+        // The stored size, once read, replaces a recorded size that overstated it, so the
+        // download's own size check measures the real object.
+        const sized = storedBytes === undefined ? userFile : { ...userFile, size: storedBytes }
+        const downloaded = await downloadServableFileFromStorage(sized, requestId, logger, {
           maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })
