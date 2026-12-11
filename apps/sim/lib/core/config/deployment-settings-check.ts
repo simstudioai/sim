@@ -1,0 +1,40 @@
+import { DEPLOYMENT_SETTINGS } from '@sim/deployment-config/deployment-settings'
+import { createLogger } from '@sim/logger'
+import { isHexEncryptionKey } from '@sim/security/encryption'
+
+const logger = createLogger('DeploymentSettings')
+
+/**
+ * Problems with the secrets and keys the app reads, one message per setting: a required one
+ * missing, an encryption key that is not 64 hex characters, or a secret under 32 characters.
+ * URLs and Redis are checked where they are parsed (the database URL may be role-specific).
+ */
+export function deploymentSettingProblems(values: Record<string, string | undefined>): string[] {
+  const problems: string[] = []
+  for (const setting of DEPLOYMENT_SETTINGS) {
+    if (!(setting.services as readonly string[]).includes('app')) continue
+    if (setting.kind !== 'secret' && setting.kind !== 'hexKey') continue
+    const value = values[setting.key]?.trim()
+    if (!value) {
+      if (setting.required) problems.push(`${setting.key} is required`)
+      continue
+    }
+    if (setting.kind === 'hexKey' && !isHexEncryptionKey(value)) {
+      problems.push(`${setting.key} must be 64 hex characters (openssl rand -hex 32)`)
+    }
+    if (setting.kind === 'secret' && value.length < 32) {
+      problems.push(`${setting.key} must be at least 32 characters (openssl rand -hex 32)`)
+    }
+  }
+  return problems
+}
+
+/**
+ * Logs each problem at boot, naming the setting. A warning rather than a refusal to start: a
+ * deployment running with a short secret today keeps running.
+ */
+export function reportDeploymentSettings(values: Record<string, string | undefined>): void {
+  for (const problem of deploymentSettingProblems(values)) {
+    logger.warn('Invalid deployment setting', { problem })
+  }
+}

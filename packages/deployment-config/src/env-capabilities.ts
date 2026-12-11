@@ -1458,6 +1458,20 @@ export const ASYNC_JOBS_CAPABILITY = defineCapability({
 const REDIS_URL_PROTOCOLS = ['redis:', 'rediss:'] as const
 
 /**
+ * Whether `url` reaches Redis over `rediss://` at a bare IPv4 address. Certificate hostname
+ * verification cannot match an IP, so such a client must send `REDIS_TLS_SERVERNAME` as its
+ * TLS server name.
+ */
+export function redisUrlNeedsTlsServername(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'rediss:' && /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+/**
  * Validates the required Redis configuration: REDIS_URL must be a `redis://` or
  * `rediss://` URL, and a `rediss://` URL targeting a bare IPv4 address needs
  * REDIS_TLS_SERVERNAME, because certificate hostname verification cannot match
@@ -1474,11 +1488,7 @@ export function getRedisConfigurationError(values: EnvCapabilityValues): string 
   if (!(REDIS_URL_PROTOCOLS as readonly string[]).includes(redisUrl.protocol)) {
     return 'REDIS_URL must be a valid redis:// or rediss:// URL'
   }
-  if (
-    redisUrl.protocol === 'rediss:' &&
-    /^\d+\.\d+\.\d+\.\d+$/.test(redisUrl.hostname) &&
-    !hasValue(values, 'REDIS_TLS_SERVERNAME')
-  ) {
+  if (redisUrlNeedsTlsServername(redisUrl.href) && !hasValue(values, 'REDIS_TLS_SERVERNAME')) {
     return 'REDIS_TLS_SERVERNAME is required for rediss:// IP addresses'
   }
   return null

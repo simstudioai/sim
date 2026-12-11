@@ -16,8 +16,8 @@ docs/
 *.swo
 
 # Environment and config
-.env*
-!.env.example
+**/.env*
+!**/.env.example
 .prettierrc
 .prettierignore
 .eslintrc*
@@ -42,7 +42,7 @@ coverage
 *.log
 
 # Dependencies (will be installed fresh in container)
-node_modules
+**/node_modules
 .bun
 
 # Test files

@@ -402,6 +402,9 @@ export async function register() {
   const { reportSandboxConfiguration } = await import('@/lib/core/config/env-capabilities.server')
   reportSandboxConfiguration()
 
+  const { reportDeploymentSettings } = await import('@/lib/core/config/deployment-settings-check')
+  reportDeploymentSettings(process.env)
+
   await initializeOpenTelemetry()
 
   const { reportAccountTokenSealing } = await import('@sim/db/sealed-text')
