@@ -35,6 +35,11 @@ const modules: { name: string; source: string; frameworks: string[] }[] = [
           frameworks: ['AppKit', 'Foundation'],
         },
         { name: 'keychain', source: 'native/keychain.mm', frameworks: ['Security', 'Foundation'] },
+        {
+          name: 'microphone-use',
+          source: 'native/microphone-use.mm',
+          frameworks: ['CoreAudio', 'Foundation'],
+        },
       ]
     : []),
 ]
