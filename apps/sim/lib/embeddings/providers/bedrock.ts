@@ -4,6 +4,7 @@ import {
   InvokeModelCommand,
 } from '@aws-sdk/client-bedrock-runtime'
 import { sha256Hex } from '@sim/security/hash'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getAwsCredentials } from '@/lib/core/config/aws'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
@@ -14,12 +15,30 @@ import type {
 } from '@/lib/embeddings/types'
 import { getCachedProviderClient } from '@/providers/client-cache'
 
-/** Titan Text Embeddings takes one `inputText` per InvokeModel call. */
-const TITAN_MAX_ITEMS_PER_REQUEST = 1
+/**
+ * Titan Text Embeddings takes one `inputText` per InvokeModel call, so a batch
+ * is sent as that many calls. Batching keeps the client's per-request work
+ * (admission, quota checks, checkpoints) per batch rather than per chunk.
+ */
+const TITAN_MAX_ITEMS_PER_REQUEST = 16
+
+/** InvokeModel calls in flight for one batch. */
+const TITAN_CALLS_PER_BATCH = 4
 
 interface TitanEmbeddingResponse {
   embedding?: number[]
   inputTextTokenCount?: number
+}
+
+interface TitanBatchRequestBody {
+  inputs: string[]
+  dimensions?: number
+}
+
+/** One batch's vectors in input order, as `send` assembles them from its calls. */
+interface TitanBatchResponse {
+  embeddings: number[][]
+  inputTextTokenCount: number
 }
 
 /**
@@ -64,7 +83,8 @@ function isBedrockServiceException(error: unknown): error is BedrockRuntimeServi
  * Turns an AWS error that carries an HTTP status into that response, so the
  * client classifies a Bedrock throttle, denial, or validation failure exactly
  * as it does any other provider's. Errors without a status (network failures,
- * aborts, credential resolution) are rethrown for the retry layer to classify.
+ * aborts, credential resolution, a malformed body) are rethrown for the retry
+ * layer to classify.
  */
 function toErrorResponse(error: unknown): Response {
   if (!isBedrockServiceException(error)) throw error
@@ -92,36 +112,56 @@ export const createBedrockAdapter: EmbeddingAdapterFactory<BedrockEmbeddingAdapt
     buildRequest: ({ inputs, dimensions }) => ({
       apiUrl: `bedrock-runtime:${region}/${modelName}`,
       headers: {},
-      body: {
-        inputText: inputs[0],
-        ...(dimensions !== undefined && { dimensions }),
-      },
-      parse: (json) => {
-        const vector = (json as TitanEmbeddingResponse).embedding
-        if (!vector) throw new Error('Bedrock embed response did not include an embedding')
-        return [vector]
-      },
-      parseTokens: (json) => (json as TitanEmbeddingResponse).inputTextTokenCount,
+      body: { inputs, dimensions } satisfies TitanBatchRequestBody,
+      parse: (json) => (json as TitanBatchResponse).embeddings,
+      parseTokens: (json) => (json as TitanBatchResponse).inputTextTokenCount,
     }),
+    /**
+     * Sends one InvokeModel call per input and answers with the batch's
+     * vectors. The first failure cancels the calls still in flight and becomes
+     * the batch's response, so the client retries the batch as a whole.
+     */
     send: async (request: EmbeddingProviderRequest, signal: AbortSignal) => {
+      const { inputs, dimensions } = request.body as TitanBatchRequestBody
       const client = getBedrockClient(context)
+      const batchController = new AbortController()
+      const cancelBatch = () => batchController.abort(signal.reason)
+      signal.addEventListener('abort', cancelBatch, { once: true })
+      if (signal.aborted) cancelBatch()
       try {
-        const output = await client.send(
-          new InvokeModelCommand({
-            modelId: modelName,
-            contentType: 'application/json',
-            accept: 'application/json',
-            body: JSON.stringify(request.body),
-          }),
-          { abortSignal: signal }
-        )
-        return new Response(output.body, {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
+        const results = await mapWithConcurrency(inputs, TITAN_CALLS_PER_BATCH, async (input) => {
+          try {
+            const output = await client.send(
+              new InvokeModelCommand({
+                modelId: modelName,
+                contentType: 'application/json',
+                accept: 'application/json',
+                body: JSON.stringify({
+                  inputText: input,
+                  ...(dimensions !== undefined && { dimensions }),
+                }),
+              }),
+              { abortSignal: batchController.signal }
+            )
+            return JSON.parse(output.body.transformToString()) as TitanEmbeddingResponse
+          } catch (error) {
+            batchController.abort()
+            throw error
+          }
         })
+        /** A missing vector stays empty so the client's response validation rejects it. */
+        return Response.json({
+          embeddings: results.map((result) => result.embedding ?? []),
+          inputTextTokenCount: results.reduce(
+            (sum, result) => sum + (result.inputTextTokenCount ?? 0),
+            0
+          ),
+        } satisfies TitanBatchResponse)
       } catch (error) {
         signal.throwIfAborted()
         return toErrorResponse(error)
+      } finally {
+        signal.removeEventListener('abort', cancelBatch)
       }
     },
   }

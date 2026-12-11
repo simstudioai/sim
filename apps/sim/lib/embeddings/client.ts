@@ -330,7 +330,7 @@ function isWorthRetrying(error: unknown): boolean {
 export function isTransientEmbeddingError(error: unknown): boolean {
   if (error instanceof EmbeddingAPIError) {
     if (error.quotaExhausted) return true
-    return error.status === 429 || error.status >= 500
+    return error.status === 408 || error.status === 429 || error.status >= 500
   }
   if (error instanceof Error && error.name === 'AbortError') return true
   return isRetryableError(error)
@@ -369,12 +369,11 @@ function resolveAzureOverride(info: EmbeddingModelInfo, model: string) {
 
 /**
  * Bedrock signs with AWS credentials in an AWS Region. A caller's access keys
- * sign as the caller; without them the request signs with the deployment's own
- * AWS credentials, which only a self-hosted deployment may lend out: on hosted
- * Sim they are Sim's, and Bedrock embeddings are not metered.
- *
- * The operator's or caller's AWS account pays for every token, so none is
- * billable here, as with Ollama.
+ * sign as the caller, a BYOK credential; without them the request signs with
+ * the deployment's own AWS credentials, which only a self-hosted deployment may
+ * lend out (on hosted Sim they are Sim's). Those are the operator's, like the
+ * Azure OpenAI override, so a rejection reads as a deployment problem rather
+ * than as a customer key to replace.
  */
 function resolveBedrockProvider(
   model: string,
@@ -407,7 +406,7 @@ function resolveBedrockProvider(
     quotaCircuitIdentity: createEmbeddingQuotaCircuitIdentity('bedrock', credentialIdentity),
     modelName: model,
     dimensions,
-    isBYOK: true,
+    isBYOK: Boolean(accessKeys),
   }
 }
 

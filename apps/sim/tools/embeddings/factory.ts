@@ -76,7 +76,7 @@ export function createEmbeddingTool(
   const defaultModel =
     provider === 'openrouter'
       ? options.defaultModel
-      : provider === 'bedrock'
+      : isAws
         ? DEFAULT_BEDROCK_EMBEDDING_MODEL
         : isKeyless
           ? undefined

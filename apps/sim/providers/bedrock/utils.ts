@@ -302,6 +302,7 @@ const GOVCLOUD_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-opus-5',
   'anthropic.claude-sonnet-5',
   'anthropic.claude-opus-4-8',
+  'anthropic.claude-sonnet-4-5-20250929-v1:0',
   'anthropic.claude-haiku-4-5-20251001-v1:0',
   'openai.gpt-5.6-terra',
   'openai.gpt-5.6-luna',

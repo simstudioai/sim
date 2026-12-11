@@ -77,6 +77,11 @@ describe('getBedrockInferenceProfileId', () => {
       'us-gov-east-1',
       'us-gov.anthropic.claude-haiku-4-5-20251001-v1:0',
     ],
+    [
+      'anthropic.claude-sonnet-4-5-20250929-v1:0',
+      'us-gov-west-1',
+      'us-gov.anthropic.claude-sonnet-4-5-20250929-v1:0',
+    ],
     ['amazon.nova-pro-v1:0', 'us-gov-west-1', 'amazon.nova-pro-v1:0'],
   ])('calls %s in %s as %s', (model, region, expected) => {
     expect(getBedrockInferenceProfileId(`bedrock/${model}`, region)).toBe(expected)

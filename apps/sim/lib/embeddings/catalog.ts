@@ -185,8 +185,8 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
    * The one text-embedding model Bedrock serves in-Region in both AWS GovCloud
    * Regions as well as the commercial ones. It emits 1024, 512, or 256
    * dimensions, so a knowledge base indexed with it is created at 1024.
-   * Reached with AWS credentials, never a Sim-funded key, so it has no pricing
-   * entry: every token is the caller's or the operator's own AWS spend.
+   * Reached with AWS credentials, never a Sim-funded key: hosted Sim always
+   * signs with the caller's own keys.
    */
   [BEDROCK_TITAN_EMBEDDING_MODEL]: {
     provider: 'bedrock',
