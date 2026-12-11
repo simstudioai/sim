@@ -13,7 +13,11 @@ import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
-import { encodeStoragePath, encodeStorageSegment } from '@/tools/supabase/utils'
+import {
+  encodeStoragePath,
+  encodeStorageSegment,
+  supabaseAuthHeaders,
+} from '@/tools/supabase/utils'
 
 const logger = createLogger('SupabaseStorageUpload')
 const MAX_SUPABASE_RESPONSE_BYTES = 10 * 1024 * 1024
@@ -125,8 +129,7 @@ export async function executeSupabaseStorageUpload(
     const encodedPath = encodeStoragePath(fullPath)
     const baseUrl = `https://${projectValidation.sanitized}.supabase.co/storage/v1/object`
     const headers: Record<string, string> = {
-      apikey: input.apiKey,
-      Authorization: `Bearer ${input.apiKey}`,
+      ...supabaseAuthHeaders(input.apiKey),
       'Content-Type': upload.contentType,
     }
     if (input.cacheControl) {

@@ -14,6 +14,18 @@ export function supabaseBaseUrl(projectId: string): string {
 }
 
 /**
+ * Auth headers for a project API key. Publishable (`sb_publishable_`) and secret (`sb_secret_`)
+ * keys are not JWTs and go only on `apikey` (https://supabase.com/docs/guides/api/api-keys); any
+ * other key, including a legacy `anon` or `service_role` JWT, also gets `Authorization: Bearer`.
+ * Matches supabase-js (`isNewApiKey` in `lib/fetch.ts`).
+ */
+export function supabaseAuthHeaders(apiKey: string): Record<string, string> {
+  if (apiKey.startsWith('sb_publishable_') || apiKey.startsWith('sb_secret_'))
+    return { apikey: apiKey }
+  return { apikey: apiKey, Authorization: `Bearer ${apiKey}` }
+}
+
+/**
  * URL-encodes a single storage path segment (bucket name), trimming
  * copy-paste whitespace first so the value is safe to interpolate into a URL.
  */
