@@ -8075,6 +8075,25 @@ export function DowndetectorIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Neutral placeholder: a phone with a check mark. Replace with Duo's own asset before release. */
+export function DuoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      xmlns='http://www.w3.org/2000/svg'
+      {...props}
+    >
+      <rect x='6' y='2' width='12' height='20' rx='2.5' />
+      <path d='m9.5 12 2 2 3.5-4' />
+    </svg>
+  )
+}
+
 export function DuckDuckGoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='-108 -108 216 216'>

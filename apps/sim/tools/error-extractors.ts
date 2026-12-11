@@ -21,6 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { describeDuoHttpFailure } from '@/tools/duo/failure'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -665,6 +666,14 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'duo-errors',
+    description:
+      'Duo failure body: {stat: "FAIL", code, message, message_detail}, where message_detail names the rejected parameter. A 403 means the credential is for the other Duo API or lacks a permission',
+    examples: ['Duo Admin API', 'Duo Auth API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeDuoHttpFailure(errorInfo?.status, errorInfo?.data),
+  },
+  {
     id: 'plain-text-data',
     description: 'Plain text error response',
     examples: ['APIs returning plain text errors like Apollo'],
@@ -871,6 +880,7 @@ export const ErrorExtractorId = {
   PITCHBOOK_ERRORS: 'pitchbook-errors',
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
+  DUO_ERRORS: 'duo-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',

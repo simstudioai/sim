@@ -88,6 +88,7 @@ import {
   DsPyIcon,
   DubIcon,
   DuckDuckGoIcon,
+  DuoIcon,
   DynamoDBIcon,
   DynatraceIcon,
   EC2Icon,
@@ -1174,6 +1175,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: DuckDuckGoIcon,
+  },
+  duo: {
+    type: 'duo',
+    name: 'Duo',
+    category: 'tools',
+    bgColor: '#475569',
+    icon: DuoIcon,
+    preview: true,
   },
   dynamodb: {
     type: 'dynamodb',
