@@ -111,7 +111,7 @@ it('gives up after about fifteen seconds, trying less and less often', async () 
   expect(statuses()).not.toContain('failed')
   await followRetries(4_000, 'refuse')
   expect(statuses().at(-1)).toBe('failed')
-  expect(events.filter(({ type }) => type === 'lost').length).toBeLessThan(7)
+  expect(events.filter(({ type }) => type === 'lost').length).toBeLessThan(9)
 })
 
 it('gives up at once on sound that could not be had in the first place', async () => {

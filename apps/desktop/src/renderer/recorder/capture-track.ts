@@ -9,6 +9,7 @@ import type { MeetingClock } from '@/shared/meeting-clock'
 /** How long to keep trying for sound that stopped, as it does while a headset is swapped. */
 const GIVE_UP_MS = 15_000
 const RETRY_MS = 500
+const MAX_RETRY_MS = 3_000
 
 /** One side of the meeting: its sound, and the lines made of it. */
 export class CaptureTrack {
@@ -88,8 +89,8 @@ export class CaptureTrack {
   private lose(): void {
     this.silentFromMs ??= this.clock.now()
     const { retries } = this
-    const retryInMs = retries ? RETRY_MS * 2 ** retries.count++ : 0
-    if (retries && performance.now() + retryInMs - retries.since <= GIVE_UP_MS) {
+    if (retries && performance.now() - retries.since < GIVE_UP_MS) {
+      const retryInMs = Math.min(RETRY_MS * 2 ** retries.count++, MAX_RETRY_MS)
       this.api.send({ type: 'track', track: this.track, status: 'reconnecting' })
       this.api.send({ type: 'lost', track: this.track, retryInMs })
       return

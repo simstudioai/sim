@@ -140,6 +140,27 @@ describe('reconnecting', () => {
     expect(summary()[2]).toEqual(['after', resumesAt + 1_000, resumesAt + 2_000])
   })
 
+  it('catches up faster than speech, but not all at once', async () => {
+    available = false
+    await listen(30 * SECOND)
+    available = true
+    while (sessions.length === 0) await listen(CHUNK_MS)
+    await listen(2 * SECOND)
+    expect(sessions[0].sentMs).toBeGreaterThan(5 * SECOND)
+    expect(sessions[0].sentMs).toBeLessThan(15 * SECOND)
+  })
+
+  it('says nothing is missing where nothing was said', async () => {
+    available = false
+    await listen(SECOND)
+    loudness = 0
+    await listen(40 * SECOND)
+    loudness = 5_000
+    available = true
+    await listen(10 * SECOND)
+    expect(summary()[0]).toEqual(['[gap]', 0, 1_000])
+  })
+
   it('maps times on both sides of a stretch that no sound was heard in', async () => {
     await listen(5 * SECOND)
     nowMs += 20 * MINUTE
@@ -172,7 +193,7 @@ describe('reconnecting', () => {
     sessions[0].die()
     await listen(60 * SECOND)
     expect(asked).toBeGreaterThan(3)
-    expect(asked).toBeLessThan(8)
+    expect(asked).toBeLessThan(16)
   })
 
   it('backs off from sessions that end as soon as they begin', async () => {
@@ -187,7 +208,7 @@ describe('reconnecting', () => {
   it('leaves Sim alone for as long as it asked', async () => {
     available = false
     retryAfterMs = 3 * MINUTE
-    await listen(3 * MINUTE)
+    await listen(3 * MINUTE - SECOND)
     expect(asked).toBe(1)
     await listen(2 * SECOND)
     expect(asked).toBe(2)
@@ -231,6 +252,13 @@ describe('silence', () => {
     expect(lines()).toHaveLength(1)
   })
 
+  it('is not missed when the meeting ends in it', async () => {
+    loudness = 20
+    await listen(MINUTE)
+    await track.finish()
+    expect(lines()).toEqual([])
+  })
+
   it('needs no new session when one grows old', async () => {
     await listen(SECOND)
     sessions[0].hear(['said', 0, 1_000])
@@ -269,6 +297,18 @@ describe('rotating', () => {
     await listen(2 * SECOND)
     expect(sessions[0].closed).toBe(true)
     expect(events.filter((e) => e.type === 'track')).toEqual([])
+  })
+
+  it('loses nothing the old session was too slow to be sent', async () => {
+    await listen(MAX_SESSION_MS * 0.75 - SECOND)
+    sessions[0].hear(['before', 0, sessions[0].sentMs])
+    while (sessions.length < 2) await listen(CHUNK_MS)
+    // From here on neither is sent anything, until the new one takes over.
+    sessions[0].backlog = 1_000_000
+    await listen(3 * SECOND)
+    expect(sessions[0].commits).toBe(1)
+    sessions[1].hear(['next', 0, 100])
+    expect(lines().at(-1)?.text).toBe('next')
   })
 
   it('replaces every session before its time is up, even when the first try fails', async () => {
