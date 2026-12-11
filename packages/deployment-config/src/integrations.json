@@ -11488,9 +11488,25 @@
         {
           "name": "Remove Sharing",
           "description": "Revoke an access control rule (sharing) from a calendar"
+        },
+        {
+          "name": "Get Colors",
+          "description": "Get the color IDs available for calendars and events, with their hex values."
+        },
+        {
+          "name": "List Settings",
+          "description": "List the user's Calendar settings, such as timezone, locale, weekStart, format24HourTime, and defaultEventLength."
+        },
+        {
+          "name": "Add Calendar to List",
+          "description": "Subscribe to an existing calendar by adding it to the user's calendar list, optionally with a color and display name."
+        },
+        {
+          "name": "Import Event",
+          "description": "Import a private copy of an existing event (identified by its iCalendar UID) into a calendar, without sending invitations. Only default events can be imported."
         }
       ],
-      "operationCount": 19,
+      "operationCount": 23,
       "triggers": [
         {
           "id": "google_calendar_poller",
@@ -11504,7 +11520,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["calendar", "scheduling", "google-workspace"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_contacts",
@@ -11763,6 +11779,18 @@
           "description": "List all permissions (who has access) for a file in Google Drive"
         },
         {
+          "name": "Update Permission",
+          "description": "Change a permission's role or expiration on a file in Google Drive"
+        },
+        {
+          "name": "List Access Requests",
+          "description": "List pending requests for access to a file in Google Drive. Only users who can approve requests may list them"
+        },
+        {
+          "name": "Resolve Access Request",
+          "description": "Approve or deny a pending request for access to a file in Google Drive"
+        },
+        {
           "name": "Export File",
           "description": "Export a Google Workspace file (Docs, Sheets, Slides, Drawings) to a chosen format such as PDF, DOCX, XLSX, or CSV"
         },
@@ -11787,11 +11815,35 @@
           "description": "Delete a comment from a file in Google Drive"
         },
         {
+          "name": "Reply to Comment",
+          "description": "Reply to a comment on a file in Google Drive"
+        },
+        {
+          "name": "Resolve Comment",
+          "description": "Resolve a comment on a file in Google Drive, optionally with a closing reply"
+        },
+        {
+          "name": "List File Labels",
+          "description": "List the labels applied to a file in Google Drive, with their field values"
+        },
+        {
+          "name": "Modify File Labels",
+          "description": "Apply, update, or remove labels and their field values on a file in Google Drive, all at once"
+        },
+        {
+          "name": "List Shared Drives",
+          "description": "List the shared drives the user is a member of, or the domain's shared drives"
+        },
+        {
+          "name": "Create Shared Drive",
+          "description": "Create a new shared drive"
+        },
+        {
           "name": "Get Drive Info",
           "description": "Get information about the user and their Google Drive (storage quota, capabilities)"
         }
       ],
-      "operationCount": 24,
+      "operationCount": 33,
       "triggers": [
         {
           "id": "google_drive_poller",
@@ -11805,7 +11857,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["cloud", "google-workspace", "document-processing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-10"
     },
     {
       "type": "google_forms",

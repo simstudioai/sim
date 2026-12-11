@@ -60,6 +60,17 @@ Create a new event in Google Calendar.
 | `transparency` | string | No | Show as: opaque \(busy, the default\) or transparent \(free\) |
 | `colorId` | string | No | Event color ID \("1" to "11", from the Calendar colors endpoint\) |
 | `reminders` | json | No | Custom reminders replacing the calendar default, as a JSON array of up to 5 \{ method: "email" \| "popup", minutes \} objects \(e.g., \[\{"method":"popup","minutes":10\}\]\). Pass \[\] for no reminders. |
+| `attachments` | json | No | Up to 25 file attachments, as a JSON array of \{ fileUrl, title?, mimeType? \} \(for a Google Drive file use its webViewLink\) or a list of file URLs. When set, replaces the event's attachments; leave empty to keep them. |
+| `eventType` | string | No | Event type: default, outOfOffice, focusTime, or workingLocation. Status events \(all but default\) work only on primary calendars and some Google Workspace accounts; out-of-office and focus-time events must be timed \(not all-day\) and show as busy; working-location events are public and show as free. |
+| `autoDeclineMode` | string | No | Out-of-office or focus-time only: declineNone, declineAllConflictingInvitations, or declineOnlyNewConflictingInvitations |
+| `declineMessage` | string | No | Out-of-office or focus-time only: message sent when an invitation is declined |
+| `chatStatus` | string | No | Focus-time only: Google Chat status, available or doNotDisturb |
+| `workingLocationType` | string | No | Working-location only \(required there\): homeOffice, officeLocation, or customLocation |
+| `workingLocationLabel` | string | No | Working-location only: label for a custom or office location |
+| `officeBuildingId` | string | No | Office location only: building ID \(from the organization's Resources\) |
+| `officeFloorId` | string | No | Office location only: floor ID |
+| `officeFloorSectionId` | string | No | Office location only: floor section ID |
+| `officeDeskId` | string | No | Office location only: desk ID |
 
 #### Output
 
@@ -109,9 +120,11 @@ List events from Google Calendar.
 | `q` | string | No | Free-text search across event summary, description, location, attendees, and organizer |
 | `maxResults` | number | No | Maximum number of events to return \(max 2500\) |
 | `pageToken` | string | No | Token for retrieving the next page of results |
-| `orderBy` | string | No | Order of events: startTime \(chronological, the default\) or updated \(last-modified\). startTime is always valid here because singleEvents is set. |
+| `orderBy` | string | No | Order of events: startTime \(chronological, the default\) or updated \(last-modified\). startTime is always valid here because singleEvents is set. Not allowed with a sync token. |
 | `timeZone` | string | No | IANA time zone used for times in the response \(e.g., America/New_York\). Defaults to the calendar's time zone. |
 | `updatedMin` | string | No | Only return events modified at or after this time \(RFC3339 timestamp, e.g., 2025-06-03T00:00:00Z\). Events deleted since then are always included. |
+| `eventTypes` | array | No | Only return these event types: birthday, default, focusTime, fromGmail, outOfOffice, workingLocation \(array or comma-separated\). Empty returns every type. |
+| `syncToken` | string | No | nextSyncToken from an earlier full list: returns only events changed since then, including deleted ones \(status cancelled\). Can't be combined with timeMin, timeMax, q, or updatedMin; orderBy is ignored \(not sent\) with a sync token. If it has expired, run a full list without it. |
 
 #### Output
 
@@ -220,6 +233,7 @@ Update an existing event in Google Calendar.
 | `transparency` | string | No | Show as: opaque \(busy, the default\) or transparent \(free\) |
 | `colorId` | string | No | Event color ID \("1" to "11", from the Calendar colors endpoint\) |
 | `reminders` | json | No | Custom reminders replacing the calendar default, as a JSON array of up to 5 \{ method: "email" \| "popup", minutes \} objects \(e.g., \[\{"method":"popup","minutes":10\}\]\). Pass \[\] for no reminders. |
+| `attachments` | json | No | Up to 25 file attachments, as a JSON array of \{ fileUrl, title?, mimeType? \} \(for a Google Drive file use its webViewLink\) or a list of file URLs. When set, replaces the event's attachments; leave empty to keep them. |
 
 #### Output
 
@@ -381,6 +395,7 @@ List all calendars in the user's calendar list.
 |   ↳ `primary` | boolean | Whether this is the primary calendar |
 |   ↳ `hidden` | boolean | Whether the calendar is hidden |
 |   ↳ `selected` | boolean | Whether the calendar is selected |
+|   ↳ `dataOwner` | string | Email of the data owner of a secondary calendar, the only person who can delete it |
 
 </ReferenceDetails>
 
@@ -727,6 +742,150 @@ Revoke an access control rule (sharing) from a calendar.
 | --------- | ---- | ----------- |
 | `ruleId` | string | Removed ACL rule ID |
 | `deleted` | boolean | Whether removal was successful |
+
+</ReferenceDetails>
+
+### Google Calendar Get Colors
+
+Get the color IDs available for calendars and events, with their hex values.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updated` | string | When the color palette last changed \(RFC3339\) |
+| `calendarColors` | array | Colors for calendars \(calendar colorId values\) |
+| `eventColors` | array | Colors for events \(event colorId values\) |
+
+</ReferenceDetails>
+
+### Google Calendar List Settings
+
+List the user's Calendar settings, such as timezone, locale, weekStart, format24HourTime, and defaultEventLength.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `maxResults` | number | No | Maximum number of settings per page \(default 100, max 250\) |
+| `pageToken` | string | No | Token for retrieving the next page of results |
+| `syncToken` | string | No | nextSyncToken from an earlier full list: returns only settings changed since then |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `settings` | array | User settings |
+|   ↳ `id` | string | Setting name \(e.g., timezone, locale, weekStart\) |
+|   ↳ `value` | string | Setting value |
+| `nextPageToken` | string | Next page token |
+| `nextSyncToken` | string | Sync token for incremental sync, returned on the last page |
+
+</ReferenceDetails>
+
+### Google Calendar Add Calendar to List
+
+Subscribe to an existing calendar by adding it to the user's calendar list, optionally with a color and display name.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `calendarId` | string | Yes | ID of the calendar to add \(e.g., a colleague@example.com or an ...@group.calendar.google.com ID\). The user needs access to it. |
+| `colorId` | string | No | Calendar color ID \(from Get Colors calendarColors\) |
+| `backgroundColor` | string | No | Custom background color as hex \(#0088aa\); overrides colorId |
+| `foregroundColor` | string | No | Custom foreground \(text\) color as hex \(#ffffff\); overrides colorId |
+| `hidden` | boolean | No | Hide the calendar from the calendar list |
+| `selected` | boolean | No | Show the calendar's events in the Calendar UI |
+| `summaryOverride` | string | No | Display name the user sees for this calendar |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Calendar ID |
+| `summary` | string | Calendar title |
+| `summaryOverride` | string | Display name set for this user |
+| `description` | string | Calendar description |
+| `timeZone` | string | Calendar time zone |
+| `accessRole` | string | The user's access role: freeBusyReader, reader, writer, or owner |
+| `colorId` | string | Calendar color ID |
+| `backgroundColor` | string | Background color \(hex\) |
+| `foregroundColor` | string | Foreground color \(hex\) |
+| `hidden` | boolean | Whether the calendar is hidden |
+| `selected` | boolean | Whether the calendar's events are shown |
+| `primary` | boolean | Whether this is the user's primary calendar |
+| `dataOwner` | string | Email of the data owner of a secondary calendar |
+
+</ReferenceDetails>
+
+### Google Calendar Import Event
+
+Import a private copy of an existing event (identified by its iCalendar UID) into a calendar, without sending invitations. Only default events can be imported.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `calendarId` | string | No | Calendar to import into \(e.g., primary or calendar@group.calendar.google.com\) |
+| `iCalUID` | string | Yes | iCalendar UID \(RFC 5545\) of the event; importing the same UID again updates the copy |
+| `summary` | string | No | Event title |
+| `description` | string | No | Event description |
+| `location` | string | No | Event location |
+| `startDateTime` | string | Yes | Start time. Use a datetime with timezone offset \(2025-06-03T10:00:00-08:00\) or a date \(2025-06-03\) for an all-day event |
+| `endDateTime` | string | Yes | End time. Use a datetime with timezone offset \(2025-06-03T11:00:00-08:00\) or a date \(2025-06-04\) for an all-day event |
+| `timeZone` | string | No | IANA time zone \(e.g., America/Los_Angeles\). Required for recurring timed events; otherwise only needed when the datetime omits a UTC offset. |
+| `attendees` | array | No | Attendee email addresses recorded on the copy \(no invitations are sent\) |
+| `recurrence` | string | No | Recurrence rule\(s\) in RFC 5545 format \(e.g., RRULE:FREQ=WEEKLY;BYDAY=MO\). Separate multiple rules with newlines. |
+| `status` | string | No | Event status: confirmed \(default\), tentative, or cancelled |
+| `visibility` | string | No | Event visibility: default, public, private, or confidential |
+| `transparency` | string | No | Show as: opaque \(busy, the default\) or transparent \(free\) |
+| `colorId` | string | No | Event color ID \("1" to "11", from the Calendar colors endpoint\) |
+| `reminders` | json | No | Custom reminders replacing the calendar default, as a JSON array of up to 5 \{ method: "email" \| "popup", minutes \} objects \(e.g., \[\{"method":"popup","minutes":10\}\]\). Pass \[\] for no reminders. |
+| `attachments` | json | No | Up to 25 file attachments, as a JSON array of \{ fileUrl, title?, mimeType? \} \(for a Google Drive file use its webViewLink\) or a list of file URLs. When set, replaces the event's attachments; leave empty to keep them. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hangoutLink` | string | Google Meet link |
+| `conferenceData` | json | Conference details: conferenceId, conferenceSolution \{ name, key.type \}, entryPoints \[\{ entryPointType \(video, phone, sip, more\), uri, label, pin, meetingCode, passcode \}\], notes |
+| `recurrence` | json | Recurrence rules |
+| `recurringEventId` | string | For an instance of a recurring event, the ID of the recurring series |
+| `originalStartTime` | json | For an instance of a recurring event, its original start time in the series |
+| `reminders` | json | Reminders: useDefault and overrides \[\{ method \(email or popup\), minutes \}\] |
+| `visibility` | string | Visibility: default, public, private, or confidential |
+| `transparency` | string | Show as: opaque \(busy\) or transparent \(free\) |
+| `colorId` | string | Event color ID |
+| `eventType` | string | Event type: default, outOfOffice, focusTime, workingLocation, fromGmail, or birthday |
+| `iCalUID` | string | iCalendar UID \(RFC 5545\), shared across calendars |
+| `created` | string | Creation time \(RFC3339\) |
+| `updated` | string | Last modification time \(RFC3339\) |
+| `attachments` | json | File attachments \[\{ fileUrl, title, mimeType, iconLink, fileId \}\] |
+| `id` | string | Event ID |
+| `htmlLink` | string | Event link |
+| `status` | string | Event status |
+| `summary` | string | Event title |
+| `description` | string | Event description |
+| `location` | string | Event location |
+| `start` | json | Event start |
+| `end` | json | Event end |
+| `attendees` | json | Event attendees |
+| `creator` | json | Event creator |
+| `organizer` | json | Event organizer |
 
 </ReferenceDetails>
 

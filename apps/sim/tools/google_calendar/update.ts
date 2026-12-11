@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -8,6 +9,7 @@ import {
   type GoogleCalendarUpdateResponse,
 } from '@/tools/google_calendar/types'
 import {
+  ATTACHMENTS_PARAM,
   applyEventOptions,
   assertRecurringTimeZone,
   buildEventDateTime,
@@ -15,8 +17,10 @@ import {
   buildGoogleMeetConferenceData,
   EVENT_DETAIL_OUTPUTS,
   EVENT_OPTION_PARAMS,
+  hasAttachmentsInput,
   normalizeAttendees,
   normalizeRecurrence,
+  parseAttachments,
 } from '@/tools/google_calendar/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -29,6 +33,7 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
   description: 'Update an existing event in Google Calendar',
   version: '1.0.0',
   effect: 'write',
+  errorExtractor: ErrorExtractorId.GOOGLE_CALENDAR_ERRORS,
 
   oauth: {
     required: true,
@@ -120,6 +125,7 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
       description: 'How to send updates to attendees: all, externalOnly, or none',
     },
     ...EVENT_OPTION_PARAMS,
+    ...ATTACHMENTS_PARAM,
   },
 
   request: {
@@ -132,6 +138,9 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
       }
       if (params.addGoogleMeet) {
         queryParams.append('conferenceDataVersion', '1')
+      }
+      if (hasAttachmentsInput(params.attachments)) {
+        queryParams.append('supportsAttachments', 'true')
       }
 
       const queryString = queryParams.toString()
@@ -185,6 +194,11 @@ export const updateTool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendarUp
       }
 
       applyEventOptions(updateData, params)
+
+      const attachments = parseAttachments(params.attachments)
+      if (attachments) {
+        updateData.attachments = attachments
+      }
 
       return updateData
     },
@@ -252,6 +266,7 @@ export const updateV2Tool: ToolConfig<GoogleCalendarUpdateParams, GoogleCalendar
     description: 'Update an existing event in Google Calendar.',
     version: '2.0.0',
     effect: 'write',
+    errorExtractor: updateTool.errorExtractor,
     oauth: updateTool.oauth,
     params: updateTool.params,
     request: updateTool.request,

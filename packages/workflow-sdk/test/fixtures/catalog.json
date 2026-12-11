@@ -7453,6 +7453,42 @@
             {
               "id": "untrash_thread_gmail",
               "label": "Untrash Thread"
+            },
+            {
+              "id": "modify_thread_gmail",
+              "label": "Modify Thread Labels"
+            },
+            {
+              "id": "batch_modify_gmail",
+              "label": "Batch Modify Labels"
+            },
+            {
+              "id": "get_attachment_gmail",
+              "label": "Get Attachment"
+            },
+            {
+              "id": "send_draft_gmail",
+              "label": "Send Draft"
+            },
+            {
+              "id": "list_history_gmail",
+              "label": "List History"
+            },
+            {
+              "id": "get_profile_gmail",
+              "label": "Get Profile"
+            },
+            {
+              "id": "list_filters_gmail",
+              "label": "List Filters"
+            },
+            {
+              "id": "get_vacation_gmail",
+              "label": "Get Vacation Settings"
+            },
+            {
+              "id": "list_send_as_gmail",
+              "label": "List Send-As Aliases"
             }
           ]
         },
@@ -7509,7 +7545,8 @@
             "value": [
               "edit_draft_gmail",
               "get_draft_gmail",
-              "delete_draft_gmail"
+              "delete_draft_gmail",
+              "send_draft_gmail"
             ]
           },
           "required": true
@@ -7849,7 +7886,8 @@
               "read_gmail",
               "search_gmail",
               "list_drafts_gmail",
-              "list_threads_gmail"
+              "list_threads_gmail",
+              "list_history_gmail"
             ]
           }
         },
@@ -8232,7 +8270,8 @@
             "value": [
               "get_thread_gmail",
               "trash_thread_gmail",
-              "untrash_thread_gmail"
+              "untrash_thread_gmail",
+              "modify_thread_gmail"
             ]
           },
           "required": true
@@ -8297,6 +8336,203 @@
           "condition": {
             "field": "operation",
             "value": "list_threads_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "searchLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Label IDs",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "search_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "includeSpamTrash",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Include Spam and Trash",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "search_gmail",
+              "list_threads_gmail"
+            ]
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "batchMessageIds",
+          "type": "long-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "neverDecoded": true,
+          "title": "Message IDs",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "modifyAddLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Labels to Add",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "batch_modify_gmail",
+              "modify_thread_gmail"
+            ]
+          },
+          "required": false
+        },
+        {
+          "id": "modifyRemoveLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Labels to Remove",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "batch_modify_gmail",
+              "modify_thread_gmail"
+            ]
+          },
+          "required": false
+        },
+        {
+          "id": "attachmentMessageId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Message ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "attachmentId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Attachment ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "attachmentFileName",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "File Name",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "attachmentMimeType",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "MIME Type",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "startHistoryId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Start History ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "historyTypes",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "History Types",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "historyLabelId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Label ID",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "historyPageToken",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Page Token",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
           },
           "required": false
         },
@@ -8446,14 +8682,23 @@
           "gmail_list_threads_v2",
           "gmail_get_thread_v2",
           "gmail_trash_thread_v2",
-          "gmail_untrash_thread_v2"
+          "gmail_untrash_thread_v2",
+          "gmail_modify_thread_v2",
+          "gmail_batch_modify_v2",
+          "gmail_get_attachment_v2",
+          "gmail_send_draft_v2",
+          "gmail_list_history_v2",
+          "gmail_get_profile_v2",
+          "gmail_list_filters_v2",
+          "gmail_get_vacation_v2",
+          "gmail_list_send_as_v2"
         ],
         "selector": "operation"
       },
       "outputs": {
         "id": {
           "type": "string",
-          "description": "Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft)"
+          "description": "Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft, sent message ID for Send Draft)"
         },
         "threadId": {
           "type": "string",
@@ -8523,7 +8768,8 @@
             "value": [
               "search_gmail",
               "list_drafts_gmail",
-              "list_threads_gmail"
+              "list_threads_gmail",
+              "list_history_gmail"
             ]
           }
         },
@@ -8620,18 +8866,26 @@
         },
         "messages": {
           "type": "json",
-          "description": "Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body}]",
+          "description": "Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body, attachments[{attachmentId, filename, mimeType, size}]}]; Modify Thread Labels returns [{id, threadId, labelIds}]",
           "condition": {
             "field": "operation",
-            "value": "get_thread_gmail"
+            "value": [
+              "get_thread_gmail",
+              "modify_thread_gmail"
+            ]
           }
         },
         "historyId": {
           "type": "string",
-          "description": "ID of the last history record that modified the thread",
+          "description": "History ID: of the thread for thread operations, of the mailbox for Get Profile and List History",
           "condition": {
             "field": "operation",
-            "value": "get_thread_gmail"
+            "value": [
+              "get_thread_gmail",
+              "modify_thread_gmail",
+              "get_profile_gmail",
+              "list_history_gmail"
+            ]
           }
         },
         "trashed": {
@@ -8668,14 +8922,183 @@
         },
         "messageId": {
           "type": "string",
-          "description": "Gmail message ID for the draft",
+          "description": "Gmail message ID for the draft, or the message the attachment came from",
           "condition": {
             "field": "operation",
             "value": [
               "draft_gmail",
               "edit_draft_gmail",
-              "get_draft_gmail"
+              "get_draft_gmail",
+              "get_attachment_gmail"
             ]
+          }
+        },
+        "file": {
+          "type": "file",
+          "description": "Downloaded attachment",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "attachmentId": {
+          "type": "string",
+          "description": "Attachment ID",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "size": {
+          "type": "number",
+          "description": "Attachment size in bytes",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "messageIds": {
+          "type": "array",
+          "description": "IDs of the messages that were relabeled",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "addedLabelIds": {
+          "type": "array",
+          "description": "Label IDs added to every message",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "removedLabelIds": {
+          "type": "array",
+          "description": "Label IDs removed from every message",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "modifiedCount": {
+          "type": "number",
+          "description": "Number of messages relabeled",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "history": {
+          "type": "json",
+          "description": "History records [{id, messages, messagesAdded[{message}], messagesDeleted[{message}], labelsAdded[{message, labelIds}], labelsRemoved[{message, labelIds}]}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          }
+        },
+        "emailAddress": {
+          "type": "string",
+          "description": "The account's email address",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "messagesTotal": {
+          "type": "number",
+          "description": "Total messages in the mailbox",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "threadsTotal": {
+          "type": "number",
+          "description": "Total threads in the mailbox",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "filters": {
+          "type": "json",
+          "description": "Filters [{id, criteria: {from, to, subject, query, negatedQuery, hasAttachment, excludeChats, size, sizeComparison}, action: {addLabelIds, removeLabelIds, forward}}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_filters_gmail"
+          }
+        },
+        "enableAutoReply": {
+          "type": "boolean",
+          "description": "Whether the vacation auto-reply is on",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseSubject": {
+          "type": "string",
+          "description": "Vacation auto-reply subject",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseBodyPlainText": {
+          "type": "string",
+          "description": "Vacation auto-reply plain-text body",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseBodyHtml": {
+          "type": "string",
+          "description": "Vacation auto-reply HTML body",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "restrictToContacts": {
+          "type": "boolean",
+          "description": "Whether auto-replies go only to contacts",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "restrictToDomain": {
+          "type": "boolean",
+          "description": "Whether auto-replies go only to the account's domain",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Vacation start time in epoch milliseconds",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Vacation end time in epoch milliseconds",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "sendAs": {
+          "type": "json",
+          "description": "Send-as addresses [{sendAsEmail, displayName, replyToAddress, signature, isPrimary, isDefault, treatAsAlias, verificationStatus}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_send_as_gmail"
           }
         },
         "email_id": {
@@ -8918,6 +9341,73 @@
             "id",
             "untrashed"
           ]
+        },
+        "modify_thread_gmail": {
+          "names": [
+            "id",
+            "messages",
+            "historyId"
+          ]
+        },
+        "batch_modify_gmail": {
+          "names": [
+            "messageIds",
+            "addedLabelIds",
+            "removedLabelIds",
+            "modifiedCount"
+          ]
+        },
+        "get_attachment_gmail": {
+          "names": [
+            "messageId",
+            "file",
+            "attachmentId",
+            "size"
+          ]
+        },
+        "send_draft_gmail": {
+          "names": [
+            "id",
+            "threadId",
+            "labelIds"
+          ]
+        },
+        "list_history_gmail": {
+          "names": [
+            "nextPageToken",
+            "historyId",
+            "history"
+          ]
+        },
+        "get_profile_gmail": {
+          "names": [
+            "historyId",
+            "emailAddress",
+            "messagesTotal",
+            "threadsTotal"
+          ]
+        },
+        "list_filters_gmail": {
+          "names": [
+            "filters"
+          ]
+        },
+        "get_vacation_gmail": {
+          "names": [
+            "enableAutoReply",
+            "responseSubject",
+            "responseBodyPlainText",
+            "responseBodyHtml",
+            "restrictToContacts",
+            "restrictToDomain",
+            "startTime",
+            "endTime"
+          ]
+        },
+        "list_send_as_gmail": {
+          "names": [
+            "sendAs"
+          ]
         }
       },
       "effect": "write",
@@ -8928,7 +9418,13 @@
         "list_drafts_gmail": "read",
         "get_draft_gmail": "read",
         "list_threads_gmail": "read",
-        "get_thread_gmail": "read"
+        "get_thread_gmail": "read",
+        "get_attachment_gmail": "read",
+        "list_history_gmail": "read",
+        "get_profile_gmail": "read",
+        "list_filters_gmail": "read",
+        "get_vacation_gmail": "read",
+        "list_send_as_gmail": "read"
       },
       "triggerAllowed": true,
       "triggers": {
@@ -35376,6 +35872,10 @@
       "type": "gmail_v2",
       "operation": "archive_gmail"
     },
+    "gmail.batchModifyLabels": {
+      "type": "gmail_v2",
+      "operation": "batch_modify_gmail"
+    },
     "gmail.createLabel": {
       "type": "gmail_v2",
       "operation": "create_label_gmail"
@@ -35400,21 +35900,45 @@
       "type": "gmail_v2",
       "operation": "edit_draft_gmail"
     },
+    "gmail.getAttachment": {
+      "type": "gmail_v2",
+      "operation": "get_attachment_gmail"
+    },
     "gmail.getDraft": {
       "type": "gmail_v2",
       "operation": "get_draft_gmail"
+    },
+    "gmail.getProfile": {
+      "type": "gmail_v2",
+      "operation": "get_profile_gmail"
     },
     "gmail.getThread": {
       "type": "gmail_v2",
       "operation": "get_thread_gmail"
     },
+    "gmail.getVacationSettings": {
+      "type": "gmail_v2",
+      "operation": "get_vacation_gmail"
+    },
     "gmail.listDrafts": {
       "type": "gmail_v2",
       "operation": "list_drafts_gmail"
     },
+    "gmail.listFilters": {
+      "type": "gmail_v2",
+      "operation": "list_filters_gmail"
+    },
+    "gmail.listHistory": {
+      "type": "gmail_v2",
+      "operation": "list_history_gmail"
+    },
     "gmail.listLabels": {
       "type": "gmail_v2",
       "operation": "list_labels_gmail"
+    },
+    "gmail.listSendAsAliases": {
+      "type": "gmail_v2",
+      "operation": "list_send_as_gmail"
     },
     "gmail.listThreads": {
       "type": "gmail_v2",
@@ -35427,6 +35951,10 @@
     "gmail.markAsUnread": {
       "type": "gmail_v2",
       "operation": "mark_unread_gmail"
+    },
+    "gmail.modifyThreadLabels": {
+      "type": "gmail_v2",
+      "operation": "modify_thread_gmail"
     },
     "gmail.moveEmail": {
       "type": "gmail_v2",
@@ -35443,6 +35971,10 @@
     "gmail.searchEmail": {
       "type": "gmail_v2",
       "operation": "search_gmail"
+    },
+    "gmail.sendDraft": {
+      "type": "gmail_v2",
+      "operation": "send_draft_gmail"
     },
     "gmail.sendEmail": {
       "type": "gmail_v2",
