@@ -1024,6 +1024,7 @@ const MICROSOFT_WORD_TOOL_IDS = [
   'microsoft_word_append',
   'microsoft_word_create',
   'microsoft_word_create_from_template',
+  'microsoft_word_download',
   'microsoft_word_export_pdf',
   'microsoft_word_read',
   'microsoft_word_replace_text',

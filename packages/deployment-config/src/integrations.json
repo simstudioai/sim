@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-11",
   "integrations": [
     {
       "type": "onepassword",
@@ -18771,8 +18771,8 @@
       "type": "microsoft_word",
       "slug": "microsoft-word",
       "name": "Microsoft Word",
-      "description": "Create, fill, read, edit, and export Word documents",
-      "longDescription": "Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, and export a document as PDF.",
+      "description": "Create, fill, read, edit, export, and download Word documents",
+      "longDescription": "Create .docx documents from text, fill a formatted template by substituting its placeholders, read a document back as text, replace or append content, find and replace text across the body plus headers and footers, list and search documents in OneDrive or SharePoint, export a document as PDF (Microsoft documents a 2 MB conversion limit), and download the original .docx as a file.",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftWordIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_word",
@@ -18807,10 +18807,14 @@
         },
         {
           "name": "Export as PDF",
-          "description": "Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file."
+          "description": "Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file. Microsoft documents a 2 MB limit for this conversion; larger documents may fail."
+        },
+        {
+          "name": "Download Document",
+          "description": "Download a Microsoft Word (.docx) document from OneDrive or SharePoint and return the original file, for example to attach it to an email."
         }
       ],
-      "operationCount": 8,
+      "operationCount": 9,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -18818,7 +18822,7 @@
       "category": "tools",
       "integrationType": "documents",
       "tags": ["microsoft-365", "document-processing", "cloud"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "millionverifier",

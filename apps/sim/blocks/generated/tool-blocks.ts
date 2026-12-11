@@ -3582,6 +3582,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   microsoft_word_append: 'microsoft_word',
   microsoft_word_create: 'microsoft_word',
   microsoft_word_create_from_template: 'microsoft_word',
+  microsoft_word_download: 'microsoft_word',
   microsoft_word_export_pdf: 'microsoft_word',
   microsoft_word_list: 'microsoft_word',
   microsoft_word_read: 'microsoft_word',

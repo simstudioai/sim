@@ -3,6 +3,7 @@ import {
   downloadConvertedContent,
   downloadDocumentContent,
   fetchDocumentItem,
+  GraphRequestError,
   replaceContentIfUnchanged,
   requireContentTag,
   uploadDocumentContent,
@@ -24,6 +25,7 @@ import {
   parseReplacements,
   replaceTextInDocx,
 } from '@/lib/microsoft-word/document.server'
+import { formatFileSize } from '@/lib/uploads/utils/file'
 import {
   buildCreateUploadUrl,
   ensureDocxExtension,
@@ -35,6 +37,18 @@ import {
 
 const logger = createLogger('MicrosoftWordOperations')
 const PDF_MIME_TYPE = 'application/pdf'
+
+/**
+ * Graph documents "The maximum size limit for files to use format conversion is
+ * 2 MB", yet larger documents sometimes convert, so this explains a failed
+ * conversion rather than refusing one up front.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format
+ */
+const GRAPH_CONVERSION_MAX_BYTES = 2 * 1024 * 1024
+
+/** Failures that say nothing about the document's size, so they pass through as-is. */
+const NON_CONVERSION_STATUSES = new Set([401, 403, 404, 429])
 
 export interface MicrosoftWordOperationContext {
   requestId: string
@@ -299,6 +313,26 @@ function resolvePdfName(override: string | null | undefined, documentName?: stri
   return base ? `${base}.pdf` : 'document.pdf'
 }
 
+/** Names the 2 MB limit when Graph fails to convert a larger document. */
+function explainOversizedConversion(
+  error: unknown,
+  documentName: string | undefined,
+  size: number | undefined
+): unknown {
+  if (
+    !(error instanceof GraphRequestError) ||
+    NON_CONVERSION_STATUSES.has(error.status) ||
+    !size ||
+    size <= GRAPH_CONVERSION_MAX_BYTES
+  ) {
+    return error
+  }
+  return new GraphRequestError(
+    `"${documentName ?? 'The document'}" is ${formatFileSize(size)}, and Microsoft Graph documents a 2 MB limit for converting files to PDF. Reduce the document's size (for example, compress its images) or use Download Document to get the .docx instead. Microsoft Graph error: ${error.message}`,
+    error.status
+  )
+}
+
 /** Converts a Word document to a PDF file output through Microsoft Graph. */
 export async function executeMicrosoftWordExportPdf(
   input: MicrosoftWordExportPdfInput,
@@ -312,7 +346,9 @@ export async function executeMicrosoftWordExportPdf(
     input.accessToken,
     'pdf',
     context.signal
-  )
+  ).catch((error: unknown) => {
+    throw explainOversizedConversion(error, item.name, item.size)
+  })
   throwIfAborted(context)
   const name = resolvePdfName(input.fileName, item.name)
 
@@ -325,5 +361,31 @@ export async function executeMicrosoftWordExportPdf(
   return createInternalToolFileResult(
     { buffer: pdfBuffer, name, mimeType: PDF_MIME_TYPE },
     (file) => ({ success: true, output: { file } })
+  )
+}
+
+/** Returns a Word document's original .docx package as a file output. */
+export async function executeMicrosoftWordDownload(
+  input: MicrosoftWordReadInput,
+  context: MicrosoftWordOperationContext
+) {
+  throwIfAborted(context)
+  const basePath = getDocumentBasePath(input.documentId, input.driveId ?? undefined)
+  const item = await fetchDocumentItem(basePath, input.accessToken, context.signal)
+  const documentBuffer = await downloadDocumentContent(basePath, input.accessToken, context.signal)
+  throwIfAborted(context)
+  const name = ensureDocxExtension(item.name?.trim() || 'document')
+
+  logger.info('Downloaded Word document', {
+    requestId: context.requestId,
+    documentId: input.documentId,
+    size: documentBuffer.length,
+  })
+  return createInternalToolFileResult(
+    { buffer: documentBuffer, name, mimeType: DOCX_MIME_TYPE },
+    (file) => ({
+      success: true,
+      output: { file, metadata: toDocumentMetadata(item, input.documentId) },
+    })
   )
 }
