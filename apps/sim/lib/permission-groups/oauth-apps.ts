@@ -90,7 +90,7 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   'command-line': {
     label: 'Command-line apps',
     description:
-      'Claude Code, Codex CLI, Devin CLI and any other app that signs in on the member’s own device',
+      'The Sim CLI, Claude Code, Codex CLI, Devin CLI and any other app that signs in on the member’s own device',
     matches: (target) => target.kind === 'loopback',
   },
 }

@@ -441,7 +441,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     ).rejects.toMatchObject({ capability: 'personal_api_key.use' })
   })
 
-  it('leaves the Sim CLI to its own CLI access setting', async () => {
+  it('treats the Sim CLI as a command-line app', async () => {
     const { db, schema, eq } = runtime
     clientId = 'sim-cli'
     const existing = await db
@@ -467,6 +467,11 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       .set({ config: { allowedOAuthApps: [] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
+    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+    await db
+      .update(schema.permissionGroup)
+      .set({ config: { allowedOAuthApps: ['command-line'] } })
+      .where(eq(schema.permissionGroup.id, groupId))
     expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(false)
   })
 
