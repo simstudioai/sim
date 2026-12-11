@@ -127,11 +127,12 @@ export const fileReadCommand: AgentCliEngine = {
             signal: runtime.signal,
           },
         })
+        /** An organization chat's attachment uses no workspace's BYOK key; only the chat's payer. */
         return observePrivateFile(
           { ...attachment, path: reference, source: 'upload' },
           flags,
           query.data,
-          runtime
+          { billingAttribution: runtime.billingAttribution, signal: runtime.signal }
         )
       }
       const file = await resolveWorkspaceFileReference({

@@ -54,11 +54,9 @@ const MEDIA_KINDS: Record<
   },
 }
 
-/** `audio` or `video` when Gemini can understand this MIME type, otherwise `null`. */
+/** `audio` or `video` for an audio or video MIME type, otherwise `null`. */
 export function understandableMediaKind(type: string): MediaKind | null {
-  const mimeType = normalizeMimeType(type)
-  if (UNSUPPORTED_MEDIA_TYPES.has(mimeType)) return null
-  const kind = getContentType(mimeType)
+  const kind = getContentType(normalizeMimeType(type))
   return kind === 'audio' || kind === 'video' ? kind : null
 }
 
@@ -104,6 +102,12 @@ export async function observeMedia(
   scope: MediaObservationScope
 ): Promise<MediaObservation> {
   const { prompt, verb, action, derivedFrom } = MEDIA_KINDS[kind]
+  if (UNSUPPORTED_MEDIA_TYPES.has(normalizeMimeType(file.type))) {
+    return {
+      ok: false,
+      reason: `Gemini cannot read this format; convert it to MP4 with run_code (ffmpeg) to have it ${verb}.`,
+    }
+  }
   if (file.size === 0) return { ok: false, reason: 'The file is empty.' }
   if (file.maxBytes !== undefined && file.size > file.maxBytes) {
     return { ok: false, reason: `The file is larger than the requested ${file.maxBytes} bytes.` }
