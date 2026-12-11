@@ -225,7 +225,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       required: { field: 'operation', value: 'update_page' },
       wandConfig: {
         enabled: true,
-        generationType: 'json-object',
+        generationType: 'json-array',
         prompt:
           'Generate a JSON array of OneNote page changes. Each item is {"target", "action", "position", "content"}: target is "body", "title", "#data-id", or a generated element ID; action is append, insert, prepend, or replace; position is after (default) or before; content is HTML. Replace needs a generated ID except for the title. Return ONLY the JSON array.',
       },
