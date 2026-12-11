@@ -1,0 +1,48 @@
+{
+  "namespace": "jamf",
+  "methods": {
+    "jamf_create_software_update_plan": "createSoftwareUpdatePlan",
+    "jamf_disable_lost_mode": "disableLostMode",
+    "jamf_enable_lost_mode": "enableLostMode",
+    "jamf_erase_computer": "eraseComputer",
+    "jamf_erase_mobile_device": "eraseMobileDevice",
+    "jamf_get_computer": "getComputer",
+    "jamf_get_computer_history": "getComputerHistory",
+    "jamf_get_mobile_device": "getMobileDevice",
+    "jamf_list_computer_group_members": "listComputerGroupMembers",
+    "jamf_list_computers": "listComputers",
+    "jamf_list_groups": "listGroups",
+    "jamf_list_mdm_commands": "listMdmCommands",
+    "jamf_list_mobile_device_group_members": "listMobileDeviceGroupMembers",
+    "jamf_list_mobile_devices": "listMobileDevices",
+    "jamf_list_policies": "listPolicies",
+    "jamf_list_software_update_plans": "listSoftwareUpdatePlans",
+    "jamf_lock_device": "lockDevice",
+    "jamf_redeploy_management_framework": "redeployManagementFramework",
+    "jamf_restart_device": "restartDevice",
+    "jamf_send_blank_push": "sendBlankPush",
+    "jamf_unmanage_computer": "unmanageComputer",
+    "jamf_unmanage_mobile_device": "unmanageMobileDevice",
+    "jamf_update_computer": "updateComputer",
+    "jamf_update_computer_group_members": "updateComputerGroupMembers",
+    "jamf_update_mobile_device": "updateMobileDevice",
+    "jamf_update_mobile_device_group_members": "updateMobileDeviceGroupMembers"
+  },
+  "triggers": {
+    "jamf_computer_added": "computerAdded",
+    "jamf_computer_inventory_completed": "computerInventoryCompleted",
+    "jamf_computer_policy_finished": "computerPolicyFinished",
+    "jamf_device_added_to_dep": "deviceAddedToDep",
+    "jamf_mobile_device_command_completed": "mobileDeviceCommandCompleted",
+    "jamf_mobile_device_enrolled": "mobileDeviceEnrolled",
+    "jamf_mobile_device_unenrolled": "mobileDeviceUnenrolled",
+    "jamf_patch_software_title_updated": "patchSoftwareTitleUpdated",
+    "jamf_smart_group_membership_changed": "smartGroupMembershipChanged",
+    "jamf_webhook": "webhook"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

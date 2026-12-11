@@ -383,16 +383,16 @@
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/billing/credit-usage/page.tsx": {
-      "modules": 2096,
+      "modules": 2142,
       "gateways": {
-        "apps/sim/lib/auth/index.ts": 1929,
-        "apps/sim/lib/credentials/deletion.ts": 1033,
-        "apps/sim/lib/workflows/persistence/utils.ts": 1031,
-        "apps/sim/blocks/registry.ts": 1005,
-        "apps/sim/triggers/index.ts": 576,
-        "apps/sim/triggers/registry.ts": 574,
-        "apps/sim/lib/oauth/credential-service.ts": 111,
-        "apps/sim/lib/webhooks/providers/index.ts": 95
+        "apps/sim/lib/auth/index.ts": 1973,
+        "apps/sim/lib/credentials/deletion.ts": 1046,
+        "apps/sim/lib/workflows/persistence/utils.ts": 1044,
+        "apps/sim/blocks/registry.ts": 1018,
+        "apps/sim/triggers/index.ts": 587,
+        "apps/sim/triggers/registry.ts": 585,
+        "apps/sim/lib/oauth/credential-service.ts": 113,
+        "apps/sim/lib/webhooks/providers/index.ts": 99
       }
     },
     "app/workspace/[workspaceId]/settings/error.tsx": {
@@ -451,16 +451,16 @@
       "gateways": {}
     },
     "app/workspace/[workspaceId]/settings/usage/events/page.tsx": {
-      "modules": 2105,
+      "modules": 2151,
       "gateways": {
-        "apps/sim/lib/auth/index.ts": 1931,
-        "apps/sim/lib/credentials/deletion.ts": 1032,
-        "apps/sim/lib/workflows/persistence/utils.ts": 1030,
-        "apps/sim/blocks/registry.ts": 1004,
-        "apps/sim/triggers/index.ts": 576,
-        "apps/sim/triggers/registry.ts": 574,
-        "apps/sim/lib/oauth/credential-service.ts": 111,
-        "apps/sim/lib/webhooks/providers/index.ts": 95
+        "apps/sim/lib/auth/index.ts": 1975,
+        "apps/sim/lib/credentials/deletion.ts": 1045,
+        "apps/sim/lib/workflows/persistence/utils.ts": 1043,
+        "apps/sim/blocks/registry.ts": 1017,
+        "apps/sim/triggers/index.ts": 587,
+        "apps/sim/triggers/registry.ts": 585,
+        "apps/sim/lib/oauth/credential-service.ts": 113,
+        "apps/sim/lib/webhooks/providers/index.ts": 99
       }
     },
     "app/workspace/[workspaceId]/skills/[skillId]/page.tsx": {

@@ -64,6 +64,12 @@ interface ErrorExtractorConfig {
 }
 
 const CODA_MAX_VALIDATION_MESSAGES = 5
+const JAMF_STATUS_MEANINGS: Partial<Record<number, string>> = {
+  401: 'Jamf Pro rejected the access token. Check that the API client is enabled',
+  403: "Jamf Pro refused the request. The API client's role is missing a privilege this operation needs",
+  404: 'Jamf Pro found nothing at that ID, or the server is too old for this operation (computer inventory needs Jamf Pro 11.30 or later)',
+  409: 'Jamf Pro reported a conflict with an existing record',
+}
 const HELPSCOUT_MAX_FIELD_ERRORS = 5
 /** Caps a plain-text or HTML error body (a proxy or gateway page) so it is not dumped whole. */
 const TAVILY_MAX_TEXT_ERROR_LENGTH = 500
@@ -313,6 +319,29 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (details.length === 0) return message || undefined
       return `${message || 'Request failed'}: ${details.join('; ')}`
     },
+  },
+  {
+    id: 'jamf-errors',
+    description:
+      'Jamf Pro API errors ({ httpStatus, errors: [{ code, field, description }] }). The Classic API answers with HTML, which is replaced with what the status means.',
+    examples: ['Jamf Pro'],
+    explicitOnly: true,
+    extract: (errorInfo) => {
+      const errors = toRecord(errorInfo?.data).errors
+      const detail = (Array.isArray(errors) ? errors : [])
+        .map((entry) => {
+          const { field, description, code } = toRecord(entry)
+          const text = typeof description === 'string' && description ? description : code
+          if (typeof text !== 'string' || !text) return ''
+          return typeof field === 'string' && field ? `${field}: ${text}` : text
+        })
+        .filter(Boolean)
+        .join('; ')
+      const meaning = errorInfo?.status ? JAMF_STATUS_MEANINGS[errorInfo.status] : undefined
+      if (meaning) return detail ? `${meaning} (${detail})` : meaning
+      return detail || undefined
+    },
+    redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
   },
   {
     id: 'telegram-description',
@@ -857,6 +886,7 @@ export const ErrorExtractorId = {
   HARMONIC_ERRORS: 'harmonic-errors',
   CODA_ERRORS: 'coda-errors',
   HELPSCOUT_ERRORS: 'helpscout-errors',
+  JAMF_ERRORS: 'jamf-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',

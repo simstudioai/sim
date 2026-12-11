@@ -33,6 +33,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'grain',
   'checkr',
   'circleback',
+  'jamf',
   'jira',
   'jotform',
   'jsm',

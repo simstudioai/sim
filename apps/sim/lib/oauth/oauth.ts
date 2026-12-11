@@ -91,6 +91,7 @@ import {
   IntercomIcon,
   IntuneIcon,
   JamaIcon,
+  JamfIcon,
   JiraIcon,
   JotformIcon,
   JupyterIcon,
@@ -2024,6 +2025,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'jama',
+  },
+  jamf: {
+    name: 'Jamf Pro',
+    icon: JamfIcon,
+    services: {
+      jamf: {
+        name: 'Jamf Pro',
+        description: 'Connect a Jamf Pro API client.',
+        providerId: 'jamf',
+        serviceAccountProviderId: 'jamf-service-account',
+        icon: JamfIcon,
+        baseProviderIcon: JamfIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jamf',
   },
   flow: {
     name: 'Flow Engineering',

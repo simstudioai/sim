@@ -144,6 +144,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   intercom_v3: 'Intercom',
   intune: 'Microsoft Intune',
   jama: 'Jama Connect',
+  jamf: 'Jamf Pro',
   jina: 'Jina',
   jira: 'Jira',
   jira_service_management: 'Jira Service Management',

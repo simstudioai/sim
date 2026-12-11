@@ -87,6 +87,20 @@ export function JamaIcon(props: JamaIconProps) {
   )
 }
 
+export function JamfIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        d='M4 5h12v3M4 5v9h8M2 18h10M15 10h6v9h-6z'
+        stroke='currentColor'
+        strokeWidth='1.75'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </svg>
+  )
+}
+
 interface LucidIconProps extends SVGProps<SVGSVGElement> {}
 
 export function LucidIcon(props: LucidIconProps) {

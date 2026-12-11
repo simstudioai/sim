@@ -270,6 +270,7 @@ export type OAuthService =
   | 'aws'
   | 'databricks'
   | 'jama'
+  | 'jamf'
   | 'flow'
   | 'oracledb'
   | 'postgresql'
