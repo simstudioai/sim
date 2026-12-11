@@ -1047,7 +1047,16 @@ try {
       const picker = page.getByRole('button', { name: /^MCP app: / })
       await expect(picker).toHaveAccessibleName('MCP app: Claude')
       await picker.click()
-      await expect(page.getByRole('menuitemradio')).toHaveText(['Claude', 'Codex', 'Claude Code'])
+      await expect(page.getByRole('menuitemradio')).toHaveText([
+        'Claude',
+        'Codex',
+        'Claude Code',
+        'Gemini CLI',
+        'GitHub Copilot CLI',
+        'OpenCode',
+        'Kiro CLI',
+        'Devin CLI',
+      ])
       await capture('search-mcp-allowed-apps')
       await page.keyboard.press('Escape')
 
@@ -1056,7 +1065,7 @@ try {
       )
       await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
       const claude = page.getByRole('checkbox', { name: 'Claude', exact: true })
-      const commandLine = page.getByRole('checkbox', { name: /^Command-line apps/ })
+      const commandLine = page.getByRole('checkbox', { name: 'Command-line apps', exact: true })
       const cursor = page.getByRole('checkbox', { name: 'Cursor', exact: true })
       await expect(claude).toBeChecked()
       await expect(commandLine).toBeChecked()
