@@ -19,6 +19,7 @@ import { createLogger } from '@sim/logger'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { MEETING_SHARE_BATCH_MAX } from '@/lib/meetings/constants'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   useMeetingShares,
@@ -136,6 +137,8 @@ export function ShareMeetingModal({
     .map(({ name }) => name)
     .join(', ')
 
+  const tooMany = selected.length > MEETING_SHARE_BATCH_MAX
+
   const close = () => {
     setSelected([])
     share.reset()
@@ -177,6 +180,7 @@ export function ShareMeetingModal({
           type='custom'
           title='Add people'
           submitOnEnter={false}
+          error={tooMany && `You can add up to ${MEETING_SHARE_BATCH_MAX} people at a time.`}
           hint='The summary may include points from your private notes.'
         >
           {() => (
@@ -229,7 +233,7 @@ export function ShareMeetingModal({
         cancelLabel='Done'
         primaryAction={{
           label: share.isPending ? 'Sharing' : 'Share',
-          disabled: selected.length === 0 || share.isPending,
+          disabled: selected.length === 0 || tooMany || share.isPending,
           onClick: add,
         }}
       />

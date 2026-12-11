@@ -171,12 +171,22 @@ export function useMeetingTranscript(
   const client = useQueryClient()
   const queryKey = meetingKeys.transcript(organizationId, meeting.id)
   const readable = enabled && meeting.transcriptUnavailable === null
-  const read = (afterSeq: number | undefined, signal: AbortSignal) =>
-    requestJson(readMeetingTranscriptContract, {
-      params: { id: organizationId, meetingId: meeting.id },
-      query: { afterSeq },
-      signal,
-    })
+  const read = async (afterSeq: number | undefined, signal: AbortSignal) => {
+    try {
+      return await requestJson(readMeetingTranscriptContract, {
+        params: { id: organizationId, meetingId: meeting.id },
+        query: { afterSeq },
+        signal,
+      })
+    } catch (error) {
+      // What was read before may no longer be shown either.
+      if (isRefused(error) && client.getQueryData(queryKey) !== undefined) {
+        void client.resetQueries({ queryKey, exact: true })
+        void recheckAccess(client, organizationId, meeting.id)
+      }
+      throw error
+    }
+  }
 
   const transcript = useInfiniteQuery({
     queryKey,

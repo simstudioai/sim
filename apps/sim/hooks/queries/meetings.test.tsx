@@ -127,6 +127,42 @@ describe('watching the transcript of a three-hour meeting', () => {
     expect(shown.map(({ seq }) => seq)).toEqual([0, 1])
   })
 
+  it('shows nothing from the moment a look for new lines is refused', async () => {
+    stored = [line(0)]
+    await open()
+    fetchMock.mockImplementation(async () => jsonResponse({ error: 'Not available' }, 403))
+    await wait(10_000)
+    expect(shown).toEqual([])
+    await wait(MINUTE_MS)
+    expect(shown).toEqual([])
+  })
+
+  it('shows nothing from the moment the next page is refused', async () => {
+    root = createRoot(document.createElement('div'))
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Transcript />
+        </QueryClientProvider>
+      )
+    )
+    await wait(100)
+    expect(shown).not.toHaveLength(0)
+    fetchMock.mockImplementation(async () => jsonResponse({ error: 'Not available' }, 403))
+    const next = transcript.fetchNextPage()
+    await wait(1_000)
+    expect(shown).toEqual([])
+    expect((await next).error?.message).toBe('Not available')
+  })
+
+  it('keeps what it has shown while the server is out of reach', async () => {
+    stored = [line(0)]
+    await open()
+    fetchMock.mockImplementation(async () => jsonResponse({ error: 'Unavailable' }, 503))
+    await wait(2 * MINUTE_MS)
+    expect(shown).toHaveLength(1)
+  })
+
   it('stops once the meeting is over', async () => {
     status = 'ready'
     await open()

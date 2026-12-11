@@ -189,6 +189,8 @@ export function TranscriptPanel({
   const lastSeq = lines.at(-1)?.seq ?? -1
   const needsMore = query !== '' || (line !== null && line > lastSeq)
   const searching = query !== '' && hasNextPage && !isFetchNextPageError
+  /** Why the search went no further than what is loaded. */
+  const searchError = query !== '' && hasNextPage && isFetchNextPageError ? transcript.error : null
   useEffect(() => {
     if (needsMore && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage()
   }, [needsMore, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage])
@@ -276,7 +278,10 @@ export function TranscriptPanel({
           ) : searching ? (
             <LoadingStatus>Searching…</LoadingStatus>
           ) : (
-            <EmptyState title={`No results for “${query}”`} />
+            !searchError && <EmptyState title={`No results for “${query}”`} />
+          )}
+          {searchError && (
+            <ResourceLoadError message={searchError.message} onRetry={() => void fetchNextPage()} />
           )}
         </>
       ) : transcript.isPending ? (

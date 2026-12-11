@@ -1,7 +1,17 @@
 'use client'
 
-import { type ComponentType, useState } from 'react'
-import { ChipConfirmModal, ChipLink, ChipModalError, ChipSwitch, cn, toast } from '@sim/emcn'
+import { type ComponentType, useRef, useState } from 'react'
+import {
+  ChipConfirmModal,
+  ChipLink,
+  ChipModalError,
+  ChipSwitch,
+  cn,
+  scrollFadeAttributes,
+  scrollFadeClass,
+  toast,
+  useScrollEdges,
+} from '@sim/emcn'
 import { FileText, Mic, Pencil, Send, Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -92,6 +102,8 @@ interface MeetingViewProps {
 function MeetingView({ organizationId, meeting }: MeetingViewProps) {
   const router = useRouter()
   const [{ panel, line }, setPanel] = useQueryStates(meetingParsers)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const contentEdges = useScrollEdges(contentRef)
   const [tab, setTab] = useState(TABS[0].value)
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -179,7 +191,15 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
         ]}
       />
       <div className='@container flex min-h-0 flex-1'>
-        <div className={cn('min-w-0 flex-1 overflow-y-auto', transcriptOpen && '@max-3xl:hidden')}>
+        <div
+          ref={contentRef}
+          className={cn(
+            scrollFadeClass,
+            'min-w-0 flex-1 overflow-y-auto',
+            transcriptOpen && '@max-3xl:hidden'
+          )}
+          {...scrollFadeAttributes(contentEdges)}
+        >
           <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
             <div className='mb-4 flex items-center gap-2 text-[var(--text-muted)] text-small md:hidden'>
               <MeetingStatus status={meeting.status} />
