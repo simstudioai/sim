@@ -32,8 +32,6 @@ const MINUTE_MS = 60_000
 /** A meeting spans at most this long from its first start, pauses and resumes included. */
 const MAX_DURATION_MS = 180 * MINUTE_MS
 const STOPPING_SOON_MS = MAX_DURATION_MS - 10 * MINUTE_MS
-/** After its calendar event ends, when the recording asks whether to go on. */
-const STILL_RECORDING_AFTER_MS = 8 * MINUTE_MS
 /** How long "Still recording?" waits for an answer. */
 const ANSWER_MS = 2 * MINUTE_MS
 /** How long Sim lets a stopped meeting be resumed. */
@@ -100,11 +98,8 @@ interface Meeting {
   tracks: DesktopMeetingRecording['tracks']
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
-  /** When its calendar event ends, until the person says to keep recording. */
-  eventEndsAt: number | null
   /** The "Still recording?" nobody has answered yet. */
   asking: {
-    notice: 'calendar_event_ended' | 'call_ended'
     askedAtMs: number
     stopsAt: number
     /** Whether someone speaking has already put the end off. */
@@ -266,13 +261,17 @@ export class MeetingRecorder {
 
   /** Asks whether to go on, now that the call seems to be over, and stops without an answer. */
   askStillRecording(): void {
-    this.ask('call_ended')
+    const meeting = this.live()
+    if (!meeting || meeting.asking || meeting.keeps) return
+    const stopsAt = performance.now() + ANSWER_MS
+    meeting.asking = { askedAtMs: meeting.clock.now(), stopsAt, putOff: false }
+    this.updatePrompt(meeting)
   }
 
   /** The call is not over after all. */
   callWentOn(): void {
     const { meeting } = this
-    if (meeting?.asking?.notice !== 'call_ended') return
+    if (!meeting?.asking) return
     meeting.asking = null
     this.updatePrompt(meeting)
   }
@@ -469,17 +468,9 @@ export class MeetingRecorder {
     // Sim may have started it at any of the requests it has not been heard to answer, or only now.
     const elapsedMs = Math.max(0, Math.min(ageMs, Date.now() - at))
     const zeroAt = Date.now() - elapsedMs
-    const eventEndsAt = input.scheduledEndAt ? Date.parse(input.scheduledEndAt) : Number.NaN
     this.deps.outbox.add({ organizationId, id, title, startedAt, capture, zeroAt })
-    this.record({
-      organizationId,
-      id,
-      title,
-      startedAt,
-      capture,
-      clock: new MeetingClock(elapsedMs),
-      eventEndsAt: Number.isNaN(eventEndsAt) ? null : eventEndsAt,
-    })
+    const clock = new MeetingClock(elapsedMs)
+    this.record({ organizationId, id, title, startedAt, capture, clock })
     return { ok: true }
   }
 
@@ -491,7 +482,6 @@ export class MeetingRecorder {
     for (let tries = 1; ; tries += 1) {
       try {
         return await this.deps.client.start(attempt, {
-          ...(input.title ? { title: input.title } : {}),
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           deviceId: this.deps.deviceId,
           takeover,
@@ -519,11 +509,8 @@ export class MeetingRecorder {
       const { title, capture } = resumed
       const { nextSeq, nextSpeaker } = resumable
       const zeroAt = Math.round(Date.now() - clock.now())
-      outbox.add({
-        ...{ organizationId, id, title, startedAt, capture, zeroAt },
-        ...{ nextSeq, nextSpeaker },
-      })
-      this.record({ organizationId, id, title, startedAt, capture, clock, eventEndsAt: null })
+      outbox.add({ organizationId, id, title, startedAt, capture, zeroAt, nextSeq, nextSpeaker })
+      this.record({ organizationId, id, title, startedAt, capture, clock })
       return { ok: true }
     } catch (error) {
       if (error instanceof MeetingRequestError && error.detail.reason === 'not_resumable') {
@@ -535,17 +522,9 @@ export class MeetingRecorder {
   }
 
   private record(
-    meeting: Pick<
-      Meeting,
-      'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock' | 'eventEndsAt'
-    >
+    meeting: Pick<Meeting, 'organizationId' | 'id' | 'title' | 'startedAt' | 'capture' | 'clock'>
   ): void {
-    this.meeting = {
-      ...this.idle(meeting),
-      phase: 'recording',
-      stoppedAtMs: null,
-      eventEndsAt: meeting.eventEndsAt,
-    }
+    this.meeting = { ...this.idle(meeting), phase: 'recording', stoppedAtMs: null }
     this.connection = 'online'
     this.stopTimers()
     this.heartbeatTimer = setInterval(() => this.beat(), HEARTBEAT_MS)
@@ -563,7 +542,6 @@ export class MeetingRecorder {
       tracks: { ...OPENING },
       notice: null,
       prompt: null,
-      eventEndsAt: null,
       asking: null,
       keeps: false,
       resumable: null,
@@ -630,32 +608,17 @@ export class MeetingRecorder {
       void this.stop('time_limit')
       return
     }
-    if (
-      meeting.eventEndsAt !== null &&
-      Date.now() - meeting.eventEndsAt >= STILL_RECORDING_AFTER_MS
-    ) {
-      meeting.eventEndsAt = null
-      this.ask('calendar_event_ended')
-    }
     if (meeting.asking && performance.now() >= meeting.asking.stopsAt) {
-      void this.stop(meeting.asking.notice)
+      void this.stop('call_ended')
       return
     }
     this.updatePrompt(meeting)
     this.watchTranscription(meeting)
   }
 
-  private ask(notice: 'calendar_event_ended' | 'call_ended'): void {
-    const meeting = this.live()
-    if (!meeting || meeting.asking || meeting.keeps) return
-    const stopsAt = performance.now() + ANSWER_MS
-    meeting.asking = { notice, askedAtMs: meeting.clock.now(), stopsAt, putOff: false }
-    this.updatePrompt(meeting)
-  }
-
   /** Someone in the call still speaking puts the end of it off, though only once. */
   private putOffEnd({ asking }: Meeting, spokenUntilMs: number): void {
-    if (asking?.notice !== 'call_ended' || asking.putOff || spokenUntilMs < asking.askedAtMs) return
+    if (!asking || asking.putOff || spokenUntilMs < asking.askedAtMs) return
     asking.putOff = true
     asking.stopsAt = performance.now() + ANSWER_MS
   }

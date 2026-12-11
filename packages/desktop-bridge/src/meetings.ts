@@ -26,7 +26,6 @@ const NOTICES: Record<DesktopMeetingNotice, string> = {
   ended: 'Recording stopped.',
   capture_failed: "Sim can't hear this meeting. Recording stopped.",
   time_limit: 'A meeting can be up to 3 hours long. Recording stopped.',
-  calendar_event_ended: 'The meeting ended. Recording stopped.',
   call_ended: 'The call ended. Recording stopped.',
   sleep_paused: 'Recording paused because this Mac went to sleep.',
   sleep_stopped: 'This Mac was asleep. Recording stopped.',

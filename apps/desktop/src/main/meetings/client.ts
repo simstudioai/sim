@@ -11,9 +11,6 @@ import type { SpeechSession } from '@/shared/meeting-capture'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
-/** A session's length when Sim does not give one. */
-const SPEECH_SESSION_MS = 15 * 60_000
-
 const MAX_RETRY_AFTER_MS = 5 * 60_000
 
 const CONFLICT_REASONS = [
@@ -170,17 +167,15 @@ function parseSpeechSession(body: unknown): SpeechSession | null {
     body.protocol !== 'elevenlabs-realtime' ||
     body.sampleRate !== 16_000 ||
     typeof body.url !== 'string' ||
-    !URL.canParse(body.url)
+    !URL.canParse(body.url) ||
+    typeof body.maxDurationMs !== 'number' ||
+    body.maxDurationMs <= 0
   ) {
     return null
   }
   const { protocol, hostname } = new URL(body.url)
   if (protocol !== 'wss:' || !hostname.endsWith('.elevenlabs.io')) return null
-  const maxDurationMs =
-    typeof body.maxDurationMs === 'number' && body.maxDurationMs > 0
-      ? body.maxDurationMs
-      : SPEECH_SESSION_MS
-  return { protocol: body.protocol, url: body.url, maxDurationMs }
+  return { protocol: body.protocol, url: body.url, maxDurationMs: body.maxDurationMs }
 }
 
 export interface MeetingTarget {
@@ -191,7 +186,7 @@ export interface MeetingTarget {
 export interface MeetingClient {
   start(
     meeting: MeetingTarget,
-    body: { title?: string; timeZone: string; deviceId: string; takeover: boolean }
+    body: { timeZone: string; deviceId: string; takeover: boolean }
   ): Promise<Recording & { active: boolean; ageMs: number }>
   append(
     meeting: MeetingTarget,

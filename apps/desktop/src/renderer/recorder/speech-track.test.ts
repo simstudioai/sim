@@ -69,6 +69,13 @@ async function listen(ms: number): Promise<void> {
 
 beforeEach(async () => {
   vi.useFakeTimers()
+  // Retries wait exactly as long as their backoff says, with no jitter either way.
+  const random = crypto.getRandomValues.bind(crypto)
+  vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+    if (!(array instanceof Uint32Array) || array.length !== 1) return random(array)
+    array[0] = 0x80000000
+    return array
+  })
   sessions = []
   events = []
   available = true

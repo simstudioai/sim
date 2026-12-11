@@ -217,6 +217,7 @@ class FakeSim {
             protocol: 'elevenlabs-realtime',
             url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=t',
             sampleRate: 16_000,
+            maxDurationMs: 15 * MINUTE,
           },
         ]
     }
@@ -947,8 +948,10 @@ describe('time', () => {
     it.each([true, false])(
       'keeps a question waiting that nobody could have answered (%s)',
       async (clockRunsOn) => {
-        await startRecording({ scheduledEndAt: new Date(Date.now() + MINUTE).toISOString() })
-        await advance(9 * MINUTE + 30 * SECOND)
+        await startRecording()
+        await advance(MINUTE)
+        recorder.askStillRecording()
+        await settle()
         expect(state?.prompt).toBe('still_recording')
         await sleepFor(9 * MINUTE, clockRunsOn)
         expect(state).toMatchObject({ phase: 'paused', prompt: 'still_recording' })
@@ -956,22 +959,6 @@ describe('time', () => {
         expect(state?.phase).toBe('stopped')
       }
     )
-  })
-
-  it('asks after its calendar event, then stops unless told to go on', async () => {
-    const scheduledEndAt = () => new Date(Date.now() + MINUTE).toISOString()
-    await startRecording({ scheduledEndAt: scheduledEndAt() })
-    await advance(9 * MINUTE + 5 * SECOND)
-    expect(state?.prompt).toBe('still_recording')
-    recorder.keepRecording()
-    await advance(5 * MINUTE)
-    expect(state).toMatchObject({ phase: 'recording', prompt: null })
-    await recorder.stop()
-    await settle()
-
-    await startRecording({ scheduledEndAt: scheduledEndAt() })
-    await advance(11 * MINUTE + 5 * SECOND)
-    expect(state).toMatchObject({ phase: 'stopped', notice: 'calendar_event_ended' })
   })
 })
 

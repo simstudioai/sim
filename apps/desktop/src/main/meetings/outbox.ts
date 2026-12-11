@@ -239,9 +239,13 @@ export function createMeetingOutbox(
   function dropExpired(): void {
     const now = Date.now()
     for (const meeting of meetings) {
-      const kept = meeting.lines.filter((line) => now - line.heardAt < UNSENT_LINE_LIFETIME_MS)
-      if (kept.length === meeting.lines.length) continue
-      const expired = meeting.lines.filter((line) => !kept.includes(line)).map(({ seq }) => seq)
+      const kept: UnsentLine[] = []
+      const expired: number[] = []
+      for (const line of meeting.lines) {
+        if (now - line.heardAt < UNSENT_LINE_LIFETIME_MS) kept.push(line)
+        else expired.push(line.seq)
+      }
+      if (expired.length === 0) continue
       meeting.lines = kept
       meeting.speakers = without(meeting.speakers, expired)
       save()

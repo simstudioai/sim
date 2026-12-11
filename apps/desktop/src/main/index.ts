@@ -903,7 +903,9 @@ function main(): void {
   })
 
   /** The organization of what is on screen, or else the one the person is in. */
-  async function meetingOrganizationId(): Promise<string | null> {
+  async function meetingOrganizationId(
+    sessionOrganizationId?: string | null
+  ): Promise<string | null> {
     const ses = ensureAppSession()
     const url = getMainWindow()?.webContents.getURL()
     const route = (url && routeFromAppUrl(url)) || undefined
@@ -913,7 +915,10 @@ function main(): void {
     const workspaceOrganizationId = workspaceId
       ? await readWorkspaceOrganizationId(ses, appOrigin(), workspaceId)
       : null
-    return workspaceOrganizationId ?? (await readSessionOrganizationId(ses, appOrigin()))
+    if (workspaceOrganizationId) return workspaceOrganizationId
+    return sessionOrganizationId !== undefined
+      ? sessionOrganizationId
+      : readSessionOrganizationId(ses, appOrigin())
   }
 
   /** Meetings, where this Mac can record them. */
