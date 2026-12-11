@@ -225,6 +225,64 @@ const JIRA_SOFTWARE_READ_SCOPES = [
   'read:sprint:jira-software',
 ]
 
+const MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'User.Read',
+  'Chat.Read',
+  'Chat.ReadWrite',
+  'Chat.ReadBasic',
+  'ChatMessage.Send',
+  'Channel.ReadBasic.All',
+  'ChannelMessage.Send',
+  'ChannelMessage.Read.All',
+  'ChannelMessage.ReadWrite',
+  'ChannelMember.Read.All',
+  'Group.Read.All',
+  'Group.ReadWrite.All',
+  'Team.ReadBasic.All',
+  'TeamMember.Read.All',
+  'offline_access',
+  'Files.Read',
+  'Sites.Read.All',
+]
+
+/**
+ * Lets a Teams message carry files, which Graph only accepts as references to items already in
+ * the sender's OneDrive. Optional, so a Teams account connected before Sim requested it stays
+ * valid; sending files from it fails with an error that asks for a reconnect.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-put-content
+ */
+const MICROSOFT_TEAMS_OPTIONAL_SCOPES = ['Files.ReadWrite']
+
+const OUTLOOK_DEFAULT_TOOL_SCOPES = [
+  'openid',
+  'profile',
+  'email',
+  'Mail.ReadWrite',
+  'Mail.ReadBasic',
+  'Mail.Read',
+  'Mail.Send',
+  'Calendars.ReadWrite',
+  'offline_access',
+]
+
+/**
+ * Scopes for the automatic-reply, inbox-rule, category, and contact tools. None needs admin consent,
+ * and personal Microsoft accounts can grant all of them. The rule and category list endpoints accept
+ * only `MailboxSettings.Read`, not ReadWrite, so both mailbox-settings scopes are requested.
+ * Optional, so an Outlook account connected before Sim requested them stays valid.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/permissions-reference
+ */
+const OUTLOOK_OPTIONAL_SCOPES = [
+  'MailboxSettings.Read',
+  'MailboxSettings.ReadWrite',
+  'Contacts.ReadWrite',
+]
+
 const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:jira-user',
   'read:jira-work',
@@ -739,28 +797,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'microsoft-teams',
         icon: MicrosoftTeamsIcon,
         baseProviderIcon: MicrosoftIcon,
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'User.Read',
-          'Chat.Read',
-          'Chat.ReadWrite',
-          'Chat.ReadBasic',
-          'ChatMessage.Send',
-          'Channel.ReadBasic.All',
-          'ChannelMessage.Send',
-          'ChannelMessage.Read.All',
-          'ChannelMessage.ReadWrite',
-          'ChannelMember.Read.All',
-          'Group.Read.All',
-          'Group.ReadWrite.All',
-          'Team.ReadBasic.All',
-          'TeamMember.Read.All',
-          'offline_access',
-          'Files.Read',
-          'Sites.Read.All',
-        ],
+        scopes: [...MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES, ...MICROSOFT_TEAMS_OPTIONAL_SCOPES],
+        defaultToolScopes: MICROSOFT_TEAMS_DEFAULT_TOOL_SCOPES,
+        optionalScopes: MICROSOFT_TEAMS_OPTIONAL_SCOPES,
       },
       'microsoft-word': {
         name: 'Microsoft Word',
@@ -819,17 +858,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
          *
          * @see https://learn.microsoft.com/en-us/graph/permissions-reference
          */
-        scopes: [
-          'openid',
-          'profile',
-          'email',
-          'Mail.ReadWrite',
-          'Mail.ReadBasic',
-          'Mail.Read',
-          'Mail.Send',
-          'Calendars.ReadWrite',
-          'offline_access',
-        ],
+        scopes: [...OUTLOOK_DEFAULT_TOOL_SCOPES, ...OUTLOOK_OPTIONAL_SCOPES],
+        defaultToolScopes: OUTLOOK_DEFAULT_TOOL_SCOPES,
+        optionalScopes: OUTLOOK_OPTIONAL_SCOPES,
       },
       onedrive: {
         name: 'OneDrive',

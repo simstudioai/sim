@@ -33,10 +33,13 @@ Sim requests these scopes when someone connects an Outlook account. For a self-h
 | `Mail.Send` | Send emails |
 | `Calendars.ReadWrite` | Read and manage Outlook calendar events |
 | `offline_access` | Access account when not using the application |
+| `MailboxSettings.Read` | Read your automatic replies, inbox rules, and categories |
+| `MailboxSettings.ReadWrite` | Manage your automatic replies, inbox rules, and categories |
+| `Contacts.ReadWrite` | Read and manage your Outlook contacts |
 
 ## Use the block [#usage-instructions]
 
-Send, draft, read, search, reply, forward, move, copy, and delete email; manage mail folders and attachments; and set categories and flags on messages. Can also list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.
+Send, draft, read, search, reply, forward, move, copy, and delete email; send drafts and create reply drafts; manage mail folders and attachments; and set categories and flags on messages. Manage automatic replies, inbox rules, categories, and contacts. Can also list calendars and list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.
 
 ## Actions
 
@@ -118,6 +121,7 @@ Read emails from Outlook
 | `folder` | string | No | Folder ID to read emails from \(e.g., "Inbox", "Drafts", or a folder ID\) |
 | `maxResults` | number | No | Maximum number of emails to retrieve \(default: 1, max: 10\) |
 | `includeAttachments` | boolean | No | Whether to download and include email attachments |
+| `pageToken` | string | No | nextLink from a previous read to fetch the next page of emails |
 
 #### Output
 
@@ -172,6 +176,7 @@ Read emails from Outlook
 |   ↳ `isDraft` | boolean | Whether the message is a draft |
 |   ↳ `webLink` | string | URL that opens the message in Outlook on the web |
 | `attachments` | file[] | All email attachments flattened from all emails |
+| `nextLink` | string | Pass as pageToken to fetch the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -186,7 +191,8 @@ Search Outlook messages using a free-text query (Microsoft Graph $search)
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `query` | string | Yes | Search text matched against the subject, body, sender, and recipients of messages |
-| `maxResults` | number | No | Maximum number of messages to retrieve \(default: 10, max: 25\) |
+| `maxResults` | number | No | Maximum number of messages per page \(default: 10, max: 100\) |
+| `pageToken` | string | No | nextLink from a previous search to fetch the next page of results |
 
 #### Output
 
@@ -240,6 +246,7 @@ Search Outlook messages using a free-text query (Microsoft Graph $search)
 |       ↳ `timeZone` | string | Time zone name |
 |   ↳ `isDraft` | boolean | Whether the message is a draft |
 |   ↳ `webLink` | string | URL that opens the message in Outlook on the web |
+| `nextLink` | string | Pass as pageToken to fetch the next page; null on the last page |
 
 </ReferenceDetails>
 
@@ -840,6 +847,381 @@ Accept, tentatively accept, or decline an Outlook calendar event invitation
 |   ↳ `status` | string | Response status |
 |   ↳ `httpStatus` | number | HTTP status code returned by the API |
 |   ↳ `requestId` | string | Microsoft Graph request-id header for tracing |
+
+</ReferenceDetails>
+
+### Outlook List Calendars
+
+List the signed-in user's Outlook calendars
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `pageToken` | string | No | nextLink from a previous call to fetch the next page of calendars |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | array | Calendars |
+|   ↳ `id` | string | Calendar ID |
+|   ↳ `name` | string | Calendar name |
+|   ↳ `color` | string | Calendar color theme |
+|   ↳ `isDefaultCalendar` | boolean | Whether this is the user's default calendar |
+|   ↳ `canEdit` | boolean | Whether the user can write to it |
+|   ↳ `owner` | json | Calendar owner: \{name, address\} |
+| `nextLink` | string | Pass as pageToken to fetch the next page; null on the last page |
+
+</ReferenceDetails>
+
+### Outlook Send Draft
+
+Send an existing draft (a new message, reply, reply-all, or forward draft); it is saved to Sent Items
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `messageId` | string | Yes | ID of the draft message to send |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | Send result |
+|   ↳ `messageId` | string | ID of the draft that was sent |
+|   ↳ `status` | string | Delivery status \(sent\) |
+
+</ReferenceDetails>
+
+### Outlook Create Reply Draft
+
+Create a reply (or reply-all) draft to a message without sending it, for review or a later Send Draft
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `messageId` | string | Yes | ID of the message to reply to |
+| `replyAll` | boolean | No | Reply to everyone on the message instead of only the sender \(default: false\) |
+| `comment` | string | No | Reply text placed above the quoted original message |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | The reply draft |
+|   ↳ `messageId` | string | ID of the reply draft |
+|   ↳ `subject` | string | Subject of the reply draft |
+|   ↳ `webLink` | string | Link to open the draft in Outlook |
+
+</ReferenceDetails>
+
+### Outlook Get Automatic Replies
+
+Get the automatic reply (out-of-office) settings of the Outlook mailbox
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | Automatic reply settings |
+|   ↳ `status` | string | disabled, alwaysEnabled, or scheduled |
+|   ↳ `externalAudience` | string | External senders who get the reply: none, contactsOnly, or all |
+|   ↳ `internalReplyMessage` | string | Reply sent to people inside the organization |
+|   ↳ `externalReplyMessage` | string | Reply sent to people outside the organization |
+|   ↳ `scheduledStartDateTime` | json | Start of the scheduled window: \{dateTime, timeZone\} |
+|   ↳ `scheduledEndDateTime` | json | End of the scheduled window: \{dateTime, timeZone\} |
+
+</ReferenceDetails>
+
+### Outlook Set Automatic Replies
+
+Turn automatic replies (out-of-office) on, off, or on a schedule, and set the reply messages
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `status` | string | Yes | disabled, alwaysEnabled, or scheduled \(scheduled needs both start and end\) |
+| `externalAudience` | string | No | External senders who get the reply: none, contactsOnly, or all |
+| `internalReplyMessage` | string | No | Reply sent to people inside the organization \(HTML allowed\) |
+| `externalReplyMessage` | string | No | Reply sent to people outside the organization \(HTML allowed\) |
+| `scheduledStartDateTime` | string | No | Start of the scheduled window, e.g. 2026-12-24T09:00:00 \(must be in the future\) |
+| `scheduledEndDateTime` | string | No | End of the scheduled window, e.g. 2027-01-02T09:00:00 |
+| `timeZone` | string | No | Time zone of the scheduled window \(default: UTC\), e.g. Pacific Standard Time |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | Automatic reply settings after the update |
+|   ↳ `status` | string | disabled, alwaysEnabled, or scheduled |
+|   ↳ `externalAudience` | string | External senders who get the reply: none, contactsOnly, or all |
+|   ↳ `internalReplyMessage` | string | Reply sent to people inside the organization |
+|   ↳ `externalReplyMessage` | string | Reply sent to people outside the organization |
+|   ↳ `scheduledStartDateTime` | json | Start of the scheduled window: \{dateTime, timeZone\} |
+|   ↳ `scheduledEndDateTime` | json | End of the scheduled window: \{dateTime, timeZone\} |
+
+</ReferenceDetails>
+
+### Outlook List Inbox Rules
+
+List the inbox rules of the Outlook mailbox, in the order they run
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | array | Inbox rules |
+|   ↳ `id` | string | Rule ID |
+|   ↳ `displayName` | string | Rule name |
+|   ↳ `sequence` | number | Order the rule runs in |
+|   ↳ `isEnabled` | boolean | Whether the rule is enabled |
+|   ↳ `hasError` | boolean | Whether the rule is in an error state |
+|   ↳ `isReadOnly` | boolean | Whether the rule cannot be changed through the API |
+|   ↳ `conditions` | json | Conditions that trigger the rule |
+|   ↳ `actions` | json | Actions the rule takes |
+|   ↳ `exceptions` | json | Conditions that exempt a message |
+
+</ReferenceDetails>
+
+### Outlook Create Inbox Rule
+
+Create an inbox rule that runs actions (move, forward, categorize, ...) on incoming messages matching its conditions
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `displayName` | string | Yes | Name of the rule |
+| `sequence` | number | Yes | Order the rule runs in among the other rules \(1 runs first\) |
+| `isEnabled` | boolean | No | Whether the rule is enabled \(default: true when creating\) |
+| `conditions` | json | No | messageRulePredicates JSON, e.g. \{"senderContains": \["billing@"\], "subjectContains": \["invoice"\]\} |
+| `actions` | json | Yes | messageRuleActions JSON, e.g. \{"moveToFolder": "&lt;folderId&gt;", "markAsRead": true, "stopProcessingRules": true\} |
+| `exceptions` | json | No | messageRulePredicates JSON for messages the rule must skip |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | The created inbox rule |
+|   ↳ `id` | string | Rule ID |
+|   ↳ `displayName` | string | Rule name |
+|   ↳ `sequence` | number | Order the rule runs in |
+|   ↳ `isEnabled` | boolean | Whether the rule is enabled |
+|   ↳ `hasError` | boolean | Whether the rule is in an error state |
+|   ↳ `isReadOnly` | boolean | Whether the rule cannot be changed through the API |
+|   ↳ `conditions` | json | Conditions that trigger the rule |
+|   ↳ `actions` | json | Actions the rule takes |
+|   ↳ `exceptions` | json | Conditions that exempt a message |
+
+</ReferenceDetails>
+
+### Outlook Update Inbox Rule
+
+Change an inbox rule; only the fields you provide are updated
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ruleId` | string | Yes | ID of the rule to update \(from List Inbox Rules\) |
+| `displayName` | string | No | Name of the rule |
+| `sequence` | number | No | Order the rule runs in among the other rules \(1 runs first\) |
+| `isEnabled` | boolean | No | Whether the rule is enabled \(default: true when creating\) |
+| `conditions` | json | No | messageRulePredicates JSON, e.g. \{"senderContains": \["billing@"\], "subjectContains": \["invoice"\]\} |
+| `actions` | json | No | messageRuleActions JSON, e.g. \{"moveToFolder": "&lt;folderId&gt;", "markAsRead": true, "stopProcessingRules": true\} |
+| `exceptions` | json | No | messageRulePredicates JSON for messages the rule must skip |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | The updated inbox rule |
+|   ↳ `id` | string | Rule ID |
+|   ↳ `displayName` | string | Rule name |
+|   ↳ `sequence` | number | Order the rule runs in |
+|   ↳ `isEnabled` | boolean | Whether the rule is enabled |
+|   ↳ `hasError` | boolean | Whether the rule is in an error state |
+|   ↳ `isReadOnly` | boolean | Whether the rule cannot be changed through the API |
+|   ↳ `conditions` | json | Conditions that trigger the rule |
+|   ↳ `actions` | json | Actions the rule takes |
+|   ↳ `exceptions` | json | Conditions that exempt a message |
+
+</ReferenceDetails>
+
+### Outlook Delete Inbox Rule
+
+Delete an inbox rule
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ruleId` | string | Yes | ID of the rule to delete \(from List Inbox Rules\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | Deletion result |
+|   ↳ `ruleId` | string | ID of the deleted rule |
+|   ↳ `deleted` | boolean | Whether the rule was deleted |
+
+</ReferenceDetails>
+
+### Outlook List Categories
+
+List the categories defined in the user's Outlook master category list
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | array | Categories |
+|   ↳ `id` | string | Category ID |
+|   ↳ `displayName` | string | Category name |
+|   ↳ `color` | string | Color preset \(preset0–preset24\) or none |
+
+</ReferenceDetails>
+
+### Outlook Create Category
+
+Add a category to the user's Outlook master category list
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `displayName` | string | Yes | Name of the category \(must be unique; cannot be renamed later\) |
+| `color` | string | No | Color preset: none or preset0 through preset24 \(e.g. preset0 is red\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | The created category |
+|   ↳ `id` | string | Category ID |
+|   ↳ `displayName` | string | Category name |
+|   ↳ `color` | string | Color preset \(preset0–preset24\) or none |
+
+</ReferenceDetails>
+
+### Outlook List Contacts
+
+List contacts in the user's default Outlook contacts folder
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `maxResults` | number | No | Maximum number of contacts per page \(default: 10, max: 100\) |
+| `pageToken` | string | No | nextLink from a previous call to fetch the next page of contacts |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | array | Contacts |
+|   ↳ `id` | string | Contact ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `givenName` | string | First name |
+|   ↳ `surname` | string | Last name |
+|   ↳ `emailAddresses` | json | Email addresses: \[\{address, name\}\] |
+|   ↳ `businessPhones` | json | Business phone numbers |
+|   ↳ `mobilePhone` | string | Mobile phone number |
+|   ↳ `companyName` | string | Company name |
+|   ↳ `jobTitle` | string | Job title |
+| `nextLink` | string | Pass as pageToken to fetch the next page; null on the last page |
+
+</ReferenceDetails>
+
+### Outlook Create Contact
+
+Create a contact in the user's default Outlook contacts folder
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `givenName` | string | No | First name |
+| `surname` | string | No | Last name |
+| `emailAddresses` | string | No | Email addresses, comma-separated |
+| `businessPhones` | string | No | Business phone numbers, comma-separated |
+| `mobilePhone` | string | No | Mobile phone number |
+| `companyName` | string | No | Company name |
+| `jobTitle` | string | No | Job title |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Success or status message |
+| `results` | object | The created contact |
+|   ↳ `id` | string | Contact ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `givenName` | string | First name |
+|   ↳ `surname` | string | Last name |
+|   ↳ `emailAddresses` | json | Email addresses: \[\{address, name\}\] |
+|   ↳ `businessPhones` | json | Business phone numbers |
+|   ↳ `mobilePhone` | string | Mobile phone number |
+|   ↳ `companyName` | string | Company name |
+|   ↳ `jobTitle` | string | Job title |
 
 </ReferenceDetails>
 

@@ -4,6 +4,11 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isPayloadSizeLimitError, readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
 import {
+  GraphUploadSessionError,
+  ONEDRIVE_UPLOAD_FRAGMENT_BYTES,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
+import {
   MicrosoftTeamsClient,
   type MicrosoftTeamsGraphObject,
 } from '@/lib/internal/microsoft-teams/client'
@@ -13,6 +18,8 @@ import {
   rewritesTeamsMessage,
 } from '@/lib/internal/microsoft-teams/message-rewrite'
 import type {
+  MicrosoftTeamsCreateChannelInput,
+  MicrosoftTeamsCreateChatInput,
   MicrosoftTeamsWriteChannelInput,
   MicrosoftTeamsWriteChatInput,
 } from '@/lib/internal/microsoft-teams/schema'
@@ -26,9 +33,11 @@ import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
+import { conversationMember } from '@/tools/microsoft_teams/utils'
 
 const MAX_GRAPH_RESPONSE_BYTES = 2 * 1024 * 1024
-const MAX_TEAMS_FILE_SIZE = 4 * 1024 * 1024
+/** Graph allows a simple PUT up to 250 MB, but files over 4 MB use a session so each request stays small. */
+const MAX_SIMPLE_UPLOAD_BYTES = 4 * 1024 * 1024
 
 const logger = createLogger('MicrosoftTeamsOperations')
 
@@ -86,10 +95,86 @@ function requiredId(value: string, label: string): string {
 
 function fileSizeError(file: UserFile, observedBytes = file.size): MicrosoftTeamsOperationError {
   const sizeMB = (observedBytes / (1024 * 1024)).toFixed(2)
+  const limitMB = MAX_BUFFERED_TRANSFER_BYTES / (1024 * 1024)
   return new MicrosoftTeamsOperationError(
-    `File "${file.name}" (${sizeMB}MB) exceeds the 4MB limit for Teams attachments. Use smaller files or upload to SharePoint/OneDrive first.`,
-    500
+    `File "${file.name}" (${sizeMB}MB) exceeds the ${limitMB}MB limit for Teams attachments. Use smaller files or upload to SharePoint/OneDrive first.`,
+    413
   )
+}
+
+function totalSizeError(): MicrosoftTeamsOperationError {
+  return new MicrosoftTeamsOperationError('Teams attachments exceed the upload size limit', 413)
+}
+
+/**
+ * Graph needs `Files.ReadWrite` to put a file in the sender's OneDrive, so a 401 or 403 from the
+ * upload calls means the connection lacks it and a reconnect fixes it.
+ */
+function uploadError(status: number, message: string): MicrosoftTeamsOperationError {
+  if (status === 401 || status === 403) {
+    return new MicrosoftTeamsOperationError(
+      'Microsoft Teams is not allowed to upload files to your OneDrive. Reconnect Microsoft Teams to send files.',
+      403
+    )
+  }
+  return new MicrosoftTeamsOperationError(`Failed to upload file to Teams: ${message}`, 500)
+}
+
+/**
+ * Puts a message attachment in the sender's OneDrive under `TeamsAttachments`, replacing a file of
+ * the same name, and returns the new drive item.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-put-content
+ * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
+ */
+async function uploadToOneDrive(
+  client: MicrosoftTeamsClient,
+  fileName: string,
+  buffer: Buffer,
+  contentType: string,
+  signal?: AbortSignal
+): Promise<MicrosoftTeamsGraphObject> {
+  const itemPath = `/me/drive/root:/TeamsAttachments/${encodeURIComponent(fileName)}:`
+  try {
+    if (buffer.length <= MAX_SIMPLE_UPLOAD_BYTES) {
+      return await client.json(
+        `${itemPath}/content`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: new Uint8Array(buffer),
+        },
+        'Unknown error',
+        signal
+      )
+    }
+    const session = await client.json(
+      `${itemPath}/createUploadSession`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }),
+      },
+      'Unknown error',
+      signal
+    )
+    const uploadUrl = optionalString(session, 'uploadUrl')
+    if (!uploadUrl) {
+      throw new GraphUploadSessionError('Microsoft Graph did not return an upload URL', 502)
+    }
+    return await uploadToGraphSession(uploadUrl, buffer, ONEDRIVE_UPLOAD_FRAGMENT_BYTES, signal)
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error instanceof MicrosoftTeamsOperationError)
+      throw uploadError(error.status, error.message)
+    if (error instanceof GraphUploadSessionError) {
+      throw new MicrosoftTeamsOperationError(
+        `Failed to upload file to Teams: ${error.message}`,
+        500
+      )
+    }
+    throw uploadError(500, getErrorMessage(error, 'Unknown error'))
+  }
 }
 
 async function uploadFilesForMessage(
@@ -107,7 +192,8 @@ async function uploadFilesForMessage(
 
   for (const file of userFiles) {
     context.signal?.throwIfAborted()
-    if (file.size > MAX_TEAMS_FILE_SIZE) throw fileSizeError(file)
+    if (file.size > MAX_BUFFERED_TRANSFER_BYTES) throw fileSizeError(file)
+    if (totalBytes + file.size > MAX_BUFFERED_TRANSFER_BYTES) throw totalSizeError()
     const denied = await assertToolFileAccess(file.key, context.userId, requestId, logger)
     context.signal?.throwIfAborted()
     if (denied) throw new MicrosoftTeamsOperationError('File not found', denied.status)
@@ -117,7 +203,7 @@ async function uploadFilesForMessage(
     try {
       const remainingBudget = MAX_BUFFERED_TRANSFER_BYTES - totalBytes
       const downloaded = await downloadServableFileFromStorage(file, requestId, logger, {
-        maxBytes: Math.min(MAX_TEAMS_FILE_SIZE, remainingBudget),
+        maxBytes: remainingBudget,
         signal: context.signal,
       })
       buffer = downloaded.buffer
@@ -127,12 +213,7 @@ async function uploadFilesForMessage(
       if (isDocNotReadyError(error)) {
         throw new MicrosoftTeamsOperationError(docNotReadyMessage(), 409)
       }
-      if (isPayloadSizeLimitError(error) && totalBytes >= MAX_BUFFERED_TRANSFER_BYTES) {
-        throw new MicrosoftTeamsOperationError(
-          'Teams attachments exceed the upload size limit',
-          413
-        )
-      }
+      if (isPayloadSizeLimitError(error) && totalBytes > 0) throw totalSizeError()
       if (isPayloadSizeLimitError(error)) {
         throw fileSizeError(file, error.observedBytes ?? file.size)
       }
@@ -145,24 +226,7 @@ async function uploadFilesForMessage(
       buffer,
     })
 
-    let uploaded: MicrosoftTeamsGraphObject
-    try {
-      uploaded = await client.json(
-        `/me/drive/root:/TeamsAttachments/${encodeURIComponent(file.name)}:/content`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': contentType },
-          body: new Uint8Array(buffer),
-        },
-        'Unknown error',
-        context.signal
-      )
-    } catch (error) {
-      context.signal?.throwIfAborted()
-      const message =
-        error instanceof MicrosoftTeamsOperationError ? error.message : 'Unknown error'
-      throw new MicrosoftTeamsOperationError(`Failed to upload file to Teams: ${message}`, 500)
-    }
+    const uploaded = await uploadToOneDrive(client, file.name, buffer, contentType, context.signal)
     const uploadedId = optionalString(uploaded, 'id')
     if (!uploadedId) {
       throw new MicrosoftTeamsOperationError('Failed to upload file to Teams: Unknown error', 500)
@@ -495,6 +559,140 @@ export async function deleteMicrosoftTeamsChatMessage(
       deleted: true,
       messageId,
       metadata: { messageId, chatId },
+    },
+  }
+}
+
+interface SignedInUser {
+  id: string
+  identifiers: Set<string>
+}
+
+async function getSignedInUser(
+  client: MicrosoftTeamsClient,
+  signal?: AbortSignal
+): Promise<SignedInUser> {
+  const me = await client.json(
+    '/me?$select=id,userPrincipalName,mail',
+    { method: 'GET' },
+    'Failed to get user information',
+    signal
+  )
+  const id = optionalString(me, 'id')
+  if (!id) throw new MicrosoftTeamsOperationError('Failed to get user information', 502)
+  const identifiers = [id, optionalString(me, 'userPrincipalName'), optionalString(me, 'mail')]
+  return {
+    id,
+    identifiers: new Set(identifiers.flatMap((value) => (value ? [value.toLowerCase()] : []))),
+  }
+}
+
+function parseMemberList(value: string): string[] {
+  const members = new Map<string, string>()
+  for (const member of value.split(',')) {
+    const trimmed = member.trim()
+    if (trimmed && !members.has(trimmed.toLowerCase())) members.set(trimmed.toLowerCase(), trimmed)
+  }
+  return [...members.values()]
+}
+
+/**
+ * Creates a one-on-one or group chat. Graph requires every participant, the signed-in user
+ * included, in the member list, and returns the existing chat when a one-on-one chat already
+ * exists between the two users.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/chat-post
+ */
+export async function createMicrosoftTeamsChat(
+  input: MicrosoftTeamsCreateChatInput,
+  context: MicrosoftTeamsOperationContext
+) {
+  context.signal?.throwIfAborted()
+  const client = new MicrosoftTeamsClient(input.accessToken)
+  const me = await getSignedInUser(client, context.signal)
+  const others = parseMemberList(input.members).filter(
+    (member) => !me.identifiers.has(member.toLowerCase())
+  )
+  if (others.length === 0) {
+    throw new MicrosoftTeamsOperationError('Add at least one member other than yourself', 400)
+  }
+  if (input.chatType === 'oneOnOne' && others.length !== 1) {
+    throw new MicrosoftTeamsOperationError(
+      'A one-on-one chat takes exactly one other member. Use a group chat for more.',
+      400
+    )
+  }
+  const topic = input.topic?.trim()
+  const body: Record<string, unknown> = {
+    chatType: input.chatType,
+    members: [me.id, ...others].map(conversationMember),
+  }
+  if (topic && input.chatType === 'group') body.topic = topic
+  const data = await client.json(
+    '/chats',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    'Failed to create Teams chat',
+    context.signal
+  )
+  return {
+    success: true as const,
+    output: {
+      chatId: optionalString(data, 'id') ?? '',
+      chatType: optionalString(data, 'chatType') ?? input.chatType,
+      topic: optionalString(data, 'topic') ?? null,
+      webUrl: optionalString(data, 'webUrl') ?? null,
+      createdTime: optionalString(data, 'createdDateTime') ?? null,
+    },
+  }
+}
+
+/**
+ * Creates a standard or private channel in a team. A private channel is created with the
+ * signed-in user as its owner, as Graph's private-channel example does.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/channel-post
+ */
+export async function createMicrosoftTeamsChannel(
+  input: MicrosoftTeamsCreateChannelInput,
+  context: MicrosoftTeamsOperationContext
+) {
+  context.signal?.throwIfAborted()
+  const teamId = requiredId(input.teamId, 'Team ID')
+  const client = new MicrosoftTeamsClient(input.accessToken)
+  const membershipType = input.membershipType ?? 'standard'
+  const body: Record<string, unknown> = {
+    displayName: input.displayName,
+    membershipType,
+  }
+  const description = input.description?.trim()
+  if (description) body.description = description
+  if (membershipType === 'private') {
+    const me = await getSignedInUser(client, context.signal)
+    body.members = [conversationMember(me.id)]
+  }
+  const data = await client.json(
+    `/teams/${encodeURIComponent(teamId)}/channels`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    'Failed to create Teams channel',
+    context.signal
+  )
+  return {
+    success: true as const,
+    output: {
+      teamId,
+      channelId: optionalString(data, 'id') ?? '',
+      displayName: optionalString(data, 'displayName') ?? input.displayName,
+      description: optionalString(data, 'description') ?? null,
+      membershipType: optionalString(data, 'membershipType') ?? membershipType,
+      webUrl: optionalString(data, 'webUrl') ?? null,
     },
   }
 }

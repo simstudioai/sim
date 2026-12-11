@@ -393,6 +393,9 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'Mail.Read': 'Read your email',
   'Mail.Send': 'Send emails',
   'Calendars.ReadWrite': 'Read and manage Outlook calendar events',
+  'MailboxSettings.Read': 'Read your automatic replies, inbox rules, and categories',
+  'MailboxSettings.ReadWrite': 'Manage your automatic replies, inbox rules, and categories',
+  'Contacts.ReadWrite': 'Read and manage your Outlook contacts',
   'Files.Read': 'Read OneDrive files',
   'Files.ReadWrite': 'Read and write OneDrive files',
   'Files.Read.All': 'Read all files you can access, including SharePoint libraries',
@@ -643,6 +646,9 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
     'Files.Read.All': 'Read Word documents you can access, including SharePoint libraries',
     'Files.ReadWrite.All':
       'Read, create, and edit Word documents you have access to, including SharePoint libraries',
+  },
+  'microsoft-teams': {
+    'Files.ReadWrite': 'Upload files you attach to Teams messages to your OneDrive',
   },
   bitbucket: {
     account: 'View your Bitbucket account and workspace memberships',

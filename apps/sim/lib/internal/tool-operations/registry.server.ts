@@ -1202,6 +1202,8 @@ const QUIVER_TOOL_IDS = [
 const TELEGRAM_TOOL_IDS = ['telegram_send_document'] as const
 
 const MICROSOFT_TEAMS_TOOL_IDS = [
+  'microsoft_teams_create_channel',
+  'microsoft_teams_create_chat',
   'microsoft_teams_delete_chat_message',
   'microsoft_teams_write_chat',
   'microsoft_teams_write_channel',

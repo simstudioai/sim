@@ -18667,8 +18667,8 @@
       "type": "microsoft_teams",
       "slug": "microsoft-teams",
       "name": "Microsoft Teams",
-      "description": "Manage messages, reactions, and members in Teams",
-      "longDescription": "Read, write, update, and delete chat and channel messages. Reply to messages, add reactions, and list teams, chats, channels, and their members. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`",
+      "description": "Manage messages, chats, channels, reactions, and members in Teams",
+      "longDescription": "Read, write, update, and delete chat and channel messages. Reply to messages, list a thread's replies, add reactions, and list teams, chats, channels, and their members. Create chats and channels, add people to group chats, and rename channels. Sending files needs a Teams connection made with OneDrive upload permission; reconnect Microsoft Teams if file messages fail. Use trigger mode for message notifications in a selected chat, or an @mention of the outgoing webhook in a channel. Chat subscriptions request creation and update notifications, but Sim deduplicates them by subscription and message ID within a seven-day window. Later edits may not start a separate run. To mention users in messages, wrap their name in `<at>` tags: `<at>userName</at>`",
       "bgColor": "#FFFFFF",
       "iconName": "MicrosoftTeamsIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_teams",
@@ -18744,9 +18744,29 @@
         {
           "name": "List Channels",
           "description": "List all channels in a Microsoft Teams team"
+        },
+        {
+          "name": "Create Chat",
+          "description": "Create a one-on-one or group chat with other users. Returns the existing chat when a one-on-one chat with that user already exists."
+        },
+        {
+          "name": "Add Chat Member",
+          "description": "Add a user to a group chat. One-on-one chats have a fixed roster, so create a group chat instead."
+        },
+        {
+          "name": "Create Channel",
+          "description": "Create a standard or private channel in a team. You become the owner of a private channel."
+        },
+        {
+          "name": "Update Channel",
+          "description": "Rename a channel or change its description. A channel's type can't be changed."
+        },
+        {
+          "name": "List Message Replies",
+          "description": "List the replies in a channel message thread"
         }
       ],
-      "operationCount": 18,
+      "operationCount": 23,
       "triggers": [
         {
           "id": "microsoftteams_webhook",
@@ -18765,7 +18785,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "microsoft-365"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "microsoft_word",
@@ -20592,7 +20612,7 @@
       "slug": "outlook",
       "name": "Outlook",
       "description": "Send, read, search, reply, organize, and manage Outlook email and calendar",
-      "longDescription": "Send, draft, read, search, reply, forward, move, copy, and delete email; manage mail folders and attachments; and set categories and flags on messages. Can also list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.",
+      "longDescription": "Send, draft, read, search, reply, forward, move, copy, and delete email; send drafts and create reply drafts; manage mail folders and attachments; and set categories and flags on messages. Manage automatic replies, inbox rules, categories, and contacts. Can also list calendars and list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.",
       "bgColor": "#FFFFFF",
       "iconName": "OutlookIcon",
       "docsUrl": "https://docs.sim.ai/integrations/outlook",
@@ -20650,6 +20670,14 @@
           "description": "Delete an Outlook message (move to Deleted Items)"
         },
         {
+          "name": "Send Draft",
+          "description": "Send an existing draft (a new message, reply, reply-all, or forward draft); it is saved to Sent Items"
+        },
+        {
+          "name": "Create Reply Draft",
+          "description": "Create a reply (or reply-all) draft to a message without sending it, for review or a later Send Draft"
+        },
+        {
           "name": "List Folders",
           "description": "List mail folders in the root of the Outlook mailbox"
         },
@@ -20664,6 +20692,50 @@
         {
           "name": "Get Attachment",
           "description": "Get a single attachment on an Outlook message, including its file contents"
+        },
+        {
+          "name": "Get Automatic Replies",
+          "description": "Get the automatic reply (out-of-office) settings of the Outlook mailbox"
+        },
+        {
+          "name": "Set Automatic Replies",
+          "description": "Turn automatic replies (out-of-office) on, off, or on a schedule, and set the reply messages"
+        },
+        {
+          "name": "List Inbox Rules",
+          "description": "List the inbox rules of the Outlook mailbox, in the order they run"
+        },
+        {
+          "name": "Create Inbox Rule",
+          "description": "Create an inbox rule that runs actions (move, forward, categorize, ...) on incoming messages matching its conditions"
+        },
+        {
+          "name": "Update Inbox Rule",
+          "description": "Change an inbox rule; only the fields you provide are updated"
+        },
+        {
+          "name": "Delete Inbox Rule",
+          "description": "Delete an inbox rule"
+        },
+        {
+          "name": "List Categories",
+          "description": "List the categories defined in the user's Outlook master category list"
+        },
+        {
+          "name": "Create Category",
+          "description": "Add a category to the user's Outlook master category list"
+        },
+        {
+          "name": "List Contacts",
+          "description": "List contacts in the user's default Outlook contacts folder"
+        },
+        {
+          "name": "Create Contact",
+          "description": "Create a contact in the user's default Outlook contacts folder"
+        },
+        {
+          "name": "List Calendars",
+          "description": "List the signed-in user's Outlook calendars"
         },
         {
           "name": "List Calendar Events",
@@ -20690,7 +20762,7 @@
           "description": "Accept, tentatively accept, or decline an Outlook calendar event invitation"
         }
       ],
-      "operationCount": 23,
+      "operationCount": 36,
       "triggers": [
         {
           "id": "outlook_poller",
@@ -20704,7 +20776,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["microsoft-365", "messaging", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "pagerduty_v2",
