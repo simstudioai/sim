@@ -507,7 +507,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
         group: 'coherence',
         status: 'warn',
         message:
-          'S3_EXECUTION_FILES_BUCKET_NAME is unset, so workflow execution files go to a bucket named sim-execution-files, which you do not own',
+          'S3_EXECUTION_FILES_BUCKET_NAME is unset, so workflow execution files go to a bucket named sim-execution-files; on AWS that name belongs to another account, and elsewhere it must already exist',
         fix: 'set S3_EXECUTION_FILES_BUCKET_NAME to a second bucket of yours',
       })
     }

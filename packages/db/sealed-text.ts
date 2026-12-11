@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isFalsyEnv } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { type SQL, sql } from 'drizzle-orm'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
@@ -26,14 +27,13 @@ export function readEncryptionKey(): Buffer {
 }
 
 function isWriteSealingOptedOut(): boolean {
-  const flag = process.env.ENCRYPT_ACCOUNT_TOKENS?.trim().toLowerCase()
-  return flag === 'false' || flag === '0'
+  return isFalsyEnv(process.env.ENCRYPT_ACCOUNT_TOKENS)
 }
 
 /**
  * Why this process writes account tokens unsealed, or null when it seals them. Sealing is on
  * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_ACCOUNT_TOKENS` opts
- * out with `false` or `0`.
+ * out with `false`, `0`, `no`, or `off`.
  */
 export function accountTokenSealingDisabledReason(): string | null {
   if (isWriteSealingOptedOut()) return OPTED_OUT_REASON

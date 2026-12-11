@@ -35,6 +35,12 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are listed in the chart's [upgrade notes](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md); read those for every chart version you cross.
 
+### v0.9.80
+
+| Change | What to do |
+| --- | --- |
+| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes sign-up, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
+
 ### v0.9.74
 
 | Change | What to do |

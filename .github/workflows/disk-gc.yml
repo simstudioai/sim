@@ -111,7 +111,8 @@ jobs:
           esac
 
           # Every page: the listing caps a page at 100, and disks past the first page
-          # would never be collected.
+          # would never be collected. Sorted by key, since the default last-used order
+          # moves a disk mounted mid-listing to page 1 and shifts the pages after it.
           list_all() {
             local search=$1 page=1 count
             : > "pages.jsonl"
@@ -121,6 +122,8 @@ jobs:
                 --search "$search" \
                 --per-page 100 \
                 --page "$page" \
+                --sort-by key \
+                --sort-direction asc \
                 --format json > page.json
               jq -c '.entries[]' page.json >> pages.jsonl
               count=$(jq '.entries | length' page.json)

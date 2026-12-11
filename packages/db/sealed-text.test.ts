@@ -45,3 +45,13 @@ describe('account token sealing without a usable ENCRYPTION_KEY', () => {
     )
   })
 })
+
+describe('ENCRYPT_ACCOUNT_TOKENS opt-out', () => {
+  it.each(['false', 'off', 'NO', ' 0 '])('stops sealing writes when set to %j', async (value) => {
+    vi.resetModules()
+    vi.stubEnv('ENCRYPTION_KEY', 'a'.repeat(64))
+    vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', value)
+    const { accountTokenSealingDisabledReason } = await import('@sim/db/sealed-text')
+    expect(accountTokenSealingDisabledReason()).not.toBeNull()
+  })
+})
