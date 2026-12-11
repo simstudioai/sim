@@ -19,7 +19,7 @@ const releaseLockMock = redisConfigMockFns.mockReleaseLock
 
 const WORKFLOW_ROW = { name: 'Support triage', userId: 'owner-1', workspaceId: 'ws-1' }
 const OWNER = { email: 'owner@example.com', name: 'Ada' }
-const NOTICE = { workflowId: 'wf-1', model: 'claude-sonnet-4-5' }
+const NOTICE = { workflowId: 'wf-1', model: 'claude-sonnet-4-5', successor: 'claude-sonnet-4-6' }
 
 describe('notifyDeprecatedModelUsed', () => {
   beforeEach(() => {

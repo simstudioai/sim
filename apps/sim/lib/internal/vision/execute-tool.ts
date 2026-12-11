@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
+import { refuseDeniedModel } from '@/lib/internal/tool-operations/model-access'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 import { VisionOperationError } from '@/lib/internal/vision/errors'
 import { executeVisionOperation } from '@/lib/internal/vision/operations'
@@ -44,6 +45,9 @@ export const executeVisionTool: InternalToolOperationHandler = async (request) =
       { status: 400 }
     )
   }
+
+  const refused = await refuseDeniedModel(userId, request.context.workspaceId, parsed.data.model)
+  if (refused) return refused
 
   try {
     const output = await executeVisionOperation(parsed.data, {

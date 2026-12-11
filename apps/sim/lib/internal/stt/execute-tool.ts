@@ -2,7 +2,8 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { executeSttOperation } from '@/lib/internal/stt/operations'
-import { sttOperationInputSchema } from '@/lib/internal/stt/schema'
+import { GEMINI_STT_DEFAULT_MODEL, sttOperationInputSchema } from '@/lib/internal/stt/schema'
+import { refuseDeniedModel } from '@/lib/internal/tool-operations/model-access'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('SttToolExecution')
@@ -58,6 +59,13 @@ export const executeSttTool: InternalToolOperationHandler = async (request) => {
       { status: 400 }
     )
   }
+
+  const refused = await refuseDeniedModel(
+    userId,
+    request.context.workspaceId,
+    parsed.data.provider === 'gemini' ? parsed.data.model || GEMINI_STT_DEFAULT_MODEL : undefined
+  )
+  if (refused) return refused
 
   try {
     return await executeSttOperation(parsed.data, {

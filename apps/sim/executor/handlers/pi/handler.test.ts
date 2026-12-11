@@ -270,6 +270,9 @@ describe('PiBlockHandler', () => {
     )) as { model: string }
 
     expect(output.model).toBe('claude-opus-4-1')
+    expect(mockNotifyDeprecatedModelUsed).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'claude-opus-4-1', successor: null })
+    )
   })
 
   it('adds successful Function tool cost once to a non-streaming Local Dev result', async () => {

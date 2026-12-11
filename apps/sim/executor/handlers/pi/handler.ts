@@ -236,7 +236,7 @@ export class PiBlockHandler implements BlockHandler {
     }
     // The configured model, so a retired one is also judged by the successor it runs on.
     await validateModelProvider(ctx.userId, ctx.workspaceId, configuredModel, ctx)
-    noticeDeprecatedModel(ctx, configuredModel)
+    noticeDeprecatedModel(ctx, configuredModel, model === configuredModel ? null : model)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,
