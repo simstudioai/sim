@@ -1774,7 +1774,14 @@ async function performCoalescedRefresh({
             }
             const result = quickBooksClientConfig
               ? await refreshOAuthToken(providerId, refreshTokenToUse, quickBooksClientConfig)
-              : await refreshOAuthToken(providerId, refreshTokenToUse)
+              : providerId === 'bamboohr'
+                ? await refreshOAuthToken(
+                    providerId,
+                    refreshTokenToUse,
+                    undefined,
+                    providerAccountId
+                  )
+                : await refreshOAuthToken(providerId, refreshTokenToUse)
 
             if (!result.ok) {
               const { errorCode } = result

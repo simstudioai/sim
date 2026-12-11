@@ -292,6 +292,7 @@ export const V2_OAUTH_CONNECTION_PROVIDER_IDS = [
   'monday',
   'box',
   'dropbox',
+  'bamboohr',
   'shopify',
   'slack',
   'reddit',

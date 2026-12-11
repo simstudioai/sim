@@ -11,6 +11,7 @@ import { resolveManagedOAuthCredentialToken } from '@/lib/credentials/applicatio
 import { ManagedOAuthCredentialError } from '@/lib/credentials/managed-oauth'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
+import { parseBambooHRAccountId } from '@/lib/oauth/bamboohr'
 import { CredentialRevokedError, OAUTH_CREDENTIAL_REVOKED } from '@/lib/oauth/credential-revoked'
 import {
   getCredential,
@@ -126,17 +127,16 @@ interface OAuthCredentialContext {
 function validateOAuthCredentialContext(
   credential: OAuthCredentialContext
 ): { ok: true } | { ok: false; error: string } {
-  if (credential.providerId !== 'quickbooks') return { ok: true }
-
   try {
-    parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'quickbooks') parseQuickBooksAccountId(credential.accountId ?? '')
+    if (credential.providerId === 'bamboohr') parseBambooHRAccountId(credential.accountId)
     return { ok: true }
   } catch (error) {
     return {
       ok: false,
       error: getErrorMessage(
         error,
-        'QuickBooks company identity is invalid. Reconnect the QuickBooks credential.'
+        'Company identity is invalid. Reconnect the credential.'
       ),
     }
   }
@@ -233,6 +233,9 @@ function buildOAuthTokenPayload(
     accessToken,
     credentialType: 'oauth',
     idToken: credential.idToken || undefined,
+    ...(credential.providerId === 'bamboohr' && {
+      domain: parseBambooHRAccountId(credential.accountId),
+    }),
     ...(instanceUrl && { instanceUrl }),
     ...(apiDomain && { apiDomain }),
     ...(quickBooksIdentity && {

@@ -282,7 +282,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       return NextResponse.redirect(authorizeUrl)
     }
 
-    if (providerId === 'trello' || providerId === 'instagram' || providerId === 'shopify') {
+    if (
+      providerId === 'trello' ||
+      providerId === 'instagram' ||
+      providerId === 'shopify' ||
+      providerId === 'bamboohr'
+    ) {
       const authorizeUrl = new URL(`/api/auth/${providerId}/authorize`, baseUrl)
       authorizeUrl.searchParams.set('returnUrl', callbackURL)
       authorizeUrl.searchParams.set('draftId', connectionDraftId)
