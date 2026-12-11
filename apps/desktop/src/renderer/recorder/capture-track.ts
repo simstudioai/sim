@@ -6,61 +6,54 @@ import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CapturePageApi, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import type { MeetingClock } from '@/shared/meeting-clock'
 
+/** How long to keep trying for sound that stopped, as it does while a headset is swapped. */
+const GIVE_UP_MS = 15_000
+const RETRY_MS = 500
+
 /** One side of the meeting: its sound, and the lines made of it. */
 export class CaptureTrack {
   private source: AudioSource | null = null
-  private speech: SpeechTrack | null = null
+  private opening = false
+  private over = false
   private placer = new ChunkPlacer()
-  /** Since when it has not been heard at all. */
-  private failedAtMs: number | null = null
-  /** Goes up whenever what is being opened is no longer wanted. */
-  private generation = 0
+  /** The meeting time since which nothing has been heard. */
+  private silentFromMs: number | null = null
+  /** The tries to get sound back that stopped by itself; null when it never began or is given up. */
+  private retries: { since: number; count: number } | null = null
 
   constructor(
     private readonly track: DesktopMeetingTrack,
     private readonly clock: MeetingClock,
-    private readonly api: CapturePageApi
+    private readonly api: CapturePageApi,
+    /** What was transcribing this track until a moment ago, if it can simply go on. */
+    private speech: SpeechTrack | null
   ) {}
 
+  /** Opens its sound, unless it is open or being opened already. */
   async open(): Promise<void> {
-    const generation = ++this.generation
+    if (this.source || this.opening || this.over) return
+    this.opening = true
+    let source: AudioSource | null = null
     try {
-      const source = await openAudioSource(this.track, {
+      source = await openAudioSource(this.track, {
         onSound: (samples) => {
-          if (generation !== this.generation) return
           const durationMs = (samples.length / MEETING_SAMPLE_RATE) * 1_000
           this.speech?.push(samples, this.placer.place(durationMs, this.clock.now()))
         },
         onEnded: () => {
-          if (generation !== this.generation) return
+          if (this.over) return
           this.source = null
-          void this.speech?.finish()
-          this.speech = null
-          this.fail()
-          this.api.send({ type: 'lost', track: this.track })
+          this.retries = { since: performance.now(), count: 0 }
+          this.lose()
         },
       })
-      if (generation !== this.generation) {
-        source.close()
-        return
-      }
-      this.source = source
-      this.reportGap()
-      this.placer = new ChunkPlacer()
-      this.speech = new SpeechTrack({
-        track: this.track,
-        openSession: (track) => this.api.openSpeechSession(track),
-        connect: connectSpeech,
-        emit: (event) => this.api.send(event),
-      })
     } catch {
-      if (generation === this.generation) this.fail()
+      // Told apart from success below: there is no source.
     }
-  }
-
-  /** Starts placing sound by the clock afresh, after it was corrected. */
-  resync(): void {
-    this.placer = new ChunkPlacer()
+    this.opening = false
+    if (this.over) source?.close()
+    else if (source) this.hear(source)
+    else this.lose()
   }
 
   /** Settles what is being said right now. */
@@ -68,26 +61,50 @@ export class CaptureTrack {
     await this.speech?.flush()
   }
 
-  /** Stops hearing, once its last words are in. */
-  async finish(): Promise<void> {
-    this.generation += 1
+  /** Stops hearing for good, and hands over what was transcribing it. */
+  release(): SpeechTrack | null {
+    this.over = true
     this.source?.close()
     this.source = null
     this.reportGap()
-    await this.speech?.finish()
-    this.speech = null
+    return this.speech
   }
 
-  private fail(): void {
-    this.failedAtMs ??= this.clock.now()
+  private hear(source: AudioSource): void {
+    this.source = source
+    this.retries = null
+    this.reportGap()
+    this.placer = new ChunkPlacer()
+    this.speech ??= new SpeechTrack({
+      track: this.track,
+      openSession: (track) => this.api.openSpeechSession(track),
+      connect: connectSpeech,
+      emit: (event) => this.api.send(event),
+    })
+    this.api.send({ type: 'track', track: this.track, status: 'live' })
+  }
+
+  /** There is no sound: it stopped, or could not be had. */
+  private lose(): void {
+    this.silentFromMs ??= this.clock.now()
+    const { retries } = this
+    const retryInMs = retries ? RETRY_MS * 2 ** retries.count++ : 0
+    if (retries && performance.now() + retryInMs - retries.since <= GIVE_UP_MS) {
+      this.api.send({ type: 'track', track: this.track, status: 'reconnecting' })
+      this.api.send({ type: 'lost', track: this.track, retryInMs })
+      return
+    }
+    this.retries = null
+    void this.speech?.finish()
+    this.speech = null
     this.api.send({ type: 'track', track: this.track, status: 'failed' })
   }
 
   private reportGap(): void {
-    if (this.failedAtMs === null) return
-    const startMs = Math.round(this.failedAtMs)
+    if (this.silentFromMs === null) return
+    const startMs = Math.round(this.silentFromMs)
     const endMs = Math.round(this.clock.now())
-    this.failedAtMs = null
+    this.silentFromMs = null
     const { track } = this
     this.api.send({ type: 'line', line: { track, kind: 'gap', text: '', startMs, endMs } })
   }

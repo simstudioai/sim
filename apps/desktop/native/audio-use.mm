@@ -12,18 +12,22 @@
 #include <vector>
 
 /**
- * Says which processes are using a microphone, and again whenever that changes. Core Audio keeps
- * the list for any process to read: this opens no device, hears nothing, and needs no permission.
+ * Says which processes are using a microphone or playing sound, and again whenever that changes.
+ * Core Audio keeps the list for any process to read: this opens no device, hears nothing, and needs
+ * no permission.
  */
 
-struct MicrophoneUser {
+struct AudioUser {
   pid_t pid;
   std::string bundle_id;
-  bool operator==(const MicrophoneUser& other) const {
-    return pid == other.pid && bundle_id == other.bundle_id;
+  bool input;
+  bool output;
+  bool operator==(const AudioUser& other) const {
+    return pid == other.pid && bundle_id == other.bundle_id && input == other.input &&
+           output == other.output;
   }
 };
-using MicrophoneUsers = std::vector<MicrophoneUser>;
+using AudioUsers = std::vector<AudioUser>;
 
 constexpr AudioObjectPropertyAddress Property(
     AudioObjectPropertySelector selector,
@@ -31,10 +35,12 @@ constexpr AudioObjectPropertyAddress Property(
   return {selector, scope, kAudioObjectPropertyElementMain};
 }
 
-/** What can change about a process when it starts or stops using a microphone. */
+/** What can change about a process when it starts or stops using sound. */
 constexpr AudioObjectPropertyAddress kProcessProperties[] = {
-    Property(kAudioProcessPropertyIsRunningInput), Property(kAudioProcessPropertyIsRunning),
-    Property(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput)};
+    Property(kAudioProcessPropertyIsRunningInput), Property(kAudioProcessPropertyIsRunningOutput),
+    Property(kAudioProcessPropertyIsRunning),
+    Property(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput),
+    Property(kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput)};
 
 /** Core Audio can miss telling a listener about a process that has only just appeared. */
 constexpr int64_t kSecondLookNanoseconds = 1 * NSEC_PER_SEC;
@@ -42,13 +48,13 @@ constexpr int64_t kSecondLookNanoseconds = 1 * NSEC_PER_SEC;
 /** Everything below is touched on this queue only, but for the JavaScript function. */
 static dispatch_queue_t Queue() {
   static dispatch_queue_t queue =
-      dispatch_queue_create("ai.sim.desktop.microphone-use", DISPATCH_QUEUE_SERIAL);
+      dispatch_queue_create("ai.sim.desktop.audio-use", DISPATCH_QUEUE_SERIAL);
   return queue;
 }
 static bool gWatching = false;
 static bool gSecondLookDue = false;
 static std::set<AudioObjectID> gProcesses;
-static MicrophoneUsers gLastUsers;
+static AudioUsers gLastUsers;
 
 static std::mutex gCallbackMutex;
 static napi_threadsafe_function gCallback = nullptr;
@@ -87,10 +93,10 @@ static std::string ReadBundleId(AudioObjectID process) {
   return text.UTF8String ? text.UTF8String : "";
 }
 
-static void Report(const MicrophoneUsers& users) {
+static void Report(const AudioUsers& users) {
   std::lock_guard<std::mutex> lock(gCallbackMutex);
   if (!gCallback) return;
-  auto* payload = new MicrophoneUsers(users);
+  auto* payload = new AudioUsers(users);
   if (napi_call_threadsafe_function(gCallback, payload, napi_tsfn_nonblocking) != napi_ok) {
     delete payload;
   }
@@ -132,10 +138,13 @@ static void Refresh() {
   // The listeners of a process that has gone went with it.
   gProcesses = processes;
 
-  MicrophoneUsers users;
+  AudioUsers users;
   for (AudioObjectID process : processes) {
-    if (!ReadProcess<UInt32>(process, kAudioProcessPropertyIsRunningInput)) continue;
-    users.push_back({ReadProcess<pid_t>(process, kAudioProcessPropertyPID), ReadBundleId(process)});
+    const bool input = ReadProcess<UInt32>(process, kAudioProcessPropertyIsRunningInput);
+    const bool output = ReadProcess<UInt32>(process, kAudioProcessPropertyIsRunningOutput);
+    if (!input && !output) continue;
+    users.push_back({ReadProcess<pid_t>(process, kAudioProcessPropertyPID), ReadBundleId(process),
+                     input, output});
   }
   if (users == gLastUsers) return;
   gLastUsers = std::move(users);
@@ -161,18 +170,22 @@ static void StopWatching() {
 }
 
 static void CallJavaScript(napi_env env, napi_value callback, void*, void* data) {
-  std::unique_ptr<MicrophoneUsers> users(static_cast<MicrophoneUsers*>(data));
+  std::unique_ptr<AudioUsers> users(static_cast<AudioUsers*>(data));
   if (!env || !callback) return;
   napi_value list;
   napi_create_array_with_length(env, users->size(), &list);
   for (size_t i = 0; i < users->size(); i++) {
-    const MicrophoneUser& user = (*users)[i];
-    napi_value entry, pid, bundle_id;
+    const AudioUser& user = (*users)[i];
+    napi_value entry, pid, bundle_id, input, output;
     napi_create_object(env, &entry);
     napi_create_int32(env, user.pid, &pid);
     napi_create_string_utf8(env, user.bundle_id.c_str(), user.bundle_id.size(), &bundle_id);
     napi_set_named_property(env, entry, "pid", pid);
     napi_set_named_property(env, entry, "bundleId", bundle_id);
+    napi_get_boolean(env, user.input, &input);
+    napi_get_boolean(env, user.output, &output);
+    napi_set_named_property(env, entry, "input", input);
+    napi_set_named_property(env, entry, "output", output);
     napi_set_element(env, list, static_cast<uint32_t>(i), entry);
   }
   napi_value undefined;
@@ -195,7 +208,7 @@ static napi_value Start(napi_env env, napi_callback_info info) {
   bool started = false;
   if (@available(macOS 14.2, *)) {
     napi_value name;
-    napi_create_string_utf8(env, "microphoneUse", NAPI_AUTO_LENGTH, &name);
+    napi_create_string_utf8(env, "audioUse", NAPI_AUTO_LENGTH, &name);
     napi_threadsafe_function function = nullptr;
     started = napi_create_threadsafe_function(env, callback, nullptr, name, 0, 1, nullptr, nullptr,
                                               nullptr, CallJavaScript, &function) == napi_ok;

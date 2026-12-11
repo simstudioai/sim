@@ -7,12 +7,18 @@ const COPY = 1
 const CANCEL = 2
 
 /** Reminds the person to tell the others; whether they chose to continue. */
-export async function askConsent(signal: AbortSignal): Promise<boolean> {
+export async function askConsent(
+  signal: AbortSignal,
+  organization: string | null
+): Promise<boolean> {
   const { response } = await showShellDialog({
     title: CONSENT.title,
-    message: CONSENT.reminder,
+    message: organization
+      ? `${CONSENT.reminder}\n\n${CONSENT.organization(organization)}`
+      : CONSENT.reminder,
     buttons: ['Continue', 'Copy notice', 'Cancel'],
-    defaultId: CONTINUE,
+    // Over someone's typing, so a key meant for another app must not begin a recording.
+    defaultId: CANCEL,
     cancelId: CANCEL,
     floating: true,
     staysOpen: {

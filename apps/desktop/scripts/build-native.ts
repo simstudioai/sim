@@ -36,8 +36,8 @@ const modules: { name: string; source: string; frameworks: string[] }[] = [
         },
         { name: 'keychain', source: 'native/keychain.mm', frameworks: ['Security', 'Foundation'] },
         {
-          name: 'microphone-use',
-          source: 'native/microphone-use.mm',
+          name: 'audio-use',
+          source: 'native/audio-use.mm',
           frameworks: ['CoreAudio', 'Foundation'],
         },
       ]

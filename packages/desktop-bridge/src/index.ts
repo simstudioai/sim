@@ -1364,6 +1364,9 @@ export type DesktopMeetingNotice =
   | 'time_limit'
   | 'calendar_event_ended'
   | 'call_ended'
+  /** Paused because the Mac went to sleep, or stopped because it slept for long. */
+  | 'sleep_paused'
+  | 'sleep_stopped'
   | 'transcription_unavailable'
 
 /** The meeting this Mac is recording, or the last one it recorded. */

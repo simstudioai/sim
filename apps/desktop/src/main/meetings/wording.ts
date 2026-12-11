@@ -10,6 +10,7 @@ export const CONSENT = {
   title: 'Record this meeting?',
   reminder:
     'This meeting will be transcribed. Let everyone in the meeting know before you continue.',
+  organization: (name: string) => `It will be kept in ${name}.`,
   notice:
     "Heads up: I'm using Sim to transcribe this meeting for my notes. No audio is saved. Let me know if you'd rather I didn't.",
 } as const
@@ -37,6 +38,8 @@ const NOTICES: Record<DesktopMeetingNotice, string> = {
   time_limit: 'A meeting can be up to 3 hours long. Recording stopped.',
   calendar_event_ended: 'The meeting ended. Recording stopped.',
   call_ended: 'The call ended. Recording stopped.',
+  sleep_paused: 'Recording paused because this Mac went to sleep.',
+  sleep_stopped: 'This Mac was asleep. Recording stopped.',
   transcription_unavailable: 'Transcription is unavailable right now. Recording paused.',
 }
 

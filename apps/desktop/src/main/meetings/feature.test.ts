@@ -40,8 +40,8 @@ const fake = vi.hoisted(() => ({
 vi.mock('@/main/meetings/service', () => ({
   createMeetingService: (deps: typeof fake.deps) => {
     fake.deps = deps
-    const call = (name: string) => async () => {
-      fake.calls.push(name)
+    const call = (name: string) => async (input?: { organizationId?: string }) => {
+      fake.calls.push(input?.organizationId ? `${name} in ${input.organizationId}` : name)
       return { ok: true }
     }
     return {
@@ -56,6 +56,8 @@ vi.mock('@/main/meetings/service', () => ({
       pause: call('pause'),
       stop: call('stop'),
       keepRecording: call('keepRecording'),
+      askStillRecording: call('ask'),
+      callWentOn: call('went on'),
     }
   },
 }))
@@ -93,8 +95,8 @@ vi.mock('@/main/meetings/window', () => ({
   },
 }))
 const microphone = vi.hoisted(() => ({ onChange: null as ((users: unknown[]) => void) | null }))
-vi.mock('@/main/meetings/microphone-use', () => ({
-  watchMicrophoneUse: (onChange: (users: unknown[]) => void) => {
+vi.mock('@/main/meetings/audio-use', () => ({
+  watchAudioUse: (onChange: (users: unknown[]) => void) => {
     microphone.onChange = onChange
     return () => {
       microphone.onChange = null
@@ -106,7 +108,7 @@ import { createMeetings, type MeetingsDeps } from '@/main/meetings/feature'
 
 const RECORD = 'Control+Alt+R'
 const HIDE = 'Control+Alt+H'
-const ZOOM = { pid: 10, bundleId: 'us.zoom.xos' }
+const ZOOM = { pid: 10, bundleId: 'us.zoom.xos', input: true, output: true }
 const RECORDING: DesktopMeetingRecording = {
   organizationId: 'org-1',
   meetingId: 'meeting-1',
@@ -124,6 +126,8 @@ const RECORDING: DesktopMeetingRecording = {
 }
 
 let settings: Record<string, unknown>
+let trayShown: boolean
+let onScreen: string | null
 let meetings: ReturnType<typeof createMeetings>
 
 function allow(allowed: boolean): void {
@@ -148,6 +152,8 @@ beforeEach(() => {
   fake.calls = []
   pill.visible = false
   floating.visible = false
+  trayShown = true
+  onScreen = null
   microphone.onChange = null
   settings = { meetingRecordShortcut: RECORD, meetingHideShortcut: HIDE }
   meetings = createMeetings({
@@ -155,6 +161,8 @@ beforeEach(() => {
     origin: () => 'https://sim.test',
     appPages: () => [],
     onTrayChanged: () => {},
+    readOrganizationId: async () => onScreen,
+    isTrayShown: () => trayShown,
     preferences: () => ({ notificationsEnabled: true, notificationSounds: false }),
     panelHost: {},
   } as unknown as MeetingsDeps)
@@ -205,12 +213,13 @@ describe('shortcuts', () => {
     expect(keys.bound.has('Command+Q')).toBe(false)
   })
 
-  it('starts, and then stops', () => {
+  it('starts, and then stops', async () => {
     allow(true)
     keys.bound.get(RECORD)?.()
+    await vi.advanceTimersByTimeAsync(0)
     show({})
     keys.bound.get(RECORD)?.()
-    expect(fake.calls).toEqual(['record', 'stop'])
+    expect(fake.calls).toEqual(['record in org-1', 'stop'])
   })
 
   it('shrinks the window to the pill, then hides the pill, then shows it', () => {
@@ -227,7 +236,38 @@ describe('shortcuts', () => {
   })
 })
 
+it('records for the organization on screen when asked, not the one found earlier', async () => {
+  allow(true)
+  onScreen = 'org-2'
+  keys.bound.get(RECORD)?.()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(fake.calls).toEqual(['record in org-2'])
+})
+
 describe('the pill', () => {
+  it('cannot be hidden while it is all that shows a recording', () => {
+    allow(true)
+    trayShown = false
+    show({})
+    keys.bound.get(HIDE)?.()
+    expect(pill.visible).toBe(true)
+    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    expect(pill.visible).toBe(false)
+  })
+
+  it('comes back when the menu bar icon goes, and to ask a question', () => {
+    allow(true)
+    show({})
+    keys.bound.get(HIDE)?.()
+    expect(pill.visible).toBe(false)
+    show({ prompt: 'still_recording' })
+    expect(pill.visible).toBe(true)
+    keys.bound.get(HIDE)?.()
+    trayShown = false
+    meetings.trayChanged()
+    expect(pill.visible).toBe(true)
+  })
+
   it('stays hidden through what the person knows, but not through the recording ending', () => {
     allow(true)
     show({})
@@ -248,7 +288,7 @@ describe('the pill', () => {
 })
 
 describe('calls', () => {
-  it('offers to record one, and records only when asked to', () => {
+  it('offers to record one, and records only when asked to', async () => {
     allow(true)
     microphone.onChange?.([ZOOM])
     vi.advanceTimersByTime(5_000)
@@ -257,7 +297,23 @@ describe('calls', () => {
     ])
     expect(fake.calls).toEqual([])
     notifications[0].click()
-    expect(fake.calls).toEqual(['record'])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fake.calls).toEqual(['record in org-1'])
+  })
+
+  it('asks, and does not ask again once told to keep recording', () => {
+    allow(true)
+    microphone.onChange?.([ZOOM])
+    show({})
+    vi.advanceTimersByTime(10 * 60_000)
+    microphone.onChange?.([{ ...ZOOM, input: false }])
+    vi.advanceTimersByTime(60_000)
+    expect(fake.calls).toEqual(['ask'])
+    void meetings.keepRecording()
+    vi.advanceTimersByTime(60_000)
+    microphone.onChange?.([])
+    vi.advanceTimersByTime(60_000)
+    expect(fake.calls).toEqual(['ask', 'keepRecording'])
   })
 
   it('stops the recording when the call is over', () => {

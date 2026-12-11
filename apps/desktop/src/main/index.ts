@@ -35,6 +35,7 @@ import {
   organizationIdFromRoute,
   quickChatRoute,
   settingsRoute,
+  workspaceIdFromRoute,
 } from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
@@ -107,6 +108,7 @@ import {
   registerLocalPageScheme,
 } from '@/main/local-pages'
 import { createMeetings, type Meetings } from '@/main/meetings/feature'
+import { readOrganizations, readWorkspaceOrganizationId } from '@/main/meetings/organizations'
 import { installApplicationMenu } from '@/main/menu'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import { createEventLog, installMainProcessFailureObservers } from '@/main/observability'
@@ -335,6 +337,8 @@ function main(): void {
   let quitPromptOpen = false
   let reopeningWindowAfterQuitCancel = false
   let committedRelaunchPending = false
+  /** The quit under way has already asked, and waited for a meeting to end. */
+  let quittingAfterMeeting = false
   let tray: TrayHandle | null = null
   let updater: UpdaterHandle | null = null
   let startupReady: Promise<void> | null = null
@@ -741,6 +745,7 @@ function main(): void {
     if (!enabled) {
       tray?.destroy()
       tray = null
+      meetings?.trayChanged()
       return
     }
     if (!tray) {
@@ -752,6 +757,7 @@ function main(): void {
         openQuickChat: quickChat.toggle,
         meeting: meetings,
       })
+      meetings?.trayChanged()
     }
   }
 
@@ -895,6 +901,20 @@ function main(): void {
     }),
   })
 
+  /** The organization of what is on screen, or else the one the person is in. */
+  async function meetingOrganizationId(): Promise<string | null> {
+    const ses = ensureAppSession()
+    const url = getMainWindow()?.webContents.getURL()
+    const route = (url && routeFromAppUrl(url)) || undefined
+    const organizationId = organizationIdFromRoute(route)
+    if (organizationId) return organizationId
+    const workspaceId = workspaceIdFromRoute(route)
+    const workspaceOrganizationId = workspaceId
+      ? await readWorkspaceOrganizationId(ses, appOrigin(), workspaceId)
+      : null
+    return workspaceOrganizationId ?? (await readSessionOrganizationId(ses, appOrigin()))
+  }
+
   /** Meetings, where this Mac can record them. */
   const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
     ? createMeetings({
@@ -903,9 +923,9 @@ function main(): void {
         origin: appOrigin,
         appSession: ensureAppSession,
         accountDataAvailable,
-        readOrganizationId: async () =>
-          (await readSessionOrganizationId(ensureAppSession(), appOrigin())) ??
-          organizationIdFromRoute(config.get('lastRoute')),
+        readOrganizationId: meetingOrganizationId,
+        readOrganizations: () => readOrganizations(ensureAppSession(), appOrigin()),
+        isTrayShown: () => tray !== null,
         appPages: () => getWindows().map((win) => win.webContents),
         openMainWindow: (route) => void openMainWindowAt(route),
         onTrayChanged: () => tray?.refreshMeeting(),
@@ -1083,8 +1103,19 @@ function main(): void {
     resumingQuitAfterTeardown = false
     // A committed relaunch has already asked about, or deliberately skipped, the work it
     // interrupts. Every other quit, including one resuming after teardown, is checked here.
-    if (quitGuard.holdQuit({ bypass: committedRelaunchPending })) {
+    const afterMeeting = quittingAfterMeeting
+    quittingAfterMeeting = false
+    if (quitGuard.holdQuit({ bypass: committedRelaunchPending || afterMeeting })) {
       event.preventDefault()
+      return
+    }
+    // What was just said is kept, as a restart has already seen to.
+    if (meetings?.hasUnfinished() && !committedRelaunchPending && !afterMeeting) {
+      event.preventDefault()
+      void meetings.end().finally(() => {
+        quittingAfterMeeting = true
+        app.quit()
+      })
       return
     }
     // A committed relaunch is requested only after its prerequisite teardown has
@@ -1419,6 +1450,7 @@ function main(): void {
       },
       describeInFlightWork: describeWorkInProgress,
       beforeInstall: async () => {
+        await meetings?.end()
         if (!prepareAccountDataTeardownForQuit()) {
           throw new Error(
             'Account-data recovery could not be persisted before update installation.'

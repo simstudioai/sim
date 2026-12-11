@@ -11,11 +11,21 @@ vi.mock('electron', async () => ({
 }))
 
 /** The recorder's window, heard from through the events it was opened with. */
-const page = vi.hoisted(() => ({ onEvent: (_event: unknown): void => {} }))
+const page = vi.hoisted(() => ({
+  onEvent: (_event: unknown): void => {},
+  halt: async (): Promise<void> => {},
+}))
 vi.mock('@/main/meetings/capture-window', () => ({
-  createMeetingCapture: (deps: typeof page) => {
+  createMeetingCapture: (deps: Pick<typeof page, 'onEvent'>) => {
     page.onEvent = deps.onEvent
-    return { start() {}, sync() {}, async flush() {}, async halt() {}, abort() {}, retry() {} }
+    return {
+      start() {},
+      async pause() {},
+      async flush() {},
+      halt: () => page.halt(),
+      abort() {},
+      retry() {},
+    }
   },
 }))
 
@@ -32,6 +42,8 @@ let policy: { consentReminder: boolean } | 'forbidden' | 'unreadable'
 let started: string[]
 /** The consent reminder: how often it was shown, and how the person answers it. */
 let reminders: number
+let organizations: { id: string; name: string }[]
+let named: string | null
 let answerConsent: (signal: AbortSignal) => Promise<boolean>
 let service: MeetingService
 
@@ -72,8 +84,10 @@ function launch(): void {
     appSession: () => ({ fetch: simFetch }) as unknown as Session,
     accountDataAvailable: () => true,
     readOrganizationId: async () => ORG.organizationId,
-    askConsent: (signal) => {
+    readOrganizations: async () => organizations,
+    askConsent: (signal, organization) => {
       reminders += 1
+      named = organization
       return answerConsent(signal)
     },
     onAccess: () => {},
@@ -109,7 +123,10 @@ beforeEach(async () => {
   policy = { consentReminder: false }
   started = []
   reminders = 0
+  organizations = []
+  named = null
   answerConsent = async () => true
+  page.halt = async () => {}
   launch()
 })
 
@@ -166,6 +183,33 @@ it('says why it cannot record when nobody is signed in', async () => {
   expect(await service.record(ORG)).toEqual({ ok: false, reason: 'signed_out' })
 })
 
+describe('quitting', () => {
+  it('keeps the last words, and sends them at the next launch', async () => {
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    offline = true
+    page.halt = async () => {
+      await new Promise((resolve) => setImmediate(resolve))
+      say('goodbye')
+    }
+    await service.quit()
+    expect(service.hasUnfinished()).toBe(true)
+
+    offline = false
+    launch()
+    await vi.waitFor(() => expect(uploads).toEqual([{ userId: 'ada', text: 'goodbye' }]))
+  })
+
+  it('does not wait long for what never ends', async () => {
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    page.halt = () => new Promise(() => {})
+    vi.useFakeTimers()
+    const quit = service.quit()
+    await vi.advanceTimersByTimeAsync(3_000)
+    vi.useRealTimers()
+    await quit
+  })
+})
+
 describe('the consent reminder', () => {
   beforeEach(() => {
     policy = { consentReminder: true }
@@ -180,6 +224,16 @@ describe('the consent reminder', () => {
     expect(reminders).toBe(1)
     expect(started).toEqual([])
     expect(recording).toBeNull()
+  })
+
+  it('says where the meeting will be kept, if that could be more than one place', async () => {
+    answerConsent = async () => false
+    organizations = [{ id: ORG.organizationId, name: 'Acme' }]
+    await service.record(ORG)
+    expect(named).toBeNull()
+    organizations = [...organizations, { id: 'org-2', name: 'Globex' }]
+    await service.record(ORG)
+    expect(named).toBe('Acme')
   })
 
   it('is skipped only when the organization turned it off', async () => {

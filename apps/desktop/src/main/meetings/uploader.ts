@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type MeetingClient, MeetingRequestError } from '@/main/meetings/client'
-import type { MeetingOutbox } from '@/main/meetings/outbox'
+import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 
 const logger = createLogger('MeetingUploader')
 
@@ -29,8 +29,8 @@ interface MeetingUploaderDeps {
   onRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void
   /** Whether the last pass got everything through. */
   onPass(error: MeetingRequestError | null): void
-  /** Nothing more is owed for a meeting. */
-  onSettled(meetingId: string): void
+  /** Nothing more is owed for a meeting, whether this Mac stopped it or Sim had already. */
+  onSettled(meeting: OutboxMeeting, stopped: boolean): void
 }
 
 /**
@@ -111,7 +111,7 @@ export class MeetingUploader {
       const request = lines.length > 0 ? 'lines' : speakers.length > 0 ? 'labels' : 'stop'
       if (request === 'stop' && meeting.stage === 'ended') {
         outbox.remove(id)
-        this.deps.onSettled(id)
+        this.deps.onSettled(meeting, false)
         return null
       }
       if (request === 'stop' && meeting.stage !== 'stopping') return null
@@ -134,8 +134,8 @@ export class MeetingUploader {
         } else {
           await client.stop(meeting, meeting.capture)
           if (this.disposed) return null
-          outbox.setStage(id, 'stopped')
-          this.deps.onSettled(id)
+          outbox.remove(id)
+          this.deps.onSettled(meeting, true)
           return null
         }
       } catch (error) {

@@ -1,9 +1,10 @@
 /**
- * The meetings this Mac still owes Sim something for: lines Sim has not stored, a Stop it has not
- * heard, or the line count of a meeting that can still be resumed. One file per account, encrypted
+ * The meetings this Mac still owes Sim something for: lines Sim has not stored, or a Stop it has
+ * not heard. One file per account, encrypted
  * with Electron safeStorage and written atomically; without OS encryption it lives in memory only.
  * It holds text, never sound.
  */
+import { rename } from 'node:fs/promises'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toArray } from '@sim/utils/object'
@@ -21,16 +22,15 @@ const VERSION = 1
 /** Far above the text of several offline meetings. */
 const MAX_FILE_BYTES = 64 * 1024 * 1024
 export const UNSENT_LINE_LIFETIME_MS = 7 * 24 * 60 * 60_000
-/** How long Sim lets a stopped meeting be resumed. */
-export const RESUME_WINDOW_MS = 30 * 60_000
+/** The highest number Sim takes for a speaker. */
+const MAX_SPEAKER = 999
 
 /**
  * - `recording`: being recorded now, or when the app last ran.
  * - `stopping`: lines are sent, then Stop.
  * - `ended`: Sim already ended it; lines are sent, and nothing after.
- * - `stopped`: nothing is owed; kept while it can be resumed.
  */
-type Stage = 'recording' | 'stopping' | 'ended' | 'stopped'
+type Stage = 'recording' | 'stopping' | 'ended'
 
 interface UnsentLine extends TranscriptLine {
   heardAt: number
@@ -43,8 +43,8 @@ export interface OutboxMeeting extends MeetingTarget {
   zeroAt: number
   capture: number
   nextSeq: number
+  nextSpeaker: number
   stage: Stage
-  stoppedAt: number | null
   lines: UnsentLine[]
   /** Speakers learned since their lines were heard. */
   speakers: SpeakerLabel[]
@@ -61,14 +61,15 @@ export interface MeetingOutbox {
   load(): Promise<void>
   meetings(): readonly OutboxMeeting[]
   get(id: string): OutboxMeeting | undefined
+  /** Keeps a meeting being recorded, going on from its last numbers if it was before. */
   add(
-    meeting: Pick<
-      OutboxMeeting,
-      'organizationId' | 'id' | 'title' | 'startedAt' | 'zeroAt' | 'capture'
-    >
+    meeting: Omit<OutboxMeeting, 'nextSeq' | 'nextSpeaker' | 'stage' | 'lines' | 'speakers'> &
+      Partial<Pick<OutboxMeeting, 'nextSeq' | 'nextSpeaker'>>
   ): void
   /** Numbers a line and keeps it; null when its meeting is no longer here. */
   addLine(id: string, line: Omit<TranscriptLine, 'seq' | 'capture'>): TranscriptLine | null
+  /** A number for someone new, or null when there are no more. */
+  numberSpeaker(id: string): number | null
   addSpeaker(id: string, speaker: SpeakerLabel): void
   /** Forgets lines Sim has. */
   dropLines(id: string, seqs: readonly number[]): void
@@ -79,7 +80,6 @@ export interface MeetingOutbox {
   /** Gives lines new numbers, because Sim already holds others under theirs: old to new. */
   renumber(id: string, seqs: readonly number[]): Map<number, number>
   setStage(id: string, stage: Exclude<Stage, 'recording'>): void
-  resume(id: string, capture: number): void
   remove(id: string): void
   dropExpired(): void
   /** Waits until everything so far is on disk, or could not be. */
@@ -92,7 +92,7 @@ function isTrack(value: unknown): value is TranscriptLine['track'] {
   return value === 'me' || value === 'others'
 }
 
-function parseLine(value: unknown): UnsentLine | null {
+function parseLine(value: unknown): UnsentLine {
   if (
     !isRecordLike(value) ||
     !Number.isInteger(value.seq) ||
@@ -104,7 +104,7 @@ function parseLine(value: unknown): UnsentLine | null {
     typeof value.endMs !== 'number' ||
     typeof value.heardAt !== 'number'
   ) {
-    return null
+    throw new Error('Not a line')
   }
   const { kind, track, text, startMs, endMs, heardAt } = value
   return {
@@ -125,9 +125,9 @@ function parseSpeaker(value: unknown): SpeakerLabel | null {
     : null
 }
 
-const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended', 'stopped']
+const STAGES: readonly Stage[] = ['recording', 'stopping', 'ended']
 
-function parseMeeting(value: unknown): OutboxMeeting | null {
+function parseMeeting(value: unknown): OutboxMeeting {
   if (
     !isRecordLike(value) ||
     typeof value.organizationId !== 'string' ||
@@ -139,10 +139,10 @@ function parseMeeting(value: unknown): OutboxMeeting | null {
     !Number.isInteger(value.nextSeq) ||
     !Array.isArray(value.lines)
   ) {
-    return null
+    throw new Error('Not a meeting')
   }
   const stage = STAGES.find((known) => known === value.stage)
-  if (!stage) return null
+  if (!stage) throw new Error('Not a meeting')
   const { organizationId, id, title, startedAt, zeroAt } = value
   return {
     organizationId,
@@ -152,10 +152,10 @@ function parseMeeting(value: unknown): OutboxMeeting | null {
     zeroAt,
     capture: Number(value.capture),
     nextSeq: Number(value.nextSeq),
+    nextSpeaker: Number.isInteger(value.nextSpeaker) ? Number(value.nextSpeaker) : 1,
     // A recording does not outlive the app: one still marked so was cut off by a crash or a quit.
     stage: stage === 'recording' ? 'stopping' : stage,
-    stoppedAt: typeof value.stoppedAt === 'number' ? value.stoppedAt : null,
-    lines: value.lines.map(parseLine).filter((line) => line !== null),
+    lines: value.lines.map(parseLine),
     speakers: toArray(value.speakers)
       .map(parseSpeaker)
       .filter((speaker) => speaker !== null),
@@ -206,7 +206,7 @@ export function createMeetingOutbox(
 
   /** One write at a time, and one more when something changed during it. */
   function save(): void {
-    if (closed || !encryptionAvailable()) return
+    if (closed) return
     changed = true
     writing ??= writeUntilCurrent()
   }
@@ -221,54 +221,67 @@ export function createMeetingOutbox(
   function dropExpired(): void {
     const now = Date.now()
     for (const meeting of meetings) {
-      meeting.lines = meeting.lines.filter((line) => now - line.heardAt < UNSENT_LINE_LIFETIME_MS)
+      const kept = meeting.lines.filter((line) => now - line.heardAt < UNSENT_LINE_LIFETIME_MS)
+      if (kept.length === meeting.lines.length) continue
+      meeting.lines = kept
+      save()
     }
-    meetings = meetings.filter(
-      ({ stage, stoppedAt }) =>
-        stage !== 'stopped' || (stoppedAt !== null && now - stoppedAt < RESUME_WINDOW_MS)
-    )
-    save()
   }
 
+  /** Reads the file as it stands; throws when it is there but cannot be read whole. */
   async function read(): Promise<OutboxMeeting[]> {
-    if (!encryptionAvailable()) return []
+    const raw = await readFileWithinLimit(filePath, MAX_FILE_BYTES)
+    const envelope: unknown = JSON.parse(raw.toString('utf8'))
+    if (!isRecordLike(envelope) || envelope.version !== VERSION) {
+      throw new Error('Not an outbox of this version')
+    }
+    const payload: unknown = JSON.parse(
+      encryption.decryptString(Buffer.from(String(envelope.ciphertext), 'base64'))
+    )
+    if (!isRecordLike(payload)) throw new Error('Not an outbox')
+    return toArray(payload.meetings).map(parseMeeting)
+  }
+
+  /**
+   * Sets aside a file that cannot be read, so that writing a new one does not destroy what may be
+   * someone's only copy. Like any other here, it is deleted a week after it was last written.
+   */
+  async function setAside(): Promise<void> {
     try {
-      const envelope: unknown = JSON.parse(
-        (await readFileWithinLimit(filePath, MAX_FILE_BYTES)).toString('utf8')
-      )
-      if (
-        !isRecordLike(envelope) ||
-        envelope.version !== VERSION ||
-        typeof envelope.ciphertext !== 'string'
-      ) {
-        return []
-      }
-      const payload: unknown = JSON.parse(
-        encryption.decryptString(Buffer.from(envelope.ciphertext, 'base64'))
-      )
-      if (!isRecordLike(payload) || !Array.isArray(payload.meetings)) return []
-      return payload.meetings.map(parseMeeting).filter((meeting) => meeting !== null)
+      await rename(filePath, `${filePath}.${Date.now()}.unreadable`)
     } catch (error) {
-      if (!isRecordLike(error) || error.code !== 'ENOENT') {
-        logger.error('Could not read unsent meeting lines', { error: getErrorMessage(error) })
-      }
-      return []
+      logger.error('Unsent meeting lines are kept in memory only', {
+        error: getErrorMessage(error),
+      })
+      closed = true
     }
   }
 
   return {
     async load() {
-      meetings = await read()
+      // With no keychain nothing can be read, and what is written must not replace it.
+      if (!encryptionAvailable()) {
+        closed = true
+        return
+      }
+      try {
+        meetings = await read()
+      } catch (error) {
+        if (isRecordLike(error) && error.code === 'ENOENT') return
+        logger.error('Could not read unsent meeting lines', { error: getErrorMessage(error) })
+        await setAside()
+        return
+      }
       dropExpired()
     },
     meetings: () => meetings,
     get: (id) => meetings.find((meeting) => meeting.id === id),
     add(meeting) {
       meetings.push({
-        ...meeting,
         nextSeq: 0,
+        nextSpeaker: 1,
+        ...meeting,
         stage: 'recording',
-        stoppedAt: null,
         lines: [],
         speakers: [],
       })
@@ -281,6 +294,13 @@ export function createMeetingOutbox(
         meeting.lines.push({ ...added, heardAt: Date.now() })
       })
       return added
+    },
+    numberSpeaker(id) {
+      let number: number | null = null
+      update(id, (meeting) => {
+        if (meeting.nextSpeaker <= MAX_SPEAKER) number = meeting.nextSpeaker++
+      })
+      return number
     },
     addSpeaker(id, speaker) {
       update(id, (meeting) => {
@@ -321,14 +341,6 @@ export function createMeetingOutbox(
     setStage(id, stage) {
       update(id, (meeting) => {
         meeting.stage = stage
-        meeting.stoppedAt = stage === 'stopped' ? Date.now() : null
-      })
-    },
-    resume(id, capture) {
-      update(id, (meeting) => {
-        meeting.stage = 'recording'
-        meeting.stoppedAt = null
-        meeting.capture = capture
       })
     },
     remove(id) {

@@ -5,9 +5,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import { MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 
-/** More sound waiting to leave than a few seconds of it means the connection is dead. */
-const MAX_BUFFERED_BYTES = 256 * 1024
-
 export interface SpokenWord {
   text: string
   startMs: number
@@ -30,12 +27,15 @@ export interface SpeechSessionEvents {
   onPartial(text: string): void
   /** A stretch of speech is settled; its text may be empty. */
   onSegment(segment: SpeechSegment): void
-  onSpeaker(index: number, speakerLabel: string): void
+  /** Who spoke a segment, by this session's own name for them. */
+  onSpeaker(index: number, speaker: string): void
   /** Over, for any reason but being closed by its owner. */
   onClosed(): void
 }
 
 export interface SpeechConnection {
+  /** How much is still waiting to leave, in bytes. It falls only as the network takes it. */
+  readonly backlog: number
   sendAudio(samples: Int16Array): void
   /** Settles what has been said so far. */
   commit(): void
@@ -70,7 +70,7 @@ function parseWords(value: unknown): SpokenWord[] | null {
   )
 }
 
-/** Whoever said most of it, as "Speaker 1"; null when nobody was recognized. */
+/** Whoever said most of it; null when nobody was recognized. */
 function mainSpeaker(words: unknown): string | null {
   const counts = new Map<string, number>()
   for (const word of Array.isArray(words) ? words : []) {
@@ -80,8 +80,7 @@ function mainSpeaker(words: unknown): string | null {
     counts.set(word.speaker_id, (counts.get(word.speaker_id) ?? 0) + 1)
   }
   const [main] = [...counts].sort(([, a], [, b]) => b - a)
-  const number = main && /^speaker_(\d{1,2})$/.exec(main[0])?.[1]
-  return number ? `Speaker ${Number(number) + 1}` : null
+  return main?.[0] ?? null
 }
 
 export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechConnection {
@@ -130,8 +129,8 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
         }
         break
       case 'diarized_transcript': {
-        const speakerLabel = mainSpeaker(message.words)
-        if (index !== null && speakerLabel) events.onSpeaker(index, speakerLabel)
+        const speaker = mainSpeaker(message.words)
+        if (index !== null && speaker) events.onSpeaker(index, speaker)
         break
       }
     }
@@ -139,10 +138,6 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
 
   function send(samples: Int16Array, commit: boolean): void {
     if (socket.readyState !== WebSocket.OPEN) return
-    if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      fail()
-      return
-    }
     socket.send(
       JSON.stringify({
         message_type: 'input_audio_chunk',
@@ -166,6 +161,9 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
   }
 
   return {
+    get backlog() {
+      return socket.bufferedAmount
+    },
     sendAudio: (samples) => send(samples, false),
     commit: () => send(new Int16Array(0), true),
     close,
