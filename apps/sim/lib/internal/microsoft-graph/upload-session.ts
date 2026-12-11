@@ -3,9 +3,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
+import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import {
   createPinnedConnectionPool,
   type SecureFetchOptions,
+  type SecureFetchResponse,
   secureFetchWithPinnedIP,
   validateUrlWithDNS,
 } from '@/lib/core/security/input-validation.server'
@@ -58,6 +60,12 @@ function isRetryable(status: number): boolean {
   return status === 429 || (status >= 500 && status !== 507)
 }
 
+/**
+ * What Graph can answer when a retry sends the last range of a file it has already saved: the
+ * session is gone, or the file now conflicts with the upload's own precondition.
+ */
+const ALREADY_SAVED_STATUSES = new Set([404, 409, 412, 416])
+
 /** Splits bytes into fragments of exactly `size`, plus a shorter final one. */
 async function* fragmentsOf(
   content: AsyncIterable<Buffer> | Iterable<Buffer>,
@@ -95,7 +103,8 @@ interface GraphSessionUpload {
 /**
  * Sends `content` to a Graph upload session in sequential fragments of `fragmentBytes` and returns
  * the final response's JSON body (`{}` when Graph returns none, as Outlook attachment sessions do).
- * Throttling and server errors are retried. A failed or cancelled upload deletes the session.
+ * Throttling, server errors and dropped connections are retried. A failed or cancelled upload
+ * deletes the session.
  *
  * The URL is preauthenticated and on another host: Graph documents that an `Authorization` header
  * can fail the request with a 401, so none is sent. It comes from a Graph response rather than
@@ -144,18 +153,28 @@ export async function uploadToGraphSession({
   ): Promise<Record<string, unknown> | undefined> => {
     const end = start + fragment.length
     const isLast = end === totalBytes
+    let mayBeStored = false
     for (let attempt = 1; ; attempt++) {
       signal?.throwIfAborted()
-      const response = await request({
-        method: 'PUT',
-        headers: {
-          'Content-Length': String(fragment.length),
-          'Content-Range': `bytes ${start}-${end - 1}/${totalBytes}`,
-        },
-        body: fragment,
-        signal,
-      })
-      const body = parseJson(await response.text())
+      let response: SecureFetchResponse
+      let body: Record<string, unknown>
+      try {
+        response = await request({
+          method: 'PUT',
+          headers: {
+            'Content-Length': String(fragment.length),
+            'Content-Range': `bytes ${start}-${end - 1}/${totalBytes}`,
+          },
+          body: fragment,
+          signal,
+        })
+        body = parseJson(await response.text())
+      } catch (error) {
+        if (!isRetryableNetworkError(error) || attempt >= MAX_FRAGMENT_ATTEMPTS) throw error
+        mayBeStored = true
+        await interruptibleSleep(backoffWithJitter(attempt, null), signal)
+        continue
+      }
       signal?.throwIfAborted()
       if (response.ok) {
         if (!isLast) return undefined
@@ -165,6 +184,7 @@ export async function uploadToGraphSession({
         return body
       }
       if (isRetryable(response.status) && attempt < MAX_FRAGMENT_ATTEMPTS) {
+        if (response.status !== 429) mayBeStored = true
         await interruptibleSleep(
           backoffWithJitter(attempt, parseRetryAfter(response.headers.get('retry-after'))),
           signal
@@ -174,6 +194,12 @@ export async function uploadToGraphSession({
       // Only a range before the last can be confirmed: completing the file ends the session.
       if (response.status === 416 && attempt > 1 && !isLast && (await holdsBytesBefore(end))) {
         return undefined
+      }
+      if (isLast && mayBeStored && ALREADY_SAVED_STATUSES.has(response.status)) {
+        throw new GraphUploadSessionError(
+          'Microsoft Graph did not confirm that the upload was saved',
+          502
+        )
       }
       throw new GraphUploadSessionError(
         extractGraphErrorMessage(body, `Upload failed with HTTP ${response.status}`),
