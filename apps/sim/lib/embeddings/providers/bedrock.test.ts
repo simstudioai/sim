@@ -3,16 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { mockSend } = vi.hoisted(() => ({ mockSend: vi.fn() }))
 
 vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
-  BedrockRuntimeClient: vi.fn().mockImplementation(
-    class {
-      send = mockSend
-    }
-  ),
-  InvokeModelCommand: vi.fn().mockImplementation(
-    class {
-      constructor(readonly input: { body: string }) {}
-    }
-  ),
+  BedrockRuntimeClient: vi.fn(function BedrockRuntimeClient() {
+    return { send: mockSend }
+  }),
+  InvokeModelCommand: vi.fn(function InvokeModelCommand(input: { body: string }) {
+    return { input }
+  }),
 }))
 
 import { createBedrockAdapter } from '@/lib/embeddings/providers/bedrock'
