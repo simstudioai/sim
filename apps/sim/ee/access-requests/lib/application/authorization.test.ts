@@ -230,9 +230,13 @@ describe('access request credential policy', () => {
     }
   )
 
-  it.each(['disablePersonalApiKeys', 'disableOAuthAppAccess', 'disableCliAccess'] as const)(
+  it.each([
+    ['disablePersonalApiKeys', key],
+    ['disableOAuthAppAccess', oauth],
+    ['disableCliAccess', oauth],
+  ] as const)(
     'enforces %s even though access requests are capability-exempt',
-    async (restriction) => {
+    async (restriction, caller) => {
       queueTableRows(workspace, [{ ...canonicalWorkspace, allowPersonalApiKeys: true }])
       queueMembership()
       mocks.workspaceConfig.mockResolvedValue({
@@ -240,7 +244,7 @@ describe('access request credential policy', () => {
         [restriction]: true,
       })
       await expect(
-        authorizeAccessRequestScope(oauth, accessRequestOperations.create, workspaceScope)
+        authorizeAccessRequestScope(caller, accessRequestOperations.create, workspaceScope)
       ).rejects.toMatchObject({ code: 'forbidden' })
     }
   )
@@ -257,14 +261,17 @@ describe('access request credential policy', () => {
     }
   )
 
-  it.each([key, oauth])(
-    'reauthorizes current organization credential restrictions for $kind',
-    async (caller) => {
+  it.each([
+    [key, 'disablePersonalApiKeys'],
+    [oauth, 'disableOAuthAppAccess'],
+  ] as const)(
+    'reauthorizes current organization credential restrictions for %o',
+    async (caller, restriction) => {
       queueMembership('admin')
       queueTableRows(member, [{ role: 'admin' }])
       mocks.config.mockResolvedValue({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        disablePersonalApiKeys: true,
+        [restriction]: true,
       })
       await expect(
         authorizeAccessRequestScope(caller, accessRequestOperations.resolve, organizationScope)

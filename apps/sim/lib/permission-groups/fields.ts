@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isOAuthClientOrigin } from '@/lib/permission-groups/oauth-redirects'
+import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
 /**
  * Auth modes a public file share or a chat deployment can use; admins may
@@ -9,10 +9,14 @@ export const FILE_SHARE_AUTH_TYPES = ['public', 'password', 'email', 'sso'] as c
 
 const shareAuthType = z.enum(FILE_SHARE_AUTH_TYPES)
 
-/** A web origin an admin allows OAuth apps to call back to, such as `https://claude.ai`. */
-const oauthClientOrigin = z
-  .string()
-  .refine(isOAuthClientOrigin, 'Enter an HTTPS origin, such as https://claude.ai, with no path.')
+/** An app an admin allows by name, or the HTTPS origin of a custom app, such as `https://example.com`. */
+const oauthApp = z.union([
+  z.enum(OAUTH_APP_IDS),
+  z
+    .string()
+    .regex(/^https:\/\/[^/?#\s]+$/)
+    .refine(isOAuthAppOrigin, 'Enter an app name or an HTTPS origin, such as https://example.com.'),
+])
 
 /**
  * How this key controls access or initializes a resource.
@@ -401,7 +405,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-personal-api-keys',
     label: 'Personal API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using a personal API key against this workspace.',
+    hint: 'Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access.',
   }),
   disableLogExport: booleanRestriction('capability', {
     scope: 'workspace',
@@ -544,17 +548,10 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Tools',
     hint: "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it.",
   }),
-  allowedOAuthClientOrigins: allowlist(oauthClientOrigin, 'capability', {
+  allowedOAuthApps: allowlist(oauthApp, 'capability', {
     limited:
-      'OAuth apps with web callbacks are limited to those whose every callback is on an origin in effectiveConfig.allowedOAuthClientOrigins.',
-    empty: 'No OAuth apps with web callbacks are allowed.',
-  }),
-  disableLocalOAuthClients: booleanRestriction('capability', {
-    scope: 'workspace-or-organization',
-    id: 'disable-local-oauth-clients',
-    label: 'Local OAuth Apps',
-    category: 'Credentials & Access',
-    hint: "Revoke OAuth apps that sign in through a callback on the member's own device, such as Claude Code, Codex and Cursor. Any program on a device can claim such a callback, so these apps are allowed or refused together.",
+      'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
+    empty: 'No OAuth apps are allowed.',
   }),
 } satisfies Record<string, PermissionGroupField>
 

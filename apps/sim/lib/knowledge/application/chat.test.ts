@@ -1,6 +1,9 @@
 import type { OAuthAccessTokenPrincipal, Principal } from '@sim/auth/principal'
 import { dbChainMockFns, resetDbChainMock, schemaMock } from '@sim/testing'
-import { createWorkspaceApiKeyPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createPersonalApiKeyPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import {
   billingAttributionMock,
   billingAttributionMockFns,
@@ -137,18 +140,19 @@ describe('organization Search Assistant chat', () => {
     ).not.toHaveBeenCalled()
   })
 
-  it.each(['hideCopilot', 'disableOAuthAppAccess', 'disablePersonalApiKeys'] as const)(
-    'enforces the organization %s policy',
-    async (key) => {
-      permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
-        ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        [key]: true,
-      })
-      await expect(execute()).rejects.toThrow()
-      expect(mocks.lifecycle).not.toHaveBeenCalled()
-      expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-    }
-  )
+  it.each([
+    ['hideCopilot', principal],
+    ['disableOAuthAppAccess', principal],
+    ['disablePersonalApiKeys', createPersonalApiKeyPrincipal({ userId: principal.userId })],
+  ] as const)('enforces the organization %s policy', async (key, caller) => {
+    permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      [key]: true,
+    })
+    await expect(execute({}, caller)).rejects.toThrow()
+    expect(mocks.lifecycle).not.toHaveBeenCalled()
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+  })
 
   it('checks the organization Search flag before creating or billing a conversation', async () => {
     knowledgeAvailabilityMockFns.mockRequireOrganizationSearchAvailable.mockRejectedValue(

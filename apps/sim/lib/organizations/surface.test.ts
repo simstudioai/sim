@@ -119,7 +119,7 @@ describe('getOrganizationSurfaceContext', () => {
 
   it.each([
     { disablePersonalApiKeys: false, disableOAuthAppAccess: false, allowed: true },
-    { disablePersonalApiKeys: true, disableOAuthAppAccess: false, allowed: false },
+    { disablePersonalApiKeys: true, disableOAuthAppAccess: false, allowed: true },
     { disablePersonalApiKeys: false, disableOAuthAppAccess: true, allowed: false },
     { disablePersonalApiKeys: true, disableOAuthAppAccess: true, allowed: false },
   ])(

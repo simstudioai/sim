@@ -353,7 +353,7 @@ describe('OAuth token route in PostgreSQL', () => {
         createdBy: userId,
         name: 'Default',
         isDefault: true,
-        config: { allowedOAuthClientOrigins: ['https://claude.ai'] },
+        config: { allowedOAuthApps: ['claude', 'cursor'] },
       })
 
       const opened = await authorize()
@@ -364,7 +364,7 @@ describe('OAuth token route in PostgreSQL', () => {
 
       await db
         .update(schema.permissionGroup)
-        .set({ config: { disableLocalOAuthClients: true } })
+        .set({ config: { allowedOAuthApps: ['claude', 'command-line'] } })
         .where(eq(schema.permissionGroup.id, groupId))
 
       const blockedAuthorize = await authorize()

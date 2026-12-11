@@ -1035,6 +1035,46 @@ try {
   await check('Search-only members recover legacy drafts without a remembered mode', () =>
     verifyLegacyDraft(undefined, 'assistant')
   )
+  await check(
+    'Admins allow apps by name, and Search MCP setup offers only those apps',
+    async () => {
+      const [group] = await sql<{ id: string }[]>`update permission_group
+        set config = ${sql.json({ disableWorkspaceCreation: true, allowedOAuthApps: ['claude', 'command-line'] })}
+        where organization_id = ${organizationId} and is_default returning id`
+      assert(group, 'The default group was not created')
+
+      await page.goto(`${baseUrl.origin}${root}/settings/search-mcp`)
+      const picker = page.getByRole('button', { name: /^MCP app: / })
+      await expect(picker).toHaveAccessibleName('MCP app: Claude')
+      await picker.click()
+      await expect(page.getByRole('menuitemradio')).toHaveText(['Claude', 'Codex', 'Claude Code'])
+      await capture('search-mcp-allowed-apps')
+      await page.keyboard.press('Escape')
+
+      await page.goto(
+        `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
+      )
+      await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
+      const claude = page.getByRole('checkbox', { name: /^Claude Claude on the web/ })
+      const commandLine = page.getByRole('checkbox', { name: /^Command-line apps/ })
+      const cursor = page.getByRole('checkbox', { name: /^Cursor/ })
+      await expect(claude).toBeChecked()
+      await expect(commandLine).toBeChecked()
+      await expect(cursor).not.toBeChecked()
+      await cursor.scrollIntoViewIfNeeded()
+      await capture('access-control-allowed-apps')
+      await cursor.click()
+      await expect(cursor).toBeChecked()
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect
+        .poll(async () => {
+          const [row] = await sql<{ config: { allowedOAuthApps?: string[] } }[]>`
+            select config from permission_group where id = ${group.id}`
+          return row?.config.allowedOAuthApps
+        })
+        .toEqual(['claude', 'command-line', 'cursor'])
+    }
+  )
   await check('The UI completes without unexpected browser runtime errors', async () => {
     const handledRedirectCount = () =>
       browserErrorEvents.reduce(

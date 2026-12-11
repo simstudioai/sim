@@ -41,6 +41,8 @@ interface OrganizationSurfaceViewer {
   canConnectSearchIntegrations: boolean
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
+  /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
+  allowedOAuthApps: string[] | null
 }
 
 /**
@@ -137,9 +139,8 @@ async function resolveOrganizationSurfaceContext(
       canUsePersonalApiKeys:
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('api_keys.manage', config),
-      canUseSearchMcp:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('oauth_apps.use', config),
+      canUseSearchMcp: !capabilityDeniedBy('oauth_apps.use', config),
+      allowedOAuthApps: config?.allowedOAuthApps ?? null,
     },
     connectedAccountsAvailable,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),

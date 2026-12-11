@@ -69,12 +69,6 @@ const credentialCases = [
     detailCode: 'PERSONAL_API_KEYS_DISABLED',
   },
   {
-    name: 'OAuth personal-key policy',
-    principal: oauth,
-    field: 'disablePersonalApiKeys',
-    detailCode: 'PERSONAL_API_KEYS_DISABLED',
-  },
-  {
     name: 'OAuth app',
     principal: oauth,
     field: 'disableOAuthAppAccess',
