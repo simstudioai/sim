@@ -139,6 +139,7 @@ export const ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-fusion-service-
 export const ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID = 'oracle-p6-service-account' as const
 export const GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID = 'greenhouse-service-account' as const
 export const JAMA_SERVICE_ACCOUNT_PROVIDER_ID = 'jama-service-account' as const
+export const JAMF_SERVICE_ACCOUNT_PROVIDER_ID = 'jamf-service-account' as const
 export const HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID = 'helpscout-service-account' as const
 export const DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID = 'docusign-service-account' as const
 export const CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID = 'crowdstrike-service-account' as const
@@ -180,6 +181,7 @@ export type ClientCredentialAccountProviderId =
   | typeof GREENHOUSE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof JAMA_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof JAMF_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DOCUSIGN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CROWDSTRIKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DATADOG_SERVICE_ACCOUNT_PROVIDER_ID
@@ -589,6 +591,35 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/jama',
     helpText:
       'Create API credentials in your Jama profile. Your account needs REST API access and a Named Creator license.',
+  },
+  [JAMF_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: JAMF_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Jamf Pro',
+    connectNoun: 'API client',
+    fields: [
+      {
+        id: 'orgId',
+        label: 'Jamf Pro URL',
+        placeholder: 'https://your-company.jamfcloud.com',
+        secret: false,
+      },
+      {
+        id: 'clientId',
+        label: 'Client ID',
+        placeholder: 'Paste the client ID',
+        secret: false,
+        hint: 'Create the API client in Jamf Pro under Settings > System > API roles and clients.',
+      },
+      {
+        id: 'clientSecret',
+        label: 'Client secret',
+        placeholder: 'Paste the client secret',
+        secret: true,
+      },
+    ],
+    docsUrl: 'https://learn.jamf.com/r/en-US/jamf-pro-documentation-current/API_Roles_and_Clients',
+    helpText:
+      'Assign the client an API role with the privileges your workflows need. Set its access token lifetime above 5 minutes.',
   },
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID,

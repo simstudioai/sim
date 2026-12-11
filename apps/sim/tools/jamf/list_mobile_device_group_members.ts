@@ -1,0 +1,81 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import type {
+  JamfListMobileDeviceGroupMembersParams,
+  JamfListMobileDeviceGroupMembersResponse,
+} from '@/tools/jamf/types'
+import {
+  JAMF_TOTAL_OUTPUT,
+  jamfAuthParams,
+  jamfId,
+  jamfOAuth,
+  jamfPage,
+  jamfPageParams,
+  jamfReadRequest,
+  jamfUrl,
+  readJamfPage,
+} from '@/tools/jamf/utils'
+import type { ToolConfig } from '@/tools/types'
+
+export const jamfListMobileDeviceGroupMembersTool: ToolConfig<
+  JamfListMobileDeviceGroupMembersParams,
+  JamfListMobileDeviceGroupMembersResponse
+> = {
+  id: 'jamf_list_mobile_device_group_members',
+  name: 'Jamf List Mobile Device Group Members',
+  description: 'List the mobile devices in a smart or static group, one page at a time',
+  version: '1.0.0',
+  effect: 'read',
+  errorExtractor: ErrorExtractorId.JAMF_ERRORS,
+  oauth: jamfOAuth,
+  params: {
+    ...jamfAuthParams,
+    groupId: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'Jamf Pro group ID (a number)',
+    },
+    groupKind: {
+      type: 'string',
+      required: true,
+      visibility: 'user-or-llm',
+      description: 'Kind of group: static or smart',
+    },
+    ...jamfPageParams,
+  },
+  request: {
+    ...jamfReadRequest,
+    method: 'GET',
+    url: (params) =>
+      jamfUrl(
+        params.instanceUrl,
+        'api',
+        `/v2/mobile-device-groups/${params.groupKind === 'smart' ? 'smart' : 'static'}-group-membership/${jamfId(params.groupId, 'Group ID')}`,
+        { ...jamfPage(params) }
+      ),
+  },
+  transformResponse: async (response) => {
+    const { results, totalCount } = await readJamfPage(response)
+    return { success: true, output: { mobileDevices: results, totalCount } }
+  },
+  outputs: {
+    mobileDevices: {
+      type: 'array',
+      description: 'Members on this page',
+      items: {
+        type: 'object',
+        properties: {
+          mobileDeviceId: { type: 'string', description: 'Jamf Pro mobile device ID' },
+          managementId: { type: 'string', description: 'Management ID used for MDM commands' },
+          displayName: { type: 'string', description: 'Device name' },
+          udid: { type: 'string', description: 'UDID' },
+          model: { type: 'string', description: 'Model' },
+          osVersion: { type: 'string', description: 'OS version' },
+          managed: { type: 'boolean', description: 'Whether Jamf Pro manages the device' },
+        },
+        open: true,
+      },
+    },
+    totalCount: JAMF_TOTAL_OUTPUT,
+  },
+}

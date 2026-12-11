@@ -31,6 +31,7 @@ import { imapHandler } from '@/lib/webhooks/providers/imap'
 import { incidentioHandler } from '@/lib/webhooks/providers/incidentio'
 import { instantlyHandler } from '@/lib/webhooks/providers/instantly'
 import { intercomHandler } from '@/lib/webhooks/providers/intercom'
+import { jamfHandler } from '@/lib/webhooks/providers/jamf'
 import { jiraHandler } from '@/lib/webhooks/providers/jira'
 import { jotformHandler } from '@/lib/webhooks/providers/jotform'
 import { jsmHandler } from '@/lib/webhooks/providers/jsm'
@@ -106,6 +107,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   incidentio: incidentioHandler,
   intercom: intercomHandler,
   instantly: instantlyHandler,
+  jamf: jamfHandler,
   jira: jiraHandler,
   jotform: jotformHandler,
   jsm: jsmHandler,
