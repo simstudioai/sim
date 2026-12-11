@@ -71,7 +71,7 @@ async function main(): Promise<void> {
 
   if (invocation.kind === 'wizard') {
     const { runWizard } = await import('./wizard')
-    resumable = true
+    resumable = Boolean(process.stdin.isTTY)
     await runWizard({ quick: invocation.quick, mode: invocation.mode, url: invocation.url })
     return
   }

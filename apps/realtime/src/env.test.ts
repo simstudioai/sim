@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 async function loadEnv(overrides: Record<string, string | undefined>) {
   vi.resetModules()
@@ -7,10 +7,6 @@ async function loadEnv(overrides: Record<string, string | undefined>) {
 }
 
 describe('realtime environment', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
   it('refuses a rediss:// IP REDIS_URL without REDIS_TLS_SERVERNAME, as the app does', async () => {
     await expect(
       loadEnv({ REDIS_URL: 'rediss://10.0.0.5:6379', REDIS_TLS_SERVERNAME: undefined })

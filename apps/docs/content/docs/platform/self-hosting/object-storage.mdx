@@ -191,18 +191,13 @@ GCS needs one bucket; every file type has its own key prefix in it.
 
 ```bash
 export PROJECT_ID=your-project-id
-export LOCATION=us-central1
+# Bucket names are globally unique; prefix with your org. The CORS and IAM steps below reuse it.
+export SIM_BUCKET=myorg-sim-workspace-files
 
-# The CORS and IAM steps below reuse this list.
-export SIM_BUCKETS="workspace-files"
-
-# Create buckets (names must be globally unique — prefix with your org)
-for name in ${SIM_BUCKETS:?run the export above first}; do
-  gcloud storage buckets create "gs://myorg-sim-$name" \
-    --project "$PROJECT_ID" \
-    --location "$LOCATION" \
-    --uniform-bucket-level-access
-done
+gcloud storage buckets create "gs://$SIM_BUCKET" \
+  --project "$PROJECT_ID" \
+  --location us-central1 \
+  --uniform-bucket-level-access
 ```
 
 Keep buckets **private** (no `allUsers` bindings). Browsers upload directly with V4 signed `PUT` requests, so each bucket needs CORS for your Sim origin:
@@ -211,7 +206,7 @@ Keep buckets **private** (no `allUsers` bindings). Browsers upload directly with
 cat > /tmp/cors.json <<'EOF'
 [
   {
-    "origin": ["https://your-sim-domain.com"],
+    "origin": ["https://sim.yourdomain.com"],
     "method": ["GET", "PUT"],
     "responseHeader": [
       "Content-Type",
@@ -233,28 +228,24 @@ cat > /tmp/cors.json <<'EOF'
 ]
 EOF
 
-for name in ${SIM_BUCKETS:?run the export above first}; do
-  gcloud storage buckets update "gs://myorg-sim-$name" --cors-file=/tmp/cors.json
-done
+gcloud storage buckets update "gs://${SIM_BUCKET:?run the export above first}" --cors-file=/tmp/cors.json
 ```
 
 Keep the metadata and `x-goog-if-generation-match` headers: Sim signs create-only uploads, so a reused URL cannot replace existing bytes. See [GCS CORS configuration](https://docs.cloud.google.com/storage/docs/cross-origin).
 
 ### Grant access
 
-Grant the service account your workload runs as object access on the buckets:
+Grant the service account your workload runs as object access on the bucket:
 
 ```bash
 gcloud iam service-accounts create sim-storage --project "$PROJECT_ID"
 
-for name in ${SIM_BUCKETS:?run the export above first}; do
-  gcloud storage buckets add-iam-policy-binding "gs://myorg-sim-$name" \
-    --member "serviceAccount:sim-storage@$PROJECT_ID.iam.gserviceaccount.com" \
-    --role roles/storage.objectAdmin
-done
+gcloud storage buckets add-iam-policy-binding "gs://${SIM_BUCKET:?run the export above first}" \
+  --member "serviceAccount:sim-storage@$PROJECT_ID.iam.gserviceaccount.com" \
+  --role roles/storage.objectAdmin
 ```
 
-- **Application Default Credentials (recommended on GCP).** Run Sim as the service account through GKE Workload Identity, or attach it to the GCE instance, and leave `GCS_CREDENTIALS_JSON` unset. With no private key, signed URLs use the IAM `signBlob` API, so grant the service account `roles/iam.serviceAccountTokenCreator` **on itself**, or signed uploads fail:
+- **Application Default Credentials (recommended on GCP).** Run Sim as the service account through GKE Workload Identity, attach it to the GCE instance, or point `GOOGLE_APPLICATION_CREDENTIALS` at a key file, and leave `GCS_CREDENTIALS_JSON` unset. With no private key, signed URLs use the IAM `signBlob` API, so grant the service account `roles/iam.serviceAccountTokenCreator` **on itself**, or signed uploads fail:
 
   ```bash
   gcloud iam service-accounts add-iam-policy-binding \
@@ -278,7 +269,7 @@ GCS_BUCKET_NAME=myorg-sim-workspace-files
 
 ### GCS bucket reference
 
-`GCS_BUCKET_NAME` is the only bucket GCS requires; per-file-type buckets are in the [bucket reference](#s3-bucket-reference). A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
+GCS needs only `GCS_BUCKET_NAME`. A Helm example with Workload Identity is at `helm/sim/examples/values-gcp.yaml`.
 
 ## Set up S3-compatible storage
 

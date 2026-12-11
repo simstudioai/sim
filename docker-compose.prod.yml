@@ -19,7 +19,7 @@ services:
       # Anonymous telemetry to telemetry.simstudio.ai is off unless .env opts in
       # with NEXT_TELEMETRY_DISABLED=0. The image itself does not set it.
       - NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
-      - &database-url 'DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?is required. For a new install set it in .env to the output of: openssl rand -hex 24. An install created before it was required uses the password postgres - set POSTGRES_PASSWORD=postgres to keep its data.}@db:5432/${POSTGRES_DB:-simstudio}'
+      - 'DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?is required. For a new install set it in .env to the output of: openssl rand -hex 24. An install created before it was required uses the password postgres - set POSTGRES_PASSWORD=postgres to keep its data.}@db:5432/${POSTGRES_DB:-simstudio}'
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       # TRUSTED_ORIGINS: comma-separated public origins that auth and realtime trust in
       # addition to NEXT_PUBLIC_APP_URL. Use when serving from multiple domains
@@ -94,7 +94,7 @@ services:
           memory: 1G
     environment:
       - NODE_ENV=production
-      - *database-url
+      - 'DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?is required. For a new install set it in .env to the output of: openssl rand -hex 24. An install created before it was required uses the password postgres - set POSTGRES_PASSWORD=postgres to keep its data.}@db:5432/${POSTGRES_DB:-simstudio}'
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       # Older realtime images require it; current ones use NEXT_PUBLIC_APP_URL.
       - BETTER_AUTH_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
@@ -128,7 +128,7 @@ services:
     image: ghcr.io/simstudioai/migrations:${SIM_VERSION:-latest}
     working_dir: /app/packages/db
     environment:
-      - *database-url
+      - 'DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?is required. For a new install set it in .env to the output of: openssl rand -hex 24. An install created before it was required uses the password postgres - set POSTGRES_PASSWORD=postgres to keep its data.}@db:5432/${POSTGRES_DB:-simstudio}'
       # Seals account tokens stored before sealing was on; a no-op until ENCRYPTION_KEY is
       # 64 hex characters. ENCRYPT_ACCOUNT_TOKENS=false opts out here and on the app.
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}

@@ -20,7 +20,7 @@ Set these in `.env` on Compose or through your [secret strategy](/platform/self-
 
 Generate secrets with `openssl rand -hex 32` and keep the encryption keys for the life of the database; see [Secrets](/platform/self-hosting/security#secrets).
 
-The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IP address without `REDIS_TLS_SERVERNAME`) or a malformed egress allowlist, and logs a warning for a misconfigured sandbox provider. It also logs a warning naming each invalid secret or key, such as an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not 64 hex characters, or a `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET` or `CRON_SECRET` shorter than 32 characters, but still starts; realtime refuses to start on a short `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET`. Other values fail where they are first used.
+The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 address without `REDIS_TLS_SERVERNAME`) or a malformed egress allowlist, and logs a warning for a misconfigured sandbox provider. It also logs an error naming each invalid secret or key, such as an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not 64 hex characters, or a `BETTER_AUTH_SECRET`, `INTERNAL_API_SECRET` or `CRON_SECRET` shorter than 32 characters, but still starts; realtime refuses to start on a short `BETTER_AUTH_SECRET` or `INTERNAL_API_SECRET`. Other values fail where they are first used.
 
 ## Feature prerequisites and coordination [#strongly-recommended]
 

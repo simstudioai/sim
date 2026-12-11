@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 async function allowedOrigins(nodeEnv: string) {
   vi.resetModules()
@@ -9,10 +9,6 @@ async function allowedOrigins(nodeEnv: string) {
 }
 
 describe('realtime CORS origins', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
   it('admits only the app and trusted origins in production', async () => {
     expect(await allowedOrigins('production')).toEqual(['https://sim.example.com'])
   })

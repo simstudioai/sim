@@ -37,4 +37,12 @@ describe('sim-setup entry point', () => {
     expect(stderr).toContain('Setup failed')
     expect(stderr).not.toContain('progress is saved')
   })
+
+  it('does not tell a wizard that stopped for lack of a terminal that its progress is saved', () => {
+    const { status, stderr } = runCli([])
+
+    expect(status).toBe(1)
+    expect(stderr).toContain('needs an interactive terminal')
+    expect(stderr).not.toContain('progress is saved')
+  })
 })

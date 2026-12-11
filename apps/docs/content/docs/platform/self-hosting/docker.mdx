@@ -163,7 +163,7 @@ To run Ollama, LM Studio, or vLLM with this stack, see [Local models](/platform/
 
 ## The `sim-setup` CLI
 
-Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
+Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the configuration directory. Lifecycle commands find running Compose stacks, source checkouts, and the `sim-dev` Helm release that `--mode k8s` creates (not other Helm releases), and apply every Compose file a stack was started with. A stopped stack uses `COMPOSE_FILE` from its `.env`. Compose does not record profiles, so set `COMPOSE_PROFILES` in `.env` for a stack that uses them. Lifecycle commands and `status` exit `1` when nothing is installed, except `reset`. Without a terminal, the wizard, `add`, and `down`, `reset`, or `update` without `--yes` stop with a message instead of prompting.
 
 | Command | Behavior |
 | --- | --- |

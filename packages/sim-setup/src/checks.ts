@@ -1019,9 +1019,10 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
 }
 
 /**
- * The app's self-check is the authority on the database, migrations, Redis and
- * realtime, so their host probes run only for what it did not report: no
- * CRON_SECRET, the app down, or an image that predates it. Independent probes
+ * The app's self-check is the authority on the database, migrations and Redis,
+ * so their host probes run only for what it did not report: no CRON_SECRET, the
+ * app down, or an image that predates it. Realtime is probed on its host port
+ * regardless: the app reaches it internally, but browsers reach it there. Independent probes
  * run concurrently, and results are concatenated in a fixed order so the report
  * stays deterministic regardless of which probe settles first.
  */
@@ -1037,9 +1038,7 @@ async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const [database, redis, realtime] = await Promise.all([
     covered.has('database') && covered.has('migrations') ? [] : checkDatabase(sim, compose),
     covered.has('redis') ? [] : checkRedis(sim),
-    covered.has('realtime')
-      ? []
-      : checkService('realtime', 3002, 'http://localhost:3002/health', compose),
+    checkService('realtime', 3002, 'http://localhost:3002/health', compose),
   ])
   return [...database, ...redis, ...app, ...realtime, ...ollama, ...selfCheck.findings]
 }

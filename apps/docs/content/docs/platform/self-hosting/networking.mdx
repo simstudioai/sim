@@ -189,6 +189,10 @@ Re-apply it after any `helm upgrade` that recreates the Service, or manage the a
 
 TLS on GKE typically uses a **ManagedCertificate** and a global static IP, which the example values reference but the chart **does not create**. Create both before the first deploy:
 
+```bash
+gcloud compute addresses create simstudio-ip --global
+```
+
 ```yaml
 apiVersion: networking.gke.io/v1
 kind: ManagedCertificate
@@ -343,7 +347,20 @@ ingressInternal:
     secretName: sim-internal-tls
 ```
 
-When `realtime.host` equals `app.host`, the realtime paths are folded into the app host's rule ahead of the catch-all; a different host gets a rule of its own. Both `ingress` and `ingressInternal` accept an optional `copilot` block with the same host-sharing rule, rendered only when the service is enabled (`copilot.enabled: true`), for example `ingress.copilot.host` with the path `/copilot`.
+When `realtime.host` equals `app.host`, the realtime paths are folded into the app host's rule ahead of the catch-all; a different host gets a rule of its own. Both `ingress` and `ingressInternal` accept an optional `copilot` block with the same host-sharing rule:
+
+```yaml
+# The route renders only when the service itself is enabled.
+copilot:
+  enabled: true
+
+ingress:
+  copilot:
+    host: sim.yourdomain.com
+    paths:
+      - path: /copilot
+        pathType: Prefix
+```
 
 ## Related docs
 

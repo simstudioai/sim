@@ -30,11 +30,11 @@ export function deploymentSettingProblems(values: Record<string, string | undefi
 }
 
 /**
- * Logs each problem at boot, naming the setting. A warning rather than a refusal to start: a
- * deployment running with a short secret today keeps running.
+ * Logs each problem at boot as an error, naming the setting, so it shows at the default production
+ * log level. The app still starts: a deployment running with a short secret today keeps running.
  */
 export function reportDeploymentSettings(values: Record<string, string | undefined>): void {
   for (const problem of deploymentSettingProblems(values)) {
-    logger.warn('Invalid deployment setting', { problem })
+    logger.error('Invalid deployment setting', { problem })
   }
 }

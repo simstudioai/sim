@@ -546,7 +546,7 @@ describe('doctor live probes alongside the app self-check', () => {
     mockSelfCheckReport.mockReset()
   })
 
-  it('takes the database, migrations, Redis and realtime from the self-check report', async () => {
+  it('takes the database, migrations and Redis from the self-check report, and still probes realtime on its host port', async () => {
     mockSelfCheckReport.mockResolvedValue({
       status: 200,
       body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
@@ -558,6 +558,7 @@ describe('doctor live probes alongside the app self-check', () => {
     expect(mockRedisPing).not.toHaveBeenCalled()
     expect(findings.map((finding) => finding.message)).toEqual([
       'app healthy on :3000',
+      'realtime healthy on :3002',
       'self-check passed (database, migrations, redis, realtime)',
     ])
   })
@@ -568,16 +569,16 @@ describe('doctor live probes alongside the app self-check', () => {
       body: {
         ok: true,
         checks: [
-          ...['database', 'migrations', 'redis'].map(passing),
-          { name: 'realtime', status: 'skip', durationMs: 0, detail: 'not requested' },
+          ...['database', 'migrations', 'realtime'].map(passing),
+          { name: 'redis', status: 'skip', durationMs: 0, detail: 'not requested' },
         ],
       },
     })
 
-    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+    await runChecks({ ...rootContext(values), live: true }, ['live'])
 
     expect(mockPgProbe).not.toHaveBeenCalled()
-    expect(findings.map((finding) => finding.message)).toContain('realtime healthy on :3002')
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
   })
 
   it('falls back to host probes when the app cannot run its self-check', async () => {
