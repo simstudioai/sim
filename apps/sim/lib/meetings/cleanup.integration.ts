@@ -8,13 +8,14 @@ import {
   type DataRetentionSettings,
   meeting,
   meetingChat,
+  meetingPassage,
   meetingSegment,
   meetingSummary,
   organization,
   outboxEvent,
 } from '@sim/db/schema'
 import { sleep } from '@sim/utils/helpers'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHAT_BACKEND_CLEANUP_EVENT } from '@/lib/cleanup/chat-backend-cleanup-event'
 import { readMeetingTranscript, restoreMeeting } from '@/lib/meetings/application/use-cases'
@@ -64,7 +65,7 @@ async function addChat(
     .values({
       userId,
       organizationId,
-      type: 'mothership',
+      type: meetingId ? 'meeting' : 'mothership',
       config: meetingId ? { meeting: { id: meetingId } } : null,
       deletedAt: options.deleted ? new Date() : null,
     })
@@ -192,8 +193,14 @@ describe('transcript retention', () => {
       model: 'test',
       generatedAt: new Date(),
     })
+    for (const meetingId of [expired, kept])
+      await db
+        .insert(meetingPassage)
+        .values({ meetingId, passage: 0, search: sql`to_tsvector('simple', 'said')` })
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ expiredTranscripts: 1, failed: 0 })
     expect(await lineCount(expired)).toBe(0)
+    expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, expired))).toBe(0)
+    expect(await db.$count(meetingPassage, eq(meetingPassage.meetingId, kept))).toBe(1)
     expect((await meetingRow(expired)).transcriptDeletedAt).not.toBeNull()
     expect(await db.$count(meetingSummary, eq(meetingSummary.meetingId, expired))).toBe(1)
     for (const id of [kept, unlimited]) {

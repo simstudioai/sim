@@ -13,7 +13,6 @@ import {
 } from '@/lib/mothership/chat/application/context'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
-import { isListedChat } from '@/lib/mothership/chat/policy'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import type {
   RecallChatsRequest,
@@ -42,7 +41,7 @@ const readRecallChatsOrganizationOperation = defineOrganizationOperation({
 
 /**
  * A user's live home chats in one workspace or organization other than `excludeChatId`, most
- * recently updated first (ties by id): only listed chats, and plan chats only with
+ * recently updated first (ties by id): benchmark chats are never listed, and plan chats only with
  * `includePlanChats`. Callers authorize the user and scope first.
  */
 export async function listRecallChats(query: {
@@ -62,7 +61,7 @@ export async function listRecallChats(query: {
           ? eq(copilotChats.organizationId, query.owner.organizationId)
           : eq(copilotChats.workspaceId, query.owner.workspaceId),
         eq(copilotChats.type, 'mothership'),
-        isListedChat(),
+        sql`${copilotChats.config}->'benchmark' IS NULL`,
         isNull(copilotChats.deletedAt),
         ne(copilotChats.id, query.excludeChatId),
         query.includePlanChats ? undefined : sql`${conversationModeSelection} <> 'plan'`

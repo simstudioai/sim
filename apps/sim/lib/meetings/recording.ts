@@ -1,9 +1,10 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingShare } from '@sim/db/schema'
+import { meeting, meetingPassage, meetingSegment, meetingShare } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, lt, max, ne, sql } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
+import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
@@ -14,10 +15,13 @@ import {
 } from '@/lib/meetings/access'
 import {
   MEETING_HEARTBEAT_MAX_MS,
+  MEETING_LINE_OVERHEAD_BYTES,
   MEETING_MAX_DURATION_MS,
+  MEETING_PASSAGE_LINES,
   MEETING_RESUME_WINDOW_MS,
   MEETING_STALE_AFTER_MS,
   MEETING_STT_MODEL,
+  MEETING_TRANSCRIPT_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingConflictError, MeetingGoneError, MeetingNotFoundError } from '@/lib/meetings/errors'
 import { requestSummary, summarizeLateLines } from '@/lib/meetings/summary/request'
@@ -429,6 +433,56 @@ async function storeLines(
   return { accepted, reused, added: inserted.length }
 }
 
+/**
+ * Splits a batch where the transcript would pass its size limit. Uploads of one meeting take
+ * turns here, so together they cannot pass it either.
+ */
+async function splitAtLimit(
+  tx: DbTransaction,
+  meetingId: string,
+  lines: TranscriptLine[]
+): Promise<{ kept: TranscriptLine[]; dropped: number[] }> {
+  if (lines.length === 0) return { kept: [], dropped: [] }
+  await acquireAdvisoryXactLock(tx, 'meeting_upload', `meeting-upload:${meetingId}`)
+  const [held] = await tx
+    .select({
+      bytes: sql<number>`coalesce(sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}), 0)::int`,
+    })
+    .from(meetingSegment)
+    .where(eq(meetingSegment.meetingId, meetingId))
+  let room = MEETING_TRANSCRIPT_MAX_BYTES - (held?.bytes ?? 0)
+  const kept = lines.filter((line) => {
+    room -= Buffer.byteLength(line.text) + MEETING_LINE_OVERHEAD_BYTES
+    return room >= 0
+  })
+  const keptSeqs = new Set(kept.map(({ seq }) => seq))
+  return { kept, dropped: lines.flatMap(({ seq }) => (keptSeqs.has(seq) ? [] : [seq])) }
+}
+
+/** Rebuilds the search passages new lines belong to, in the turn {@link splitAtLimit} gave them. */
+async function indexPassages(
+  tx: DbTransaction,
+  meetingId: string,
+  lines: TranscriptLine[]
+): Promise<void> {
+  const passages = [...new Set(lines.map(({ seq }) => Math.floor(seq / MEETING_PASSAGE_LINES)))]
+  for (const passage of passages) {
+    const first = passage * MEETING_PASSAGE_LINES
+    const search = sql<string>`(
+      SELECT coalesce(to_tsvector('simple', string_agg(text, ' ' ORDER BY seq)), ''::tsvector)
+      FROM ${meetingSegment}
+      WHERE meeting_id = ${meetingId} AND seq >= ${first} AND seq < ${first + MEETING_PASSAGE_LINES}
+    )`
+    await tx
+      .insert(meetingPassage)
+      .values({ meetingId, passage, search })
+      .onConflictDoUpdate({
+        target: [meetingPassage.meetingId, meetingPassage.passage],
+        set: { search: sql`excluded.search` },
+      })
+  }
+}
+
 /** Whether a meeting still takes anything from its recorder. */
 function takesUploads(row: Recording): boolean {
   return isActive(row) || (row.endedBy !== null && AFTER_END[row.endedBy].lines !== 'none')
@@ -478,13 +532,14 @@ async function tryAppend(
     const lines = input.lines.filter((line) => takesLine(row, line))
     const refused = input.lines.length > 0 ? lines.length === 0 : !takesUploads(row)
     if (refused) throw ended(row)
-    const { added, ...result } =
-      lines.length > 0
-        ? await storeLines(tx, row.id, lines)
-        : { accepted: [], reused: [], added: 0 }
+    const { kept, dropped } = await splitAtLimit(tx, row.id, lines)
+    const { accepted, reused, added } =
+      kept.length > 0 ? await storeLines(tx, row.id, kept) : { accepted: [], reused: [], added: 0 }
+    await indexPassages(tx, row.id, kept)
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
     if (added > 0 && !isActive(row)) await summarizeLateLines(tx, row.id)
-    return result
+    /** A line that does not fit is accepted too, so the recorder is never left holding it. */
+    return { accepted: [...accepted, ...dropped], reused }
   })
 }
 

@@ -7,26 +7,64 @@ import {
   meetingSummary,
   user,
 } from '@sim/db/schema'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, lte, type SQL, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
+import {
+  MEETING_LINE_OVERHEAD_BYTES,
+  MEETING_TRANSCRIPT_READ_MAX_BYTES,
+} from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 
-/** Lines read for one meeting at most, far past what three hours of talk holds. */
-const MAX_LINES = 20_000
+/** Characters shown of what a person can write without limit. */
+const SUMMARY_CHARACTERS = 100_000
+const NOTES_CHARACTERS = 100_000
+const INVITE_CHARACTERS = 20_000
+const GIST_CHARACTERS = 2_000
+const ATTENDEES = 200
+const EARLIER_LEFT_OUT = '[Earlier lines are left out: the meeting is too long to show whole.]'
+const REST_LEFT_OUT = '[The rest is left out.]'
 /** Lines per part of a transcript, so that all but the last part stay as they were when it grows. */
 const LINES_PER_PART = 100
 
-const lineColumns = {
-  seq: meetingSegment.seq,
-  capture: meetingSegment.capture,
-  kind: meetingSegment.kind,
-  track: meetingSegment.track,
-  speakerLabel: meetingSegment.speakerLabel,
-  text: meetingSegment.text,
-  startMs: meetingSegment.startMs,
-  endMs: meetingSegment.endMs,
+export type MeetingLine = Pick<
+  typeof meetingSegment.$inferSelect,
+  'seq' | 'capture' | 'kind' | 'track' | 'speakerLabel' | 'text' | 'startMs' | 'endMs'
+>
+
+/** The newest lines of a transcript that fit in one read, in order, and whether any did not. */
+function newestLines(where: SQL | undefined) {
+  const measured = db
+    .select({
+      seq: meetingSegment.seq,
+      capture: meetingSegment.capture,
+      kind: meetingSegment.kind,
+      track: meetingSegment.track,
+      speakerLabel: meetingSegment.speakerLabel,
+      text: meetingSegment.text,
+      startMs: meetingSegment.startMs,
+      endMs: meetingSegment.endMs,
+      total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
+      bytes:
+        sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${meetingSegment.seq} DESC)`
+          .mapWith(Number)
+          .as('bytes'),
+    })
+    .from(meetingSegment)
+    .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .where(where)
+    .as('measured')
+  return db
+    .select()
+    .from(measured)
+    .where(lte(measured.bytes, MEETING_TRANSCRIPT_READ_MAX_BYTES))
+    .orderBy(asc(measured.seq))
 }
-export type MeetingLine = Pick<typeof meetingSegment.$inferSelect, keyof typeof lineColumns>
+
+/** The start of a text, saying when there is more. */
+function leading(text: AnyPgColumn | SQL, characters: number): SQL<string | null> {
+  return sql`CASE WHEN length(${text}) > ${characters} THEN left(${text}, ${characters}) || ${`\n${REST_LEFT_OUT}`} ELSE ${text} END`
+}
 
 /** Everything about one meeting this reader may read now; notes and the invite only as its owner. */
 export async function readMeetingContent(reader: MeetingReader, meetingId: string) {
@@ -44,12 +82,13 @@ export async function readMeetingContent(reader: MeetingReader, meetingId: strin
         ownerName: user.name,
         isOwner: sql<boolean>`${isOwner}`,
         transcriptUnavailable: transcriptUnavailable(reader),
-        gist: meetingSummary.gist,
-        body: meetingSummary.body,
-        notes: meetingNote.content,
-        invite: sql<
-          string | null
-        >`CASE WHEN ${isOwner} THEN ${meeting.calendarEvent} ->> 'description' END`,
+        gist: leading(meetingSummary.gist, GIST_CHARACTERS),
+        body: leading(meetingSummary.body, SUMMARY_CHARACTERS),
+        notes: leading(meetingNote.content, NOTES_CHARACTERS),
+        invite: leading(
+          sql`CASE WHEN ${isOwner} THEN ${meeting.calendarEvent} ->> 'description' END`,
+          INVITE_CHARACTERS
+        ),
       })
       .from(meeting)
       .innerJoin(user, eq(user.id, meeting.ownerUserId))
@@ -61,23 +100,12 @@ export async function readMeetingContent(reader: MeetingReader, meetingId: strin
       .from(meetingAttendee)
       .innerJoin(meeting, eq(meeting.id, meetingAttendee.meetingId))
       .where(readable)
-      .orderBy(asc(meetingAttendee.email)),
-    db
-      .select(lineColumns)
-      .from(meetingSegment)
-      .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
-      .where(
-        and(
-          eq(meetingSegment.meetingId, meetingId),
-          readable,
-          isNull(transcriptUnavailable(reader))
-        )
-      )
-      .orderBy(asc(meetingSegment.seq))
-      .limit(MAX_LINES),
+      .orderBy(asc(meetingAttendee.email))
+      .limit(ATTENDEES),
+    newestLines(and(readable, isNull(transcriptUnavailable(reader)))),
   ])
   if (!row) throw new MeetingNotFoundError()
-  return { ...row, attendees, lines }
+  return { ...row, attendees, lines, earlierLeftOut: (lines[0]?.total ?? 0) > lines.length }
 }
 export type MeetingContent = Awaited<ReturnType<typeof readMeetingContent>>
 
@@ -101,13 +129,17 @@ export function formatMeetingLine(line: Omit<MeetingLine, 'seq' | 'capture'>): s
 }
 
 /** A transcript as text, in parts of which all but the last stay the same as the meeting goes on. */
-export function formatTranscript(lines: readonly MeetingLine[]): string[] {
+export function formatTranscript({
+  lines,
+  earlierLeftOut,
+}: Pick<MeetingContent, 'lines' | 'earlierLeftOut'>): string[] {
   const parts: string[] = []
   for (let start = 0; start < lines.length; start += LINES_PER_PART) {
     const part = lines.slice(start, start + LINES_PER_PART).map((line, index) => {
       const previous = lines[start + index - 1]
       const resumed = previous && previous.capture !== line.capture ? '[recording resumed]\n' : ''
-      return resumed + formatMeetingLine(line)
+      const leftOut = !previous && earlierLeftOut ? `${EARLIER_LEFT_OUT}\n` : ''
+      return leftOut + resumed + formatMeetingLine(line)
     })
     parts.push(part.join('\n'))
   }

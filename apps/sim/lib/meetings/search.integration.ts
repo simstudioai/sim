@@ -10,17 +10,29 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
+import { appendMeetingLines, startMeeting } from '@/lib/meetings/application/use-cases'
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { searchWorkspaceServerTool } from '@/lib/mothership/tools/server/knowledge/workspace-search'
 import {
   type LiveSearchInput,
+  listLiveSearchAccounts,
   readLiveDocument,
   searchLiveKnowledge,
 } from '@/lib/sim-search/live/application'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
-const { flags } = vi.hoisted(() => ({ flags: { meetings: true } }))
+const { flags } = vi.hoisted(() => ({ flags: { meetings: true, broken: false } }))
+vi.mock('@sim/auth/principal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sim/auth/principal')>()
+  return {
+    ...actual,
+    resolvePrincipalSubjectUserId: (principal: Principal) => {
+      if (flags.broken) throw new Error('lookup failed')
+      return actual.resolvePrincipalSubjectUserId(principal)
+    },
+  }
+})
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   return {
@@ -119,6 +131,46 @@ describe('what matches', () => {
       connectorType: 'sim_meetings',
       sourceDateType: 'event_start',
     })
+  })
+
+  it('finds what a recorder uploads, across passages, and nothing for a question of common words', async () => {
+    const id = generateId()
+    const base = { organizationId: org.organizationId, meetingId: id }
+    await startMeeting.execute({
+      principal: as(owner),
+      input: { ...base, id, title: 'Uploaded', timeZone: 'UTC', deviceId: 'mac', takeover: false },
+    })
+    const upload = (seq: number, text: string) =>
+      appendMeetingLines.execute({
+        principal: as(owner),
+        input: {
+          ...base,
+          lines: [
+            { seq, capture: 1, kind: 'speech', track: 'me', text, startMs: seq, endMs: seq + 1 },
+          ],
+        },
+      })
+    await Promise.all([
+      upload(3, 'the halyard'),
+      upload(4, 'the budget'),
+      upload(30, 'the severance'),
+    ])
+    for (const word of ['halyard', 'budget', 'severance'])
+      expect(await titles(word)).toEqual(['Uploaded'])
+    expect(await titles('what about the')).toEqual([])
+  })
+
+  it('finds accounts’ results still when the search for meetings cannot start', async () => {
+    await org.meeting(owner, { title: 'Halyard' })
+    flags.broken = true
+    try {
+      const { results, retrieval, live } = await find('halyard')
+      expect(results).toEqual([])
+      expect(retrieval.status).toBe('partial')
+      expect(live?.guidance).toContain('Sim Meetings could not be searched')
+    } finally {
+      flags.broken = false
+    }
   })
 
   it('treats search syntax in a question as words', async () => {
@@ -253,6 +305,8 @@ describe('who finds none at all', () => {
       'a Slack conversation',
       () => chatPrincipal({ externalConversationKey: `slack:${generateId()}` }),
     ],
+    ['an agent’s chat', () => chatPrincipal({ config: { conversationMode: 'agent' } })],
+    ['a plan', () => chatPrincipal({ config: { conversationMode: 'plan' } })],
     [
       'a benchmark running as someone else',
       () => chatPrincipal({ config: { benchmark: { id: 'b', operatorUserId: colleague } } }),
@@ -285,7 +339,38 @@ describe('who finds none at all', () => {
         documentName?.startsWith('Halyard one')
       )?.documentId ?? ''
     expect(await titles('halyard', copilotIn(chatId))).toEqual(['Halyard two'])
+    const found = await searchWorkspaceServerTool.execute(
+      { query: 'halyard', topK: 5 },
+      {
+        userId: owner,
+        organizationId: org.organizationId,
+        chatId,
+        toolCallId: generateId(),
+        copilotToolExecution: true,
+        requestMode: 'assistant',
+        resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry(),
+      }
+    )
+    expect(found).toMatchObject({ success: true, data: { results: [{}] } })
     await expect(read(documentId, copilotIn(chatId))).rejects.toThrow('this chat is about')
+  })
+
+  it('names them to the Assistant only where they can be searched', async () => {
+    const inventory = async (chat: Principal) =>
+      (
+        await listLiveSearchAccounts.execute({
+          principal: chat as ReturnType<typeof as>,
+          input: { organizationId: org.organizationId },
+        })
+      ).guidance
+    const chat = await chatPrincipal()
+    expect(await inventory(chat)).toContain('sim_meetings')
+    flags.meetings = false
+    try {
+      expect(await inventory(chat)).not.toMatch(/sim.meetings/i)
+    } finally {
+      flags.meetings = true
+    }
   })
 
   it('turns them off with the organization’s flag', async () => {

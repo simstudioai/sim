@@ -15,7 +15,7 @@ export async function readMeetingReference(
   try {
     await requireMeetingsEnabled(actor.organizationId)
     const content = await readMeetingContent(await loadMeetingReader(actor), meetingId)
-    const transcript = formatTranscript(content.lines)
+    const transcript = formatTranscript(content)
     const newest = transcript.pop()
     return [
       ...transcript.map((part, index) => (index === 0 ? `# Transcript\n${part}` : part)),

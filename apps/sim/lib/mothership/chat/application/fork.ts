@@ -25,7 +25,6 @@ import {
 } from '@/lib/mothership/chat/fork-worker'
 import { loadCopilotChatMessages } from '@/lib/mothership/chat/lifecycle'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
-import { loadChatPolicy } from '@/lib/mothership/chat/policy'
 import {
   publishedFileRefMaps,
   rewriteMessageFileRefs,
@@ -86,8 +85,6 @@ export const forkChat = defineAuthorizedChatUseCase({
       .limit(1)
     if (!parent || parent.type !== 'mothership')
       throw new OrchestrationError('not_found', 'Chat not found')
-    if (await loadChatPolicy(parent.id))
-      throw new OrchestrationError('validation', 'A chat about a meeting cannot be forked')
     return { ...owner, parent }
   },
   authorizationOptions: {},

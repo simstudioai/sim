@@ -5,6 +5,7 @@ import { enqueueChatBackendCleanup } from '@/lib/cleanup/chat-backend-cleanup'
 import { collectChatFiles } from '@/lib/cleanup/chat-files'
 import type { DbTransaction } from '@/lib/db/types'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
+import { conversations } from '@/lib/mothership/chat/kind'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 
 interface DeletedChatOwner {
@@ -29,7 +30,7 @@ export async function softDeleteMothershipChat(params: {
         and(
           eq(copilotChats.id, params.chatId),
           eq(copilotChats.userId, params.userId),
-          eq(copilotChats.type, 'mothership'),
+          conversations(),
           isNull(copilotChats.deletedAt)
         )
       )

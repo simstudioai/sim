@@ -86,7 +86,7 @@ import {
   withImpliedListingBound,
 } from '@/lib/sim-search/live/dates'
 import {
-  firstPartyReader,
+  availableFirstParty,
   readFirstParty,
   searchFirstParty,
 } from '@/lib/sim-search/live/first-party'
@@ -598,12 +598,11 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     const firstPartySearch =
       queries || input.onContributions
         ? undefined
-        : firstPartyReader(principal, input).then((reader) =>
-            searchFirstParty(
-              reader,
-              { query: input.query, limit: input.topK, filters, involving: input.involving },
-              searchSignal
-            )
+        : searchFirstParty(
+            principal,
+            input,
+            { query: input.query, limit: input.topK, filters, involving: input.involving },
+            searchSignal
           )
     /** Awaited with the accounts; a failure before then must not go unhandled. */
     firstPartySearch?.catch(() => {})
@@ -1459,10 +1458,7 @@ async function readFirstPartyDocument(
   signal: AbortSignal
 ) {
   const reference = readFirstPartyReference(input.documentId, owner)
-  const document = await waitWithAbort(
-    firstPartyReader(principal, input).then((reader) => readFirstParty(reader, reference)),
-    signal
-  )
+  const document = await waitWithAbort(readFirstParty(principal, input, reference), signal)
   return {
     documentId: input.documentId,
     reference: { provider: reference.source, kind: reference.kind },
@@ -1555,7 +1551,10 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: ResourceOwner }) => resolveKnowledgeOwnerContext(input),
   async execute({ principal, input }) {
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
-    const accounts = await listLiveAccounts(input, requirePrincipalSubjectUserId(principal))
+    const [accounts, firstParty] = await Promise.all([
+      listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
+      availableFirstParty(principal, input),
+    ])
     return {
       backend: 'live' as const,
       accounts: accounts.map(({ id, provider, providerId, displayName, scopes }) => ({
@@ -1568,7 +1567,13 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
             ? 'reconnect_for_rts'
             : 'provider_checked_at_search',
       })),
-      guidance: liveSearchGuidance(accounts.map((account) => account.provider)),
+      guidance: [
+        liveSearchGuidance(accounts.map((account) => account.provider)),
+        ...firstParty.map(
+          (source) =>
+            `Search also covers the person's ${FIRST_PARTY_SEARCH_SOURCES[source].title}, as source ${source}.`
+        ),
+      ].join('\n'),
     }
   },
 })

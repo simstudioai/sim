@@ -84,7 +84,10 @@ export const meetingsSource: FirstPartySource = {
     const lines = transcript
       ? content.lines.filter(({ seq }) => seq >= (position ?? 0))
       : content.lines
-    const spoken = formatTranscript(lines).join('\n')
+    const spoken = formatTranscript({
+      lines,
+      earlierLeftOut: content.earlierLeftOut && lines.length === content.lines.length,
+    }).join('\n')
     return documentOf(content, {
       kind: kind ?? KINDS.summary,
       url: meetingUrl(reader.organizationId, id, transcript ? position : undefined),

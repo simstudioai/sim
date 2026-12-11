@@ -25,7 +25,22 @@ export const MEETING_TITLE_MAX_LENGTH = 300
 export const MEETING_SEGMENT_BATCH_MAX = 200
 export const MEETING_SPEAKER_BATCH_MAX = 1_000
 export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
+/** Counted for each transcript line on top of its text, so that empty lines have a limit too. */
+export const MEETING_LINE_OVERHEAD_BYTES = 32
+/**
+ * The most transcript one meeting keeps, in bytes. Three hours of fast talk come to under
+ * half of it, in any script.
+ */
+export const MEETING_TRANSCRIPT_MAX_BYTES = 1_000_000
+/**
+ * The most transcript one read of a whole meeting returns, in bytes, newest lines first. It bounds
+ * what a model is sent, and with the other parts of a meeting keeps a reply to the worker far
+ * below the size the worker refuses.
+ */
+export const MEETING_TRANSCRIPT_READ_MAX_BYTES = 500_000
 export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
+/** Transcript lines one search passage covers. Stored passages depend on it, so it is fixed. */
+export const MEETING_PASSAGE_LINES = 12
 export const MEETING_LIST_PAGE_SIZE = 50
 
 /** How long a deleted meeting can be restored, unless the organization chooses. */

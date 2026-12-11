@@ -5455,7 +5455,8 @@ export const docsEmbeddings = pgTable(
   })
 )
 
-export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot'])
+/** `meeting` is a chat about one meeting, held to search and read tools. */
+export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot', 'meeting'])
 
 /** Private benchmark artifacts retain their source scope and fence each asynchronous attempt. */
 export const mothershipBenchmarks = pgTable(
@@ -10296,6 +10297,23 @@ export const meetingSegment = pgTable(
       .with({ fastupdate: 'off' }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
   ]
+)
+
+/**
+ * The words of each run of `MEETING_PASSAGE_LINES` transcript lines, for search. A person's whole
+ * history of passages is read through the primary key faster than an index on common words is.
+ */
+export const meetingPassage = pgTable(
+  'meeting_passage',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** A passage holds the lines whose `seq` divided by its length is this. */
+    passage: integer('passage').notNull(),
+    search: tsvector('search').notNull(),
+  },
+  (table) => [primaryKey({ name: 'meeting_passage_pk', columns: [table.meetingId, table.passage] })]
 )
 
 /** The owner's private notes on a meeting. Nobody else can read them. */

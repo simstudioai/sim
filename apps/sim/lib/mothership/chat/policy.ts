@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
 import { isValidUuid } from '@sim/utils/id'
-import { eq, type SQL, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { ChatPolicy } from '@/lib/mothership/generated/chat-policy'
@@ -9,28 +9,13 @@ import type { ChatPolicy } from '@/lib/mothership/generated/chat-policy'
 /** The search and read tools, the only ones a chat full of other people's words may use. */
 const SEARCH_TOOLS = ['search_workspace', 'read_document', 'search_people', 'search_experts']
 
-/**
- * What marks a chat as being about one meeting. It is written once, with the chat, and decides
- * what the chat may do and where it appears for as long as the chat exists.
- */
+/** Names the meeting a chat is about, written once, with the chat. */
 const meetingMarkSchema = z.object({ id: z.string().min(1) })
 export type MeetingChatMark = z.output<typeof meetingMarkSchema>
 
-const meetingMark = sql<unknown>`${copilotChats.config}->'meeting'`
-
-/** Chats that do not live on the page of the meeting they are about. */
-export function isNotMeetingChat(): SQL {
-  return sql`${meetingMark} IS NULL`
-}
-
-/** The chats a person finds among their own: no benchmark runs, and none that live on a meeting. */
-export function isListedChat(): SQL {
-  return sql`(${copilotChats.config}->'benchmark' IS NULL AND ${isNotMeetingChat()})`
-}
-
-/** What a mark allows its chat, or null for an ordinary chat. A mark that does not parse throws. */
-function policyOf(mark: unknown): ChatPolicy | null {
-  if (mark === null || mark === undefined) return null
+/** What a chat may do, or null for an ordinary chat. One about a meeting it does not name throws. */
+function policyOf({ type, mark }: { type: string; mark: unknown }): ChatPolicy | null {
+  if (type !== 'meeting' && mark == null) return null
   const { id } = meetingMarkSchema.parse(mark)
   return {
     tools: SEARCH_TOOLS,
@@ -43,17 +28,26 @@ function policyOf(mark: unknown): ChatPolicy | null {
 export async function loadChatPolicy(chatId: string): Promise<ChatPolicy | null> {
   if (!isValidUuid(chatId)) return null
   const [chat] = await db
-    .select({ mark: meetingMark })
+    .select({ type: copilotChats.type, mark: sql<unknown>`${copilotChats.config}->'meeting'` })
     .from(copilotChats)
     .where(eq(copilotChats.id, chatId))
     .limit(1)
-  return chat ? policyOf(chat.mark) : null
+  return chat ? policyOf(chat) : null
 }
 
 export const TOOL_NOT_ALLOWED_MESSAGE = 'This tool is not available in this chat.'
 
-export function isToolAllowed(policy: ChatPolicy | null | undefined, toolId: string): boolean {
-  return !policy || policy.tools.includes(toolId)
+/**
+ * Whether a tool may run in a chat. A context that does not know its chat's policy is not taken to
+ * mean there is none: the chat is read.
+ */
+export async function isToolAllowed(
+  toolId: string,
+  { chatPolicy, chatId }: { chatPolicy?: ChatPolicy | null; chatId?: string }
+): Promise<boolean> {
+  const policy =
+    chatPolicy === undefined && chatId ? await loadChatPolicy(chatId) : (chatPolicy ?? null)
+  return policy === null || policy.tools.includes(toolId)
 }
 
 /**

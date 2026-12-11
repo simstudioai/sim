@@ -6,6 +6,7 @@ import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import { authorizeChatWorkflowRead, isChatModeAvailable } from '@/lib/mothership/chat/lifecycle'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -51,7 +52,7 @@ export async function resolveOwnedChatContext(
     (chat.workspaceId && chat.organizationId) ||
     (!chat.workspaceId && !chat.organizationId && !chat.workflowId) ||
     chat.userId !== resolvePrincipalSubjectUserId(principal) ||
-    (chat.organizationId && chat.type !== 'mothership')
+    (chat.organizationId && !isConversation(chat.type))
   ) {
     throw new OrchestrationError('not_found', 'Chat not found')
   }
