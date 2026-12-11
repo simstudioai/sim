@@ -1,4 +1,6 @@
+import { chunkArray } from '@sim/utils/helpers'
 import {
+  type InfiniteData,
   type QueryClient,
   useInfiniteQuery,
   useMutation,
@@ -7,6 +9,7 @@ import {
 } from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
+import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
   listMeetingSharesContract,
   resendMeetingShareEmailContract,
@@ -23,6 +26,7 @@ import {
   restoreMeetingContract,
   updateMeetingContract,
 } from '@/lib/api/contracts/meetings'
+import { MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
@@ -32,6 +36,11 @@ const MEETINGS_STALE_TIME = 30 * 1000
 const ACCESS_CHECK_MS = 60 * 1000
 /** How often to look for news of a meeting that is recording or being summarized. */
 const PROGRESS_MS = 5 * 1000
+/**
+ * How often to read again the transcript already shown, for the speakers' names, which arrive after
+ * the words. Each read is every page: ten, for a three-hour meeting.
+ */
+const TRANSCRIPT_REFRESH_MS = 60 * 1000
 const LIST_PROGRESS_MS = 15 * 1000
 
 const meetingKeys = {
@@ -45,6 +54,8 @@ const meetingKeys = {
     [...meetingKeys.detail(organizationId, meetingId), 'meeting'] as const,
   transcript: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'transcript'] as const,
+  transcriptNews: (organizationId: string, meetingId: string) =>
+    [...meetingKeys.detail(organizationId, meetingId), 'transcript-news'] as const,
   shares: (organizationId: string, meetingId: string) =>
     [...meetingKeys.detail(organizationId, meetingId), 'shares'] as const,
 }
@@ -110,31 +121,98 @@ export function useMeeting(organizationId: string, meetingId: string) {
   })
 }
 
+type TranscriptPage = ContractJsonResponse<typeof readMeetingTranscriptContract>
+type Transcript = InfiniteData<TranscriptPage, number | undefined>
+
+function lastSeq(transcript: Transcript | undefined): number | undefined {
+  return transcript?.pages.at(-1)?.lines.at(-1)?.seq
+}
+
+/** The transcript with the lines that follow it, in pages as the server cuts them. */
+function withNewLines(transcript: Transcript, news: TranscriptPage): Transcript {
+  const after = lastSeq(transcript) ?? -1
+  const chunks = chunkArray(
+    [
+      ...transcript.pages.flatMap((page) => page.lines),
+      ...news.lines.filter((line) => line.seq > after),
+    ],
+    MEETING_TRANSCRIPT_PAGE_SIZE
+  )
+  const pages = chunks.map((lines, index) => ({
+    lines,
+    nextAfterSeq: index < chunks.length - 1 ? (lines.at(-1)?.seq ?? null) : news.nextAfterSeq,
+  }))
+  return {
+    pages,
+    pageParams: [undefined, ...pages.slice(0, -1).map((page) => page.nextAfterSeq ?? undefined)],
+  }
+}
+
 /**
- * The transcript, a page at a time. While the meeting is in progress it keeps looking for new
- * lines, which go on arriving for a moment after recording stops.
+ * Whether a transcript may still change: in progress, or so lately ended that the last speakers
+ * may not have their names yet.
+ */
+function isTranscriptLive({ status, endedAt }: Pick<Meeting, 'status' | 'endedAt'>): boolean {
+  return (
+    isInProgress(status) ||
+    (endedAt !== null && Date.now() - Date.parse(endedAt) < 2 * TRANSCRIPT_REFRESH_MS)
+  )
+}
+
+/**
+ * The transcript, a page at a time. While it may still change, what is loaded is kept up to date:
+ * only the lines that follow it are asked for, and now and then all of it.
  */
 export function useMeetingTranscript(
   organizationId: string,
-  meeting: Pick<Meeting, 'id' | 'status' | 'transcriptUnavailable'>,
+  meeting: Pick<Meeting, 'id' | 'status' | 'endedAt' | 'transcriptUnavailable'>,
   enabled = true
 ) {
-  return useInfiniteQuery({
-    queryKey: meetingKeys.transcript(organizationId, meeting.id),
-    enabled: enabled && meeting.transcriptUnavailable === null,
+  const client = useQueryClient()
+  const queryKey = meetingKeys.transcript(organizationId, meeting.id)
+  const readable = enabled && meeting.transcriptUnavailable === null
+  const read = (afterSeq: number | undefined, signal: AbortSignal) =>
+    requestJson(readMeetingTranscriptContract, {
+      params: { id: organizationId, meetingId: meeting.id },
+      query: { afterSeq },
+      signal,
+    })
+
+  const transcript = useInfiniteQuery({
+    queryKey,
+    enabled: readable,
     initialPageParam: undefined as number | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      requestJson(readMeetingTranscriptContract, {
-        params: { id: organizationId, meetingId: meeting.id },
-        query: { afterSeq: pageParam },
-        signal,
-      }),
+    queryFn: ({ signal, pageParam }) => read(pageParam, signal),
     getNextPageParam: (page) => page.nextAfterSeq ?? undefined,
     staleTime: MEETINGS_STALE_TIME,
-    refetchInterval: isInProgress(meeting.status) ? PROGRESS_MS : false,
     retryOnMount: true,
     retry,
   })
+
+  /** Its data is when all of the transcript was last read again. */
+  const newsKey = meetingKeys.transcriptNews(organizationId, meeting.id)
+  useQuery({
+    queryKey: newsKey,
+    enabled:
+      readable && isTranscriptLive(meeting) && transcript.isSuccess && !transcript.hasNextPage,
+    queryFn: async ({ signal }) => {
+      const refreshedAt = client.getQueryData<number>(newsKey) ?? Date.now()
+      if (Date.now() - refreshedAt >= TRANSCRIPT_REFRESH_MS) {
+        await client.refetchQueries({ queryKey, exact: true })
+        return Date.now()
+      }
+      const news = await read(lastSeq(client.getQueryData<Transcript>(queryKey)), signal)
+      if (news.lines.length > 0) {
+        client.setQueryData<Transcript>(queryKey, (shown) => shown && withNewLines(shown, news))
+      }
+      return refreshedAt
+    },
+    staleTime: PROGRESS_MS,
+    refetchInterval: () => (isTranscriptLive(meeting) ? PROGRESS_MS : false),
+    retry,
+  })
+
+  return transcript
 }
 
 /** A refused action often means access has ended, so it checks the meeting again at once. */
