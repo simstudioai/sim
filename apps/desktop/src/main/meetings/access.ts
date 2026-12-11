@@ -2,7 +2,10 @@ import type { MeetingClient } from '@/main/meetings/client'
 import { MeetingRequestError } from '@/main/meetings/client'
 
 const RECHECK_MS = 5 * 60_000
-/** After Sim said no, which seldom changes soon: a new session or account checks at once. */
+/**
+ * After Sim said no, which seldom changes soon. A new session or account checks at once; another
+ * organization in the same account waits for the next check.
+ */
 const REFUSED_RECHECK_MS = 60 * 60_000
 
 /** Where this person can record meetings. */

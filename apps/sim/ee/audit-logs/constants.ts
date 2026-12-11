@@ -16,7 +16,10 @@ function formatResourceLabel(key: string): string {
     .join(' ')
 }
 
-/** Resource types of features not released yet, which the filter does not offer. meetings-launch: drop the meeting at launch. */
+/**
+ * Resource types of features not released yet, which the filter does not offer.
+ * meetings-launch: drop the meeting at launch.
+ */
 const UNRELEASED_RESOURCE_TYPES = new Set<string>([AuditResourceType.MEETING])
 
 export const RESOURCE_TYPE_OPTIONS: ComboboxOption[] = (

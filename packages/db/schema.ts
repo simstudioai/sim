@@ -7013,7 +7013,9 @@ export const auditLog = pgTable(
  *
  * It is deliberately a distinct category rather than a `category = 'model'` row with
  * `cost = 0`: every existing and future `where category = 'model'` billing query
- * stays blind to these rows unless it opts in.
+ * stays blind to these rows unless it opts in. The one `model` row at `cost = 0` is
+ * usage the payer's plan includes, on Sim's own key; a query of what Sim charged for
+ * also asks for `cost > 0`.
  */
 export const usageLogCategoryEnum = pgEnum('usage_log_category', [
   'model',
