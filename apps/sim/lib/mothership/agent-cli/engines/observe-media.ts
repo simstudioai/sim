@@ -126,9 +126,7 @@ export async function observeMedia(
         : createPartFromUri(
             await uploadGeminiBlob(
               ai,
-              new Blob([new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)], {
-                type: mimeType,
-              }),
+              new Blob([new Uint8Array(buffer)], { type: mimeType }),
               mimeType,
               kind,
               removals,
