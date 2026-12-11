@@ -41,7 +41,7 @@ export const jamfEnableLostModeTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Management ID (a UUID) from the general section of the device record',
+      description: 'Management ID (a UUID) from the device record',
     },
     ...jamfConfirmParam,
     message: {

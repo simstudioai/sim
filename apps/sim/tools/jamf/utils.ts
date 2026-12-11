@@ -107,6 +107,16 @@ export const jamfConfirmParam = {
 } as const satisfies ToolConfig['params']
 
 /** Its own field, so a confirmation left on for a milder action never carries over to this one. */
+export const jamfConfirmLockParam = {
+  confirmLock: {
+    type: 'boolean',
+    required: true,
+    visibility: 'user-only',
+    description: 'Explicit user confirmation to lock the device',
+  },
+} as const satisfies ToolConfig['params']
+
+/** Its own field, so a confirmation left on for a milder action never carries over to this one. */
 export const jamfConfirmUnmanageParam = {
   confirmUnmanage: {
     type: 'boolean',
@@ -263,7 +273,7 @@ export function jamfText(value: unknown): string | undefined {
 /** Refuses a disruptive action unless the user turned its confirmation on. */
 export function requireJamfConfirmation(
   confirmed: unknown,
-  field: 'Confirm Action' | 'Confirm Unmanage' | 'Confirm Erase' = 'Confirm Action'
+  field: 'Confirm Action' | 'Confirm Lock' | 'Confirm Unmanage' | 'Confirm Erase' = 'Confirm Action'
 ): void {
   if (confirmed !== true) {
     throw new Error(`Turn on ${field} before running this on a device`)

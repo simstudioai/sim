@@ -34,7 +34,7 @@ export const jamfEraseComputerTool: ToolConfig<JamfEraseComputerParams, JamfEras
         description: 'Jamf Pro computer ID (a number)',
       },
       ...jamfConfirmEraseParam,
-      pin: {
+      unlockPassword: {
         type: 'string',
         required: false,
         visibility: 'user-only',
@@ -53,7 +53,7 @@ export const jamfEraseComputerTool: ToolConfig<JamfEraseComputerParams, JamfEras
           `/v4/computers-inventory/${jamfId(params.computerId, 'Computer ID')}/erase`
         )
       },
-      body: (params) => filterUndefined({ pin: jamfPin(params.pin) }),
+      body: (params) => filterUndefined({ pin: jamfPin(params.unlockPassword) }),
     },
     transformResponse: async (response) => {
       return { success: true, output: await readJamfDeviceAction(response) }

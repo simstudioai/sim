@@ -29,7 +29,7 @@ export const jamfRestartDeviceTool: ToolConfig<JamfRestartDeviceParams, JamfRest
         type: 'string',
         required: true,
         visibility: 'user-or-llm',
-        description: 'Management ID (a UUID) from the general section of the device record',
+        description: 'Management ID (a UUID) from the device record',
       },
       ...jamfConfirmParam,
       notifyUser: {

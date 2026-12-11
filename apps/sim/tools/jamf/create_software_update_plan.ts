@@ -49,6 +49,10 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
   ) {
     throw new Error('Enter how many times the update can be deferred, as a whole number')
   }
+  const forceInstallLocalDateTime = jamfText(params.forceInstallLocalDateTime)
+  if (forceInstallLocalDateTime && updateAction === 'DOWNLOAD_ONLY') {
+    throw new Error('A download-only update cannot have a force install time')
+  }
   return {
     devices: [
       {
@@ -61,7 +65,7 @@ function updatePlan(params: JamfCreateSoftwareUpdatePlanParams): Record<string, 
       versionType,
       specificVersion: versionType === 'SPECIFIC_VERSION' ? specificVersion : undefined,
       maxDeferrals,
-      forceInstallLocalDateTime: jamfText(params.forceInstallLocalDateTime),
+      forceInstallLocalDateTime,
     }),
   }
 }
@@ -121,7 +125,8 @@ export const jamfCreateSoftwareUpdatePlanTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Device-local time to force the install by, such as 2026-12-25T21:00:00',
+      description:
+        'Device-local time to force the install by, such as 2026-12-25T21:00:00. Not for DOWNLOAD_ONLY',
     },
   },
   request: {

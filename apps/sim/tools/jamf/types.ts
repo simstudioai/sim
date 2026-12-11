@@ -192,10 +192,11 @@ export interface JamfRestartDeviceResponse extends ToolResponse {
 
 export interface JamfLockDeviceParams extends JamfAuth {
   managementId: string
-  confirmAction: boolean
+  confirmLock: boolean
+  deviceKind: string
   message?: string
   phoneNumber?: string
-  pin?: string
+  unlockPassword?: string
 }
 
 export interface JamfLockDeviceResponse extends ToolResponse {
@@ -256,7 +257,7 @@ export interface JamfRedeployManagementFrameworkResponse extends ToolResponse {
 export interface JamfEraseComputerParams extends JamfAuth {
   computerId: string
   confirmErase: boolean
-  pin?: string
+  unlockPassword?: string
 }
 
 export interface JamfEraseComputerResponse extends ToolResponse {

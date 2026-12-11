@@ -31,6 +31,7 @@ function urlOf(tool: (typeof disruptive)[number], confirmed: unknown): string {
   return build({
     ...params,
     confirmAction: confirmed,
+    confirmLock: confirmed,
     confirmUnmanage: confirmed,
     confirmErase: confirmed,
   })
@@ -46,8 +47,9 @@ describe('Jamf device actions', () => {
   })
 })
 
-describe('Jamf erase and unmanage', () => {
+describe('Jamf lock, unmanage, and erase', () => {
   it.each([
+    jamfTools.jamfLockDeviceTool,
     jamfTools.jamfUnmanageComputerTool,
     jamfTools.jamfUnmanageMobileDeviceTool,
     jamfTools.jamfEraseComputerTool,
@@ -55,6 +57,17 @@ describe('Jamf erase and unmanage', () => {
   ])('$id ignores a confirmation given for a milder action', (tool) => {
     const build = tool.request.url as (input: unknown) => string
     expect(() => build({ ...params, confirmAction: true })).toThrow('Turn on Confirm')
+  })
+})
+
+describe('Jamf computer lock', () => {
+  it('refuses to lock a Mac without a PIN someone knows', () => {
+    const body = jamfTools.jamfLockDeviceTool.request.body as (input: unknown) => unknown
+    expect(() => body({ ...params, deviceKind: 'computer' })).toThrow('unlock PIN')
+    expect(() => body({ ...params, unlockPassword: '123456' })).toThrow('Device kind')
+    expect(() =>
+      body({ ...params, deviceKind: 'computer', unlockPassword: '123456' })
+    ).not.toThrow()
   })
 })
 

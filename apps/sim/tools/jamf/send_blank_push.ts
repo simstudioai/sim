@@ -26,8 +26,7 @@ export const jamfSendBlankPushTool: ToolConfig<JamfSendBlankPushParams, JamfSend
         type: 'string',
         required: true,
         visibility: 'user-or-llm',
-        description:
-          'Comma-separated management IDs (UUIDs) from the general section of each device record',
+        description: 'Comma-separated management IDs (UUIDs) from the device records',
       },
     },
     request: {

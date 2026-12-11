@@ -49,6 +49,7 @@ export const jamfGetMobileDeviceTool: ToolConfig<
       description: 'Mobile device record',
       properties: {
         id: { type: 'string', description: 'Jamf Pro mobile device ID' },
+        managementId: { type: 'string', description: 'Management ID used for MDM commands' },
         name: { type: 'string', description: 'Device name' },
         serialNumber: { type: 'string', description: 'Serial number' },
         udid: { type: 'string', description: 'UDID' },
