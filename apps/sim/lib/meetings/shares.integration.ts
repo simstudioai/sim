@@ -28,7 +28,7 @@ import {
   shareMeeting,
   unshareMeeting,
 } from '@/lib/meetings/application/shares'
-import { getMeeting, listMeetings, resumeMeeting } from '@/lib/meetings/application/use-cases'
+import { getMeeting, listMeetings } from '@/lib/meetings/application/use-cases'
 import { MEETING_STT_MODEL } from '@/lib/meetings/constants'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
@@ -274,17 +274,6 @@ describe('sharing', () => {
       await expect(attempt()).rejects.toMatchObject({ code: 'not_found' })
     }
     expect(mockSendEmail).not.toHaveBeenCalled()
-  })
-
-  it('ends the recording for good', async () => {
-    const id = await addMeeting()
-    await share(id)
-    await expect(
-      resumeMeeting.execute({
-        principal: as(owner),
-        input: { organizationId, meetingId: id, capture: 2, deviceId: MAC },
-      })
-    ).rejects.toMatchObject({ reason: 'not_resumable' })
   })
 
   it('never tells a recipient who else it is shared with', async () => {

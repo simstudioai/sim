@@ -468,9 +468,9 @@ async function loadAccessibleCopilotChatAuth(
 
 /**
  * Load a copilot chat's detail columns, for reading or continuing it, after authorization and
- * while its owner may read what it is about, without its transcript. The transcript is unbounded — no per-chat message cap on write
- * and no pruning — so callers that only need the chat's scope and metadata
- * (such as `resolveOrCreateChat`) must not pay to materialize it.
+ * while its owner may read what it is about, without its transcript. The transcript is
+ * unbounded — no per-chat message cap on write and no pruning — so callers that only need the
+ * chat's scope and metadata (such as `resolveOrCreateChat`) must not pay to materialize it.
  */
 async function getAccessibleCopilotChatDetail(
   chatId: string,

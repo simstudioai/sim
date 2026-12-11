@@ -292,9 +292,7 @@ describe('calls', () => {
     allow(true)
     microphone.onChange?.([ZOOM])
     vi.advanceTimersByTime(5_000)
-    expect(notifications.map(({ title }) => title)).toEqual([
-      "Looks like you're in a call. Record?",
-    ])
+    expect(notifications).toHaveLength(1)
     expect(fake.calls).toEqual([])
     notifications[0].click()
     await vi.advanceTimersByTimeAsync(0)

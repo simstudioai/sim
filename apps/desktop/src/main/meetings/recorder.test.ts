@@ -1266,7 +1266,7 @@ describe('the unsent lines on disk', () => {
   })
 })
 
-it('leaves nothing behind for the next account when signing out mid-recording', async () => {
+it('sends and shows nothing more once its account is let go mid-recording', async () => {
   await startRecording()
   sim.fault = () => 'offline'
   say('private')

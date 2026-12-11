@@ -14,9 +14,6 @@ const TRACK_RATE_LIMIT = {
  * One person, across all their meetings, so that moving to a new one buys nothing. Both tracks need
  * eight sessions an hour; twenty leaves room for a reconnect every ten minutes, and the burst for a
  * bad connection at the start.
- *
- * Recorded time is billed by heartbeat, so a modified client could open sessions and bill nothing
- * for them: at this rate about five hours of one track an hour, or a dollar. That is accepted.
  */
 const PERSON_RATE_LIMIT = {
   maxTokens: 16,

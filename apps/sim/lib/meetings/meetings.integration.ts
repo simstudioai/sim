@@ -606,7 +606,7 @@ describe('who can read', () => {
       .update(organization)
       .set({ meetingSettings: JSON.parse('{"transcriptSharing":"no"}') })
       .where(eq(organization.id, organizationId))
-    await expect(transcript(id, colleague)).rejects.toThrow()
+    await expect(transcript(id, colleague)).rejects.toMatchObject({ name: 'ZodError' })
     await expect(stop(id)).resolves.toMatchObject({ id })
   })
 

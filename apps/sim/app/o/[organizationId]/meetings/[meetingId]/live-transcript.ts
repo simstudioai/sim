@@ -27,7 +27,7 @@ export function hear(heard: LiveTranscript, event: DesktopMeetingTranscriptEvent
       const line = { seq, capture, kind, track, speakerLabel: null, text, startMs, endMs }
       const lines = new Map(heard.lines).set(seq, line)
       if (replacesSeq === undefined) {
-        // The line is what was being said.
+        // A settled line replaces its track's in-progress text.
         return { ...heard, lines, partials: { ...heard.partials, [track]: undefined } }
       }
       const speakers = new Map(heard.speakers)

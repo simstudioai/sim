@@ -239,6 +239,7 @@ describe('withholding recording', () => {
 
   it('allows recording again once it is given back', async () => {
     await withholdRecording(true)
+    await expect(start()).rejects.toMatchObject({ capability: 'meetings.record' })
     await withholdRecording(false)
     await expect(start()).resolves.toMatchObject({ status: 'recording' })
   })
@@ -400,7 +401,9 @@ describe('transcript retention', () => {
     const input = { organizationId, meetingId }
     await retain({ meetingTranscriptRetentionHours: 72 })
     const transcript = () => readMeetingTranscript.execute({ principal: as(recorder), input })
-    await expect(transcript()).resolves.toBeDefined()
+    await expect(transcript()).resolves.toMatchObject({
+      lines: [expect.objectContaining({ text: 'hello' })],
+    })
 
     await retain({ meetingTranscriptRetentionHours: 48 })
     await expect(transcript()).rejects.toMatchObject({ code: 'forbidden' })

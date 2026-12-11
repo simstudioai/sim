@@ -114,8 +114,6 @@ async function check(name: string, run: () => Promise<void>): Promise<void> {
   }
 }
 
-/* The model. */
-
 interface ModelRequest {
   /** The body as it was sent. */
   raw: string
@@ -262,8 +260,6 @@ const provider = createServer((request, response) => {
     response.destroy()
   })
 })
-
-/* Sim. */
 
 interface Person {
   id: string
@@ -566,8 +562,6 @@ const resultOf = (request: ModelRequest, id: string) => {
   return result
 }
 
-/* What was kept. */
-
 async function tablesHolding(client: typeof sql, words: string): Promise<string[]> {
   const tables = await client<{ name: string }[]>`
     select quote_ident(table_schema) || '.' || quote_ident(table_name) as name
@@ -654,8 +648,6 @@ async function keptOnlyWithTheMeeting(words: string): Promise<void> {
     { inSim: [], inWorker: [], inRedis: [], inLogs: [] }
   )
 }
-
-/* The scenarios. */
 
 async function askScenarios(): Promise<void> {
   const organization = await seedOrganization()
@@ -1184,8 +1176,6 @@ async function oldSimScenarios(): Promise<void> {
   )
   await ordinaryConversation()
 }
-
-/* An ordinary conversation, and how its model requests compare across versions. */
 
 /** A model request with what differs between any two runs, IDs and times, named by order. */
 function comparable(raw: string): string {

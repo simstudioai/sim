@@ -141,8 +141,9 @@ export type SummarySource = NonNullable<Awaited<ReturnType<typeof loadSummarySou
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or
- * (`transcript_changed`) given more lines or its end, which the summary would be missing. A page its owner has
- * edited stays as they left it, and a transcript that has expired is summarized no more.
+ * (`transcript_changed`) given more lines or its end, which the summary would be missing. A page
+ * its owner has edited stays as they left it, and a transcript that has expired is summarized no
+ * more.
  */
 export async function saveSummary(
   source: SummarySource,

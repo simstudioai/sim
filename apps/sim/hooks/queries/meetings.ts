@@ -338,7 +338,9 @@ export function useResendMeetingShareEmail(organizationId: string, meetingId: st
       requestJson(resendMeetingShareEmailContract, {
         params: { id: organizationId, meetingId, userId },
       }),
-    onError: () =>
-      client.invalidateQueries({ queryKey: meetingKeys.detail(organizationId, meetingId) }),
+    onError: () => {
+      void recheckAccess(client, organizationId, meetingId)
+      void client.invalidateQueries({ queryKey: meetingKeys.shares(organizationId, meetingId) })
+    },
   })
 }

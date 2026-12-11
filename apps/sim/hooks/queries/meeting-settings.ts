@@ -40,7 +40,9 @@ export function useUpdateMeetingSettings() {
   return useMutation({
     mutationFn: ({ organizationId, patch }: UpdateMeetingSettingsVariables) =>
       requestJson(updateMeetingSettingsContract, { params: { id: organizationId }, body: patch }),
-    onSettled: (_data, _error, { organizationId }) =>
+    onSuccess: ({ settings }, { organizationId }) =>
+      queryClient.setQueryData(meetingSettingsKeys.detail(organizationId), settings),
+    onError: (_error, { organizationId }) =>
       queryClient.invalidateQueries({ queryKey: meetingSettingsKeys.detail(organizationId) }),
   })
 }

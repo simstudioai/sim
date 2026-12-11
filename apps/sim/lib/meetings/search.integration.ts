@@ -169,7 +169,7 @@ describe('what matches', () => {
     expect(await titles('what about the')).toEqual([])
   })
 
-  it('finds accounts’ results still when the search for meetings cannot start', async () => {
+  it('says Sim Meetings could not be searched, and fails nothing else, when that search cannot start', async () => {
     await org.meeting(owner, { title: 'Halyard' })
     flags.broken = true
     try {
@@ -316,6 +316,7 @@ describe('who finds what', () => {
       'was unshared',
       async (id: string) => {
         await db.insert(meetingShare).values({ meetingId: id, userId: colleague })
+        expect(await titles('halyard', as(colleague))).toContain('Halyard')
         await db.delete(meetingShare).where(eq(meetingShare.meetingId, id))
       },
     ],

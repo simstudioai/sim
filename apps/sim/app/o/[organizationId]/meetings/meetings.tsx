@@ -51,7 +51,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
       aria-label={`Restore ${meeting.title}`}
       onClick={() => restore(meeting.id, { onError: (error) => toast.error(error.message) })}
     >
-      {isPending ? 'Restoring' : 'Restore'}
+      {isPending ? 'Restoring...' : 'Restore'}
     </Chip>
   )
 }
