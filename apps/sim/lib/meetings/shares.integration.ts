@@ -11,6 +11,7 @@ import {
   meetingSummary,
   member,
   organization,
+  permissionGroup,
   user,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -424,4 +425,38 @@ it('audits who gained and lost access, without the meeting’s title', async () 
     metadata: { targetUserId: colleague, organizationId },
   })
   expect(JSON.stringify(rows)).not.toContain('Roadmap')
+})
+
+it('records who gained access before any email is sent', async () => {
+  const id = await addMeeting()
+  const sending = createDeferred<{ success: boolean; message: string }>()
+  mockSendEmail.mockReturnValueOnce(sending.promise)
+  const sharing = share(id)
+  await vi.waitFor(() => expect(mockSendEmail).toHaveBeenCalled())
+  const entries = await db.select().from(auditLog).where(eq(auditLog.resourceId, id))
+  expect(entries).toMatchObject([
+    {
+      action: 'meeting.shared',
+      actorId: owner,
+      metadata: { targetUserId: colleague, organizationId },
+    },
+  ])
+  sending.resolve({ success: true, message: 'sent' })
+  await sharing
+})
+
+it('is refused to a member who may not look people up, telling them nothing', async () => {
+  await db.insert(permissionGroup).values({
+    id: generateId(),
+    organizationId,
+    name: 'Everyone',
+    createdBy: owner,
+    isDefault: true,
+    config: { hideOrgMemberDirectory: true },
+  })
+  const id = await addMeeting()
+  await expect(share(id)).rejects.toMatchObject({
+    name: 'PermissionGroupCapabilityError',
+  })
+  expect(await sharedWith(id)).toEqual([])
 })

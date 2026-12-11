@@ -8,7 +8,6 @@ import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { canUseBenchmarks } from '@/lib/benchmarks/config'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
-import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
 import { organizationRoutes, WORKSPACE_SETTINGS_PATH } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
@@ -69,13 +68,12 @@ export default async function OrganizationLayout({
   }
   const peopleEnabledLookup = canBrowsePeople(organizationId, context.viewer.role)
   const simLinksEnabledLookup = isSimLinksEnabled(organizationId)
-  const meetingsEnabledLookup = isMeetingsEnabled(organizationId)
   if (
     !context.mothershipAvailable &&
     !context.searchAccess.memberScoped &&
     !(await peopleEnabledLookup) &&
     !(await simLinksEnabledLookup) &&
-    !(await meetingsEnabledLookup)
+    !context.meetingsAvailable
   )
     redirect(WORKSPACE_SETTINGS_PATH)
 
@@ -89,7 +87,6 @@ export default async function OrganizationLayout({
     projectsEnabled,
     simLinksEnabled,
     peopleEnabled,
-    meetingsEnabled,
     simLinkOrganizationId,
   ] = await Promise.all([
     prefetchOrganizationSidebar(
@@ -109,7 +106,6 @@ export default async function OrganizationLayout({
     isProjectsEnabled(),
     simLinksEnabledLookup,
     peopleEnabledLookup,
-    meetingsEnabledLookup,
     resolveSimLinkOrganization({
       kind: 'session',
       userId: session.user.id,
@@ -144,7 +140,7 @@ export default async function OrganizationLayout({
                         benchmarkEnabled={benchmarkEnabled}
                         simLinksEnabled={simLinksEnabled}
                         peopleEnabled={peopleEnabled}
-                        meetingsEnabled={meetingsEnabled}
+                        meetingsEnabled={context.meetingsAvailable}
                       />
                     }
                     initialSidebarCollapsed={initialSidebarCollapsed}

@@ -3,6 +3,7 @@ import { organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { eq } from 'drizzle-orm'
 import {
+  type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
   resolveOrganizationBillingAttribution,
   toBillingContext,
@@ -10,13 +11,11 @@ import {
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import { getCostMultiplier } from '@/lib/core/config/env-flags'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { areMeetingsIncluded } from '@/lib/meetings/feature-flag'
 import { type MeetingUsage, meetingUsageSchema } from '@/lib/meetings/usage'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
-import { SpeechTokenError } from '@/lib/speech/provider-token'
 
 const logger = createLogger('MeetingUsage')
 
@@ -26,17 +25,37 @@ const TRACK_COST_PER_HOUR = 0.22
 /** Both are open for as long as a meeting records. */
 const TRACKS = 2
 
-/** Refuses to transcribe for an organization that has used up what it may spend. */
-export async function requireMeetingUsage({ userId, organizationId }: MeetingActor): Promise<void> {
-  if (await areMeetingsIncluded(organizationId)) return
-  const usage = await checkAttributedUsageLimits(
-    await resolveOrganizationBillingAttribution({ actorUserId: userId, organizationId })
-  )
-  if (!usage.isExceeded) return
-  const message = usage.message ?? 'Your organization is out of Sim usage'
-  /** The recorder stops on a spent limit, so a limit that could not be read must not look like one. */
-  if (usage.reason === 'usage_unavailable') throw new OrchestrationError('unavailable', message)
-  throw new SpeechTokenError('usage_limit', message, usage.scope)
+/** Who pays for a meeting. */
+export interface MeetingBilling {
+  attribution: BillingAttributionSnapshot
+  /** Meetings come with the organization's plan, so they are metered but never charged or limited. */
+  included: boolean
+}
+
+type MeetingUsageCheck =
+  | ({ status: 'ok' } & MeetingBilling)
+  /** `unavailable`: it could not be found out, which says nothing about what is left. */
+  | { status: 'exceeded' | 'unavailable'; message: string }
+
+/** Whether an organization may spend more on its meetings. */
+export async function checkMeetingUsage({
+  userId,
+  organizationId,
+}: MeetingActor): Promise<MeetingUsageCheck> {
+  const included = await areMeetingsIncluded(organizationId)
+  if (included === null)
+    return { status: 'unavailable', message: 'Meeting billing is unavailable right now' }
+  const attribution = await resolveOrganizationBillingAttribution({
+    actorUserId: userId,
+    organizationId,
+  })
+  if (included) return { status: 'ok', attribution, included }
+  const usage = await checkAttributedUsageLimits(attribution)
+  if (!usage.isExceeded) return { status: 'ok', attribution, included }
+  return {
+    status: usage.reason === 'usage_unavailable' ? 'unavailable' : 'exceeded',
+    message: usage.message ?? 'Your organization is out of Sim usage',
+  }
 }
 
 async function payerExists({ ownerUserId, organizationId }: MeetingUsage): Promise<boolean> {
@@ -54,6 +73,7 @@ async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
     return
   }
   const included = await areMeetingsIncluded(usage.organizationId)
+  if (included === null) throw new Error('Whether meetings are included could not be read')
   const attribution = await resolveOrganizationBillingAttribution({
     actorUserId: usage.ownerUserId,
     organizationId: usage.organizationId,

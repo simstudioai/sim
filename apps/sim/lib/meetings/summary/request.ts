@@ -1,52 +1,76 @@
 import { db } from '@sim/db'
-import { meeting } from '@sim/db/schema'
-import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import { meeting, outboxEvent } from '@sim/db/schema'
+import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
-import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
+import { MEETING_SUMMARY_EVENT, type SummaryRequest } from '@/lib/meetings/summary/event'
+import { awaitingSummary } from '@/lib/meetings/summary/store'
 
 /** How long late lines are given to finish arriving before they are summarized. */
 const LATE_LINES_SETTLE_MS = 30_000
 
-/** Asks for a summary in the transaction that leaves the meeting `processing`. */
+/**
+ * How often a summary is started before it is given up on. Where Trigger.dev runs it, each start
+ * has its own retries.
+ */
+const MAX_STARTS = 5
+
+/** A meeting as it stood when it ended. */
+interface EndedMeeting {
+  id: string
+  capture: number
+  endedAt: Date | null
+}
+
+/**
+ * Asks for a summary in the transaction that leaves the meeting `processing`. A meeting has one
+ * request waiting at a time: asking again replaces it, so an older one never starts a second run.
+ */
 export async function requestSummary(
   tx: DbTransaction,
-  meetingId: string,
+  { id, capture, endedAt }: EndedMeeting,
   delayMs = 0
 ): Promise<void> {
-  await enqueueOutboxEvent(
-    tx,
-    MEETING_SUMMARY_EVENT,
-    { meetingId },
-    { availableAt: new Date(Date.now() + delayMs) }
-  )
+  if (!endedAt) throw new Error('Only a meeting that has ended can be summarized')
+  await tx
+    .delete(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, MEETING_SUMMARY_EVENT),
+        eq(outboxEvent.status, 'pending'),
+        sql`${outboxEvent.payload} ->> 'meetingId' = ${id}`
+      )
+    )
+  const request: SummaryRequest = { meetingId: id, capture, endedAt: endedAt.toISOString() }
+  await enqueueOutboxEvent(tx, MEETING_SUMMARY_EVENT, request, {
+    availableAt: new Date(Date.now() + delayMs),
+    maxAttempts: MAX_STARTS,
+  })
 }
 
 /** Puts the matching meeting back to `processing` and asks for its summary. */
-export async function summarizeAgain(
-  meetingId: string,
-  { from, owned, delayMs }: { from: readonly ('ready' | 'failed')[]; owned?: SQL; delayMs?: number }
-): Promise<boolean> {
+export async function summarizeAgain(where: SQL | undefined, delayMs?: number): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const requested = await tx
+    const [requested] = await tx
       .update(meeting)
       .set({ status: 'processing', statusReason: null, updatedAt: new Date() })
-      .where(
-        and(
-          eq(meeting.id, meetingId),
-          inArray(meeting.status, from),
-          isNull(meeting.deletedAt),
-          owned
-        )
-      )
-      .returning({ id: meeting.id })
-    if (requested.length === 0) return false
-    await requestSummary(tx, meetingId, delayMs)
+      .where(and(where, isNull(meeting.deletedAt)))
+      .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
+    if (!requested) return false
+    await requestSummary(tx, requested, delayMs)
     return true
   })
 }
 
 /** Summarizes a meeting again for lines that came after its summary was written. */
 export async function summarizeLateLines(meetingId: string): Promise<void> {
-  await summarizeAgain(meetingId, { from: ['ready', 'failed'], delayMs: LATE_LINES_SETTLE_MS })
+  await summarizeAgain(
+    and(eq(meeting.id, meetingId), inArray(meeting.status, ['ready', 'failed'])),
+    LATE_LINES_SETTLE_MS
+  )
+}
+
+/** Summarizes a meeting again for lines that came while its summary was being written. */
+export async function summarizeGrownTranscript(request: SummaryRequest): Promise<void> {
+  await summarizeAgain(awaitingSummary(request), LATE_LINES_SETTLE_MS)
 }

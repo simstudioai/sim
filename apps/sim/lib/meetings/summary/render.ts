@@ -1,6 +1,7 @@
 import { toWellFormed, truncateAtCodePoint } from '@sim/utils/string'
+import { formatOffset } from '@/lib/meetings/offset'
 import { SummaryError } from '@/lib/meetings/summary/errors'
-import { formatOffset, type SummaryInput } from '@/lib/meetings/summary/prompt'
+import type { SummaryInput } from '@/lib/meetings/summary/prompt'
 import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
 const GIST_MAX_CHARS = 250

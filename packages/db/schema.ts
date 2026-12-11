@@ -2250,6 +2250,8 @@ export interface DataRetentionSettings {
   fileVersionRetentionHours?: number | null
   /** How long a meeting's transcript is kept, measured from when the meeting started. */
   meetingTranscriptRetentionHours?: number | null
+  /** How long a deleted meeting can be restored; null is forever, absent the default. */
+  deletedMeetingRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -10218,7 +10220,11 @@ export const meeting = pgTable(
     sttModel: text('stt_model').notNull(),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
+    /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
+    transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
     deletedAt: timestamp('deleted_at'),
+    /** Set when its owner left the organization. It is then deleted for good. */
+    ownerLeftAt: timestamp('owner_left_at'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [

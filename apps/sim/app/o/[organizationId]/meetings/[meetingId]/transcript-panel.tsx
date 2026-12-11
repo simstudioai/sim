@@ -16,6 +16,7 @@ import { createLogger } from '@sim/logger'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
+import { formatOffset } from '@/lib/meetings/offset'
 import {
   lineKey,
   matchingRows,
@@ -24,7 +25,6 @@ import {
   transcriptRows,
   transcriptText,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
-import { formatOffset } from '@/app/o/[organizationId]/meetings/format'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'

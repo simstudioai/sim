@@ -52,6 +52,11 @@ const listKeys = [
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
+/** Deleted by its owner, rather than by their leaving the organization. */
+function restorable() {
+  return and(isNotNull(meeting.deletedAt), isNull(meeting.ownerLeftAt))
+}
+
 function viewCondition(actor: MeetingActor, view: MeetingView) {
   switch (view) {
     case 'mine':
@@ -59,7 +64,7 @@ function viewCondition(actor: MeetingActor, view: MeetingView) {
     case 'shared':
       return sharedMeetings(actor)
     case 'deleted':
-      return and(ownedMeetings(actor), isNotNull(meeting.deletedAt))
+      return and(ownedMeetings(actor), restorable())
   }
 }
 
@@ -190,18 +195,23 @@ export async function restoreMeeting(actor: MeetingActor, meetingId: string): Pr
       .where(eq(organization.id, actor.organizationId))
     if (!owner) throw new MeetingNotFoundError()
     const cutoff = purgeCutoff(owner.retention)
-    const restored = await tx
+    const [restored] = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
       .where(
         and(
           ownMeeting(actor, meetingId),
-          isNotNull(meeting.deletedAt),
+          restorable(),
           cutoff ? gte(meeting.deletedAt, cutoff) : undefined
         )
       )
-      .returning({ id: meeting.id, status: meeting.status })
-    if (restored.length === 0) throw new MeetingNotFoundError()
-    if (restored[0].status === 'processing') await requestSummary(tx, meetingId)
+      .returning({
+        id: meeting.id,
+        status: meeting.status,
+        capture: meeting.capture,
+        endedAt: meeting.endedAt,
+      })
+    if (!restored) throw new MeetingNotFoundError()
+    if (restored.status === 'processing') await requestSummary(tx, restored)
   })
 }

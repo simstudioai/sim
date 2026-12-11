@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { meeting, meetingShare, user } from '@sim/db/schema'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembers,
   holdMembership,
@@ -48,7 +48,9 @@ export async function listShares(actor: MeetingActor, meetingId: string) {
  */
 export async function shareMeeting(
   actor: MeetingActor,
-  { meetingId, userIds }: { meetingId: string; userIds: string[] }
+  { meetingId, userIds }: { meetingId: string; userIds: string[] },
+  /** Runs in the transaction that gives the access, for each person who gains it. */
+  onAdded: (tx: DbTransaction, userId: string) => Promise<void>
 ) {
   const recipients = [...new Set(userIds)]
   return db.transaction(async (tx) => {
@@ -70,6 +72,7 @@ export async function shareMeeting(
       .values(recipients.map((userId) => ({ meetingId, userId })))
       .onConflictDoNothing()
       .returning({ userId: meetingShare.userId })
+    for (const { userId } of added) await onAdded(tx, userId)
     const people = await selectPeople(tx, meetingId)
     const addedIds = new Set(added.map((share) => share.userId))
     return { people, added: people.filter((person) => addedIds.has(person.userId)) }

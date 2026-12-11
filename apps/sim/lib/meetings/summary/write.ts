@@ -30,12 +30,16 @@ export interface WrittenSummary {
 
 interface SummaryServices {
   signal: AbortSignal
-  /** Called after every model call that answered, whether or not the answer was any use. */
-  onUsage: (response: ProviderResponse) => Promise<void>
+  /**
+   * Called after every model call that answered, whether or not the answer was any use, with what
+   * the call was for.
+   */
+  onUsage: (call: string, response: ProviderResponse) => Promise<void>
 }
 
 /** One answer from the model. It is given no tools, so nothing said in a meeting can make it act. */
 async function ask<T>(
+  call: string,
   schema: z.ZodType<T>,
   systemPrompt: string,
   prompt: string,
@@ -55,7 +59,7 @@ async function ask<T>(
   })
   if (response instanceof ReadableStream || 'stream' in response)
     throw new Error('Expected a complete answer, not a stream')
-  await onUsage(response)
+  await onUsage(call, response)
   const answer = schema.safeParse(parseJson(response.content))
   if (!answer.success) {
     throw new SummaryError('invalid_output', 'The model did not answer in the summary format')
@@ -90,10 +94,11 @@ function chunkTranscript({ lines, ownerName }: SummaryInput): string[] {
 async function answer(input: SummaryInput, services: SummaryServices): Promise<SummaryAnswer> {
   const chunks = chunkTranscript(input)
   if (chunks.length === 1)
-    return ask(summarySchema, DRAFT_SYSTEM_PROMPT, draftPrompt(input, chunks[0]), services)
+    return ask('draft', summarySchema, DRAFT_SYSTEM_PROMPT, draftPrompt(input, chunks[0]), services)
   const parts = await Promise.all(
     chunks.map((chunk, index) =>
       ask(
+        `part-${index + 1}`,
         summarySchema,
         DRAFT_SYSTEM_PROMPT,
         draftPrompt(input, chunk, { number: index + 1, of: chunks.length }),
@@ -101,7 +106,7 @@ async function answer(input: SummaryInput, services: SummaryServices): Promise<S
       )
     )
   )
-  return ask(summarySchema, COMBINE_SYSTEM_PROMPT, combinePrompt(input, parts), services)
+  return ask('combine', summarySchema, COMBINE_SYSTEM_PROMPT, combinePrompt(input, parts), services)
 }
 
 /** Writes a meeting's summary. */

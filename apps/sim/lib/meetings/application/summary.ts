@@ -1,3 +1,5 @@
+import { meeting as meetings } from '@sim/db/schema'
+import { and, eq } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -19,10 +21,9 @@ export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
   authorizeResource: ({ input }: RetryContext) => requireMeetingsEnabled(input.organizationId),
   async execute({ input: { meetingId }, context }: RetryContext) {
     const reader = await loadMeetingReader(context)
-    const retried = await summarizeAgain(meetingId, {
-      from: ['failed'],
-      owned: ownedMeetings(context),
-    })
+    const retried = await summarizeAgain(
+      and(eq(meetings.id, meetingId), eq(meetings.status, 'failed'), ownedMeetings(context))
+    )
     const meeting = await getMeeting(reader, meetingId)
     if (!retried) {
       if (!meeting.isOwner) throw new MeetingNotFoundError()

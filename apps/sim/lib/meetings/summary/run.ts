@@ -1,8 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { areMeetingsIncluded } from '@/lib/meetings/feature-flag'
 import { SummaryError } from '@/lib/meetings/summary/errors'
+import type { SummaryRequest } from '@/lib/meetings/summary/event'
+import { summarizeGrownTranscript } from '@/lib/meetings/summary/request'
 import {
   failSummary,
   loadSummarySource,
@@ -30,8 +31,7 @@ function speechMs({ lines }: SummarySource): number {
 async function write(source: SummarySource): Promise<WrittenSummary | null> {
   if (speechMs(source) < MIN_SPEECH_MS) return null
   const signal = AbortSignal.timeout(WRITE_TIMEOUT_MS)
-  const billing = await openSummaryBilling(source, await areMeetingsIncluded(source.organizationId))
-  const { root } = organizationRoutes(source.organizationId)
+  const billing = await openSummaryBilling(source)
   try {
     return await writeSummary(
       {
@@ -42,11 +42,11 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         description: source.calendarEvent?.description ?? null,
         notes: source.notes,
         lines: source.lines,
-        url: `${getBaseUrl()}${root}/meetings/${source.id}`,
+        url: `${getBaseUrl()}${organizationRoutes(source.organizationId).meeting(source.id)}`,
       },
       {
         signal,
-        onUsage: (response) => recordSummaryUsage(billing, source.id, response),
+        onUsage: (call, response) => recordSummaryUsage(billing, source, call, response),
       }
     )
   } catch (error) {
@@ -60,25 +60,26 @@ function failureOf(error: unknown): SummaryFailure {
 }
 
 /**
- * Summarizes a meeting that is waiting for it, as it stands now; any other meeting is left alone,
- * so a late or repeated run does nothing. Throws to be tried again, until the last attempt, which
- * leaves the meeting `failed`.
+ * Writes the summary a meeting is waiting for, as it stands now. One whose ending has passed is
+ * left alone, so a late or repeated run does nothing. Throws to be tried again, until the last
+ * attempt, which leaves the meeting `failed`. Lines that arrived meanwhile are not a failure: the
+ * meeting is summarized again with them.
  */
 export async function summarizeMeeting(
-  meetingId: string,
+  request: SummaryRequest,
   { lastAttempt }: { lastAttempt: boolean }
 ): Promise<void> {
-  const source = await loadSummarySource(meetingId)
+  const { meetingId } = request
+  const source = await loadSummarySource(request)
   if (!source) return
   try {
     const outcome = await saveSummary(source, await write(source))
-    if (outcome === 'transcript_changed')
-      throw new SummaryError('transcript_changed', 'The transcript grew while it was summarized')
+    if (outcome === 'transcript_changed') await summarizeGrownTranscript(request)
     logger.info('Meeting summary finished', { meetingId, outcome })
   } catch (error) {
     const reason = failureOf(error)
     logger.warn('Meeting summary failed', { meetingId, reason, error: getErrorMessage(error) })
     if (!lastAttempt && reason !== 'usage_limit') throw error
-    await failSummary(meetingId, reason, source)
+    await failSummary(request, reason)
   }
 }

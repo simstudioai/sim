@@ -15913,8 +15913,21 @@
           "primaryKey": false,
           "notNull": false
         },
+        "transcript_deleting": {
+          "name": "transcript_deleting",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "deleted_at": {
           "name": "deleted_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_left_at": {
+          "name": "owner_left_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false

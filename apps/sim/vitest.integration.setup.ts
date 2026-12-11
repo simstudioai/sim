@@ -7,20 +7,14 @@ import {
   readTestRedisUrl,
 } from '@sim/db/testing/test-infrastructure'
 import Redis from 'ioredis'
-import { afterAll, vi } from 'vitest'
+import { afterAll } from 'vitest'
 
 /**
  * Setup for `vitest run --mode integration`. Suites run against real PostgreSQL and Redis with
  * real application modules: none of the unit-test global mocks are installed here, so a suite
- * that needs a fixture declares it itself. The one mock here only keeps summaries from starting.
+ * that needs a fixture declares it itself.
  */
 isolateIntegrationWorker()
-
-/**
- * Stopping a meeting starts its summary detached, with a model. A suite about summaries asks for
- * that with `vi.unmock`; in any other it would only outlive the test.
- */
-vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: () => {} }))
 
 const databaseUrl = readTestDatabaseUrl()
 const redisUrl = readTestRedisUrl()

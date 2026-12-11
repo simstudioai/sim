@@ -70,6 +70,11 @@ interface AppendResult {
   reused: number[]
 }
 
+interface StoredLines extends AppendResult {
+  /** How many were not stored already. */
+  added: number
+}
+
 /** What a meeting still allows once its capture has ended, by who ended it. */
 const AFTER_END: Record<
   EndedBy,
@@ -255,7 +260,7 @@ async function endCapture(
     })
     .where(eq(meeting.id, row.id))
     .returning(recordingColumns)
-  await requestSummary(tx, row.id)
+  await requestSummary(tx, closed)
   return closed
 }
 
@@ -386,14 +391,14 @@ async function storeLines(
   tx: DbTransaction,
   meetingId: string,
   lines: TranscriptLine[]
-): Promise<AppendResult> {
+): Promise<StoredLines> {
   const inserted = await tx
     .insert(meetingSegment)
     .values(lines.map((line) => ({ meetingId, ...line })))
     .onConflictDoNothing()
     .returning({ seq: meetingSegment.seq })
   if (inserted.length === lines.length)
-    return { accepted: inserted.map((row) => row.seq), reused: [] }
+    return { accepted: inserted.map((row) => row.seq), reused: [], added: inserted.length }
 
   const held = await tx
     .select({
@@ -421,7 +426,7 @@ async function storeLines(
   const reused = lines.filter((line) => !isStored(line)).map((line) => line.seq)
   if (reused.length > 0)
     logger.error('Recorder reused transcript line numbers', { meetingId, reused: reused.length })
-  return { accepted, reused }
+  return { accepted, reused, added: inserted.length }
 }
 
 /** Whether a meeting still takes anything from its recorder. */
@@ -458,20 +463,22 @@ export async function appendLines(
   reader: MeetingReader,
   input: { meetingId: string; lines: TranscriptLine[]; speakers?: LineSpeaker[] }
 ): Promise<AppendResult> {
-  const { late, ...result } = await db.transaction(async (tx) => {
+  const { late, accepted, reused } = await db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, reader, input.meetingId, 'share')
     if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
     const lines = input.lines.filter((line) => takesLine(row, line))
     const refused = input.lines.length > 0 ? lines.length === 0 : !takesUploads(row)
     if (refused) throw ended(row)
     const stored =
-      lines.length > 0 ? await storeLines(tx, row.id, lines) : { accepted: [], reused: [] }
+      lines.length > 0
+        ? await storeLines(tx, row.id, lines)
+        : { accepted: [], reused: [], added: 0 }
     if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
-    return { ...stored, late: lines.length > 0 && !isActive(row) }
+    return { ...stored, late: stored.added > 0 && !isActive(row) }
   })
   /** Uploads share the meeting's lock, so none may write to it until theirs has committed. */
   if (late) await summarizeLateLines(input.meetingId)
-  return result
+  return { accepted, reused }
 }
 
 interface HeartbeatInput {
