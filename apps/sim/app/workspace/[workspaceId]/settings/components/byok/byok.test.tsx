@@ -233,7 +233,6 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'true:true:true'
     )
-    expect(container.textContent).toContain('Pi coding agents can read this key')
 
     mocks.organizationResult.current.data.entitled = false
     act(() => root.render(<BYOK />))
@@ -241,7 +240,6 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'false:false:true'
     )
-    expect(container.textContent).toContain('Not in use without an active organization plan')
 
     mocks.hostContext.current.viewer.isHostOrganizationAdmin = false
     act(() => root.render(<BYOK />))

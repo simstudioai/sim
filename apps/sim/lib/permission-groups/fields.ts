@@ -264,7 +264,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-trace-spans',
     label: 'Trace Spans',
     category: 'Logs',
-    hint: 'Prevent members from seeing trace spans.',
+    hint: 'Prevent members from seeing run inputs, outputs, and trace spans.',
   }),
   hideKnowledgeBaseTab: booleanRestriction('capability', {
     scope: 'workspace',

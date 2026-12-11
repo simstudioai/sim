@@ -23471,7 +23471,7 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Prevent members from seeing trace spans."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
@@ -24049,7 +24049,7 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Prevent members from seeing trace spans."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
@@ -24541,7 +24541,7 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Prevent members from seeing trace spans."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
@@ -28288,7 +28288,7 @@
                   },
                   "hideTraceSpans": {
                     "type": "boolean",
-                    "description": "Prevent members from seeing trace spans."
+                    "description": "Prevent members from seeing run inputs, outputs, and trace spans."
                   },
                   "hideKnowledgeBaseTab": {
                     "type": "boolean",
