@@ -1,11 +1,13 @@
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { contractUrl, requestJson } from '@/lib/api/client/request'
 import {
   type BulkChunkOperationData,
   type BulkDeleteKnowledgeItemsBody,
+  type BulkDocumentFilter,
   type BulkDocumentOperationData,
   type BulkMoveKnowledgeItemsBody,
   bulkDeleteKnowledgeItemsContract,
@@ -77,6 +79,7 @@ const logger = createLogger('KnowledgeQueries')
 
 export type {
   DocumentTagDefinitionData,
+  BulkDocumentFilter,
   DocumentTagFilter,
   KnowledgeChunksResponse,
   KnowledgeDocumentsResponse,
@@ -607,22 +610,19 @@ interface BulkDocumentOperationParams {
   knowledgeBaseId: string
   operation: 'enable' | 'disable' | 'delete'
   documentIds?: string[]
-  selectAll?: boolean
-  enabledFilter?: 'all' | 'enabled' | 'disabled'
+  /** Acts on every document matching these filters instead of `documentIds`. */
+  filter?: BulkDocumentFilter
 }
 
 async function bulkDocumentOperation({
   knowledgeBaseId,
   operation,
   documentIds,
-  selectAll,
-  enabledFilter,
+  filter,
 }: BulkDocumentOperationParams): Promise<BulkDocumentOperationData> {
   const result = await requestJson(bulkKnowledgeDocumentsContract, {
     params: { id: knowledgeBaseId },
-    body: selectAll
-      ? { operation, selectAll: true, enabledFilter }
-      : { operation, documentIds: documentIds ?? [] },
+    body: filter ? { operation, filter } : { operation, documentIds: documentIds ?? [] },
   })
 
   return result.data
@@ -633,6 +633,11 @@ export function useBulkDocumentOperation() {
 
   return useMutation({
     mutationFn: bulkDocumentOperation,
+    onError: (error, { operation }) => {
+      toast.error(`Failed to ${operation} documents`, {
+        description: getErrorMessage(error, 'Try again.'),
+      })
+    },
     onSettled: (_data, _error, { knowledgeBaseId, operation }) => {
       queryClient.invalidateQueries({
         queryKey: knowledgeKeys.detail(knowledgeBaseId),
