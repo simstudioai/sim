@@ -205,6 +205,12 @@ export const internalRateLimits = {
 export interface InternalErrorPolicy {
   project(error: unknown): JsonErrorResponseDescriptor | null
   unhandled?(): JsonErrorResponseDescriptor
+  /**
+   * Renders an `unavailable` failure in the surface's own envelope. Outages never reach
+   * `project` (see {@link projectInternalError}); without this they answer the internal outage
+   * body.
+   */
+  outage?(error: unknown): JsonErrorResponseDescriptor | null
 }
 
 /**
@@ -260,7 +266,9 @@ export function projectInternalError(
   policy: InternalErrorPolicy,
   error: unknown
 ): JsonErrorResponseDescriptor | null {
-  if (isUnavailableFailure(error)) return internalOrchestrationErrorPolicy.project(error)
+  if (isUnavailableFailure(error)) {
+    return policy.outage?.(error) ?? internalOrchestrationErrorPolicy.project(error)
+  }
   return policy.project(error)
 }
 
@@ -273,6 +281,7 @@ export function extendInternalErrorPolicy(
       return project(error) ?? base.project(error)
     },
     unhandled: base.unhandled,
+    outage: base.outage,
   }
 }
 

@@ -51,8 +51,8 @@ export async function readAdminWorkspaceImportSource(
   }
 
   if (contentType.includes('multipart/form-data')) {
-    const file = (await request.formData()).get('file') as File | null
-    if (!file) {
+    const file = (await request.formData()).get('file')
+    if (!(file instanceof File)) {
       throw new OrchestrationError(
         'validation',
         'No file provided in form data. Use field name "file".'

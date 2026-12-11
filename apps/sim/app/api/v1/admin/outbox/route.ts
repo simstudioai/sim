@@ -11,6 +11,7 @@ export const GET = defineInternalJsonRoute({
   contract: adminV1ListOutboxContract,
   operation: listAdminOutboxEvents.operation,
   useCase: listAdminOutboxEvents,
+  headSafe: false,
   errorPolicy: outboxErrorPolicy('Failed to list outbox events'),
   parseOptions: outboxParseOptions('Invalid outbox query'),
   mapInput: ({ query }) => query,

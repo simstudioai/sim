@@ -90,6 +90,7 @@ export function adminErrorPolicy(
       return null
     },
     unhandled: () => adminErrorEnvelope(500, 'INTERNAL_ERROR', failureMessage),
+    outage: projectClassified,
   }
 }
 
@@ -107,6 +108,7 @@ export function adminBinaryErrorPolicy(failureMessage: string): InternalErrorPol
       return adminErrorEnvelope(500, 'INTERNAL_ERROR', failureMessage)
     },
     unhandled: base.unhandled,
+    outage: base.outage,
   }
 }
 
@@ -124,6 +126,7 @@ export function adminDashboardErrorPolicy(failureMessage: string): InternalError
         ? null
         : adminErrorEnvelope(400, 'BAD_REQUEST', getErrorMessage(error, failureMessage))),
     unhandled: () => adminErrorEnvelope(500, 'INTERNAL_ERROR', 'Internal server error'),
+    outage: projectClassified,
   }
 }
 
@@ -147,6 +150,15 @@ const adminRouteAuth: InternalAuthPolicy<AdminPrincipal> = {
     const principal = await adminDashboardAuth.authenticate(request)
     if (principal.access !== 'write' && !READ_METHODS.has(request.method)) {
       throw new AdminWriteAccessRequiredError()
+    }
+    // Audit records name the shared Admin API actor, so this is where a service credential's
+    // requests stay attributable. Never log the presented key.
+    if (principal.credential.kind === 'service') {
+      logger.info('Admin service credential request', {
+        credentialId: principal.credential.credentialId,
+        method: request.method,
+        path: request.nextUrl.pathname,
+      })
     }
     return principal
   },

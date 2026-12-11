@@ -19,4 +19,5 @@ export const adminSubscriptionOfferErrorPolicy: InternalErrorPolicy = {
     return adminOrchestrationErrorPolicy.project(error)
   },
   unhandled: adminOrchestrationErrorPolicy.unhandled,
+  outage: adminOrchestrationErrorPolicy.outage,
 }

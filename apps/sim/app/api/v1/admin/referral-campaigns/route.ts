@@ -14,6 +14,7 @@ export const GET = defineInternalJsonRoute({
   contract: adminV1ListReferralCampaignsContract,
   operation: listAdminReferralCampaigns.operation,
   useCase: listAdminReferralCampaigns,
+  headSafe: false,
   errorPolicy: adminErrorPolicy('Failed to list promotion codes'),
   mapInput: ({ query }) => query,
 })

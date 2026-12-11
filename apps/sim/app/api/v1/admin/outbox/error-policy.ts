@@ -27,6 +27,7 @@ export function outboxErrorPolicy(failureMessage: string): InternalErrorPolicy {
       return admin.project(error)
     },
     unhandled: () => internalErrorResponse(500, outboxFailureBody(failureMessage)),
+    outage: admin.outage,
   }
 }
 

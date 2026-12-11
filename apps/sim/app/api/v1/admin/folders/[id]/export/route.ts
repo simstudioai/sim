@@ -13,6 +13,7 @@ export const GET = defineInternalBinaryRoute({
   contract: adminV1ExportFolderContract,
   operation: exportAdminFolder.operation,
   useCase: exportAdminFolder,
+  headSafe: false,
   errorPolicy: adminBinaryErrorPolicy('Failed to export folder'),
   mapInput: ({ params, query }) => ({ folderId: params.id, format: query.format }),
   present: (result) =>

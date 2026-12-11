@@ -8,6 +8,7 @@ export const GET = defineInternalJsonRoute({
   contract: adminV1ExportWorkflowContract,
   operation: exportAdminWorkflow.operation,
   useCase: exportAdminWorkflow,
+  headSafe: false,
   errorPolicy: adminErrorPolicy('Failed to export workflow'),
   mapInput: ({ params }) => ({ workflowId: params.id }),
 })
