@@ -10,6 +10,16 @@ import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import MeetingWindowLoading from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/loading'
 import { MeetingWindow } from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/meeting-window'
 import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
+import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
+
+/** None of what these turn on appears in this window. */
+const NO_FLAGS = {
+  dashboards: false,
+  'workflow-tests': false,
+  changelog: false,
+  'mothership-model-selector': false,
+  'mothership-plan-mode': false,
+} as const
 
 export const metadata: Metadata = { title: 'Meeting' }
 
@@ -36,9 +46,11 @@ export default async function MeetingWindowPage({ params }: MeetingWindowPagePro
   return (
     <OrganizationProvider context={context}>
       <SettingsNavigationProvider navigationTarget='_blank'>
-        <Suspense fallback={<MeetingWindowLoading />}>
-          <MeetingWindow organizationId={organizationId} meetingId={meetingId} />
-        </Suspense>
+        <FeatureFlagsProvider flags={NO_FLAGS}>
+          <Suspense fallback={<MeetingWindowLoading />}>
+            <MeetingWindow organizationId={organizationId} meetingId={meetingId} />
+          </Suspense>
+        </FeatureFlagsProvider>
       </SettingsNavigationProvider>
     </OrganizationProvider>
   )

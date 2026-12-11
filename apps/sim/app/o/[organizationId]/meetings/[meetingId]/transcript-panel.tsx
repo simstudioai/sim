@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Button, ChipInput, toast, writeTextToClipboard } from '@sim/emcn'
+import { Button, ChipInput, cn, toast, writeTextToClipboard } from '@sim/emcn'
 import { Duplicate, Search, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -162,7 +162,12 @@ export function TranscriptPanel({
   return (
     <aside
       aria-label='Transcript'
-      className='flex min-h-0 @max-3xl:w-full w-[400px] shrink-0 flex-col border-[var(--border)] @3xl:border-l'
+      className={cn(
+        'flex min-h-0 flex-col',
+        onClose
+          ? '@max-3xl:w-full w-[400px] shrink-0 border-[var(--border)] @3xl:border-l'
+          : 'min-w-0 flex-1'
+      )}
     >
       {onClose && (
         <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>

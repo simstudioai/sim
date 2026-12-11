@@ -51,7 +51,7 @@ function AskComposer({
     <div className='flex flex-col items-start gap-2'>
       {live && (
         <Chip
-          variant='border'
+          variant='outline'
           shape='round'
           disabled={asking || answering}
           onClick={() => onAsk(CATCH_ME_UP)}
@@ -206,7 +206,7 @@ export function Ask(props: AskProps) {
   const { organizationId, meeting } = props
   const chat = useMeetingChat(organizationId, meeting.id)
   if (chat.isPending) return <LoadingStatus>Loading chat…</LoadingStatus>
-  if (chat.error)
+  if (chat.isError)
     return <ResourceLoadError message={chat.error.message} onRetry={() => void chat.refetch()} />
   return (
     <SourceOpenSurfaceProvider surface='assistant'>
