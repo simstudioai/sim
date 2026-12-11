@@ -47,12 +47,15 @@ function approvedOrigins(request: NextRequest): Set<string> {
  * - A request with neither header is not from a browser page, so it cannot be a forgery.
  * - Anything else is refused, including `Origin: null` from a sandboxed frame.
  *
- * Requests without a session cookie pass untouched: API keys, bearer tokens, signed webhooks and
- * cross-site embeds and identity-provider callbacks, which `SameSite=Lax` never sends the cookie to.
+ * Requests without a session cookie pass untouched: signed webhooks, cross-site embeds and
+ * identity-provider callbacks, which `SameSite=Lax` never sends the cookie to. So do requests
+ * carrying an API key or bearer token, which authenticate with that instead: a page can attach
+ * those headers only after a CORS preflight the app approved, so they cannot be a forgery.
  */
 export function isForeignSessionMutation(request: NextRequest): boolean {
   if (!UNSAFE_METHODS.has(request.method)) return false
   if (!getSessionCookie(request)) return false
+  if (request.headers.has('authorization') || request.headers.has('x-api-key')) return false
   const fetchSite = request.headers.get('sec-fetch-site')
   if (fetchSite === 'same-origin' || fetchSite === 'none') return false
   const origin = request.headers.get('origin')

@@ -361,6 +361,22 @@ describe('cookie-authenticated API mutations from other origins', () => {
     expect(response.status).toBe(200)
   })
 
+  it.each([
+    ['an API key', { 'x-api-key': 'sk-sim-key' }],
+    ['a bearer token', { authorization: 'Bearer token' }],
+  ])(
+    'leaves a request authenticated by %s to that credential, cookie or not',
+    async (_, headers) => {
+      const response = await mutate({
+        cookie: SESSION_COOKIE,
+        'sec-fetch-site': 'cross-site',
+        origin: 'https://customer.example',
+        ...headers,
+      })
+      expect(response.status).toBe(200)
+    }
+  )
+
   it('leaves reads alone', async () => {
     const response = await proxy(
       new NextRequest('https://app.sim.test/api/workspaces', {

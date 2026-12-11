@@ -51,22 +51,22 @@ const readUploadFile = defineInternalBinaryRoute({
   }),
 })
 
-/**
- * Off the proxy (see `proxy.ts`), so what the proxy would refuse is refused here: the dedicated
- * MCP host, and a session mutation from an unapproved origin.
- */
-function refusedByProxyRules(request: NextRequest): NextResponse | null {
-  if (isOffAppHost(request))
-    return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
-  if (isForeignSessionMutation(request))
-    return NextResponse.json(withRequestId({ error: 'Forbidden' }), { status: 403 })
-  return null
+/** Off the proxy (see `proxy.ts`), so the dedicated MCP host is refused here, as the proxy would. */
+function notFoundOffAppHost(): NextResponse {
+  return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
 }
 
-export const POST: typeof readUploadFile = (request, context) => {
-  const refused = refusedByProxyRules(request)
-  return refused ? Promise.resolve(refused) : readUploadFile(request, context)
+/** Off the proxy, so its refusal of a session mutation from an unapproved origin runs here. */
+function forbiddenOrigin(): NextResponse {
+  return NextResponse.json(withRequestId({ error: 'Forbidden' }), { status: 403 })
 }
+
+export const POST: typeof readUploadFile = (request, context) =>
+  isOffAppHost(request)
+    ? Promise.resolve(notFoundOffAppHost())
+    : isForeignSessionMutation(request)
+      ? Promise.resolve(forbiddenOrigin())
+      : readUploadFile(request, context)
 
 /**
  * PUT /api/desktop/tool/file?toolCallId=…&name=…
@@ -77,8 +77,8 @@ export const POST: typeof readUploadFile = (request, context) => {
  * re-validates and claims that call.
  */
 export const PUT = withRouteHandler(async (request: NextRequest) => {
-  const refused = refusedByProxyRules(request)
-  if (refused) return refused
+  if (isOffAppHost(request)) return notFoundOffAppHost()
+  if (isForeignSessionMutation(request)) return forbiddenOrigin()
   let principal
   try {
     principal = await internalSessionAuth.authenticate()
