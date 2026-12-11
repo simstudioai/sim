@@ -12,7 +12,7 @@ const LIST_OPERATIONS = [
   'list_app_bundles',
 ]
 const ACTIVITY_NAME_OPERATIONS = ['list_activity_aliases', 'list_activity_versions']
-const WORK_ITEM_ID_OPERATIONS = ['get_work_item', 'cancel_work_item']
+const WORK_ITEM_ID_OPERATIONS = ['get_work_item', 'get_work_item_report', 'cancel_work_item']
 const ACTIVITY_ID_OPERATIONS = ['get_activity', 'run_work_item']
 
 function optionalNumber(value: unknown): number | undefined {
@@ -25,7 +25,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
   name: 'Autodesk Design Automation',
   description: 'Run AutoCAD, Revit, Inventor, 3ds Max, and Fusion jobs in the Autodesk cloud',
   longDescription:
-    'Run Autodesk Design Automation (Automation API) Activities as WorkItems that process design files with AutoCAD, Revit, Inventor, 3ds Max, or Fusion engines in the cloud, then wait for the result or check (one at a time or up to 50 at once) and cancel WorkItems later. Look up available engines, Activities, AppBundles, Activity parameters, versions, and aliases, the app nickname, and its service limits. Files go in and out by URL: pass signed URLs (for example from the Autodesk Object Storage signed URL operation) as WorkItem arguments. Running a WorkItem is billable and consumes Autodesk Flex tokens. Engine, Activity, AppBundle, nickname, and service-limit lookups need an app-only (client credentials) connection with the code:all scope; WorkItems also accept a user connection, which must supply a signed Activity ID.',
+    'Run Autodesk Design Automation (Automation API) Activities as WorkItems that process design files with AutoCAD, Revit, Inventor, 3ds Max, or Fusion engines in the cloud, then wait for the result or check (one at a time or up to 50 at once) and cancel WorkItems later. Look up available engines, Activities, AppBundles, Activity parameters, versions, and aliases, the app nickname, and its service limits. Files go in and out by URL: pass signed URLs (for example from the Autodesk Object Storage signed URL operation) as WorkItem arguments, valid until the WorkItem finishes (Object Storage URLs last 2 minutes unless set, up to 60). Read the WorkItem report (report.txt) as text once it finishes. Running a WorkItem is billable and consumes Autodesk Flex tokens. Engine, Activity, AppBundle, nickname, and service-limit lookups need an app-only (client credentials) connection with the code:all scope; WorkItems also accept a user connection, which must supply a signed Activity ID.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_design_automation',
   category: 'tools',
   integrationType: IntegrationType.Productivity,
@@ -48,6 +48,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
         get_service_limits: ['Read service limits'],
         run_work_item: [{ text: 'Run', field: 'activityId', core: true }],
         get_work_item: [{ text: 'Check status of', field: 'workItemId', core: true }],
+        get_work_item_report: [{ text: 'Read report of', field: 'workItemId', core: true }],
         get_work_items_status: [{ text: 'Check status of', field: 'workItemIds', core: true }],
         cancel_work_item: [{ text: 'Cancel', field: 'workItemId', core: true }],
       },
@@ -59,11 +60,12 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       title: 'Operation',
       type: 'dropdown',
       options: [
+        { label: 'List Activities', id: 'list_activities' },
         { label: 'Run WorkItem', id: 'run_work_item' },
         { label: 'Get WorkItem Status', id: 'get_work_item' },
+        { label: 'Get WorkItem Report', id: 'get_work_item_report' },
         { label: 'Get WorkItems Status (Batch)', id: 'get_work_items_status' },
         { label: 'Cancel WorkItem', id: 'cancel_work_item' },
-        { label: 'List Activities', id: 'list_activities' },
         { label: 'Get Activity', id: 'get_activity' },
         { label: 'List Activity Aliases', id: 'list_activity_aliases' },
         { label: 'List Activity Versions', id: 'list_activity_versions' },
@@ -195,6 +197,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
       'autodesk_design_automation_get_service_limits',
       'autodesk_design_automation_run_work_item',
       'autodesk_design_automation_get_work_item',
+      'autodesk_design_automation_get_work_item_report',
       'autodesk_design_automation_get_work_items_status',
       'autodesk_design_automation_cancel_work_item',
     ],
@@ -231,6 +234,7 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
     },
     progress: { type: 'string', description: 'Free-text WorkItem progress' },
     reportUrl: { type: 'string', description: 'Signed URL of the WorkItem report (report.txt)' },
+    report: { type: 'string', description: 'WorkItem report text (Get WorkItem Report)' },
     debugInfoUrl: { type: 'string', description: 'Signed URL of WorkItem debug information' },
     activityId: { type: 'string', description: 'Activity the WorkItem runs' },
     stats: {

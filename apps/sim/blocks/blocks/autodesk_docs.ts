@@ -386,11 +386,11 @@ export const AutodeskDocsBlock: BlockConfig = {
       title: 'Show',
       type: 'dropdown',
       options: [
-        { label: 'Folders and files', id: 'all' },
+        { label: 'Folders and files (default)', id: '' },
         { label: 'Folders only', id: 'folders' },
         { label: 'Files only', id: 'items' },
       ],
-      value: () => 'all',
+      value: () => '',
       condition: { field: 'operation', value: 'list_folder_contents' },
     },
     {
@@ -665,7 +665,8 @@ export const AutodeskDocsBlock: BlockConfig = {
     },
     objectId: {
       type: 'string',
-      description: 'Storage object ID of the uploaded bytes',
+      description:
+        'Storage object ID of the uploaded bytes (for Model Derivative, use version.id or version.derivativesId)',
       condition: { field: 'operation', value: 'upload_file' },
     },
     approximateNumberOfPages: {

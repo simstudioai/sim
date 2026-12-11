@@ -62,6 +62,12 @@ export const autodeskFormaUpdateIssueTool: ToolConfig<
         'New status: draft, open, pending, in_progress, in_review, completed, not_approved, in_dispute, or closed. Leave empty to keep the current status. Must be in the issue permittedStatuses',
     },
     ...FORMA_ISSUE_FIELD_PARAMS,
+    unassign: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Set true to remove the current assignee. Cannot be combined with Assigned To',
+    },
   },
 
   request: {

@@ -269,7 +269,7 @@ export const autodeskDesignAutomationRunWorkItemTool: ToolConfig<
   id: 'autodesk_design_automation_run_work_item',
   name: 'Autodesk Design Automation Run WorkItem',
   description:
-    'Run a Design Automation Activity as a WorkItem (billable: consumes Autodesk Flex tokens for processing time). Inputs and outputs are passed as URL arguments: get signed URLs from the Autodesk Object Storage signed URL operation or any HTTPS storage. Waits for the WorkItem to finish by default.',
+    'Run a Design Automation Activity as a WorkItem (billable: consumes Autodesk Flex tokens for processing time). Inputs and outputs are passed as URL arguments: get signed URLs from the Autodesk Object Storage signed URL operation (set a long enough expiry, up to 60 minutes) or any HTTPS storage. Waits for the WorkItem to finish by default.',
   version: '1.0.0',
   effect: 'write',
   oauth: AUTODESK_DESIGN_AUTOMATION_OAUTH,
@@ -287,7 +287,7 @@ export const autodeskDesignAutomationRunWorkItemTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'JSON object keyed by Activity parameter name. Each value is a string, {"value": "..."} for read parameters, or {"url": "https://...", "verb": "get" | "put" | "post" | "patch", "headers": {...}, "localName": "...", "pathInZip": "...", "optional": true} for files (signed URL, data: URL, or OSS URN). The special keys onComplete and onProgress take {"verb": "post", "url": "..."} callbacks. The whole WorkItem must stay under 64 KB',
+        'JSON object keyed by Activity parameter name. Each value is a string, {"value": "..."} for read parameters, or {"url": "https://...", "verb": "get" | "put" | "post" | "patch", "headers": {...}, "localName": "...", "pathInZip": "...", "optional": true} for files (signed URL, data: URL, or OSS URN). The special keys onComplete and onProgress take {"verb": "post", "url": "..."} callbacks. Signed URLs must stay valid until the WorkItem finishes (queue time plus processing): Object Storage signed URLs expire after 2 minutes unless Minutes Expiration is set, up to 60. The whole WorkItem must stay under 64 KB',
     },
     limitProcessingTimeSec: {
       type: 'number',

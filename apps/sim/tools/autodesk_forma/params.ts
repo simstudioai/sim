@@ -220,4 +220,18 @@ export const FORMA_RFI_FIELD_PARAMS = {
     description:
       'Comma-separated categories, exactly as configured for the project (case-sensitive)',
   },
+  coReviewers: {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Co-reviewers: comma-separated user Autodesk IDs, or a JSON array like [{"id":"<id>","type":"user"}] where type is user, role, or company. On update this replaces the list; [] clears it',
+  },
+  watchers: {
+    type: 'json',
+    required: false,
+    visibility: 'user-or-llm',
+    description:
+      'Watchers notified of changes: comma-separated user Autodesk IDs, or a JSON array like [{"id":"<id>","type":"role"}] where type is user, role, or company. On update this replaces the list; [] clears it',
+  },
 } as const satisfies ToolParams

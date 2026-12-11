@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { getRemainingExecutionMs, isTimeoutAbortReason } from '@/lib/core/execution-limits'
 import { obj, propertyText, requiredId, requireGraphQlObject, str } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -24,6 +25,8 @@ const COMPLETED = 'COMPLETED'
 const POLL_INTERVAL_MS = 5000
 const DEFAULT_MAX_WAIT_SECONDS = 60
 const MAX_WAIT_SECONDS = 300
+/** Time kept back from the run's deadline so the tool can still return its last status. */
+const DEADLINE_RESERVE_MS = 5000
 
 const QUERY = `query GetModelPhysicalProperties($modelId: ID!) {
   model(modelId: $modelId) {
@@ -157,7 +160,13 @@ export const autodeskManufacturingDataModelGetPhysicalPropertiesTool: ToolConfig
     const signal = context?.signal
     let output = result.output
     try {
-      const deadline = Date.now() + parseMaxWaitSeconds(params.maxWaitSeconds) * 1000
+      const waitMs = parseMaxWaitSeconds(params.maxWaitSeconds) * 1000
+      const remainingRunMs = getRemainingExecutionMs(signal)
+      const deadline =
+        Date.now() +
+        (remainingRunMs === undefined
+          ? waitMs
+          : Math.min(waitMs, Math.max(0, remainingRunMs - DEADLINE_RESERVE_MS)))
       while (output.status !== COMPLETED) {
         const remaining = deadline - Date.now()
         if (remaining <= 0 || signal?.aborted) break
@@ -189,7 +198,7 @@ export const autodeskManufacturingDataModelGetPhysicalPropertiesTool: ToolConfig
       }
     }
 
-    if (signal?.aborted && output.status !== COMPLETED) {
+    if (signal?.aborted && !isTimeoutAbortReason(signal.reason) && output.status !== COMPLETED) {
       return {
         ...result,
         output,

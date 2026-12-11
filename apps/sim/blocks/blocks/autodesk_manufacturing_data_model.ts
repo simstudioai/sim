@@ -210,11 +210,11 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       title: 'Properties',
       type: 'dropdown',
       options: [
-        { label: 'All', id: 'all' },
+        { label: 'All (default)', id: '' },
         { label: 'Custom', id: 'custom' },
         { label: 'Base', id: 'base' },
       ],
-      value: () => 'all',
+      value: () => '',
       condition: { field: 'operation', value: 'get_component' },
     },
     {
@@ -238,11 +238,11 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       title: 'Composition',
       type: 'dropdown',
       options: [
-        { label: 'Working', id: 'WORKING' },
+        { label: 'Working (default)', id: '' },
         { label: 'Released (Fusion Manage)', id: 'RELEASED' },
         { label: 'Pending (Fusion Manage)', id: 'PENDING' },
       ],
-      value: () => 'WORKING',
+      value: () => '',
       condition: { field: 'operation', value: 'get_bom' },
       mode: 'advanced',
     },
@@ -265,9 +265,14 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     {
       id: 'waitForCompletion',
       title: 'Wait for Calculation',
-      type: 'switch',
+      type: 'dropdown',
+      options: [
+        { label: 'Default (wait)', id: '' },
+        { label: 'Wait for the calculation', id: 'true' },
+        { label: 'Return the current status', id: 'false' },
+      ],
+      value: () => '',
       condition: { field: 'operation', value: 'get_physical_properties' },
-      defaultValue: true,
     },
     {
       id: 'maxWaitSeconds',
@@ -382,7 +387,10 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     composition: { type: 'string', description: 'BOM composition' },
     depth: { type: 'number', description: 'BOM or assembly depth' },
     modelId: { type: 'string', description: 'Model ID' },
-    waitForCompletion: { type: 'boolean', description: 'Wait for physical properties' },
+    waitForCompletion: {
+      type: 'string',
+      description: 'Wait for physical properties: true or false',
+    },
     maxWaitSeconds: { type: 'number', description: 'Longest wait for physical properties' },
     query: { type: 'string', description: 'Custom GraphQL document' },
     variables: { type: 'json', description: 'Custom GraphQL variables' },
@@ -436,7 +444,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     relations: {
       type: 'json',
       description:
-        'BOM rows (id, sequenceNumber, quantity, quantityDisplay, toComponentState, toComponent) or assembly relations (id, createdOn, isDistributedDesign, toModelInstanceIndex, fromModelId, fromModelName, toModelId, toModelName)',
+        'BOM rows (id, sequenceNumber, quantity, quantityDisplay, toComponentState, toComponent with its modelId) or assembly relations (id, createdOn, isDistributedDesign, toModelInstanceIndex, fromModelId, fromModelName, toModelId, toModelName)',
     },
     status: { type: 'string', description: 'Physical properties calculation status' },
     mass: { type: 'json', description: 'Mass (value, displayValue, unit)' },

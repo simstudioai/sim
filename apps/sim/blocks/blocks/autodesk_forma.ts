@@ -107,12 +107,29 @@ const DATE_RANGE_WAND = {
   generationType: 'timestamp',
 } as const
 
+/** RFI date filters take timestamp ranges only (`YYYY-MM-DDThh:mm:ss.sz..YYYY-MM-DDThh:mm:ss.sz`). */
+const TIMESTAMP_RANGE_WAND = {
+  enabled: true,
+  prompt:
+    'Generate an RFI date filter for the period described as an ISO 8601 UTC timestamp range start..end (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z). Return ONLY the filter string.',
+  generationType: 'timestamp',
+} as const
+
+const RFI_RANGE_PLACEHOLDER = 'e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z'
+
 const TIMESTAMP_WAND = {
   enabled: true,
   prompt:
     'Generate an ISO 8601 UTC timestamp (YYYY-MM-DDThh:mm:ss.sssZ) for the date and time described. Return ONLY the timestamp string.',
   generationType: 'timestamp',
 } as const
+
+/** The due-date field the active operation shows, collapsed onto the tools' shared `dueDate` param. */
+function dueDateField(params: Record<string, unknown>, operation: string): unknown {
+  if (RFI_WRITE_OPERATIONS.includes(operation)) return params.rfiDueDate
+  if (operation === 'search_rfis') return params.rfiDueDateFilter
+  return params.dueDateFilter
+}
 
 /** The status field the active operation shows, collapsed onto the tools' shared `status` param. */
 function statusField(params: Record<string, unknown>, operation: string): unknown {
@@ -611,10 +628,11 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Wait for PDF',
       type: 'dropdown',
       options: [
+        { label: 'Default (wait and save the PDF)', id: '' },
         { label: 'Yes, save the PDF as a file', id: 'true' },
         { label: 'No, return the export ID', id: 'false' },
       ],
-      value: () => 'true',
+      value: () => '',
       condition: { field: 'operation', value: 'export_sheets' },
     },
     {
@@ -686,8 +704,26 @@ export const AutodeskFormaBlock: BlockConfig = {
       id: 'watchers',
       title: 'Watchers',
       type: 'short-input',
-      placeholder: 'Comma-separated Autodesk IDs',
-      condition: { field: 'operation', value: ISSUE_WRITE_OPERATIONS },
+      placeholder: 'Comma-separated Autodesk IDs (RFIs also take [{"id":"…","type":"role"}])',
+      condition: {
+        field: 'operation',
+        value: [...ISSUE_WRITE_OPERATIONS, ...RFI_WRITE_OPERATIONS],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'coReviewers',
+      title: 'Co-reviewers',
+      type: 'short-input',
+      placeholder: 'Comma-separated user IDs, or [{"id":"…","type":"company"}]',
+      condition: { field: 'operation', value: RFI_WRITE_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'unassign',
+      title: 'Remove Assignee',
+      type: 'switch',
+      condition: { field: 'operation', value: 'update_issue' },
       mode: 'advanced',
     },
     {
@@ -726,10 +762,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Due Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
-      condition: {
-        field: 'operation',
-        value: ['list_issues', 'search_rfis', 'list_submittal_items'],
-      },
+      condition: { field: 'operation', value: ['list_issues', 'list_submittal_items'] },
       mode: 'advanced',
       wandConfig: DATE_RANGE_WAND,
     },
@@ -738,7 +771,7 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Created',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
-      condition: { field: 'operation', value: ['list_issues', 'search_rfis'] },
+      condition: { field: 'operation', value: 'list_issues' },
       mode: 'advanced',
       wandConfig: DATE_RANGE_WAND,
     },
@@ -747,12 +780,36 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Updated',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD, or a range: start..end, start.., ..end',
-      condition: {
-        field: 'operation',
-        value: ['list_issues', 'search_rfis', 'list_submittal_items'],
-      },
+      condition: { field: 'operation', value: ['list_issues', 'list_submittal_items'] },
       mode: 'advanced',
       wandConfig: DATE_RANGE_WAND,
+    },
+    {
+      id: 'rfiDueDateFilter',
+      title: 'Due Date',
+      type: 'short-input',
+      placeholder: RFI_RANGE_PLACEHOLDER,
+      condition: { field: 'operation', value: 'search_rfis' },
+      mode: 'advanced',
+      wandConfig: TIMESTAMP_RANGE_WAND,
+    },
+    {
+      id: 'rfiCreatedAtFilter',
+      title: 'Created',
+      type: 'short-input',
+      placeholder: RFI_RANGE_PLACEHOLDER,
+      condition: { field: 'operation', value: 'search_rfis' },
+      mode: 'advanced',
+      wandConfig: TIMESTAMP_RANGE_WAND,
+    },
+    {
+      id: 'rfiUpdatedAtFilter',
+      title: 'Updated',
+      type: 'short-input',
+      placeholder: RFI_RANGE_PLACEHOLDER,
+      condition: { field: 'operation', value: 'search_rfis' },
+      mode: 'advanced',
+      wandConfig: TIMESTAMP_RANGE_WAND,
     },
     {
       id: 'startDateFilter',
@@ -987,10 +1044,11 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Sort Order',
       type: 'dropdown',
       options: [
+        { label: 'Default (descending)', id: '' },
         { label: 'Descending', id: 'DESC' },
         { label: 'Ascending', id: 'ASC' },
       ],
-      value: () => 'DESC',
+      value: () => '',
       condition: { field: 'operation', value: 'search_rfis' },
       mode: 'advanced',
     },
@@ -1159,13 +1217,14 @@ export const AutodeskFormaBlock: BlockConfig = {
       title: 'Name Match',
       type: 'dropdown',
       options: [
+        { label: 'Default (contains)', id: '' },
         { label: 'Contains', id: 'contains' },
         { label: 'Starts with', id: 'startsWith' },
         { label: 'Ends with', id: 'endsWith' },
         { label: 'Equals', id: 'equals' },
       ],
-      value: () => 'contains',
-      condition: { field: 'operation', value: ACCOUNT_OPERATIONS },
+      value: () => '',
+      condition: { field: 'operation', value: [...ACCOUNT_OPERATIONS, 'list_project_users'] },
       mode: 'advanced',
     },
     {
@@ -1267,13 +1326,15 @@ export const AutodeskFormaBlock: BlockConfig = {
             status: blockFieldOrToolArg(context, statusField(params, operation), params.status),
             dueDate: ISSUE_WRITE_OPERATIONS.includes(operation)
               ? params.dueDate
-              : blockFieldOrToolArg(
-                  context,
-                  RFI_WRITE_OPERATIONS.includes(operation)
-                    ? params.rfiDueDate
-                    : params.dueDateFilter,
-                  params.dueDate
-                ),
+              : blockFieldOrToolArg(context, dueDateField(params, operation), params.dueDate),
+            createdAt:
+              operation === 'search_rfis'
+                ? blockFieldOrToolArg(context, params.rfiCreatedAtFilter, params.createdAt)
+                : params.createdAt,
+            updatedAt:
+              operation === 'search_rfis'
+                ? blockFieldOrToolArg(context, params.rfiUpdatedAtFilter, params.updatedAt)
+                : params.updatedAt,
             startDate:
               operation === 'list_issues'
                 ? blockFieldOrToolArg(context, params.startDateFilter, params.startDate)
@@ -1289,6 +1350,7 @@ export const AutodeskFormaBlock: BlockConfig = {
             includeIssueMarkups: parseOptionalBooleanInput(params.includeIssueMarkups),
             includePhotoMarkups: parseOptionalBooleanInput(params.includePhotoMarkups),
             waitForCompletion: parseOptionalBooleanInput(params.waitForCompletion),
+            unassign: parseOptionalBooleanInput(params.unassign),
           }
         }),
     },
@@ -1317,6 +1379,9 @@ export const AutodeskFormaBlock: BlockConfig = {
     dueDate: { type: 'string', description: 'Due date to set' },
     dueDateFilter: { type: 'string', description: 'Due date filter' },
     rfiDueDate: { type: 'string', description: 'RFI due date (ISO 8601 timestamp)' },
+    rfiDueDateFilter: { type: 'string', description: 'RFI due timestamp range filter' },
+    rfiCreatedAtFilter: { type: 'string', description: 'RFI created timestamp range filter' },
+    rfiUpdatedAtFilter: { type: 'string', description: 'RFI updated timestamp range filter' },
     startDateFilter: { type: 'string', description: 'Issue start date filter' },
     closedAt: { type: 'string', description: 'Issue closed date filter' },
     issueIds: { type: 'string', description: 'Issue ID filter' },
@@ -1344,7 +1409,9 @@ export const AutodeskFormaBlock: BlockConfig = {
     locationDetails: { type: 'string', description: 'Issue location text' },
     rootCauseId: { type: 'string', description: 'Root cause ID' },
     published: { type: 'string', description: 'Whether the issue is published' },
-    watchers: { type: 'string', description: 'Comma-separated watcher Autodesk IDs' },
+    watchers: { type: 'string', description: 'Watcher Autodesk IDs, or an RFI watcher JSON array' },
+    coReviewers: { type: 'string', description: 'RFI co-reviewer IDs or JSON array' },
+    unassign: { type: 'boolean', description: 'Remove the issue assignee' },
     customAttributes: { type: 'json', description: 'Issue custom attribute values' },
     issueTypeId: { type: 'string', description: 'Issue type (category) ID filter' },
     displayId: { type: 'string', description: 'Issue numbers filter (comma-separated)' },

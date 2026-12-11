@@ -38,7 +38,7 @@ export const AUTODESK_MD_URN_PARAM = {
   required: true,
   visibility: 'user-or-llm',
   description:
-    'The source design: its base64url Model Derivative URN, or a raw object ID such as an OSS objectId (urn:adsk.objects:os.object:<bucketKey>/<objectKey>), which is encoded for you',
+    'The source design: its base64url Model Derivative URN, or a raw APS URN, which is encoded for you. For an Autodesk Docs (ACC, BIM 360, Fusion) file, use its version ID (version.id, urn:adsk.wipprod:fs.file:vf.…?version=N) or version.derivativesId, not the storage object ID. For an Object Storage file, use its objectId (urn:adsk.objects:os.object:<bucketKey>/<objectKey>)',
 } as const satisfies ToolConfig['params'][string]
 
 export const AUTODESK_MD_MODEL_GUID_PARAM = {
@@ -121,10 +121,27 @@ function manifestFlag(value: unknown): boolean {
   return value === true || value === 'true'
 }
 
+/**
+ * A manifest message array is a template and its arguments (`["The file: {0} is empty.", "A5.svf"]`):
+ * fills each `{n}` from argument n, then appends any argument the template did not use.
+ */
+function formatManifestMessage(parts: unknown[]): string {
+  const [template = '', ...args] = parts.filter((part): part is string => typeof part === 'string')
+  const used = new Set<number>()
+  const filled = template.replace(/\{(\d+)\}/g, (placeholder, index: string) => {
+    const position = Number(index)
+    const arg = args[position]
+    if (arg === undefined) return placeholder
+    used.add(position)
+    return arg
+  })
+  return [filled, ...args.filter((_, position) => !used.has(position))].join('\n')
+}
+
 function mapMessage(value: unknown): AutodeskManifestMessage {
   const message = toRecord(value)
   const text = Array.isArray(message.message)
-    ? message.message.filter((part): part is string => typeof part === 'string').join('\n')
+    ? formatManifestMessage(message.message)
     : toStringOrNull(message.message)
   return {
     type: toStringOrNull(message.type),
@@ -253,7 +270,7 @@ const MANIFEST_RESOURCE_PROPERTIES = {
   role: {
     type: 'string',
     description:
-      'Resource role (e.g., 3d, 2d, graphics, thumbnail, obj, Autodesk.CloudPlatform.PropertyDatabase)',
+      'Resource role, case as returned (e.g., 3d, 2d, graphics, thumbnail, OBJ, Autodesk.CloudPlatform.PropertyDatabase)',
     nullable: true,
   },
   mime: { type: 'string', description: 'MIME type of the resource', nullable: true },

@@ -30,7 +30,7 @@ export const autodeskModelDerivativeDownloadDerivativeTool: InternalToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description:
-        'Derivative URN from the manifest resources (e.g., "urn:adsk.viewing:fs.file:<urn>/output/geometry/model.obj")',
+        'Derivative URN: the urn of a manifest resource (e.g., "urn:adsk.viewing:fs.file:<urn>/output/geometry/model.obj"). An OBJ export lists a .obj and a .mtl resource (both outputType obj, role OBJ): pick the one whose name ends in .obj for the mesh',
     },
     fileName: {
       type: 'string',

@@ -882,6 +882,10 @@ const ASANA_TOOL_IDS = [
   'asana_update_task',
 ] as const
 
+const AUTODESK_DESIGN_AUTOMATION_TOOL_IDS = [
+  'autodesk_design_automation_get_work_item_report',
+] as const
+
 const AUTODESK_DOCS_TOOL_IDS = ['autodesk_docs_download_file', 'autodesk_docs_upload_file'] as const
 
 const AUTODESK_FORMA_TOOL_IDS = ['autodesk_forma_export_sheets'] as const
@@ -1754,6 +1758,10 @@ registerFamily(handlerLoaders, SSH_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, ASANA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/asana/execute-tool')).executeAsanaTool
+})
+registerFamily(handlerLoaders, AUTODESK_DESIGN_AUTOMATION_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/autodesk-design-automation/execute-tool'))
+    .executeAutodeskDesignAutomationTool
 })
 registerFamily(handlerLoaders, AUTODESK_DOCS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/autodesk-docs/execute-tool')).executeAutodeskDocsTool

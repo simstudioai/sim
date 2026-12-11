@@ -147,6 +147,15 @@ export interface DesignAutomationWorkItemIdParams extends DesignAutomationAuthPa
   workItemId: string
 }
 
+export interface DesignAutomationWorkItemReportResponse extends ToolResponse {
+  output: {
+    id: string
+    status: string
+    report: string
+    reportUrl: string
+  }
+}
+
 export interface DesignAutomationCancelWorkItemResponse extends ToolResponse {
   output: {
     id: string

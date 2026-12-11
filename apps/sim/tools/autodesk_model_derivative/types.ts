@@ -17,7 +17,7 @@ export interface AutodeskModelDerivativeUrnParams extends AutodeskModelDerivativ
 }
 
 export interface AutodeskModelDerivativeTranslateParams extends AutodeskModelDerivativeUrnParams {
-  outputType: string
+  outputType?: string
   views?: string
   thumbnailSize?: number | string
   stlFormat?: string

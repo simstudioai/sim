@@ -127,7 +127,7 @@ interface MfgBomRelation {
   quantity: unknown
   quantityDisplay: string | null
   toComponentState: string | null
-  toComponent: MfgComponentSummary | null
+  toComponent: (MfgComponentSummary & { modelId: string | null }) | null
 }
 
 interface MfgAssemblyRelation {

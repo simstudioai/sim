@@ -4,6 +4,7 @@ export { autodeskDesignAutomationGetEngineTool } from '@/tools/autodesk_design_a
 export { autodeskDesignAutomationGetNicknameTool } from '@/tools/autodesk_design_automation/get_nickname'
 export { autodeskDesignAutomationGetServiceLimitsTool } from '@/tools/autodesk_design_automation/get_service_limits'
 export { autodeskDesignAutomationGetWorkItemTool } from '@/tools/autodesk_design_automation/get_work_item'
+export { autodeskDesignAutomationGetWorkItemReportTool } from '@/tools/autodesk_design_automation/get_work_item_report'
 export { autodeskDesignAutomationGetWorkItemsStatusTool } from '@/tools/autodesk_design_automation/get_work_items_status'
 export { autodeskDesignAutomationListActivitiesTool } from '@/tools/autodesk_design_automation/list_activities'
 export { autodeskDesignAutomationListActivityAliasesTool } from '@/tools/autodesk_design_automation/list_activity_aliases'

@@ -25,6 +25,7 @@ import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import type { RawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import type { UserFile } from '@/executor/types'
 import {
   extensionTypes,
   includedOf,
@@ -72,10 +73,10 @@ function authOf(input: { accessToken: string; userId?: string | null }): Autodes
   return { accessToken: input.accessToken, ...(userId ? { userId } : {}) }
 }
 
-async function loadSourceFile(
+async function resolveSourceFile(
   file: AutodeskDocsUploadFileInput['file'],
   context: AutodeskDocsOperationContext
-): Promise<{ buffer: Buffer; name: string }> {
+): Promise<UserFile> {
   if (!file || typeof file === 'string') {
     throw new AutodeskOperationError('A file to upload is required', 400)
   }
@@ -90,12 +91,20 @@ async function loadSourceFile(
   context.signal?.throwIfAborted()
   if (denied) throw new AutodeskOperationError('File not found', denied.status)
   if (userFile.size > MAX_FILE_BYTES) throw tooLarge(userFile.size)
+  return userFile
+}
+
+/** Reads the bytes of an access-checked file, capped at {@link MAX_FILE_BYTES}. */
+async function readSourceFile(
+  userFile: UserFile,
+  context: AutodeskDocsOperationContext
+): Promise<Buffer> {
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
       maxBytes: MAX_FILE_BYTES,
       signal: context.signal,
     })
-    return { buffer: downloaded.buffer, name: userFile.name }
+    return downloaded.buffer
   } catch (error) {
     context.signal?.throwIfAborted()
     if (isDocNotReadyError(error)) throw new AutodeskOperationError(docNotReadyMessage(), 409)
@@ -164,15 +173,13 @@ export async function executeAutodeskDocsUploadFile(
   )
   const types = validated(() => extensionTypes(input.projectId, input.folderKind ?? 'auto'))
 
-  const source = await loadSourceFile(input.file, context)
-  if (source.buffer.length === 0) throw new AutodeskOperationError('File is empty', 400)
-  if (source.buffer.length > MAX_FILE_BYTES) throw tooLarge(source.buffer.length)
+  const sourceFile = await resolveSourceFile(input.file, context)
 
   const auth = authOf(input)
   let fileName = input.fileName?.trim()
   if (!fileName && target.type === 'items') {
     const tipName = await currentFileName(auth, project, target.id, context.signal)
-    if (tipName && extensionOf(tipName) !== extensionOf(source.name)) {
+    if (tipName && extensionOf(tipName) !== extensionOf(sourceFile.name)) {
       throw new AutodeskOperationError(
         `The file's extension differs from the current version (${tipName}); set File Name to name the new version`,
         400
@@ -180,7 +187,13 @@ export async function executeAutodeskDocsUploadFile(
     }
     fileName = tipName ?? undefined
   }
-  const validName = validated(() => validDataManagementName(fileName || source.name, 'File name'))
+  const validName = validated(() =>
+    validDataManagementName(fileName || sourceFile.name, 'File name')
+  )
+
+  const buffer = await readSourceFile(sourceFile, context)
+  if (buffer.length === 0) throw new AutodeskOperationError('File is empty', 400)
+  if (buffer.length > MAX_FILE_BYTES) throw tooLarge(buffer.length)
 
   const storage = resourceOf(
     await dataManagementRequest(
@@ -205,7 +218,7 @@ export async function executeAutodeskDocsUploadFile(
   const object = parseStorageId(storageId)
 
   const signed = await getSignedUploadUrl(auth, object, context.signal)
-  await putSignedUpload(signed.url, source.buffer, context.signal)
+  await putSignedUpload(signed.url, buffer, context.signal)
   const objectId = await completeSignedUpload(auth, object, signed.uploadKey, context.signal)
 
   const storageRelationship = { data: { type: 'objects', id: objectId } }

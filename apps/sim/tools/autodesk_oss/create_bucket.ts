@@ -82,10 +82,10 @@ export const autodeskOssCreateBucketTool: ToolConfig<
     },
     policyKey: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
       description:
-        'Retention policy: "transient" (objects kept 24 hours), "temporary" (30 days), or "persistent" (until deleted)',
+        'Retention policy: "transient" (objects kept 24 hours, the default), "temporary" (30 days), or "persistent" (until deleted)',
     },
     allow: {
       type: 'json',
@@ -107,7 +107,7 @@ export const autodeskOssCreateBucketTool: ToolConfig<
         contentType: 'application/json',
       }),
     body: (params) => {
-      const policyKey = params.policyKey?.trim() as AutodeskOssPolicyKey
+      const policyKey = (params.policyKey?.trim() || 'transient') as AutodeskOssPolicyKey
       if (!POLICY_KEYS.includes(policyKey)) {
         throw new Error('Policy must be transient, temporary, or persistent')
       }

@@ -342,4 +342,42 @@ describe('integration credential visibility', () => {
     expect(visibility(new Set(['slack_v2']), true).isOAuthServiceVisible(service)).toBe(false)
     expect(visibility(null, true).isOAuthServiceVisible(service)).toBe(true)
   })
+
+  it("keeps credentials visible when a non-preview block also names a preview block's service", () => {
+    const previewBlock = {
+      type: 'shared_service_v2',
+      preview: true,
+      subBlocks: [{ id: 'credential', type: 'oauth-input', serviceId: 'shared-service' }],
+    }
+    const hiddenBlock = {
+      type: 'shared_service',
+      hideFromToolbar: true,
+      subBlocks: [{ id: 'credential', type: 'oauth-input', serviceId: 'shared-service' }],
+    }
+    const blocks: Record<string, unknown> = {
+      [previewBlock.type]: previewBlock,
+      [hiddenBlock.type]: hiddenBlock,
+    }
+    getBlockRegistryMock.mockReturnValue(blocks as never)
+    getBlockMock.mockImplementation((type: string) => blocks[type] as never)
+    const service: OAuthServiceMetadata = {
+      serviceId: 'shared-service',
+      providerId: 'shared-service',
+      serviceAccountProviderId: 'shared-service-account',
+      authType: 'oauth',
+      name: 'Shared Service',
+      description: 'Service named by a preview and a non-preview block',
+      baseProvider: 'shared-service',
+    }
+    const visibility = createIntegrationCredentialVisibility({
+      allowedIntegrationTypes: null,
+      oauthServices: [service],
+      blockVisibility: { revealed: new Set(), previewTagged: new Set(), disabled: new Set() },
+    })
+
+    for (const type of ['oauth', 'managed_oauth'] as const) {
+      expect(visibility.isCredentialVisible({ providerId: 'shared-service', type })).toBe(true)
+    }
+    expect(visibility.isOAuthServiceVisible(service)).toBe(true)
+  })
 })

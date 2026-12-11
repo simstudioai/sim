@@ -7,6 +7,7 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
+  requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
@@ -74,7 +75,9 @@ export const autodeskAecDataModelListProjectsTool: ToolConfig<
 
   transformResponse: async (response) => {
     const { data } = await readAecGraphQl(response)
-    const { results, nextCursor, pageSize } = graphQlList(data.projects)
+    const { results, nextCursor, pageSize } = graphQlList(
+      requireGraphQlObject(data, 'projects', 'Hub not found')
+    )
     return {
       success: true,
       output: {

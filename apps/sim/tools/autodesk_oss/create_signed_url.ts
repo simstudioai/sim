@@ -32,7 +32,7 @@ export const autodeskOssCreateSignedUrlTool: ToolConfig<
   id: 'autodesk_oss_create_signed_url',
   name: 'Autodesk OSS Create Signed URL',
   description:
-    'Create a time-limited signed URL for an Object Storage Service (OSS) object that anyone holding it can use without a token: share a download, or hand Design Automation an input or output location.',
+    'Create a time-limited signed URL for an Object Storage Service (OSS) object that anyone holding it can use without a token: share a download, or hand Design Automation an input or output location. URLs expire after 2 minutes unless Minutes Expiration is set: a Design Automation output URL must outlive the whole WorkItem (queue plus processing), so set up to 60.',
   version: '1.0.0',
   effect: 'write',
 
@@ -57,7 +57,8 @@ export const autodeskOssCreateSignedUrlTool: ToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Minutes the URL stays valid, 1-60 (default 2)',
+      description:
+        'Minutes the URL stays valid, 1-60 (default 2). For a Design Automation input or output, set it to cover the whole WorkItem, e.g. 60',
     },
     singleUse: {
       type: 'boolean',

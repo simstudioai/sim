@@ -77,6 +77,7 @@ export interface AutodeskFormaCreateIssueParams extends AutodeskFormaIssueWriteP
 
 export interface AutodeskFormaUpdateIssueParams extends AutodeskFormaIssueWriteParams {
   issueId: string
+  unassign?: boolean
 }
 
 export interface AutodeskFormaListIssueTypesParams
@@ -171,6 +172,8 @@ interface AutodeskFormaRfiWriteParams extends AutodeskFormaProjectParams {
   reference?: string
   discipline?: string
   category?: string
+  coReviewers?: unknown
+  watchers?: unknown
 }
 
 export interface AutodeskFormaCreateRfiParams extends AutodeskFormaRfiWriteParams {
@@ -258,6 +261,7 @@ export interface AutodeskFormaListProjectUsersParams extends AutodeskFormaAdminP
   email?: string
   userStatus?: string
   companyId?: string
+  filterTextMatch?: string
 }
 
 export interface AutodeskFormaListCompaniesParams extends AutodeskFormaAdminParams {

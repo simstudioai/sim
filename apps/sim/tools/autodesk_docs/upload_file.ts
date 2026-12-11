@@ -82,7 +82,8 @@ export const autodeskDocsUploadFileTool: InternalToolConfig<
     },
     objectId: {
       type: 'string',
-      description: 'Storage object ID holding the uploaded bytes',
+      description:
+        'Storage object ID holding the uploaded bytes. For Model Derivative, use version.id or version.derivativesId instead',
     },
   },
 }

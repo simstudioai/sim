@@ -107,13 +107,15 @@ export const autodeskFormaSearchRfisTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Created date or range "start..end"',
+      description:
+        'Created timestamp range "start..end" (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z)',
     },
     updatedAt: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Updated date or range "start..end"',
+      description:
+        'Updated timestamp range "start..end" (e.g., 2026-01-01T00:00:00.000Z..2026-01-31T23:59:59.999Z)',
     },
     filter: {
       type: 'json',

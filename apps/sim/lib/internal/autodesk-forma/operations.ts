@@ -135,12 +135,7 @@ async function downloadExport(
         413
       )
     }
-    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim()
-    return {
-      buffer,
-      mimeType:
-        contentType && contentType !== 'application/octet-stream' ? contentType : 'application/pdf',
-    }
+    return { buffer, mimeType: 'application/pdf' }
   } catch (error) {
     context.signal?.throwIfAborted()
     if (error instanceof AutodeskFormaOperationError) throw error

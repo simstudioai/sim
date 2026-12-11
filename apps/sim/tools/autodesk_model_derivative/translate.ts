@@ -41,6 +41,7 @@ import type { ToolConfig } from '@/tools/types'
 const logger = createLogger('AutodeskModelDerivativeTranslate')
 
 const OUTPUT_TYPES = ['svf2', 'svf', 'thumbnail', 'obj', 'stl', 'step', 'iges', 'ifc', 'dwg']
+const DEFAULT_OUTPUT_TYPE = 'svf2'
 const VIEWABLE_TYPES = new Set(['svf', 'svf2'])
 const VIEW_TYPES = ['2d', '3d']
 const THUMBNAIL_SIZES = [100, 200, 400]
@@ -80,6 +81,11 @@ function pick(value: unknown, allowed: readonly string[], label: string): string
   const text = String(value).trim()
   if (!allowed.includes(text)) throw new Error(`${label} must be one of ${allowed.join(', ')}`)
   return text
+}
+
+/** The requested output format; blank means SVF2. */
+function outputTypeOf(value: unknown): string {
+  return pick(value, OUTPUT_TYPES, 'Output format') ?? DEFAULT_OUTPUT_TYPE
 }
 
 /** `views` from a comma-separated list such as "2d,3d" or "3D"; defaults to both. */
@@ -194,8 +200,7 @@ function advancedOptionsFor(
 
 /** The `JobPayload` for one output format. */
 function buildTranslationJob(params: AutodeskModelDerivativeTranslateParams) {
-  const outputType = pick(params.outputType, OUTPUT_TYPES, 'Output format')
-  if (!outputType) throw new Error('Output format is required')
+  const outputType = outputTypeOf(params.outputType)
   const rootFilename = params.rootFilename?.trim()
   const compressedUrn = params.compressedUrn === true || Boolean(rootFilename)
   if (compressedUrn && !rootFilename) {
@@ -295,7 +300,7 @@ async function waitForTranslation(
   context?: { signal?: AbortSignal }
 ): Promise<AutodeskModelDerivativeTranslateResponse> {
   if (!result.success || params.waitForCompletion !== true) return result
-  const outputType = String(params.outputType).trim()
+  const outputType = outputTypeOf(params.outputType)
   const signal = context?.signal
   const startedAt = Date.now()
   let attempt = 0
@@ -368,10 +373,10 @@ export const autodeskModelDerivativeTranslateTool: ToolConfig<
     urn: AUTODESK_MD_URN_PARAM,
     outputType: {
       type: 'string',
-      required: true,
+      required: false,
       visibility: 'user-or-llm',
       description:
-        'Output format: "svf2" (viewer, recommended), "svf", "thumbnail", "obj", "stl", "step", "iges", "ifc", or "dwg". Each translation beyond the free tier costs Autodesk Flex tokens',
+        'Output format: "svf2" (viewer, the default), "svf", "thumbnail", "obj", "stl", "step", "iges", "ifc", or "dwg". The source type limits the exports: OBJ, STL, STEP, and IGES need a mechanical CAD source (Inventor, Fusion, FBX; OBJ also takes SolidWorks, Creo, NX, Parasolid, and STEP), IFC needs Revit, and DWG needs Revit or Fusion. List Supported Formats gives the full map. Each translation beyond the free tier costs Autodesk Flex tokens',
     },
     views: {
       type: 'string',

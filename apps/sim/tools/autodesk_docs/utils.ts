@@ -587,7 +587,11 @@ export const FOLDER_OUTPUT_PROPERTIES = {
 } as const satisfies Record<string, ToolOutputProperty>
 
 export const VERSION_OUTPUT_PROPERTIES = {
-  id: { type: 'string', description: 'Version ID (URN ending in ?version=N)' },
+  id: {
+    type: 'string',
+    description:
+      'Version ID (URN ending in ?version=N). Pass this (or derivativesId) to Model Derivative',
+  },
   name: {
     type: 'string',
     description: 'File name of this version (the real file name in ACC / BIM 360)',
@@ -639,7 +643,7 @@ export const VERSION_OUTPUT_PROPERTIES = {
   },
   derivativesId: {
     type: 'string',
-    description: 'Base64 URN to pass to Model Derivative for this version',
+    description: 'Base64 URN to pass to Model Derivative for this version (or pass id)',
     nullable: true,
   },
   webViewUrl: {

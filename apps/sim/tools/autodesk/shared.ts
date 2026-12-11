@@ -371,8 +371,8 @@ export const AUTODESK_ACCESS_TOKEN_PARAM = {
 export const AUTODESK_REGION_PARAM = {
   type: 'string',
   required: false,
-  visibility: 'user-only',
-  description: `Data center region: ${AUTODESK_REGIONS.join(', ')}. Defaults to the connection's region, else US.`,
+  visibility: 'user-or-llm',
+  description: `Data center region: ${AUTODESK_REGIONS.join(', ')}. Defaults to the connection's region, else US. For an Autodesk Docs file in a non-US hub, pass the hub's region (List Hubs → region).`,
 } as const satisfies ToolParam
 
 /** The hidden param an app-only credential's saved default region arrives in (see {@link AUTODESK_OAUTH}). */

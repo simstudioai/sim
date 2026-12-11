@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto'
+import { webhook } from '@sim/db/schema'
+import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import { authOAuthUtilsMock } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -180,6 +182,7 @@ function conflictResponse() {
 describe('Autodesk webhook createSubscription conflicts', () => {
   beforeEach(() => {
     mockOutboundFetch.mockReset()
+    resetDbChainMock()
   })
 
   it('registers a callback URL that names its own registration', async () => {
@@ -219,6 +222,68 @@ describe('Autodesk webhook createSubscription conflicts', () => {
     expect(result?.providerConfigUpdates?.externalId).toBe(
       '/systems/data/events/dm.version.added/hooks/hook-1'
     )
+  })
+})
+
+function recordedRow(hookId: string) {
+  queueTableRows(webhook, [
+    { providerConfig: { externalId: `/systems/data/events/dm.version.added/hooks/${hookId}` } },
+  ])
+}
+
+describe('Autodesk webhook createSubscription recorded hook', () => {
+  beforeEach(() => {
+    mockOutboundFetch.mockReset()
+    resetDbChainMock()
+  })
+
+  it('creates the replacement under its own URL before the recorded hook is removed', async () => {
+    recordedRow('hook-live')
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(conflictResponse())
+    mockOutboundFetch.mockResolvedValueOnce(hookListResponse(OWN_CALLBACK_URL))
+    mockOutboundFetch.mockResolvedValueOnce(createdResponse())
+
+    const result = await createHook({ triggerRegion: '' })
+
+    const methods = mockOutboundFetch.mock.calls.map(([, init]) => init?.method)
+    expect(methods).not.toContain('DELETE')
+    const [, replacementInit] = mockOutboundFetch.mock.calls[3]
+    expect(JSON.parse(replacementInit.body).callbackUrl).toBe(
+      `${OWN_CALLBACK_URL}&replaces=hook-live`
+    )
+    expect(result?.providerConfigUpdates?.externalId).toBe(
+      '/systems/data/events/dm.version.added/hooks/hook-1'
+    )
+  })
+
+  it('keeps the recorded hook when its replacement cannot be created', async () => {
+    recordedRow('hook-live')
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(conflictResponse())
+    mockOutboundFetch.mockResolvedValueOnce(hookListResponse(OWN_CALLBACK_URL))
+    mockOutboundFetch.mockResolvedValueOnce(Response.json({ code: 'FORBIDDEN' }, { status: 403 }))
+
+    await expect(createHook({ triggerRegion: '' })).rejects.toBeInstanceOf(
+      WebhookDeploymentConfigurationError
+    )
+    const methods = mockOutboundFetch.mock.calls.map(([, init]) => init?.method)
+    expect(methods).not.toContain('DELETE')
+  })
+
+  it('still replaces a leftover when the row records a different hook', async () => {
+    recordedRow('hook-current')
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(conflictResponse())
+    mockOutboundFetch.mockResolvedValueOnce(hookListResponse(OWN_CALLBACK_URL))
+    mockOutboundFetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    mockOutboundFetch.mockResolvedValueOnce(createdResponse())
+
+    await createHook({ triggerRegion: '' })
+
+    const [deleteUrl, deleteInit] = mockOutboundFetch.mock.calls[3]
+    expect(deleteInit.method).toBe('DELETE')
+    expect(deleteUrl).toBe(`${HOOK_URL}/hook-live`)
   })
 })
 

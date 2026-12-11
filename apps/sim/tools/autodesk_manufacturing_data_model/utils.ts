@@ -31,10 +31,14 @@ export function readMfgGraphQl(response: Response) {
   return readAutodeskGraphQl(response)
 }
 
-/** The region param, documenting the narrower MFG set. */
+/**
+ * The region param, documenting the narrower MFG set. Open to the model because the documented
+ * cross-region flow feeds the region List Hubs (All Regions) returns back into later calls; the
+ * value is checked against {@link MFG_REGIONS} before it reaches the header.
+ */
 export const MFG_REGION_PARAM = {
   type: 'string',
   required: false,
-  visibility: 'user-only',
-  description: `Data center region of the hub: ${MFG_REGIONS.join(', ')}. Defaults to US. Use List Hubs with All Regions to find a hub's region.`,
+  visibility: 'user-or-llm',
+  description: `Data center region of the hub: ${MFG_REGIONS.join(', ')}. Defaults to US. Pass the region List Hubs with All Regions returned for the hub; every call about that hub's projects, items, and designs needs it.`,
 } as const satisfies ToolConfig['params'][string]

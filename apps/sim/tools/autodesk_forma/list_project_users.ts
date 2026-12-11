@@ -61,6 +61,12 @@ export const autodeskFormaListProjectUsersTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Email address to match',
     },
+    filterTextMatch: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'How Name and Email match: contains (default), startsWith, endsWith, or equals',
+    },
     userStatus: {
       type: 'string',
       required: false,
@@ -95,6 +101,7 @@ export const autodeskFormaListProjectUsersTool: ToolConfig<
       withQuery(formaProjectUrl('/construction/admin/v1', params.projectId, '/users'), {
         'filter[name]': params.name,
         'filter[email]': params.email,
+        filterTextMatch: params.filterTextMatch,
         'filter[status]': joinList(params.userStatus),
         'filter[companyId]': joinList(params.companyId),
         sort: params.sort,

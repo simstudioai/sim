@@ -828,6 +828,7 @@ interface IssueBodyInput {
   published?: boolean | string
   watchers?: unknown
   customAttributes?: unknown
+  unassign?: boolean | string
 }
 
 /** The `IssuePayload` body for create and update: only the fields that were given. */
@@ -848,7 +849,11 @@ export function buildIssueBody(params: IssueBodyInput): Record<string, unknown> 
   text('rootCauseId')
 
   const assignedTo = optionalString(params.assignedTo)
-  if (assignedTo) {
+  if (optionalBoolean(params.unassign)) {
+    if (assignedTo) throw new Error('Unassign cannot be combined with Assigned To')
+    body.assignedTo = null
+    body.assignedToType = null
+  } else if (assignedTo) {
     const assignedToType = optionalString(params.assignedToType) ?? 'user'
     if (!(ISSUE_ASSIGNEE_TYPES as readonly string[]).includes(assignedToType)) {
       throw new Error('Assignee Type must be user, company, or role')
@@ -886,6 +891,38 @@ interface RfiBodyInput {
   category?: unknown
   officialResponse?: string
   officialResponseStatus?: string
+  coReviewers?: unknown
+  watchers?: unknown
+}
+
+const RFI_MEMBER_TYPES = ['user', 'role', 'company']
+
+/**
+ * RFI `coReviewers` / `watchers` entries (`{ id, type }`, type user, role, or company), from
+ * comma-separated user IDs or a JSON array. Blank leaves the field out; an explicit `[]` clears it.
+ */
+function rfiMembers(value: unknown, label: string): { id: string; type: string }[] | undefined {
+  if (value === undefined || value === null) return undefined
+  let entries: unknown = value
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (text === '') return undefined
+    entries = text.startsWith('[') ? parseJsonValue(text, label) : splitList(text)
+  }
+  if (!Array.isArray(entries)) {
+    throw new Error(`${label} must be comma-separated user IDs or a JSON array of { id, type }`)
+  }
+  return entries.map((entry) => {
+    if (typeof entry === 'string' && entry.trim() !== '') return { id: entry.trim(), type: 'user' }
+    if (isRecordLike(entry) && typeof entry.id === 'string' && entry.id.trim() !== '') {
+      const type = entry.type ?? 'user'
+      if (typeof type !== 'string' || !RFI_MEMBER_TYPES.includes(type)) {
+        throw new Error(`${label} type must be user, role, or company`)
+      }
+      return { id: entry.id.trim(), type }
+    }
+    throw new Error(`Each ${label} entry needs an id`)
+  })
 }
 
 /** The RFIs v3 create/update body: only the fields that were given. */
@@ -917,6 +954,10 @@ export function buildRfiBody(params: RfiBodyInput): Record<string, unknown> {
     const values = splitList(params[key])
     if (values.length > 0) body[key] = values
   }
+  const coReviewers = rfiMembers(params.coReviewers, 'Co-reviewers')
+  if (coReviewers) body.coReviewers = coReviewers
+  const watchers = rfiMembers(params.watchers, 'Watchers')
+  if (watchers) body.watchers = watchers
   return body
 }
 

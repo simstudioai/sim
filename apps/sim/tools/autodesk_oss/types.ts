@@ -17,7 +17,7 @@ export interface AutodeskOssListBucketsParams extends AutodeskOssAuthParams {
 export interface AutodeskOssCreateBucketParams extends AutodeskOssAuthParams {
   region?: string
   bucketKey: string
-  policyKey: AutodeskOssPolicyKey
+  policyKey?: AutodeskOssPolicyKey
   allow?: unknown
 }
 

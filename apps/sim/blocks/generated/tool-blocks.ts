@@ -408,6 +408,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   autodesk_design_automation_get_nickname: 'autodesk_design_automation',
   autodesk_design_automation_get_service_limits: 'autodesk_design_automation',
   autodesk_design_automation_get_work_item: 'autodesk_design_automation',
+  autodesk_design_automation_get_work_item_report: 'autodesk_design_automation',
   autodesk_design_automation_get_work_items_status: 'autodesk_design_automation',
   autodesk_design_automation_list_activities: 'autodesk_design_automation',
   autodesk_design_automation_list_activity_aliases: 'autodesk_design_automation',

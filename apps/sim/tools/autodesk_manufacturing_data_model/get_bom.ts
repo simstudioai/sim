@@ -39,7 +39,7 @@ const BOM_SELECTION = `id name { value } partNumber { value } hasChildren compon
         id sequenceNumber
         quantityProperty { value displayValue }
         toComponentState
-        toComponent { id name { value } partNumber { value } hasChildren }
+        toComponent { id name { value } partNumber { value } hasChildren primaryModel { id } }
       }
     }`
 
@@ -186,7 +186,9 @@ export const autodeskManufacturingDataModelGetBomTool: ToolConfig<
             quantity: quantity?.value ?? null,
             quantityDisplay: str(quantity?.displayValue),
             toComponentState: str(relation.toComponentState),
-            toComponent: child ? parseComponent(child) : null,
+            toComponent: child
+              ? { ...parseComponent(child), modelId: str(obj(child, 'primaryModel')?.id) }
+              : null,
           }
         }),
         nextCursor,
@@ -227,7 +229,15 @@ export const autodeskManufacturingDataModelGetBomTool: ToolConfig<
             type: 'object',
             description: 'The child component',
             nullable: true,
-            properties: COMPONENT_OUTPUT_PROPERTIES,
+            properties: {
+              ...COMPONENT_OUTPUT_PROPERTIES,
+              modelId: {
+                type: 'string',
+                description:
+                  "ID of the child's primary CAD model, for Get Physical Properties; null when it has no CAD model",
+                nullable: true,
+              },
+            },
           },
         },
       },

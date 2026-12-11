@@ -1,10 +1,13 @@
 import { createHmac } from 'node:crypto'
+import { db } from '@sim/db'
+import { webhook } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike, toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { generateRandomHex } from '@sim/utils/random'
+import { eq } from 'drizzle-orm'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
@@ -174,12 +177,43 @@ function hookIdFromLocation(location: string | null): string | null {
  * The hook's callback URL. APS refuses a second hook with the same callback URL, scope, and event,
  * and a redeploy creates the new hook while the old one still serves the same path. Naming the
  * registration in the query keeps the two URLs distinct, so a `409` can only come from this
- * registration's own earlier attempt. The trigger route resolves the webhook by path alone.
+ * registration's own hook: its recorded one or a leftover. The trigger route resolves the webhook
+ * by path alone.
  */
 function getHookCallbackUrl(webhook: Record<string, unknown>): string {
   const url = new URL(getNotificationUrl(webhook))
   url.searchParams.set('registration', String(webhook.id))
   return url.toString()
+}
+
+/**
+ * The replacement for a callback URL whose hook is this registration's recorded, still-serving
+ * hook. APS refuses a second hook on the same callback URL, so the replacement is created under a
+ * URL that names the hook it replaces, and the old hook stays until the replacement exists.
+ */
+function getReplacementCallbackUrl(callbackUrl: string, replacedHookId: string): string {
+  const url = new URL(callbackUrl)
+  url.searchParams.set('replaces', replacedHookId)
+  return url.toString()
+}
+
+/**
+ * The hook ID this registration's saved row records for the target's event, or `null` when the
+ * row does not exist yet or records another event's hook. That hook may be serving deliveries, so
+ * a conflict with it is never resolved by deleting it first.
+ */
+async function readRecordedHookId(webhookId: unknown, target: HookTarget): Promise<string | null> {
+  if (typeof webhookId !== 'string' || !webhookId) return null
+  const [row] = await db
+    .select({ providerConfig: webhook.providerConfig })
+    .from(webhook)
+    .where(eq(webhook.id, webhookId))
+    .limit(1)
+  const externalId = toStringOrNull(toRecord(row?.providerConfig).externalId)
+  const match = externalId ? HOOK_PATH_PATTERN.exec(externalId) : null
+  if (!match) return null
+  const [, system, event, hookId] = match
+  return system === target.system && event === target.event ? hookId : null
 }
 
 /**
@@ -543,15 +577,14 @@ export const autodeskHandler: WebhookProviderHandler = {
       region,
       accessToken,
     }
-    const callbackUrl = getHookCallbackUrl(ctx.webhook)
     const webhookSecret = generateRandomHex(HOOK_SECRET_HEX_LENGTH)
     const hints = triggerEvent.system === 'data' ? dataManagementHints(config) : {}
-    const createHook = () =>
+    const createHook = (hookCallbackUrl: string) =>
       outboundFetch(autodeskApiUrl(hooksPath(target.system, target.event)), {
         method: 'POST',
         headers: hookHeaders(target),
         body: JSON.stringify({
-          callbackUrl,
+          callbackUrl: hookCallbackUrl,
           scope,
           ...hints,
           token: webhookSecret,
@@ -559,23 +592,44 @@ export const autodeskHandler: WebhookProviderHandler = {
         }),
       })
 
-    let response = await createHook()
-
-    // A 409 means a hook with this registration's callback URL, scope, and event already exists:
-    // one left behind by an earlier attempt for this same registration. It holds a secret Sim no
-    // longer has, so replace it. The body is read first so a failed lookup leaves nothing open.
-    if (response.status === 409) {
+    /**
+     * Creates the hook at `hookCallbackUrl`. A `409` means a hook with this callback URL, scope,
+     * and event already exists, and only this registration uses the URL. A leftover from an
+     * earlier attempt holds a secret Sim no longer has, so it is deleted and the create retried.
+     * The hook the saved row records may still be serving, so it is returned untouched instead;
+     * its owner deletes it once the replacement is saved. The body is read first so a failed
+     * lookup leaves nothing open.
+     */
+    const createReplacingLeftover = async (
+      hookCallbackUrl: string
+    ): Promise<{ response: Response } | { recordedHookId: string }> => {
+      const response = await createHook(hookCallbackUrl)
+      if (response.status !== 409) return { response }
       const conflictBody = await readErrorBody(response)
-      const staleHookId = await findHookIdByCallbackUrl(target, scope, callbackUrl)
-      if (!staleHookId) throw createFailure(409, conflictBody, triggerEvent.scope)
-      logger.info('Replacing an existing Autodesk webhook for the same callback URL', {
+      const conflictingHookId = await findHookIdByCallbackUrl(target, scope, hookCallbackUrl)
+      if (!conflictingHookId) throw createFailure(409, conflictBody, triggerEvent.scope)
+      if (conflictingHookId === (await readRecordedHookId(ctx.webhook.id, target))) {
+        return { recordedHookId: conflictingHookId }
+      }
+      logger.info('Replacing a leftover Autodesk webhook for the same callback URL', {
         requestId: ctx.requestId,
         webhookId: ctx.webhook.id,
-        hookId: staleHookId,
+        hookId: conflictingHookId,
       })
-      await deleteHook(target, staleHookId)
-      response = await createHook()
+      await deleteHook(target, conflictingHookId)
+      return { response: await createHook(hookCallbackUrl) }
     }
+
+    let callbackUrl = getHookCallbackUrl(ctx.webhook)
+    let attempt = await createReplacingLeftover(callbackUrl)
+    if ('recordedHookId' in attempt) {
+      callbackUrl = getReplacementCallbackUrl(callbackUrl, attempt.recordedHookId)
+      attempt = await createReplacingLeftover(callbackUrl)
+    }
+    if ('recordedHookId' in attempt) {
+      throw new Error('Autodesk refused the replacement webhook for the recorded one')
+    }
+    const { response } = attempt
 
     if (!response.ok) {
       throw createFailure(response.status, await readErrorBody(response), triggerEvent.scope)

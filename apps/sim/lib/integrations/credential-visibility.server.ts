@@ -18,25 +18,32 @@ import { getBlock, getBlockRegistry } from '@/blocks/registry'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 
 /**
- * Preview blocks by the OAuth service their credential input names. The generated integration
- * catalog leaves preview blocks out, so a service whose every block is a preview has no catalog
- * entry to derive its visibility from; this is that entry's stand-in until the blocks ship.
+ * Preview blocks by the OAuth service their credential input names, for services that only
+ * preview blocks name. The generated integration catalog leaves preview blocks out, so such a
+ * service has no catalog entry to derive its visibility from; this is that entry's stand-in until
+ * the blocks ship. A service any non-preview block names (GA, hidden, or shared provider inputs)
+ * is left out, so a new preview block never hides credentials that block already relies on.
  */
-function previewBlockTypesByServiceId(): ReadonlyMap<string, readonly string[]> {
+function previewOnlyBlockTypesByServiceId(): ReadonlyMap<string, readonly string[]> {
   const byServiceId = new Map<string, string[]>()
+  const namedByNonPreviewBlock = new Set<string>()
   for (const block of Object.values(getBlockRegistry())) {
-    if (!block.preview) continue
     const serviceIds = new Set(
       block.subBlocks.flatMap((subBlock) =>
         subBlock.type === 'oauth-input' && subBlock.serviceId ? [subBlock.serviceId] : []
       )
     )
     for (const serviceId of serviceIds) {
+      if (!block.preview) {
+        namedByNonPreviewBlock.add(serviceId)
+        continue
+      }
       const types = byServiceId.get(serviceId)
       if (types) types.push(block.type)
       else byServiceId.set(serviceId, [block.type])
     }
   }
+  for (const serviceId of namedByNonPreviewBlock) byServiceId.delete(serviceId)
   return byServiceId
 }
 
@@ -119,7 +126,7 @@ export function createIntegrationCredentialVisibility({
 
   let previewBlockTypes: ReadonlyMap<string, readonly string[]> | undefined
   const previewBlockTypesFor = (service: OAuthServiceMetadata): readonly string[] => {
-    previewBlockTypes ??= previewBlockTypesByServiceId()
+    previewBlockTypes ??= previewOnlyBlockTypesByServiceId()
     return previewBlockTypes.get(service.serviceId) ?? []
   }
 
