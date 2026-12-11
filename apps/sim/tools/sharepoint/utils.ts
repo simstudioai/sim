@@ -73,7 +73,10 @@ export function assertGraphNextPageUrlForCollection(
   const segments = url.pathname.split('/').filter(Boolean)
   // A function-call segment such as `search(q='…')` names its collection before the arguments.
   const last = segments[segments.length - 1]
-  const collection = last && decodeURIComponent(last).replace(/\(.*\)$/, '')
+  let collection: string | undefined
+  try {
+    collection = last && decodeURIComponent(last).replace(/\(.*\)$/, '')
+  } catch {}
   // Graph matches path segments case-insensitively, so a nextLink may not echo the request's casing.
   const expected = expectedSegments.map((segment) => segment.toLowerCase())
   if (!collection || !expected.includes(collection.toLowerCase())) {

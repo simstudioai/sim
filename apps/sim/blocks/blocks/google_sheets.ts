@@ -171,7 +171,7 @@ function mapStructureParams(
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
         ...Object.fromEntries(TEXT_STYLE_TOGGLES.map(({ id }) => [id, keepOrBoolean(params[id])])),
-        fontSize: parseOptionalNumberInput(params.fontSize, 'Font size', { min: 1 }),
+        fontSize: parseOptionalNumberInput(params.fontSize, 'Font size', { integer: true, min: 1 }),
         fontFamily: optionalText(params.fontFamily),
         textColor: optionalText(params.textColor),
         backgroundColor: optionalText(params.backgroundColor),
@@ -193,7 +193,7 @@ function mapStructureParams(
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
         range: optionalText(params.range),
       })
-    default: {
+    case 'set_data_validation': {
       const validationType = unlessKept(params.validationType) ?? 'list'
       return toolParams({
         sheetId: requiredIndex(params.sheetId, 'Sheet ID'),
@@ -204,6 +204,8 @@ function mapStructureParams(
         inputMessage: validationType === 'clear' ? undefined : optionalText(params.inputMessage),
       })
     }
+    default:
+      throw new Error(`Unhandled Google Sheets structure operation: ${operation}`)
   }
 }
 

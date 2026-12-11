@@ -246,21 +246,21 @@ async function uploadLargeFile(
   fileName: string,
   signal?: AbortSignal
 ): Promise<LargeUploadOutcome> {
-  const location = storageLocation(userFile)
-  // Provider metadata is authoritative; the declared size is only a fallback.
-  const size = (await headObject(location.key, location.context))?.size ?? userFile.size
-  if (size > MAX_SESSION_UPLOAD_BYTES) {
-    return {
-      kind: 'skipped',
-      skipped: {
-        name: fileName,
-        size,
-        limit: MAX_SESSION_UPLOAD_BYTES,
-        reason: 'File exceeds the 5 GB limit for files stored in Sim',
-      },
-    }
-  }
   try {
+    const location = storageLocation(userFile)
+    // Provider metadata is authoritative; the declared size is only a fallback.
+    const size = (await headObject(location.key, location.context))?.size ?? userFile.size
+    if (size > MAX_SESSION_UPLOAD_BYTES) {
+      return {
+        kind: 'skipped',
+        skipped: {
+          name: fileName,
+          size,
+          limit: MAX_SESSION_UPLOAD_BYTES,
+          reason: 'File exceeds the 5 GB limit for files stored in Sim',
+        },
+      }
+    }
     const result = await uploadThroughSession(client, sessionUrl, location, size, signal)
     if (result.ok)
       return { kind: 'uploaded', item: uploadedFile(result.data as SharePointUploadedItem) }
