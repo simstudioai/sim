@@ -1,0 +1,260 @@
+import { toWellFormed } from '@sim/utils/string'
+import { isValidTimezone } from '@sim/utils/timezone'
+import { z } from 'zod'
+import { defineRouteContract } from '@/lib/api/contracts'
+import { INT4_MAX, organizationIdSchema } from '@/lib/api/contracts/primitives'
+import {
+  MEETING_SEGMENT_BATCH_MAX,
+  MEETING_SEGMENT_TEXT_MAX_LENGTH,
+  MEETING_TITLE_MAX_LENGTH,
+} from '@/lib/meetings/constants'
+
+/** More lines than any three-hour meeting has. */
+const MAX_SEQ = 1_000_000
+const MAX_CAPTURE = 1_000
+
+const params = z.object({ id: organizationIdSchema })
+const meetingParams = params.extend({ meetingId: z.uuid() })
+
+const capture = z.number().int().min(1).max(MAX_CAPTURE)
+const seq = z.number().int().min(0).max(MAX_SEQ)
+const offsetMs = z.number().transform((ms) => Math.min(Math.max(Math.round(ms), 0), INT4_MAX))
+const deviceId = z.uuid()
+/** PostgreSQL text cannot hold a NUL. */
+const withoutNul = (value: string) => value.replaceAll('\u0000', '')
+const title = z
+  .string()
+  .transform(withoutNul)
+  .pipe(z.string().trim().min(1).max(MEETING_TITLE_MAX_LENGTH))
+const status = z.enum(['recording', 'paused', 'processing', 'ready', 'failed'])
+const timeZone = z.string().max(100).refine(isValidTimezone, 'Unknown time zone')
+
+const recordingSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status,
+  capture: z.number().int(),
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+})
+const recordingResponse = {
+  mode: 'json' as const,
+  schema: z.object({ meeting: recordingSchema }),
+}
+
+/**
+ * A line as the recorder heard it. Malformed lines are repaired rather than refused: a refused
+ * batch can never be uploaded, and the recorder waits for every line before it ends a meeting.
+ */
+const lineSchema = z
+  .object({
+    seq,
+    capture,
+    kind: z.enum(['speech', 'gap']),
+    track: z.enum(['me', 'others']),
+    text: z
+      .string()
+      .transform((value) =>
+        toWellFormed(withoutNul(value).slice(0, MEETING_SEGMENT_TEXT_MAX_LENGTH))
+      ),
+    startMs: offsetMs,
+    endMs: offsetMs,
+  })
+  .transform((line) => ({
+    ...line,
+    text: line.kind === 'gap' ? '' : line.text,
+    endMs: Math.max(line.startMs, line.endMs),
+  }))
+
+const meetingConflictSchema = z.object({
+  error: z.string(),
+  /**
+   * - `recording_elsewhere`: the person is already recording another meeting.
+   * - `stopped_elsewhere`: recording moved to another Mac.
+   * - `stopped`: this recording has ended.
+   * - `superseded`: the message is from before the meeting was resumed, and it is still recording.
+   * - `not_resumable`: the meeting can't be continued; a new one can be started.
+   */
+  reason: z.enum([
+    'recording_elsewhere',
+    'stopped_elsewhere',
+    'stopped',
+    'superseded',
+    'not_resumable',
+  ]),
+  activeMeeting: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      startedAt: z.iso.datetime(),
+      onThisDevice: z.boolean(),
+    })
+    .optional(),
+})
+export type MeetingConflict = z.output<typeof meetingConflictSchema>
+
+/** Any refusal of a recorder request; `reason` comes with a 409. A 410 means discard its lines. */
+const recorderError = z.union([meetingConflictSchema, z.object({ error: z.string() })])
+
+export const startMeetingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings',
+  params,
+  body: z.object({
+    id: z.uuid(),
+    title: title.optional(),
+    timeZone,
+    deviceId,
+    takeover: z.boolean().default(false),
+  }),
+  response: recordingResponse,
+  error: recorderError,
+})
+
+export const appendMeetingLinesContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/segments',
+  params: meetingParams,
+  body: z.object({ lines: z.array(lineSchema).min(1).max(MEETING_SEGMENT_BATCH_MAX) }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      /** Stored, and safe to discard. */
+      accepted: z.array(seq),
+      /** Numbers already holding a different line; send these again under new numbers. */
+      reused: z.array(seq),
+    }),
+  },
+  error: recorderError,
+})
+
+export const meetingHeartbeatContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/heartbeat',
+  params: meetingParams,
+  body: z.object({ capture, status: z.enum(['recording', 'paused']) }),
+  response: recordingResponse,
+  error: recorderError,
+})
+
+export const stopMeetingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/stop',
+  params: meetingParams,
+  body: z.object({ capture }),
+  response: recordingResponse,
+  error: recorderError,
+})
+
+export const resumeMeetingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/resume',
+  params: meetingParams,
+  body: z.object({ capture, deviceId }),
+  response: recordingResponse,
+  error: recorderError,
+})
+
+const ownerSchema = z.object({ id: z.string(), name: z.string() })
+
+const meetingListItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status,
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+  deletedAt: z.iso.datetime().nullable(),
+  gist: z.string().nullable(),
+  owner: ownerSchema,
+})
+
+export const listMeetingsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/meetings',
+  params,
+  query: z.object({
+    view: z.enum(['mine', 'shared', 'deleted']).default('mine'),
+    cursor: z.string().min(1).max(1024).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      meetings: z.array(meetingListItemSchema),
+      nextCursor: z.string().nullable(),
+    }),
+  },
+})
+
+const meetingDetailSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status,
+  startedAt: z.iso.datetime(),
+  endedAt: z.iso.datetime().nullable(),
+  timeZone: z.string(),
+  owner: ownerSchema,
+  isOwner: z.boolean(),
+  summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
+  /** Why this reader cannot open the transcript; null when they can. */
+  transcriptUnavailable: z.enum(['sharing_off', 'retention']).nullable(),
+  /** For the owner's Mac to offer Resume; null for everyone else. */
+  recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
+})
+const meetingResponse = {
+  mode: 'json' as const,
+  schema: z.object({ meeting: meetingDetailSchema }),
+}
+
+export const getMeetingContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/meetings/[meetingId]',
+  params: meetingParams,
+  response: meetingResponse,
+})
+
+export const updateMeetingContract = defineRouteContract({
+  method: 'PATCH',
+  path: '/api/organizations/[id]/meetings/[meetingId]',
+  params: meetingParams,
+  body: z.object({ title }),
+  response: meetingResponse,
+})
+
+export const deleteMeetingContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/meetings/[meetingId]',
+  params: meetingParams,
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
+})
+
+export const restoreMeetingContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/meetings/[meetingId]/restore',
+  params: meetingParams,
+  response: meetingResponse,
+})
+
+export const readMeetingTranscriptContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/meetings/[meetingId]/transcript',
+  params: meetingParams,
+  query: z.object({ afterSeq: z.coerce.number().int().min(0).max(MAX_SEQ).optional() }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      lines: z.array(
+        z.object({
+          seq: z.number().int(),
+          capture: z.number().int(),
+          kind: z.enum(['speech', 'gap']),
+          track: z.enum(['me', 'others']),
+          speakerLabel: z.string().nullable(),
+          text: z.string(),
+          startMs: z.number().int(),
+          endMs: z.number().int(),
+        })
+      ),
+      nextAfterSeq: z.number().int().nullable(),
+    }),
+  },
+})
