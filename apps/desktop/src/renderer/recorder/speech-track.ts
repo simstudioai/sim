@@ -28,8 +28,12 @@ const STABLE_MS = 30_000
 const PUMP_MS = 100
 const PUMPED_SOUND_MS = 500
 const MAX_BACKLOG_BYTES = 64 * 1024
-/** A network that has taken nothing for this long has gone away without saying so. */
-const STALLED_MS = 10_000
+/**
+ * Sound unanswered for this long is not arriving. What the network says it took is no sign of
+ * that: the system goes on taking sound for a connection that is gone. Well under `MAX_HELD_MS`,
+ * so that all of it can be sent again.
+ */
+const UNANSWERED_MS = 10_000
 /** Sound whose loudest sample, out of 32,768, is below this holds no speech. */
 const SILENCE_PEAK = 160
 /** How many silent chunks are kept from before something is said. */
@@ -80,25 +84,20 @@ class Listener {
   given = false
   /** How long Sim asked to be left alone, when it had no session to give. */
   retryAfterMs = 0
-  private stalledSince: number | null = null
-  private lastBacklog = 0
+  /** Sound let go of that it heard words in, and has yet to settle. */
+  unsettled: { startMs: number; endMs: number } | null = null
 
   send(chunk: HeldChunk): void {
     this.timeline.add(chunk.startMs, chunk.endMs - chunk.startMs)
     this.connection?.sendAudio(chunk.samples)
   }
 
-  /** Whether the network is taking what is sent: `stalled` once it no longer seems to be there. */
-  get room(): 'yes' | 'no' | 'stalled' {
-    const backlog = this.connection?.backlog ?? 0
-    if (backlog < MAX_BACKLOG_BYTES) {
-      this.stalledSince = null
-      return 'yes'
-    }
-    const now = performance.now()
-    if (this.stalledSince === null || backlog < this.lastBacklog) this.stalledSince = now
-    this.lastBacklog = backlog
-    return now - this.stalledSince < STALLED_MS ? 'no' : 'stalled'
+  /** Whether more can be sent: `gone` once nothing sent seems to arrive. */
+  get room(): 'yes' | 'no' | 'gone' {
+    const { connection } = this
+    if (!connection) return 'no'
+    if (connection.unansweredMs >= UNANSWERED_MS) return 'gone'
+    return connection.backlog < MAX_BACKLOG_BYTES ? 'yes' : 'no'
   }
 
   /** The words of a segment that are this session's to report. */
@@ -160,10 +159,20 @@ export class SpeechTrack {
     const endMs = held.at(-1)?.endMs ?? 0
     while (held.length > 0 && endMs - held[0].startMs > MAX_HELD_MS) {
       const dropped = held.shift()
-      if (dropped && !dropped.sent) this.lose(dropped)
+      if (dropped) this.letGoOf(dropped)
     }
     while (held.length > SILENT_LEAD && held.slice(0, SILENT_LEAD + 1).every((c) => c.silent)) {
       held.shift()
+    }
+  }
+
+  /** Sound that can no longer be sent again, and is missing from the transcript unless it was. */
+  private letGoOf(chunk: HeldChunk): void {
+    const { listener } = this
+    if (!chunk.sent) this.lose(chunk)
+    else if (listener && listener.segmentStartMs !== null) {
+      const startMs = listener.unsettled?.startMs ?? chunk.startMs
+      listener.unsettled = { startMs, endMs: chunk.endMs }
     }
   }
 
@@ -175,7 +184,7 @@ export class SpeechTrack {
     for (const chunk of this.held) {
       if (chunk.sent) continue
       const { room } = listener
-      if (room === 'stalled') {
+      if (room === 'gone') {
         this.lostListener(listener)
         return
       }
@@ -271,7 +280,7 @@ export class SpeechTrack {
     this.timers.add(timer)
   }
 
-  private lose({ startMs, endMs }: HeldChunk): void {
+  private lose({ startMs, endMs }: Pick<HeldChunk, 'startMs' | 'endMs'>): void {
     this.lost = { startMs: this.lost?.startMs ?? startMs, endMs }
   }
 
@@ -308,6 +317,7 @@ export class SpeechTrack {
   private lostListener(listener: Listener): void {
     if (this.over || this.listener !== listener) return
     this.drop(listener)
+    if (listener.unsettled) this.lose(listener.unsettled)
     // One begun to replace it has not heard what it missed, so a new one is told instead.
     if (this.successor) this.drop(this.successor)
     // None of what is held was settled, so the next session hears it all.
@@ -460,6 +470,7 @@ export class SpeechTrack {
   private settle(listener: Listener, segment: SpeechSegment): void {
     const heardFromMs = listener.segmentStartMs
     listener.segmentStartMs = null
+    listener.unsettled = null
     const { timeline } = listener
     let { text } = segment
     let startMs = heardFromMs ?? timeline.endMs

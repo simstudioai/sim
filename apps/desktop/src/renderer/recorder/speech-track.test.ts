@@ -13,6 +13,7 @@ const MAX_SESSION_MS = 15 * MINUTE
 class FakeSession {
   sentMs = 0
   backlog = 0
+  unansweredMs = 0
   closed = false
   commits = 0
 
@@ -214,15 +215,46 @@ describe('reconnecting', () => {
     expect(asked).toBe(2)
   })
 
-  it('gives up on a network that takes nothing, and tells the next session what it missed', async () => {
+  it('gives up on a session that no longer answers, and tells the next one what it missed', async () => {
     await listen(2 * SECOND)
     sessions[0].hear(['settled', 0, 2_000])
-    sessions[0].backlog = 1_000_000
-    await listen(15 * SECOND)
+    await listen(10 * SECOND)
+    sessions[0].unansweredMs = 10_000
+    await listen(5 * SECOND)
     expect(sessions[0].closed).toBe(true)
     expect(sessions).toHaveLength(2)
     await listen(8 * SECOND)
     expect(sessions[1].sentMs).toBeGreaterThan(14 * SECOND)
+    expect(lines().filter(({ kind }) => kind === 'gap')).toEqual([])
+  })
+
+  it('waits for a network that is slow but still there', async () => {
+    await listen(2 * SECOND)
+    sessions[0].backlog = 1_000_000
+    sessions[0].unansweredMs = 9_000
+    await listen(20 * SECOND)
+    sessions[0].backlog = 0
+    await listen(10 * SECOND)
+    expect(sessions[0].sentMs).toBe(32 * SECOND)
+    expect(sessions).toHaveLength(1)
+  })
+
+  it('says which words of a long speech can no longer be sent again', async () => {
+    await listen(2 * SECOND)
+    sessions[0].events.onPartial('So')
+    await listen(33 * SECOND)
+    sessions[0].die()
+    await listen(3 * SECOND)
+    expect(summary()).toEqual([['[gap]', 0, 6_000]])
+  })
+
+  it('misses nothing where one talked on and on and was settled in time', async () => {
+    await listen(2 * SECOND)
+    sessions[0].events.onPartial('So')
+    await listen(33 * SECOND)
+    sessions[0].hear(['So', 0, 34_000])
+    sessions[0].die()
+    await listen(3 * SECOND)
     expect(lines().filter(({ kind }) => kind === 'gap')).toEqual([])
   })
 })

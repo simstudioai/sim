@@ -36,6 +36,8 @@ export interface SpeechSessionEvents {
 export interface SpeechConnection {
   /** How much is still waiting to leave, in bytes. It falls only as the network takes it. */
   readonly backlog: number
+  /** How long sound has been going out without any answer; 0 where the session promises none. */
+  readonly unansweredMs: number
   sendAudio(samples: Int16Array): void
   /** Settles what has been said so far. */
   commit(): void
@@ -84,9 +86,13 @@ function mainSpeaker(words: unknown): string | null {
 }
 
 export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechConnection {
-  const timed = new URL(url).searchParams.get('include_timestamps') === 'true'
+  const choices = new URL(url).searchParams
+  const timed = choices.get('include_timestamps') === 'true'
+  /** It answers all sound it is sent, even silence, so one that does not has gone away. */
+  const answers = choices.has('keepalive_interval_ms')
   const socket = new WebSocket(url)
   let closed = false
+  let unansweredSince: number | null = null
   /** Settled, but with its times still to come. */
   let untimed: SpeechSegment | null = null
 
@@ -152,6 +158,7 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
   socket.onclose = fail
   socket.onmessage = ({ data }) => {
     if (closed) return
+    unansweredSince = null
     try {
       const message: unknown = JSON.parse(String(data))
       if (isRecordLike(message)) receive(message)
@@ -164,7 +171,13 @@ export function connectSpeech(url: string, events: SpeechSessionEvents): SpeechC
     get backlog() {
       return socket.bufferedAmount
     },
-    sendAudio: (samples) => send(samples, false),
+    get unansweredMs() {
+      return unansweredSince === null ? 0 : performance.now() - unansweredSince
+    },
+    sendAudio(samples) {
+      if (answers) unansweredSince ??= performance.now()
+      send(samples, false)
+    },
     commit: () => send(new Int16Array(0), true),
     close,
   }

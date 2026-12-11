@@ -16,11 +16,14 @@ export interface SpeechServerSession {
 
 /**
  * A speech-to-text provider on this machine, over real sockets, so what the recorder sends meets
- * the buffers and the backpressure a real one has. It reads `bytesPerSecond` at most.
+ * the buffers and the backpressure a real one has. It reads `bytesPerSecond` at most, and answers
+ * all it hears.
  */
 export class SpeechServer {
   readonly sessions: SpeechServerSession[] = []
   bytesPerSecond = Number.POSITIVE_INFINITY
+  /** Whatever it is sent goes nowhere, though the connection stays open. */
+  gone = false
   private readonly sockets = new Set<Duplex>()
 
   private constructor(private readonly server: Server) {}
@@ -34,7 +37,8 @@ export class SpeechServer {
   }
 
   get url(): string {
-    return `ws://127.0.0.1:${(this.server.address() as AddressInfo).port}`
+    const { port } = this.server.address() as AddressInfo
+    return `ws://127.0.0.1:${port}/?keepalive_interval_ms=1000`
   }
 
   async close(): Promise<void> {
@@ -67,6 +71,7 @@ export class SpeechServer {
     const startedAt = performance.now()
     let bytesRead = 0
     socket.on('data', (data: Buffer) => {
+      if (this.gone) return
       buffered = Buffer.concat([buffered, data])
       for (let frame = readFrame(buffered); frame; frame = readFrame(buffered)) {
         buffered = buffered.subarray(frame.length)
@@ -77,8 +82,7 @@ export class SpeechServer {
       const aheadMs = (bytesRead / this.bytesPerSecond) * 1_000 - (performance.now() - startedAt)
       if (aheadMs > 0) {
         socket.pause()
-        // A socket not read at all is one resumed too late to matter.
-        if (Number.isFinite(aheadMs)) setTimeout(() => socket.resume(), aheadMs).unref()
+        setTimeout(() => socket.resume(), aheadMs).unref()
       }
     })
     session.send({ message_type: 'session_started' })
@@ -89,7 +93,7 @@ function hear(session: SpeechServerSession, text: string): void {
   const { audio_base_64: audio, commit } = JSON.parse(text)
   const bytes = Buffer.from(audio, 'base64')
   for (let i = 0; i < bytes.length; i += 2) session.samples.push(bytes.readInt16LE(i))
-  if (commit) session.send({ message_type: 'committed_transcript', text: '' })
+  session.send({ message_type: commit ? 'committed_transcript' : 'partial_transcript', text: '' })
 }
 
 function textFrame(text: string): Buffer {
