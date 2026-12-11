@@ -47,6 +47,7 @@ interface BambooHRResult {
   data: unknown
 }
 
+/** Resolves the trigger's BambooHR account, or null when none is selected. */
 async function getConnection(
   config: Record<string, unknown>,
   requestId: string
@@ -62,7 +63,11 @@ async function getConnection(
   // Throws unless the account is a BambooHR one, so no other token can be sent to this host.
   const origin = getBambooHROrigin(parseBambooHRAccountId(row?.providerAccountId))
   const accessToken = await refreshAccessTokenIfNeeded(owner.accountId, owner.userId, requestId)
-  return accessToken ? { origin, accessToken } : null
+  // A token request that fails for a passing reason lands here too, so this stays retryable.
+  if (!accessToken) {
+    throw new Error('BambooHR sign-in failed. Try again, or reconnect the BambooHR account.')
+  }
+  return { origin, accessToken }
 }
 
 async function callBambooHR(
@@ -101,8 +106,8 @@ function failure(action: string, { status }: BambooHRResult): Error {
 }
 
 /**
- * Names the registration in the URL, which identifies its webhook when it is deleted and keeps a
- * redeploy's new webhook distinct from the old one.
+ * Names the registration in the URL, so a deployment that is retried can find the webhook its
+ * first attempt created.
  */
 function getSubscriptionUrl(webhook: Record<string, unknown>): string {
   const url = new URL(getNotificationUrl(webhook))
@@ -135,23 +140,47 @@ async function resolveMonitorFields(
   }
   const result = await callBambooHR(connection, 'GET', '/monitor_fields')
   if (!result.ok) throw failure('field lookup', result)
-  const byKey = new Map<string, string>()
-  for (const field of toArray(toRecord(result.data).fields).map(toRecord)) {
-    const id = bambooHRIdOrNull(field.id)
-    const alias = toStringOrNull(field.alias)
-    const reference = alias || id
-    if (!reference) continue
-    for (const key of [toStringOrNull(field.name), id, alias]) {
-      if (key) byKey.set(key.toLowerCase(), reference)
+  const fields = toArray(toRecord(result.data).fields)
+    .map(toRecord)
+    .flatMap(({ id, alias, name }) => {
+      const fieldId = bambooHRIdOrNull(id)
+      return fieldId
+        ? { id: fieldId, alias: toStringOrNull(alias), name: toStringOrNull(name) }
+        : []
+    })
+  const references = wanted.map((name) => {
+    const key = name.toLowerCase()
+    // IDs and aliases are unique; two fields can share a display name.
+    const exact =
+      fields.find((field) => field.id === name) ??
+      fields.find((field) => field.alias?.toLowerCase() === key)
+    const matches = exact ? [exact] : fields.filter((field) => field.name?.toLowerCase() === key)
+    if (matches.length !== 1) {
+      throw new WebhookDeploymentConfigurationError(
+        matches.length === 0
+          ? `BambooHR cannot watch "${name}" with this account.`
+          : `BambooHR has several fields named "${name}". Enter one of their IDs: ${matches.map(({ id }) => id).join(', ')}`
+      )
     }
+    return matches[0].alias || matches[0].id
+  })
+  return [...new Set(references)]
+}
+
+/**
+ * Identifies an event, since BambooHR sends no delivery ID. One edit can arrive as two updates,
+ * for standard and custom fields, so the changed fields are part of the key.
+ */
+function getEventKey(body: unknown): string | null {
+  const { type, timestamp, data } = toRecord(body)
+  const { companyId, employeeId, changedFields } = toRecord(data)
+  const company = bambooHRIdOrNull(companyId)
+  const employee = bambooHRIdOrNull(employeeId)
+  if (typeof type !== 'string' || typeof timestamp !== 'string' || !company || !employee) {
+    return null
   }
-  const unknown = wanted.filter((name) => !byKey.has(name.toLowerCase()))
-  if (unknown.length > 0) {
-    throw new WebhookDeploymentConfigurationError(
-      `BambooHR cannot watch these fields with this account: ${unknown.join(', ')}`
-    )
-  }
-  return [...new Set(wanted.flatMap((name) => byKey.get(name.toLowerCase()) ?? []))]
+  const fields = toArray(changedFields).map(String).sort(compareStrings)
+  return JSON.stringify([type, company, employee, timestamp, fields])
 }
 
 export const bamboohrHandler: WebhookProviderHandler = {
@@ -159,7 +188,7 @@ export const bamboohrHandler: WebhookProviderHandler = {
    * Verifies `X-BambooHR-Signature`, an HMAC-SHA256 over the raw body followed by
    * `X-BambooHR-Timestamp`. The timestamp's age is not checked: BambooHR retries for over an hour,
    * does not say whether a retry is stamped again, and never retries a refused delivery. A replay
-   * carries the same event, which the idempotency key drops.
+   * carries the same event, so it is dropped for as long as deliveries are remembered.
    */
   verifyAuth({ request, rawBody, requestId, providerConfig }: AuthContext): NextResponse | null {
     const secret = toStringOrNull(providerConfig.webhookSecret)
@@ -187,21 +216,13 @@ export const bamboohrHandler: WebhookProviderHandler = {
     return event !== undefined && toRecord(body).type === event
   },
 
-  /**
-   * BambooHR sends no delivery ID. One edit can arrive as two updates, for standard and custom
-   * fields, so the changed fields are part of the key.
-   */
-  extractIdempotencyId(body: unknown): string | null {
-    const { type, timestamp, data } = toRecord(body)
-    const { companyId, employeeId, changedFields } = toRecord(data)
-    const company = bambooHRIdOrNull(companyId)
-    const employee = bambooHRIdOrNull(employeeId)
-    if (typeof type !== 'string' || typeof timestamp !== 'string' || !company || !employee) {
-      return null
-    }
-    const fields = toArray(changedFields).map(String).sort(compareStrings)
-    return JSON.stringify([type, company, employee, timestamp, fields])
+  /** Set so the key comes from the signed body; other delivery headers are not signed. */
+  enrichHeaders({ body }, headers) {
+    const key = getEventKey(body)
+    if (key) headers['x-sim-idempotency-key'] = key
   },
+
+  extractIdempotencyId: getEventKey,
 
   async formatInput({ body }: FormatInputContext): Promise<FormatInputResult> {
     const payload = toRecord(body)
@@ -240,10 +261,13 @@ export const bamboohrHandler: WebhookProviderHandler = {
         : undefined
 
     const url = getSubscriptionUrl(webhook)
-    // Only an earlier attempt at this same registration can hold this URL, and its signing key
-    // cannot be read back.
-    for (const staleId of await findWebhookIds(connection, url)) {
-      await removeWebhook(connection, staleId)
+    // An earlier attempt at this candidate may have created its webhook without storing the signing
+    // key, which cannot be read back. A live registration can share its URL, so only a candidate
+    // is cleared.
+    if (webhook.registrationStatus === 'candidate') {
+      for (const staleId of await findWebhookIds(connection, url)) {
+        await removeWebhook(connection, staleId)
+      }
     }
     const result = await callBambooHR(connection, 'POST', '', {
       name: `Sim ${event}`,
@@ -261,7 +285,7 @@ export const bamboohrHandler: WebhookProviderHandler = {
       throw new Error('BambooHR created the webhook but returned no ID or private key')
     }
     logger.info('Created BambooHR webhook', { requestId, externalId, event })
-    return { providerConfigUpdates: { externalId, webhookSecret } }
+    return { providerConfigUpdates: { externalId, webhookSecret, apiDomain: connection.origin } }
   },
 
   async deleteSubscription({
@@ -273,10 +297,15 @@ export const bamboohrHandler: WebhookProviderHandler = {
     try {
       const connection = await getConnection(config, requestId)
       if (!connection) throw new Error('Missing BambooHR account for webhook deletion')
-      // Found by URL, never by the stored ID: IDs are only unique within a company, so after a
-      // reconnect to another one the stored ID could name somebody else's webhook.
-      const ids = await findWebhookIds(connection, getSubscriptionUrl(webhook))
-      if (ids.length === 0) logger.warn('No BambooHR webhook to delete', { requestId })
+      const externalId = toStringOrNull(config.externalId)
+      // Webhook IDs are only unique within a company, so one stored for another company must not
+      // be used here: it could name a webhook Sim did not create.
+      if (externalId && config.apiDomain !== connection.origin) {
+        throw new Error('The BambooHR account was reconnected to a different company')
+      }
+      const ids = externalId
+        ? [externalId]
+        : await findWebhookIds(connection, getSubscriptionUrl(webhook))
       for (const id of ids) await removeWebhook(connection, id)
     } catch (error) {
       if (strict) throw error

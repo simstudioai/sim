@@ -1,5 +1,5 @@
 import { toStringOrNull } from '@sim/utils/coerce'
-import { toArray, toRecord } from '@sim/utils/object'
+import { omit, toArray, toRecord } from '@sim/utils/object'
 import type {
   BambooHRGetDirectoryParams,
   BambooHRGetDirectoryResponse,
@@ -52,12 +52,13 @@ export const bamboohrGetDirectoryTool: ToolConfig<
       output: {
         fields: toArray(fields)
           .map(toRecord)
+          .filter(({ id }) => id !== 'photoUrl')
           .map(({ id, name, type }) => ({
             id: toStringOrNull(id),
             name: toStringOrNull(name),
             type: toStringOrNull(type),
           })),
-        employees: toArray(employees).map(toRecord),
+        employees: toArray(employees).map((employee) => omit(toRecord(employee), ['photoUrl'])),
       },
     }
   },

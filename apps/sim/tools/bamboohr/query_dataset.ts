@@ -83,7 +83,8 @@ export const bamboohrQueryDatasetTool: ToolConfig<
       ...(params.page ? { page: params.page } : {}),
       ...(params.pageSize ? { pageSize: params.pageSize } : {}),
     }),
-    retry: BAMBOOHR_READ_RETRY,
+    /** A read, though a POST, so it is safe to send again. */
+    retry: { ...BAMBOOHR_READ_RETRY, retryIdempotentOnly: false },
   },
 
   transformResponse: async (response) => {

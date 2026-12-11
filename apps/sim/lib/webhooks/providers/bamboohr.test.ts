@@ -1,13 +1,12 @@
 import { hmacSha256Hex } from '@sim/security/hmac'
+import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockFetch, mockOwner } = vi.hoisted(() => ({ mockFetch: vi.fn(), mockOwner: vi.fn() }))
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockFetch }))
-vi.mock('@/lib/oauth/credential-service', () => ({
-  refreshAccessTokenIfNeeded: async () => 'access-token',
-}))
+vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
 vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
   getCredentialOwner: mockOwner,
   getNotificationUrl: (webhook: { path: string }) =>
@@ -71,6 +70,15 @@ describe('BambooHR event identity', () => {
     expect(key(fields(['a']))).not.toBe(key(fields(['customField1'])))
     expect(key({ type: 'employee.updated' })).toBeNull()
   })
+
+  it('takes the key from the signed body, over any header the sender chose', () => {
+    const headers: Record<string, string> = { 'idempotency-key': 'chosen' }
+    bamboohrHandler.enrichHeaders?.(
+      { webhook: {}, body: EVENT, requestId: 'request-1', providerConfig: {} },
+      headers
+    )
+    expect(headers['x-sim-idempotency-key']).toBe(key(EVENT))
+  })
 })
 
 describe('BambooHR webhook registration', () => {
@@ -82,13 +90,17 @@ describe('BambooHR webhook registration', () => {
     providerConfig: {
       triggerId: 'bamboohr_employee_updated',
       credentialId: 'credential-1',
-      triggerMonitorFields: 'job title, department',
+      triggerMonitorFields: 'job title, status',
     },
   }
   const URL_1 = 'https://sim.test/api/webhooks/trigger/path-1?registration=webhook-1'
-  const create = (config: Record<string, unknown> = {}) =>
+  const create = (config: Record<string, unknown> = {}, registrationStatus = 'candidate') =>
     bamboohrHandler.createSubscription?.({
-      webhook: { ...webhook, providerConfig: { ...webhook.providerConfig, ...config } },
+      webhook: {
+        ...webhook,
+        registrationStatus,
+        providerConfig: { ...webhook.providerConfig, ...config },
+      },
       workflow: {},
       userId: 'user-1',
       requestId: 'request-1',
@@ -98,9 +110,11 @@ describe('BambooHR webhook registration', () => {
   beforeEach(() => {
     requests.length = 0
     existing = []
+    authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValue('access-token')
     mockOwner.mockResolvedValue({ userId: 'user-1', accountId: 'account-1' })
     resetDbChainMock()
     dbChainMockFns.limit.mockResolvedValue([{ providerAccountId: 'bamboohr:v1:acme:connection' }])
+    mockFetch.mockReset()
     mockFetch.mockImplementation(async (url: string, init: { method: string; body?: string }) => {
       requests.push({
         method: init.method,
@@ -111,7 +125,11 @@ describe('BambooHR webhook registration', () => {
         return Response.json({
           fields: [
             { id: '17', name: 'Job Title', alias: 'jobTitle' },
-            { id: '4', name: 'Department', alias: null },
+            { id: '4', name: 'Department', alias: 'department' },
+            { id: '99', name: 'department', alias: 'customDepartment' },
+            { id: '30', name: 'Status', alias: null },
+            { id: '20', name: 'Manager', alias: null },
+            { id: '21', name: 'Manager', alias: null },
           ],
         })
       }
@@ -127,7 +145,11 @@ describe('BambooHR webhook registration', () => {
       { id: '6', url: 'https://sim.test/api/webhooks/trigger/path-1?registration=other' },
     ]
     expect(await create()).toEqual({
-      providerConfigUpdates: { externalId: '9', webhookSecret: SECRET },
+      providerConfigUpdates: {
+        externalId: '9',
+        webhookSecret: SECRET,
+        apiDomain: 'https://acme.bamboohr.com',
+      },
     })
     expect(requests.every(({ url }) => url.startsWith('https://acme.bamboohr.com/'))).toBe(true)
     expect(requests.filter(({ method }) => method === 'DELETE')).toEqual([
@@ -136,33 +158,55 @@ describe('BambooHR webhook registration', () => {
     expect(requests.at(-1)?.body).toMatchObject({
       url: URL_1,
       events: ['employee.updated'],
-      monitorFields: ['jobTitle', '4'],
+      monitorFields: ['jobTitle', '30'],
     })
   })
 
   it('refuses a field BambooHR cannot watch instead of registering without it', async () => {
     await expect(create({ triggerMonitorFields: 'jobTitle, salry' })).rejects.toThrow(
-      new WebhookDeploymentConfigurationError(
-        'BambooHR cannot watch these fields with this account: salry'
-      )
+      new WebhookDeploymentConfigurationError('BambooHR cannot watch "salry" with this account.')
     )
     expect(requests.some(({ method }) => method === 'POST')).toBe(false)
   })
 
-  it('deletes by its own URL, since a stored ID can name a different webhook elsewhere', async () => {
-    existing = [
-      { id: '9', url: 'https://other.test/hook' },
-      { id: '12', url: URL_1 },
-    ]
-    await bamboohrHandler.deleteSubscription?.({
-      webhook: { ...webhook, providerConfig: { ...webhook.providerConfig, externalId: '9' } },
+  it('replaces nothing when a live registration shares the URL', async () => {
+    existing = [{ id: '5', url: URL_1 }]
+    await create({}, 'active')
+    expect(requests.some(({ method }) => method === 'DELETE')).toBe(false)
+  })
+
+  it('treats a failed token request as retryable, not as a missing account', async () => {
+    authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded.mockResolvedValue(null)
+    const error = await create()?.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(WebhookDeploymentConfigurationError)
+  })
+
+  it('watches the field an alias names over one that only displays it, and refuses a tie', async () => {
+    await create({ triggerMonitorFields: 'department' })
+    expect(requests.at(-1)?.body).toMatchObject({ monitorFields: ['department'] })
+    await expect(create({ triggerMonitorFields: 'Manager' })).rejects.toThrow('20, 21')
+  })
+
+  const remove = (config: Record<string, unknown>) =>
+    bamboohrHandler.deleteSubscription?.({
+      webhook: { ...webhook, providerConfig: { ...webhook.providerConfig, ...config } },
       workflow: {},
       requestId: 'request-1',
       strict: true,
     })
-    expect(requests.filter(({ method }) => method === 'DELETE').map(({ url }) => url)).toEqual([
-      'https://acme.bamboohr.com/api/v1/webhooks/12',
-    ])
+
+  it('deletes the webhook it stored, not a newer one on the same URL', async () => {
+    existing = [{ id: '12', url: URL_1 }]
+    await remove({ externalId: '9', apiDomain: 'https://acme.bamboohr.com' })
+    expect(requests.map(({ url }) => url)).toEqual(['https://acme.bamboohr.com/api/v1/webhooks/9'])
+  })
+
+  it("never deletes by another company's webhook ID", async () => {
+    await expect(
+      remove({ externalId: '9', apiDomain: 'https://other.bamboohr.com' })
+    ).rejects.toThrow('different company')
+    expect(mockFetch).not.toHaveBeenCalled()
   })
 
   it("never sends another provider's token", async () => {

@@ -62,7 +62,7 @@ export function bamboohrSetupInstructions(eventLabel: string, note: string): str
     'Select a BambooHR account above, or connect one.',
     `Deploy the workflow. Sim creates a BambooHR webhook for <strong>${eventLabel}</strong>, verifies the signature of every delivery, and deletes the webhook when the workflow is undeployed.`,
     note,
-    'The webhook belongs to the connected BambooHR user, and stops if that user is deactivated.',
+    'The webhook belongs to the connected BambooHR user, and stops if that user is deactivated. Before you reconnect as a different user or company, undeploy the workflow, so Sim can delete the old webhook.',
   ]
     .map(
       (instruction, index) =>
