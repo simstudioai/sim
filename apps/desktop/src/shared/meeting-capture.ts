@@ -34,6 +34,8 @@ export type CaptureEvent =
   | { type: 'partial'; track: DesktopMeetingTrack; text: string }
   /** Who spoke a line, as its session names them; another session's names are other people's. */
   | { type: 'speaker'; ref: string; session: string; speaker: string }
+  /** Two names a session gave were one person's, whom it calls `to` from now on. */
+  | { type: 'speakers-merged'; session: string; from: string; to: string }
   /** A track's sound stopped by itself, and it should be opened again in a moment. */
   | { type: 'lost'; track: DesktopMeetingTrack; retryInMs: number }
   | { type: 'halted' }

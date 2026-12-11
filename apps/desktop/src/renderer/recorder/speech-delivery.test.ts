@@ -17,6 +17,20 @@ let events: CaptureEvent[]
 let track: SpeechTrack
 let chunks: number
 
+/** Lets the meeting go on in silence, for real. */
+async function keepQuiet(seconds: number): Promise<void> {
+  const until = chunks + seconds * 4
+  await new Promise<void>((resolve) => {
+    const timer = setInterval(() => {
+      track.push(new Int16Array(CHUNK_SAMPLES), chunks * CHUNK_MS)
+      chunks += 1
+      if (chunks < until) return
+      clearInterval(timer)
+      resolve()
+    }, CHUNK_MS)
+  })
+}
+
 /** Sound that says which chunk it is. */
 function speak(seconds: number): void {
   for (let i = 0; i < seconds * 4; i += 1) {
@@ -83,6 +97,29 @@ it('finds another connection when one has gone without a word, and sends it all 
   expect(opened).toBe(2)
   expect(events.filter(({ type }) => type === 'line')).toEqual([])
 }, 60_000)
+
+it('keeps one connection through a quiet call and a short pause in it', async () => {
+  speak(1)
+  await keepQuiet(17.5)
+  const now = performance.now.bind(performance)
+  vi.spyOn(performance, 'now').mockImplementation(() => now() + 11_000)
+  await keepQuiet(3)
+  expect(opened).toBe(1)
+  expect(server.sessions.map(({ closed }) => closed)).toEqual([false])
+  expect(events).not.toContainEqual(RECONNECTING)
+}, 40_000)
+
+it('passes on that two speakers were one', async () => {
+  speak(1)
+  await vi.waitFor(() => expect(heard(0)).toEqual(range(0, 4)), 5_000)
+  const [session] = server.sessions
+  session.send({ message_type: 'speakers_merged', from_speaker_id: 'a', to_speaker_id: 'b' })
+  await vi.waitFor(() =>
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'speakers-merged', from: 'a', to: 'b' })
+    )
+  )
+})
 
 it('says what did not fit', async () => {
   reachable = false

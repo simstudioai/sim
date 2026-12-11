@@ -110,10 +110,10 @@ describe('reconnecting', () => {
     await listen(10 * SECOND)
     sessions[0].hear(['settled', 1_000, 4_000])
     sessions[0].die()
-    await listen(5 * SECOND)
+    await listen(6 * SECOND)
 
     // From 4.0s on, the second session hears everything again; its 2s is the meeting's 6s.
-    expect(sessions[1].sentMs).toBe(11 * SECOND)
+    expect(sessions[1].sentMs).toBe(12 * SECOND)
     sessions[1].hear(['unsettled', 2_000, 2_500])
     expect(summary()).toEqual([
       ['settled', 1_000, 4_000],
@@ -234,8 +234,8 @@ describe('reconnecting', () => {
     sessions[0].unansweredMs = 9_000
     await listen(20 * SECOND)
     sessions[0].backlog = 0
-    await listen(10 * SECOND)
-    expect(sessions[0].sentMs).toBe(32 * SECOND)
+    await listen(15 * SECOND)
+    expect(sessions[0].sentMs).toBe(37 * SECOND)
     expect(sessions).toHaveLength(1)
   })
 
@@ -412,6 +412,21 @@ describe('rotating', () => {
     expect(sessions[0].closed).toBe(true)
     expect(sessions).toHaveLength(3)
   })
+})
+
+it('settles what is being said when asked, but not over and over', async () => {
+  await listen(2 * SECOND)
+  const ask = async () => {
+    sessions[0].events.onPartial('So')
+    void track.flush()
+    await listen(2 * SECOND)
+  }
+  await ask()
+  await ask()
+  expect(sessions[0].commits).toBe(1)
+  await listen(2 * SECOND)
+  await ask()
+  expect(sessions[0].commits).toBe(2)
 })
 
 describe('finishing', () => {

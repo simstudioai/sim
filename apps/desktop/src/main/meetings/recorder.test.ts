@@ -900,6 +900,30 @@ describe('speakers', () => {
     })
   })
 
+  it('calls people who turn out to be one by one name, in what they said before too', async () => {
+    await startRecording()
+    const merge = (from: string, to: string) =>
+      recorder.heard({ type: 'speakers-merged', session: 'others:a', from, to })
+    for (const [i, name] of ['x', 'y', 'z', 'x', 'w'].entries()) {
+      say(`${name}${i}`, { ref: `others:a:${i}` })
+      speaker(`others:a:${i}`, name)
+    }
+    await advance(5 * SECOND)
+    merge('x', 'y')
+    merge('y', 'z')
+    // Someone it has not named anyone by yet.
+    merge('w', 'v')
+    merge('unheard', 'y')
+    say('v5', { ref: 'others:a:5' })
+    speaker('others:a:5', 'v')
+    say('y6', { ref: 'others:a:6' })
+    speaker('others:a:6', 'y')
+    await advance(5 * SECOND)
+    const z = 'Speaker 3'
+    const w = 'Speaker 4'
+    expect(labelled()).toEqual({ x0: z, y1: z, z2: z, x3: z, w4: w, v5: w, y6: z })
+  })
+
   it('never lets a refused label hold up the Stop', async () => {
     await startRecording()
     say('said', { ref: 'others:1:0' })
