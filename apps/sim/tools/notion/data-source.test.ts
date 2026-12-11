@@ -6,7 +6,7 @@ import {
 import { notionQueryDatabaseTool, notionQueryDatabaseV2Tool } from '@/tools/notion/query_database'
 import { notionReadDatabaseTool, notionReadDatabaseV2Tool } from '@/tools/notion/read_database'
 import { notionSearchV2Tool } from '@/tools/notion/search'
-import type { ToolConfig } from '@/tools/types'
+import type { ToolConfig, ToolResponse } from '@/tools/types'
 
 const DATABASE_ID = '248104cd-477e-80fd-b757-e945d38000bd'
 const TASKS_SOURCE = '248104cd-477e-80af-bc30-000bd28de8f9'
