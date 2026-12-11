@@ -29,7 +29,6 @@ for (const fixture of MEETING_FIXTURES.filter(({ name }) => name.toLowerCase().i
       onUsage: async (response) => {
         cost += response.cost?.total ?? 0
       },
-      lookUp: async (terms) => terms.map((term) => ({ term, results: fixture.found ?? [] })),
     })
     const text = `${gist}\n\n${body}`
     const problems = [
