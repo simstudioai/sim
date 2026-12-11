@@ -3,9 +3,10 @@
  * requests race, retried and stale recorder messages, late uploads, and who can read what as
  * shares, organization policy, retention and deletion change.
  */
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import { meeting, meetingSegment, meetingShare, member, organization, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +25,8 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
-import { startRecording, type TranscriptLine } from '@/lib/meetings/recording'
+import { removeMemberMeetings } from '@/lib/meetings/membership'
+import { type LineSpeaker, startRecording, type TranscriptLine } from '@/lib/meetings/recording'
 import { restoreMeeting as restoreStoredMeeting } from '@/lib/meetings/repository'
 import { updateOrganizationDataRetention } from '@/lib/organizations/application/configuration'
 
@@ -270,6 +272,67 @@ describe('uploads', () => {
     }
   })
 
+  it('names the speakers of stored lines from the call, changing nothing else', async () => {
+    const others = { ...line(1), track: 'others' as const }
+    const other = await start()
+    await append(other.id, [others])
+    await stop(other.id)
+    const { id } = await start()
+    await append(id, [others, line(2)])
+    const before = await transcript(id)
+    const label = (speakers: LineSpeaker[], lines: TranscriptLine[] = []) =>
+      appendMeetingLines.execute({
+        principal: as(owner),
+        input: { organizationId, meetingId: id, lines, speakers },
+      })
+    const named = [
+      { seq: 1, label: 'Speaker 1' },
+      { seq: 2, label: 'Speaker 2' },
+      { seq: 99, label: 'Speaker 3' },
+    ]
+    const nothing = { accepted: [], reused: [] }
+    await expect(label(named)).resolves.toEqual(nothing)
+    await expect(label(named)).resolves.toEqual(nothing)
+    expect((await transcript(id)).lines).toEqual([
+      { ...before.lines[0], speakerLabel: 'Speaker 1' },
+      before.lines[1],
+    ])
+
+    await label(
+      [
+        { seq: 1, label: 'Speaker 4' },
+        { seq: 3, label: 'Speaker 4' },
+      ],
+      [{ ...others, seq: 3 }]
+    )
+    await expect(append(id, [others])).resolves.toEqual({ accepted: [1], reused: [] })
+    expect((await transcript(other.id)).lines[0].speakerLabel).toBeNull()
+    expect((await transcript(id)).lines.map((row) => row.speakerLabel)).toEqual([
+      'Speaker 4',
+      null,
+      'Speaker 4',
+    ])
+  })
+
+  it('names speakers for just as long as it takes lines', async () => {
+    const name = (meetingId: string, userId = owner) =>
+      appendMeetingLines.execute({
+        principal: as(userId),
+        input: {
+          organizationId,
+          meetingId,
+          lines: [],
+          speakers: [{ seq: 1, label: 'Speaker 1' }],
+        },
+      })
+    await expect(name(await finished())).rejects.toMatchObject({ reason: 'stopped' })
+    const closed = await abandoned()
+    await expect(name(closed)).resolves.toEqual({ accepted: [], reused: [] })
+    await expect(name(closed, colleague)).rejects.toMatchObject({ code: 'not_found' })
+    await remove(closed)
+    await expect(name(closed)).rejects.toMatchObject({ name: 'MeetingGoneError' })
+  })
+
   it('takes no lines after the owner stops', async () => {
     const id = await finished()
     await expect(append(id, [line(3)])).rejects.toMatchObject({ reason: 'stopped' })
@@ -390,6 +453,31 @@ describe('resume', () => {
     const id = await finished()
     await start()
     await expect(resume(id)).rejects.toMatchObject({ reason: 'recording_elsewhere' })
+  })
+})
+
+describe('leaving while a meeting comes back', () => {
+  /** Runs `attempt` while its owner's membership is being ended, then lets that commit. */
+  async function whileLeaving(attempt: () => Promise<unknown>) {
+    let outcome: Promise<unknown> | undefined
+    await db.transaction(async (tx) => {
+      await tx.delete(member).where(eq(member.userId, owner))
+      outcome = runOutsideTransactionContext(attempt).catch((error: unknown) => error)
+      await sleep(500)
+      await removeMemberMeetings(tx, { organizationId, userId: owner })
+    })
+    return outcome
+  }
+
+  it('neither resumes nor reopens it', async () => {
+    const stopped = await finished()
+    expect(await whileLeaving(() => resume(stopped))).toMatchObject({ code: 'not_found' })
+    expect(await row(stopped)).toMatchObject({ status: 'processing', capture: 1 })
+
+    owner = await addMember()
+    const closed = await abandoned()
+    expect(await whileLeaving(() => beat(closed))).toMatchObject({ code: 'not_found' })
+    expect(await row(closed)).toMatchObject({ status: 'processing', endedBy: 'watchdog' })
   })
 })
 
@@ -556,11 +644,13 @@ it('leaving the organization deletes a person’s meetings and ends their shares
   await expect(read(theirs.id, colleague)).rejects.toMatchObject({ code: 'not_found' })
   expect(await read(shared)).toMatchObject({ id: shared })
 
-  await start({ userId: colleague })
-  await restoreMeeting.execute({
-    principal: as(colleague),
-    input: { organizationId, meetingId: theirs.id },
-  })
+  await expect(
+    restoreMeeting.execute({
+      principal: as(colleague),
+      input: { organizationId, meetingId: theirs.id },
+    })
+  ).rejects.toMatchObject({ code: 'not_found' })
+  expect((await list('deleted', colleague)).data).toEqual([])
   expect(await row(theirs.id)).toMatchObject({ status: 'processing', endedBy: 'access_lost' })
 })
 

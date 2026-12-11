@@ -2250,6 +2250,8 @@ export interface DataRetentionSettings {
   fileVersionRetentionHours?: number | null
   /** How long a meeting's transcript is kept, measured from when the meeting started. */
   meetingTranscriptRetentionHours?: number | null
+  /** How long a deleted meeting can be restored; null is forever, absent the default. */
+  deletedMeetingRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -7031,6 +7033,7 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ])
 
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
@@ -10208,12 +10211,20 @@ export const meeting = pgTable(
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
     lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Time spent recording, all captures together, as the server counted it from heartbeats. */
+    recordedMs: integer('recorded_ms').notNull().default(0),
+    /** How much of `recordedMs` has been handed to billing. */
+    billedMs: integer('billed_ms').notNull().default(0),
     /** The desktop install that recorded the meeting, the only one that may resume it. */
     recorderDeviceId: text('recorder_device_id').notNull(),
     sttModel: text('stt_model').notNull(),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
+    /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
+    transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
     deletedAt: timestamp('deleted_at'),
+    /** Set when its owner left the organization. It is then deleted for good. */
+    ownerLeftAt: timestamp('owner_left_at'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [

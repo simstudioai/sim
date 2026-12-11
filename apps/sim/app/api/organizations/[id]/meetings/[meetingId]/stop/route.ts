@@ -13,5 +13,5 @@ export const POST = defineInternalJsonRoute({
     meetingId: params.meetingId,
     ...body,
   }),
-  present: presentRecording,
+  present: (stopped) => ({ ...presentRecording(stopped), resumable: stopped.resumable }),
 })
