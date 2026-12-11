@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { v1KnowledgeSearchContract } from '@/lib/api/contracts/v1/knowledge'
 import { parseRequest } from '@/lib/api/server'
@@ -39,6 +40,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
+
+const logger = createLogger('V1KnowledgeSearchAPI')
 
 /** POST /api/v1/knowledge/search — Vector search across knowledge bases. */
 export const POST = withRouteHandler(async (request: NextRequest) => {
@@ -302,7 +305,12 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       try {
         const loaded = await getDocumentTagDefinitionsByKnowledgeBaseIds(uncachedKbIds)
         for (const [kbId, tagDefs] of loaded) tagDefsCache.set(kbId, tagDefs)
-      } catch {}
+      } catch (error) {
+        logger.warn('Tag definitions read failed; labelling results by tag slot', {
+          error,
+          knowledgeBaseIds: uncachedKbIds,
+        })
+      }
     }
     const tagDefinitionsMap: Record<string, Record<string, string>> = {}
     for (const kbId of accessibleKbIds) {

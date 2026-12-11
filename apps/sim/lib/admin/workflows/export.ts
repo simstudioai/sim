@@ -148,6 +148,16 @@ export const exportAdminWorkflow = defineAdminUseCase(
     if (!state) throw new OrchestrationError('not_found', 'Workflow state not found')
 
     return { data: toExportPayload(row, state) }
+  },
+  {
+    async authorize({ input }) {
+      const [row] = await db
+        .select({ id: workflow.id })
+        .from(workflow)
+        .where(eq(workflow.id, input.workflowId))
+        .limit(1)
+      if (!row) throw new OrchestrationError('not_found', 'Workflow not found')
+    },
   }
 )
 
