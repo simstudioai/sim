@@ -42,7 +42,7 @@ async function write(source: SummarySource): Promise<WrittenSummary | null> {
         description: source.calendarEvent?.description ?? null,
         notes: source.notes,
         lines: source.lines,
-        transcriptFullAtMs: source.transcriptFullAtMs,
+        transcriptFullAtMs: source.transcript.fullAtMs,
         url: `${getBaseUrl()}${organizationRoutes(source.organizationId).meeting(source.id)}`,
       },
       {

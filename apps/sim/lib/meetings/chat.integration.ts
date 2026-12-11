@@ -3,7 +3,7 @@
  * what it may do, and everywhere it must not appear.
  */
 import { createServer } from 'node:http'
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   copilotAsyncToolCalls,
   copilotChats,
@@ -17,10 +17,12 @@ import {
   organization,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
@@ -37,13 +39,24 @@ import {
 import { type MeetingOrganization, meetingOrganization } from '@/lib/meetings/reading.test-helpers'
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { moveChatToTurn } from '@/lib/mothership/chat/application/admit-turn'
+import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { forkChat } from '@/lib/mothership/chat/application/fork'
+import { readChatOlderMessages } from '@/lib/mothership/chat/application/read-older-messages'
 import { listRecallChats } from '@/lib/mothership/chat/application/read-recall-chats'
+import { readChatStreamStatus } from '@/lib/mothership/chat/application/read-stream-status'
+import { softDeleteMothershipChat } from '@/lib/mothership/chat/deletion'
+import {
+  getAccessibleCopilotChatAuth,
+  getAccessibleCopilotChatWithMessages,
+  resolveOrCreateChat,
+} from '@/lib/mothership/chat/lifecycle'
 import { listMothershipChats } from '@/lib/mothership/chat/list-mothership-chats'
 import { loadChatPolicy } from '@/lib/mothership/chat/policy'
+import { encodeTranscriptCursor } from '@/lib/mothership/chat/transcript-cursor'
 import { LiveReferencesResponse } from '@/lib/mothership/generated/chat-policy'
 import { ChatPayloadSchema } from '@/lib/mothership/generated/protocol'
 import { SimControlResult } from '@/lib/mothership/generated/sim-transport'
+import { readChatStream } from '@/lib/mothership/request/application/recover-stream'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { prePersistClientExecutableToolCall, sseHandlers } from '@/lib/mothership/request/handlers'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
@@ -232,7 +245,9 @@ describe('what it reads', () => {
     expect(await content(chatId, colleague)).toContain('nine million')
     await end()
     try {
-      expect(await parts(chatId, colleague)).toBeNull()
+      const response = await ask(chatId, colleague)
+      expect(response.status).toBe(404)
+      expect(await response.json()).toMatchObject({ error: expect.any(String) })
     } finally {
       flags.meetings = true
     }
@@ -405,6 +420,104 @@ describe('what it reads', () => {
     ).resolves.toMatchObject({ status: 'processing' })
   })
 
+  /** A meeting still recording, with room for less than one more line as long as those it has. */
+  async function nearlyFull() {
+    const { id } = await startMeeting.execute({
+      principal: as(owner),
+      input: {
+        organizationId: org.organizationId,
+        id: generateId(),
+        timeZone: 'UTC',
+        deviceId: 'mac',
+        takeover: false,
+      },
+    })
+    const upload = (lines: { seq: number; text: string }[]) =>
+      appendMeetingLines.execute({
+        principal: as(owner),
+        input: {
+          organizationId: org.organizationId,
+          meetingId: id,
+          lines: lines.map((line) => ({
+            ...line,
+            capture: 1,
+            kind: 'speech' as const,
+            track: 'me' as const,
+            startMs: line.seq * 1_000,
+            endMs: line.seq * 1_000 + 1,
+          })),
+        },
+      })
+    const text = 'x'.repeat(3_968)
+    const batch = (from: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({ seq: from + index, text }))
+    await upload(batch(0, 125))
+    await upload(batch(125, 124))
+    const state = async () => {
+      const [row] = await db
+        .select({ status: meeting.status, fullAtMs: meeting.transcriptFullAtMs })
+        .from(meeting)
+        .where(eq(meeting.id, id))
+      const [held] = await db
+        .select({ bytes: sql<number>`sum(octet_length(text) + 32)::int` })
+        .from(meetingSegment)
+        .where(eq(meetingSegment.meetingId, id))
+      return { ...row, bytes: held?.bytes ?? 0 }
+    }
+    return { id, upload, batch, state }
+  }
+
+  it('counts a number sent again at the size it was stored, whatever comes with it', async () => {
+    const { upload, batch, state } = await nearlyFull()
+    const shorter = Array.from({ length: 10 }, (_, seq) => ({ seq, text: 'a' }))
+    const result = await upload([...shorter, ...batch(500, 10)])
+    expect(result.reused).toEqual(shorter.map(({ seq }) => seq))
+    const { bytes, fullAtMs } = await state()
+    expect(bytes).toBeLessThanOrEqual(MEETING_TRANSCRIPT_MAX_BYTES)
+    expect(fullAtMs).toBe(501_000)
+  })
+
+  it('fills a transcript and says so at once, with no upload of its own in between', async () => {
+    const { id, upload, batch, state } = await nearlyFull()
+    const before = await state()
+    let filling: ReturnType<typeof upload> | undefined
+    await db.transaction(async (tx) => {
+      /** As another upload does. */
+      await tx.select().from(meeting).where(eq(meeting.id, id)).for('share')
+      filling = runOutsideTransactionContext(() => upload(batch(500, 4)))
+      await sleep(400)
+      expect(await runOutsideTransactionContext(state)).toEqual(before)
+    })
+    expect((await filling)?.accepted).toEqual([500, 501, 502, 503])
+    expect((await state()).fullAtMs).toBe(501_000)
+    const together = await Promise.all(
+      Array.from({ length: 6 }, (_, index) => upload(batch(600 + index, 1)))
+    )
+    expect(together.flatMap(({ accepted }) => accepted)).toHaveLength(6)
+  })
+
+  it('fills up under uploads that arrive together, without any waiting on another for good', async () => {
+    const { upload, batch, state } = await nearlyFull()
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, index) => upload(batch(500 + index * 5, 5)))
+    )
+    expect(results.flatMap(({ accepted }) => accepted)).toHaveLength(40)
+    const { bytes, fullAtMs } = await state()
+    expect(bytes).toBeLessThanOrEqual(MEETING_TRANSCRIPT_MAX_BYTES)
+    expect(fullAtMs).not.toBeNull()
+  })
+
+  it('writes the summary of an ended meeting again once its transcript turns out not to be whole', async () => {
+    const { id, upload, batch, state } = await nearlyFull()
+    await upload(batch(249, 1))
+    await db
+      .update(meeting)
+      .set({ status: 'ready', endedAt: new Date(), endedBy: 'watchdog' })
+      .where(eq(meeting.id, id))
+    await upload(batch(500, 1))
+    expect(await state()).toMatchObject({ status: 'processing', fullAtMs: 500_000 })
+  })
+
   it('answers a self-hosted worker the same way', async () => {
     const chatId = await open()
     const result = await executeSimControl({
@@ -460,6 +573,110 @@ describe('what it reads', () => {
     ],
   ])('refuses %s', async (_name, request, status) => {
     expect((await request()).status).toBe(status)
+  })
+})
+
+describe('who may read it', () => {
+  it.each([
+    [
+      'the share is revoked',
+      () => db.delete(meetingShare).where(eq(meetingShare.meetingId, meetingId)),
+    ],
+    [
+      'the meeting is deleted',
+      () => db.update(meeting).set({ deletedAt: new Date() }).where(eq(meeting.id, meetingId)),
+    ],
+    [
+      'meetings are turned off',
+      async () => {
+        flags.meetings = false
+      },
+    ],
+  ])('is closed to its own person once %s, whichever way they ask', async (_name, end) => {
+    const principal = as(colleague)
+    const chatId = await open(colleague)
+    const ordinary = await ordinaryChat(colleague)
+    const streamId = generateId()
+    const scope = { userId: colleague, organizationId: org.organizationId }
+    await db.insert(copilotRuns).values({ ...scope, executionId: generateId(), chatId, streamId })
+    await db.insert(copilotMessages).values({
+      chatId,
+      messageId: generateId(),
+      role: 'assistant',
+      content: { text: 'The budget is nine million.' },
+      seq: 1,
+    })
+    const ways = (id: string) => ({
+      transcript: () => getAccessibleCopilotChatWithMessages(id, colleague, { principal }),
+      continuing: async () =>
+        (
+          await resolveOrCreateChat({
+            ...scope,
+            chatId: id,
+            principal,
+            mode: 'assistant',
+            model: 'test',
+            type: 'mothership',
+          })
+        ).chat,
+      older: () =>
+        readChatOlderMessages.execute({
+          principal,
+          input: {
+            chatId: id,
+            before: encodeTranscriptCursor({
+              seq: 9,
+              createdAt: '2026-12-11T00:00:00.000000Z',
+              id: generateId(),
+            }),
+          },
+        }),
+      status: () => readChatStreamStatus.execute({ principal, input: { chatId: id } }),
+      stream: () => readChatStream.execute({ principal, input: { streamId } }),
+      resolved: () => resolveOwnedChatContext(principal, id),
+    })
+    const outcome = async (way: () => Promise<unknown>) => {
+      try {
+        return (await way()) === null ? 'nothing' : 'open'
+      } catch (error) {
+        return asOrchestrationError(error)?.code ?? String(error)
+      }
+    }
+    const outcomes = async (id: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          Object.entries(ways(id)).map(async ([name, way]) => [name, await outcome(way)])
+        )
+      )
+    const before = await outcomes(chatId)
+    expect(before).toMatchObject({
+      transcript: 'open',
+      continuing: 'open',
+      older: 'open',
+      status: 'open',
+      resolved: 'open',
+    })
+    expect(before.stream).not.toBe('not_found')
+    await end()
+    try {
+      expect(await outcomes(chatId)).toEqual({
+        transcript: 'nothing',
+        continuing: 'nothing',
+        older: 'not_found',
+        status: 'not_found',
+        stream: 'not_found',
+        resolved: 'not_found',
+      })
+      expect(await outcomes(ordinary)).toMatchObject({ transcript: 'open', resolved: 'open' })
+      /** What is left to them is to stop it and to delete it. */
+      await expect(
+        resolveOwnedChatContext(principal, chatId, { allowWithheld: true })
+      ).resolves.toMatchObject({ chatId })
+      expect(await getAccessibleCopilotChatAuth(chatId, colleague, { principal })).not.toBeNull()
+      expect(await softDeleteMothershipChat({ chatId, userId: colleague })).toBeTruthy()
+    } finally {
+      flags.meetings = true
+    }
   })
 })
 

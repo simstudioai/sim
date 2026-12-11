@@ -52,13 +52,14 @@ export async function awaitsSummary(request: SummaryRequest): Promise<boolean> {
   return row !== undefined
 }
 
-/** What the transcript holds now: lines are only ever added, so these two numbers identify it. */
+/** What the transcript holds now: lines are only ever added, so these numbers identify it. */
 async function transcriptState(executor: DbOrTx, reader: MeetingReader, meetingId: string) {
   const [row] = await executor
     .select({
       unavailable: transcriptUnavailable(reader),
       lineCount: count(meetingSegment.seq),
       lastSeq: max(meetingSegment.seq),
+      fullAtMs: meeting.transcriptFullAtMs,
     })
     .from(meeting)
     .leftJoin(meetingSegment, eq(meetingSegment.meetingId, meeting.id))
@@ -68,6 +69,7 @@ async function transcriptState(executor: DbOrTx, reader: MeetingReader, meetingI
     expired: row?.unavailable === 'retention',
     lineCount: row?.lineCount ?? 0,
     lastSeq: row?.lastSeq ?? null,
+    fullAtMs: row?.fullAtMs ?? null,
   }
 }
 
@@ -111,7 +113,6 @@ export async function loadSummarySource(request: SummaryRequest) {
       calendarEvent: meeting.calendarEvent,
       ownerUserId: meeting.ownerUserId,
       ownerName: user.name,
-      transcriptFullAtMs: meeting.transcriptFullAtMs,
       organizationId: meeting.organizationId,
       notes: meetingNote.content,
       editedByOwnerAt: meetingSummary.editedByOwnerAt,
@@ -140,7 +141,7 @@ export type SummarySource = NonNullable<Awaited<ReturnType<typeof loadSummarySou
 /**
  * Finishes a meeting with its summary, or without one. Nothing is written when the meeting has
  * moved on since `source` was loaded: resumed, deleted, finished by another run, or
- * (`transcript_changed`) given more lines, which the summary would be missing. A page its owner has
+ * (`transcript_changed`) given more lines or its end, which the summary would be missing. A page its owner has
  * edited stays as they left it, and a transcript that has expired is summarized no more.
  */
 export async function saveSummary(
@@ -164,7 +165,8 @@ export async function saveSummary(
     if (!transcript.expired) {
       if (
         transcript.lineCount !== source.transcript.lineCount ||
-        transcript.lastSeq !== source.transcript.lastSeq
+        transcript.lastSeq !== source.transcript.lastSeq ||
+        transcript.fullAtMs !== source.transcript.fullAtMs
       ) {
         return 'transcript_changed'
       }

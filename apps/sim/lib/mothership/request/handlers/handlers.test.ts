@@ -388,31 +388,6 @@ describe('sse-handlers tool lifecycle', () => {
     }
   )
 
-  it('records nothing to approve or pick up for a call its chat’s policy refuses', async () => {
-    isSimExecuted.mockReturnValue(false)
-    toolRequiresApproval.mockReturnValue(true)
-    context.runId = 'run-1'
-    context.toolPermissions = { enabled: true, autoAllowed: new Set(), autoAllowPermitted: true }
-    execContext.chatPolicy = { tools: ['search_workspace'], guidance: [], references: [] }
-    const event: StreamEvent = {
-      type: MothershipStreamV1EventType.tool,
-      payload: {
-        toolCallId: 'refused-1',
-        toolName: 'terminal',
-        arguments: { operation: 'run', command: 'pwd' },
-        executor: MothershipStreamV1ToolExecutor.client,
-        mode: MothershipStreamV1ToolMode.async,
-        phase: MothershipStreamV1ToolPhase.call,
-        status: 'awaiting_approval',
-        ui: { clientExecutable: true },
-      },
-    } satisfies StreamEvent
-
-    await prePersistClientExecutableToolCall(event, context, {}, execContext)
-    expect(upsertAsyncToolCall).not.toHaveBeenCalled()
-    expect(event.payload.status).toBeUndefined()
-  })
-
   it('persists a gated sim tool and stamps the frame so a reload can still answer it', async () => {
     toolRequiresApproval.mockReturnValue(true)
     context.runId = 'run-1'

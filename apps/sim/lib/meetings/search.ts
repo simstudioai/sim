@@ -36,7 +36,7 @@ export interface MeetingSearch {
   /** Neither end leaves out a meeting changed at that very moment. */
   updatedFrom?: Date | undefined
   updatedUntil?: Date | undefined
-  oldestFirst?: boolean | undefined
+  sortBy?: keyof typeof ORDERS | undefined
   /** Only meetings this person recorded or was invited to: `me`, or an email address. */
   involving?: string | undefined
   /** Meetings the searcher already has in front of them. */
@@ -119,9 +119,7 @@ export async function searchMeetings(
     )}`
   const terms = searchTerms(search.query)
   if (!terms.length && search.query.trim()) return []
-  const order = search.oldestFirst
-    ? sql`score DESC, started_at ASC, id, seq`
-    : sql`score DESC, started_at DESC, id, seq`
+  const order = ORDERS[search.sortBy ?? 'relevance']
   const matches = terms.length ? matching(terms) : LISTING
   const rows = await db.transaction(
     async (tx) => {
@@ -172,6 +170,13 @@ export async function searchMeetings(
 /** A raw query returns a `timestamp` as the UTC text Postgres holds. */
 const timestampOf = (value: string): Date => new Date(`${value.replace(' ', 'T')}Z`)
 
+/** What a search keeps when it finds more than it may return. */
+const ORDERS = {
+  relevance: sql`score DESC, started_at DESC, id, seq`,
+  newest: sql`started_at DESC, score DESC, id, seq`,
+  oldest: sql`started_at ASC, score DESC, id, seq`,
+} as const
+
 const RESULT = sql`id, title, started_at, updated_at, time_zone`
 
 /** Every readable meeting, for a search without words. */
@@ -185,7 +190,7 @@ function matching(terms: string[]): SQL {
       sql` + `
     )
   return sql`
-    SELECT ${RESULT}, CASE WHEN shared > 0 THEN 'summary' ELSE 'note' END AS kind,
+    SELECT ${RESULT}, CASE WHEN shared >= noted THEN 'summary' ELSE 'note' END AS kind,
       NULL::int AS seq, greatest(shared, noted) AS score
     FROM (
       SELECT r.*, ${held(sql`(r.title_search || coalesce(s.search, ''::tsvector))`)} AS shared,

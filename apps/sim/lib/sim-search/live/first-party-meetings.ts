@@ -66,7 +66,7 @@ export const meetingsSource: FirstPartySource = {
       startedBefore: filters?.endDate ? new Date(filters.endDate) : undefined,
       updatedFrom: filters?.modifiedAfter ? new Date(filters.modifiedAfter) : undefined,
       updatedUntil: filters?.modifiedBefore ? new Date(filters.modifiedBefore) : undefined,
-      oldestFirst: filters?.sortBy === 'oldest',
+      sortBy: filters?.sortBy,
       involving,
       except: inView(reader),
     })

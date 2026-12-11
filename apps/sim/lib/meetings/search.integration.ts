@@ -237,6 +237,32 @@ describe('what matches', () => {
     )
   })
 
+  it('keeps the newest or oldest matches, however well the others match', async () => {
+    const at = (day: number) => new Date(Date.UTC(2026, 10, day, 12))
+    for (const day of [1, 25])
+      await org.meeting(owner, { title: `Halyard ${day}`, startedAt: at(day) })
+    await org.meeting(owner, { title: 'Halyard budget', startedAt: at(12) })
+    const first = (sortBy?: 'relevance' | 'newest' | 'oldest') =>
+      titles('halyard budget', as(owner), { topK: 1, filters: { sortBy } })
+    expect(await first()).toEqual(['Halyard budget'])
+    expect(await first('relevance')).toEqual(['Halyard budget'])
+    expect(await first('newest')).toEqual(['Halyard 25'])
+    expect(await first('oldest')).toEqual(['Halyard 1'])
+  })
+
+  it('shows the notes when they match more of the question than the rest does', async () => {
+    const meetingWith = (notes: string) =>
+      org.meeting(owner, {
+        title: 'Halyard',
+        summary: { gist: 'What was agreed.', body: 'The body.' },
+        notes,
+      })
+    const id = await meetingWith('migration budget')
+    expect(await text('halyard migration budget')).toBe('migration budget')
+    await db.update(meeting).set({ title: 'Halyard migration' }).where(eq(meeting.id, id))
+    expect(await text('halyard migration')).toContain('What was agreed.')
+  })
+
   it('finds every meeting changed in a stretch of time, past others that match as well', async () => {
     const at = (day: number) => new Date(Date.UTC(2026, 10, day, 12))
     const changed = (id: string, day: number) =>

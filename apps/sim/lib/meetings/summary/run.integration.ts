@@ -663,6 +663,20 @@ describe('a meeting that changes while it is summarized', () => {
     expect((await state(id)).status).toBe('ready')
   })
 
+  it('starts over when the transcript turns out not to be whole during the run', async () => {
+    const id = await start()
+    await append(id, lines(14))
+    await abandon(id)
+    answersAfter(async () => {
+      await db.update(meeting).set({ transcriptFullAtMs: 90_000 }).where(eq(meeting.id, id))
+    })
+    await run(id, true)
+    expect(await summary(id)).toBeUndefined()
+    answers(draft())
+    await run(id)
+    expect(String(requestOf(1).messages?.[0].content)).toContain('reached its size limit 1:30')
+  })
+
   it('summarizes again for lines that arrive after the summary', async () => {
     const id = await start()
     await append(id, lines(14))

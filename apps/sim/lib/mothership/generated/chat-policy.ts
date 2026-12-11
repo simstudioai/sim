@@ -8,7 +8,11 @@ import { z } from "zod";
  * Sim for every model request and never logs what it read.
  */
 export const LiveReference = z.strictObject({
-  type: z.string().min(1).max(64),
+  /** A plain name: it labels the record to the model, outside the text marked as data. */
+  type: z
+    .string()
+    .max(64)
+    .regex(/^[a-z][a-z0-9_]*$/),
   id: z.string().min(1).max(200),
 });
 export type LiveReference = z.infer<typeof LiveReference>;
