@@ -9,7 +9,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes/internal-json-route'
 import { withRequestId } from '@/lib/api/server/routes/request-id'
-import { isForeignSessionMutation } from '@/lib/core/security/csrf'
+import { foreignSessionMutationResponse, isForeignSessionMutation } from '@/lib/core/security/csrf'
 import { PayloadSizeLimitError, readStreamToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { admitDesktopImportEntry, importDesktopEntry } from '@/lib/desktop/application/import'
@@ -31,8 +31,7 @@ export const PUT = withRouteHandler(async (request: NextRequest) => {
   if (isOffAppHost(request))
     return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
   /** Off the proxy (see `proxy.ts`), so its origin check runs here. */
-  if (isForeignSessionMutation(request))
-    return NextResponse.json(withRequestId({ error: 'Forbidden' }), { status: 403 })
+  if (isForeignSessionMutation(request)) return foreignSessionMutationResponse()
   let principal
   try {
     principal = await internalSessionAuth.authenticate()

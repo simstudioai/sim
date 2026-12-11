@@ -1,36 +1,31 @@
 import { parseOriginList } from '@sim/utils/url'
 import { getSessionCookie } from 'better-auth/cookies'
-import type { NextRequest } from 'next/server'
-import { getEnv } from '@/lib/core/config/env'
+import { type NextRequest, NextResponse } from 'next/server'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
+import { getTrustedOrigins } from '@/lib/core/security/trusted-origins'
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-/** The request's own origin as the client addressed it, behind a proxy or not. */
-function requestOrigin(request: NextRequest): string {
-  const host =
+/** The host the client addressed, as the edge proxy forwarded it, else the request's own. */
+export function getRequestHost(request: NextRequest): string {
+  return (
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
     request.headers.get('host') ||
     request.nextUrl.host
-  const protocol =
-    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
-    request.nextUrl.protocol.replace(/:$/, '')
-  return `${protocol}://${host}`
+  )
 }
 
 /**
- * The origins whose pages may send a cookie-authenticated mutation: the app itself, the realtime
- * server, `TRUSTED_ORIGINS` (the same list sign-in already requires for every other public host),
- * and the deployment's own browser extensions.
+ * The origins whose pages may send a cookie-authenticated mutation: the request's own origin, the
+ * origins sign-in trusts, and the deployment's own browser extensions.
  */
 function approvedOrigins(request: NextRequest): Set<string> {
+  const protocol =
+    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
+    request.nextUrl.protocol.replace(/:$/, '')
   return new Set([
-    requestOrigin(request),
-    ...parseOriginList(
-      [getEnv('NEXT_PUBLIC_APP_URL'), getEnv('NEXT_PUBLIC_SOCKET_URL'), getEnv('TRUSTED_ORIGINS')]
-        .filter(Boolean)
-        .join(',')
-    ),
+    `${protocol}://${getRequestHost(request)}`,
+    ...parseOriginList(getTrustedOrigins().join(',')),
     ...getBrowserExtensionOrigins(),
   ])
 }
@@ -61,4 +56,9 @@ export function isForeignSessionMutation(request: NextRequest): boolean {
   const origin = request.headers.get('origin')
   if (origin === null) return fetchSite !== null
   return !approvedOrigins(request).has(origin)
+}
+
+/** The refusal for a request {@link isForeignSessionMutation} matches. */
+export function foreignSessionMutationResponse(): NextResponse {
+  return NextResponse.json({ error: 'This request must come from the app itself' }, { status: 403 })
 }

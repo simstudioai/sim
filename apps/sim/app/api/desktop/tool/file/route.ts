@@ -18,7 +18,7 @@ import {
   readBrowserUploadFile,
   saveBrowserDownload,
 } from '@/lib/browser-agent/application/browser-file-transfer'
-import { isForeignSessionMutation } from '@/lib/core/security/csrf'
+import { foreignSessionMutationResponse, isForeignSessionMutation } from '@/lib/core/security/csrf'
 import { PayloadSizeLimitError, readStreamToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { workspaceFileVfsPath } from '@/lib/uploads/contexts/workspace'
@@ -56,16 +56,11 @@ function notFoundOffAppHost(): NextResponse {
   return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
 }
 
-/** Off the proxy, so its refusal of a session mutation from an unapproved origin runs here. */
-function forbiddenOrigin(): NextResponse {
-  return NextResponse.json(withRequestId({ error: 'Forbidden' }), { status: 403 })
-}
-
 export const POST: typeof readUploadFile = (request, context) =>
   isOffAppHost(request)
     ? Promise.resolve(notFoundOffAppHost())
     : isForeignSessionMutation(request)
-      ? Promise.resolve(forbiddenOrigin())
+      ? Promise.resolve(foreignSessionMutationResponse())
       : readUploadFile(request, context)
 
 /**
@@ -78,7 +73,8 @@ export const POST: typeof readUploadFile = (request, context) =>
  */
 export const PUT = withRouteHandler(async (request: NextRequest) => {
   if (isOffAppHost(request)) return notFoundOffAppHost()
-  if (isForeignSessionMutation(request)) return forbiddenOrigin()
+  /** Off the proxy, so its origin check runs here. */
+  if (isForeignSessionMutation(request)) return foreignSessionMutationResponse()
   let principal
   try {
     principal = await internalSessionAuth.authenticate()

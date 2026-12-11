@@ -6,7 +6,6 @@ import * as schema from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { parseOriginList } from '@sim/utils/url'
 import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
 import {
   APIError,
@@ -153,6 +152,7 @@ import {
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
+import { getTrustedOrigins } from '@/lib/core/security/trusted-origins'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { trustedProxies } from '@/lib/core/utils/request'
 import { getBaseUrl, isLocalhostUrl } from '@/lib/core/utils/urls'
@@ -214,7 +214,7 @@ function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | nul
   return `${getBaseUrl()}/sso?${params.toString()}`
 }
 
-const additionalTrustedOrigins = parseOriginList(env.TRUSTED_ORIGINS, (value) =>
+const trustedOrigins = getTrustedOrigins((value) =>
   logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
 )
 
@@ -319,11 +319,7 @@ export const auth = betterAuth({
   // defaults to a nonexistent `/error` (a 404 dead-end), which strands the
   // desktop sign-in/connect handoffs since their loopback is never pinged.
   onAPIError: { errorURL: `${getBaseUrl()}/oauth-error` },
-  trustedOrigins: [
-    getBaseUrl(),
-    ...(env.NEXT_PUBLIC_SOCKET_URL ? [env.NEXT_PUBLIC_SOCKET_URL] : []),
-    ...additionalTrustedOrigins,
-  ].filter(Boolean),
+  trustedOrigins,
   database: (options: BetterAuthOptions) => createSimAuthAdapter(options),
   /**
    * The two-factor plugin's endpoints Sim does not use. Reading back the authenticator URI needs

@@ -3,7 +3,11 @@ import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
-import { isForeignSessionMutation } from '@/lib/core/security/csrf'
+import {
+  foreignSessionMutationResponse,
+  getRequestHost,
+  isForeignSessionMutation,
+} from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
@@ -367,10 +371,7 @@ export function proxy(request: NextRequest) {
         origin: request.headers.get('origin'),
         fetchSite: request.headers.get('sec-fetch-site'),
       })
-      const refused = NextResponse.json(
-        { error: 'This request must come from the app itself' },
-        { status: 403 }
-      )
+      const refused = foreignSessionMutationResponse()
       applyCorsHeaders(refused, policy)
       return refused
     }
@@ -473,10 +474,7 @@ export function proxy(request: NextRequest) {
  * website answers it).
  */
 function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
-  const host =
-    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    request.headers.get('host') ||
-    request.nextUrl.host
+  const host = getRequestHost(request)
 
   const { pathname } = request.nextUrl
   if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {
