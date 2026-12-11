@@ -23,7 +23,11 @@ import {
   isTimeoutAbortReason,
   type TimeoutAbortController,
 } from '@/lib/core/execution-limits'
-import { guardExecutionMemory } from '@/lib/core/execution-limits/memory'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  guardExecutionMemory,
+  isMemoryLimitAbortReason,
+} from '@/lib/core/execution-limits/memory'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { RateLimiter } from '@/lib/core/rate-limiter/rate-limiter'
 import {
@@ -143,14 +147,19 @@ export function buildTableAbortState(args: {
   workflowId: string
   timedOut: boolean
   timeoutMs?: number
+  stopReason?: unknown
 }): RowExecutionMetadata {
-  const { executionId, workflowId, timedOut, timeoutMs } = args
+  const { executionId, workflowId, timedOut, timeoutMs, stopReason } = args
   return {
     status: 'error',
     executionId,
     jobId: null,
     workflowId,
-    error: timedOut ? getTimeoutErrorMessage(timeoutMs) : 'Cancelled',
+    error: timedOut
+      ? getTimeoutErrorMessage(timeoutMs)
+      : isMemoryLimitAbortReason(stopReason)
+        ? EXECUTION_MEMORY_LIMIT_ERROR
+        : 'Cancelled',
     runningBlockIds: [],
   }
 }
@@ -173,6 +182,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
     workflowId: payload.enrichmentId ?? payload.workflowId,
     timedOut: isTimeoutAbortReason(signal.reason),
     timeoutMs,
+    stopReason: signal.reason,
   })
   const [updated] = await db
     .update(tableRowExecutions)
@@ -672,6 +682,7 @@ async function runWorkflowAndWriteTerminal(
                 workflowId: statusId,
                 timedOut: timeoutController.isTimedOut(),
                 timeoutMs: timeoutController.timeoutMs,
+                stopReason: attemptSignal.reason,
               }),
               enrichmentDetails: skippedEnrichmentDetail(enrichment, { aborted: true }),
             })
