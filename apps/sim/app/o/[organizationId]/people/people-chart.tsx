@@ -24,7 +24,6 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { CHART_REPORTS_PAGE_SIZE } from '@/lib/api/contracts/people'
 import { ChartCanvas } from '@/app/o/[organizationId]/people/chart-canvas'
 import { ChartEmptyState } from '@/app/o/[organizationId]/people/chart-empty-state'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import {
   peopleParsers,
   peopleUrlKeys,
@@ -286,9 +285,7 @@ export function PeopleChart({ organizationId, viewSwitch, onImport, onSync }: Pe
         ) : (
           <ResourceLoadError message={chart.error.message} onRetry={() => void chart.refetch()} />
         )
-      ) : (
-        <LoadingStatus>Loading org chart...</LoadingStatus>
-      )}
+      ) : null}
     </>
   )
 }
