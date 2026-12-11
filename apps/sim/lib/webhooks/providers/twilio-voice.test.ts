@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { twilioVoiceHandler } from '@/lib/webhooks/providers/twilio-voice'
 
 describe('twilioVoiceHandler', () => {
+  it('sends the author’s reply as a download, so a browser never renders it on this origin', () => {
+    const response = twilioVoiceHandler.formatSuccessResponse?.({
+      twimlResponse: '<Response><Say>Hi</Say></Response>',
+    })
+    expect(response?.headers.get('Content-Disposition')).toBe('attachment')
+  })
+
   describe('extractIdempotencyId', () => {
     it('distinguishes each CallStatus transition for the same CallSid', () => {
       const ringing = twilioVoiceHandler.extractIdempotencyId!({

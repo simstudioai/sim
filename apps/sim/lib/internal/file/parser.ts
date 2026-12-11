@@ -579,7 +579,7 @@ async function handleExternalUrl(
   maxParsedOutputBytes?: number
 ): Promise<ParseResult> {
   try {
-    logger.info('Fetching external URL:', url)
+    logger.info('Fetching external URL', { url: sanitizeUrlForLog(url) })
 
     const { getStorageConfig, S3_CONFIG, USE_S3_STORAGE, USE_BLOB_STORAGE, USE_GCS_STORAGE } =
       await import('@/lib/uploads/config')
@@ -656,7 +656,10 @@ async function handleExternalUrl(
     })
     const extension = path.extname(filename).toLowerCase().substring(1)
 
-    logger.info(`Downloaded file from URL: ${url}, size: ${buffer.length} bytes`)
+    logger.info('Downloaded file from URL', {
+      url: sanitizeUrlForLog(url),
+      size: buffer.length,
+    })
 
     let userFile: UserFile | undefined
     if (executionContext) {
