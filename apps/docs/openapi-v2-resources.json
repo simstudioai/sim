@@ -23701,7 +23701,8 @@
                           "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
                         },
                         {
-                          "type": "string"
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
                         }
                       ]
                     }
@@ -24275,7 +24276,8 @@
                           "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
                         },
                         {
-                          "type": "string"
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
                         }
                       ]
                     }
@@ -24766,7 +24768,8 @@
                           "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
                         },
                         {
-                          "type": "string"
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
                         }
                       ]
                     }
@@ -28515,7 +28518,8 @@
                               "enum": ["claude", "chatgpt", "devin", "command-line", "cursor"]
                             },
                             {
-                              "type": "string"
+                              "type": "string",
+                              "pattern": "^https:\\/\\/[^/?#\\s]+$"
                             }
                           ]
                         }

@@ -152,9 +152,3 @@ export function consentRequestClientIds(oauthQuery: unknown): string[] {
   if (typeof oauthQuery !== 'string') return []
   return new URLSearchParams(oauthQuery).getAll('client_id')
 }
-
-/** The callback a consent request will redirect to, when it names one. */
-export function consentRequestRedirectUri(oauthQuery: unknown): string | undefined {
-  if (typeof oauthQuery !== 'string') return undefined
-  return new URLSearchParams(oauthQuery).get('redirect_uri') ?? undefined
-}

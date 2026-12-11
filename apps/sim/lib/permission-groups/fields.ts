@@ -14,6 +14,7 @@ const oauthApp = z.union([
   z.enum(OAUTH_APP_IDS),
   z
     .string()
+    .regex(/^https:\/\/[^/?#\s]+$/)
     .refine(isOAuthAppOrigin, 'Enter an app name or an HTTPS origin, such as https://example.com.'),
 ])
 

@@ -45,15 +45,12 @@ export async function isCapabilityWithheldForUser(
  */
 export async function isOAuthClientWithheldForUser(
   userId: string,
-  clientId: string,
-  requestedRedirectUri?: string
+  clientId: string
 ): Promise<boolean> {
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
   return isOAuthClientDenied(
     await getUserPermissionConfigForOrganization(membership.organizationId),
-    clientId,
-    undefined,
-    requestedRedirectUri
+    clientId
   )
 }

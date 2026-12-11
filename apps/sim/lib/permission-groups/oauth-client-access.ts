@@ -10,11 +10,7 @@ const RULE = CAPABILITY_RULES['oauth_apps.client']
 
 /**
  * Whether `config` refuses the OAuth app `clientId`, judged by every callback it
- * registered and, at sign-in, by the callback this request names.
- *
- * The requested callback matters because sign-in accepts any port on a
- * registered loopback IP callback (RFC 8252), so the registered port alone
- * can't tell Cursor's fixed port from another command-line app.
+ * registered.
  *
  * Reads the client only when the group restricts apps, so an organization
  * without the policy pays nothing per request. The Sim CLI is governed by
@@ -24,12 +20,10 @@ const RULE = CAPABILITY_RULES['oauth_apps.client']
 export async function isOAuthClientDenied(
   config: PermissionGroupConfig | null,
   clientId: string,
-  executor: DbOrTx = db,
-  requestedRedirectUri?: string
+  executor: DbOrTx = db
 ): Promise<boolean> {
   if (!config || clientId === SIM_CLI_CLIENT_ID) return false
   if (config.allowedOAuthApps === null) return false
-  if (requestedRedirectUri !== undefined && RULE.deniedBy(config, requestedRedirectUri)) return true
   const [client] = await executor
     .select({ redirectUris: oauthClient.redirectUris })
     .from(oauthClient)

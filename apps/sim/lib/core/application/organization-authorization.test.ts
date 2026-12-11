@@ -156,14 +156,14 @@ describe('organization operation authorization', () => {
       expect(mocks.membership).not.toHaveBeenCalled()
     }
   )
-  it('applies the organization personal-key policy to OAuth clients too', async () => {
+  it('leaves OAuth clients to OAuth App Access when only personal API keys are withheld', async () => {
     mocks.config.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
       disablePersonalApiKeys: true,
     })
     await expect(
       authorizeOrganizationOperation(oauth, operation, { organizationId: 'org' })
-    ).rejects.toThrow()
+    ).resolves.toMatchObject({ userId: 'member' })
   })
   it('applies the CLI restriction to CLI tokens without refusing unrelated OAuth clients', async () => {
     mocks.config.mockResolvedValue({ ...DEFAULT_PERMISSION_GROUP_CONFIG, disableCliAccess: true })

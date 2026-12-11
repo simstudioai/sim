@@ -78,15 +78,18 @@ describe('OAuth app capability rule', () => {
     expect(client.deniedBy(allowing([]), claude)).toBe(true)
   })
 
-  it('separates Cursor from other command-line apps', () => {
+  it('separates Cursor by its app link and cloud agents, never by a loopback port', () => {
     const commandLineOnly = allowing(['command-line'])
     expect(client.deniedBy(commandLineOnly, commandLine)).toBe(false)
-    expect(client.deniedBy(commandLineOnly, 'http://localhost:51234/callback')).toBe(false)
+    expect(client.deniedBy(commandLineOnly, cursorLoopback)).toBe(false)
     expect(client.deniedBy(commandLineOnly, cursorScheme)).toBe(true)
-    expect(client.deniedBy(commandLineOnly, cursorLoopback)).toBe(true)
+    expect(client.deniedBy(commandLineOnly, 'https://www.cursor.com/agents/mcp/oauth/cb')).toBe(
+      true
+    )
     const cursorOnly = allowing(['cursor'])
     expect(client.deniedBy(cursorOnly, cursorScheme)).toBe(false)
-    expect(client.deniedBy(cursorOnly, cursorLoopback)).toBe(false)
+    expect(client.deniedBy(cursorOnly, 'https://www.cursor.com/agents/mcp/oauth/cb')).toBe(false)
+    expect(client.deniedBy(cursorOnly, cursorLoopback)).toBe(true)
     expect(client.deniedBy(cursorOnly, commandLine)).toBe(true)
   })
 

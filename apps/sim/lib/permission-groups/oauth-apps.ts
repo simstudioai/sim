@@ -22,13 +22,13 @@ function isDeviceHost(hostname: string): boolean {
  *   the origin identifies the app even though its registered name is
  *   self-reported.
  * - `loopback`: a callback on the member's own device. Any program there can
- *   listen on a loopback port, so these apps can't be told apart, except by a
- *   port one of them always uses.
+ *   register and listen on any loopback port, and sign-in accepts any port on a
+ *   loopback IP callback (RFC 8252), so these apps can't be told apart.
  * - `scheme`: an app link such as `cursor://`, claimed by an installed app.
  */
 type OAuthRedirectTarget =
   | { kind: 'web'; origin: string }
-  | { kind: 'loopback'; port: string }
+  | { kind: 'loopback' }
   | { kind: 'scheme'; scheme: string }
   | { kind: 'invalid' }
 
@@ -38,12 +38,9 @@ function classifyOAuthRedirectUri(uri: string): OAuthRedirectTarget {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return { kind: 'scheme', scheme: url.protocol }
   }
-  if (isDeviceHost(url.hostname)) return { kind: 'loopback', port: url.port }
+  if (isDeviceHost(url.hostname)) return { kind: 'loopback' }
   return url.protocol === 'https:' ? { kind: 'web', origin: url.origin } : { kind: 'invalid' }
 }
-
-/** Cursor's fixed loopback callback port, so allowing command-line apps can leave Cursor out. */
-const CURSOR_LOOPBACK_PORT = '8787'
 
 interface OAuthAppPreset {
   label: string
@@ -85,17 +82,16 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
   },
   cursor: {
     label: 'Cursor',
-    description: 'Cursor, including its cloud agents',
+    description:
+      'Cursor’s app link and cloud agents. Cursor builds that sign in on the member’s device count as command-line apps.',
     matches: (target) =>
-      (target.kind === 'scheme' && target.scheme === 'cursor:') ||
-      (target.kind === 'loopback' && target.port === CURSOR_LOOPBACK_PORT) ||
-      isCursorCloud(target),
+      (target.kind === 'scheme' && target.scheme === 'cursor:') || isCursorCloud(target),
   },
   'command-line': {
     label: 'Command-line apps',
     description:
       'Claude Code, Codex CLI, Devin CLI and any other app that signs in on the member’s own device',
-    matches: (target) => target.kind === 'loopback' && target.port !== CURSOR_LOOPBACK_PORT,
+    matches: (target) => target.kind === 'loopback',
   },
 }
 

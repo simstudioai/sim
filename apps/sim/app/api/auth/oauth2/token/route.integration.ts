@@ -274,14 +274,14 @@ describe('OAuth token route in PostgreSQL', () => {
     const cookie = `__Secure-better-auth.session_token=${encodeURIComponent(`${sessionToken}.${signature}`)}`
     const refusal = capabilityRefusal('oauth_apps.client')
 
-    const authorize = async (requestedRedirectUri = redirectUri) => {
+    const authorize = async () => {
       const verifier = randomBytes(32).toString('base64url')
       const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
       const url = new URL('/api/auth/oauth2/authorize', baseUrl)
       url.search = new URLSearchParams({
         client_id: clientId,
         response_type: 'code',
-        redirect_uri: requestedRedirectUri,
+        redirect_uri: redirectUri,
         scope: scopes.join(' '),
         code_challenge: Buffer.from(challenge).toString('base64url'),
         code_challenge_method: 'S256',
@@ -384,24 +384,6 @@ describe('OAuth token route in PostgreSQL', () => {
       const denialUrl = new URL(((await denial.json()) as { url: string }).url)
       expect(denialUrl.searchParams.get('error')).toBe('access_denied')
       expect(denialUrl.searchParams.has('code')).toBe(false)
-
-      /**
-       * Sign-in accepts any port on a registered loopback IP callback, so an app
-       * registered on Cursor's port is judged by the port it actually asks for.
-       */
-      const cursorPort = 'http://127.0.0.1:8787/callback'
-      await db
-        .update(schema.oauthClient)
-        .set({ redirectUris: [cursorPort] })
-        .where(eq(schema.oauthClient.clientId, clientId))
-      await db
-        .update(schema.permissionGroup)
-        .set({ config: { allowedOAuthApps: ['cursor'] } })
-        .where(eq(schema.permissionGroup.id, groupId))
-      expect((await authorize(cursorPort)).status).toBe(302)
-      const otherPort = await authorize('http://127.0.0.1:51234/callback')
-      expect(otherPort.status).toBe(403)
-      await expect(otherPort.json()).resolves.toMatchObject({ error_description: refusal })
     } finally {
       await db.delete(schema.verification).where(like(schema.verification.value, `%${userId}%`))
       await db.delete(schema.oauthClient).where(eq(schema.oauthClient.clientId, clientId))
