@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { jsonResponse } from '@sim/testing/helpers/http'
 import { idempotencyServiceMock } from '@sim/testing/mocks/idempotency-service.mock'
 import {
   webhooksPollingUtilsMock,
@@ -41,7 +42,7 @@ const watching = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const respond = (body: unknown, status = 200) =>
-  mockFetch.mockResolvedValueOnce(new Response(JSON.stringify(body), { status }))
+  mockFetch.mockResolvedValueOnce(jsonResponse(body, { status }))
 
 const poll = (providerConfig: Record<string, unknown>) =>
   microsoftAdPollingHandler.pollWebhook({
@@ -175,6 +176,18 @@ describe('microsoftAdPollingHandler', () => {
     await poll(watching(saved()))
 
     expect(events().map((event) => event.eventType)).toEqual(['created', 'updated', 'updated'])
+  })
+
+  it('does not report a filtered-out creation as updated when its page is read again', async () => {
+    const config = { changeTypeFilter: 'updated' }
+    const page = [{ id: 'u1', createdDateTime: ago(60_000) }, { id: 'u2' }]
+    respond({ value: page, '@odata.deltaLink': `${LINK}2` })
+    mockProcess.mockResolvedValueOnce({ success: false, statusCode: 500, error: 'boom' })
+    await poll(watching(config))
+    respond({ value: page, '@odata.deltaLink': `${LINK}2` })
+    await poll(watching({ ...config, ...saved() }))
+
+    expect(events().map((event) => event.objectId)).toEqual(['u2', 'u2'])
   })
 
   it.each([

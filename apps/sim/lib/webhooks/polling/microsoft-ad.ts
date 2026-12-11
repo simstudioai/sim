@@ -61,8 +61,8 @@ interface MicrosoftAdWebhookConfig {
   watchingSince?: string
   /** When a poll last read every change there was. */
   caughtUpAt?: string
-  /** Hashes of changes already delivered from the page at `deltaCursor`, when it stopped midway. */
-  deliveredFromCursor?: string[]
+  /** Hashes of changes already delivered or filtered out from `deltaCursor`'s page, when it stopped midway. */
+  handledFromCursor?: string[]
   /** Object ID → `createdDateTime` of objects already reported as created. */
   recentlyCreated?: Record<string, string>
 }
@@ -166,7 +166,7 @@ async function startFromNow(
       watchingSince: startedAt,
       caughtUpAt: startedAt,
       recentlyCreated: {},
-      deliveredFromCursor: undefined,
+      handledFromCursor: undefined,
     },
     logger
   )
@@ -233,18 +233,18 @@ async function processChanges(
       ([, createdAt]) => Date.parse(createdAt) >= createdSince
     )
   )
-  const delivered = new Set(config.deliveredFromCursor)
+  const handled = new Set(config.handledFromCursor)
   let cursor = config.deltaCursor ?? ''
   let processedCount = 0
   let failedCount = 0
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const { entries, nextCursor, hasMore } = await fetchDeltaPage(cursor, accessToken)
-    const saveDelivered = () =>
+    const saveHandled = () =>
       updateWebhookProviderConfig(
         webhookData.id,
         {
-          deliveredFromCursor: [...delivered],
+          handledFromCursor: [...handled],
           recentlyCreated: newestCreations(recentlyCreated),
         },
         logger
@@ -253,14 +253,13 @@ async function processChanges(
     for (const entry of entries) {
       const eventType = classifyChange(entry, createdSince, recentlyCreated)
       const entryHash = sha256Hex(`${cursor}:${JSON.stringify(entry)}`)
-      if (!delivered.has(entryHash) && matchesFilter(config.changeTypeFilter, eventType, entry)) {
+      if (!handled.has(entryHash) && matchesFilter(config.changeTypeFilter, eventType, entry)) {
         try {
           await deliverChange(ctx, resource, entry, eventType, entryHash)
-          delivered.add(entryHash)
           processedCount++
         } catch (error) {
           if (isUncountedPollFailure(error)) {
-            if (delivered.size > 0) await saveDelivered()
+            if (handled.size > 0) await saveHandled()
             throw error
           }
           logger.error('Failed to process directory change', {
@@ -271,17 +270,18 @@ async function processChanges(
           continue
         }
       }
+      handled.add(entryHash)
       if (eventType === 'created' && entry.createdDateTime) {
         recentlyCreated.set(entry.id, entry.createdDateTime)
       }
     }
     if (failedCount > 0) {
-      await saveDelivered()
+      await saveHandled()
       break
     }
 
     cursor = nextCursor
-    delivered.clear()
+    handled.clear()
     await updateWebhookProviderConfig(
       webhookData.id,
       {
@@ -289,7 +289,7 @@ async function processChanges(
         deltaCursorSavedAt: new Date(now).toISOString(),
         ...(hasMore ? {} : { caughtUpAt: new Date(now).toISOString() }),
         recentlyCreated: newestCreations(recentlyCreated),
-        deliveredFromCursor: undefined,
+        handledFromCursor: undefined,
       },
       logger
     )
