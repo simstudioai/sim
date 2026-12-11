@@ -32,6 +32,7 @@ import {
 import type { ManagedMcpAccountIdentity } from '@/lib/credential-groups/mcp-account-identity'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
@@ -562,6 +563,9 @@ export async function saveManagedMcpRuntimeTokens(
       .returning({ id: credential.id })
     if (updated.length !== 1) {
       throw new ManagedMcpCredentialError('Managed MCP credential grant changed', 401)
+    }
+    if (!tokens) {
+      await enqueueConnectionReconnectNotices(tx, { kind: 'managed', ids: [credentialId] })
     }
     return encryptedOauthTokenSet
   })

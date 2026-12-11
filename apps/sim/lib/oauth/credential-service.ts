@@ -27,6 +27,7 @@ import {
   GOOGLE_SERVICE_ACCOUNT_EXCLUDED_SCOPES,
   isGoogleWorkloadIdentitySecret,
 } from '@/lib/credentials/google-workload-identity'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import {
   assessTokenRequestFailure,
   requestTokenWithRetry,
@@ -1291,7 +1292,8 @@ function chainRowsFilter(accountId: string, slackTeamId: string | null) {
  * that no writer touched since `chainVersion` was read: a refresh that lost a race to a reconnect
  * (which may keep the same refresh token) or a newer rotation matches nothing and cannot mark the
  * live chain revoked. Leaves `updated_at` alone, so it stays the chain version. Recording again
- * restarts the re-probe window.
+ * restarts the re-probe window. The owner's reconnect email is queued in the same transaction,
+ * except on a re-probe of a revocation already announced.
  */
 async function recordRefreshRevocation(
   scope: { accountId: string; slackTeamId: string | null },
@@ -1299,27 +1301,34 @@ async function recordRefreshRevocation(
   errorCode: string,
   chainVersion: Date | undefined
 ): Promise<boolean> {
-  const marked = await db
-    .update(account)
-    .set({
-      refreshRevokedAt: new Date(),
-      refreshRevokedCode: errorCode,
-      refreshRevokedTokenHash: refreshTokenFingerprint(rejectedRefreshToken),
-    })
-    .where(
-      and(
-        chainRowsFilter(scope.accountId, scope.slackTeamId),
-        sealedTextEquals(account.refreshToken, rejectedRefreshToken),
-        // Raw sql params skip drizzle's column mapping, so the Date is serialized explicitly;
-        // truncation keeps a version read back at millisecond precision comparable. A row that
-        // vanished before it could be read has no version and matches nothing anyway.
-        chainVersion
-          ? sql`date_trunc('milliseconds', ${account.updatedAt}) <= ${chainVersion.toISOString()}`
-          : undefined
+  const revokedTokenHash = refreshTokenFingerprint(rejectedRefreshToken)
+  return db.transaction(async (tx) => {
+    const marked = await tx
+      .update(account)
+      .set({
+        refreshRevokedAt: new Date(),
+        refreshRevokedCode: errorCode,
+        refreshRevokedTokenHash: revokedTokenHash,
+      })
+      .where(
+        and(
+          chainRowsFilter(scope.accountId, scope.slackTeamId),
+          sealedTextEquals(account.refreshToken, rejectedRefreshToken),
+          // Raw sql params skip drizzle's column mapping, so the Date is serialized explicitly;
+          // truncation keeps a version read back at millisecond precision comparable. A row that
+          // vanished before it could be read has no version and matches nothing anyway.
+          chainVersion
+            ? sql`date_trunc('milliseconds', ${account.updatedAt}) <= ${chainVersion.toISOString()}`
+            : undefined
+        )
       )
-    )
-    .returning({ id: account.id })
-  return marked.length > 0
+      .returning({ id: account.id, notifiedHash: account.refreshRevokedNotifiedHash })
+    await enqueueConnectionReconnectNotices(tx, {
+      kind: 'account',
+      ids: marked.flatMap((row) => (row.notifiedHash === revokedTokenHash ? [] : [row.id])),
+    })
+    return marked.length > 0
+  })
 }
 
 /**

@@ -32,6 +32,7 @@ import {
   listConfiguredCredentialGroupProviders,
   listConfiguredManagedMcpConnectors,
 } from '@/lib/credential-groups/provider-availability'
+import { countNeedsReconnectByIntegration } from '@/lib/credential-groups/reconnect-counts'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import {
@@ -174,8 +175,12 @@ export const getOrganizationAccountsSettings = defineOrganizationAccountsUseCase
   operation: organizationAccountOperations.read,
   async execute({ context }) {
     const credentialGroup = await getOrganizationAccountsGroup(context.organizationId)
+    const canManage = context.role === 'owner' || context.role === 'admin'
     return {
       credentialGroup,
+      ...(canManage && credentialGroup
+        ? { needsReconnectCounts: await countNeedsReconnectByIntegration(credentialGroup.id) }
+        : {}),
       viewerSavedAccounts: (
         await listSavedSearchCredentials(
           { kind: 'organization', organizationId: context.organizationId },
@@ -213,7 +218,7 @@ export const getOrganizationAccountsSettings = defineOrganizationAccountsUseCase
         kind: 'organization',
         organizationId: context.organizationId,
       }),
-      canManage: context.role === 'owner' || context.role === 'admin',
+      canManage,
       indexingAvailable: await isKnowledgeMemberAccessAvailable({
         organizationId: context.organizationId,
       }),

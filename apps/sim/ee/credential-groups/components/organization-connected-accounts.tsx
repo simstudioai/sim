@@ -81,6 +81,7 @@ export function OrganizationConnectedAccounts({
           group={group}
           availableProviders={accounts.data.availableProviders}
           availableMcpConnectors={accounts.data.availableMcpConnectors}
+          needsReconnectCounts={accounts.data.needsReconnectCounts}
         />
       )}
       {tab === 'people' && <OrganizationAccountPeople organizationId={organizationId} />}
