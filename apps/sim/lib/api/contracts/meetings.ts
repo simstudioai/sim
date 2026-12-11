@@ -186,6 +186,7 @@ const meetingListItemSchema = z.object({
   gist: z.string().nullable(),
   owner: ownerSchema,
 })
+export type MeetingListItem = z.output<typeof meetingListItemSchema>
 
 export const listMeetingsContract = defineRouteContract({
   method: 'GET',
@@ -219,6 +220,8 @@ const meetingDetailSchema = z.object({
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })
+export type Meeting = z.output<typeof meetingDetailSchema>
+
 export const meetingResponse = {
   mode: 'json' as const,
   schema: z.object({ meeting: meetingDetailSchema }),
@@ -253,6 +256,18 @@ export const restoreMeetingContract = defineRouteContract({
   response: meetingResponse,
 })
 
+const transcriptLineSchema = z.object({
+  seq: z.number().int(),
+  capture: z.number().int(),
+  kind: z.enum(['speech', 'gap']),
+  track: z.enum(['me', 'others']),
+  speakerLabel: z.string().nullable(),
+  text: z.string(),
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+})
+export type TranscriptLine = z.output<typeof transcriptLineSchema>
+
 export const readMeetingTranscriptContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/meetings/[meetingId]/transcript',
@@ -261,18 +276,7 @@ export const readMeetingTranscriptContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      lines: z.array(
-        z.object({
-          seq: z.number().int(),
-          capture: z.number().int(),
-          kind: z.enum(['speech', 'gap']),
-          track: z.enum(['me', 'others']),
-          speakerLabel: z.string().nullable(),
-          text: z.string(),
-          startMs: z.number().int(),
-          endMs: z.number().int(),
-        })
-      ),
+      lines: z.array(transcriptLineSchema),
       nextAfterSeq: z.number().int().nullable(),
     }),
   },
