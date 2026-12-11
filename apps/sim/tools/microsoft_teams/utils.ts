@@ -7,7 +7,10 @@ import {
   readAttachmentJson,
   rethrowAttachmentDownloadError,
 } from '@/lib/uploads/utils/attachment-download-budget'
-import type { MicrosoftTeamsAttachment } from '@/tools/microsoft_teams/types'
+import type {
+  MicrosoftTeamsAttachment,
+  MicrosoftTeamsMessageSummary,
+} from '@/tools/microsoft_teams/types'
 import type { ToolFileData } from '@/tools/types'
 
 const logger = createLogger('MicrosoftTeamsUtils')
@@ -556,5 +559,49 @@ export async function resolveMentionsForChannel(
     mentions,
     hasMentions: mentions.length > 0,
     updatedContent,
+  }
+}
+
+/** The display name of a message's sender, "System" for system events, else "Unknown". */
+export function senderName(message: unknown): string {
+  const data = toRecord(message)
+  const displayName = toRecord(toRecord(data.from).user).displayName
+  if (typeof displayName === 'string' && displayName) return displayName
+  if (data.messageType === 'systemEventMessage') return 'System'
+  return 'Unknown'
+}
+
+/** Summarizes raw Graph chatMessage objects, such as a thread's replies. */
+export function summarizeMessages(messages: unknown[]): MicrosoftTeamsMessageSummary[] {
+  return messages.map((message) => {
+    const data = toRecord(message)
+    return {
+      ...extractMessageDetails(data),
+      id: toStringOrNull(data.id) ?? '',
+      content: toStringOrNull(toRecord(data.body).content) || 'No content',
+      sender: senderName(data),
+      timestamp: toStringOrNull(data.createdDateTime) ?? '',
+      messageType: toStringOrNull(data.messageType) || 'message',
+      attachments: extractMessageAttachments(data),
+    }
+  })
+}
+
+/** The replies a channel read expanded onto a root message. */
+export function summarizeReplies(message: unknown): MicrosoftTeamsMessageSummary[] {
+  const replies = toRecord(message).replies
+  return Array.isArray(replies) ? summarizeMessages(replies) : []
+}
+
+/**
+ * A chat or channel member bound by Entra user ID or user principal name, which Graph accepts. A
+ * guest's UPN contains `#EXT#`: Graph takes guests with the `guest` role, and `#` is percent-encoded
+ * to keep it out of the URI fragment. A guest bound by user ID is sent as an owner.
+ */
+export function conversationMember(user: string) {
+  return {
+    '@odata.type': '#microsoft.graph.aadUserConversationMember',
+    roles: [user.toUpperCase().includes('#EXT#') ? 'guest' : 'owner'],
+    'user@odata.bind': `https://graph.microsoft.com/v1.0/users('${user.replaceAll("'", "''").replaceAll('#', '%23')}')`,
   }
 }

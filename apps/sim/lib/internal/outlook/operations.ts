@@ -10,6 +10,11 @@ import type {
   OutlookSendBody,
 } from '@/lib/api/contracts/tools/microsoft'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import {
+  GraphUploadSessionError,
+  OUTLOOK_UPLOAD_FRAGMENT_BYTES,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
 import { OutlookClient, type OutlookJsonObject } from '@/lib/internal/outlook/client'
 import { OutlookOperationError } from '@/lib/internal/outlook/errors'
 import type { OutlookGetAttachmentInput } from '@/lib/internal/outlook/get-attachment-input'
@@ -22,8 +27,17 @@ import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { CleanedOutlookAttachmentMetadata } from '@/tools/outlook/types'
 
 const logger = createLogger('OutlookOperations')
-const OUTLOOK_SEND_ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024
-const OUTLOOK_DRAFT_ATTACHMENT_MAX_BYTES = 4 * 1024 * 1024
+/** Largest total attachment size sent inline with the message in one request. */
+const OUTLOOK_INLINE_SEND_MAX_BYTES = 3 * 1024 * 1024
+const OUTLOOK_INLINE_DRAFT_MAX_BYTES = 4 * 1024 * 1024
+/**
+ * Graph adds attachments under 3 MB with one POST and larger ones (3–150 MB) through an upload
+ * session.
+ *
+ * @see https://learn.microsoft.com/en-us/graph/api/message-post-attachments
+ * @see https://learn.microsoft.com/en-us/graph/api/attachment-createuploadsession
+ */
+const OUTLOOK_SIMPLE_ATTACHMENT_MAX_BYTES = 3 * 1024 * 1024
 const OUTLOOK_ATTACHMENT_METADATA_FIELDS = 'id,name,contentType,size,isInline,lastModifiedDateTime'
 
 interface OutlookMailOperationContext {
@@ -41,6 +55,12 @@ interface OutlookFileAttachment {
   name: string
   contentType: string
   contentBytes: string
+}
+
+interface OutlookAttachmentFile {
+  name: string
+  contentType: string
+  buffer: Buffer
 }
 
 interface OutlookMessagePayload {
@@ -72,28 +92,48 @@ function requireUser(context: OutlookMailOperationContext): string {
   return context.userId
 }
 
-function attachmentSizeError(observedBytes: number, kind: 'send' | 'draft'): OutlookOperationError {
-  const sizeMB = (observedBytes / (1024 * 1024)).toFixed(2)
-  const message =
-    kind === 'send'
-      ? `Total attachment size (${sizeMB}MB) exceeds Microsoft Graph API limit of 3MB per request`
-      : `Total attachment size (${sizeMB}MB) exceeds Outlook's limit of 4MB per request`
-  return new OutlookOperationError(message, 400)
+function formatMegabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(2)
+}
+
+function attachmentBudgetError(observedBytes: number): OutlookOperationError {
+  return new OutlookOperationError(
+    `Total attachment size (${formatMegabytes(observedBytes)}MB) exceeds the ${formatMegabytes(MAX_BUFFERED_TRANSFER_BYTES)}MB limit for Outlook attachments`,
+    400
+  )
+}
+
+/** Exchange rejects a message over the mailbox's size limit with `ErrorMessageSizeExceeded`. */
+function isMessageSizeError(error: unknown): boolean {
+  if (!(error instanceof OutlookOperationError) && !(error instanceof GraphUploadSessionError)) {
+    return false
+  }
+  return error.status === 413 || /ErrorMessageSizeExceeded|exceeds the maximum/i.test(error.message)
+}
+
+function toOutlookError(error: unknown, fallback: string): unknown {
+  if (isMessageSizeError(error)) {
+    return new OutlookOperationError(
+      "The email exceeds your mailbox's maximum message size (35 MB by default in Exchange). Send fewer or smaller attachments.",
+      413
+    )
+  }
+  if (error instanceof GraphUploadSessionError) {
+    return new OutlookOperationError(`${fallback}: ${error.message}`, error.status)
+  }
+  return error
 }
 
 async function resolveAttachments(
   rawAttachments: OutlookSendBody['attachments'] | OutlookDraftBody['attachments'],
-  context: OutlookMailOperationContext,
-  kind: 'send' | 'draft'
-): Promise<OutlookFileAttachment[]> {
+  context: OutlookMailOperationContext
+): Promise<OutlookAttachmentFile[]> {
   if (!rawAttachments?.length) return []
   const userId = requireUser(context)
   const attachments = processFilesToUserFiles(rawAttachments, context.requestId, logger)
   if (attachments.length === 0) return []
-  const maxBytes =
-    kind === 'send' ? OUTLOOK_SEND_ATTACHMENT_MAX_BYTES : OUTLOOK_DRAFT_ATTACHMENT_MAX_BYTES
   const declaredSize = attachments.reduce((total, file) => total + file.size, 0)
-  if (declaredSize > maxBytes) throw attachmentSizeError(declaredSize, kind)
+  if (declaredSize > MAX_BUFFERED_TRANSFER_BYTES) throw attachmentBudgetError(declaredSize)
 
   for (const file of attachments) {
     context.signal?.throwIfAborted()
@@ -105,7 +145,7 @@ async function resolveAttachments(
   let resolved: Awaited<ReturnType<typeof downloadServableFilesWithinBudget>>
   try {
     resolved = await downloadServableFilesWithinBudget(attachments, context.requestId, logger, {
-      totalMaxBytes: maxBytes,
+      totalMaxBytes: MAX_BUFFERED_TRANSFER_BYTES,
       label: 'Total attachment size',
       signal: context.signal,
     })
@@ -115,7 +155,7 @@ async function resolveAttachments(
       throw new OutlookOperationError(docNotReadyMessage(), 409)
     }
     if (isPayloadSizeLimitError(error)) {
-      throw attachmentSizeError(error.observedBytes ?? declaredSize, kind)
+      throw attachmentBudgetError(error.observedBytes ?? declaredSize)
     }
     throw new OutlookOperationError(
       `Failed to download attachment: ${getErrorMessage(error, 'Unknown error')}`,
@@ -130,19 +170,23 @@ async function resolveAttachments(
       throw new OutlookOperationError('Failed to download attachment: Missing file data', 500)
     }
     return {
-      '@odata.type': '#microsoft.graph.fileAttachment',
       name: file.name,
       contentType: resolvedFile.contentType || file.type || 'application/octet-stream',
-      contentBytes: resolvedFile.buffer.toString('base64'),
+      buffer: resolvedFile.buffer,
     }
   })
 }
 
-async function buildMessage(
-  input: OutlookSendBody | OutlookDraftBody,
-  context: OutlookMailOperationContext,
-  kind: 'send' | 'draft'
-): Promise<OutlookMessagePayload> {
+function toInlineAttachment(file: OutlookAttachmentFile): OutlookFileAttachment {
+  return {
+    '@odata.type': '#microsoft.graph.fileAttachment',
+    name: file.name,
+    contentType: file.contentType,
+    contentBytes: file.buffer.toString('base64'),
+  }
+}
+
+function buildMessage(input: OutlookSendBody | OutlookDraftBody): OutlookMessagePayload {
   const message: OutlookMessagePayload = {
     subject: input.subject,
     body: { contentType: input.contentType || 'text', content: input.body },
@@ -152,9 +196,108 @@ async function buildMessage(
   if (input.bcc) message.bccRecipients = recipients(input.bcc)
   if (input.replyTo) message.replyTo = recipients(input.replyTo)
   if (input.importance) message.importance = input.importance
-  const attachments = await resolveAttachments(input.attachments, context, kind)
-  if (attachments.length > 0) message.attachments = attachments
   return message
+}
+
+function totalBytes(files: OutlookAttachmentFile[]): number {
+  return files.reduce((total, file) => total + file.buffer.length, 0)
+}
+
+/**
+ * Adds one file to an existing message: a single POST under 3 MB, otherwise an upload session
+ * whose bytes go to the preauthenticated URL Graph returns.
+ */
+async function attachFile(
+  client: OutlookClient,
+  messageId: string,
+  file: OutlookAttachmentFile,
+  signal?: AbortSignal
+): Promise<void> {
+  const attachmentsPath = `/me/messages/${encodeURIComponent(messageId)}/attachments`
+  if (file.buffer.length < OUTLOOK_SIMPLE_ATTACHMENT_MAX_BYTES) {
+    await client.json(
+      attachmentsPath,
+      { method: 'POST', body: JSON.stringify(toInlineAttachment(file)) },
+      `Failed to attach "${file.name}"`,
+      signal
+    )
+    return
+  }
+  const session = await client.json(
+    `${attachmentsPath}/createUploadSession`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        AttachmentItem: {
+          attachmentType: 'file',
+          name: file.name,
+          size: file.buffer.length,
+          contentType: file.contentType,
+        },
+      }),
+    },
+    `Failed to start uploading "${file.name}"`,
+    signal
+  )
+  const uploadUrl = optionalString(session, 'uploadUrl')
+  if (!uploadUrl) {
+    throw new OutlookOperationError(`Failed to start uploading "${file.name}": no upload URL`, 502)
+  }
+  await uploadToGraphSession(uploadUrl, file.buffer, OUTLOOK_UPLOAD_FRAGMENT_BYTES, signal)
+}
+
+/**
+ * Creates the message as a draft (a reply draft when `replyToMessageId` is set) and attaches each
+ * file to it. Used when attachments are too large to send inline. A failure removes the draft so
+ * no half-attached message is left behind.
+ */
+async function createDraftWithAttachments(
+  client: OutlookClient,
+  message: OutlookMessagePayload,
+  files: OutlookAttachmentFile[],
+  signal: AbortSignal | undefined,
+  replyToMessageId?: string | null
+): Promise<{ draft: OutlookJsonObject; draftId: string }> {
+  const draft = replyToMessageId
+    ? await client.json(
+        `/me/messages/${encodeURIComponent(replyToMessageId)}/createReply`,
+        { method: 'POST', body: JSON.stringify({ message }) },
+        'Failed to create reply',
+        signal
+      )
+    : await client.json(
+        '/me/messages',
+        { method: 'POST', body: JSON.stringify(message) },
+        'Failed to create draft',
+        signal
+      )
+  const draftId = optionalString(draft, 'id')
+  if (!draftId) throw new OutlookOperationError('Failed to create draft: missing message ID', 502)
+  try {
+    for (const file of files) {
+      signal?.throwIfAborted()
+      await attachFile(client, draftId, file, signal)
+    }
+  } catch (error) {
+    await discardDraft(client, draftId)
+    throw toOutlookError(error, 'Failed to upload attachment')
+  }
+  return { draft, draftId }
+}
+
+async function discardDraft(client: OutlookClient, draftId: string): Promise<void> {
+  try {
+    await client.empty(
+      `/me/messages/${encodeURIComponent(draftId)}`,
+      { method: 'DELETE' },
+      'Failed to delete draft'
+    )
+  } catch (error) {
+    logger.warn('Failed to delete incomplete Outlook draft', {
+      draftId,
+      error: getErrorMessage(error),
+    })
+  }
 }
 
 export async function executeOutlookGetAttachment(
@@ -255,21 +398,28 @@ export async function executeOutlookDraft(
   context: OutlookMailOperationContext
 ) {
   requireUser(context)
-  const message = await buildMessage(input, context, 'draft')
+  const message = buildMessage(input)
+  const files = await resolveAttachments(input.attachments, context)
   const client = new OutlookClient(input.accessToken)
-  const data = await client.json(
-    '/me/messages',
-    { method: 'POST', body: JSON.stringify(message) },
-    'Failed to create draft',
-    context.signal
-  )
+  let data: OutlookJsonObject
+  if (totalBytes(files) <= OUTLOOK_INLINE_DRAFT_MAX_BYTES) {
+    if (files.length > 0) message.attachments = files.map(toInlineAttachment)
+    data = await client.json(
+      '/me/messages',
+      { method: 'POST', body: JSON.stringify(message) },
+      'Failed to create draft',
+      context.signal
+    )
+  } else {
+    data = (await createDraftWithAttachments(client, message, files, context.signal)).draft
+  }
   return {
     success: true as const,
     output: {
       message: 'Draft created successfully',
       messageId: optionalString(data, 'id'),
       subject: optionalString(data, 'subject'),
-      attachmentCount: message.attachments?.length || 0,
+      attachmentCount: files.length,
     },
   }
 }
@@ -328,28 +478,52 @@ export async function executeOutlookSend(
   context: OutlookMailOperationContext
 ) {
   requireUser(context)
-  const message = await buildMessage(input, context, 'send')
+  const message = buildMessage(input)
+  const files = await resolveAttachments(input.attachments, context)
   const client = new OutlookClient(input.accessToken)
   const replyToMessageId = input.replyToMessageId
-  await client.empty(
-    replyToMessageId
-      ? `/me/messages/${encodeURIComponent(replyToMessageId)}/reply`
-      : '/me/sendMail',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(replyToMessageId ? { message } : { message, saveToSentItems: true }),
-    },
-    'Failed to send email',
-    context.signal
-  )
+  if (totalBytes(files) <= OUTLOOK_INLINE_SEND_MAX_BYTES) {
+    if (files.length > 0) message.attachments = files.map(toInlineAttachment)
+    await client.empty(
+      replyToMessageId
+        ? `/me/messages/${encodeURIComponent(replyToMessageId)}/reply`
+        : '/me/sendMail',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(replyToMessageId ? { message } : { message, saveToSentItems: true }),
+      },
+      'Failed to send email',
+      context.signal
+    )
+  } else {
+    const { draftId } = await createDraftWithAttachments(
+      client,
+      message,
+      files,
+      context.signal,
+      replyToMessageId
+    )
+    try {
+      await client.empty(
+        `/me/messages/${encodeURIComponent(draftId)}/send`,
+        // Graph requires `Content-Length: 0` on this POST; an empty body sends exactly that.
+        { method: 'POST', body: '' },
+        'Failed to send email',
+        context.signal
+      )
+    } catch (error) {
+      await discardDraft(client, draftId)
+      throw toOutlookError(error, 'Failed to send email')
+    }
+  }
   return {
     success: true as const,
     output: {
       message: 'Email sent successfully',
       status: 'sent',
       timestamp: new Date().toISOString(),
-      attachmentCount: message.attachments?.length || 0,
+      attachmentCount: files.length,
     },
   }
 }
