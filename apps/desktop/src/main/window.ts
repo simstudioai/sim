@@ -93,7 +93,7 @@ export function resolvePermission(
  * prompt, so this resolves false and the renderer surfaces the "blocked"
  * message rather than the click doing nothing at all.
  */
-async function ensureMicrophoneAccess(): Promise<boolean> {
+export async function ensureMicrophoneAccess(): Promise<boolean> {
   if (process.platform !== 'darwin') {
     return true
   }

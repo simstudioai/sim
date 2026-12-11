@@ -1,0 +1,191 @@
+import { join } from 'node:path'
+import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
+import type { Session, WebFrameMain } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
+import { attachLocalPageProtocol, LOCAL_PAGE_ORIGIN, localPageUrl } from '@/main/local-pages'
+import type { MeetingCapture } from '@/main/meetings/recorder'
+import { isShellWindowSender } from '@/main/shell-window'
+import { ensureMicrophoneAccess } from '@/main/window'
+import { createSecureWebPreferences } from '@/main/window-preferences'
+import {
+  type CaptureCommand,
+  type CaptureEvent,
+  MEETING_TRACKS,
+  type SpeechSession,
+} from '@/shared/meeting-capture'
+
+const logger = createLogger('MeetingCapture')
+
+/** Never saved to disk, and shared with no other window. */
+const PARTITION = 'meeting-recorder'
+const PAGE_URL = localPageUrl('recorder.html')
+/** Longer than the page itself waits for the last words. */
+const HALT_TIMEOUT_MS = 4_000
+const REOPEN_DELAY_MS = 1_000
+
+interface CaptureWindowDeps {
+  onEvent(event: CaptureEvent): void
+  onCrash(): void
+  openSpeechSession(track: DesktopMeetingTrack): Promise<SpeechSession | null>
+}
+
+/** The one document that may hear anything. */
+function isRecorderFrame(frame: WebFrameMain | null | undefined): boolean {
+  return frame?.url === PAGE_URL && frame.parent === null
+}
+
+/**
+ * The recorder's own permissions: its page may hear the microphone and the sound of this Mac, and
+ * reach the speech-to-text provider. Every other window keeps its own session and rules.
+ */
+function configureSession(ses: Session): void {
+  attachLocalPageProtocol(ses)
+  ses.webRequest.onBeforeRequest(({ url }, callback) => {
+    const { protocol, hostname } = new URL(url)
+    const isPage = url.startsWith(`${LOCAL_PAGE_ORIGIN}/`)
+    const isSpeech = protocol === 'wss:' && hostname.endsWith('.elevenlabs.io')
+    callback({ cancel: !isPage && !isSpeech })
+  })
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    // Electron asks for the Mac's sound as `media` of no type, and from 45 as `display-capture`.
+    const mediaTypes = ('mediaTypes' in details && details.mediaTypes) || []
+    const isSound =
+      permission === 'display-capture' ||
+      (permission === 'media' && mediaTypes.every((type) => type === 'audio'))
+    if (!isSound || contents.getURL() !== PAGE_URL) callback(false)
+    else if (mediaTypes.length > 0) void ensureMicrophoneAccess().then(callback)
+    else callback(true)
+  })
+  ses.setPermissionCheckHandler(
+    (contents, permission: string, _origin, details) =>
+      contents?.getURL() === PAGE_URL &&
+      (permission === 'media' ? details.mediaType !== 'video' : permission === 'display-capture')
+  )
+  ses.setDisplayMediaRequestHandler((request, callback) => {
+    const allowed = isRecorderFrame(request.frame) && !request.videoRequested
+    callback(allowed ? { audio: 'loopback' } : {})
+  })
+}
+
+function isTrack(value: unknown): value is DesktopMeetingTrack {
+  return MEETING_TRACKS.some((track) => track === value)
+}
+
+/** Hears the meeting in a hidden window, opened when first needed. */
+export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
+  let win: BrowserWindow | null = null
+  let loaded: Promise<void> = Promise.resolve()
+  let hearing = false
+  let halted: (() => void)[] = []
+
+  function settleHalts(): void {
+    const waiting = halted
+    halted = []
+    for (const resolve of waiting) resolve()
+  }
+
+  function destroy(): void {
+    const old = win
+    win = null
+    hearing = false
+    settleHalts()
+    if (old && !old.isDestroyed()) old.destroy()
+  }
+
+  function receive(event: CaptureEvent): void {
+    if (event.type === 'halted') {
+      settleHalts()
+    } else if (event.type === 'lost') {
+      const { track } = event
+      setTimeout(() => {
+        if (hearing) command({ type: 'retry', track })
+      }, REOPEN_DELAY_MS)
+    } else {
+      deps.onEvent(event)
+    }
+  }
+
+  function open(): BrowserWindow {
+    const ses = session.fromPartition(PARTITION)
+    configureSession(ses)
+    const opened = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        ...createSecureWebPreferences(
+          PARTITION,
+          join(__dirname, 'recorder-preload.cjs'),
+          app.isPackaged
+        ),
+        // Hidden, and busy all the same.
+        backgroundThrottling: false,
+      },
+    })
+    const { webContents } = opened
+    webContents.on('will-navigate', (event) => event.preventDefault())
+    webContents.on('render-process-gone', (_event, { reason }) => {
+      if (win !== opened) return
+      logger.error('The meeting recorder crashed', { reason })
+      const wasHearing = hearing
+      destroy()
+      if (wasHearing) deps.onCrash()
+    })
+    webContents.ipc.on('recorder:event', (event, message: unknown) => {
+      if (win !== opened || !isShellWindowSender(opened, PAGE_URL, event)) return
+      if (isRecordLike(message) && typeof message.type === 'string') {
+        receive(message as CaptureEvent)
+      }
+    })
+    webContents.ipc.handle('recorder:speech-session', (event, track: unknown) => {
+      if (win !== opened || !isShellWindowSender(opened, PAGE_URL, event)) return null
+      return isTrack(track) ? deps.openSpeechSession(track) : null
+    })
+    loaded = opened.loadURL(PAGE_URL)
+    return opened
+  }
+
+  /** Runs as a user gesture, without which Chromium refuses the sound of this Mac. */
+  function command(message: CaptureCommand): void {
+    const target = win
+    if (!target) return
+    const script = `meetingCapture(${JSON.stringify(message)})`
+    loaded
+      .then(async () => {
+        if (win === target) await target.webContents.executeJavaScript(script, true)
+      })
+      .catch((error: unknown) => {
+        if (win !== target) return
+        logger.error('The meeting recorder did not answer', { error: getErrorMessage(error) })
+        destroy()
+        if (message.type !== 'halt') deps.onCrash()
+      })
+  }
+
+  return {
+    start(elapsedMs) {
+      win ??= open()
+      hearing = true
+      command({ type: 'start', elapsedMs })
+    },
+    sync(elapsedMs) {
+      if (hearing) command({ type: 'sync', elapsedMs })
+    },
+    retry(track) {
+      command({ type: 'retry', track })
+    },
+    async halt() {
+      if (!win) return
+      hearing = false
+      const done = new Promise<void>((resolve) => halted.push(resolve))
+      const timeout = setTimeout(settleHalts, HALT_TIMEOUT_MS)
+      command({ type: 'halt' })
+      await done
+      clearTimeout(timeout)
+      // Resumed meanwhile, or the next thing to be heard is not yet known.
+      if (!hearing) destroy()
+    },
+    abort: destroy,
+  }
+}

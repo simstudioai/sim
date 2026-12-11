@@ -61,6 +61,8 @@ const renderer: BuildOptions = {
     offline: 'src/renderer/offline/index.tsx',
     dialog: 'src/renderer/dialog/index.tsx',
     'credential-picker': 'src/renderer/credential-picker/index.tsx',
+    recorder: 'src/renderer/recorder/index.ts',
+    'recorder-worklet': 'src/renderer/recorder/worklet.ts',
   },
   outdir: 'dist/renderer',
   bundle: true,
@@ -119,6 +121,11 @@ async function run(): Promise<void> {
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
     })
+    const recorderPreloadCtx = await context({
+      ...common,
+      entryPoints: ['src/preload/recorder.ts'],
+      outfile: 'dist/recorder-preload.cjs',
+    })
     const mainCtx = await context({
       ...common,
       entryPoints: ['src/main/index.ts'],
@@ -143,6 +150,7 @@ async function run(): Promise<void> {
       rendererCtx.watch(),
       shellPreloadCtx.watch(),
       credentialPickerPreloadCtx.watch(),
+      recorderPreloadCtx.watch(),
     ])
     return
   }
@@ -152,6 +160,11 @@ async function run(): Promise<void> {
       ...common,
       entryPoints: ['src/preload/credential-picker.ts'],
       outfile: 'dist/credential-picker-preload.cjs',
+    }),
+    build({
+      ...common,
+      entryPoints: ['src/preload/recorder.ts'],
+      outfile: 'dist/recorder-preload.cjs',
     }),
     build({ ...common, entryPoints: ['src/preload/shell.ts'], outfile: 'dist/shell-preload.cjs' }),
     build({ ...common, entryPoints: ['src/main/index.ts'], outfile: 'dist/main.cjs' }),

@@ -30,6 +30,8 @@ export type CaptureEvent =
   | { type: 'line'; line: HeardLine }
   | { type: 'partial'; track: DesktopMeetingTrack; text: string }
   | { type: 'speaker'; ref: string; speakerLabel: string }
+  /** A track's sound stopped by itself, and it should be opened again. */
+  | { type: 'lost'; track: DesktopMeetingTrack }
   | { type: 'halted' }
 
 /** A speech-to-text session to connect to, or null when there is none to be had now. */
