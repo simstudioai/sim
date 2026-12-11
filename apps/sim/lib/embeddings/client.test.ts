@@ -7,6 +7,7 @@ import { EmbeddingAPIError } from '@/lib/embeddings/api-error'
 import {
   assertKnowledgeEmbeddingCapacityForDeployment,
   EMBEDDING_MAX_RETRIES,
+  EMBEDDING_QUOTA_EXHAUSTED_MESSAGE,
   EmbeddingQuotaExhaustedError,
   embed,
   embedKnowledgeForDeployment,
@@ -16,15 +17,17 @@ import {
   MAX_EMBEDDING_SUCCESS_RESPONSE_BYTES,
 } from '@/lib/embeddings/client'
 
-const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck } = vi.hoisted(() => ({
-  quotaGates: new Set<string>(),
-  mockAdmit: vi.fn(),
-  mockCooldown: vi.fn(),
-  mockQuotaCheck: vi.fn(),
-}))
+const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck, ProviderQuotaExhaustedError } =
+  vi.hoisted(() => ({
+    quotaGates: new Set<string>(),
+    mockAdmit: vi.fn(),
+    mockCooldown: vi.fn(),
+    mockQuotaCheck: vi.fn(),
+    ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  }))
 vi.mock('@/lib/core/rate-limiter/provider-admission', () => ({
   waitForProviderAdmission: mockAdmit,
-  ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  ProviderQuotaExhaustedError,
   PROVIDER_QUOTA_COOLDOWN_MS: 300_000,
   isProviderQuotaExhausted: mockQuotaCheck,
   recordProviderCooldown: mockCooldown,
@@ -101,7 +104,10 @@ beforeEach(() => {
     .mockImplementation(async (identity: { credentialFingerprint: string }) =>
       quotaGates.has(identity.credentialFingerprint)
     )
-  mockAdmit.mockReset().mockResolvedValue(undefined)
+  /** Like the real admission, an open quota pause refuses the credential before any request. */
+  mockAdmit.mockReset().mockImplementation(async (identity: { credentialFingerprint: string }) => {
+    if (quotaGates.has(identity.credentialFingerprint)) throw new ProviderQuotaExhaustedError()
+  })
   mockCooldown.mockReset()
   mockCooldown.mockImplementation(
     async (identity: { credentialFingerprint: string }, _waitMs: number, quota: boolean) => {
@@ -756,6 +762,33 @@ describe('knowledge embedding transport fallback', () => {
       expect.objectContaining({ name: 'EmbeddingQuotaExhaustedError', quotaExhausted: true })
     )
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the quota message when every concurrent batch exhausted credit', async () => {
+    const pending: Array<() => void> = []
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(() =>
+            resolve(
+              jsonResponse(
+                { error: { type: 'insufficient_quota', code: 'insufficient_quota' } },
+                429
+              )
+            )
+          )
+          if (pending.length === 2) for (const respond of pending) respond()
+        })
+    )
+
+    const error = await embed(
+      ['first', 'second'].map((label) => `${label} ${'word '.repeat(5000)}`),
+      { ...options, apiKey: 'exhausted-key' }
+    ).catch((caught) => caught)
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(error.message).toBe(EMBEDDING_QUOTA_EXHAUSTED_MESSAGE)
+    expect(isEmbeddingQuotaExhaustion(error)).toBe(true)
   })
 
   it('short-circuits later requests that use the exhausted credential', async () => {
