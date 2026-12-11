@@ -63,7 +63,7 @@ export interface BambooHREmployeeWriteResponse extends ToolResponse {
   output: { employeeId: string }
 }
 
-export interface BambooHRChangedParams extends BambooHRAuthParams {
+interface BambooHRChangedParams extends BambooHRAuthParams {
   since: string
 }
 
@@ -185,7 +185,7 @@ export interface BambooHRGetReportResponse extends ToolResponse {
   }
 }
 
-export interface BambooHRField {
+interface BambooHRField {
   id: string | null
   name: string | null
   alias: string | null

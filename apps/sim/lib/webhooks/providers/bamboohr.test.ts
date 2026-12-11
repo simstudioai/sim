@@ -2,7 +2,7 @@ import { hmacSha256Hex } from '@sim/security/hmac'
 import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockFetch, mockOwner } = vi.hoisted(() => ({ mockFetch: vi.fn(), mockOwner: vi.fn() }))
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockFetch }))
@@ -18,7 +18,7 @@ vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
 import { bamboohrHandler } from '@/lib/webhooks/providers/bamboohr'
 import { WebhookDeploymentConfigurationError } from '@/lib/webhooks/providers/errors'
 
-const SECRET = '37b26dc8cf1f08435fd0d08779268d77'
+const SECRET = 'test-private-key'
 const TIMESTAMP = '1770000000'
 const EVENT = {
   type: 'employee.updated',
@@ -106,6 +106,8 @@ describe('BambooHR webhook registration', () => {
       requestId: 'request-1',
       request: createMockRequest('POST'),
     })
+
+  afterEach(resetDbChainMock)
 
   beforeEach(() => {
     requests.length = 0
