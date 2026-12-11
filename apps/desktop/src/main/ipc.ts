@@ -14,6 +14,8 @@ import {
   ComputerUseError,
   type ComputerUseToolFailure,
   type DesktopExecutorDevice,
+  type DesktopMeetingActionResult,
+  type DesktopMeetingStart,
   type DesktopNotificationPayload,
   type DesktopServerChangeResult,
   type DesktopServerConfiguration,
@@ -104,6 +106,7 @@ import { hasRecentDeliberateInput, hasRecentDiscreteInput } from '@/main/input-a
 import type { LocalFilePermissions } from '@/main/local-file-permissions'
 import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
+import type { MeetingService } from '@/main/meetings/service'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
 import type { TerminalRegistry } from '@/main/terminal/registry'
@@ -149,6 +152,10 @@ const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
   win32: 'ms-settings:privacy-microphone',
 }
+
+const CALL_AUDIO_SETTINGS_URL =
+  'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
+const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
 
 /** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
 async function openMicrophoneSettings(
@@ -358,6 +365,20 @@ function parseDesktopNotificationPayload(raw: unknown): DesktopNotificationPaylo
   }
 }
 
+const MAX_MEETING_TITLE_CHARS = 300
+
+function parseMeetingStart(raw: unknown): DesktopMeetingStart | null {
+  if (!isRecordLike(raw)) return null
+  const { organizationId, title, takeover, scheduledEndAt } = raw
+  if (typeof organizationId !== 'string' || !ID_PATTERN.test(organizationId)) return null
+  return {
+    organizationId,
+    takeover: takeover === true,
+    ...(typeof title === 'string' ? { title: title.slice(0, MAX_MEETING_TITLE_CHARS) } : {}),
+    ...(typeof scheduledEndAt === 'string' ? { scheduledEndAt } : {}),
+  }
+}
+
 export interface IpcDeps {
   computerUse?: ComputerUseService
   appOrigin: () => string
@@ -411,8 +432,12 @@ export interface IpcDeps {
   }
   /** The device a new chat turn may bind to, or null while Sim has not enabled one. */
   getExecutorDevice: () => DesktopExecutorDevice | null
+  /** Absent where the platform cannot record meetings. */
+  meetings?: MeetingService
   /** Selects the {@link desktopFeatures} whose channels are registered. Defaults to the host. */
   platform?: NodeJS.Platform
+  /** The OS version those features depend on. Defaults to the host's. */
+  osVersion?: string
 }
 
 /**
@@ -924,6 +949,81 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       gate: 'app-origin',
       denied: null,
       handler: () => deps.getExecutorDevice(),
+    },
+    'meetings:get-recording': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: null,
+      handler: () => deps.meetings?.getRecording() ?? null,
+    },
+    'meetings:start': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: MEETING_REFUSED,
+      handler: (raw) => {
+        const input = parseMeetingStart(raw)
+        return input && deps.meetings ? deps.meetings.record(input) : MEETING_REFUSED
+      },
+    },
+    'meetings:resume': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      needsUserActivation: true,
+      denied: MEETING_REFUSED,
+      handler: () => deps.meetings?.resume() ?? MEETING_REFUSED,
+    },
+    'meetings:pause': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.pause(),
+    },
+    'meetings:stop': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.stop(),
+    },
+    'meetings:keep-recording': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.keepRecording(),
+    },
+    'meetings:retry-track': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: (track) => {
+        if (track === 'me' || track === 'others') deps.meetings?.retryTrack(track)
+      },
+    },
+    'meetings:open-call-audio-settings': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: false,
+      handler: () =>
+        shell.openExternal(CALL_AUDIO_SETTINGS_URL).then(
+          () => true,
+          () => false
+        ),
     },
     'desktop:settings:get': {
       kind: 'invoke',
@@ -2301,7 +2401,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     args: readonly unknown[]
   ): boolean => (typeof requirement === 'function' ? requirement(args) : requirement === true)
 
-  const features = desktopFeatures(deps.platform ?? process.platform)
+  const features = desktopFeatures(deps.platform ?? process.platform, deps.osVersion)
 
   for (const [channel, spec] of Object.entries(channels)) {
     if (spec.platformFeature && !features[spec.platformFeature]) continue

@@ -34,6 +34,7 @@ src/main/           # main process (bundled to dist/main.cjs)
   terminal/         # the agent terminal: PTY sessions, tmux, shell integration
   browser-credentials/ # saved passwords, OS-auth gated, safeStorage at rest
   browser-sites/    # imported site directory, safeStorage at rest
+  meetings/         # the meeting recorder (below)
   browser-import/   # one-shot import of profiles, cookies and passwords
 src/preload/        # isolated renderer bridges
   index.ts          # hosted-app contextBridge IPC bridge (dist/preload.cjs)
@@ -184,6 +185,16 @@ Generated HTML remains inside its `allow-scripts` sandbox. The driver can inspec
 interact with inline frames through isolated Chromium worlds, including out-of-process
 frames; it does not grant those pages access to the parent app. These shell changes
 require a desktop update, not just a hosted web deployment.
+
+### Meeting recorder
+
+On macOS 14.2 and later the shell records meetings (`src/main/meetings/`). The main process owns the recording, so no page can interrupt one by reloading or closing; pages start, control and follow it through `simDesktop.meetings`.
+
+- `recorder.ts` is the state machine. It makes every Sim request itself, with the app session, and follows what Sim answers.
+- `outbox.ts` keeps unsent lines per account, encrypted with `safeStorage`, until Sim has them: text only, deleted at sign-out and after seven days. `uploader.ts` empties it, sending a meeting's Stop last.
+- `capture-window.ts` hosts a hidden window (`src/renderer/recorder/`) that hears the microphone and the call and streams both to speech-to-text. It has a session of its own, the only one allowed to capture this Mac's sound; the app's and the built-in browser's permissions are unchanged.
+
+`bun run capture-test` finds out how call-audio capture behaves on a Mac. It packages a small app under its own bundle id, because macOS gives audio permissions to whichever process is responsible for the request: an unpackaged run from a terminal would test the terminal's.
 
 ### Local filesystem access
 
