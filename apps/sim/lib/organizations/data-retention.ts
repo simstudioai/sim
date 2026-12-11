@@ -8,12 +8,19 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
  * Changes the settings given and no others. The row is locked between reading and writing it, so
- * two admins saving different settings at once both succeed.
+ * two admins saving different settings at once both succeed; the lock leaves alone writes that only
+ * refer to the organization.
  */
 export async function saveDataRetention(
   organizationId: string,
-  changes: UpdateOrganizationDataRetentionBody
+  changes: UpdateOrganizationDataRetentionBody,
+  { meetingsEnabled }: { meetingsEnabled: boolean }
 ): Promise<{ organizationName: string; settings: DataRetentionSettings }> {
+  const setsMeetings =
+    changes.meetingTranscriptRetentionHours !== undefined ||
+    changes.deletedMeetingRetentionHours !== undefined
+  if (setsMeetings && !meetingsEnabled)
+    throw new OrchestrationError('validation', 'This setting is not available')
   const reason = await getForeignWorkspaceTargetsReason({
     organizationId,
     retentionOverrides: changes.retentionOverrides,
@@ -25,7 +32,7 @@ export async function saveDataRetention(
       .select({ name: organization.name, settings: organization.dataRetentionSettings })
       .from(organization)
       .where(eq(organization.id, organizationId))
-      .for('update')
+      .for('no key update')
     if (!current) throw new OrchestrationError('not_found', 'Organization not found')
     const settings: DataRetentionSettings = { ...current.settings, ...filterUndefined(changes) }
     await tx

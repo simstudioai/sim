@@ -28,6 +28,11 @@ export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
 export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 export const MEETING_LIST_PAGE_SIZE = 50
 
+/** How long a deleted meeting can be restored, unless the organization chooses. */
+export const DELETED_MEETING_RETENTION_HOURS = 30 * 24
+/** How long what someone recorded outlives their leaving the organization, whatever it chooses. */
+export const DEPARTED_MEETING_RETENTION_HOURS = 30 * 24
+
 /** The most people one request can share a meeting with. */
 export const MEETING_SHARE_BATCH_MAX = 50
 

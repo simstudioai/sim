@@ -19,8 +19,9 @@ export interface RetentionState {
   logDays: string
   softDeleteDays: string
   taskCleanupDays: string
-  /** Null where the organization does not have meeting notes. */
+  /** These are null where the organization does not have meeting notes. */
   transcriptDays: string | null
+  deletedMeetingDays: string | null
   defaultPii: Omit<PiiOverride, 'workspaceId'> | null
   piiOverrides: PiiOverride[]
   overrides: RetentionOverride[]
@@ -87,6 +88,8 @@ export function retentionChanges(
   if (differs('taskCleanupDays')) changes.taskCleanupHours = daysToHours(next.taskCleanupDays)
   if (differs('transcriptDays') && next.transcriptDays !== null)
     changes.meetingTranscriptRetentionHours = daysToHours(next.transcriptDays)
+  if (differs('deletedMeetingDays') && next.deletedMeetingDays !== null)
+    changes.deletedMeetingRetentionHours = daysToHours(next.deletedMeetingDays)
   if (differs('overrides')) changes.retentionOverrides = next.overrides
   if (differs('defaultPii', 'piiOverrides')) changes.piiRedaction = { rules: piiRules(next) }
   return changes

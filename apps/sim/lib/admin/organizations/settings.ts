@@ -14,6 +14,7 @@ import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
 
 const settingsUpdated = (organizationId: string) => ({
@@ -30,7 +31,9 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     settings: ContractBody<typeof adminV1UpdateOrganizationDataRetentionContract>
   }>) => {
     const { organizationId, settings } = input
-    const { organizationName } = await saveDataRetention(organizationId, settings)
+    const { organizationName } = await saveDataRetention(organizationId, settings, {
+      meetingsEnabled: await isMeetingsEnabled(organizationId),
+    })
 
     recordAudit({
       workspaceId: null,

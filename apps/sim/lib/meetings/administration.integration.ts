@@ -2,6 +2,7 @@
  * What an organization's admins decide about meetings, against real PostgreSQL: who may record,
  * how long transcripts stay readable, and what is offered where meeting notes are off.
  */
+import type { AdminPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { meeting, member, organization, permissionGroup, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -15,6 +16,8 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth')>()),
   getSession: async () => ({ user: { id: state.userId }, session: { id: 'session-fixture' } }),
 }))
+/** Stopping starts a summary, which has a suite of its own. */
+vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/core/config/feature-flags')>()
   const isFeatureEnabled: typeof original.isFeatureEnabled = async (flag, context) =>
@@ -22,6 +25,7 @@ vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
   return { ...original, isFeatureEnabled }
 })
 
+import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import {
   appendMeetingLines,
   getMeeting,
@@ -46,9 +50,15 @@ import { POST as heartbeatRoute } from '@/app/api/organizations/[id]/meetings/[m
 import { POST as segmentsRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/segments/route'
 import { POST as stopRoute } from '@/app/api/organizations/[id]/meetings/[meetingId]/stop/route'
 import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meetings/recording-policy/route'
+import { GET as listRoute } from '@/app/api/organizations/[id]/meetings/route'
 import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
 const HOUR_MS = 3_600_000
+const platformAdmin: AdminPrincipal = {
+  kind: 'admin',
+  access: 'write',
+  credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
+}
 const MAC = generateId()
 
 let organizationId: string
@@ -273,7 +283,20 @@ describe('where meeting notes are off', () => {
 
     const { body } = await call(readRetention, admin)
     expect(JSON.stringify(body)).not.toContain('meetingTranscriptRetentionHours')
-    expect(await retain({ meetingTranscriptRetentionHours: null })).toMatchObject({ status: 403 })
+    for (const change of [
+      { meetingTranscriptRetentionHours: null },
+      { deletedMeetingRetentionHours: 24 },
+    ]) {
+      const refused = await retain(change)
+      expect(refused.status).toBe(400)
+      expect(JSON.stringify(refused.body)).not.toMatch(/meeting/i)
+      await expect(
+        updateAdminOrganizationDataRetention.execute({
+          principal: platformAdmin,
+          input: { organizationId, settings: change },
+        })
+      ).rejects.toMatchObject({ code: 'validation' })
+    }
     expect(await retain({ logRetentionHours: 720 })).toMatchObject({ status: 200 })
     expect((await stored()).dataRetentionSettings).toMatchObject({
       meetingTranscriptRetentionHours: 48,
@@ -281,11 +304,44 @@ describe('where meeting notes are off', () => {
     })
   })
 
-  it('refuses meeting settings', async () => {
+  it('answers as if there were no such thing', async () => {
     state.meetings = false
-    expect((await call(readSettings, admin)).status).toBe(403)
-    expect((await patch({ transcriptSharing: false })).status).toBe(403)
+    const answers = [
+      await call(readSettings, admin),
+      await patch({ transcriptSharing: false }),
+      await call(listRoute, recorder),
+      await call(heartbeatRoute, recorder, {
+        method: 'POST',
+        meetingId: generateId(),
+        body: { capture: 1, status: 'recording' },
+      }),
+    ]
+    for (const { status, body } of answers) {
+      expect(status).toBe(404)
+      expect(JSON.stringify(body)).not.toMatch(/meeting/i)
+    }
     expect((await stored()).meetingSettings).toBeNull()
+  })
+})
+
+it('keeps reading a meeting apart from changing things', async () => {
+  const saves = await Promise.all(
+    Array.from({ length: 61 }, () => patch({ consentReminder: false }))
+  )
+  expect(saves.filter(({ status }) => status === 429)).toHaveLength(1)
+  /** Two tabs open on a three-hour meeting, for a minute. */
+  const reads = await Promise.all(Array.from({ length: 70 }, () => call(listRoute, admin)))
+  expect(new Set(reads.map(({ status }) => status))).toEqual(new Set([200]))
+})
+
+describe('how long deleted meetings can be restored', () => {
+  const shown = async () => (await call(readRetention, admin)).body.data.configured
+  it('shows thirty days until it is chosen, and Forever only when that is', async () => {
+    expect((await shown()).deletedMeetingRetentionHours).toBe(30 * 24)
+    await retain({ softDeleteRetentionHours: null })
+    expect((await shown()).deletedMeetingRetentionHours).toBe(30 * 24)
+    await retain({ deletedMeetingRetentionHours: null })
+    expect((await shown()).deletedMeetingRetentionHours).toBeNull()
   })
 })
 

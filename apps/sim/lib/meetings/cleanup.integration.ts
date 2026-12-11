@@ -241,10 +241,16 @@ describe('transcript retention', () => {
     await sweep
     expect(await lineCount(id)).toBe(0)
 
-    const interrupted = await addMeeting(owner, { transcriptDeletedAt: new Date() }, 3)
+    const interrupted = await addMeeting(
+      owner,
+      { transcriptDeletedAt: new Date(), transcriptDeleting: true },
+      3
+    )
     await setRetention({})
     await cleanUpMeetings(BUDGET_MS)
     expect(await lineCount(interrupted)).toBe(0)
+    for (const meetingId of [id, interrupted])
+      expect((await meetingRow(meetingId)).transcriptDeleting).toBe(false)
   })
 
   it('keeps a transcript whose retention is lengthened as the sweep reaches it', async () => {
@@ -282,7 +288,10 @@ describe('purging deleted meetings', () => {
     const due = await addMeeting(owner, { deletedAt: ago(30 * DAY_MS + 1_000) }, 3)
     const recent = await addMeeting(owner, { deletedAt: ago(30 * DAY_MS - 10_000) }, 3)
     const live = await addMeeting(owner, { startedAt: ago(90 * DAY_MS) }, 3)
-    const strict = await addOrganization({ softDeleteRetentionHours: 48 })
+    const strict = await addOrganization({
+      deletedMeetingRetentionHours: 48,
+      softDeleteRetentionHours: null,
+    })
     const inStrict = (deletedAt: Date) =>
       addMeeting({ organizationId: strict, userId: owner.userId }, { deletedAt })
     const strictDue = await inStrict(ago(2 * DAY_MS + 1_000))
@@ -296,16 +305,31 @@ describe('purging deleted meetings', () => {
   })
 
   it('never purges where Forever was chosen, and keeps those meetings restorable', async () => {
-    await setRetention({ softDeleteRetentionHours: null })
+    await setRetention({ deletedMeetingRetentionHours: null })
     const id = await addMeeting(owner, { deletedAt: ago(400 * DAY_MS) })
     expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 0, failed: 0 })
     await expect(restore(id)).resolves.toMatchObject({ id })
   })
 
+  it.each([null, 24])(
+    'purges what someone recorded thirty days after they leave, not %s',
+    async (hours) => {
+      await setRetention({ deletedMeetingRetentionHours: hours })
+      const left = (ms: number) =>
+        addMeeting(owner, { deletedAt: ago(ms), ownerLeftAt: ago(ms) }, 1)
+      const due = await left(30 * DAY_MS + 1_000)
+      const recent = await left(30 * DAY_MS - 10_000)
+      expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 1, failed: 0 })
+      expect(await meetingRow(due)).toBeUndefined()
+      expect(await lineCount(recent)).toBe(1)
+      await expect(restore(recent)).rejects.toMatchObject({ code: 'not_found' })
+    }
+  )
+
   it('touches nothing of a meeting whose retention is lengthened as the sweep reaches it', async () => {
     const id = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) }, 3)
     const chat = await addChat({ meetingId: id })
-    await changingWhileSwept(id, { softDeleteRetentionHours: 60 * 24 })
+    await changingWhileSwept(id, { deletedMeetingRetentionHours: 60 * 24 })
     expect(await lineCount(id)).toBe(3)
     expect(await survivingChats([chat])).toEqual([chat])
     await expect(restore(id)).resolves.toMatchObject({ id, transcriptUnavailable: null })

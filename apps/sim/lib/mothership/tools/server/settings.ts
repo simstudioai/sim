@@ -93,9 +93,9 @@ function organizationInput(context: SettingsContext) {
   return { organizationId: context.organizationId }
 }
 
-/** Shortening transcript retention deletes transcripts for good, so only the settings page does it. */
+/** Shortening how long meetings are kept deletes them for good, so only the settings page does it. */
 const dataRetentionPatchSchema = updateOrganizationDataRetentionBodySchema
-  .omit({ meetingTranscriptRetentionHours: true })
+  .omit({ meetingTranscriptRetentionHours: true, deletedMeetingRetentionHours: true })
   .strict()
 
 /** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
