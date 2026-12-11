@@ -8,6 +8,8 @@ import {
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
 import {
@@ -104,6 +106,21 @@ export const listPublicWorkspaces: OperationUseCase<
             workspace.id,
             'oauth_apps.use',
             workspace.organizationId
+          ))
+        ) {
+          return null
+        }
+
+        /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
+        if (
+          principal.kind === 'oauth_access_token' &&
+          (await isOAuthClientDenied(
+            await resolvePermissionGroupConfig(
+              principal.userId,
+              workspace.id,
+              workspace.organizationId
+            ),
+            principal.clientId
           ))
         ) {
           return null

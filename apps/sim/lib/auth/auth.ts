@@ -63,6 +63,7 @@ import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-t
 import {
   consentRequestClientIds,
   consentRequestNamesClient,
+  consentRequestRedirectUri,
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
   OAUTH_CODE_TTL_SECONDS,
@@ -1113,8 +1114,14 @@ export const auth = betterAuth({
               ctx.path === '/oauth2/authorize'
                 ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
                 : consentRequestClientIds(ctx.body?.oauth_query)
+            const requestedRedirectUri =
+              ctx.path === '/oauth2/authorize'
+                ? typeof ctx.query?.redirect_uri === 'string'
+                  ? ctx.query.redirect_uri
+                  : undefined
+                : consentRequestRedirectUri(ctx.body?.oauth_query)
             for (const clientId of clientIds) {
-              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+              if (await isOAuthClientWithheldForUser(userId, clientId, requestedRedirectUri)) {
                 throw new APIError('FORBIDDEN', {
                   message: capabilityRefusal('oauth_apps.client'),
                   error: 'access_denied',
