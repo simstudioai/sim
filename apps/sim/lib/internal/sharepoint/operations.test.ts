@@ -8,6 +8,10 @@ import {
   filesAuthorizationMock,
   filesAuthorizationMockFns,
 } from '@sim/testing/mocks/files-authorization.mock'
+import {
+  inputValidationMock,
+  inputValidationMockFns,
+} from '@sim/testing/mocks/input-validation.mock'
 import { storageServiceMock, storageServiceMockFns } from '@sim/testing/mocks/storage-service.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -17,8 +21,6 @@ const mocks = vi.hoisted(() => ({
   getMetadata: vi.fn(),
   download: vi.fn(),
   createUploadSession: vi.fn(),
-  uploadFragment: vi.fn(),
-  cancelUploadSession: vi.fn(),
 }))
 
 vi.mock('@/lib/internal/sharepoint/client', async (importActual) => {
@@ -30,11 +32,11 @@ vi.mock('@/lib/internal/sharepoint/client', async (importActual) => {
     getMetadata = mocks.getMetadata
     download = mocks.download
     createUploadSession = mocks.createUploadSession
-    uploadFragment = mocks.uploadFragment
-    cancelUploadSession = mocks.cancelUploadSession
   }
   return { ...actual, SharePointClient }
 })
+
+vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 vi.mock('@/lib/uploads/core/storage-service', () => storageServiceMock)
 
@@ -44,10 +46,8 @@ vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
 
-import {
-  MAX_SHAREPOINT_DOWNLOAD_BYTES,
-  UPLOAD_SESSION_FRAGMENT_BYTES,
-} from '@/lib/internal/sharepoint/client'
+import { DRIVE_UPLOAD_FRAGMENT_BYTES } from '@/lib/internal/microsoft-graph/upload-session'
+import { MAX_SHAREPOINT_DOWNLOAD_BYTES } from '@/lib/internal/sharepoint/client'
 import {
   executeSharePointDownloadFile,
   executeSharePointUploadFile,
@@ -57,6 +57,8 @@ const { mockAssertToolFileAccess } = filesAuthorizationMockFns
 const { mockDownloadServableFileFromStorage } = fileUtilsServerMockFns
 const { mockProcessFilesToUserFiles } = fileUtilsMockFns
 const { mockDownloadFileStream, mockHeadObject } = storageServiceMockFns
+
+const { mockSecureFetchWithPinnedIP, mockValidateUrlWithDNS } = inputValidationMockFns
 
 const MiB = 1024 * 1024
 /** Graph's rule for every fragment of a split upload except the last. */
@@ -71,6 +73,21 @@ function storedStream(totalBytes: number, chunkBytes = 3 * MiB + 17): Readable {
   }
   return Readable.from(chunks)
 }
+
+/** Every byte range sent to the upload session, in order. */
+function sentRanges() {
+  return mockSecureFetchWithPinnedIP.mock.calls
+    .filter(([, , init]) => init.method === 'PUT')
+    .map(([, , { headers, body }]) => {
+      const [, start, total] = /^bytes (\d+)-\d+\/(\d+)$/.exec(headers['Content-Range']) ?? []
+      return { start: Number(start), total: Number(total), length: body.length as number }
+    })
+}
+
+const cancelledSessions = () =>
+  mockSecureFetchWithPinnedIP.mock.calls
+    .filter(([, , init]) => init.method === 'DELETE')
+    .map(([url]) => url)
 
 /** Treats the buffered read as over the simple-upload ceiling, which routes to a session. */
 function bufferedReadOverflows() {
@@ -143,16 +160,18 @@ describe('SharePoint operations', () => {
     beforeEach(() => {
       bufferedReadOverflows()
       mocks.createUploadSession.mockResolvedValue('https://contoso.sharepoint.com/upload?s=1')
-      mocks.uploadFragment.mockImplementation(
-        async (_url: string, fragment: Buffer, start: number, total: number) =>
-          start + fragment.length === total
-            ? { ok: true, status: 201, data: uploaded }
-            : { ok: true, status: 202, data: {} }
-      )
+      mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.1' })
+      mockSecureFetchWithPinnedIP.mockImplementation(async (_url, _ip, { method, headers }) => {
+        if (method === 'DELETE') return new Response(null, { status: 204 })
+        const [, end, total] = /-(\d+)\/(\d+)$/.exec(headers['Content-Range']) ?? []
+        return Number(end) === Number(total) - 1
+          ? Response.json(uploaded, { status: 201 })
+          : Response.json({}, { status: 202 })
+      })
     })
 
     it('streams a file over the simple-upload limit as contiguous Graph-valid ranges', async () => {
-      const totalBytes = 2 * UPLOAD_SESSION_FRAGMENT_BYTES + 5 * MiB + 3
+      const totalBytes = 2 * DRIVE_UPLOAD_FRAGMENT_BYTES + 5 * MiB + 3
       mockHeadObject.mockResolvedValue({ size: totalBytes })
       mockDownloadFileStream.mockResolvedValue(storedStream(totalBytes))
 
@@ -167,24 +186,24 @@ describe('SharePoint operations', () => {
       expect(mocks.createUploadSession).toHaveBeenCalledWith(
         'https://graph.microsoft.com/v1.0/sites/root/drive/root:/Reports/file.pdf:/createUploadSession'
       )
-      const calls = mocks.uploadFragment.mock.calls as [string, Buffer, number, number][]
+      const ranges = sentRanges()
       let expectedStart = 0
-      calls.forEach(([, fragment, start, total], index) => {
+      ranges.forEach(({ start, total, length }, index) => {
         expect(start).toBe(expectedStart)
         expect(total).toBe(totalBytes)
-        expect(fragment.length).toBeLessThan(GRAPH_MAX_REQUEST_BYTES)
-        if (index < calls.length - 1) expect(fragment.length % FRAGMENT_MULTIPLE).toBe(0)
-        expectedStart += fragment.length
+        expect(length).toBeLessThan(GRAPH_MAX_REQUEST_BYTES)
+        if (index < ranges.length - 1) expect(length % FRAGMENT_MULTIPLE).toBe(0)
+        expectedStart += length
       })
       expect(expectedStart).toBe(totalBytes)
       expect(mocks.uploadGraph).not.toHaveBeenCalled()
-      expect(mocks.cancelUploadSession).not.toHaveBeenCalled()
+      expect(cancelledSessions()).toEqual([])
     })
 
     it.each([
-      ['grew', UPLOAD_SESSION_FRAGMENT_BYTES + MiB, 1],
-      ['grew at a fragment boundary', 2 * UPLOAD_SESSION_FRAGMENT_BYTES, 1],
-      ['shrank', UPLOAD_SESSION_FRAGMENT_BYTES + MiB, -1],
+      ['grew', DRIVE_UPLOAD_FRAGMENT_BYTES + MiB, 1],
+      ['grew at a fragment boundary', 2 * DRIVE_UPLOAD_FRAGMENT_BYTES, 1],
+      ['shrank', DRIVE_UPLOAD_FRAGMENT_BYTES + MiB, -1],
     ])(
       'cancels the session when the stored file %s during the upload',
       async (_, declared, delta) => {
@@ -201,22 +220,16 @@ describe('SharePoint operations', () => {
         expect(body.output.errors).toEqual([
           expect.objectContaining({ error: 'File changed size while it was being uploaded' }),
         ])
-        for (const [, fragment, start] of mocks.uploadFragment.mock.calls as [
-          string,
-          Buffer,
-          number,
-        ][]) {
-          // Neither the range that would commit the file nor an incomplete final range is sent.
-          expect(start + fragment.length).toBeLessThan(declared)
+        for (const { start, length } of sentRanges()) {
+          // The range that would commit the file is never sent.
+          expect(start + length).toBeLessThan(declared)
         }
-        expect(mocks.cancelUploadSession).toHaveBeenCalledWith(
-          'https://contoso.sharepoint.com/upload?s=1'
-        )
+        expect(cancelledSessions()).toEqual(['https://contoso.sharepoint.com/upload?s=1'])
       }
     )
 
     it('cancels the session when the stored file cannot be opened', async () => {
-      mockHeadObject.mockResolvedValue({ size: UPLOAD_SESSION_FRAGMENT_BYTES + MiB })
+      mockHeadObject.mockResolvedValue({ size: DRIVE_UPLOAD_FRAGMENT_BYTES + MiB })
       mockDownloadFileStream.mockRejectedValue(new Error('storage unavailable'))
 
       const response = await executeSharePointUploadFile(
@@ -228,20 +241,16 @@ describe('SharePoint operations', () => {
       expect(body.output.errors).toEqual([
         expect.objectContaining({ error: 'storage unavailable' }),
       ])
-      expect(mocks.cancelUploadSession).toHaveBeenCalledWith(
-        'https://contoso.sharepoint.com/upload?s=1'
-      )
+      expect(cancelledSessions()).toEqual(['https://contoso.sharepoint.com/upload?s=1'])
     })
 
     it('stops and cancels the session when Graph rejects a fragment', async () => {
-      const totalBytes = 3 * UPLOAD_SESSION_FRAGMENT_BYTES
+      const totalBytes = 3 * DRIVE_UPLOAD_FRAGMENT_BYTES
       mockHeadObject.mockResolvedValue({ size: totalBytes })
       mockDownloadFileStream.mockResolvedValue(storedStream(totalBytes))
-      mocks.uploadFragment.mockResolvedValueOnce({
-        ok: false,
-        status: 507,
-        data: { error: { message: 'Insufficient storage' } },
-      })
+      mockSecureFetchWithPinnedIP.mockResolvedValueOnce(
+        Response.json({ error: { message: 'Insufficient storage' } }, { status: 507 })
+      )
 
       const response = await executeSharePointUploadFile(
         { accessToken: 'token', siteId: 'root', files: [userFile] },
@@ -252,8 +261,8 @@ describe('SharePoint operations', () => {
       expect(body.output.errors).toEqual([
         { name: 'file.pdf', status: 507, error: 'Insufficient storage' },
       ])
-      expect(mocks.uploadFragment).toHaveBeenCalledTimes(1)
-      expect(mocks.cancelUploadSession).toHaveBeenCalledTimes(1)
+      expect(sentRanges()).toHaveLength(1)
+      expect(cancelledSessions()).toHaveLength(1)
     })
 
     it('does not stream a page whose bytes are rendered in memory', async () => {
