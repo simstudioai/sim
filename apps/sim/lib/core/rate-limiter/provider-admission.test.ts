@@ -33,6 +33,8 @@ describe('provider admission', () => {
     setEnv({
       KB_CONFIG_RERANK_REQUESTS_PER_MINUTE: undefined,
       KB_CONFIG_HOSTED_RERANK_REQUESTS_PER_MINUTE: undefined,
+      KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: undefined,
+      KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: undefined,
     })
     getCooldownUntil.mockResolvedValue(null)
     consumeTokens.mockResolvedValue({ allowed: true, tokensRemaining: 1, resetAt: new Date() })
@@ -53,7 +55,7 @@ describe('provider admission', () => {
       ])
       expect(reservations[0].cost).toBe(50)
       /** Enough burst for every concurrent document to start a batch; the rate still governs throughput. */
-      expect(reservations[1].config).toMatchObject({ maxTokens: 64, refillRate: 10 })
+      expect(reservations[1].config).toMatchObject({ maxTokens: 64, refillRate: 5_000 / 60 })
       expect(options.cooldownKeys).toHaveLength(2)
     }
   })
@@ -108,6 +110,66 @@ describe('provider admission', () => {
     ])
   })
 
+  it.each([
+    { providerId: 'openai', requestsPerMinute: 5_000, tokensPerMinute: 1_000_000 },
+    { providerId: 'azure-openai', requestsPerMinute: 1_000, tokensPerMinute: 1_000_000 },
+    { providerId: 'bedrock', requestsPerMinute: 6_000, tokensPerMinute: 300_000 },
+    { providerId: 'gemini', requestsPerMinute: 600, tokensPerMinute: 600_000 },
+    { providerId: 'unknown-provider', requestsPerMinute: 600, tokensPerMinute: 600_000 },
+  ])(
+    'applies the $providerId embedding default when the env budget is unset',
+    async ({ providerId, requestsPerMinute, tokensPerMinute }) => {
+      await waitForProviderAdmission({ ...INPUT, providerId })
+      expect(consumeTokens.mock.calls[0][0]).toMatchObject([
+        { config: { maxTokens: tokensPerMinute, refillRate: tokensPerMinute / 60 } },
+        { config: { maxTokens: 64, refillRate: requestsPerMinute / 60 } },
+      ])
+    }
+  )
+
+  it('admits a local Ollama server through the cooldown and quota gates only', async () => {
+    await waitForProviderAdmission({ ...INPUT, providerId: 'ollama', inputTokens: 900_000 })
+    await waitForProviderAdmission({
+      ...INPUT,
+      providerId: 'ollama',
+      inputTokens: 900_000,
+      requestCost: 500,
+      bulk: true,
+    })
+    for (const [reservations, options] of consumeTokens.mock.calls) {
+      expect(reservations).toEqual([])
+      expect(options.cooldownKeys).toEqual([
+        'provider:embedding:ollama:hashed-credential:cooldown',
+        'provider:embedding:ollama:hashed-credential:quota',
+      ])
+    }
+    getCooldownUntil.mockResolvedValue(new Date(Date.now() + 300_000))
+    await expect(
+      waitForProviderAdmission({ ...INPUT, providerId: 'ollama' })
+    ).rejects.toMatchObject({ quotaExhausted: true })
+  })
+
+  it.each(['openai', 'bedrock', 'ollama'])(
+    'lets an explicit env budget override the %s embedding default',
+    async (providerId) => {
+      setEnv({
+        KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: '120',
+        KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE: '6000',
+      })
+      await waitForProviderAdmission({ ...INPUT, providerId })
+      expect(consumeTokens.mock.calls[0][0]).toMatchObject([
+        {
+          key: `provider:embedding:${providerId}:hashed-credential:tokens`,
+          config: { maxTokens: 6_000, refillRate: 100 },
+        },
+        {
+          key: `provider:embedding:${providerId}:hashed-credential:requests`,
+          config: { maxTokens: 64, refillRate: 2 },
+        },
+      ])
+    }
+  )
+
   /** A request that fans out into several provider calls must spend one request per call. */
   it('charges a fan-out in full even when it is wider than the burst', async () => {
     setEnv({ KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: '1' })
@@ -148,7 +210,7 @@ describe('provider admission', () => {
   )
 
   it.each([
-    { operation: 'embedding', providerId: 'openai', maxTokens: 64, refillRate: 10 },
+    { operation: 'embedding', providerId: 'openai', maxTokens: 64, refillRate: 5_000 / 60 },
     { operation: 'ocr', providerId: 'mistral', maxTokens: 2, refillRate: 1 },
     { operation: 'rerank', providerId: 'another-provider', maxTokens: 2, refillRate: 1 },
   ] as const)('preserves the $operation budget for $providerId', async (fixture) => {
@@ -194,16 +256,19 @@ describe('provider admission', () => {
     await waitForProviderAdmission({ ...INPUT, bulk: true })
     const [reservations, options] = consumeTokens.mock.calls[0]
     expect(reservations).toMatchObject([
-      { key: 'provider:embedding:openai:hashed-credential:tokens', config: { maxTokens: 600_000 } },
+      {
+        key: 'provider:embedding:openai:hashed-credential:tokens',
+        config: { maxTokens: 1_000_000 },
+      },
       { key: 'provider:embedding:openai:hashed-credential:requests', config: { maxTokens: 64 } },
       {
         key: 'provider:embedding:openai:hashed-credential:bulk:tokens',
         cost: 50,
-        config: { maxTokens: 540_000, refillRate: 9_000 },
+        config: { maxTokens: 900_000, refillRate: 15_000 },
       },
       {
         key: 'provider:embedding:openai:hashed-credential:bulk:requests',
-        config: { maxTokens: 57, refillRate: 9 },
+        config: { maxTokens: 57, refillRate: 75 },
       },
     ])
     expect(options.cooldownKeys).toEqual([
