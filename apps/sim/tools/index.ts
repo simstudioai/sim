@@ -688,7 +688,7 @@ async function injectWorkspaceKeyIfNeeded(
     )
   }
   params[apiKeyParam] = byokResult.apiKey
-  logger.info(`Using BYOK key for ${tool.id}`, { requestId })
+  logger.info('Using workspace BYOK key for a BYOK-only tool', { requestId, toolId: tool.id })
 }
 
 /**

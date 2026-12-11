@@ -155,6 +155,20 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
     },
     byok: { providerId: 'falai', providerName: 'Fal.ai', apiKeyParam: 'apiKey' },
   },
+  byok_provider_generate: {
+    id: 'byok_provider_generate',
+    name: 'BYOK Provider Generate',
+    params: {
+      provider: { type: 'string', required: true, visibility: 'user-only' },
+      apiKey: { type: 'string', required: true, visibility: 'user-only' },
+    },
+    byok: {
+      providerId: 'falai',
+      providerName: 'Fal.ai',
+      apiKeyParam: 'apiKey',
+      appliesTo: (params: { provider?: unknown }) => params.provider === 'falai',
+    },
+  },
   snowflake_execute_sql: {
     id: 'snowflake_execute_sql',
     name: 'Snowflake Execute SQL',
@@ -252,7 +266,10 @@ const imageBlock = block({
   type: 'multi_provider',
   tools: { access: ['multi_provider_generate'] },
 })
-const byokOnlyBlock = block({ type: 'byok_only', tools: { access: ['byok_only_generate'] } })
+const byokOnlyBlock = block({
+  type: 'byok_only',
+  tools: { access: ['byok_only_generate', 'byok_provider_generate'] },
+})
 const previewBlock = block({
   type: 'preview_thing',
   preview: true,
@@ -729,6 +746,16 @@ describe('executeToolForCaller', () => {
   it("leaves a BYOK-only key to the registry, which fills it from the workspace's saved key", async () => {
     await expect(
       run({ toolId: 'byok_only_generate', input: { prompt: 'a sunrise' } })
+    ).resolves.toMatchObject({ status: 'succeeded' })
+  })
+
+  it('reads a referenced provider before deciding the workspace fills the key', async () => {
+    environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+      IMAGE_PROVIDER: 'falai',
+    })
+
+    await expect(
+      run({ toolId: 'byok_provider_generate', input: { provider: '{{IMAGE_PROVIDER}}' } })
     ).resolves.toMatchObject({ status: 'succeeded' })
   })
 

@@ -581,7 +581,7 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
  * A key only the workspace can supply. On hosted Sim, where the block hides the key field, a blank
  * `apiKeyParam` is filled from the workspace's saved key for `providerId`.
  */
-export interface ToolBYOKConfig<P = Record<string, unknown>> {
+interface ToolBYOKConfig<P = Record<string, unknown>> {
   providerId: BYOKProviderId
   /** The display name the missing-key error uses. */
   providerName: string
