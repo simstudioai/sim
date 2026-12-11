@@ -62,6 +62,7 @@ export const CAPABILITY_IDS = [
   'project_issues.use',
   'computer_use.use',
   'oauth_apps.client',
+  'meetings.record',
 ] as const
 
 export type PermissionGroupCapability = (typeof CAPABILITY_IDS)[number]
@@ -391,6 +392,13 @@ export const CAPABILITY_RULES = {
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'The organization member directory',
     deniedBy: (config) => config.hideOrgMemberDirectory,
+  },
+  'meetings.record': {
+    kind: 'static',
+    configKeys: ['disableMeetingRecording'],
+    detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
+    describe: 'Recording a meeting',
+    deniedBy: (config) => config.disableMeetingRecording,
   },
   'oauth_apps.use': {
     kind: 'static',

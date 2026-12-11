@@ -1,8 +1,12 @@
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
+export function isMeetingsEnabled(organizationId: string): Promise<boolean> {
+  return isFeatureEnabled('meetings', { orgId: organizationId })
+}
+
 export async function requireMeetingsEnabled(organizationId: string): Promise<void> {
-  if (!(await isFeatureEnabled('meetings', { orgId: organizationId })))
+  if (!(await isMeetingsEnabled(organizationId)))
     throw new OrchestrationError('forbidden', 'Meeting notes are turned off for your organization')
 }
 

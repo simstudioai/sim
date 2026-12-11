@@ -1,13 +1,11 @@
 import { db } from '@sim/db'
 import { meeting, meetingShare, member, organization } from '@sim/db/schema'
 import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
-import { z } from 'zod'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { transcriptCutoff } from '@/lib/meetings/retention'
-
-const settingsSchema = z.object({ transcriptSharing: z.boolean().default(true) })
+import { parseMeetingSettings } from '@/lib/meetings/settings'
 
 /** An organization's rules for reading its meetings, as they stand now. */
 interface MeetingPolicy {
@@ -67,7 +65,7 @@ async function loadMeetingPolicy(organizationId: string): Promise<MeetingPolicy>
     .limit(1)
   if (!row) throw new MeetingNotFoundError()
   return {
-    ...settingsSchema.parse(row.settings ?? {}),
+    transcriptSharing: parseMeetingSettings(row.settings).transcriptSharing,
     transcriptCutoff: transcriptCutoff(row.retention),
   }
 }

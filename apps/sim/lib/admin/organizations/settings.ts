@@ -46,6 +46,9 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     if (settings.fileVersionRetentionHours !== undefined) {
       merged.fileVersionRetentionHours = settings.fileVersionRetentionHours
     }
+    if (settings.meetingTranscriptRetentionHours !== undefined) {
+      merged.meetingTranscriptRetentionHours = settings.meetingTranscriptRetentionHours
+    }
     if (settings.piiRedaction !== undefined) merged.piiRedaction = settings.piiRedaction
     if (settings.retentionOverrides !== undefined) {
       merged.retentionOverrides = settings.retentionOverrides

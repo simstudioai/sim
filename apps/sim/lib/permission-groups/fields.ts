@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { FeatureFlagName } from '@/lib/core/config/feature-flags'
 import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
 /**
@@ -71,7 +72,7 @@ export type PermissionGroupCapabilityScope =
   | 'workspace-or-organization'
 
 /** The admin-editor descriptor for a boolean key, rendered from the registry. */
-interface PlatformFeatureMeta {
+export interface PlatformFeatureMeta {
   readonly id: string
   readonly label: string
   readonly category: string
@@ -88,6 +89,8 @@ interface PlatformFeatureMeta {
    * genuinely cosmetic; the wording outlived the behavior.
    */
   readonly hint: string
+  /** The feature flag this belongs to. An organization without it is not offered the key. */
+  readonly flag?: FeatureFlagName
 }
 
 /** Prose for an allowlist, which reads differently narrowed than emptied. */
@@ -552,6 +555,14 @@ export const PERMISSION_GROUP_FIELDS = {
     limited:
       'OAuth apps are limited to those whose every callback matches an app or HTTPS origin in effectiveConfig.allowedOAuthApps.',
     empty: 'No OAuth apps are allowed.',
+  }),
+  disableMeetingRecording: booleanRestriction('capability', {
+    scope: 'organization',
+    id: 'disable-meeting-recording',
+    label: 'Meeting Notes',
+    category: 'Modules',
+    hint: "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace.",
+    flag: 'meetings',
   }),
 } satisfies Record<string, PermissionGroupField>
 

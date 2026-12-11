@@ -12,8 +12,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import type { PermissionGroup } from '@/lib/api/contracts/permission-groups'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { AccessControl } from '@/ee/access-control/components/access-control'
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { allowedProvidersKeys } from '@/hooks/queries/allowed-providers'
@@ -26,7 +28,22 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/providers/models', () => providersModelsMock)
 vi.mock('@/providers/utils', () => providersUtilsMock)
 vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
-  SettingsPanel: ({ children }: { children: ReactNode }) => <>{children}</>,
+  SettingsPanel: ({
+    children,
+    actions = [],
+  }: {
+    children: ReactNode
+    actions?: SettingsAction[]
+  }) => (
+    <>
+      {actions.map(({ text, onSelect }) => (
+        <button key={text} type='button' onClick={onSelect}>
+          {text}
+        </button>
+      ))}
+      {children}
+    </>
+  ),
 }))
 
 const group: PermissionGroup = {
@@ -72,20 +89,31 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function render(currentGroup = group) {
+function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 'providers') {
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <NuqsTestingAdapter hasMemory searchParams='?group-tab=providers'>
-          <GroupDetail
-            group={currentGroup}
-            organizationId='org-1'
-            workspaceOptions={[]}
-            organizationWorkspaces={[]}
-            workspacesLoading={false}
-            onBack={() => {}}
-            onDeleted={() => {}}
-          />
+        <NuqsTestingAdapter hasMemory searchParams={`?group-tab=${tab}`}>
+          <FeatureFlagsProvider
+            flags={{
+              dashboards: false,
+              'workflow-tests': false,
+              changelog: false,
+              'mothership-model-selector': false,
+              'mothership-plan-mode': false,
+            }}
+          >
+            <GroupDetail
+              group={currentGroup}
+              unavailableFeatures={unavailableFeatures}
+              organizationId='org-1'
+              workspaceOptions={[]}
+              organizationWorkspaces={[]}
+              workspacesLoading={false}
+              onBack={() => {}}
+              onDeleted={() => {}}
+            />
+          </FeatureFlagsProvider>
         </NuqsTestingAdapter>
       </QueryClientProvider>
     )
@@ -126,7 +154,10 @@ describe('permission group settings availability', () => {
     async (params) => {
       setEnvFlags({ isHosted: true, isBillingEnabled: true, isAccessControlEnabled: false })
       nextNavigationMockFns.mockUseParams.mockReturnValue(params)
-      client.setQueryData(permissionGroupKeys.list('org-1'), [group])
+      client.setQueryData(permissionGroupKeys.list('org-1'), {
+        groups: [group],
+        unavailableFeatures: [],
+      })
       client.setQueryData(permissionGroupKeys.orgWorkspaces('org-1'), [])
       client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
       const requests: string[] = []
@@ -249,4 +280,47 @@ describe('provider permission policy availability', () => {
       )
     }
   )
+})
+
+describe('features an organization is not offered', () => {
+  it('are neither shown nor changed by a bulk edit', async () => {
+    const saved: Record<string, unknown>[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') saved.push(JSON.parse(String(init.body)).config)
+        return createDeferred<Response>().promise
+      })
+    )
+    client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
+    render(
+      {
+        ...group,
+        isDefault: true,
+        config: { ...group.config, hideTablesTab: true, disableMeetingRecording: true },
+      },
+      ['disableMeetingRecording'],
+      'platform'
+    )
+    const press = (selector: string, label: string) => {
+      const found = [...document.querySelectorAll<HTMLElement>(selector)].find(
+        (node) => node.textContent?.trim() === label || node.ariaLabel === label
+      )
+      if (!found) throw new Error(`Missing ${label}`)
+      act(() => {
+        found.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        found.click()
+      })
+    }
+    expect(container.querySelector('[aria-label^="Tables: "]')).not.toBeNull()
+    expect(container.querySelector('[aria-label^="Meeting Notes: "]')).toBeNull()
+
+    press('button', 'Set shown permissions to')
+    press('[role="menuitem"]', 'Allowed')
+    press('button', 'Save')
+    await settle()
+    expect(saved).toEqual([
+      expect.objectContaining({ hideTablesTab: false, disableMeetingRecording: true }),
+    ])
+  })
 })
