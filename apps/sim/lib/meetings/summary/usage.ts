@@ -27,7 +27,7 @@ export interface SummaryBilling {
 
 /** Finds who pays for a summary, and refuses one that they have no usage left for. */
 export async function openSummaryBilling(
-  { ownerUserId, organizationId }: SummarySource,
+  { ownerUserId, organizationId }: Pick<SummarySource, 'ownerUserId' | 'organizationId'>,
   included: boolean
 ): Promise<SummaryBilling> {
   const attribution = await resolveOrganizationBillingAttribution({

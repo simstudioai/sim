@@ -320,10 +320,7 @@ describe('writing a summary', () => {
 
   it('charges nothing to an organization whose plan includes meetings', async () => {
     const id = await stopped()
-    const billing = await openSummaryBilling(
-      { ownerUserId: owner, organizationId } as Parameters<typeof openSummaryBilling>[0],
-      true
-    )
+    const billing = await openSummaryBilling({ ownerUserId: owner, organizationId }, true)
     await recordSummaryUsage(billing, id, answer(draft()))
 
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
