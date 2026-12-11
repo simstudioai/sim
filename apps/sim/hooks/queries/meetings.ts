@@ -26,7 +26,7 @@ import {
 
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
-export const MEETINGS_STALE_TIME = 30 * 1000
+const MEETINGS_STALE_TIME = 30 * 1000
 
 /** An open page finds out this often that it may no longer show what it shows. */
 const ACCESS_CHECK_MS = 60 * 1000
@@ -34,7 +34,7 @@ const ACCESS_CHECK_MS = 60 * 1000
 const PROGRESS_MS = 5 * 1000
 const LIST_PROGRESS_MS = 15 * 1000
 
-export const meetingKeys = {
+const meetingKeys = {
   all: ['meetings'] as const,
   lists: (organizationId: string) => [...meetingKeys.all, organizationId, 'list'] as const,
   list: (organizationId: string, view: MeetingView) =>
