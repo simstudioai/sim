@@ -5,9 +5,9 @@ import {
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
 import {
+  FORMA_ISSUES_REGION_PARAMS,
   FORMA_OFFSET_PARAMS,
   FORMA_PROJECT_PARAMS,
-  FORMA_REGION_PARAMS,
 } from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListAttributeMappingsParams,
@@ -42,7 +42,7 @@ export const autodeskFormaListIssueAttributeMappingsTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    ...FORMA_REGION_PARAMS,
+    ...FORMA_ISSUES_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     attributeDefinitionId: {
       type: 'string',
@@ -55,7 +55,7 @@ export const autodeskFormaListIssueAttributeMappingsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Comma-separated issue type or subtype IDs. Inherited mappings (a subtype inherits its type) are not returned',
+        'Comma-separated project, issue type, or subtype IDs. Inherited mappings (a subtype inherits its type) are not returned',
     },
     limit: {
       type: 'number',

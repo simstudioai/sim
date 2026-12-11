@@ -10,11 +10,11 @@ import {
   getSignedUploadUrl,
   putSignedUpload,
 } from '@/lib/internal/autodesk-docs/client'
-import { AutodeskDocsOperationError } from '@/lib/internal/autodesk-docs/errors'
 import type {
   AutodeskDocsDownloadFileInput,
   AutodeskDocsUploadFileInput,
 } from '@/lib/internal/autodesk-docs/schema'
+import { AutodeskOperationError } from '@/lib/internal/autodesk-oss/client'
 import {
   createInternalToolFileResult,
   type InternalToolFileResult,
@@ -50,9 +50,9 @@ export interface AutodeskDocsOperationContext {
   userId?: string
 }
 
-function tooLarge(bytes: number): AutodeskDocsOperationError {
+function tooLarge(bytes: number): AutodeskOperationError {
   const limit = MAX_FILE_BYTES / (1024 * 1024)
-  return new AutodeskDocsOperationError(
+  return new AutodeskOperationError(
     `File is ${(bytes / (1024 * 1024)).toFixed(1)} MB; Autodesk Docs transfers are limited to ${limit} MB`,
     413
   )
@@ -63,7 +63,7 @@ function validated<T>(check: () => T): T {
   try {
     return check()
   } catch (error) {
-    throw new AutodeskDocsOperationError(getErrorMessage(error, 'Invalid input'), 400)
+    throw new AutodeskOperationError(getErrorMessage(error, 'Invalid input'), 400)
   }
 }
 
@@ -77,18 +77,18 @@ async function loadSourceFile(
   context: AutodeskDocsOperationContext
 ): Promise<{ buffer: Buffer; name: string }> {
   if (!file || typeof file === 'string') {
-    throw new AutodeskDocsOperationError('A file to upload is required', 400)
+    throw new AutodeskOperationError('A file to upload is required', 400)
   }
-  if (!context.userId) throw new AutodeskDocsOperationError('Authentication required', 401)
+  if (!context.userId) throw new AutodeskOperationError('Authentication required', 401)
   let userFile
   try {
     userFile = processSingleFileToUserFile(file as RawFileInput, context.requestId, logger)
   } catch (error) {
-    throw new AutodeskDocsOperationError(getErrorMessage(error, 'Invalid file input'), 400)
+    throw new AutodeskOperationError(getErrorMessage(error, 'Invalid file input'), 400)
   }
   const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
   context.signal?.throwIfAborted()
-  if (denied) throw new AutodeskDocsOperationError('File not found', denied.status)
+  if (denied) throw new AutodeskOperationError('File not found', denied.status)
   if (userFile.size > MAX_FILE_BYTES) throw tooLarge(userFile.size)
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
@@ -98,13 +98,19 @@ async function loadSourceFile(
     return { buffer: downloaded.buffer, name: userFile.name }
   } catch (error) {
     context.signal?.throwIfAborted()
-    if (isDocNotReadyError(error)) throw new AutodeskDocsOperationError(docNotReadyMessage(), 409)
+    if (isDocNotReadyError(error)) throw new AutodeskOperationError(docNotReadyMessage(), 409)
     if (isPayloadSizeLimitError(error)) throw tooLarge(error.observedBytes ?? userFile.size)
-    throw new AutodeskDocsOperationError(
+    throw new AutodeskOperationError(
       getErrorMessage(error, 'Failed to read the file to upload'),
       500
     )
   }
+}
+
+/** The lowercased extension of a file name, or `''` when it has none. */
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
 /**
@@ -139,16 +145,12 @@ export async function executeAutodeskDocsUploadFile(
   context: AutodeskDocsOperationContext
 ) {
   context.signal?.throwIfAborted()
-  const folderId = input.folderId?.trim()
   const itemId = input.itemId?.trim()
-  if (folderId && itemId) {
-    throw new AutodeskDocsOperationError(
-      'Give a Folder ID to upload a new file, or an Item ID to add a version, not both',
-      400
-    )
-  }
+  // A new version lands on its item wherever it lives, so a folder still set from another
+  // operation is ignored rather than rejected.
+  const folderId = itemId ? undefined : input.folderId?.trim()
   if (!folderId && !itemId) {
-    throw new AutodeskDocsOperationError(
+    throw new AutodeskOperationError(
       'A Folder ID (new file) or an Item ID (new version) is required',
       400
     )
@@ -163,13 +165,20 @@ export async function executeAutodeskDocsUploadFile(
   const types = validated(() => extensionTypes(input.projectId, input.folderKind ?? 'auto'))
 
   const source = await loadSourceFile(input.file, context)
-  if (source.buffer.length === 0) throw new AutodeskDocsOperationError('File is empty', 400)
+  if (source.buffer.length === 0) throw new AutodeskOperationError('File is empty', 400)
   if (source.buffer.length > MAX_FILE_BYTES) throw tooLarge(source.buffer.length)
 
   const auth = authOf(input)
   let fileName = input.fileName?.trim()
   if (!fileName && target.type === 'items') {
-    fileName = (await currentFileName(auth, project, target.id, context.signal)) ?? undefined
+    const tipName = await currentFileName(auth, project, target.id, context.signal)
+    if (tipName && extensionOf(tipName) !== extensionOf(source.name)) {
+      throw new AutodeskOperationError(
+        `The file's extension differs from the current version (${tipName}); set File Name to name the new version`,
+        400
+      )
+    }
+    fileName = tipName ?? undefined
   }
   const validName = validated(() => validDataManagementName(fileName || source.name, 'File name'))
 
@@ -192,7 +201,7 @@ export async function executeAutodeskDocsUploadFile(
     )
   )
   const storageId = typeof storage.id === 'string' ? storage.id : ''
-  if (!storageId) throw new AutodeskDocsOperationError('Autodesk did not create storage', 502)
+  if (!storageId) throw new AutodeskOperationError('Autodesk did not create storage', 502)
   const object = parseStorageId(storageId)
 
   const signed = await getSignedUploadUrl(auth, object, context.signal)
@@ -291,7 +300,7 @@ export async function executeAutodeskDocsDownloadFile(
   const versionId = input.versionId?.trim()
   const itemId = input.itemId?.trim()
   if (!versionId && !itemId) {
-    throw new AutodeskDocsOperationError(
+    throw new AutodeskOperationError(
       'A Version ID, or an Item ID to download its latest version, is required',
       400
     )
@@ -312,7 +321,7 @@ export async function executeAutodeskDocsDownloadFile(
   )
   const version = mapVersion(resourceOf(versionBody))
   if (!version.storageId) {
-    throw new AutodeskDocsOperationError(
+    throw new AutodeskOperationError(
       'This version has no stored file to download (it may still be processing, or be a link or composite design)',
       400
     )

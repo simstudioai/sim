@@ -86,6 +86,7 @@ function createHook(providerConfig: Record<string, unknown>) {
         triggerId: 'autodesk_docs_version_added',
         triggerHub: 'b.hub-1',
         triggerProject: 'b.project-1',
+        triggerFolderSelector: 'urn:adsk.wipprod:fs.folder:co.abc',
         triggerFolderUrn: 'urn:adsk.wipprod:fs.folder:co.abc',
         ...providerConfig,
       },
@@ -162,5 +163,92 @@ describe('Autodesk webhook createSubscription region', () => {
     expect(url).toBe(`${HOOK_URL}/hook-1`)
     expect(init.method).toBe('DELETE')
     expect(init.headers.region).toBe('AUS')
+  })
+})
+
+const LIVE_CALLBACK_URL = 'https://sim.test/api/webhooks/trigger/p1'
+const OWN_CALLBACK_URL = `${LIVE_CALLBACK_URL}?registration=wh_1`
+
+function hookListResponse(callbackUrl: string) {
+  return Response.json({ data: [{ hookId: 'hook-live', callbackUrl }], links: {} })
+}
+
+function conflictResponse() {
+  return Response.json({ code: 'CONFLICT_ERROR' }, { status: 409 })
+}
+
+describe('Autodesk webhook createSubscription conflicts', () => {
+  beforeEach(() => {
+    mockOutboundFetch.mockReset()
+  })
+
+  it('registers a callback URL that names its own registration', async () => {
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(createdResponse())
+
+    await createHook({ triggerRegion: '' })
+
+    const [, init] = mockOutboundFetch.mock.calls[1]
+    expect(JSON.parse(init.body).callbackUrl).toBe(OWN_CALLBACK_URL)
+  })
+
+  it('never deletes a hook another registration on the same path still serves', async () => {
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(conflictResponse())
+    mockOutboundFetch.mockResolvedValueOnce(hookListResponse(LIVE_CALLBACK_URL))
+
+    await expect(createHook({ triggerRegion: '' })).rejects.toBeInstanceOf(
+      WebhookDeploymentConfigurationError
+    )
+    const methods = mockOutboundFetch.mock.calls.map(([, init]) => init?.method)
+    expect(methods).not.toContain('DELETE')
+  })
+
+  it("replaces this registration's own leftover hook", async () => {
+    mockOutboundFetch.mockResolvedValueOnce(hubResponse('US'))
+    mockOutboundFetch.mockResolvedValueOnce(conflictResponse())
+    mockOutboundFetch.mockResolvedValueOnce(hookListResponse(OWN_CALLBACK_URL))
+    mockOutboundFetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    mockOutboundFetch.mockResolvedValueOnce(createdResponse())
+
+    const result = await createHook({ triggerRegion: '' })
+
+    const [deleteUrl, deleteInit] = mockOutboundFetch.mock.calls[3]
+    expect(deleteInit.method).toBe('DELETE')
+    expect(deleteUrl).toBe(`${HOOK_URL}/hook-live`)
+    expect(result?.providerConfigUpdates?.externalId).toBe(
+      '/systems/data/events/dm.version.added/hooks/hook-1'
+    )
+  })
+})
+
+describe('Autodesk webhook createSubscription typed folder', () => {
+  beforeEach(() => {
+    mockOutboundFetch.mockReset()
+  })
+
+  it('ignores the hub and project pickers when the folder URN is typed', async () => {
+    mockOutboundFetch.mockResolvedValueOnce(createdResponse())
+
+    const result = await createHook({
+      triggerRegion: 'EMEA',
+      triggerFolderUrn: 'urn:adsk.wipemea:fs.folder:co.typed',
+    })
+
+    expect(mockOutboundFetch).toHaveBeenCalledTimes(1)
+    const [createUrl, init] = mockOutboundFetch.mock.calls[0]
+    expect(createUrl).toBe(HOOK_URL)
+    expect(init.headers.region).toBe('EMEA')
+    const body = JSON.parse(init.body)
+    expect(body.hubId).toBeUndefined()
+    expect(body.projectId).toBeUndefined()
+    expect(result?.providerConfigUpdates?.hookRegion).toBe('EMEA')
+  })
+
+  it('rejects a typed folder URN with Region left on Use hub region', async () => {
+    await expect(
+      createHook({ triggerRegion: '', triggerFolderUrn: 'urn:adsk.wipemea:fs.folder:co.typed' })
+    ).rejects.toBeInstanceOf(WebhookDeploymentConfigurationError)
+    expect(mockOutboundFetch).not.toHaveBeenCalled()
   })
 })

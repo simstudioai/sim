@@ -294,7 +294,8 @@ export interface AutodeskDocsUpdateFolderParams extends AutodeskDocsBaseParams {
   folderId: string
   folderName?: string
   parentFolderId?: string
-  hidden?: boolean
+  /** `true` deletes, `false` restores; a tool call may send `"true"` / `"false"`. */
+  hidden?: boolean | string
 }
 
 export interface AutodeskDocsUpdateFolderResponse extends ToolResponse {
@@ -319,4 +320,24 @@ export interface AutodeskDocsCopyFileParams extends AutodeskDocsBaseParams {
 
 export interface AutodeskDocsCopyFileResponse extends ToolResponse {
   output: { item: AutodeskDocsItem }
+}
+
+export interface AutodeskDocsGetFolderParentParams extends AutodeskDocsBaseParams {
+  projectId: string
+  folderId: string
+}
+
+export interface AutodeskDocsGetFolderParentResponse extends ToolResponse {
+  output: { folder: AutodeskDocsFolder }
+}
+
+export interface AutodeskDocsCopyVersionParams extends AutodeskDocsBaseParams {
+  projectId: string
+  versionId: string
+  itemId: string
+  fileName?: string
+}
+
+export interface AutodeskDocsCopyVersionResponse extends ToolResponse {
+  output: { item: AutodeskDocsItem | null; version: AutodeskDocsVersion }
 }

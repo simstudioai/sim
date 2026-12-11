@@ -2,9 +2,11 @@
   "namespace": "autodeskDocs",
   "methods": {
     "copy_file": "copyFile",
+    "copy_version": "copyVersionOntoFile",
     "create_folder": "createFolder",
     "download_file": "downloadFile",
     "get_folder": "getFolder",
+    "get_folder_parent": "getFolderParent",
     "get_hub": "getHub",
     "get_item": "getItem",
     "get_item_parent": "getItemParentFolder",

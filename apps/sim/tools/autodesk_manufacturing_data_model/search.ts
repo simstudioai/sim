@@ -27,11 +27,10 @@ import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 
 /**
- * The `SearchResultTypeEnum` values whose entities are members of `SearchResultObjectUnion`
- * (Component, Model, Folder, and the four item types for FILE). PROJECT is a valid filter value,
- * but a project is not in the union, so it is never requested.
+ * The `SearchResultTypeEnum` values. Each maps to members of `SearchResultObjectUnion`: Component,
+ * Model, Folder, Project, and the four item types for FILE.
  */
-const RESULT_TYPES = ['COMPONENT', 'FILE', 'FOLDER', 'MODEL'] as const
+const RESULT_TYPES = ['COMPONENT', 'FILE', 'FOLDER', 'MODEL', 'PROJECT'] as const
 
 const QUERY = `query SearchByHub($hubId: ID!, $searchCriteria: SearchInput, $pagination: PaginationInput) {
   searchByHub(hubId: $hubId, searchCriteria: $searchCriteria, pagination: $pagination) {
@@ -49,6 +48,7 @@ const QUERY = `query SearchByHub($hubId: ID!, $searchCriteria: SearchInput, $pag
         ... on DesignItem { id }
         ... on DrawingItem { id }
         ... on ConfiguredDesignItem { id }
+        ... on Project { id }
       }
     }
   }
@@ -78,7 +78,7 @@ export const autodeskManufacturingDataModelSearchTool: ToolConfig<
   id: 'autodesk_manufacturing_data_model_search',
   name: 'Autodesk Manufacturing Data Model Search',
   description:
-    'Search a Fusion hub by free text for components, models, files, and folders, ranked by relevance, with the properties that matched.',
+    'Search a Fusion hub by free text for components, models, files, folders, and projects, ranked by relevance, with the properties that matched.',
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_USER_OAUTH,
@@ -102,7 +102,7 @@ export const autodeskManufacturingDataModelSearchTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: `Comma-separated result types to return: ${RESULT_TYPES.join(', ')} (default: all four)`,
+      description: `Comma-separated result types to return: ${RESULT_TYPES.join(', ')} (default: all)`,
     },
     cursor: CURSOR_PARAM,
     limit: limitParam('Results per page'),
@@ -171,13 +171,13 @@ export const autodeskManufacturingDataModelSearchTool: ToolConfig<
           type: {
             type: 'string',
             description:
-              'Entity kind: Component, Model, Folder, DesignItem, DrawingItem, ConfiguredDesignItem, or BasicItem',
+              'Entity kind: Component, Model, Folder, Project, DesignItem, DrawingItem, ConfiguredDesignItem, or BasicItem',
             nullable: true,
           },
           id: {
             type: 'string',
             description:
-              'ID of the matched entity (componentId, modelId, folder ID, or item ID depending on type)',
+              'ID of the matched entity (componentId, modelId, folder ID, project ID, or item ID depending on type)',
             nullable: true,
           },
           matches: {

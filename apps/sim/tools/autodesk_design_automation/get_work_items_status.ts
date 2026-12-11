@@ -62,7 +62,7 @@ export const autodeskDesignAutomationGetWorkItemsStatusTool: ToolConfig<
   id: 'autodesk_design_automation_get_work_items_status',
   name: 'Autodesk Design Automation Get WorkItems Status',
   description:
-    'Get the status, report URLs, and statistics of up to 50 Design Automation WorkItems in one call, without using the per-app limit on single status checks. Use the region they were submitted to. Status is kept for 3 days after a WorkItem finishes; IDs with no status come back in statusErrors.',
+    'Get the status, report URLs, and statistics of up to 50 Design Automation WorkItems in one call instead of up to 50 single status checks. Use the region they were submitted to. Status is kept for 3 days after a WorkItem finishes; IDs with no status come back in statusErrors.',
   version: '1.0.0',
   effect: 'read',
   oauth: AUTODESK_DESIGN_AUTOMATION_OAUTH,

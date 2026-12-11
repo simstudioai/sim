@@ -12,7 +12,7 @@ export const autodeskDocsFolderMovedTrigger: TriggerConfig = {
   id: 'autodesk_docs_folder_moved',
   name: 'Autodesk Docs Folder Moved',
   provider: 'autodesk',
-  description: 'Trigger workflow when a folder is moved in a watched Autodesk Docs folder',
+  description: 'Trigger workflow when a folder is moved into a watched Autodesk Docs folder',
   version: '1.0.0',
   icon: AutodeskIcon,
 

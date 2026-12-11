@@ -75,6 +75,36 @@ export const AUTODESK_REGION_DROPDOWN_OPTIONS: Array<{ label: string; id: string
   })),
 ]
 
+/** Region dropdown options for the AEC Data Model block: the blank option sends US. */
+export const AEC_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.map((option) =>
+  option.id === '' ? { ...option, label: 'Default (US)' } : option
+)
+
+/** The regions Design Automation runs in. Engines other than Fusion exist in US only. */
+export const DESIGN_AUTOMATION_REGIONS = [
+  'US',
+  'IND',
+  'DEU',
+] as const satisfies readonly AutodeskRegion[]
+
+/** Region dropdown options for the Design Automation block: the connection default plus its three regions. */
+export const DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
+  (option) =>
+    option.id === '' || (DESIGN_AUTOMATION_REGIONS as readonly string[]).includes(option.id)
+)
+
+/**
+ * The regions the Manufacturing Data Model `region` header is documented for: US (the default),
+ * India, and Germany (developers_guide/support-for-regionalization). Other APS regions are refused
+ * before the request rather than sent to an undocumented route.
+ */
+export const MFG_REGIONS = ['US', 'IND', 'DEU'] as const satisfies readonly AutodeskRegion[]
+
+/** Region dropdown options for the Manufacturing Data Model block: blank (US) plus {@link MFG_REGIONS}. */
+export const MFG_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
+  (option) => option.id === '' || (MFG_REGIONS as readonly string[]).includes(option.id)
+).map((option) => (option.id === '' ? { ...option, label: 'Default (US)' } : option))
+
 export function isAutodeskRegion(value: unknown): value is AutodeskRegion {
   return typeof value === 'string' && (AUTODESK_REGIONS as readonly string[]).includes(value)
 }

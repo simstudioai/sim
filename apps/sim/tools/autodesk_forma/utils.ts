@@ -198,6 +198,13 @@ export function customAttributeFilters(value: unknown): Record<string, string> {
     if (!/^[\w-]+$/.test(id)) {
       throw new Error('Custom attribute filter keys must be attribute definition IDs')
     }
+    if (
+      values === null ||
+      (typeof values === 'object' && !Array.isArray(values)) ||
+      (Array.isArray(values) && values.some((entry) => entry === null || typeof entry === 'object'))
+    ) {
+      throw new Error('Custom attribute filter values must be a string, number, or array of them')
+    }
     const list =
       typeof values === 'number' || typeof values === 'boolean' ? String(values) : joinList(values)
     if (list) query[`filter[customAttributes][${id}]`] = list
@@ -841,16 +848,15 @@ export function buildIssueBody(params: IssueBodyInput): Record<string, unknown> 
   text('rootCauseId')
 
   const assignedTo = optionalString(params.assignedTo)
-  const assignedToType = optionalString(params.assignedToType)
-  if (assignedTo || assignedToType) {
-    if (!assignedTo || !assignedToType) {
-      throw new Error('Assigned To and Assignee Type must be set together')
-    }
+  if (assignedTo) {
+    const assignedToType = optionalString(params.assignedToType) ?? 'user'
     if (!(ISSUE_ASSIGNEE_TYPES as readonly string[]).includes(assignedToType)) {
       throw new Error('Assignee Type must be user, company, or role')
     }
     body.assignedTo = assignedTo
     body.assignedToType = assignedToType
+  } else if (optionalString(params.assignedToType)) {
+    throw new Error('Assignee Type needs Assigned To')
   }
 
   const published = optionalBoolean(params.published)

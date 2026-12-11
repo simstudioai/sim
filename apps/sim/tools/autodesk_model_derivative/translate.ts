@@ -29,6 +29,7 @@ import {
   derivativeFormatHeader,
   designPath,
   MANIFEST_OUTPUT_PROPERTIES,
+  manifestErrors,
   mapManifest,
   modelDerivativeHeaders,
   modelDerivativeUrl,
@@ -269,9 +270,9 @@ async function fetchManifest(
 }
 
 function failureMessage(derivative: AutodeskManifestDerivative): string {
-  const messages = derivative.messages
-    .filter((message) => message.type === 'error' && message.message)
-    .map((message) => message.message)
+  const messages = manifestErrors(derivative)
+    .filter((message) => message.message)
+    .map((message) => (message.code ? `${message.code}: ${message.message}` : message.message))
   const detail = messages.length > 0 ? `: ${messages.slice(0, 3).join('; ')}` : ''
   return `Translation to ${derivative.outputType} ${derivative.status ?? 'failed'}${detail}`
 }
@@ -324,7 +325,10 @@ async function waitForTranslation(
           ...result,
           output: { ...result.output, manifest },
           success: false,
-          error: failureMessage(derivative),
+          error:
+            params.force === true
+              ? failureMessage(derivative)
+              : `${failureMessage(derivative)}. If this failure is left from an earlier run, translate again with Replace Existing Derivatives on.`,
         }
       }
       return { ...result, output: { ...result.output, manifest } }
@@ -477,8 +481,9 @@ export const autodeskModelDerivativeTranslateTool: ToolConfig<
     checkReferences: {
       type: 'boolean',
       required: false,
-      visibility: 'user-only',
-      description: 'Resolve references registered separately for the top model (not for zips)',
+      visibility: 'user-or-llm',
+      description:
+        'Resolve references registered for the top model with Specify References (not for zips)',
     },
     force: {
       type: 'boolean',

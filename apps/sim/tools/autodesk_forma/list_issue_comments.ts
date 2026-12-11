@@ -5,9 +5,9 @@ import {
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
 import {
+  FORMA_ISSUES_REGION_PARAMS,
   FORMA_OFFSET_PARAMS,
   FORMA_PROJECT_PARAMS,
-  FORMA_REGION_PARAMS,
 } from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListIssueCommentsParams,
@@ -41,7 +41,7 @@ export const autodeskFormaListIssueCommentsTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    ...FORMA_REGION_PARAMS,
+    ...FORMA_ISSUES_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     issueId: {
       type: 'string',

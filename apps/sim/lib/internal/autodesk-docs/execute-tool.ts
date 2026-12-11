@@ -1,10 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { z } from 'zod'
-import { getValidationErrorMessage } from '@/lib/api/server'
-import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
-import { AutodeskDocsOperationError } from '@/lib/internal/autodesk-docs/errors'
 import {
   executeAutodeskDocsDownloadFile,
   executeAutodeskDocsUploadFile,
@@ -13,6 +9,8 @@ import {
   autodeskDocsDownloadFileInputSchema,
   autodeskDocsUploadFileInputSchema,
 } from '@/lib/internal/autodesk-docs/schema'
+import { AutodeskOperationError } from '@/lib/internal/autodesk-oss/client'
+import { invalidInputResponse, oversizedInputResponse } from '@/lib/internal/autodesk-oss/responses'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -24,30 +22,11 @@ function errorResponse(error: string, status: number): Response {
   return Response.json({ success: false, error }, { status })
 }
 
-function inputSizeError(input: unknown): Response | null {
-  let serialized: string
-  try {
-    serialized = JSON.stringify(input) ?? ''
-  } catch {
-    return errorResponse('Invalid request data', 400)
-  }
-  return Buffer.byteLength(serialized) > DEFAULT_MAX_JSON_BODY_BYTES
-    ? errorResponse(
-        `Request body exceeds the maximum allowed size of ${DEFAULT_MAX_JSON_BODY_BYTES} bytes`,
-        413
-      )
-    : null
-}
-
-function validationError(error: z.ZodError): Response {
-  return errorResponse(getValidationErrorMessage(error, 'Invalid request data'), 400)
-}
-
 export const executeAutodeskDocsTool: InternalToolOperationHandler<
   InternalToolOperationResult
 > = async (request) => {
   request.signal?.throwIfAborted()
-  const sizeError = inputSizeError(request.input)
+  const sizeError = oversizedInputResponse(request.input)
   if (sizeError) return sizeError
   const context = {
     requestId: request.requestId,
@@ -58,12 +37,12 @@ export const executeAutodeskDocsTool: InternalToolOperationHandler<
     switch (request.toolId) {
       case 'autodesk_docs_upload_file': {
         const parsed = autodeskDocsUploadFileInputSchema.safeParse(request.input)
-        if (!parsed.success) return validationError(parsed.error)
+        if (!parsed.success) return invalidInputResponse(parsed.error)
         return Response.json(await executeAutodeskDocsUploadFile(parsed.data, context))
       }
       case 'autodesk_docs_download_file': {
         const parsed = autodeskDocsDownloadFileInputSchema.safeParse(request.input)
-        if (!parsed.success) return validationError(parsed.error)
+        if (!parsed.success) return invalidInputResponse(parsed.error)
         return await executeAutodeskDocsDownloadFile(parsed.data, context)
       }
       default:
@@ -71,7 +50,7 @@ export const executeAutodeskDocsTool: InternalToolOperationHandler<
     }
   } catch (error) {
     request.signal?.throwIfAborted()
-    if (error instanceof AutodeskDocsOperationError) {
+    if (error instanceof AutodeskOperationError) {
       return errorResponse(error.message, error.status)
     }
     if (isPayloadSizeLimitError(error)) {

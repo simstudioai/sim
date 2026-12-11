@@ -445,8 +445,10 @@ import {
 } from '@/tools/autodesk_design_automation'
 import {
   autodeskDocsCopyFileTool,
+  autodeskDocsCopyVersionTool,
   autodeskDocsCreateFolderTool,
   autodeskDocsDownloadFileTool,
+  autodeskDocsGetFolderParentTool,
   autodeskDocsGetFolderTool,
   autodeskDocsGetHubTool,
   autodeskDocsGetItemParentTool,
@@ -11438,9 +11440,11 @@ export const tools: Record<string, ExecutableToolConfig> = {
   autodesk_design_automation_list_engines: autodeskDesignAutomationListEnginesTool,
   autodesk_design_automation_run_work_item: autodeskDesignAutomationRunWorkItemTool,
   autodesk_docs_copy_file: autodeskDocsCopyFileTool,
+  autodesk_docs_copy_version: autodeskDocsCopyVersionTool,
   autodesk_docs_create_folder: autodeskDocsCreateFolderTool,
   autodesk_docs_download_file: autodeskDocsDownloadFileTool,
   autodesk_docs_get_folder: autodeskDocsGetFolderTool,
+  autodesk_docs_get_folder_parent: autodeskDocsGetFolderParentTool,
   autodesk_docs_get_hub: autodeskDocsGetHubTool,
   autodesk_docs_get_item: autodeskDocsGetItemTool,
   autodesk_docs_get_item_parent: autodeskDocsGetItemParentTool,

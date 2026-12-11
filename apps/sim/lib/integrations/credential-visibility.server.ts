@@ -117,11 +117,41 @@ export function createIntegrationCredentialVisibility({
     })
   }
 
+  let previewBlockTypes: ReadonlyMap<string, readonly string[]> | undefined
+  const previewBlockTypesFor = (service: OAuthServiceMetadata): readonly string[] => {
+    previewBlockTypes ??= previewBlockTypesByServiceId()
+    return previewBlockTypes.get(service.serviceId) ?? []
+  }
+
+  /**
+   * A service known only to preview blocks: its credentials are visible wherever one of those
+   * blocks is revealed and allowed. Service accounts need no deployment OAuth client, so block
+   * visibility and the allowlist are the whole decision for them.
+   */
+  const isPreviewServiceRevealed = (service: OAuthServiceMetadata): boolean => {
+    if (getIntegrationTypesForOAuthServiceId(service.serviceId).length > 0) return false
+    return previewBlockTypesFor(service).some((blockType) => {
+      if (allowedIntegrationTypes && !allowedIntegrationTypes.has(blockType)) return false
+      const block = getBlock(blockType)
+      return Boolean(block && !block.hideFromToolbar && !isHiddenUnder(blockVisibility, block))
+    })
+  }
+
+  /**
+   * A service with no catalog entry. One that only preview blocks use follows their reveal and
+   * the allowlist, like its service accounts; any other stays visible.
+   */
+  const isUncataloguedServiceVisible = (service: OAuthServiceMetadata): boolean =>
+    previewBlockTypesFor(service).length === 0 || isPreviewServiceRevealed(service)
+
   const isOAuthServiceVisible = (service: OAuthServiceMetadata): boolean => {
     if (service.authType !== 'oauth' || !isServiceAllowed(service)) return false
     const integrationTypes = getIntegrationTypesForOAuthServiceId(service.serviceId)
     if (integrationTypes.length === 0) {
-      return isOAuthServiceDeploymentAvailable(service.providerId)
+      return (
+        isUncataloguedServiceVisible(service) &&
+        isOAuthServiceDeploymentAvailable(service.providerId)
+      )
     }
     return visibleAvailability(service).some(
       (availability) => availability.state === 'ready' && availability.oauthAvailable
@@ -130,26 +160,9 @@ export function createIntegrationCredentialVisibility({
 
   const isManagedOAuthServiceVisible = (service: OAuthServiceMetadata): boolean => {
     if (service.authType !== 'oauth' || !isServiceAllowed(service)) return false
-    return (
-      getIntegrationTypesForOAuthServiceId(service.serviceId).length === 0 ||
-      visibleAvailability(service).length > 0
-    )
-  }
-
-  /**
-   * A service known only to preview blocks: its app credentials are visible wherever one of those
-   * blocks is revealed and allowed. Service accounts need no deployment OAuth client, so block
-   * visibility and the allowlist are the whole decision.
-   */
-  let previewBlockTypes: ReadonlyMap<string, readonly string[]> | undefined
-  const isPreviewServiceRevealed = (service: OAuthServiceMetadata): boolean => {
-    if (getIntegrationTypesForOAuthServiceId(service.serviceId).length > 0) return false
-    previewBlockTypes ??= previewBlockTypesByServiceId()
-    return (previewBlockTypes.get(service.serviceId) ?? []).some((blockType) => {
-      if (allowedIntegrationTypes && !allowedIntegrationTypes.has(blockType)) return false
-      const block = getBlock(blockType)
-      return Boolean(block && !block.hideFromToolbar && !isHiddenUnder(blockVisibility, block))
-    })
+    return getIntegrationTypesForOAuthServiceId(service.serviceId).length === 0
+      ? isUncataloguedServiceVisible(service)
+      : visibleAvailability(service).length > 0
   }
 
   const isServiceAccountVisible = (

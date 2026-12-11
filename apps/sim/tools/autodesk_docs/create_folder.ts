@@ -15,6 +15,7 @@ import {
   PROJECT_ID_PARAM,
   parseFolderKind,
   projectPath,
+  RESERVED_NAME_CHARACTERS,
   requireUrn,
   resourceOf,
   validDataManagementName,
@@ -47,8 +48,7 @@ export const autodeskDocsCreateFolderTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description:
-        'Name of the new folder, 1 to 255 characters, without < > : " / \\ | ? * or control characters',
+      description: `Name of the new folder, 1 to 255 characters, without ${RESERVED_NAME_CHARACTERS}`,
     },
     folderKind: FOLDER_KIND_PARAM,
   },

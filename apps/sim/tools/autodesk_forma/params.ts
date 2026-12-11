@@ -31,6 +31,17 @@ export const FORMA_REGION_PARAMS = {
   },
 } as const satisfies ToolParams
 
+/** The Issues variant of {@link FORMA_REGION_PARAMS}: Issues takes user tokens only. */
+export const FORMA_ISSUES_REGION_PARAMS = {
+  region: {
+    type: 'string',
+    required: false,
+    visibility: 'user-only',
+    description:
+      'Data center region: US, EMEA, AUS, CAN, DEU, IND, JPN, or GBR. Leave empty to let ACC route the request automatically',
+  },
+} as const satisfies ToolParams
+
 export const FORMA_HUB_PARAMS = {
   hubId: {
     type: 'string',
@@ -73,13 +84,14 @@ export const FORMA_ISSUE_FIELD_PARAMS = {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Autodesk ID of the user, company, or role to assign. Set Assignee Type with it',
+    description:
+      'Autodesk ID of the user, company, or role to assign. Set Assignee Type for a company or role',
   },
   assignedToType: {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: 'Assignee kind: user, company, or role. Set Assigned To with it',
+    description: 'Assignee kind: user (default), company, or role. Used only with Assigned To',
   },
   dueDate: {
     type: 'string',

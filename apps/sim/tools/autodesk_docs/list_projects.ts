@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, ensureDataManagementProjectId } from '@/tools/autodesk/shared'
+import { AUTODESK_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AutodeskDocsListProjectsParams,
   AutodeskDocsListProjectsResponse,
@@ -10,6 +10,7 @@ import {
   dataManagementUrl,
   filtersParam,
   HUB_ID_PARAM,
+  hubSegment,
   mapProject,
   PAGE_LIMIT_PARAM,
   PAGE_NUMBER_PARAM,
@@ -43,10 +44,10 @@ export const autodeskDocsListProjectsTool: ToolConfig<
   },
   request: {
     url: (params) =>
-      dataManagementUrl(
-        `/project/v1/hubs/${encodeURIComponent(ensureDataManagementProjectId(params.hubId))}/projects`,
-        { ...buildFilterQuery(params.filters), ...pageQuery(params) }
-      ),
+      dataManagementUrl(`/project/v1/hubs/${hubSegment(params.hubId)}/projects`, {
+        ...buildFilterQuery(params.filters),
+        ...pageQuery(params),
+      }),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),
   },

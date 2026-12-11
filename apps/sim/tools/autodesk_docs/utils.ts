@@ -113,18 +113,28 @@ export function filtersParam(example: string): ToolParam {
   }
 }
 
-/** Characters Autodesk rejects in file and folder names. */
-const INVALID_NAME_PATTERN = /[<>:"/\\|?*\u0000-\u001f]/
+/**
+ * Characters Autodesk reserves in file and folder names (`ModifyFolderPayload.name` and the
+ * items-POST `name` list): `< > : " / \\ | ? *`, backtick, control characters, and `¢ ™ $ ®`.
+ */
+const INVALID_NAME_PATTERN = /[<>:"/\\|?*`\u0000-\u001f¢™$®]/
+
+/** The reserved characters as the model and user are told them. */
+export const RESERVED_NAME_CHARACTERS = '< > : " / \\ | ? * ` ¢ ™ $ ® or control characters'
 
 /** A trimmed file or folder name Autodesk accepts: 1 to 255 characters, no reserved characters. */
 export function validDataManagementName(value: unknown, label: string): string {
   const name = typeof value === 'string' ? value.trim() : ''
   if (!name || name.length > 255 || INVALID_NAME_PATTERN.test(name)) {
-    throw new Error(
-      `${label} must be 1 to 255 characters without < > : " / \\ | ? * or control characters`
-    )
+    throw new Error(`${label} must be 1 to 255 characters without ${RESERVED_NAME_CHARACTERS}`)
   }
   return name
+}
+
+/** The URL path segment for a hub ID, reporting a blank one as a missing Hub ID. */
+export function hubSegment(hubId: string | undefined): string {
+  if (typeof hubId !== 'string' || !hubId.trim()) throw new Error('Hub ID is required')
+  return encodeURIComponent(ensureDataManagementProjectId(hubId))
 }
 
 /** Whether a project lives in an ACC or BIM 360 hub, whose IDs carry the `b.` prefix. */
@@ -144,6 +154,17 @@ export function requireUrn(value: string | undefined, paramName: string): string
   const trimmed = typeof value === 'string' ? value.trim() : ''
   if (!trimmed) throw new Error(`${paramName} is required`)
   return trimmed
+}
+
+/**
+ * The project path for a `copyFrom` request. `copyFrom` applies only to ACC and BIM 360 Docs
+ * (`b.` projects), so other projects are refused.
+ */
+export function copyableProjectPath(projectId: string): string {
+  if (!isBim360ProjectId(projectId)) {
+    throw new Error('Copying files is only available in ACC and BIM 360 projects')
+  }
+  return projectPath(projectId)
 }
 
 export function projectPath(projectId: string): string {

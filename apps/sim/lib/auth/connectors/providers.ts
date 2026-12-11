@@ -3013,7 +3013,9 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
       // APS asks confidential (web) apps to send their credentials in Basic auth only.
       authentication: 'basic',
       redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/autodesk`,
-      pkce: true,
+      // APS documents PKCE only for public clients; this confidential client authenticates with
+      // its secret, so it uses the plain authorization code flow.
+      pkce: false,
       // APS requires a nonce whenever `openid` is requested; Sim reads the ID token only as an
       // identity fallback, so a fresh value per authorization is all it needs.
       authorizationUrlParams: () => ({ nonce: generateId() }),

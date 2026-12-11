@@ -9,6 +9,7 @@ import {
   dataManagementUrl,
   FOLDER_OUTPUT_PROPERTIES,
   HUB_ID_PARAM,
+  hubSegment,
   mapFolder,
   PROJECT_ID_PARAM,
   resourcesOf,
@@ -50,7 +51,7 @@ export const autodeskDocsListTopFoldersTool: ToolConfig<
   request: {
     url: (params) =>
       dataManagementUrl(
-        `/project/v1/hubs/${encodeURIComponent(ensureDataManagementProjectId(params.hubId))}/projects/${encodeURIComponent(ensureDataManagementProjectId(params.projectId))}/topFolders`,
+        `/project/v1/hubs/${hubSegment(params.hubId)}/projects/${encodeURIComponent(ensureDataManagementProjectId(params.projectId))}/topFolders`,
         {
           excludeDeleted: params.excludeDeleted ? true : undefined,
           projectFilesOnly: params.projectFilesOnly ? true : undefined,

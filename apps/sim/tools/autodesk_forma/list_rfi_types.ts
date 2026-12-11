@@ -15,8 +15,8 @@ import {
   mapRfiType,
   nextOffset,
   optionalNumber,
-  optionalString,
   pageResults,
+  splitList,
   userApiHeaders,
   withQuery,
 } from '@/tools/autodesk_forma/utils'
@@ -45,7 +45,8 @@ export const autodeskFormaListRfiTypesTool: ToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Only types with this status: active, inactive, or hidden',
+      description:
+        'Only types with these statuses: active, inactive, or hidden (comma-separate several)',
     },
     limit: {
       type: 'number',
@@ -58,10 +59,11 @@ export const autodeskFormaListRfiTypesTool: ToolConfig<
 
   request: {
     url: (params) => {
-      const status = optionalString(params.rfiTypeStatus)
-      if (status && !RFI_TYPE_STATUSES.includes(status)) {
+      const statuses = splitList(params.rfiTypeStatus)
+      if (statuses.some((status) => !RFI_TYPE_STATUSES.includes(status))) {
         throw new Error('RFI type status must be active, inactive, or hidden')
       }
+      const status = statuses.length > 0 ? statuses.join(',') : undefined
       return withQuery(formaProjectUrl('/construction/rfis/v3', params.projectId, '/rfi-types'), {
         'filter[status]': status,
         limit: optionalNumber(params.limit, 'Limit'),

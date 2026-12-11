@@ -138,7 +138,10 @@ function failureMessage(output: DesignAutomationWorkItemResponse['output']): str
 /**
  * Best-effort DELETE of a WorkItem whose run was stopped, so it stops consuming Flex tokens. A
  * queued WorkItem is removed; a running one may or may not be interrupted. Sent with its own
- * timeout because the run's signal has already fired.
+ * timeout because the run's signal has already fired. It calls the API directly rather than the
+ * Cancel WorkItem tool: `postProcess`'s `executeTool` takes no signal, and a nested call would
+ * inherit the run's aborted one. So the DELETE skips the run's side-effect policy and tool logs;
+ * under a policy that stubs writes the submit is stubbed too, so there is no real WorkItem to hit.
  */
 async function cancelAbandonedWorkItem(
   params: DesignAutomationRunWorkItemParams,
@@ -200,7 +203,7 @@ async function waitForWorkItem(
     let attempt = 0
     while (!TERMINAL_WORK_ITEM_STATUSES.has(output.status)) {
       const remainingMs = deadline - Date.now()
-      if (remainingMs <= 0) {
+      if (remainingMs <= 0 && attempt > 0) {
         logger.warn('Design Automation WorkItem did not finish within the polling window', {
           workItemId: output.id,
           status: output.status,
@@ -209,12 +212,18 @@ async function waitForWorkItem(
           ...result,
           output,
           success: false,
-          error: `WorkItem ${output.id} did not finish within ${Math.round(budgetMs / 1000)}s, the time this run had left (last status: ${output.status}). It keeps running: use Get WorkItem Status to check on it.`,
+          error:
+            budgetMs === 0
+              ? `WorkItem ${output.id} had not finished (status: ${output.status}) and this run had no time left to wait. It keeps running: use Get WorkItem Status to check on it.`
+              : `WorkItem ${output.id} did not finish within ${Math.round(budgetMs / 1000)}s, the time this run had left (last status: ${output.status}). It keeps running: use Get WorkItem Status to check on it.`,
         }
       }
       attempt += 1
       await interruptibleSleep(
-        Math.min(POLL_INITIAL_INTERVAL_MS * attempt, POLL_MAX_INTERVAL_MS, remainingMs),
+        Math.max(
+          0,
+          Math.min(POLL_INITIAL_INTERVAL_MS * attempt, POLL_MAX_INTERVAL_MS, remainingMs)
+        ),
         signal
       )
       signal?.throwIfAborted()

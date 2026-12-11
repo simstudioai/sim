@@ -1,21 +1,19 @@
 import { toArray, toRecord } from '@sim/utils/object'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { MAX_JSON_API_RESPONSE_BYTES } from '@/lib/core/security/input-validation.server'
 import {
-  MAX_JSON_API_RESPONSE_BYTES,
-  type SecureFetchResponse,
-  secureFetchWithPinnedIP,
-  validateUrlWithDNS,
-} from '@/lib/core/security/input-validation.server'
-import {
+  consumeOrCancelBody,
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseJsonWithLimit,
   readResponseTextWithLimit,
-  readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
-import { AutodeskDocsOperationError } from '@/lib/internal/autodesk-docs/errors'
+import {
+  AutodeskOperationError,
+  readStorageDownload,
+  storageRequest,
+} from '@/lib/internal/autodesk-oss/client'
 import { autodeskApiUrl, autodeskHeaders, formatAutodeskError } from '@/tools/autodesk/shared'
 import { dataManagementHeaders } from '@/tools/autodesk_docs/utils'
-import { upgradeAutodeskHttpUrl } from '@/tools/autodesk_oss/utils'
 
 /** How long a signed S3 URL stays valid; uploads and downloads start right after they are issued. */
 const SIGNED_URL_MINUTES = 10
@@ -46,7 +44,7 @@ async function readJson(response: Response, label: string, signal?: AbortSignal)
   try {
     return JSON.parse(text) as unknown
   } catch {
-    throw new AutodeskDocsOperationError(`${label} was not valid JSON`, 502)
+    throw new AutodeskOperationError(`${label} was not valid JSON`, 502)
   }
 }
 
@@ -66,10 +64,7 @@ async function requestAps(
   })
   const body = await readJson(response, label, signal)
   if (!response.ok) {
-    throw new AutodeskDocsOperationError(
-      formatAutodeskError(response.status, body),
-      response.status
-    )
+    throw new AutodeskOperationError(formatAutodeskError(response.status, body), response.status)
   }
   return body
 }
@@ -141,7 +136,7 @@ export async function getSignedUploadUrl(
     (entry): entry is string => typeof entry === 'string'
   )
   if (!uploadKey || !signedUrl) {
-    throw new AutodeskDocsOperationError('Autodesk did not return a signed upload URL', 502)
+    throw new AutodeskOperationError('Autodesk did not return a signed upload URL', 502)
   }
   return { uploadKey, url: signedUrl }
 }
@@ -163,7 +158,7 @@ export async function completeSignedUpload(
   )
   const objectId = typeof body.objectId === 'string' ? body.objectId : ''
   if (!objectId) {
-    throw new AutodeskDocsOperationError('Autodesk did not confirm the uploaded file', 502)
+    throw new AutodeskOperationError('Autodesk did not confirm the uploaded file', 502)
   }
   return objectId
 }
@@ -175,8 +170,8 @@ export interface SignedDownload {
 
 /**
  * A signed S3 URL for the object's bytes. A large object can come back `chunked` (one URL per byte
- * range); asking again with `public-resource-fallback=true` returns a single URL instead. A
- * `fallback` URL on an `http:` Autodesk host is moved to `https:`.
+ * range); asking again with `public-resource-fallback=true` returns a single URL instead.
+ * {@link downloadSignedUrl} moves a `fallback` URL on an `http:` Autodesk host to `https:`.
  */
 export async function getSignedDownloadUrl(
   auth: AutodeskDocsAuth,
@@ -196,53 +191,31 @@ export async function getSignedDownloadUrl(
   const url = typeof body.url === 'string' ? body.url : ''
   if (!url || (body.status !== 'complete' && body.status !== 'fallback')) {
     const status = typeof body.status === 'string' ? body.status : 'unknown'
-    throw new AutodeskDocsOperationError(
+    throw new AutodeskOperationError(
       `Autodesk could not provide a download URL for this file (status: ${status})`,
       502
     )
   }
   return {
-    url: upgradeAutodeskHttpUrl(url),
+    url,
     size: typeof body.size === 'number' ? body.size : null,
   }
 }
 
-async function fetchSignedUrl(
-  url: string,
-  init: { method: 'GET' | 'PUT'; body?: Uint8Array; maxResponseBytes: number },
-  signal?: AbortSignal
-): Promise<SecureFetchResponse> {
-  const validation = await validateUrlWithDNS(url, 'signedUrl', 'contentFetch')
-  signal?.throwIfAborted()
-  if (!validation.isValid) {
-    throw new AutodeskDocsOperationError(
-      validation.error || 'Autodesk returned an invalid signed URL',
-      502
-    )
-  }
-  return secureFetchWithPinnedIP(url, validation.resolvedIP, {
-    profile: 'contentFetch',
-    method: init.method,
-    ...(init.body ? { body: init.body } : {}),
-    maxResponseBytes: init.maxResponseBytes,
-    signal,
-  })
-}
-
-/** PUTs the bytes to a signed S3 URL. S3 authenticates by the URL itself: no Authorization header. */
+/**
+ * PUTs the bytes to a signed S3 URL through the shared storage policy (S3 or Autodesk hosts only,
+ * no redirects). S3 authenticates by the URL itself: no Authorization header.
+ */
 export async function putSignedUpload(url: string, buffer: Buffer, signal?: AbortSignal) {
-  const response = await fetchSignedUrl(
+  const response = await storageRequest(
     url,
-    { method: 'PUT', body: new Uint8Array(buffer), maxResponseBytes: DEFAULT_MAX_ERROR_BODY_BYTES },
+    { method: 'PUT', body: buffer, maxResponseBytes: DEFAULT_MAX_ERROR_BODY_BYTES },
+    'signed upload URL',
     signal
   )
+  await consumeOrCancelBody(response).catch(() => {})
   if (response.ok) return
-  await readResponseTextWithLimit(response, {
-    maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
-    label: 'Autodesk signed upload error response',
-    signal,
-  }).catch(() => '')
-  throw new AutodeskDocsOperationError(
+  throw new AutodeskOperationError(
     `Failed to upload the file bytes to Autodesk storage (HTTP ${response.status})`,
     502
   )
@@ -254,14 +227,13 @@ export async function downloadSignedUrl(
   maxBytes: number,
   signal?: AbortSignal
 ): Promise<{ buffer: Buffer; contentType: string | null }> {
-  const response = await fetchSignedUrl(url, { method: 'GET', maxResponseBytes: maxBytes }, signal)
-  if (!response.ok) {
-    throw new AutodeskDocsOperationError(
-      `Failed to download the file from Autodesk storage (HTTP ${response.status})`,
-      502
-    )
-  }
-  const buffer = await readResponseToBufferWithLimit(response, {
+  const response = await storageRequest(
+    url,
+    { method: 'GET', maxResponseBytes: maxBytes },
+    'signed download URL',
+    signal
+  )
+  const buffer = await readStorageDownload(response, {
     maxBytes,
     label: 'Autodesk file download',
     signal,

@@ -52,7 +52,8 @@ export const autodeskModelDerivativeCheckDerivativeTool: ToolConfig<
 
   transformResponse: async (response) => {
     const ready = response.status !== 202
-    const length = ready ? Number(response.headers.get('content-length')) : Number.NaN
+    const header = ready ? response.headers.get('content-length') : null
+    const length = header === null || header.trim() === '' ? Number.NaN : Number(header)
     return {
       success: true,
       output: {

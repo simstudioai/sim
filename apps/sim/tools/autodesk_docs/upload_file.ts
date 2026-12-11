@@ -31,14 +31,14 @@ export const autodeskDocsUploadFileTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Folder to upload a new file into (e.g., "urn:adsk.wipprod:fs.folder:co.abc123"). Leave empty when adding a version with Item ID.',
+        'Folder to upload a new file into (e.g., "urn:adsk.wipprod:fs.folder:co.abc123"). Ignored when Item ID is set.',
     },
     itemId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Existing item (file) to add a new version to (e.g., "urn:adsk.wipprod:dm.lineage:abc123"). Leave empty when uploading a new file.',
+        'Existing item (file) to add a new version to (e.g., "urn:adsk.wipprod:dm.lineage:abc123"). Takes precedence over Folder ID. Leave empty when uploading a new file.',
     },
     file: {
       type: 'file',
@@ -51,7 +51,7 @@ export const autodeskDocsUploadFileTool: InternalToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Name to store the file under. A new file defaults to the uploaded file name; a new version keeps the current file name. For a new version, a different name renames the file.',
+        'Name to store the file under. A new file defaults to the uploaded file name; a new version keeps the current file name, and fails if the uploaded file has a different extension. For a new version, a different name renames the file.',
     },
     folderKind: FOLDER_KIND_PARAM,
   },

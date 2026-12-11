@@ -32,7 +32,7 @@ const QUERY = `query GetProjects($hubId: ID!, $filter: ProjectFilterInput, $pagi
   }
 }`
 
-/** `ProjectFilterInput.archived`: a boolean or 'true'/'false'; blank keeps both. */
+/** `ProjectFilterInput.archived`: a boolean or 'true'/'false'; blank sends no filter. */
 function parseArchived(value: unknown): boolean | undefined {
   if (typeof value === 'boolean') return value
   const text = optionalText(value)?.toLowerCase()
@@ -74,7 +74,7 @@ export const autodeskManufacturingDataModelListProjectsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Archived status to keep: true for only archived projects, false for only active ones; empty for both',
+        'Archived status to keep: true for only archived projects, false for only active ones; empty sends no filter (API default)',
     },
     cursor: CURSOR_PARAM,
     limit: limitParam('Projects per page'),

@@ -1,6 +1,6 @@
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import { COMMENT_OUTPUT } from '@/tools/autodesk_forma/outputs'
-import { FORMA_PROJECT_PARAMS, FORMA_REGION_PARAMS } from '@/tools/autodesk_forma/params'
+import { FORMA_ISSUES_REGION_PARAMS, FORMA_PROJECT_PARAMS } from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaAddIssueCommentParams,
   AutodeskFormaAddIssueCommentResponse,
@@ -28,7 +28,7 @@ export const autodeskFormaAddIssueCommentTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    ...FORMA_REGION_PARAMS,
+    ...FORMA_ISSUES_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     issueId: {
       type: 'string',

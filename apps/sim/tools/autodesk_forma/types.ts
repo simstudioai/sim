@@ -33,7 +33,7 @@ export interface AutodeskFormaListIssuesParams
   rootCauseId?: string
   locationId?: string
   search?: string
-  displayId?: number
+  displayId?: string | number
   dueDate?: string
   createdAt?: string
   updatedAt?: string

@@ -2058,7 +2058,7 @@ export const RFI_CREATE_PERMISSIONS_OUTPUT = {
         properties: {
           status: { type: 'string', description: 'Status an RFI can be created in' },
           maxAssignees: {
-            type: 'json',
+            type: 'number',
             description: 'Maximum number of assignees',
             optional: true,
             nullable: true,
@@ -2084,7 +2084,7 @@ export const RFI_CREATE_PERMISSIONS_OUTPUT = {
         properties: {
           status: { type: 'string', description: 'Status an RFI can be created in' },
           maxAssignees: {
-            type: 'json',
+            type: 'number',
             description: 'Maximum number of assignees',
             optional: true,
             nullable: true,

@@ -8,6 +8,7 @@ import {
   dataManagementHeaders,
   dataManagementUrl,
   HUB_ID_PARAM,
+  hubSegment,
   mapProject,
   PROJECT_ID_PARAM,
   PROJECT_OUTPUT_PROPERTIES,
@@ -31,7 +32,7 @@ export const autodeskDocsGetProjectTool: ToolConfig<
   request: {
     url: (params) =>
       dataManagementUrl(
-        `/project/v1/hubs/${encodeURIComponent(ensureDataManagementProjectId(params.hubId))}/projects/${encodeURIComponent(ensureDataManagementProjectId(params.projectId))}`
+        `/project/v1/hubs/${hubSegment(params.hubId)}/projects/${encodeURIComponent(ensureDataManagementProjectId(params.projectId))}`
       ),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),

@@ -291,7 +291,7 @@ describe('integration credential visibility', () => {
       })
     ).toBe(true)
   })
-  it('shows app credentials of a service only preview blocks use once one is revealed and allowed', () => {
+  it('shows credentials of a service only preview blocks use once one is revealed and allowed', () => {
     const previewBlock = {
       type: 'preview_only_docs',
       preview: true,
@@ -330,5 +330,16 @@ describe('integration credential visibility', () => {
     expect(visibility(null, false).isCredentialVisible(identity)).toBe(false)
     expect(visibility(null, true, true).isCredentialVisible(identity)).toBe(false)
     expect(visibility(new Set(['slack_v2']), true).isCredentialVisible(identity)).toBe(false)
+
+    for (const type of ['oauth', 'managed_oauth'] as const) {
+      const userIdentity = { providerId: 'preview-only', type }
+      expect(visibility(null, true).isCredentialVisible(userIdentity)).toBe(true)
+      expect(visibility(null, false).isCredentialVisible(userIdentity)).toBe(false)
+      expect(visibility(null, true, true).isCredentialVisible(userIdentity)).toBe(false)
+      expect(visibility(new Set(['slack_v2']), true).isCredentialVisible(userIdentity)).toBe(false)
+    }
+    expect(visibility(null, false).isOAuthServiceVisible(service)).toBe(false)
+    expect(visibility(new Set(['slack_v2']), true).isOAuthServiceVisible(service)).toBe(false)
+    expect(visibility(null, true).isOAuthServiceVisible(service)).toBe(true)
   })
 })

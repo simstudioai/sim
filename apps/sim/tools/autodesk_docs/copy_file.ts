@@ -5,29 +5,20 @@ import type {
 } from '@/tools/autodesk_docs/types'
 import {
   AUTODESK_DOCS_BASE_PARAMS,
+  copyableProjectPath,
   dataManagementHeaders,
   dataManagementUrl,
   ITEM_OUTPUT_PROPERTIES,
   includedOf,
-  isBim360ProjectId,
   JSON_API_VERSION,
   mapItem,
   PROJECT_ID_PARAM,
-  projectPath,
   requireUrn,
   resourceOf,
   validDataManagementName,
 } from '@/tools/autodesk_docs/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
-
-/** `copyFrom` applies only to ACC and BIM 360 Docs (`b.` projects), so other projects are refused. */
-function requireCopyableProject(projectId: string): string {
-  if (!isBim360ProjectId(projectId)) {
-    throw new Error('Copying files is only available in ACC and BIM 360 projects')
-  }
-  return projectPath(projectId)
-}
 
 export const autodeskDocsCopyFileTool: ToolConfig<
   AutodeskDocsCopyFileParams,
@@ -66,7 +57,7 @@ export const autodeskDocsCopyFileTool: ToolConfig<
   },
   request: {
     url: (params) =>
-      dataManagementUrl(`${requireCopyableProject(params.projectId)}/items`, {
+      dataManagementUrl(`${copyableProjectPath(params.projectId)}/items`, {
         copyFrom: requireUrn(params.versionId, 'versionId'),
       }),
     method: 'POST',

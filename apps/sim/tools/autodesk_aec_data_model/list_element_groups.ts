@@ -9,6 +9,7 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
+  requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
@@ -112,7 +113,9 @@ export const autodeskAecDataModelListElementGroupsTool: ToolConfig<
   transformResponse: async (response, params) => {
     const { data } = await readAecGraphQl(response)
     const { results, nextCursor, pageSize } = graphQlList(
-      optionalText(params?.folderId) ? data.elementGroupsByFolder : data.elementGroupsByProject
+      optionalText(params?.folderId)
+        ? requireGraphQlObject(data, 'elementGroupsByFolder', 'Folder not found')
+        : requireGraphQlObject(data, 'elementGroupsByProject', 'Project not found')
     )
     return {
       success: true,

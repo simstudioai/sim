@@ -7,6 +7,7 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
+  requireGraphQlObject,
   str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
@@ -106,7 +107,9 @@ export const autodeskAecDataModelQueryProjectElementsTool: ToolConfig<
 
   transformResponse: async (response) => {
     const { data } = await readAecGraphQl(response)
-    const { results, nextCursor, pageSize } = graphQlList(data.elementsByProject)
+    const { results, nextCursor, pageSize } = graphQlList(
+      requireGraphQlObject(data, 'elementsByProject', 'Project not found')
+    )
     return {
       success: true,
       output: {

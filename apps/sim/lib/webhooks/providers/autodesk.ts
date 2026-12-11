@@ -170,6 +170,37 @@ function hookIdFromLocation(location: string | null): string | null {
   return segment && HOOK_ID_PATTERN.test(segment) ? segment : null
 }
 
+/**
+ * The hook's callback URL. APS refuses a second hook with the same callback URL, scope, and event,
+ * and a redeploy creates the new hook while the old one still serves the same path. Naming the
+ * registration in the query keeps the two URLs distinct, so a `409` can only come from this
+ * registration's own earlier attempt. The trigger route resolves the webhook by path alone.
+ */
+function getHookCallbackUrl(webhook: Record<string, unknown>): string {
+  const url = new URL(getNotificationUrl(webhook))
+  url.searchParams.set('registration', String(webhook.id))
+  return url.toString()
+}
+
+/**
+ * Whether the watched folder or project came from its picker. The hub and project pickers keep
+ * their values when the field is switched to a typed URN or ID, so they describe the watched data
+ * only while the picker is the active source.
+ */
+function isPickedInHub(
+  scopeKey: 'folder' | 'workflow' | 'project',
+  config: Record<string, unknown>
+): boolean {
+  const [active, picked] =
+    scopeKey === 'folder'
+      ? [config.triggerFolderUrn, config.triggerFolderSelector]
+      : scopeKey === 'project'
+        ? [config.triggerProjectId, config.triggerProjectSelector]
+        : [null, null]
+  const pickedValue = toStringOrNull(picked)?.trim()
+  return Boolean(pickedValue) && pickedValue === toStringOrNull(active)?.trim()
+}
+
 /** The `scope` body of the create request, from the trigger's configured folder, workflow, or project. */
 function buildHookScope(
   scopeKey: 'folder' | 'workflow' | 'project',
@@ -237,8 +268,9 @@ async function fetchHubRegion(hubId: string, accessToken: string): Promise<Autod
 /**
  * The region the hook is created in. A hook only fires in the region where the watched data is
  * stored, so a folder or project hook takes the selected hub's region, and an explicit region
- * that disagrees with the hub is rejected rather than creating a hook that never fires. With no
- * hub (advanced URN/ID entry, or a Model Derivative workflow) the explicit region is used.
+ * that disagrees with the hub is rejected rather than creating a hook that never fires. When the
+ * folder or project is typed as a URN or ID (it may sit in another hub), or for a Model Derivative
+ * workflow, the explicit region is used.
  *
  * @see https://aps.autodesk.com/en/docs/webhooks/v1/developers_guide/regionalization/
  */
@@ -255,12 +287,12 @@ async function resolveHookRegion(
     throw new WebhookDeploymentConfigurationError(toError(error).message)
   }
 
-  const hubId = toStringOrNull(config.triggerHub)?.trim()
-  if (scopeKey === 'workflow' || !hubId) {
+  const hubId = isPickedInHub(scopeKey, config) ? toStringOrNull(config.triggerHub)?.trim() : null
+  if (!hubId) {
     if (explicit) return explicit
     if (scopeKey === 'workflow') return resolveAutodeskRegion(null)
     throw new WebhookDeploymentConfigurationError(
-      'Select the hub that holds the watched data, or choose the region where it is stored.'
+      'Pick the watched data with the hub and project pickers, or choose the region where it is stored.'
     )
   }
 
@@ -281,12 +313,13 @@ async function resolveHookRegion(
 
 /**
  * The `hubId` and `projectId` hints for a Data Management hook, in `b.` form. APS asks for them
- * when the calling user belongs to many projects. Only the hub and project pickers supply them,
- * and only BIM 360/ACC (`b.`) hubs take them.
+ * when the calling user belongs to many projects. They are sent only when the folder came from the
+ * picker (a typed URN may sit in another hub or project), and only BIM 360/ACC (`b.`) hubs take them.
  *
  * @see https://aps.autodesk.com/en/docs/webhooks/v1/reference/http/webhooks/systems-system-events-event-hooks-POST/
  */
 function dataManagementHints(config: Record<string, unknown>): Record<string, string> {
+  if (!isPickedInHub('folder', config)) return {}
   const hubId = toStringOrNull(config.triggerHub)?.trim()
   const projectId = toStringOrNull(config.triggerProject)?.trim()
   if (!hubId || !projectId) return {}
@@ -510,7 +543,7 @@ export const autodeskHandler: WebhookProviderHandler = {
       region,
       accessToken,
     }
-    const callbackUrl = getNotificationUrl(ctx.webhook)
+    const callbackUrl = getHookCallbackUrl(ctx.webhook)
     const webhookSecret = generateRandomHex(HOOK_SECRET_HEX_LENGTH)
     const hints = triggerEvent.system === 'data' ? dataManagementHints(config) : {}
     const createHook = () =>
@@ -528,20 +561,20 @@ export const autodeskHandler: WebhookProviderHandler = {
 
     let response = await createHook()
 
-    // A 409 means a hook with this callback URL, scope, and event already exists: one left behind
-    // by an earlier deploy whose cleanup failed. It holds a secret Sim no longer has, so replace it.
+    // A 409 means a hook with this registration's callback URL, scope, and event already exists:
+    // one left behind by an earlier attempt for this same registration. It holds a secret Sim no
+    // longer has, so replace it. The body is read first so a failed lookup leaves nothing open.
     if (response.status === 409) {
+      const conflictBody = await readErrorBody(response)
       const staleHookId = await findHookIdByCallbackUrl(target, scope, callbackUrl)
-      if (staleHookId) {
-        logger.info('Replacing an existing Autodesk webhook for the same callback URL', {
-          requestId: ctx.requestId,
-          webhookId: ctx.webhook.id,
-          hookId: staleHookId,
-        })
-        await response.body?.cancel()
-        await deleteHook(target, staleHookId)
-        response = await createHook()
-      }
+      if (!staleHookId) throw createFailure(409, conflictBody, triggerEvent.scope)
+      logger.info('Replacing an existing Autodesk webhook for the same callback URL', {
+        requestId: ctx.requestId,
+        webhookId: ctx.webhook.id,
+        hookId: staleHookId,
+      })
+      await deleteHook(target, staleHookId)
+      response = await createHook()
     }
 
     if (!response.ok) {

@@ -14,11 +14,10 @@ import {
   AUTODESK_ACCESS_TOKEN_PARAM,
   AUTODESK_CREDENTIAL_REGION_PARAM,
   AUTODESK_OAUTH,
-  AUTODESK_REGION_DROPDOWN_OPTIONS,
   AUTODESK_REGION_PARAM,
-  type AutodeskRegion,
   autodeskApiUrl,
   autodeskHeaders,
+  DESIGN_AUTOMATION_REGIONS,
   resolveAutodeskRegion,
 } from '@/tools/autodesk/shared'
 import type {
@@ -28,19 +27,11 @@ import type {
 import type { OAuthConfig, ToolConfig, ToolOutputProperty } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
-/** The regions Design Automation runs in. Engines other than Fusion exist in US only. */
-const DESIGN_AUTOMATION_REGIONS = ['US', 'IND', 'DEU'] as const satisfies readonly AutodeskRegion[]
-
 type DesignAutomationRegion = (typeof DESIGN_AUTOMATION_REGIONS)[number]
 
 function isDesignAutomationRegion(value: string): value is DesignAutomationRegion {
   return (DESIGN_AUTOMATION_REGIONS as readonly string[]).includes(value)
 }
-
-/** Region dropdown options for the block: the connection default plus the three DA regions. */
-export const DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
-  (option) => option.id === '' || isDesignAutomationRegion(option.id)
-)
 
 /**
  * The region a Design Automation call is sent to: an explicit `region`, else the app credential's

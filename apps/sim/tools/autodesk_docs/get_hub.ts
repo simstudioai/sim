@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, ensureDataManagementProjectId } from '@/tools/autodesk/shared'
+import { AUTODESK_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AutodeskDocsGetHubParams,
   AutodeskDocsGetHubResponse,
@@ -9,6 +9,7 @@ import {
   dataManagementUrl,
   HUB_ID_PARAM,
   HUB_OUTPUT_PROPERTIES,
+  hubSegment,
   mapHub,
   resourceOf,
 } from '@/tools/autodesk_docs/utils'
@@ -28,10 +29,7 @@ export const autodeskDocsGetHubTool: ToolConfig<
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
   params: { ...AUTODESK_DOCS_BASE_PARAMS, hubId: HUB_ID_PARAM },
   request: {
-    url: (params) =>
-      dataManagementUrl(
-        `/project/v1/hubs/${encodeURIComponent(ensureDataManagementProjectId(params.hubId))}`
-      ),
+    url: (params) => dataManagementUrl(`/project/v1/hubs/${hubSegment(params.hubId)}`),
     method: 'GET',
     headers: (params) => dataManagementHeaders(params),
   },

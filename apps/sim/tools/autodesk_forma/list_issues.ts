@@ -5,9 +5,9 @@ import {
   PAGINATION_OUTPUT,
 } from '@/tools/autodesk_forma/outputs'
 import {
+  FORMA_ISSUES_REGION_PARAMS,
   FORMA_OFFSET_PARAMS,
   FORMA_PROJECT_PARAMS,
-  FORMA_REGION_PARAMS,
 } from '@/tools/autodesk_forma/params'
 import type {
   AutodeskFormaListIssuesParams,
@@ -24,10 +24,20 @@ import {
   optionalBoolean,
   optionalNumber,
   pageResults,
+  splitList,
   withQuery,
 } from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
+
+/** Comma-joined issue numbers for `filter[displayId]`. Throws on anything but whole numbers. */
+function displayIdFilter(value: unknown): string | undefined {
+  const ids = splitList(typeof value === 'number' ? String(value) : value)
+  if (ids.some((id) => !/^\d+$/.test(id))) {
+    throw new Error('Issue number must be a whole number or a comma-separated list of them')
+  }
+  return ids.length > 0 ? ids.join(',') : undefined
+}
 
 export const autodeskFormaListIssuesTool: ToolConfig<
   AutodeskFormaListIssuesParams,
@@ -44,7 +54,7 @@ export const autodeskFormaListIssuesTool: ToolConfig<
 
   params: {
     accessToken: AUTODESK_ACCESS_TOKEN_PARAM,
-    ...FORMA_REGION_PARAMS,
+    ...FORMA_ISSUES_REGION_PARAMS,
     ...FORMA_PROJECT_PARAMS,
     status: {
       type: 'string',
@@ -137,10 +147,10 @@ export const autodeskFormaListIssuesTool: ToolConfig<
       description: 'Case-insensitive partial match on title, description, and display ID',
     },
     displayId: {
-      type: 'number',
+      type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Sequential issue number shown in ACC',
+      description: 'Sequential issue number shown in ACC. Comma-separate several (e.g., "12,15")',
     },
     dueDate: {
       type: 'string',
@@ -202,7 +212,7 @@ export const autodeskFormaListIssuesTool: ToolConfig<
         'filter[placements.lineageUrn]': joinList(params.placementLineageUrn),
         ...customAttributeFilters(params.customAttributeFilters),
         'filter[search]': params.search,
-        'filter[displayId]': optionalNumber(params.displayId, 'Display ID'),
+        'filter[displayId]': displayIdFilter(params.displayId),
         'filter[dueDate]': params.dueDate,
         'filter[createdAt]': params.createdAt,
         'filter[updatedAt]': params.updatedAt,

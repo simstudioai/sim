@@ -2,7 +2,7 @@ import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk_design_automation/utils'
+import { DESIGN_AUTOMATION_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 
 const LIST_OPERATIONS = [
   'list_engines',

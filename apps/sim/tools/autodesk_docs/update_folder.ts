@@ -12,6 +12,7 @@ import {
   mapFolder,
   PROJECT_ID_PARAM,
   projectPath,
+  RESERVED_NAME_CHARACTERS,
   requireUrn,
   resourceOf,
   urnSegment,
@@ -19,6 +20,14 @@ import {
 } from '@/tools/autodesk_docs/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
+
+/** The deleted state to set: a boolean, or `"true"` / `"false"` from a tool call; else an error. */
+function hiddenOf(value: unknown): boolean | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (value === true || value === 'true') return true
+  if (value === false || value === 'false') return false
+  throw new Error('hidden must be true (delete the folder) or false (restore it)')
+}
 
 /**
  * The `ModifyFolderPayload` body: only the changes the caller asked for, so an untouched name,
@@ -29,7 +38,7 @@ import type { ToolConfig } from '@/tools/types'
 function modifyFolderBody(params: AutodeskDocsUpdateFolderParams) {
   const folderName = params.folderName?.trim()
   const parentFolderId = params.parentFolderId?.trim()
-  const hidden = typeof params.hidden === 'boolean' ? params.hidden : undefined
+  const hidden = hiddenOf(params.hidden)
   if (!folderName && !parentFolderId && hidden === undefined) {
     throw new Error('Give a new name, a folder to move it to, or a deleted state to change')
   }
@@ -43,7 +52,13 @@ function modifyFolderBody(params: AutodeskDocsUpdateFolderParams) {
         ...(hidden === undefined ? {} : { hidden }),
       },
       ...(parentFolderId
-        ? { relationships: { parent: { data: { type: 'folders', id: parentFolderId } } } }
+        ? {
+            relationships: {
+              parent: {
+                data: { type: 'folders', id: requireUrn(parentFolderId, 'parentFolderId') },
+              },
+            },
+          }
         : {}),
     },
   }
@@ -56,7 +71,7 @@ export const autodeskDocsUpdateFolderTool: ToolConfig<
   id: 'autodesk_docs_update_folder',
   name: 'Autodesk Docs Update Folder',
   description:
-    'Rename a folder, move it under another folder, or delete or restore it (ACC and BIM 360 delete a folder by hiding it, and restore it by unhiding it).',
+    'Rename a folder, move it under another folder, or delete or restore it. Moving, deleting, and restoring are for ACC and BIM 360 folders (delete hides the folder, restore unhides it); other hubs support rename.',
   version: '1.0.0',
   effect: 'write',
   oauth: AUTODESK_OAUTH,
@@ -68,20 +83,21 @@ export const autodeskDocsUpdateFolderTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Folder to change (e.g., "urn:adsk.wipprod:fs.folder:co.abc123")',
+      description:
+        'Folder to change (e.g., "urn:adsk.wipprod:fs.folder:co.abc123"), from List Folder Contents (with Include Deleted to restore one)',
     },
     folderName: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description:
-        'New folder name, 1 to 255 characters, without < > : " / \\ | ? * or control characters. Leave empty to keep the name.',
+      description: `New folder name, 1 to 255 characters, without ${RESERVED_NAME_CHARACTERS}. Leave empty to keep the name.`,
     },
     parentFolderId: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Folder to move this folder into. Leave empty to keep it where it is.',
+      description:
+        'Folder to move this folder into (ACC and BIM 360). Leave empty to keep it where it is.',
     },
     hidden: {
       type: 'boolean',

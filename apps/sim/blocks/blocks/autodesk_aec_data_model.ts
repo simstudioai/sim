@@ -2,7 +2,7 @@ import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { AEC_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk_aec_data_model/utils'
+import { AEC_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 
 const PAGED_OPERATIONS = [
   'list_hubs',
@@ -67,6 +67,7 @@ export const AutodeskAecDataModelBlock: BlockConfig = {
         ],
         query_elements: [
           { text: 'Query elements in', field: 'elementGroupId', core: true },
+          { text: 'at version', field: 'versionNumber' },
           { text: ', in category', field: 'category' },
           { text: ', matching', field: 'filterQuery' },
         ],
@@ -217,6 +218,14 @@ export const AutodeskAecDataModelBlock: BlockConfig = {
       },
     },
     {
+      id: 'versionNumber',
+      title: 'Version Number',
+      type: 'short-input',
+      placeholder: 'Published model version (empty for the latest)',
+      condition: { field: 'operation', value: 'query_elements' },
+      mode: 'advanced',
+    },
+    {
       id: 'propertyNames',
       title: 'Property Names',
       type: 'short-input',
@@ -304,6 +313,7 @@ export const AutodeskAecDataModelBlock: BlockConfig = {
       params: (params) => ({
         limit: optionalNumber(params.limit),
         valuesLimit: optionalNumber(params.valuesLimit),
+        versionNumber: optionalNumber(params.versionNumber),
       }),
     },
   },
@@ -315,6 +325,7 @@ export const AutodeskAecDataModelBlock: BlockConfig = {
     projectId: { type: 'string', description: 'AEC Data Model project ID' },
     folderId: { type: 'string', description: 'Folder ID to list element groups in' },
     elementGroupId: { type: 'string', description: 'Element group (model) ID' },
+    versionNumber: { type: 'number', description: 'Element group version for Query Elements' },
     elementId: { type: 'string', description: 'Element ID' },
     referenceName: { type: 'string', description: 'Relationship name, e.g. Type or Level' },
     propertyName: { type: 'string', description: 'Property name to count values of' },

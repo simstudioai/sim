@@ -271,7 +271,7 @@ export function buildAutodeskTriggerFields(triggerId: AutodeskTriggerId): SubBlo
           options: HUB_REGION_OPTIONS,
           value: () => '',
           description:
-            'Data center where the watched data is stored. Use hub region reads it from the selected hub; choose a region only when no hub is selected.',
+            'Data center where the watched data is stored. Use hub region reads it from the selected hub; choose a region when you enter the URN or ID instead of picking it.',
           mode: 'trigger',
           condition,
         }
@@ -284,13 +284,10 @@ export function buildAutodeskTriggerFields(triggerId: AutodeskTriggerId): SubBlo
 export function autodeskSetupInstructions(eventLabel: string): string {
   const instructions = [
     'Select the Autodesk account Sim should create the webhook with.',
-    "Fill in what to watch. For a hub, folder, or project, the webhook uses the hub's region.",
+    "Fill in what to watch. When you pick a folder or project, the webhook uses its hub's region.",
     `Deploy the workflow. Sim creates an Autodesk webhook for <strong>${eventLabel}</strong> with its own signing secret, verifies every delivery, and deletes the webhook when the workflow is undeployed.`,
+    'If you self-host Sim, enable the Webhooks API on your Autodesk app, and the Issues API for issue triggers.',
   ]
-
-  instructions.push(
-    'On self-hosted Sim, the Autodesk app needs the Webhooks API enabled, and the Issues API for issue triggers.'
-  )
 
   return instructions
     .map(

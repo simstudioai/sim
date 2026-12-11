@@ -6,12 +6,7 @@ import {
   readAutodeskGraphQl,
   str,
 } from '@/tools/autodesk/graphql'
-import {
-  AUTODESK_REGION_DROPDOWN_OPTIONS,
-  AUTODESK_REGIONS,
-  autodeskApiUrl,
-  resolveAutodeskRegion,
-} from '@/tools/autodesk/shared'
+import { AUTODESK_REGIONS, autodeskApiUrl, resolveAutodeskRegion } from '@/tools/autodesk/shared'
 import type { AecElement, AecProperty } from '@/tools/autodesk_aec_data_model/types'
 import type { ToolConfig, ToolOutputProperty } from '@/tools/types'
 
@@ -42,11 +37,6 @@ export const AEC_REGION_PARAM = {
   visibility: 'user-only',
   description: `Data center region of the hub: ${AUTODESK_REGIONS.join(', ')}. Defaults to US; a hub hosted elsewhere returns no data unless its region is set.`,
 } as const satisfies ToolConfig['params'][string]
-
-/** Region dropdown options for the AEC block: the blank option sends US. */
-export const AEC_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.map((option) =>
-  option.id === '' ? { ...option, label: 'Default (US)' } : option
-)
 
 /** Headers for an AEC Data Model call. Every one of the 8 APS regions is supported. */
 export function aecHeaders(params: { accessToken: string; region?: string }) {

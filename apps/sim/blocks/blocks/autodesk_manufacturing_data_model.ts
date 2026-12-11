@@ -2,7 +2,7 @@ import { AutodeskIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { MFG_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk_manufacturing_data_model/utils'
+import { MFG_REGION_DROPDOWN_OPTIONS } from '@/tools/autodesk/shared'
 
 const PAGED_OPERATIONS = [
   'list_hubs',
@@ -128,7 +128,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       id: 'resultTypes',
       title: 'Result Types',
       type: 'short-input',
-      placeholder: 'COMPONENT, FILE, FOLDER, MODEL (default: all)',
+      placeholder: 'COMPONENT, FILE, FOLDER, MODEL, PROJECT (default: all)',
       condition: { field: 'operation', value: 'search' },
       mode: 'advanced',
     },
@@ -145,7 +145,7 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
       title: 'Archived',
       type: 'dropdown',
       options: [
-        { label: 'Active and archived', id: '' },
+        { label: 'Any (API default)', id: '' },
         { label: 'Active only', id: 'false' },
         { label: 'Archived only', id: 'true' },
       ],
@@ -364,7 +364,10 @@ export const AutodeskManufacturingDataModelBlock: BlockConfig = {
     allRegions: { type: 'boolean', description: 'List hubs in every region' },
     hubId: { type: 'string', description: 'Hub ID' },
     projectName: { type: 'string', description: 'Exact project name filter' },
-    archived: { type: 'string', description: 'Archived filter: true, false, or empty for both' },
+    archived: {
+      type: 'string',
+      description: 'Archived filter: true, false, or empty for the API default',
+    },
     searchQuery: { type: 'string', description: 'Free-text search' },
     resultTypes: { type: 'string', description: 'Comma-separated search result types' },
     itemName: { type: 'string', description: 'Exact item name filter' },

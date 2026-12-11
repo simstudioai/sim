@@ -1,26 +1,14 @@
 import { autodeskGraphQlHeaders, readAutodeskGraphQl } from '@/tools/autodesk/graphql'
 import {
-  AUTODESK_REGION_DROPDOWN_OPTIONS,
   type AutodeskRegion,
   autodeskApiUrl,
+  MFG_REGIONS,
   resolveAutodeskRegion,
 } from '@/tools/autodesk/shared'
 import type { ToolConfig } from '@/tools/types'
 
 /** The Manufacturing Data Model v3 GraphQL endpoint. 3-legged (user) tokens only. */
 export const MFG_DATA_MODEL_GRAPHQL_URL = autodeskApiUrl('/mfg/v3/graphql/public')
-
-/**
- * The regions the Manufacturing Data Model `region` header is documented for: US (the default),
- * India, and Germany (developers_guide/support-for-regionalization). Other APS regions are refused
- * before the request rather than sent to an undocumented route.
- */
-const MFG_REGIONS = ['US', 'IND', 'DEU'] as const satisfies readonly AutodeskRegion[]
-
-/** Region dropdown options for the Manufacturing Data Model block: blank (US) plus MFG_REGIONS. */
-export const MFG_REGION_DROPDOWN_OPTIONS = AUTODESK_REGION_DROPDOWN_OPTIONS.filter(
-  (option) => option.id === '' || (MFG_REGIONS as readonly string[]).includes(option.id)
-).map((option) => (option.id === '' ? { ...option, label: 'Default (US)' } : option))
 
 /** The validated region for a Manufacturing Data Model call; blank means US. */
 function resolveMfgRegion(region?: string | null): AutodeskRegion {

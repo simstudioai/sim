@@ -22,9 +22,10 @@ import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import type { UserFile } from '@/executor/types'
 import { autodeskHeaders } from '@/tools/autodesk/shared'
 import type { AutodeskOssObject } from '@/tools/autodesk_oss/types'
-import { mapObject, ossObjectUrl } from '@/tools/autodesk_oss/utils'
+import { bucketKeySegment, mapObject, ossObjectUrl } from '@/tools/autodesk_oss/utils'
 
 const logger = createLogger('AutodeskOssOperations')
 
@@ -39,12 +40,25 @@ interface AutodeskOssOperationContext {
   signal?: AbortSignal
 }
 
-async function readUploadFile(input: AutodeskOssUploadInput, context: AutodeskOssOperationContext) {
+/** Runs a bucket or object key check, turning its message into a 400 instead of a 500. */
+function validatedKeys<T>(check: () => T): T {
+  try {
+    return check()
+  } catch (error) {
+    throw new AutodeskOperationError(getErrorMessage(error, 'Invalid bucket or object key'), 400)
+  }
+}
+
+/** The Sim file to upload, resolved and access-checked but not yet read. */
+async function resolveUploadFile(
+  input: AutodeskOssUploadInput,
+  context: AutodeskOssOperationContext
+): Promise<UserFile> {
   if (!input.file || typeof input.file === 'string') {
     throw new AutodeskOperationError('A file to upload is required', 400)
   }
   if (!context.userId) throw new AutodeskOperationError('Authentication required', 401)
-  let userFile
+  let userFile: UserFile
   try {
     userFile = processSingleFileToUserFile(input.file, context.requestId, logger)
   } catch (error) {
@@ -53,6 +67,10 @@ async function readUploadFile(input: AutodeskOssUploadInput, context: AutodeskOs
   const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
   context.signal?.throwIfAborted()
   if (denied) throw new AutodeskOperationError('File not found', denied.status)
+  return userFile
+}
+
+async function readUploadFile(userFile: UserFile, context: AutodeskOssOperationContext) {
   try {
     const downloaded = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
       maxBytes: MAX_FILE_SIZE,
@@ -87,9 +105,14 @@ export async function uploadAutodeskOssObject(
   context: AutodeskOssOperationContext
 ): Promise<{ success: true; output: AutodeskOssObject }> {
   context.signal?.throwIfAborted()
-  const file = await readUploadFile(input, context)
-  const objectKey = input.objectKey?.trim() || file.name
-  const signedUploadUrl = new URL(ossObjectUrl(input.bucketKey, objectKey, '/signeds3upload'))
+  validatedKeys(() => bucketKeySegment(input.bucketKey))
+  const userFile = await resolveUploadFile(input, context)
+  const objectKey = input.objectKey?.trim() || userFile.name
+  const completeUrl = validatedKeys(() =>
+    ossObjectUrl(input.bucketKey, objectKey, '/signeds3upload')
+  )
+  const file = await readUploadFile(userFile, context)
+  const signedUploadUrl = new URL(completeUrl)
   signedUploadUrl.searchParams.set('minutesExpiration', String(SIGNED_URL_MINUTES))
 
   const signed = await autodeskJsonRequest(
@@ -123,7 +146,7 @@ export async function uploadAutodeskOssObject(
   await putResponse.body?.cancel()
 
   const completed = await autodeskJsonRequest(
-    ossObjectUrl(input.bucketKey, objectKey, '/signeds3upload'),
+    completeUrl,
     {
       method: 'POST',
       headers: {
@@ -158,7 +181,7 @@ export async function downloadAutodeskOssObject(
 ): Promise<InternalToolFileResult> {
   context.signal?.throwIfAborted()
   const signedDownloadUrl = new URL(
-    ossObjectUrl(input.bucketKey, input.objectKey, '/signeds3download')
+    validatedKeys(() => ossObjectUrl(input.bucketKey, input.objectKey, '/signeds3download'))
   )
   signedDownloadUrl.searchParams.set('public-resource-fallback', 'true')
   signedDownloadUrl.searchParams.set('minutesExpiration', String(SIGNED_URL_MINUTES))

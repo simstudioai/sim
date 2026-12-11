@@ -163,6 +163,25 @@ function collectResources(
   }
 }
 
+/**
+ * Error messages on a manifest derivative and every node below it, depth first. Autodesk often
+ * puts a failed translation's error on a child node and only a warning on the derivative itself.
+ */
+export function manifestErrors(derivative: AutodeskManifestDerivative): AutodeskManifestMessage[] {
+  const errors = derivative.messages.filter((message) => message.type === 'error')
+  const visit = (nodes: unknown) => {
+    for (const node of toArray(nodes)) {
+      const record = toRecord(node)
+      for (const message of toArray(record.messages).map(mapMessage)) {
+        if (message.type === 'error') errors.push(message)
+      }
+      visit(record.children)
+    }
+  }
+  visit(derivative.children)
+  return errors
+}
+
 function mapDerivative(value: unknown): AutodeskManifestDerivative {
   const derivative = toRecord(value)
   return {

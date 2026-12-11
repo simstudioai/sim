@@ -32,6 +32,7 @@ export interface AecQueryElementsParams
     AecPageParams,
     AecElementFilterParams {
   elementGroupId: string
+  versionNumber?: number | string
   propertyNames?: string
 }
 
