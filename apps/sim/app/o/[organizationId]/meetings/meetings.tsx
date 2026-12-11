@@ -43,6 +43,7 @@ function RestoreMeeting({ organizationId, meeting }: RestoreMeetingProps) {
   return (
     <Chip
       variant='border'
+      mobileCompact
       className='shrink-0'
       disabled={isPending}
       aria-label={`Restore ${meeting.title}`}
