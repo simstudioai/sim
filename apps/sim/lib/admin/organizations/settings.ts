@@ -10,7 +10,6 @@ import type {
   adminV1UpdateOrganizationDataRetentionContract,
   adminV1UpdateOrganizationSessionPolicyContract,
 } from '@/lib/api/contracts/v1/admin/organizations'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { getForeignWorkspaceTargetsReason } from '@/lib/billing/retention'
@@ -133,7 +132,6 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
 
     invalidateSessionPolicyCache(organizationId)
-    invalidateSecurityPolicyVersionCache(organizationId)
 
     recordAudit({
       workspaceId: null,

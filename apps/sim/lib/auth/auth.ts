@@ -73,7 +73,7 @@ import {
   SIM_CLI_CLIENT_ID,
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
-import { getMemberOrganizationId, getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
+import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
@@ -333,27 +333,12 @@ export const auth = betterAuth({
    */
   disabledPaths: ['/two-factor/get-totp-uri', '/two-factor/send-otp', '/two-factor/verify-otp'],
   session: {
-    cookieCache: {
-      enabled: true,
-      // Better Auth's default, and deliberately short: the cached session is a
-      // signed cookie that `getSession` returns WITHOUT re-reading the database,
-      // so this is the window in which a revoked, expired, or signed-out session
-      // still authenticates. Anything longer is an un-revocable credential — at
-      // 24h a sign-out on one device left every other surface looking signed in
-      // for a day while every database-backed check (socket handshakes, the
-      // desktop handoff) failed against a row that no longer existed. The
-      // `version` below only covers org-wide invalidation, so this TTL remains
-      // the only bound on per-device sign-out latency.
-      maxAge: 5 * 60, // 5 minutes in seconds
-      /**
-       * Embeds the member org's security-policy version. Bumping the version
-       * (policy change, org-wide revocation) invalidates every cached session
-       * cookie in the org on its next request, forcing a DB session read —
-       * revocation latency becomes the policy cache TTL, not the full `maxAge`.
-       */
-      version: async (session) =>
-        getSessionCookieCacheVersion(session as { userId?: string | null }, getAuthDatabase()),
-    },
+    /**
+     * Off, so every session read checks the session row. A cached session is a signed cookie that
+     * Better Auth trusts without reading the database, which let a signed-out, revoked or reset
+     * session keep authorizing requests until the cache expired.
+     */
+    cookieCache: { enabled: false },
     expiresIn: 30 * 24 * 60 * 60, // 30 days (how long a session can last overall)
     updateAge: 24 * 60 * 60, // 24 hours (how often to refresh the expiry)
     freshAge: 0,
@@ -1024,7 +1009,7 @@ export const auth = betterAuth({
     },
     /**
      * Re-sweeps sessions after `onPasswordReset`, catching one created while it ran (e.g. a social
-     * sign-in). Cookie-cached sessions survive until `cookieCache.maxAge`.
+     * sign-in).
      */
     revokeSessionsOnPasswordReset: true,
     /**
@@ -1945,11 +1930,10 @@ type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
  * Sign-in already refuses such a session, so this catches the ones that predate the requirement or
  * the membership: someone who joined, or whose organization turned the requirement on, while
  * signed in. Every one of their sessions and OAuth grants ends together, through the same
- * revocation as removal and suspension, so cached session cookies re-read the database at once and
- * an MCP client authorized from a session does not outlive it; the app's stale-session recovery
+ * revocation as removal and suspension, so an MCP client authorized from a session does not
+ * outlive it; the app's stale-session recovery
  * then sends them to sign in, where they are asked to enroll. Every server read of the current session
- * goes through this — `getSession` and the desktop pages that read the session directly to bypass
- * the cookie cache.
+ * goes through this — `getSession` and the desktop pages that read the session directly.
  *
  * A requirement that cannot be read leaves the session as it is. This is a sweep behind the
  * controls that fail closed — sign-in refuses an unenrolled member, and turning the requirement on
@@ -1971,7 +1955,6 @@ export async function enforceTwoFactorRequirement(
   const organizationId = await getMemberOrganizationId(session.user.id)
   try {
     if (!(await isTwoFactorRequiredForOrganization(organizationId))) return session
-    /** The cookie cache may predate an enrollment; only a fresh read can condemn the session. */
     if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
   } catch (error) {
     logger.error('Could not check the organization two-factor requirement', {

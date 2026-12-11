@@ -12,7 +12,6 @@ import type {
   UpdateOrganizationDataRetentionBody,
   UpdateOrganizationSessionPolicyBody,
 } from '@/lib/api/contracts/organization'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { CLEANUP_CONFIG } from '@/lib/billing/cleanup-dispatcher'
 import {
@@ -149,7 +148,6 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
     })
     requireOrganization(updated)
     invalidateSessionPolicyCache(input.organizationId)
-    invalidateSecurityPolicyVersionCache(input.organizationId)
     logger.info('Updated organization session policy', { organizationId: input.organizationId })
     return {
       data: { isEnterprise: true, configured: settings },

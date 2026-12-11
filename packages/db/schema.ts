@@ -2256,8 +2256,7 @@ export interface DataRetentionSettings {
  * defaults (30-day sliding sessions). `maxSessionHours` caps absolute session
  * lifetime from creation; `idleTimeoutHours` caps time between refreshes.
  * Enforced by clamping `session.expiresAt` in the Better Auth session
- * create/update database hooks; `securityPolicyVersion` invalidates cached
- * session cookies org-wide when bumped.
+ * create/update database hooks.
  */
 export interface SessionPolicySettings {
   /** Absolute session lifetime cap in hours from session creation. */
@@ -2274,11 +2273,10 @@ export const organization = pgTable('organization', {
   metadata: json('metadata'),
   sessionPolicySettings: json('session_policy_settings').$type<SessionPolicySettings>(),
   /**
-   * Monotonic counter embedded in the Better Auth cookie-cache version for
-   * this org's members. Bumped on any security-policy change or org-wide
-   * session revocation so every cached session cookie in the org is
-   * invalidated (falls through to a DB session read) within the policy
-   * cache TTL instead of the 24h cookie-cache lifetime.
+   * Monotonic counter bumped on any security-policy change or org-wide
+   * session revocation. Not read since session reads stopped using a cookie
+   * cache (every read checks the session row); kept until a contract
+   * migration drops it.
    */
   securityPolicyVersion: integer('security_policy_version').notNull().default(1),
   /**

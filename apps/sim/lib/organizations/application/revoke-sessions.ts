@@ -3,7 +3,6 @@ import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session } from '@sim/db/schema'
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -63,7 +62,6 @@ export const revokeOrganizationSessions = defineOrganizationConfigurationUseCase
         .where(eq(organization.id, input.organizationId))
       return deleted
     })
-    invalidateSecurityPolicyVersionCache(input.organizationId)
     return { revokedSessions: revoked.length, organizationName: org.name }
   },
   projectAudit: ({ input, result }) => ({

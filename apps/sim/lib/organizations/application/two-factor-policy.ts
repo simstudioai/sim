@@ -6,7 +6,6 @@ import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { revokeOAuthGrantsForUsers } from '@/lib/auth/oauth-access-token'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { invalidateTwoFactorPolicyCache } from '@/lib/auth/two-factor/policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
@@ -178,7 +177,6 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
     })
 
     invalidateTwoFactorPolicyCache(input.organizationId)
-    invalidateSecurityPolicyVersionCache(input.organizationId)
 
     /**
      * Recorded from the committed values before the read-back below, so a failure there cannot

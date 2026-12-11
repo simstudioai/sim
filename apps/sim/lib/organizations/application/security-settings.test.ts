@@ -20,7 +20,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   dns: vi.fn(),
-  invalidate: vi.fn(),
   invalidateSso: vi.fn(),
 }))
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
@@ -34,9 +33,6 @@ vi.mock('@/lib/auth/sso/domain-verification', async (importOriginal) => ({
   checkDomainTxtRecord: hoisted.dns,
 }))
 vi.mock('@/lib/auth/sso-policy', () => ({ invalidateSsoPolicyCache: hoisted.invalidateSso }))
-vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: hoisted.invalidate,
-}))
 
 import {
   addOrganizationDomain,
@@ -304,7 +300,6 @@ describe('organization session revocation', () => {
     expect(predicates).toContain('current-session')
     expect(predicates).toContain('platform-admin')
     expect(predicates).toContain('impersonatedBy')
-    expect(mocks.invalidate).toHaveBeenCalledWith('org')
     expect(mocks.audit).toHaveBeenCalledWith(
       organizationSecurityOperations.revokeSessions,
       null,

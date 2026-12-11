@@ -24,10 +24,6 @@ vi.mock('@/lib/auth/session-policy', () => ({
   invalidateSessionPolicyCache: vi.fn(),
 }))
 
-vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: vi.fn(),
-}))
-
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)

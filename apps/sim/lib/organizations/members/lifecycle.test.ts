@@ -6,14 +6,12 @@ import {
 } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockInvalidateVersion, mockInvalidateMembership } = vi.hoisted(() => ({
-  mockInvalidateVersion: vi.fn(),
+const { mockInvalidateMembership } = vi.hoisted(() => ({
   mockInvalidateMembership: vi.fn(),
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/auth/security-policy', () => ({
-  invalidateSecurityPolicyVersionCache: mockInvalidateVersion,
   invalidateMembershipCache: mockInvalidateMembership,
 }))
 

@@ -16,10 +16,7 @@ import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { getEmailSubject, renderEnterpriseSubscriptionEmail } from '@/components/emails'
-import {
-  invalidateMembershipCache,
-  invalidateSecurityPolicyVersionCache,
-} from '@/lib/auth/security-policy'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { deriveEnterpriseCreditLimits } from '@/lib/billing/enterprise-credit-limits'
 import {
   type EnterpriseProvisionPayload,
@@ -626,10 +623,7 @@ async function reconcileManualEnterpriseSubscription(
     prepaidCredits,
     effectiveUsageLimitCredits,
   } = coreResult
-  if (loggedOutOwnerId) {
-    invalidateMembershipCache(loggedOutOwnerId)
-    invalidateSecurityPolicyVersionCache(referenceId)
-  }
+  if (loggedOutOwnerId) invalidateMembershipCache(loggedOutOwnerId)
   const shouldAnnounce = hasCorrelatedOperation ? operationNewlyApplied : subscriptionNewlyInserted
 
   logger.info('[subscription.created] Upserted enterprise subscription', {
