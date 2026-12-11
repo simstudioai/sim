@@ -108,6 +108,7 @@ import {
   FivetranIcon,
   FlintIcon,
   FlowIcon,
+  FreshserviceIcon,
   GammaIcon,
   GaugeIcon,
   GithubIcon,
@@ -1461,6 +1462,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: FlowIcon,
+  },
+  freshservice: {
+    type: 'freshservice',
+    name: 'Freshservice',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: FreshserviceIcon,
+    preview: true,
   },
   function: {
     type: 'function',

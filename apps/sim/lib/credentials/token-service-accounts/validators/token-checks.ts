@@ -30,6 +30,12 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
+import {
+  freshserviceHeaders,
+  freshserviceUrl,
+  normalizeFreshserviceDomain,
+} from '@/tools/freshservice/utils'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 import { gongAuthorization } from '@/tools/gong/utils'
 import { GRANOLA_API_BASE, granolaHeaders } from '@/tools/granola/utils'
@@ -702,6 +708,21 @@ export const validateGammaServiceAccount = tokenCheckValidator({
   request: ({ apiToken }) => ({
     url: 'https://public-api.gamma.app/v1.0/themes?limit=1',
     headers: { 'X-API-KEY': apiToken, Accept: 'application/json' },
+  }),
+})
+
+/**
+ * Listing one ticket answers 200 for a valid key and 401 otherwise. An agent whose role or plan
+ * does not reach tickets gets a 403 that says so, which still proves the key; every other 403 (a
+ * locked or suspended account) rejects it. https://api.freshservice.com/#error
+ */
+export const validateFreshserviceServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshservice',
+  domain: ({ domain }) => normalizeFreshserviceDomain(domain ?? ''),
+  provesKey: isFreshserviceAccessError,
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshserviceUrl(domain, '/tickets', { per_page: 1 }),
+    headers: freshserviceHeaders({ accessToken: apiToken }),
   }),
 })
 

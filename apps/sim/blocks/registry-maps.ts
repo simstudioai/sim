@@ -118,6 +118,7 @@ import {
 import { FivetranBlock, FivetranBlockMeta } from '@/blocks/blocks/fivetran'
 import { FlintBlock, FlintBlockMeta, FlintV2Block } from '@/blocks/blocks/flint'
 import { FlowBlock, FlowBlockMeta } from '@/blocks/blocks/flow'
+import { FreshserviceBlock } from '@/blocks/blocks/freshservice'
 import { FunctionBlock } from '@/blocks/blocks/function'
 import { GammaBlock, GammaBlockMeta, GammaV2Block } from '@/blocks/blocks/gamma'
 import { GaugeBlock, GaugeBlockMeta } from '@/blocks/blocks/gauge'
@@ -637,6 +638,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   flint: FlintBlock,
   flint_v2: FlintV2Block,
   flow: FlowBlock,
+  freshservice: FreshserviceBlock,
   function: FunctionBlock,
   gamma: GammaBlock,
   gamma_v2: GammaV2Block,

@@ -1139,6 +1139,12 @@ const ZOOM_TOOL_IDS = ['zoom_get_meeting_recordings'] as const
 
 const ZOHO_DESK_TOOL_IDS = ['zoho_desk_get_attachment'] as const
 
+const FRESHSERVICE_TOOL_IDS = [
+  'freshservice_create_ticket',
+  'freshservice_reply_to_ticket',
+  'freshservice_add_ticket_note',
+] as const
+
 const WORDPRESS_TOOL_IDS = ['wordpress_upload_media'] as const
 
 const ELEVENLABS_TOOL_IDS = [
@@ -1840,6 +1846,9 @@ registerFamily(handlerLoaders, ZOOM_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
   return (await import('@/lib/internal/zoho-desk/execute-tool')).executeZohoDeskTool
+})
+registerFamily(handlerLoaders, FRESHSERVICE_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/freshservice/execute-tool')).executeFreshserviceTool
 })
 registerFamily(handlerLoaders, WORDPRESS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/wordpress/execute-tool')).executeWordPressTool
