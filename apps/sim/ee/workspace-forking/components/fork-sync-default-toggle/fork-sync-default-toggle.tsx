@@ -34,9 +34,7 @@ export function ForkSyncDefaultToggle({
       <div className='flex flex-col gap-1'>
         {/* No `htmlFor`: `ChipSwitch` is a radio group that takes no id; it carries its own `aria-label`. */}
         <Label>Sync new workflows by default</Label>
-        <p className='text-[var(--text-muted)] text-caption'>
-          Applies to every workspace in this fork lineage.
-        </p>
+        <p className='text-[var(--text-muted)] text-caption'>Applies to every connected fork.</p>
       </div>
       <ChipSwitch
         aria-label='Sync new workflows by default'

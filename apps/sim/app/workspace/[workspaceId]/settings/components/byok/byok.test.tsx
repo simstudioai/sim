@@ -227,9 +227,7 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'true:true:true'
     )
-    expect(container.textContent).toContain('every current and future workspace')
-    expect(container.textContent).toContain('untrusted Pi sandbox')
-    expect(container.textContent).toContain('Pi search still requires an explicit block key')
+    expect(container.textContent).toContain('Pi coding agents in every workspace can read this key')
 
     mocks.organizationResult.current.data.entitled = false
     act(() => root.render(<BYOK />))
@@ -237,9 +235,7 @@ describe('BYOK scope access', () => {
       'data-capabilities',
       'false:false:true'
     )
-    expect(container.textContent).toContain(
-      'An active organization plan is required to add or update them'
-    )
+    expect(container.textContent).toContain('requires an active organization plan')
 
     mocks.hostContext.current.viewer.isHostOrganizationAdmin = false
     act(() => root.render(<BYOK />))

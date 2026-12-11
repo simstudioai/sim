@@ -79,9 +79,7 @@ interface BYOKKeyManagerBaseProps {
   sections?: BYOKProviderSection[]
   /** Optional subtitle shown above the provider list. */
   description?: string
-  /** Human-readable scope used in key modal copy. */
-  scopeLabel?: string
-  /** Optional usage/security copy that replaces the add/update modal default. */
+  /** Optional security copy shown in the add/update modal. */
   keyUsageDescription?: string
   /** Consequence shown when deleting a provider's last stored key. */
   lastKeyDeleteMessage?: string
@@ -171,9 +169,8 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
     capabilities = DEFAULT_CAPABILITIES,
     sections,
     description,
-    scopeLabel = 'this workspace',
     keyUsageDescription,
-    lastKeyDeleteMessage = 'This workspace will revert to using platform hosted keys.',
+    lastKeyDeleteMessage = 'This workspace will go back to using Sim’s keys.',
     showSearch = true,
   } = props
 
@@ -425,12 +422,9 @@ export function BYOKKeyManager(props: BYOKKeyManagerProps) {
           )}
         </ChipModalHeader>
         <ChipModalBody>
-          <p className='px-2 text-[var(--text-secondary)] text-sm'>
-            {keyUsageDescription ??
-              (props.multiKey
-                ? `Requests are distributed evenly across all ${editingMeta?.name} keys in ${scopeLabel}. Your key is encrypted and stored securely.`
-                : `This key will be used for all ${editingMeta?.name} requests in ${scopeLabel}. Your key is encrypted and stored securely.`)}
-          </p>
+          {keyUsageDescription && (
+            <p className='px-2 text-[var(--text-secondary)] text-sm'>{keyUsageDescription}</p>
+          )}
           {editingEndpoint && (
             <ChipModalField
               type='input'

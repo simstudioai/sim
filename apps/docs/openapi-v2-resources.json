@@ -23573,7 +23573,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
+                "description": "Prevent members from using a personal API key  against this workspace."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -23581,7 +23581,7 @@
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Withhold cost and token spend from logs and member exports."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
@@ -23623,15 +23623,15 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent creating new workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent signing in to or using the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -23647,7 +23647,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from  accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -24151,7 +24151,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
+                "description": "Prevent members from using a personal API key  against this workspace."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24159,7 +24159,7 @@
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Withhold cost and token spend from logs and member exports."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
@@ -24201,15 +24201,15 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent creating new workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent signing in to or using the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -24225,7 +24225,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from  accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -24643,7 +24643,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
+                "description": "Prevent members from using a personal API key  against this workspace."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24651,7 +24651,7 @@
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Withhold cost and token spend from logs and member exports."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
@@ -24693,15 +24693,15 @@
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent creating new workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent signing in to or using the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -24717,7 +24717,7 @@
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from  accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
@@ -28390,7 +28390,7 @@
                   },
                   "disablePersonalApiKeys": {
                     "type": "boolean",
-                    "description": "Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access."
+                    "description": "Prevent members from using a personal API key  against this workspace."
                   },
                   "disableLogExport": {
                     "type": "boolean",
@@ -28398,7 +28398,7 @@
                   },
                   "hideCostInfo": {
                     "type": "boolean",
-                    "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                    "description": "Withhold cost and token spend from logs and member exports."
                   },
                   "disableKnowledgeBaseCreation": {
                     "type": "boolean",
@@ -28440,15 +28440,15 @@
                   },
                   "disableWorkspaceCreation": {
                     "type": "boolean",
-                    "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                    "description": "Prevent creating new workspaces."
                   },
                   "hideOrgMemberDirectory": {
                     "type": "boolean",
-                    "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                    "description": "Withhold the member directory. Members cannot see the names or email addresses of other members."
                   },
                   "disableCliAccess": {
                     "type": "boolean",
-                    "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                    "description": "Prevent signing in to or using the Sim CLI."
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",
@@ -28464,7 +28464,7 @@
                   },
                   "disableOAuthAppAccess": {
                     "type": "boolean",
-                    "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                    "description": "Prevent OAuth apps from  accessing this group's workspaces."
                   },
                   "disableKnowledgeBaseExport": {
                     "type": "boolean",

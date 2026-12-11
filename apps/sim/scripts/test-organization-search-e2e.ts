@@ -1055,9 +1055,9 @@ try {
         `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
       )
       await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
-      const claude = page.getByRole('checkbox', { name: /^Claude Claude on the web/ })
+      const claude = page.getByRole('checkbox', { name: 'Claude', exact: true })
       const commandLine = page.getByRole('checkbox', { name: /^Command-line apps/ })
-      const cursor = page.getByRole('checkbox', { name: /^Cursor/ })
+      const cursor = page.getByRole('checkbox', { name: 'Cursor', exact: true })
       await expect(claude).toBeChecked()
       await expect(commandLine).toBeChecked()
       await expect(cursor).not.toBeChecked()

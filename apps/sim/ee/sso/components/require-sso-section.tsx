@@ -19,13 +19,13 @@ const OPTIONS = [
 
 function describePolicy(policy: OrganizationSsoPolicy): string {
   if (policy.requireSso && !policy.isEnforced) {
-    return 'Nothing can satisfy the requirement right now, so it is not enforced. Restore an identity provider on a verified domain, or switch back to any method.'
+    return 'Not enforced. Add an identity provider on a verified domain.'
   }
   if (!policy.hasVerifiedProvider) {
     return 'Add an identity provider on a verified domain to require single sign-on.'
   }
   return policy.requireSso
-    ? 'Members sign in through your identity provider. Password and email sign-in are refused.'
+    ? 'Members can only sign in through your identity provider.'
     : 'Members can sign in with a password, email code, or your identity provider.'
 }
 
@@ -85,7 +85,7 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
       <SettingsSection label='Sign-in requirement'>
         <SettingRow
           label='Allowed sign-in methods'
-          labelTooltip='Owners can always sign in with a password, so a misconfigured identity provider never locks the organization out.'
+          labelTooltip='Owners can always sign in with a password.'
         >
           <ChipSwitch
             value={data.requireSso ? 'sso-only' : 'any'}

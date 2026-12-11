@@ -643,11 +643,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
                   </span>
                 </Tooltip.Trigger>
                 <Tooltip.Content className='max-w-[260px]'>
-                  <p>
-                    {
-                      "Your usage is above your plan's included amount, so on-demand can't be turned off yet. It turns off once usage drops below it — at the latest when your billing period resets."
-                    }
-                  </p>
+                  <p>{"Can't be turned off until your usage is back within your plan."}</p>
                 </Tooltip.Content>
               </Tooltip.Root>
             ) : (

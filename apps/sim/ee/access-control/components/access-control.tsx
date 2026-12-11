@@ -325,9 +325,7 @@ export function AccessControl({
             type='custom'
             title='Workspaces'
             hint={
-              newGroupIsDefault
-                ? undefined
-                : "Applies to all members of the selected workspaces. Restrict to specific people later from the group's Members section."
+              newGroupIsDefault ? undefined : 'Applies to all members of the selected workspaces.'
             }
           >
             {(aria) => (

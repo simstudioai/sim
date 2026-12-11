@@ -21,8 +21,7 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description:
-      'Prevent manual organization changes for provisioned members, and manual access changes on workspaces their directory groups are mapped to.',
+    description: 'Members and access managed by your identity provider can’t be changed in Sim.',
   },
   {
     key: 'disableJit',

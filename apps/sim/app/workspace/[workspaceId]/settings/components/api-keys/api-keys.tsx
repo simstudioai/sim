@@ -387,9 +387,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
                       <Chip leftIcon={CircleInfo} aria-label='About personal API keys' />
                     </Tooltip.Trigger>
                     <Tooltip.Content side='top' className='max-w-xs text-small'>
-                      Allow collaborators to authenticate with their own keys. Hosted usage is
-                      billed to this workspace, attributed to the key owner, and counted toward
-                      their member cap.
+                      Usage is billed to this workspace.
                     </Tooltip.Content>
                   </Tooltip.Root>
                 </div>

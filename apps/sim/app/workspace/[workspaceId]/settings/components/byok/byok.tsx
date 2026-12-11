@@ -559,21 +559,19 @@ export function BYOK() {
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Organization keys apply to all current and future workspaces unless a workspace adds its own key. An active organization plan is required to add or update them; existing keys can still be deleted.'
-      : 'Organization keys apply to all current and future workspaces unless a workspace adds its own key.'
+      ? 'Used by every workspace without its own key. Adding or updating keys requires an active organization plan.'
+      : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'
       : undefined
 
   const keyUsageDescription = isOrganizationScope
-    ? 'This key is available to executions in every current and future workspace attached to this organization unless the workspace has its own key for this provider. Create PR, Update PR, and Plan may pass it into the untrusted Pi sandbox; Pi search still requires an explicit block key. Your key is encrypted and stored securely.'
+    ? 'Pi coding agents in every workspace can read this key.'
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope
-    ? 'Workspaces without their own key will use their next available configured key source.'
-    : hostOrganizationId
-      ? 'This workspace will inherit an organization key when available, or use its next available configured key source.'
-      : 'This workspace will use its next available configured key source.'
+    ? 'Workspaces using this key will switch to another key if one is available.'
+    : 'This workspace will switch to another key if one is available.'
 
   return (
     <SettingsPanel
@@ -615,7 +613,6 @@ export function BYOK() {
           isDeleting={isDeleting}
           capabilities={capabilities}
           description={description}
-          scopeLabel={isOrganizationScope ? 'this organization' : 'this workspace'}
           keyUsageDescription={keyUsageDescription}
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}

@@ -382,7 +382,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
             title='Token'
             value={issuedSecret ?? ''}
             copyLabel='Copy token'
-            hint='Copy it into your identity provider now. Sim stores only a digest and cannot show it again.'
+            hint='Copy it into your identity provider now. You won’t see it again.'
           />
         </ChipModalBody>
         <ChipModalFooter

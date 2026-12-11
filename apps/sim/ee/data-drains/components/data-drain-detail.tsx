@@ -173,12 +173,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
 
           <SettingsSection label='Status'>
             <div className='flex items-center justify-between'>
-              <div className='flex flex-col gap-1'>
-                <Label htmlFor='data-drain-enabled'>Enabled</Label>
-                <p className='text-[var(--text-muted)] text-caption'>
-                  Disabled drains keep their cursor and resume where they left off.
-                </p>
-              </div>
+              <Label htmlFor='data-drain-enabled'>Enabled</Label>
               <Switch
                 id='data-drain-enabled'
                 checked={drain.enabled}

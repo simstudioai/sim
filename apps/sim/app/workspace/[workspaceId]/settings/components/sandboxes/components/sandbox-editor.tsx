@@ -176,8 +176,7 @@ export function SandboxStatus({
   if (strategy === 'runtime') {
     return (
       <p className='text-[var(--text-muted)] text-caption'>
-        Dependencies, system packages, and managed CLI tools install at run time on this deployment,
-        adding startup time per execution. Prebuilt sandboxes require E2B.
+        Packages install on every run, which adds startup time.
       </p>
     )
   }

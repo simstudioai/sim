@@ -214,7 +214,7 @@ export function VerifiedDomainsSection({
         text={[
           'Remove ',
           { text: pendingRemoval?.domain ?? '', bold: true },
-          '? This immediately disables SSO sign-in for anyone on that domain, because the proof is what grants your identity provider its authority. Verifying the domain again restores it.',
+          '? This immediately disables SSO sign-in  for anyone on that domain.',
         ]}
         confirm={{
           label: 'Remove',

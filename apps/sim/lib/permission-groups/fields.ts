@@ -405,7 +405,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-personal-api-keys',
     label: 'Personal API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using a personal API key against this workspace. OAuth apps are governed by OAuth App Access.',
+    hint: 'Prevent members from using a personal API key  against this workspace.',
   }),
   disableLogExport: booleanRestriction('capability', {
     scope: 'workspace',
@@ -419,7 +419,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'hide-cost-info',
     label: 'Execution Cost',
     category: 'Logs',
-    hint: 'Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected.',
+    hint: 'Withhold cost and token spend from logs and member exports.',
   }),
   disableKnowledgeBaseCreation: booleanRestriction('capability', {
     scope: 'workspace',
@@ -472,21 +472,21 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-workspace-creation',
     label: 'Workspace Creation',
     category: 'Collaboration',
-    hint: "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none.",
+    hint: 'Prevent creating new workspaces.',
   }),
   hideOrgMemberDirectory: booleanRestriction('capability', {
     scope: 'organization',
     id: 'hide-org-member-directory',
     label: 'Member Directory',
     category: 'Collaboration',
-    hint: "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace.",
+    hint: 'Withhold the member directory. Members cannot see the names or email addresses of other members.',
   }),
   disableCliAccess: booleanRestriction('capability', {
     scope: 'workspace-or-organization',
     id: 'disable-cli-access',
     label: 'CLI Access',
     category: 'Credentials & Access',
-    hint: "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group.",
+    hint: 'Prevent signing in to or using the Sim CLI.',
   }),
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
@@ -514,7 +514,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-oauth-app-access',
     label: 'OAuth App Access',
     category: 'Credentials & Access',
-    hint: "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access.",
+    hint: "Prevent OAuth apps from  accessing this group's workspaces.",
   }),
   disableKnowledgeBaseExport: booleanRestriction('capability', {
     scope: 'workspace',

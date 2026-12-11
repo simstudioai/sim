@@ -92,7 +92,7 @@ export function ActivitySummary({ summary, loading, error, onRetry }: ActivitySu
     {
       label: 'Chat runs',
       value: totals?.chatRuns.toLocaleString(),
-      description: 'Recorded executions in organization chats. Continuations count once.',
+      description: 'Chat runs in this period.',
     },
     {
       label: 'Chat members',
