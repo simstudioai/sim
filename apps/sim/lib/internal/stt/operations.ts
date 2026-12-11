@@ -11,7 +11,7 @@ import {
 } from '@/lib/core/security/input-validation.server'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { validateOpaqueModelInputProvenance } from '@/lib/execution/model-input-provenance'
-import { GEMINI_STT_DEFAULT_MODEL, type SttOperationInput } from '@/lib/internal/stt/schema'
+import type { SttOperationInput } from '@/lib/internal/stt/schema'
 import {
   isModelSafeWorkspaceFileKey,
   MODEL_UNSAFE_WORKSPACE_FILE_ERROR_MESSAGE,
@@ -870,7 +870,7 @@ async function transcribeWithGemini(
   duration?: number
   confidence?: number
 }> {
-  const requestedModel = model || GEMINI_STT_DEFAULT_MODEL
+  const requestedModel = model || 'gemini-2.5-flash'
   const modelName = getModelSuccessor(requestedModel) ?? requestedModel
 
   const estimatedSize = audioBuffer.length * 1.34

@@ -6,11 +6,6 @@ import {
 } from '@sim/testing/mocks/file-utils-server.mock'
 import { filesAuthorizationMock } from '@sim/testing/mocks/files-authorization.mock'
 import {
-  MockModelNotAllowedError,
-  permissionCheckMock,
-  permissionCheckMockFns,
-} from '@sim/testing/mocks/permission-check.mock'
-import {
   workspaceFileSecretProvenanceMock,
   workspaceFileSecretProvenanceMockFns,
 } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
@@ -31,7 +26,6 @@ vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock
 vi.mock('@/lib/uploads/utils/file', () => fileUtilsMock)
 vi.mock('@/lib/uploads/utils/file.server', () => fileUtilsServerMock)
 vi.mock('@/app/api/files/authorization', () => filesAuthorizationMock)
-vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
 vi.mock(
   '@/lib/uploads/contexts/workspace/file-secret-provenance',
   () => workspaceFileSecretProvenanceMock
@@ -111,23 +105,6 @@ describe('executeSttTool', () => {
         json: async () => ({ text: 'hello world', language: 'en', duration: 1.2 }),
       })
     )
-  })
-
-  it('refuses a Gemini model the permission group denies before downloading the audio', async () => {
-    permissionCheckMockFns.mockValidateModelProvider.mockRejectedValueOnce(
-      new MockModelNotAllowedError('gemini-3.8-flash')
-    )
-
-    const response = await executeSttTool(
-      createSttRequest(
-        { ...baseBody, provider: 'gemini', model: 'gemini-3.8-flash' },
-        new Headers(),
-        { toolId: 'stt_gemini' }
-      )
-    )
-
-    expect(response.status).toBe(403)
-    expect(inputValidationMockFns.mockSecureFetchWithPinnedIP).not.toHaveBeenCalled()
   })
 
   it('bounds the audioUrl download and rejects oversized responses cleanly', async () => {

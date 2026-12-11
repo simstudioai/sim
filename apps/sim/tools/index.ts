@@ -1743,6 +1743,27 @@ function getPrivateToolMetadataPolicy(toolId: string): PrivateToolMetadataPolicy
  * marks the parent unknown without replacing the tool's functional result; malformed metadata is
  * rejected inside the transport consumer and never committed to the parent.
  */
+/**
+ * Tools that send their input straight to a catalog model. The Agent, Router, Evaluator,
+ * Translate and guardrail paths check their model where they call the provider; these call it
+ * themselves, so the tool gate checks the model here, under the run's governed subject. A retired
+ * model is judged by the successor it now runs on.
+ */
+const DIRECT_MODEL_TOOL_IDS = new Set([
+  'vision_tool',
+  'vision_tool_v2',
+  'stt_gemini',
+  'stt_gemini_v2',
+])
+
+function getDirectModelForPermission(
+  toolId: string,
+  params: Record<string, unknown>
+): string | undefined {
+  if (!DIRECT_MODEL_TOOL_IDS.has(toolId)) return undefined
+  return typeof params.model === 'string' && params.model ? params.model : undefined
+}
+
 export async function executeTool(
   toolId: string,
   params: Record<string, any>,
@@ -1919,6 +1940,7 @@ async function executeToolImplementation(
           workspaceId: scope.workspaceId,
           toolId: normalizedToolId,
           toolKind,
+          model: getDirectModelForPermission(normalizedToolId, params),
           ctx: executionContext,
           signal: effectiveSignal,
         })

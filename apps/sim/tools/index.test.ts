@@ -19,6 +19,7 @@ import {
 } from '@sim/testing/mocks/internal-aws-credentials.mock'
 import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import {
+  MockModelNotAllowedError,
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
@@ -1592,6 +1593,22 @@ describe('executeTool Function', () => {
       '93.184.216.34',
       expect.objectContaining({ maxResponseBytes: 16 * 1024 * 1024 })
     )
+  })
+
+  it('refuses a Vision call whose model the permission group denies before the tool runs', async () => {
+    mockAssertPermissionsAllowed.mockImplementationOnce(async ({ model }: { model?: string }) => {
+      if (model) throw new MockModelNotAllowedError(model)
+    })
+
+    const result = await executeTool(
+      'vision_tool',
+      { apiKey: 'key', imageUrl: 'https://images.example.com/a.png', model: 'gpt-5.2' },
+      { executionContext: createToolExecutionContext({ userId: 'user-123' }) }
+    )
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('"gpt-5.2" is not allowed')
+    expect(mockExecuteInternalToolOperation).not.toHaveBeenCalled()
   })
 
   it('logs a permission database failure without exposing query details to the caller', async () => {
