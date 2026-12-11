@@ -29,6 +29,7 @@ describe('sign-in lockout in PostgreSQL and Redis', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     if (userIds.length) await db.delete(user).where(inArray(user.id, userIds))
   })
 
@@ -76,17 +77,24 @@ describe('sign-in lockout in PostgreSQL and Redis', () => {
     }
   }
 
-  it('refuses even the right password after six failures, and says when to retry', async () => {
+  it('refuses even the right password for 15 minutes after six failures', async () => {
     const { email } = await createUser()
     await fail(email, 6)
 
     const locked = await signIn(email)
     expect(locked.status).toBe(429)
-    expect(Number(locked.headers.get('Retry-After'))).toBeGreaterThan(0)
+    const retryAfter = Number(locked.headers.get('Retry-After'))
+    expect(retryAfter).toBeGreaterThan(14 * 60)
+    expect(retryAfter).toBeLessThanOrEqual(15 * 60)
     expect(await locked.json()).toMatchObject({
       message: expect.stringContaining('Too many failed sign-in attempts'),
     })
     expect((await signIn(email.toUpperCase())).status).toBe(429)
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 14 * 60_000 })
+    expect((await signIn(email)).status).toBe(429)
+    vi.setSystemTime(Date.now() + 60_000)
+    expect((await signIn(email)).status).toBe(200)
   })
 
   it('checks no more than six passwords sent at once', async () => {
@@ -124,10 +132,12 @@ describe('sign-in lockout in PostgreSQL and Redis', () => {
     expect((await signIn(email, newPassword)).status).toBe(200)
   })
 
-  it('stays locked when a malformed request follows', async () => {
+  it('neither counts nor clears on a request without a password', async () => {
     const { email } = await createUser()
-    await fail(email, 6)
-    await post('/sign-in/email', { email })
+    await fail(email, 5)
+    expect((await post('/sign-in/email', { email })).status).toBe(400)
+    await fail(email, 1)
+    expect((await post('/sign-in/email', { email })).status).toBe(400)
     expect((await signIn(email)).status).toBe(429)
   })
 

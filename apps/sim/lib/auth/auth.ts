@@ -1175,7 +1175,11 @@ export const auth = betterAuth({
             })
           }
 
-          if (ctx.path === '/sign-in/email' && requestEmail) {
+          if (
+            ctx.path === '/sign-in/email' &&
+            requestEmail &&
+            typeof ctx.body.password === 'string'
+          ) {
             await assertSignInNotLocked(requestEmail)
           }
 
