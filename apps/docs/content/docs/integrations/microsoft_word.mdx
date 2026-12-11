@@ -364,7 +364,18 @@ Download a Microsoft Word (.docx) document from OneDrive or SharePoint and retur
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `file` | file | The original .docx document, stored in execution files |
-| `metadata` | json | Document metadata \(documentId, name, mimeType, webViewLink, size, createdTime, modifiedTime, driveId, parentFolderId, createdBy, lastModifiedBy\) |
+| `metadata` | object | Metadata for the downloaded document |
+|   ↳ `documentId` | string | The drive item ID of the document |
+|   ↳ `name` | string | The document file name |
+|   ↳ `mimeType` | string | The document MIME type |
+|   ↳ `webViewLink` | string | Browser URL for opening the document |
+|   ↳ `size` | number | Document size in bytes |
+|   ↳ `createdTime` | string | ISO 8601 creation time |
+|   ↳ `modifiedTime` | string | ISO 8601 last modification time |
+|   ↳ `driveId` | string | ID of the drive holding the document \(pass as driveId for SharePoint\) |
+|   ↳ `parentFolderId` | string | ID of the folder containing the document |
+|   ↳ `createdBy` | object | Identity that created the document \(id, displayName\) |
+|   ↳ `lastModifiedBy` | object | Identity that last modified the document \(id, displayName\) |
 
 </ReferenceDetails>
 

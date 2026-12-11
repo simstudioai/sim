@@ -3,6 +3,7 @@ import type {
   MicrosoftWordDownloadResponse,
   MicrosoftWordToolParams,
 } from '@/tools/microsoft_word/types'
+import { DOCUMENT_METADATA_DETAIL_PROPERTIES } from '@/tools/microsoft_word/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const downloadTool: InternalToolConfig<
@@ -62,9 +63,26 @@ export const downloadTool: InternalToolConfig<
       },
     },
     metadata: {
-      type: 'json',
-      description:
-        'Document metadata (documentId, name, mimeType, webViewLink, size, createdTime, modifiedTime, driveId, parentFolderId, createdBy, lastModifiedBy)',
+      type: 'object',
+      description: 'Metadata for the downloaded document',
+      properties: {
+        documentId: { type: 'string', description: 'The drive item ID of the document' },
+        name: { type: 'string', description: 'The document file name', optional: true },
+        mimeType: { type: 'string', description: 'The document MIME type', optional: true },
+        webViewLink: {
+          type: 'string',
+          description: 'Browser URL for opening the document',
+          optional: true,
+        },
+        size: { type: 'number', description: 'Document size in bytes', optional: true },
+        createdTime: { type: 'string', description: 'ISO 8601 creation time', optional: true },
+        modifiedTime: {
+          type: 'string',
+          description: 'ISO 8601 last modification time',
+          optional: true,
+        },
+        ...DOCUMENT_METADATA_DETAIL_PROPERTIES,
+      },
     },
   },
 }
