@@ -284,12 +284,17 @@ export function reportRemovedComments(
       )
     )
   )
+  // Removed declarations never overlap and comments come in source order, so one forward pass
+  // over both finds the declaration around each comment.
+  const ranges = removed
+    .map((statement) => ({ start: statement.start ?? 0, end: statement.end ?? 0 }))
+    .sort((a, b) => a.start - b.start)
+  let next = 0
   for (const comment of comments) {
     const start = comment.start ?? 0
     const end = comment.end ?? start
-    const inside = removed.some(
-      (statement) => (statement.start ?? 0) <= start && end <= (statement.end ?? 0)
-    )
+    while (next < ranges.length && ranges[next].end < end) next++
+    const inside = next < ranges.length && ranges[next].start <= start
     if (!inside && !attached.has(comment.start)) continue
     reporter.report(
       'W_COMMENT_MOVED',
