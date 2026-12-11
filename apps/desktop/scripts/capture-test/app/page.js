@@ -34,11 +34,16 @@ function showResult(result) {
  * clock and plays zeros for a track that delivers nothing.
  */
 function meter(track) {
+  // Chromium cannot read a track that has ended, and macOS ends one it will not let the app hear.
+  if (track.readyState === 'ended') {
+    return { stop: async () => ({ ended: true, samples: 0, nonZero: 0, peak: 0, rms: 0 }) }
+  }
   const started = performance.now()
   const counts = { chunks: 0, samples: 0, nonZero: 0, peak: 0, squares: 0, firstChunkMs: null }
   const seconds = []
   let format = null
-  const reader = new MediaStreamTrackProcessor({ track: track.clone() }).readable.getReader()
+  const copy = track.clone()
+  const reader = new MediaStreamTrackProcessor({ track: copy }).readable.getReader()
   const reading = (async () => {
     for (;;) {
       const { done, value } = await reader.read()
@@ -62,6 +67,7 @@ function meter(track) {
   return {
     async stop() {
       await reader.cancel().catch(() => {})
+      copy.stop()
       const failure = await reading
       return {
         chunks: counts.chunks,
@@ -145,8 +151,8 @@ const PROMPTS = [
   'Several of these',
 ]
 
-async function methodStep(method, title, text, ready = 'Start') {
-  const choice = await ask(title, text, [ready, 'Skip'])
+async function methodStep(method, title, text) {
+  const choice = await ask(title, text, ['Start', 'Skip'])
   if (choice === 'Skip') return false
   for (;;) {
     show(title, 'Answer any macOS prompt. This takes about ten seconds, and the Mac will speak.')
@@ -261,6 +267,7 @@ async function reopened(name, method, streams) {
 
 async function bothStep(method, title, text, until) {
   if ((await ask(title, text, ['Start', 'Skip'])) === 'Skip') return
+  show(title, text)
   const result = await bothTracks(method, until)
   result.power = await bridge.power()
   showResult(result)
@@ -352,6 +359,7 @@ window.runCheck = async () => {
       ),
     },
   })
+  await bridge.done()
 }
 
 bridge.mode().then((mode) => {
