@@ -91,8 +91,12 @@ async function expireRedisFlags() {
   await getRedisClient().del(`oauth:dead:${getOAuthRefreshCoordinationIdentity(accountId)}`)
 }
 
-/** Every reconnect notice event still waiting, delivered the way the outbox worker would. */
-async function deliverPendingNotices() {
+/**
+ * Every reconnect notice event still waiting, delivered the way the outbox worker would. Each run
+ * must end as `expected`, so a handler that fails before its eligibility checks can't pass a test
+ * that expects no email.
+ */
+async function deliverPendingNotices(expected: 'completed' | 'pending' = 'completed') {
   const events = await db
     .select({ id: outboxEvent.id })
     .from(outboxEvent)
@@ -103,7 +107,9 @@ async function deliverPendingNotices() {
       )
     )
   for (const event of events) {
-    await processOutboxEventById(event.id, connectionReconnectNoticeOutboxHandlers)
+    expect(await processOutboxEventById(event.id, connectionReconnectNoticeOutboxHandlers)).toBe(
+      expected
+    )
   }
   return events.length
 }
@@ -469,7 +475,7 @@ describe('reconnect emails for managed grants', () => {
   it('gives the claim back when the email fails, so the retry sends it', async () => {
     mail.failWith = 'mail provider down'
     await breakManagedGrant()
-    await deliverPendingNotices()
+    await deliverPendingNotices('pending')
     expect(await managedMarker()).toBeNull()
 
     mail.failWith = null
