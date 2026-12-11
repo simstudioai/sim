@@ -285,8 +285,11 @@ export function handleSheetsFormat(input: unknown): {
 /** `revisions.list` page size: Google's documented maximum. */
 const REVISIONS_PAGE_SIZE = 1000
 
-/** Pages read when collecting a file's revision history, bounding it at 5,000 revisions. */
-const MAX_REVISION_PAGES = 5
+/** Most revisions collected from one file's history. */
+const MAX_REVISIONS = 5000
+
+/** Bounds the requests when Drive returns short pages that still carry a `nextPageToken`. */
+const MAX_REVISION_PAGES = 20
 
 interface GoogleDriveRevisionsPage {
   revisions?: GoogleDriveRevision[]
@@ -305,7 +308,8 @@ export function revisionsPageQuery(pageToken?: string): string {
 
 /**
  * Collects a file's revisions by following `nextPageToken`, oldest first as Drive returns
- * them, stopping after {@link MAX_REVISION_PAGES} pages. `fetchPage` throws on a failed page:
+ * them, until {@link MAX_REVISIONS} are collected or {@link MAX_REVISION_PAGES} pages are read.
+ * `fetchPage` throws on a failed page:
  * a failed first page rejects, while a failure on a later page returns the revisions already
  * collected. An aborted `signal` always rejects.
  */
@@ -331,9 +335,9 @@ export async function collectRevisions(
     }
     revisions.push(...(data.revisions ?? []))
     pageToken = data.nextPageToken
-    if (!pageToken) break
+    if (!pageToken || revisions.length >= MAX_REVISIONS) break
   }
-  return revisions
+  return revisions.slice(0, MAX_REVISIONS)
 }
 
 /** Fields requested for a shared drive (`drives` resource). */
