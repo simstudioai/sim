@@ -30,8 +30,8 @@ describe('sim-setup entry point', () => {
     expect(stderr).toContain('Usage:')
   })
 
-  it('does not tell a failed command other than the wizard that its progress is saved', () => {
-    const { status, stderr } = runCli(['add', 'integration', 'not-a-provider'])
+  it('does not tell a failed add that its progress is saved', () => {
+    const { status, stderr } = runCli(['add', 'email'])
 
     expect(status).toBe(1)
     expect(stderr).toContain('Setup failed')

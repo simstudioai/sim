@@ -6,7 +6,8 @@ const logger = createLogger('DeploymentSettings')
 
 /**
  * Problems with the secrets and keys the app reads, one message per setting: a required one
- * missing, an encryption key that is not 64 hex characters, or a secret under 32 characters.
+ * missing, an encryption key that is not 64 hex characters, or a required secret under 32
+ * characters (the length realtime enforces).
  * URLs and Redis are checked where they are parsed (the database URL may be role-specific).
  */
 export function deploymentSettingProblems(values: Record<string, string | undefined>): string[] {
@@ -22,7 +23,7 @@ export function deploymentSettingProblems(values: Record<string, string | undefi
     if (setting.kind === 'hexKey' && !isHexEncryptionKey(value)) {
       problems.push(`${setting.key} must be 64 hex characters (openssl rand -hex 32)`)
     }
-    if (setting.kind === 'secret' && value.length < 32) {
+    if (setting.kind === 'secret' && setting.required && value.length < 32) {
       problems.push(`${setting.key} must be at least 32 characters (openssl rand -hex 32)`)
     }
   }

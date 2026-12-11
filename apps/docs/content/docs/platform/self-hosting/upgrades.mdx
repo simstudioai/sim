@@ -103,7 +103,7 @@ If a pooler such as PgBouncer sits in front of the database, give migrations a d
 
 ```bash
 # Back up (use your POSTGRES_USER and POSTGRES_DB if you changed them)
-docker compose -f docker-compose.prod.yml exec -T db pg_dump -U postgres simstudio > "pre-upgrade-$(date +%F).sql"
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "pre-upgrade-$(date +%F).sql"
 
 # Set SIM_VERSION in .env to the target release, then:
 npx sim-setup update
@@ -170,7 +170,7 @@ Moving an existing Helm release onto a cloud example values file keeps its data 
 
 ```bash
 # Compose restore into the bundled database
-docker compose -f docker-compose.prod.yml exec -T db psql -U postgres simstudio < pre-upgrade-<date>.sql
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < pre-upgrade-<date>.sql
 ```
 
 ## When a migration fails

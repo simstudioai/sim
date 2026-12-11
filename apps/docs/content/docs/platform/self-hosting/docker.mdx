@@ -138,7 +138,7 @@ COMPOSE_FILE=docker-compose.prod.yml:external-db.yml
 
 ## Postgres on Compose
 
-The bundled `db` service is not published on a host port; `simstudio`, `realtime`, and `migrations` reach it as `db:5432` on the Compose network. To reach it from the host, use `docker compose -f docker-compose.prod.yml exec db psql -U postgres simstudio` (with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them), or publish it on loopback only and connect over an SSH tunnel:
+The bundled `db` service is not published on a host port; `simstudio`, `realtime`, and `migrations` reach it as `db:5432` on the Compose network. To reach it from the host, use `docker compose -f docker-compose.prod.yml exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'` (with your `POSTGRES_USER` and `POSTGRES_DB` if you changed them), or publish it on loopback only and connect over an SSH tunnel:
 
 ```yaml
 # db-port.yml — docker compose -f docker-compose.prod.yml -f db-port.yml up -d

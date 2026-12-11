@@ -44,9 +44,7 @@ export interface CronJob {
  * Reads `cronjobs.jobs` from the chart's values.yaml; `sync-self-hosting-docs` renders the same
  * jobs into the docs.
  *
- * Deliberately dependency-free rather than using a YAML parser: this runs in the
- * chart-validation CI job, which otherwise installs nothing — and a full install
- * there drags in native modules that have no business building for a lint job.
+ * Dependency-free rather than using a YAML parser, so the docs generator can import it cheaply.
  * The block has a fixed shape, and a job missing any field, or an empty result,
  * is an error, so a structural change fails loudly instead of silently passing.
  */

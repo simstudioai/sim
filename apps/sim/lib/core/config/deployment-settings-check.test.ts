@@ -41,6 +41,10 @@ describe('deploymentSettingProblems', () => {
     expect(deploymentSettingProblems({ ...valid, DATABASE_URL: undefined })).toEqual([])
   })
 
+  it('does not hold an optional secret such as CRON_SECRET to the 32-character minimum', () => {
+    expect(deploymentSettingProblems({ ...valid, CRON_SECRET: 'short-but-working' })).toEqual([])
+  })
+
   it('leaves optional settings alone when unset', () => {
     expect(
       deploymentSettingProblems({ ...valid, API_ENCRYPTION_KEY: '', CRON_SECRET: undefined })
