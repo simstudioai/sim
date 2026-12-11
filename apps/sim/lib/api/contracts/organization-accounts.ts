@@ -59,6 +59,11 @@ export const getOrganizationAccountsContract = defineRouteContract({
       availableMcpConnectors: z.array(managedMcpConnectorIdSchema),
       canManage: z.boolean(),
       indexingAvailable: z.boolean(),
+      /**
+       * For admins: how many people's connections need a reconnect, keyed by account option id or
+       * MCP server id. Integrations with none are absent.
+       */
+      needsReconnectCounts: z.record(z.string(), z.number().int().nonnegative()).optional(),
       viewerSavedAccounts: z
         .array(
           z.object({

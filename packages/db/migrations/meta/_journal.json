@@ -3459,6 +3459,13 @@
       "when": 1796848590546,
       "tag": "0494_api_query_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1796947550569,
+      "tag": "0495_connection_reauth_notified",
+      "breakpoints": true
     }
   ]
 }

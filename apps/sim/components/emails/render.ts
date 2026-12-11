@@ -32,6 +32,7 @@ import {
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
 import {
+  ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
@@ -187,6 +188,15 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+export async function renderConnectionNeedsReconnectEmail(params: {
+  recipientName?: string
+  providerName: string
+  connectionName?: string
+  reconnectLink: string
+}): Promise<string> {
+  return await render(ConnectionNeedsReconnectEmail(params))
 }
 
 export async function renderTriggerDisabledEmail(params: {

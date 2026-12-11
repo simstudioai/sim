@@ -291,6 +291,15 @@ export function ConnectedCredentialDetail({
           subtitle={display?.detailSubtitle ?? 'Connected service'}
         />
 
+        {credential.needsReconnect && (
+          <DetailSection title='Status'>
+            <span className='text-[var(--text-secondary)] text-small'>
+              This connection stopped working. Agents and workflows that use it will fail until it
+              is reconnected.
+            </span>
+          </DetailSection>
+        )}
+
         <DetailSection title='Credential ID'>
           <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy credential ID' />
         </DetailSection>

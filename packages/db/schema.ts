@@ -224,6 +224,11 @@ export const account = pgTable(
     refreshRevokedAt: timestamp('refresh_revoked_at'),
     refreshRevokedCode: text('refresh_revoked_code'),
     refreshRevokedTokenHash: text('refresh_revoked_token_hash'),
+    /**
+     * The `refresh_revoked_token_hash` its owner was emailed a reconnect link for, so one revocation
+     * is announced once however often it is re-probed. Cleared with the revocation.
+     */
+    refreshRevokedNotifiedHash: text('refresh_revoked_notified_hash'),
     createdAt: timestamp('created_at').notNull(),
     updatedAt: timestamp('updated_at').notNull(),
   },
@@ -7379,6 +7384,8 @@ export const credential = pgTable(
     providerSubjectId: text('provider_subject_id'),
     providerTenantId: text('provider_tenant_id'),
     managedOauthStatus: managedOauthCredentialStatusEnum('managed_oauth_status'),
+    /** When the owner was emailed that this grant needs a reconnect; a later `granted_at` owes another. */
+    reauthNotifiedAt: timestamp('reauth_notified_at'),
     grantedScopes: text('granted_scopes').array(),
     providerMetadata: jsonb('provider_metadata').$type<ManagedOAuthProviderMetadata>(),
     encryptedOauthTokenSet: text('encrypted_oauth_token_set'),

@@ -27,6 +27,7 @@ import {
   GOOGLE_SERVICE_ACCOUNT_EXCLUDED_SCOPES,
   isGoogleWorkloadIdentitySecret,
 } from '@/lib/credentials/google-workload-identity'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import {
   assessTokenRequestFailure,
   requestTokenWithRetry,
@@ -1318,8 +1319,28 @@ async function recordRefreshRevocation(
           : undefined
       )
     )
-    .returning({ id: account.id })
+    .returning({ id: account.id, notifiedHash: account.refreshRevokedNotifiedHash })
+  await queueRevocationNotices(marked, refreshTokenFingerprint(rejectedRefreshToken))
   return marked.length > 0
+}
+
+/**
+ * Queues the owner's reconnect email for rows whose revocation was not announced yet, so a
+ * re-probe of the same revocation queues nothing. Never fails the refresh that recorded it.
+ */
+async function queueRevocationNotices(
+  marked: { id: string; notifiedHash: string | null }[],
+  revokedTokenHash: string
+): Promise<void> {
+  const accountIds = marked.flatMap((row) =>
+    row.notifiedHash === revokedTokenHash ? [] : [row.id]
+  )
+  if (accountIds.length === 0) return
+  try {
+    await enqueueConnectionReconnectNotices(db, { kind: 'account', ids: accountIds })
+  } catch (error) {
+    logger.error('Failed to queue reconnect email for a revoked account', error, { accountIds })
+  }
 }
 
 /**
