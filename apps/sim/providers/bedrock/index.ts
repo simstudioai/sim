@@ -295,7 +295,17 @@ export const bedrockProvider: ProviderConfig = {
       const schema = request.responseFormat.schema || request.responseFormat
       const schemaName = request.responseFormat.name || 'response'
 
-      if (supportsNativeStructuredOutputs(request.model) && !request.tools?.length) {
+      /**
+       * Converse's native `outputConfig` and Claude's `output_config` (thinking effort) in
+       * `additionalModelRequestFields` have no documented way to combine, so a request that
+       * sets effort keeps it and takes the structured-output fallback below instead.
+       */
+      const thinkingSetsOutputConfig = Boolean(thinkingRequest?.setsOutputConfig)
+      if (
+        supportsNativeStructuredOutputs(request.model) &&
+        !request.tools?.length &&
+        !thinkingSetsOutputConfig
+      ) {
         outputConfig = {
           textFormat: {
             type: 'json_schema',

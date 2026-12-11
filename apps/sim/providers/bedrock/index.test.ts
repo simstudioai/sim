@@ -749,6 +749,63 @@ describe('bedrockProvider Claude prompt caching and thinking', () => {
     expect(result.timing?.timeSegments?.[0]?.thinkingContent).toBe('Look it up first.')
   })
 
+  it('never sends native structured output together with a thinking effort', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
+    providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => true)
+    const schema = {
+      type: 'object',
+      properties: { answer: { type: 'string' } },
+      required: ['answer'],
+    }
+    const structuredRequest = {
+      model: 'bedrock/anthropic.claude-opus-5-5',
+      messages: [{ role: 'user' as const, content: 'Hello' }],
+      responseFormat: { name: 'answer', schema },
+    }
+    try {
+      await bedrockProvider.executeRequest(structuredRequest)
+      expect(lastPayload()?.outputConfig).toBeDefined()
+
+      vi.mocked(ConverseCommand).mockClear()
+      await bedrockProvider.executeRequest({ ...structuredRequest, thinkingLevel: 'high' })
+
+      const payloads = vi.mocked(ConverseCommand).mock.calls.map(([payload]) => payload)
+      expect(payloads.length).toBeGreaterThan(0)
+      for (const payload of payloads) {
+        expect(payload.outputConfig).toBeUndefined()
+        expect(payload.additionalModelRequestFields).toMatchObject({
+          output_config: { effort: 'high' },
+        })
+      }
+      expect(
+        lastPayload()
+          ?.system?.map((block) => block.text)
+          .join('\n')
+      ).toContain(JSON.stringify(schema))
+    } finally {
+      providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => false)
+    }
+  })
+
+  it('runs a Claude block with no saved thinking level exactly as before', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => ({
+      ...adaptiveThinking,
+      default: 'medium',
+    }))
+
+    for (const thinkingLevel of [undefined, '']) {
+      await bedrockProvider.executeRequest({
+        model: 'bedrock/anthropic.claude-sonnet-4-6',
+        messages: [{ role: 'user', content: 'Hello' }],
+        temperature: 0.4,
+        thinkingLevel,
+      })
+      const payload = lastPayload()
+      expect(payload).not.toHaveProperty('additionalModelRequestFields')
+      expect(payload?.inferenceConfig).toEqual({ temperature: 0.4 })
+    }
+  })
+
   it('leaves a non-Claude model request unchanged when thinking and caching are asked for', async () => {
     providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => adaptiveThinking)
     vi.mocked(getModelCapabilities).mockReturnValueOnce({

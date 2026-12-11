@@ -14,6 +14,8 @@ interface BedrockThinkingRequest {
   maxTokens?: number
   /** Thinking rejects forced tool choice unless the model's capability allows it. */
   restrictsForcedTools: boolean
+  /** Whether the fields carry Claude's `output_config` (an effort level). */
+  setsOutputConfig: boolean
 }
 
 /**
@@ -56,6 +58,7 @@ export function buildBedrockThinkingRequest(
       },
       maxTokens: fitted.maxTokens,
       restrictsForcedTools,
+      setsOutputConfig: false,
     }
   }
 
@@ -71,5 +74,6 @@ export function buildBedrockThinkingRequest(
       ? { maxTokens: requestedMaxTokens || getMaxOutputTokensForModel(canonicalModelId) }
       : {}),
     restrictsForcedTools,
+    setsOutputConfig: Boolean(effort),
   }
 }
