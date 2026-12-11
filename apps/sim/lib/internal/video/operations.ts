@@ -46,7 +46,7 @@ export interface VideoOperationResult {
   model: string
   jobId?: string
   __falaiCostDollars?: number
-  __falaiBilling?: unknown
+  __falaiBilling?: FalAICostMetadata
 }
 
 async function authorizeVisualReference(
