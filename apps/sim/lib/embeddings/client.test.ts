@@ -16,15 +16,17 @@ import {
   MAX_EMBEDDING_SUCCESS_RESPONSE_BYTES,
 } from '@/lib/embeddings/client'
 
-const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck } = vi.hoisted(() => ({
-  quotaGates: new Set<string>(),
-  mockAdmit: vi.fn(),
-  mockCooldown: vi.fn(),
-  mockQuotaCheck: vi.fn(),
-}))
+const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck, ProviderQuotaExhaustedError } =
+  vi.hoisted(() => ({
+    quotaGates: new Set<string>(),
+    mockAdmit: vi.fn(),
+    mockCooldown: vi.fn(),
+    mockQuotaCheck: vi.fn(),
+    ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  }))
 vi.mock('@/lib/core/rate-limiter/provider-admission', () => ({
   waitForProviderAdmission: mockAdmit,
-  ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  ProviderQuotaExhaustedError,
   PROVIDER_QUOTA_COOLDOWN_MS: 300_000,
   isProviderQuotaExhausted: mockQuotaCheck,
   recordProviderCooldown: mockCooldown,
@@ -101,7 +103,10 @@ beforeEach(() => {
     .mockImplementation(async (identity: { credentialFingerprint: string }) =>
       quotaGates.has(identity.credentialFingerprint)
     )
-  mockAdmit.mockReset().mockResolvedValue(undefined)
+  /** Like the real admission, an open quota pause refuses the credential before any request. */
+  mockAdmit.mockReset().mockImplementation(async (identity: { credentialFingerprint: string }) => {
+    if (quotaGates.has(identity.credentialFingerprint)) throw new ProviderQuotaExhaustedError()
+  })
   mockCooldown.mockReset()
   mockCooldown.mockImplementation(
     async (identity: { credentialFingerprint: string }, _waitMs: number, quota: boolean) => {
