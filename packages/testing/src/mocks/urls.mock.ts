@@ -145,8 +145,10 @@ function isOllamaReachableImpl(): boolean {
 }
 
 function isOllamaAvailableImpl(): boolean {
+  const allowed = envFlagsMock.getAllowedModelProvidersFromEnv()
   return (
     !envFlagsMock.getBlacklistedProvidersFromEnv().includes('ollama') &&
+    (allowed === null || allowed.includes('ollama')) &&
     urlsMockFns.mockIsOllamaReachable()
   )
 }

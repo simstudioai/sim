@@ -66,7 +66,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for workflow test checks, and for meeting summaries when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or the deployment holds a platform key for its provider (otherwise summaries use `claude-sonnet-5-5`). Defaults to `claude-sonnet-5-5`. Set it when the deployment cannot reach Anthropic directly, e.g. `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS` or `BLACKLISTED_MODELS` hides, falls back to `claude-sonnet-5-5` with a warning in the app log. Blocks that already name a model keep it |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for workflow test checks, and for meeting summaries when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or the deployment holds a platform key for its provider (otherwise summaries use `claude-sonnet-5-5`). Defaults to `claude-sonnet-5-5`. Set it when the deployment cannot reach Anthropic directly, e.g. `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to `claude-sonnet-5-5` with a warning in the app log. Blocks that already name a model keep it |
 
 ### Catalog visibility
 
@@ -74,6 +74,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 |----------|-------------|
 | `BLACKLISTED_PROVIDERS` | Comma-separated provider IDs to hide from the model pickers, e.g. `openai,anthropic` |
 | `BLACKLISTED_MODELS` | Comma-separated model names or prefixes to hide, e.g. `gpt-4,claude-*` |
+| `ALLOWED_MODEL_PROVIDERS` | Comma-separated provider IDs to allow, e.g. `bedrock`. Every other provider is hidden from the model pickers and refused at run time, including providers added in later Sim releases, and `BLACKLISTED_PROVIDERS` still hides providers on top of it there. It also limits embedding providers: knowledge-base embeddings and the Embeddings block refuse a provider it leaves out, and without `google` Sim sends no knowledge-base images or Copilot audio and video to Gemini. List `cohere` to allow Cohere embeddings. It does not cover AI field generation, Mistral OCR, or Cohere reranking of knowledge search. Unknown IDs are ignored with a warning in the app log; a list that leaves no provider usable hides every model, with an error in the app log. Empty or unset allows every provider |
 | `PREVIEW_BLOCKS` | Comma-separated preview block types to reveal, e.g. `gmail_v2`. Empty or unset hides every preview block |
 
 ### AWS Bedrock

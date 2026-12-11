@@ -227,6 +227,7 @@ app:
     # LLM Provider/Model Restrictions (leave empty if not restricting)
     BLACKLISTED_PROVIDERS: ""                            # Comma-separated provider IDs to hide from UI (e.g., "openai,anthropic,google")
     BLACKLISTED_MODELS: ""                               # Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
+    ALLOWED_MODEL_PROVIDERS: ""                          # Comma-separated provider IDs to allow (e.g., "bedrock"); every other model and embedding provider is hidden and refused. Empty = all allowed.
     DEFAULT_MODEL: ""                                    # Model new Agent, Router and Evaluator blocks start on (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Empty = claude-sonnet-5-5
     ALLOWED_MCP_DOMAINS: ""                              # Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
     MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: ""       # Set to "true" to identify Sim to MCP OAuth servers with a client ID metadata document instead of dynamic registration. Needs an HTTPS app URL reachable from the internet

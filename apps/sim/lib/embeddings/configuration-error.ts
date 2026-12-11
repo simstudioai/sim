@@ -8,11 +8,10 @@ export class EmbeddingConfigurationError extends OrchestrationError {
   readonly recovery =
     'Configure an embedding provider, or read authorized original documents directly.'
 
-  constructor() {
-    super(
-      'conflict',
-      'Semantic retrieval is unavailable because its embedding provider is not configured.'
-    )
+  constructor(
+    message = 'Semantic retrieval is unavailable because its embedding provider is not configured.'
+  ) {
+    super('conflict', message)
     this.name = 'EmbeddingConfigurationError'
   }
 }

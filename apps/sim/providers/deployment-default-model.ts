@@ -1,6 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { env } from '@/lib/core/config/env'
-import { getBlacklistedProvidersFromEnv } from '@/lib/core/config/env-flags'
+import {
+  getAllowedModelProvidersFromEnv,
+  getBlacklistedProvidersFromEnv,
+} from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
@@ -46,8 +50,10 @@ function rejectionReason(model: string, blockedProviders: readonly string[]): st
   if (getModelSunsetStatus(model) === 'deprecated') return 'the provider has retired it'
   if (isEvaluationModel(model)) return 'it only serves evaluation requests, not chat'
   const provider = findProviderFromModel(model)
-  if (provider && blockedProviders.includes(provider.toLowerCase())) {
-    return 'its provider is in BLACKLISTED_PROVIDERS'
+  if (provider && isModelProviderHidden(provider)) {
+    return blockedProviders.includes(provider.toLowerCase())
+      ? 'its provider is in BLACKLISTED_PROVIDERS'
+      : 'its provider is not in ALLOWED_MODEL_PROVIDERS'
   }
   const ids = provider === 'ollama' ? [model, model.replace(/^ollama\//i, '')] : [model]
   if (ids.some(isModelBlacklisted)) return 'it is in BLACKLISTED_MODELS'
@@ -65,7 +71,13 @@ function rejectionReason(model: string, blockedProviders: readonly string[]): st
 export function resolveDeploymentDefaultModel(): string {
   const configured = env.DEFAULT_MODEL?.trim() ?? ''
   const blockedProviders = getBlacklistedProvidersFromEnv()
-  const inputs = [configured, blockedProviders.join(','), env.BLACKLISTED_MODELS ?? ''].join('\n')
+  const allowedProviders = getAllowedModelProvidersFromEnv()
+  const inputs = [
+    configured,
+    blockedProviders.join(','),
+    allowedProviders?.join(',') ?? '',
+    env.BLACKLISTED_MODELS ?? '',
+  ].join('\n')
   if (resolved?.inputs === inputs) return resolved.model
 
   let model = DEFAULT_BLOCK_MODEL

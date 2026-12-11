@@ -1,5 +1,7 @@
 import {
+  EMBEDDING_PROVIDER_ALLOWLIST_IDS,
   type FallbackFactories,
+  isEmbeddingProviderAllowed,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   wireFallback,
 } from '@sim/deployment-config/env-capabilities'
@@ -12,7 +14,11 @@ import { getBYOKKey } from '@/lib/api-key/byok'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { getDefaultBedrockRegion } from '@/lib/core/config/aws'
 import { env, envNumber } from '@/lib/core/config/env'
-import { isBedrockDeploymentCredentialsEnabled, isHosted } from '@/lib/core/config/env-flags'
+import {
+  getAllowedModelProvidersFromEnv,
+  isBedrockDeploymentCredentialsEnabled,
+  isHosted,
+} from '@/lib/core/config/env-flags'
 import { isQuotaExhaustionBody } from '@/lib/core/errors/provider-quota'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -378,7 +384,20 @@ function resolveKeyedProvider(
 }
 
 /**
- * Azure OpenAI takes over for OpenAI models when fully configured, but only
+ * Refuses an embedding provider `ALLOWED_MODEL_PROVIDERS` leaves out, before any key is read or
+ * request sent. `BLACKLISTED_PROVIDERS` does not apply here: it has only ever hidden chat
+ * providers, and applying it now would stop embeddings on a deployment that blacklists the
+ * provider its knowledge bases embed with.
+ */
+function assertEmbeddingProviderAllowed(provider: EmbeddingProviderKind): void {
+  if (isEmbeddingProviderAllowed(provider, getAllowedModelProvidersFromEnv())) return
+  throw new EmbeddingConfigurationError(
+    `Embeddings from ${provider} are unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}.`
+  )
+}
+
+/**
+ * Azure OpenAI takes over for OpenAI models when fully configured and allowed, but only
  * when the caller has not supplied its own key. A user-pasted OpenAI key must
  * always go to OpenAI.
  */
@@ -388,6 +407,7 @@ function resolveAzureProvider(
   dimensions: number
 ): ResolvedProvider | null {
   if (info.provider !== 'openai') return null
+  if (!isEmbeddingProviderAllowed('azure-openai', getAllowedModelProvidersFromEnv())) return null
   const apiKey = env.AZURE_OPENAI_API_KEY
   const endpoint = env.AZURE_OPENAI_ENDPOINT
   const apiVersion = env.AZURE_OPENAI_API_VERSION
@@ -468,6 +488,7 @@ async function resolveProvider(
   const dimensions = resolveDimensions(info, options.dimensions)
 
   if (options.transport === 'openrouter') {
+    assertEmbeddingProviderAllowed('openrouter')
     if (info.provider !== 'openai') {
       throw new Error(`OpenRouter transport does not support catalog provider: ${info.provider}`)
     }
@@ -488,6 +509,7 @@ async function resolveProvider(
    * would have made this stricter than the selector that offers the models.
    */
   if (info.provider === 'ollama') {
+    assertEmbeddingProviderAllowed('ollama')
     if (!isOllamaReachable()) {
       throw new EmbeddingConfigurationError()
     }
@@ -511,6 +533,7 @@ async function resolveProvider(
   }
 
   if (info.provider === 'bedrock') {
+    assertEmbeddingProviderAllowed('bedrock')
     return resolveBedrockProvider(model, info, dimensions, options)
   }
 
@@ -519,6 +542,7 @@ async function resolveProvider(
     if (azure) return azure
   }
 
+  assertEmbeddingProviderAllowed(info.provider)
   const { apiKey, isBYOK } = options.apiKey
     ? { apiKey: options.apiKey, isBYOK: true }
     : await resolveProviderKey(info.provider, options.workspaceId)
@@ -1202,6 +1226,7 @@ export async function embedOpenRouter(
   options: OpenRouterEmbedOptions
 ): Promise<EmbedResult> {
   if (texts.length === 0) throw new Error('At least one embedding input is required')
+  assertEmbeddingProviderAllowed('openrouter')
   if (!options.apiKey) throw new Error('OpenRouter API key is required')
   if (!Number.isInteger(options.maxInputTokens) || options.maxInputTokens <= 0) {
     throw new Error('OpenRouter max input tokens must be a positive integer')

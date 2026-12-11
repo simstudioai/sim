@@ -1,4 +1,4 @@
-import { resetEnvMock, setEnv } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,7 @@ import {
   isEmbeddingQuotaExhaustion,
   MAX_EMBEDDING_SUCCESS_RESPONSE_BYTES,
 } from '@/lib/embeddings/client'
+import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
 
 const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck, ProviderQuotaExhaustedError } =
   vi.hoisted(() => ({
@@ -137,6 +138,7 @@ afterEach(() => {
   global.fetch = originalFetch
   vi.useRealTimers()
   resetEnvMock()
+  resetEnvFlagsMock()
 })
 
 describe('embedding cancellation', () => {
@@ -515,6 +517,61 @@ describe('embedOpenRouter', () => {
     ).rejects.toThrow('Embedding output')
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ALLOWED_MODEL_PROVIDERS', () => {
+  function allowProviders(ids: string) {
+    // The knowledge fallback chain reads env; every other path reads it through env-flags.
+    setEnv({ ALLOWED_MODEL_PROVIDERS: ids })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(ids.split(','))
+  }
+
+  it('refuses an embedding provider the list leaves out before any request is sent', async () => {
+    allowProviders('bedrock')
+
+    for (const model of ['text-embedding-3-small', 'gemini-embedding-001']) {
+      const error = await embed(['hello'], {
+        model,
+        apiKey: 'caller-key',
+        projectInputs: null,
+      }).catch((e) => e)
+      expect(error).toBeInstanceOf(EmbeddingConfigurationError)
+      expect(error.message).toContain('ALLOWED_MODEL_PROVIDERS')
+    }
+    await expect(
+      embedOpenRouter(['hello'], {
+        model: 'openai/text-embedding-3-small',
+        apiKey: 'or-test',
+        maxInputTokens: 8192,
+        projectInputs: null,
+      })
+    ).rejects.toBeInstanceOf(EmbeddingConfigurationError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('embeds with OpenAI rather than an Azure override the list leaves out', async () => {
+    allowProviders('openai')
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-test',
+      AZURE_OPENAI_ENDPOINT: 'https://example.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-10-21',
+      OPENAI_API_KEY: 'openai-test',
+      OPENROUTER_API_KEY: 'or-test',
+    })
+    fetchMock.mockImplementation(async () => jsonResponse(openAIBody([[1, 2]])))
+
+    await embed(['hello'], { model: 'text-embedding-3-small', projectInputs: null })
+    await embedKnowledgeForDeployment(
+      ['hello'],
+      { model: 'text-embedding-3-small', dimensions: 1536, projectInputs: null },
+      false
+    )
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.openai.com/v1/embeddings',
+      'https://api.openai.com/v1/embeddings',
+    ])
   })
 })
 
