@@ -11,6 +11,12 @@ describe('normalizeAttendees', () => {
     ).toEqual([{ email: 'a@example.com' }, { email: 'b@example.com' }])
   })
 
+  it('keeps an optional guest optional', () => {
+    expect(
+      normalizeAttendees([{ email: 'a@example.com', optional: true, responseStatus: 'accepted' }])
+    ).toEqual([{ email: 'a@example.com', optional: true }])
+  })
+
   it('reads a list that arrives as JSON text', () => {
     expect(normalizeAttendees('["a@example.com","b@example.com"]')).toEqual([
       { email: 'a@example.com' },

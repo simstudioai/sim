@@ -16,6 +16,8 @@ import type { ToolConfig, ToolOutputProperty } from '@/tools/types'
 
 type EventDateTime = GoogleCalendarEventRequestBody['start']
 
+type AttendeeInput = NonNullable<GoogleCalendarEventRequestBody['attendees']>[number]
+
 const DEFAULT_TIME_ZONE = 'America/Los_Angeles'
 const TZ_OFFSET_PATTERN = /([+-]\d{2}:?\d{2}|Z)$/
 
@@ -49,13 +51,14 @@ export function buildEventDateTime(value: string, timeZone: string | undefined):
 }
 
 /**
- * Normalizes attendees into `[{ email }]`: comma-separated emails, a list of emails or of another
+ * Normalizes attendees into `[{ email, optional? }]`: comma-separated emails, a list of emails or of another
  * event's attendee objects, or either list as JSON text. Entries without an email are skipped.
  */
-export function normalizeAttendees(attendees: unknown): Array<{ email: string }> {
+export function normalizeAttendees(attendees: unknown): AttendeeInput[] {
   return attendeeEntries(attendees).flatMap((entry) => {
-    const email = trimmed(isRecordLike(entry) ? entry.email : entry)
-    return email ? [{ email }] : []
+    const guest: Record<string, unknown> = isRecordLike(entry) ? entry : { email: entry }
+    const email = trimmed(guest.email)
+    return email ? [{ email, ...(guest.optional === true && { optional: true }) }] : []
   })
 }
 
