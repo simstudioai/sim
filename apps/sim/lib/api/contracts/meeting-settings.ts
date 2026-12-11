@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { defineRouteContract } from '@/lib/api/contracts'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 
 const params = z.object({ id: organizationIdSchema })
 
