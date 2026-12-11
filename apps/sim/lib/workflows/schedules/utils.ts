@@ -132,7 +132,7 @@ export function getScheduleTimeValues(starterBlock: BlockState): {
 
   // Get weekly config
   const weeklyDayStr = getSubBlockValue(starterBlock, 'weeklyDay') || 'MON'
-  const weeklyDay = DAY_MAP[weeklyDayStr] || 1
+  const weeklyDay = DAY_MAP[weeklyDayStr] ?? 1
   const weeklyTime = parseTimeString(getSubBlockValue(starterBlock, 'weeklyDayTime'))
 
   // Get monthly config
