@@ -34,7 +34,7 @@ function kbRecord(sysId: string, workflowState?: string): Record<string, unknown
 const mockFetch = vi.fn()
 
 beforeEach(() => {
-  mockFetch.mockReset()
+  mockFetch.mockReset().mockImplementation(async () => jsonResponse({ result: [] }))
   vi.stubGlobal('fetch', mockFetch)
 })
 
@@ -145,9 +145,9 @@ describe('servicenowConnector.listDocuments', () => {
     expect(list.documents).toHaveLength(1)
     expect(list.nextCursor).toBe('100')
 
-    mockFetch.mockResolvedValueOnce(jsonResponse({ result: [] }))
     await servicenowConnector.listDocuments('key', { ...KB_CONFIG, maxItems: '500' }, '100')
-    expect(lastRequestUrl().searchParams.get('sysparm_offset')).toBe('100')
+    const [secondPageUrl] = mockFetch.mock.calls[1]
+    expect(new URL(secondPageUrl as string).searchParams.get('sysparm_offset')).toBe('100')
   })
 })
 
@@ -176,7 +176,10 @@ const rowSysId = (id: number) => id.toString(16).padStart(32, '0')
  * Serves `rows` the way the Table API documents: the limit and offset select a
  * window first, and rows the user cannot read are then left out of it.
  */
-function serveTable(rows: FakeRow[], headers?: (rowCount: number) => Record<string, string>) {
+function serveTable(
+  rows: FakeRow[],
+  headers = (): Record<string, string> => ({ 'X-Total-Count': String(rows.length) })
+) {
   mockFetch.mockImplementation(async (input: string) => {
     const params = new URL(input).searchParams
     const offset = Number(params.get('sysparm_offset'))
@@ -190,18 +193,18 @@ function serveTable(rows: FakeRow[], headers?: (rowCount: number) => Record<stri
             sys_updated_on: field(row.updatedOn),
           })),
       },
-      { headers: headers ? headers(rows.length) : { 'X-Total-Count': String(rows.length) } }
+      { headers: headers() }
     )
   })
 }
 
 /** Runs a listing to its end the way the sync engine does. */
-async function listAll(afterPage?: (page: number) => void, maxItems = '1000') {
+async function listAll(afterPage?: (page: number) => void, maxItems = '2000') {
   const syncContext: Record<string, unknown> = {}
   const listed = new Set<string>()
   let cursor: string | undefined
   let mayDelete = true
-  for (let page = 0; page < 15; page++) {
+  for (let page = 0; page < 40; page++) {
     const list = await servicenowConnector.listDocuments(
       'key',
       { ...KB_CONFIG, maxItems },
@@ -217,68 +220,135 @@ async function listAll(afterPage?: (page: number) => void, maxItems = '1000') {
   throw new Error('the listing never ended')
 }
 
+const visibleIds = (rows: FakeRow[]) =>
+  new Set(rows.filter((row) => !row.hidden).map((row) => rowSysId(row.id)))
+
 describe('servicenowConnector listing end', () => {
-  it('reads past short and empty pages of rows the user cannot see', async () => {
-    const rows = fakeRows(350)
-    for (const row of rows) row.hidden = row.id < 3 || (row.id >= 100 && row.id < 200)
+  it.each<[string, number, (id: number) => boolean]>([
+    ['a few of the newest', 250, (id) => id < 3],
+    ['a whole page in the middle', 350, (id) => id >= 100 && id < 200],
+    ['the newest thousand', 1300, (id) => id < 1000],
+    ['the oldest page', 250, (id) => id >= 150],
+    ['all but one', 250, (id) => id !== 120],
+    ['none', 200, () => false],
+  ])('reads every record when the user cannot see %s', async (_name, count, hidden) => {
+    const rows = fakeRows(count)
+    for (const row of rows) row.hidden = hidden(row.id)
     serveTable(rows)
 
     const { listed, mayDelete } = await listAll()
 
-    expect(listed).toEqual(new Set(rows.filter((r) => !r.hidden).map((r) => rowSysId(r.id))))
+    expect(listed).toEqual(visibleIds(rows))
     expect(mayDelete).toBe(true)
   })
 
-  it.each<[string, (rowCount: number) => Record<string, string>]>([
-    ['no total', () => ({})],
-    [
-      'a next page',
-      (rowCount) => ({ 'X-Total-Count': String(rowCount), Link: '<https://x/>;rel="next"' }),
-    ],
-  ])('ends but deletes nothing when the instance reports %s', async (_name, headers) => {
+  it('reads past a hidden page that a total without hidden rows calls the end', async () => {
+    const rows = fakeRows(350)
+    for (const row of rows) row.hidden = row.id === 5 || (row.id >= 200 && row.id < 300)
+    serveTable(rows, () => ({ 'X-Total-Count': '249' }))
+
+    const { listed } = await listAll()
+
+    expect(listed).toEqual(visibleIds(rows))
+  })
+
+  it('can delete when every record was saved in the same second', async () => {
+    serveTable(fakeRows(250).map((row) => ({ ...row, updatedOn: stamp(0) })))
+
+    expect((await listAll()).mayDelete).toBe(true)
+  })
+
+  it('ends but deletes nothing when the instance reports no total', async () => {
     const rows = fakeRows(150)
-    rows[3].hidden = true
-    serveTable(rows, headers)
+    serveTable(rows, () => ({}))
 
     const { listed, mayDelete } = await listAll()
 
-    expect(listed.size).toBe(149)
+    expect(listed.size).toBe(150)
     expect(mayDelete).toBe(false)
   })
 
-  it('deletes nothing when rows leave the result set while it is read', async () => {
-    const rows = fakeRows(250)
+  it('rereads records that move back a page as others leave the result set', async () => {
+    const rows = fakeRows(350)
     serveTable(rows)
 
     const { listed, mayDelete } = await listAll((page) => {
-      if (page === 0) rows.splice(0, 5)
+      if (page === 1) rows.splice(0, 5)
+    })
+
+    expect(listed.size).toBe(350)
+    expect(mayDelete).toBe(true)
+  })
+
+  it('keeps reading from the top while records go on leaving the result set', async () => {
+    const rows = fakeRows(500)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page < 6) rows.splice(0, 40)
+    })
+
+    expect([...visibleIds(rows)].filter((id) => !listed.has(id))).toEqual([])
+    expect(mayDelete).toBe(true)
+  })
+
+  it('deletes nothing on resuming from a cursor saved before this evidence was kept', async () => {
+    serveTable(fakeRows(150))
+
+    const list = await servicenowConnector.listDocuments('key', { ...KB_CONFIG }, '100')
+
+    expect(list).toMatchObject({ hasMore: false, reconciliationSafe: false })
+  })
+
+  it('deletes nothing when too many records leave to reread', async () => {
+    const rows = fakeRows(350)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page === 0) rows.splice(0, 60)
       if (page === 1) {
         rows.unshift(
-          ...Array.from({ length: 5 }, (_, i) => ({ id: 900 + i, updatedOn: stamp(900) }))
+          ...Array.from({ length: 60 }, (_, i) => ({ id: 900 + i, updatedOn: stamp(900) }))
         )
       }
     })
 
-    expect(listed.has(rowSysId(102))).toBe(false)
+    expect(listed.has(rowSysId(110))).toBe(false)
     expect(mayDelete).toBe(false)
   })
 
-  it('treats a total that only counts the page as no proof the cap was not hit', async () => {
-    serveTable(fakeRows(300), () => ({ 'X-Total-Count': '100' }))
+  it('ends but deletes nothing when the total only counts the page', async () => {
+    const rows = fakeRows(230)
+    mockFetch.mockImplementation(async (input: string) => {
+      const params = new URL(input).searchParams
+      const offset = Number(params.get('sysparm_offset'))
+      const page = rows.slice(offset, offset + Number(params.get('sysparm_limit')))
+      return jsonResponse(
+        {
+          result: page.map((row) => ({
+            ...kbRecord(rowSysId(row.id)),
+            sys_updated_on: field(row.updatedOn),
+          })),
+        },
+        { headers: { 'X-Total-Count': String(page.length) } }
+      )
+    })
 
-    const { mayDelete } = await listAll(undefined, '200')
+    const { listed, mayDelete } = await listAll()
 
+    expect(listed.size).toBe(230)
     expect(mayDelete).toBe(false)
   })
 
-  it('treats a short page at the item cap as truncated', async () => {
-    const rows = fakeRows(300)
+  it.each([
+    ['deletes nothing when the item cap cuts the listing short', 300, false],
+    ['can delete when the listing ends exactly at the item cap', 200, true],
+  ])('%s', async (_name, count, safe) => {
+    const rows = fakeRows(count)
     rows[5].hidden = true
     serveTable(rows)
 
-    const { mayDelete } = await listAll(undefined, '200')
-
-    expect(mayDelete).toBe(false)
+    expect((await listAll(undefined, '200')).mayDelete).toBe(safe)
   })
 
   it('still lists a record edited before its page was reached', async () => {
@@ -295,17 +365,28 @@ describe('servicenowConnector listing end', () => {
     expect(mayDelete).toBe(true)
   })
 
-  it('deletes nothing when more records were edited than the newest page holds', async () => {
-    const rows = fakeRows(500)
+  it('still lists a record whose edit pushes a hidden one onto its page', async () => {
+    const rows = fakeRows(150)
+    for (const row of rows) row.hidden = row.id >= 99 && row.id !== 120
     serveTable(rows)
 
-    const { listed, mayDelete } = await listAll((page) => {
-      if (page > 1) return
-      const edited = rows.splice(440, 60)
-      rows.unshift(...edited.map((row) => ({ ...row, updatedOn: stamp(10_000 + page) })))
+    const { listed } = await listAll((page) => {
+      if (page !== 0) return
+      const [edited] = rows.splice(120, 1)
+      rows.unshift({ ...edited, updatedOn: stamp(10_000) })
     })
 
-    expect(listed.size).toBe(480)
+    expect(listed.has(rowSysId(120))).toBe(true)
+  })
+
+  it('deletes nothing when the reread cannot reach back to where it started', async () => {
+    const rows = fakeRows(300)
+    serveTable(rows)
+
+    const { mayDelete } = await listAll((page) => {
+      if (page === 0) for (const row of rows) row.updatedOn = stamp(10_000)
+    })
+
     expect(mayDelete).toBe(false)
   })
 })

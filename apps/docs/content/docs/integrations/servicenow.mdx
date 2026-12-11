@@ -1592,7 +1592,7 @@ Trigger workflow when a new change request is created in ServiceNow
 | `startDate` | string | Planned start date |
 | `endDate` | string | Planned end date |
 | `category` | string | Change category |
-| `record` | json | Full change request record data |
+| `record` | json | Full change request record data, if the Business Rule sends it |
 
 </ReferenceDetails>
 
@@ -1633,7 +1633,7 @@ Trigger workflow when a change request is updated in ServiceNow
 | `startDate` | string | Planned start date |
 | `endDate` | string | Planned end date |
 | `category` | string | Change category |
-| `record` | json | Full change request record data |
+| `record` | json | Full change request record data, if the Business Rule sends it |
 
 </ReferenceDetails>
 
@@ -1675,7 +1675,7 @@ Trigger workflow when a new incident is created in ServiceNow
 | `resolvedBy` | string | User who resolved the incident |
 | `resolvedAt` | string | When the incident was resolved |
 | `closeNotes` | string | Notes added when the incident was closed |
-| `record` | json | Full incident record data |
+| `record` | json | Full incident record data, if the Business Rule sends it |
 
 </ReferenceDetails>
 
@@ -1717,7 +1717,7 @@ Trigger workflow when an incident is updated in ServiceNow
 | `resolvedBy` | string | User who resolved the incident |
 | `resolvedAt` | string | When the incident was resolved |
 | `closeNotes` | string | Notes added when the incident was closed |
-| `record` | json | Full incident record data |
+| `record` | json | Full incident record data, if the Business Rule sends it |
 
 </ReferenceDetails>
 
@@ -1753,7 +1753,7 @@ Trigger workflow on any ServiceNow webhook event
 | `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `eventType` | string | The type of event that triggered this workflow \(e.g., insert, update, delete\) |
 | `category` | string | Record category |
-| `record` | json | Full record data from the webhook payload |
+| `record` | json | Full record data, if the Business Rule sends it |
 
 </ReferenceDetails>
 

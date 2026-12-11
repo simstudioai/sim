@@ -11,6 +11,18 @@ const logger = createLogger('ServiceNowConnector')
 
 const PAGE_SIZE = 100
 
+/** Newest first; `sys_id` fixes the order of records saved in the same second, so none falls between pages. */
+const NEWEST_FIRST = 'ORDERBYDESCsys_updated_on^ORDERBYsys_id'
+
+/** How far past an apparent end to look for a readable record: the Table API's own default limit. */
+const END_PROBE_ROWS = 10_000
+
+/** How many pages with readable records to reread for ones saved during the listing. */
+const MAX_REREAD_PAGES = 10
+
+/** The largest drop in the total that rereading still makes progress over. */
+const MAX_REWIND_ROWS = PAGE_SIZE / 2
+
 /**
  * ServiceNow sys_id whitelist: 32-character lowercase hex strings.
  *
@@ -197,10 +209,8 @@ function buildAuthHeader(accessToken: string, sourceConfig: Record<string, unkno
  * Coerces the user-supplied `maxItems` into a usable positive integer.
  *
  * A non-numeric value would otherwise make `maxItems` `NaN`, which poisons every
- * downstream comparison: `sysparm_limit` becomes `NaN`, `resultCount >= limit`
- * is `false` so `nextOffset` is never produced, and — worst — the cap check is
- * gated on `nextOffset`, so `listingCapped` is never set and the sync engine
- * hard-deletes every document missing from the broken listing.
+ * downstream comparison: `sysparm_limit` becomes `NaN` and the cap is never
+ * seen to be reached.
  */
 function resolveMaxItems(value: unknown): number {
   const parsed = Math.floor(Number(value))
@@ -208,31 +218,31 @@ function resolveMaxItems(value: unknown): number {
   return parsed
 }
 
-/** Where a listing is, and what it has seen that decides whether its end can be trusted. */
+/** Where a listing is, and what later pages need to notice records moving past them. */
 interface ListingPosition {
   offset: number
-  /** The highest `X-Total-Count` any page so far reported. */
-  highestTotal?: number
-  /** The raw `sys_updated_on` of the newest record when the listing started. */
+  /** The `X-Total-Count` of the page before. */
+  total?: number
+  /** The raw `sys_updated_on` of the first record read, the newest when the listing started. */
   newestUpdate?: string
 }
 
-/** Reads a listing cursor; one saved before it carried more than an offset is a bare number. */
+/** Reads a listing cursor. One saved by an earlier version is a bare offset. */
 function parseCursor(cursor: string | undefined): ListingPosition {
   if (!cursor) return { offset: 0 }
-  const [offset, highestTotal, newestUpdate] = cursor.split('|')
+  const [offset, total, newestUpdate] = cursor.split('|')
   if (!NUMERIC_ID_PATTERN.test(offset)) throw new Error('Invalid ServiceNow listing cursor')
   return {
     offset: Number(offset),
-    highestTotal: highestTotal ? Number(highestTotal) : undefined,
+    total: total ? Number(total) : undefined,
     newestUpdate: newestUpdate || undefined,
   }
 }
 
-function formatCursor({ offset, highestTotal, newestUpdate }: ListingPosition): string {
-  return highestTotal === undefined && newestUpdate === undefined
+function formatCursor({ offset, total, newestUpdate }: ListingPosition): string {
+  return total === undefined && newestUpdate === undefined
     ? String(offset)
-    : [offset, highestTotal ?? '', newestUpdate ?? ''].join('|')
+    : [offset, total ?? '', newestUpdate ?? ''].join('|')
 }
 
 /** A record's `sys_updated_on` in the raw form, which sorts as text in time order. */
@@ -275,7 +285,7 @@ async function serviceNowApiGet(
   authHeader: string,
   params: Record<string, string>,
   retryOptions?: Parameters<typeof fetchWithRetry>[2]
-): Promise<{ result: Record<string, unknown>[]; totalCount?: number; hasNextLink: boolean }> {
+): Promise<{ result: Record<string, unknown>[]; totalCount?: number }> {
   const queryParams = new URLSearchParams(params)
   const url = `${instanceUrl}/api/now/table/${tableName}?${queryParams.toString()}`
 
@@ -306,7 +316,6 @@ async function serviceNowApiGet(
       totalCountHeader && NUMERIC_ID_PATTERN.test(totalCountHeader)
         ? Number(totalCountHeader)
         : undefined,
-    hasNextLink: /rel="?next"?/i.test(response.headers.get('Link') ?? ''),
   }
 }
 
@@ -578,7 +587,7 @@ function buildKBQuery(sourceConfig: Record<string, unknown>): string {
     }
   }
 
-  parts.push('ORDERBYDESCsys_updated_on')
+  parts.push(NEWEST_FIRST)
   return parts.join('^')
 }
 
@@ -608,7 +617,7 @@ function buildIncidentQuery(sourceConfig: Record<string, unknown>): string {
     }
   }
 
-  parts.push('ORDERBYDESCsys_updated_on')
+  parts.push(NEWEST_FIRST)
   return parts.join('^')
 }
 
@@ -649,12 +658,12 @@ export const servicenowConnector: ConnectorConfig = {
       ? 'sys_id,short_description,text,wiki,workflow_state,kb_category,kb_knowledge_base,number,author,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
       : 'sys_id,number,short_description,description,state,priority,category,assigned_to,opened_by,close_notes,resolution_notes,sys_created_by,sys_updated_by,sys_updated_on,sys_created_on'
 
-    const fetchWindow = (windowOffset: number, windowLimit: number) =>
+    const fetchWindow = (windowOffset: number, windowLimit: number, windowFields = fields) =>
       serviceNowApiGet(instanceUrl, tableName, authHeader, {
         sysparm_limit: String(windowLimit),
         sysparm_offset: String(windowOffset),
         sysparm_query: query,
-        sysparm_fields: fields,
+        sysparm_fields: windowFields,
         sysparm_display_value: 'all',
         sysparm_exclude_reference_link: 'true',
       })
@@ -691,91 +700,102 @@ export const servicenowConnector: ConnectorConfig = {
 
     logger.info('Fetching ServiceNow records', { table: tableName, offset, limit, query })
 
-    const { result, totalCount, hasNextLink } = await fetchWindow(offset, limit)
+    const { result, totalCount } = await fetchWindow(offset, limit)
     const documents = toDocuments(result)
     const end = offset + limit
+    const newestUpdate = position.newestUpdate ?? (result[0] && rawUpdatedOn(result[0]))
 
     /**
-     * ServiceNow applies `sysparm_limit` before ACL evaluation, so a page in the
-     * middle of the table can hold fewer rows than asked for, or none, when the
-     * user cannot read some of them. Only an empty page ends the listing, and
-     * only once the total (a database count, so it includes unreadable rows)
-     * says nothing is left. Both stop: the total and `maxItems` are finite.
+     * Records leaving the result set move later ones back over the page
+     * boundary, where this page misses them. The total falling by `left` since
+     * the page before bounds how far they moved.
      */
-    const mayHaveMore = result.length > 0 || (totalCount !== undefined && end < totalCount)
-    const hasMore = mayHaveMore && end < maxItems
+    const left =
+      totalCount === undefined || position.total === undefined
+        ? 0
+        : Math.max(0, position.total - totalCount)
+    const missedRows =
+      totalCount !== undefined && offset > 0 && left > 0 && totalCount > offset - left
+    const totalIsCredible = totalCount !== undefined && totalCount >= offset + result.length
+    const rewind = missedRows && left <= MAX_REWIND_ROWS && (result.length === 0 || totalIsCredible)
 
-    /** Rows leaving the result set move later ones back past the window already read. */
-    const shrunk =
-      totalCount !== undefined &&
-      position.highestTotal !== undefined &&
-      totalCount < position.highestTotal
+    /**
+     * Absence deletes documents, so a listing that cannot rule out having
+     * missed a record must not count as proof of it.
+     */
+    const mayHaveMissed =
+      totalCount === undefined ||
+      (offset > 0 && position.total === undefined) ||
+      (result.length > 0 && !totalIsCredible) ||
+      (missedRows && !rewind)
+    const reconciliation = mayHaveMissed ? { reconciliationSafe: false } : {}
 
-    if (hasMore) {
+    if (rewind) {
       const nextCursor = formatCursor({
-        offset: end,
-        highestTotal:
-          totalCount === undefined
-            ? position.highestTotal
-            : Math.max(totalCount, position.highestTotal ?? 0),
-        newestUpdate: position.newestUpdate ?? (result[0] && rawUpdatedOn(result[0])),
+        offset: Math.max(0, offset - left),
+        total: totalCount,
+        newestUpdate,
       })
-      logger.info('Fetched ServiceNow documents', { count: documents.length, hasMore, nextCursor })
-      return {
-        documents,
-        nextCursor,
-        hasMore,
-        ...(shrunk ? { reconciliationSafe: false } : {}),
-      }
+      logger.info('Rereading ServiceNow records that moved during the listing', { nextCursor })
+      return { documents, nextCursor, hasMore: true, ...reconciliation }
     }
 
     /**
-     * Records exist past the `maxItems` cap. See the `remaining <= 0` branch
-     * above: the listing is knowingly incomplete, so reconciliation must not
-     * treat the untraversed tail as removed at the source. A page with rows at
-     * the cap is assumed truncated unless the total says otherwise, and a total
-     * below the rows already read (a count of the page alone) says nothing.
+     * ServiceNow applies `sysparm_limit` before ACL evaluation, so a page in the
+     * middle of the table can be short, or empty, when the user cannot read some
+     * rows. The end is past both the last full page and the total, and has nothing
+     * readable after it: ServiceNow does not say whether the total counts rows
+     * the user cannot read.
      */
-    if (
-      mayHaveMore &&
-      (totalCount === undefined || totalCount > maxItems || totalCount < offset + result.length)
-    ) {
+    const atCap = end >= maxItems
+    const expectsMore = result.length >= limit || (totalCount !== undefined && end < totalCount)
+    const hasMore =
+      expectsMore && !atCap
+        ? true
+        : (await fetchWindow(end, END_PROBE_ROWS, 'sys_id')).result.length > 0
+
+    if (hasMore && atCap) {
+      /**
+       * Records exist past the `maxItems` cap. See the `remaining <= 0` branch
+       * above: the listing is knowingly incomplete, so reconciliation must not
+       * treat the untraversed tail as removed at the source.
+       */
       if (syncContext) syncContext.listingCapped = true
       return { documents, hasMore: false }
     }
 
-    /**
-     * The end of the listing. Absence deletes documents, so it only counts when
-     * the instance's own evidence agrees that every row was read.
-     */
-    let reconciliationSafe = totalCount !== undefined && !hasNextLink && !shrunk
-
-    /**
-     * The listing is ordered newest update first, so a record saved after its
-     * page was still to come jumps ahead of the pages already read. Rereading the
-     * newest page picks it up; only a listing of more than one page can miss it.
-     */
-    const readSeveralPages = result.length > 0 ? offset > 0 : offset > PAGE_SIZE
-    const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
-    if (reconciliationSafe && readSeveralPages) {
-      const newest = (await fetchWindow(0, PAGE_SIZE)).result
-      for (const doc of toDocuments(newest)) byId.set(doc.externalId, doc)
-      const { newestUpdate } = position
-      reconciliationSafe =
-        newestUpdate !== undefined &&
-        newest.some((record) => {
-          const updatedOn = rawUpdatedOn(record)
-          return updatedOn !== undefined && updatedOn < newestUpdate
-        })
+    if (hasMore) {
+      const nextCursor = formatCursor({ offset: end, total: totalCount, newestUpdate })
+      logger.info('Fetched ServiceNow documents', { count: documents.length, hasMore, nextCursor })
+      return { documents, nextCursor, hasMore, ...reconciliation }
     }
 
+    /**
+     * Newest first, a record saved before its page was reached jumps ahead of
+     * the pages already read. Rereading from the top down to where the listing
+     * started picks up every such record.
+     */
+    const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
+    let reachedStart = offset === 0 && result.length === 0
+    let readablePages = 0
+    for (let from = 0; !mayHaveMissed && !reachedStart && from < end; from += PAGE_SIZE) {
+      if (readablePages === MAX_REREAD_PAGES) break
+      const reread = (await fetchWindow(from, PAGE_SIZE)).result
+      if (reread.length > 0) readablePages++
+      for (const doc of toDocuments(reread)) byId.set(doc.externalId, doc)
+      reachedStart = reread.some((record) => {
+        const updatedOn = rawUpdatedOn(record)
+        return updatedOn !== undefined && newestUpdate !== undefined && updatedOn <= newestUpdate
+      })
+    }
+
+    const reconciliationSafe = !mayHaveMissed && reachedStart
     if (!reconciliationSafe) {
       logger.warn('ServiceNow listing could not be confirmed complete', {
         table: tableName,
         offset,
         totalCount,
-        hasNextLink,
-        shrunk,
+        reachedStart,
       })
     }
     logger.info('Fetched ServiceNow documents', { count: byId.size, hasMore })

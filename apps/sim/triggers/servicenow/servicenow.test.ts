@@ -20,7 +20,12 @@ function copiedScript(trigger: TriggerConfig): string {
 }
 
 /** Runs the script as ServiceNow would after `operation`, returning what it sent. */
-function runScript(trigger: TriggerConfig, table: string, operation: string) {
+function runScript(
+  trigger: TriggerConfig,
+  table: string,
+  operation: string,
+  edit = (script: string) => script
+) {
   let body = ''
   let sent: 'async' | 'blocking' | undefined
   class RESTMessageV2 {
@@ -47,7 +52,7 @@ function runScript(trigger: TriggerConfig, table: string, operation: string) {
     getTableName: () => table,
     operation: () => operation,
   }
-  runInNewContext(copiedScript(trigger), {
+  runInNewContext(edit(copiedScript(trigger)), {
     current,
     previous: null,
     sn_ws: { RESTMessageV2 },
@@ -63,11 +68,22 @@ describe('the Business Rule script in the setup instructions', () => {
     servicenowChangeRequestCreatedTrigger,
     servicenowChangeRequestUpdatedTrigger,
     servicenowWebhookTrigger,
-  ])('sends every output $id declares', (trigger) => {
+  ])('sends every named output $id declares', (trigger) => {
     const { body } = runScript(trigger, 'incident', 'insert')
 
-    expect(Object.keys(body)).toEqual(expect.arrayContaining(Object.keys(trigger.outputs)))
-    expect(body.record).toMatchObject({ short_description: 'value of short_description' })
+    const named = Object.keys(trigger.outputs).filter((output) => output !== 'record')
+    expect(Object.keys(body)).toEqual(expect.arrayContaining(named))
+  })
+
+  it('sends the full record only when the customer turns it on', () => {
+    const trigger = servicenowIncidentCreatedTrigger
+    const optIn = (script: string) =>
+      script.replace('sendFullRecord = false', 'sendFullRecord = true')
+
+    expect(runScript(trigger, 'incident', 'insert').body).not.toHaveProperty('record')
+    expect(runScript(trigger, 'incident', 'insert', optIn).body.record).toMatchObject({
+      short_description: 'value of short_description',
+    })
   })
 
   it('identifies its table and event so a trigger runs only for its own', () => {

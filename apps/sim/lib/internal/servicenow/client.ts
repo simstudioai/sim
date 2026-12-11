@@ -44,10 +44,12 @@ export async function uploadServiceNowAttachment(
   )
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const message = extractErrorMessage(
-      { status: response.status, statusText: response.statusText, data },
-      ErrorExtractorId.SERVICENOW_ERRORS
-    )
+    const message = isRecordLike(data)
+      ? extractErrorMessage(
+          { status: response.status, statusText: response.statusText, data },
+          ErrorExtractorId.SERVICENOW_ERRORS
+        )
+      : `ServiceNow API error: ${response.status} ${response.statusText}`
     throw new ServiceNowOperationError(message, response.status)
   }
   if (!isRecordLike(data) || !isRecordLike(data.result)) return null
