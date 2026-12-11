@@ -74,8 +74,10 @@ const CLIENTS: readonly ClientOption[] = [
   webApp(
     'perplexity',
     'Perplexity',
-    'https://www.perplexity.ai/rest/connections/oauth_callback',
-    'https://enterprise.perplexity.ai/rest/connections/oauth_callback'
+    ...['www', 'enterprise', 'staging', 'testing'].flatMap((host) => [
+      `https://${host}.perplexity.ai/rest/connections/oauth_callback`,
+      `https://${host}.perplexity.com/rest/connections/oauth_callback`,
+    ])
   ),
   webApp(
     'grok',

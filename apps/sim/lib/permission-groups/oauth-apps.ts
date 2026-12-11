@@ -194,7 +194,8 @@ export function toOAuthAppOrigin(input: string): string | null {
 
 /** Whether `value` is a canonical HTTPS origin, the form a custom app is listed in. */
 export function isOAuthAppOrigin(value: string): boolean {
-  return toOAuthAppOrigin(value) === value
+  const target = classifyOAuthRedirectUri(value)
+  return target.kind === 'web' && target.origin === value
 }
 
 /**
