@@ -486,7 +486,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-cli-access',
     label: 'CLI Access',
     category: 'Credentials & Access',
-    hint: 'Prevent members from signing in to the Sim CLI.',
+    hint: 'Prevent members from signing in to the Sim CLI or using an existing sign-in.',
   }),
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
