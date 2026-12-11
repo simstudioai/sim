@@ -21,7 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { formatAutodeskError, redactAutodeskSecrets } from '@/tools/autodesk/shared'
+import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
@@ -276,11 +276,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     examples: ['Autodesk Platform Services', 'Autodesk Construction Cloud'],
     explicitOnly: true,
     extract: (errorInfo) => formatAutodeskError(errorInfo?.status, errorInfo?.data),
-    redactData: (errorInfo) => {
-      const data = errorInfo?.data
-      if (data === undefined || data === null) return data
-      return JSON.parse(redactAutodeskSecrets(JSON.stringify(data)))
-    },
+    redactData: (errorInfo) => redactAutodeskData(errorInfo?.data),
   },
   {
     id: 'helpscout-errors',

@@ -147,19 +147,9 @@ export function graphQlList(value: unknown): AutodeskPageInfo & {
   }
 }
 
-/** A string field, or `null`. */
-export function str(value: unknown): string | null {
-  return typeof value === 'string' ? value : null
-}
-
 /** A number field, or `null`. */
 export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-/** A boolean field, or `null`. */
-export function bool(value: unknown): boolean | null {
-  return typeof value === 'boolean' ? value : null
 }
 
 /** The object at `value[key]`, or `null`. */

@@ -1,6 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import {
-  AUTODESK_OAUTH,
+  AUTODESK_APP_OAUTH,
   AUTODESK_REGION_PARAM,
   autodeskApiUrl,
   autodeskHeaders,
@@ -70,7 +70,7 @@ export const autodeskOssCreateBucketTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: { ...AUTODESK_OAUTH, requiredScopes: ['bucket:create'] },
+  oauth: { ...AUTODESK_APP_OAUTH, requiredScopes: ['bucket:create'] },
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

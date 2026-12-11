@@ -1,4 +1,5 @@
-import { obj, propertyText, requiredId, requireGraphQlObject, str } from '@/tools/autodesk/graphql'
+import { toStringOrNull } from '@sim/utils/coerce'
+import { obj, propertyText, requiredId, requireGraphQlObject } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   MfgGetDesignParams,
@@ -81,17 +82,17 @@ export const autodeskManufacturingDataModelGetDesignTool: ToolConfig<
     return {
       success: true,
       output: {
-        type: str(item.__typename),
-        id: str(item.id),
-        name: str(item.name),
-        extensionType: str(item.extensionType),
-        hubId: str(hub?.id),
-        hubName: str(hub?.name),
-        projectId: str(project?.id),
-        projectName: str(project?.name),
-        modelId: str(model?.id),
+        type: toStringOrNull(item.__typename),
+        id: toStringOrNull(item.id),
+        name: toStringOrNull(item.name),
+        extensionType: toStringOrNull(item.extensionType),
+        hubId: toStringOrNull(hub?.id),
+        hubName: toStringOrNull(hub?.name),
+        projectId: toStringOrNull(project?.id),
+        projectName: toStringOrNull(project?.name),
+        modelId: toStringOrNull(model?.id),
         modelName: propertyText(model?.name),
-        componentId: str(component?.id),
+        componentId: toStringOrNull(component?.id),
         componentName: propertyText(component?.name),
         partNumber: propertyText(component?.partNumber),
       },

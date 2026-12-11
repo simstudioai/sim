@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -8,7 +9,6 @@ import {
   pageLimit,
   paginationInput,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -148,14 +148,14 @@ export const autodeskManufacturingDataModelListItemsTool: ToolConfig<
       success: true,
       output: {
         items: results.map((item) => ({
-          type: str(item.__typename),
-          id: str(item.id),
-          name: str(item.name),
-          extensionType: str(item.extensionType),
-          mimeType: str(item.mimeType),
-          size: str(item.size),
-          lastModifiedOn: str(item.lastModifiedOn),
-          tipRootModelId: str(obj(item, 'tipRootModel')?.id),
+          type: toStringOrNull(item.__typename),
+          id: toStringOrNull(item.id),
+          name: toStringOrNull(item.name),
+          extensionType: toStringOrNull(item.extensionType),
+          mimeType: toStringOrNull(item.mimeType),
+          size: toStringOrNull(item.size),
+          lastModifiedOn: toStringOrNull(item.lastModifiedOn),
+          tipRootModelId: toStringOrNull(obj(item, 'tipRootModel')?.id),
         })),
         nextCursor,
         pageSize,

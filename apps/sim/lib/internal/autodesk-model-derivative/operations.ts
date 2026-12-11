@@ -63,10 +63,16 @@ const TOO_LARGE_HINT =
 function metadataErrorMessage(status: number, body: unknown): string {
   const base = formatAutodeskError(status, body)
   if (status === 413) return `${base} The data is larger than 20 MB. ${TOO_LARGE_HINT}`
-  if (status === 404 && /failed to query/i.test(base)) {
-    return `${base} For a very large model, retry with Force Reparse turned on.`
-  }
   return base
+}
+
+/** {@link metadataErrorMessage} for the tools that have a Force Reparse input. */
+function reparsableMetadataErrorMessage(status: number, body: unknown): string {
+  const message = metadataErrorMessage(status, body)
+  if (status === 404 && /failed to query/i.test(message)) {
+    return `${message} For a very large model, retry with Force Reparse turned on.`
+  }
+  return message
 }
 
 /** Repeats a metadata request while Autodesk answers 202 (still extracting), within a bound. */
@@ -74,7 +80,8 @@ async function requestUntilReady(
   url: string,
   init: { method: string; headers: Record<string, string>; body?: string },
   label: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onError: (status: number, body: unknown) => string = metadataErrorMessage
 ): Promise<AutodeskJsonResult> {
   const startedAt = Date.now()
   for (let attempt = 1; ; attempt += 1) {
@@ -83,7 +90,7 @@ async function requestUntilReady(
       result = await autodeskJsonRequest(url, init, {
         label,
         signal,
-        onError: metadataErrorMessage,
+        onError,
       })
     } catch (error) {
       if (isPayloadSizeLimitError(error)) {
@@ -159,7 +166,8 @@ export async function getAutodeskObjectTree(
     metadataUrl(input, '', { directChildrenOnly: true }),
     { method: 'GET', headers: metadataHeaders(input) },
     'Autodesk object tree',
-    context.signal
+    context.signal,
+    reparsableMetadataErrorMessage
   )
   return {
     success: true as const,
@@ -180,7 +188,8 @@ export async function getAutodeskProperties(
     metadataUrl(input, '/properties'),
     { method: 'GET', headers: metadataHeaders(input) },
     'Autodesk properties',
-    context.signal
+    context.signal,
+    reparsableMetadataErrorMessage
   )
   const collection = toArray(toRecord(toRecord(result.data).data).collection).map(
     mapObjectProperties

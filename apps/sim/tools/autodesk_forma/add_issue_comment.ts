@@ -56,6 +56,7 @@ export const autodeskFormaAddIssueCommentTool: ToolConfig<
     body: (params) => {
       const body = params.commentText?.trim()
       if (!body) throw new Error('Comment text is required')
+      if (body.length > 10_000) throw new Error('Comment text must be at most 10,000 characters')
       return { body }
     },
   },

@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -6,7 +7,6 @@ import {
   PAGINATION_OUTPUTS,
   pageLimit,
   paginationInput,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -84,11 +84,13 @@ export const autodeskManufacturingDataModelListHubsTool: ToolConfig<
       success: true,
       output: {
         hubs: results.map((hub) => ({
-          id: str(hub.id),
-          name: str(hub.name),
-          region: str(hub.region),
-          hubDataVersion: str(hub.hubDataVersion),
-          dataManagementHubId: str(obj(hub, 'alternativeIdentifiers')?.dataManagementAPIHubId),
+          id: toStringOrNull(hub.id),
+          name: toStringOrNull(hub.name),
+          region: toStringOrNull(hub.region),
+          hubDataVersion: toStringOrNull(hub.hubDataVersion),
+          dataManagementHubId: toStringOrNull(
+            obj(hub, 'alternativeIdentifiers')?.dataManagementAPIHubId
+          ),
         })),
         nextCursor,
         pageSize,

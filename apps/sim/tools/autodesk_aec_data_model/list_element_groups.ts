@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -10,7 +11,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -125,15 +125,15 @@ export const autodeskAecDataModelListElementGroupsTool: ToolConfig<
           const version = obj(group, 'version')
           const folder = obj(group, 'parentFolder')
           return {
-            id: str(group.id),
-            name: str(group.name),
-            fileUrn: str(identifiers?.fileUrn),
-            fileVersionUrn: str(identifiers?.fileVersionUrn),
+            id: toStringOrNull(group.id),
+            name: toStringOrNull(group.name),
+            fileUrn: toStringOrNull(identifiers?.fileUrn),
+            fileVersionUrn: toStringOrNull(identifiers?.fileVersionUrn),
             versionNumber: num(version?.versionNumber),
-            versionCreatedOn: str(version?.createdOn),
-            lastModifiedOn: str(group.lastModifiedOn),
-            parentFolderId: str(folder?.id),
-            parentFolderName: str(folder?.name),
+            versionCreatedOn: toStringOrNull(version?.createdOn),
+            lastModifiedOn: toStringOrNull(group.lastModifiedOn),
+            parentFolderId: toStringOrNull(folder?.id),
+            parentFolderName: toStringOrNull(folder?.name),
           }
         }),
         nextCursor,

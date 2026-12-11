@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -9,7 +10,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -94,18 +94,18 @@ export const autodeskAecDataModelGetElementTool: ToolConfig<
     return {
       success: true,
       output: {
-        id: str(element.id),
-        name: str(element.name),
-        elementGroupId: str(group?.id),
-        elementGroupName: str(group?.name),
+        id: toStringOrNull(element.id),
+        name: toStringOrNull(element.name),
+        elementGroupId: toStringOrNull(group?.id),
+        elementGroupName: toStringOrNull(group?.name),
         properties: parseAecProperties(element.properties),
         references: graphQlResults(element.references).map((reference) => {
           const target = obj(reference, 'value')
           return {
-            name: str(reference.name),
-            displayValue: str(reference.displayValue),
-            elementId: str(target?.id),
-            elementName: str(target?.name),
+            name: toStringOrNull(reference.name),
+            displayValue: toStringOrNull(reference.displayValue),
+            elementId: toStringOrNull(target?.id),
+            elementName: toStringOrNull(target?.name),
           }
         }),
         nextCursor,

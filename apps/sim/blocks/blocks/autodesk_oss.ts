@@ -41,7 +41,7 @@ export const AutodeskOssBlock: BlockConfig = {
   name: 'Autodesk Object Storage',
   description: 'Store, list, and share files in Autodesk Platform Services buckets',
   longDescription:
-    'Work with Autodesk Platform Services Object Storage Service (OSS), the app-owned storage behind Model Derivative and Design Automation. Create, inspect, list, and delete buckets with a transient, temporary, or persistent retention policy in any APS region; list, inspect, upload, download, copy, and delete objects; and create time-limited signed URLs to share a file or hand Design Automation an input or output location. Uploads and object details return the Model Derivative URN, so a file can go straight to translation. Buckets belong to the APS app, so an app-only (client credentials) connection is the usual choice; user connections need the optional bucket scopes for bucket operations.',
+    'Work with Autodesk Platform Services Object Storage Service (OSS), the app-owned storage behind Model Derivative and Design Automation. Create, inspect, list, and delete buckets with a transient, temporary, or persistent retention policy in any APS region; list, inspect, upload, download, copy, and delete objects; and create time-limited signed URLs to share a file or hand Design Automation an input or output location. Uploads and object details return the Model Derivative URN, so a file can go straight to translation. Buckets belong to the APS app, and OSS accepts only app-only tokens, so this block needs an Autodesk app (client credentials) connection.',
   docsLink: 'https://docs.sim.ai/integrations/autodesk_oss',
   category: 'tools',
   integrationType: IntegrationType.Documents,
@@ -118,7 +118,7 @@ export const AutodeskOssBlock: BlockConfig = {
       type: 'oauth-input',
       canonicalParamId: 'oauthCredential',
       serviceId: 'autodesk',
-      credentialKind: 'any',
+      credentialKind: 'service-account',
       requiredScopes: getDefaultToolScopesForProvider('autodesk'),
       placeholder: 'Select Autodesk account',
       required: true,

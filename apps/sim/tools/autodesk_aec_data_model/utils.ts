@@ -1,10 +1,10 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   autodeskGraphQlHeaders,
   graphQlResults,
   obj,
   optionalText,
   readAutodeskGraphQl,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_REGIONS, autodeskApiUrl, resolveAutodeskRegion } from '@/tools/autodesk/shared'
 import type { AecElement, AecProperty } from '@/tools/autodesk_aec_data_model/types'
@@ -43,7 +43,8 @@ export function aecHeaders(params: { accessToken: string; region?: string }) {
   return autodeskGraphQlHeaders(params.accessToken, resolveAutodeskRegion(params.region))
 }
 
-const ACTIVATION_PATTERN = /activat|not enabled|not (?:been )?extracted/i
+const ACTIVATION_PATTERN =
+  /\bnot (?:yet |been )*activated\b|\bactivation\b|not enabled|not (?:been )?extracted/i
 
 const ACTIVATION_HINT =
   'If this hub has not been set up for the AEC Data Model, an ACC account admin must activate "AEC Data Model" in Account Admin settings; only Revit 2024+ models published after activation are available.'
@@ -113,10 +114,10 @@ export const AEC_ELEMENT_LIST_SELECTION = `id
 export function parseAecElement(element: Record<string, unknown>): AecElement {
   const identifiers = obj(element, 'alternativeIdentifiers')
   return {
-    id: str(element.id),
-    name: str(element.name),
-    externalElementId: str(identifiers?.externalElementId),
-    revitElementId: str(identifiers?.revitElementId),
+    id: toStringOrNull(element.id),
+    name: toStringOrNull(element.name),
+    externalElementId: toStringOrNull(identifiers?.externalElementId),
+    revitElementId: toStringOrNull(identifiers?.revitElementId),
     properties: parseAecProperties(element.properties),
   }
 }
@@ -128,13 +129,13 @@ export function parseAecElement(element: Record<string, unknown>): AecElement {
 function parseAecProperty(value: Record<string, unknown>): AecProperty {
   const definition = obj(value, 'definition')
   return {
-    name: str(value.name),
+    name: toStringOrNull(value.name),
     value: value.value ?? null,
-    displayValue: str(value.displayValue),
-    definitionId: str(definition?.id),
-    definitionName: str(definition?.name),
-    specification: str(definition?.specification),
-    units: str(obj(definition, 'units')?.name),
+    displayValue: toStringOrNull(value.displayValue),
+    definitionId: toStringOrNull(definition?.id),
+    definitionName: toStringOrNull(definition?.name),
+    specification: toStringOrNull(definition?.specification),
+    units: toStringOrNull(obj(definition, 'units')?.name),
   }
 }
 

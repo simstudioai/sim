@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -5,7 +6,6 @@ import {
   PAGINATION_OUTPUTS,
   pageLimit,
   paginationInput,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type { AecListHubsParams, AecListHubsResponse } from '@/tools/autodesk_aec_data_model/types'
@@ -65,7 +65,10 @@ export const autodeskAecDataModelListHubsTool: ToolConfig<AecListHubsParams, Aec
       return {
         success: true,
         output: {
-          hubs: results.map((hub) => ({ id: str(hub.id), name: str(hub.name) })),
+          hubs: results.map((hub) => ({
+            id: toStringOrNull(hub.id),
+            name: toStringOrNull(hub.name),
+          })),
           nextCursor,
           pageSize,
         },

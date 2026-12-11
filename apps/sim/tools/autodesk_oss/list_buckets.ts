@@ -1,7 +1,7 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray } from '@sim/utils/object'
 import {
-  AUTODESK_OAUTH,
+  AUTODESK_APP_OAUTH,
   AUTODESK_REGION_PARAM,
   autodeskApiUrl,
   autodeskHeaders,
@@ -32,7 +32,7 @@ export const autodeskOssListBucketsTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
 
-  oauth: { ...AUTODESK_OAUTH, requiredScopes: ['bucket:read'] },
+  oauth: { ...AUTODESK_APP_OAUTH, requiredScopes: ['bucket:read'] },
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

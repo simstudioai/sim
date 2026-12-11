@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssDeleteObjectResponse,
   AutodeskOssObjectParams,
@@ -22,7 +22,7 @@ export const autodeskOssDeleteObjectTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

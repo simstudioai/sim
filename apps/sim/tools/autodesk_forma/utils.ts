@@ -105,6 +105,7 @@ export function formaPathId(value: string | undefined, label: string): string {
   const id = value?.trim()
   if (!id) throw new Error(`${label} is required`)
   if (/[/?#\\]/.test(id)) throw new Error(`${label} must not contain "/", "?", "#", or "\\"`)
+  if (id === '.' || id === '..') throw new Error(`${label} is not a valid ID`)
   return encodeURIComponent(id)
 }
 
@@ -866,9 +867,8 @@ export function buildIssueBody(params: IssueBodyInput): Record<string, unknown> 
 
   const published = optionalBoolean(params.published)
   if (published !== undefined) body.published = published
-  if (params.watchers !== undefined && params.watchers !== '') {
-    body.watchers = splitList(params.watchers)
-  }
+  const watchers = splitList(params.watchers)
+  if (watchers.length > 0) body.watchers = watchers
   const customAttributes = parseIssueCustomAttributes(params.customAttributes)
   if (customAttributes) body.customAttributes = customAttributes
   return body

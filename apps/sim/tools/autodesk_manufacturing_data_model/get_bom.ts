@@ -1,5 +1,5 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import {
-  bool,
   CURSOR_PARAM,
   graphQlList,
   limitParam,
@@ -10,7 +10,6 @@ import {
   pageLimit,
   paginationInput,
   propertyText,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -57,10 +56,10 @@ const BOM_BY_STATE_QUERY = `query GetBomFromState($state: String!, $depth: Int, 
 
 function parseComponent(value: Record<string, unknown>): MfgComponentSummary {
   return {
-    id: str(value.id),
+    id: toStringOrNull(value.id),
     name: propertyText(value.name),
     partNumber: propertyText(value.partNumber),
-    hasChildren: bool(value.hasChildren),
+    hasChildren: toBooleanOrNull(value.hasChildren),
   }
 }
 
@@ -175,19 +174,22 @@ export const autodeskManufacturingDataModelGetBomTool: ToolConfig<
       output: {
         component: {
           ...parseComponent(component),
-          componentState: str(component.componentState),
+          componentState: toStringOrNull(component.componentState),
         },
         relations: results.map((relation) => {
           const quantity = obj(relation, 'quantityProperty')
           const child = obj(relation, 'toComponent')
           return {
-            id: str(relation.id),
+            id: toStringOrNull(relation.id),
             sequenceNumber: num(relation.sequenceNumber),
             quantity: quantity?.value ?? null,
-            quantityDisplay: str(quantity?.displayValue),
-            toComponentState: str(relation.toComponentState),
+            quantityDisplay: toStringOrNull(quantity?.displayValue),
+            toComponentState: toStringOrNull(relation.toComponentState),
             toComponent: child
-              ? { ...parseComponent(child), modelId: str(obj(child, 'primaryModel')?.id) }
+              ? {
+                  ...parseComponent(child),
+                  modelId: toStringOrNull(obj(child, 'primaryModel')?.id),
+                }
               : null,
           }
         }),

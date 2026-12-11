@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -9,7 +10,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -100,11 +100,11 @@ export const autodeskManufacturingDataModelListFoldersTool: ToolConfig<
       success: true,
       output: {
         folders: results.map((folder) => ({
-          id: str(folder.id),
-          name: str(folder.name),
-          path: str(folder.path),
+          id: toStringOrNull(folder.id),
+          name: toStringOrNull(folder.name),
+          path: toStringOrNull(folder.path),
           objectCount: num(folder.objectCount),
-          lastModifiedOn: str(folder.lastModifiedOn),
+          lastModifiedOn: toStringOrNull(folder.lastModifiedOn),
         })),
         nextCursor,
         pageSize,

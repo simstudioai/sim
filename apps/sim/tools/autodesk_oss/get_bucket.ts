@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
 import type { AutodeskOssBucketParams, AutodeskOssBucketResponse } from '@/tools/autodesk_oss/types'
 import {
   AUTODESK_OSS_AUTH_PARAMS,
@@ -21,7 +21,7 @@ export const autodeskOssGetBucketTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
 
-  oauth: { ...AUTODESK_OAUTH, requiredScopes: ['bucket:read', 'viewables:read'] },
+  oauth: { ...AUTODESK_APP_OAUTH, requiredScopes: ['bucket:read', 'viewables:read'] },
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

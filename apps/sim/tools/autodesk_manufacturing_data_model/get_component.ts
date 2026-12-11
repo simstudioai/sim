@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   graphQlResults,
   obj,
@@ -5,7 +6,6 @@ import {
   propertyText,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -72,12 +72,12 @@ function parseNames(value: unknown): string[] {
 function parseProperty(value: Record<string, unknown>): MfgProperty {
   const definition = obj(value, 'definition')
   return {
-    name: str(value.name),
+    name: toStringOrNull(value.name),
     value: value.value ?? null,
-    displayValue: str(value.displayValue),
-    definitionId: str(definition?.id),
-    specification: str(definition?.specification),
-    units: str(obj(definition, 'units')?.name),
+    displayValue: toStringOrNull(value.displayValue),
+    definitionId: toStringOrNull(definition?.id),
+    specification: toStringOrNull(definition?.specification),
+    units: toStringOrNull(obj(definition, 'units')?.name),
   }
 }
 
@@ -146,7 +146,7 @@ export const autodeskManufacturingDataModelGetComponentTool: ToolConfig<
     return {
       success: true,
       output: {
-        id: str(component.id),
+        id: toStringOrNull(component.id),
         name: propertyText(component.name),
         partNumber: propertyText(component.partNumber),
         description: propertyText(component.description),

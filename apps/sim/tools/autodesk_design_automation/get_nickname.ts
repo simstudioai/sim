@@ -1,4 +1,4 @@
-import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
+import { toRecordOrNull } from '@sim/utils/object'
 import { AUTODESK_APP_OAUTH } from '@/tools/autodesk/shared'
 import type {
   DesignAutomationAuthParams,
@@ -31,8 +31,6 @@ export const autodeskDesignAutomationGetNicknameTool: ToolConfig<
   },
   errorExtractor: ErrorExtractorId.AUTODESK_ERRORS,
   transformResponse: async (response) => {
-    // The body is a bare JSON string, or a { nickname, publicKey } record once the app has
-    // uploaded a public key.
     const data: unknown = await response.json()
     const record = toRecordOrNull(data)
     const nickname =
@@ -41,7 +39,6 @@ export const autodeskDesignAutomationGetNicknameTool: ToolConfig<
       success: true,
       output: {
         nickname,
-        hasPublicKey: isRecordLike(record?.publicKey),
       },
     }
   },
@@ -49,10 +46,6 @@ export const autodeskDesignAutomationGetNicknameTool: ToolConfig<
     nickname: {
       type: 'string',
       description: "The app's nickname in this region, or its client ID when none is set",
-    },
-    hasPublicKey: {
-      type: 'boolean',
-      description: 'Whether the app has uploaded a public key for signing',
     },
   },
 }

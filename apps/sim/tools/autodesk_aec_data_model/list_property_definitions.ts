@@ -1,5 +1,5 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import {
-  bool,
   CURSOR_PARAM,
   graphQlList,
   limitParam,
@@ -8,7 +8,6 @@ import {
   pageLimit,
   paginationInput,
   requiredId,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -88,13 +87,13 @@ export const autodeskAecDataModelListPropertyDefinitionsTool: ToolConfig<
       success: true,
       output: {
         propertyDefinitions: results.map((definition) => ({
-          id: str(definition.id),
-          name: str(definition.name),
-          specification: str(definition.specification),
-          description: str(definition.description),
-          isHidden: bool(definition.isHidden),
-          isReadOnly: bool(definition.isReadOnly),
-          units: str(obj(definition, 'units')?.name),
+          id: toStringOrNull(definition.id),
+          name: toStringOrNull(definition.name),
+          specification: toStringOrNull(definition.specification),
+          description: toStringOrNull(definition.description),
+          isHidden: toBooleanOrNull(definition.isHidden),
+          isReadOnly: toBooleanOrNull(definition.isReadOnly),
+          units: toStringOrNull(obj(definition, 'units')?.name),
         })),
         nextCursor,
         pageSize,

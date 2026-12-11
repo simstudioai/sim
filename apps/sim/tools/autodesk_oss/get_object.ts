@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssGetObjectParams,
   AutodeskOssGetObjectResponse,
@@ -27,7 +27,7 @@ export const autodeskOssGetObjectTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

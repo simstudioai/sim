@@ -235,23 +235,43 @@ export function toFormaProjectId(projectId: string): string {
 /** Model Derivative webhook workflow IDs (`misc.workflow`, hook scope `workflow`): at most 36 letters, digits, or hyphens. */
 export const AUTODESK_DERIVATIVE_WORKFLOW_ID_PATTERN = /^[A-Za-z0-9-]{1,36}$/
 
-/** Bearer values, JWTs, and token-like form fields an error body could echo back. */
+/** Field names whose value is a credential wherever it appears. */
+const CREDENTIAL_FIELD = /^(?:(?:access|refresh|id)_token|client_secret)$/i
+
+/** Bearer values and JWTs an error body could echo back. */
 const TOKEN_PATTERNS: ReadonlyArray<RegExp> = [
   /Bearer\s+[A-Za-z0-9._~+/=-]+/gi,
   /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
-  /((?:access|refresh|id)_token|client_secret)=[^&\s"']+/gi,
 ]
+
+/** Credential fields in form (`access_token=…`) and JSON (`"access_token":"…"`) text. */
+const FORM_CREDENTIAL_PATTERN = /((?:access|refresh|id)_token|client_secret)=[^&\s"']+/gi
+const JSON_CREDENTIAL_PATTERN =
+  /"((?:access|refresh|id)_token|client_secret)"(\s*:\s*)"(?:[^"\\]|\\.)*"/gi
 
 const MAX_ERROR_MESSAGE_LENGTH = 500
 
 /** Removes anything token-shaped from text bound for a user, a log, or the model. */
 export function redactAutodeskSecrets(text: string): string {
-  return TOKEN_PATTERNS.reduce(
-    (current, pattern) =>
-      current.replace(pattern, (match, field) =>
-        typeof field === 'string' && match.includes('=') ? `${field}=[redacted]` : '[redacted]'
-      ),
-    text
+  return TOKEN_PATTERNS.reduce((current, pattern) => current.replace(pattern, '[redacted]'), text)
+    .replace(FORM_CREDENTIAL_PATTERN, '$1=[redacted]')
+    .replace(JSON_CREDENTIAL_PATTERN, '"$1"$2"[redacted]"')
+}
+
+/**
+ * An error body with every string passed through {@link redactAutodeskSecrets} and the whole value
+ * of any credential-named field replaced, at any depth. Walks the value rather than its JSON text,
+ * so a match never splits an escape sequence.
+ */
+export function redactAutodeskData(value: unknown): unknown {
+  if (typeof value === 'string') return redactAutodeskSecrets(value)
+  if (Array.isArray(value)) return value.map(redactAutodeskData)
+  if (!isRecordLike(value)) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      CREDENTIAL_FIELD.test(key) ? '[redacted]' : redactAutodeskData(entry),
+    ])
   )
 }
 

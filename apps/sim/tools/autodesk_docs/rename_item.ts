@@ -18,6 +18,7 @@ import {
   requireUrn,
   resourceOf,
   urnSegment,
+  validDataManagementName,
 } from '@/tools/autodesk_docs/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
@@ -66,8 +67,7 @@ export const autodeskDocsRenameItemTool: ToolConfig<
     method: 'PATCH',
     headers: (params) => dataManagementHeaders(params, { json: true }),
     body: (params) => {
-      const displayName = params.displayName?.trim()
-      if (!displayName) throw new Error('New name is required')
+      const displayName = validDataManagementName(params.displayName, 'New name')
       return {
         jsonapi: JSON_API_VERSION,
         data: {

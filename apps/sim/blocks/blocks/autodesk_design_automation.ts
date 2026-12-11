@@ -279,6 +279,5 @@ export const AutodeskDesignAutomationBlock: BlockConfig = {
     },
     settings: { type: 'json', description: 'Activity settings by name' },
     nickname: { type: 'string', description: 'App nickname, or client ID when none is set' },
-    hasPublicKey: { type: 'boolean', description: 'Whether the app has uploaded a public key' },
   },
 }

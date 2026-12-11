@@ -75,7 +75,12 @@ export async function autodeskJsonRequest(
     label: options.label,
     signal: options.signal,
   })
-  return { status: response.status, data: parseJsonText(text), headers: response.headers }
+  if (!text.trim()) return { status: response.status, data: null, headers: response.headers }
+  try {
+    return { status: response.status, data: JSON.parse(text), headers: response.headers }
+  } catch {
+    throw new AutodeskOperationError(`${options.label} was not valid JSON`, 502)
+  }
 }
 
 /**

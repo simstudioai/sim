@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
 import {
   CURSOR_PARAM,
@@ -10,7 +11,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -137,15 +137,15 @@ export const autodeskManufacturingDataModelSearchTool: ToolConfig<
         results: results.map((result) => {
           const target = obj(result, 'searchResultObject')
           return {
-            name: str(result.name),
+            name: toStringOrNull(result.name),
             score: num(result.score),
-            type: str(target?.__typename),
-            id: str(target?.id),
+            type: toStringOrNull(target?.__typename),
+            id: toStringOrNull(target?.id),
             matches: (Array.isArray(result.matches) ? result.matches : [])
               .filter(isRecordLike)
               .map((match) => ({
-                propertyId: str(match.matchedPropertyId),
-                text: str(match.matchedText),
+                propertyId: toStringOrNull(match.matchedPropertyId),
+                text: toStringOrNull(match.matchedText),
               })),
           }
         }),

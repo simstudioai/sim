@@ -40,5 +40,5 @@ export const MFG_REGION_PARAM = {
   type: 'string',
   required: false,
   visibility: 'user-or-llm',
-  description: `Data center region of the hub: ${MFG_REGIONS.join(', ')}. Defaults to US. Pass the region List Hubs with All Regions returned for the hub; every call about that hub's projects, items, and designs needs it.`,
+  description: `Data center region of the hub: ${MFG_REGIONS.join(', ')}. Defaults to US. Hubs in other regions are not supported. For a hub in one of these regions, pass the region List Hubs with All Regions returned; every call about that hub's projects, items, and designs needs it.`,
 } as const satisfies ToolConfig['params'][string]

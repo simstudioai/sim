@@ -1,5 +1,5 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import {
-  bool,
   CURSOR_PARAM,
   graphQlList,
   limitParam,
@@ -11,7 +11,6 @@ import {
   propertyText,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -111,19 +110,19 @@ export const autodeskManufacturingDataModelGetAssemblyTool: ToolConfig<
     return {
       success: true,
       output: {
-        modelId: str(model.id),
+        modelId: toStringOrNull(model.id),
         modelName: propertyText(model.name),
         relations: results.map((relation) => {
           const from = obj(relation, 'fromModel')
           const to = obj(relation, 'toModel')
           return {
-            id: str(relation.id),
-            createdOn: str(relation.createdOn),
-            isDistributedDesign: bool(relation.isDistributedDesign),
+            id: toStringOrNull(relation.id),
+            createdOn: toStringOrNull(relation.createdOn),
+            isDistributedDesign: toBooleanOrNull(relation.isDistributedDesign),
             toModelInstanceIndex: num(relation.toModelInstanceIndex),
-            fromModelId: str(from?.id),
+            fromModelId: toStringOrNull(from?.id),
             fromModelName: propertyText(from?.name),
-            toModelId: str(to?.id),
+            toModelId: toStringOrNull(to?.id),
             toModelName: propertyText(to?.name),
           }
         }),

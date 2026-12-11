@@ -106,7 +106,6 @@ export interface DesignAutomationListActivityAliasesResponse extends ToolRespons
 export interface DesignAutomationGetNicknameResponse extends ToolResponse {
   output: {
     nickname: string
-    hasPublicKey: boolean
   }
 }
 

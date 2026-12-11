@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssUploadObjectParams,
   AutodeskOssUploadObjectResponse,
@@ -21,7 +21,7 @@ export const autodeskOssUploadObjectTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

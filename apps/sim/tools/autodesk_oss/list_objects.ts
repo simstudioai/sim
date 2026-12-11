@@ -1,6 +1,6 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray } from '@sim/utils/object'
-import { AUTODESK_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssListObjectsParams,
   AutodeskOssListObjectsResponse,
@@ -28,7 +28,7 @@ export const autodeskOssListObjectsTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

@@ -1,8 +1,9 @@
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { getRemainingExecutionMs, isTimeoutAbortReason } from '@/lib/core/execution-limits'
-import { obj, propertyText, requiredId, requireGraphQlObject, str } from '@/tools/autodesk/graphql'
+import { obj, propertyText, requiredId, requireGraphQlObject } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
   MfgGetPhysicalPropertiesParams,
@@ -46,8 +47,8 @@ function parseMeasure(value: Record<string, unknown> | null): MfgMeasure | null 
   if (!value) return null
   return {
     value: value.value ?? null,
-    displayValue: str(value.displayValue),
-    unit: str(obj(obj(value, 'definition'), 'units')?.name),
+    displayValue: toStringOrNull(value.displayValue),
+    unit: toStringOrNull(obj(obj(value, 'definition'), 'units')?.name),
   }
 }
 
@@ -135,9 +136,9 @@ export const autodeskManufacturingDataModelGetPhysicalPropertiesTool: ToolConfig
     return {
       success: true,
       output: {
-        modelId: str(model.id),
+        modelId: toStringOrNull(model.id),
         modelName: propertyText(model.name),
-        status: str(physical?.status),
+        status: toStringOrNull(physical?.status),
         mass: parseMeasure(obj(physical, 'mass')),
         volume: parseMeasure(obj(physical, 'volume')),
         area: parseMeasure(obj(physical, 'area')),

@@ -8,6 +8,7 @@
  * @see https://github.com/autodesk-platform-services/aps-sdk-openapi/blob/main/datamanagement/datamanagement.yaml
  */
 
+import { toBooleanOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import {
   AUTODESK_ACCESS_TOKEN_PARAM,
@@ -295,10 +296,6 @@ function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function bool(value: unknown): boolean | null {
-  return typeof value === 'boolean' ? value : null
-}
-
 function relationshipId(relationships: Record<string, unknown>, name: string): string | null {
   return str(toRecord(toRecord(relationships[name]).data).id)
 }
@@ -369,7 +366,7 @@ export function mapFolder(resource: Record<string, unknown>): AutodeskDocsFolder
     lastModifiedUserId: str(attributes.lastModifiedUserId),
     lastModifiedUserName: str(attributes.lastModifiedUserName),
     lastModifiedTimeRollup: str(attributes.lastModifiedTimeRollup),
-    hidden: bool(attributes.hidden),
+    hidden: toBooleanOrNull(attributes.hidden),
     path: str(attributes.path),
     extensionType: extension.type,
     folderType: str(extension.data.folderType),
@@ -433,8 +430,8 @@ export function mapItem(
     lastModifiedUserId: str(attributes.lastModifiedUserId),
     lastModifiedUserName: str(attributes.lastModifiedUserName),
     lastModifiedTimeRollup: str(attributes.lastModifiedTimeRollup),
-    hidden: bool(attributes.hidden),
-    reserved: bool(attributes.reserved),
+    hidden: toBooleanOrNull(attributes.hidden),
+    reserved: toBooleanOrNull(attributes.reserved),
     reservedTime: str(attributes.reservedTime),
     reservedUserId: str(attributes.reservedUserId),
     reservedUserName: str(attributes.reservedUserName),

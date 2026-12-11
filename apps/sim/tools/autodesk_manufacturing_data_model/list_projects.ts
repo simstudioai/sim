@@ -1,5 +1,5 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
 import {
-  bool,
   CURSOR_PARAM,
   graphQlList,
   limitParam,
@@ -10,7 +10,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -113,12 +112,12 @@ export const autodeskManufacturingDataModelListProjectsTool: ToolConfig<
       success: true,
       output: {
         projects: results.map((project) => ({
-          id: str(project.id),
-          name: str(project.name),
-          isArchived: bool(project.isArchived),
-          projectStatus: str(project.projectStatus),
-          fusionWebUrl: str(project.fusionWebUrl),
-          dataManagementProjectId: str(
+          id: toStringOrNull(project.id),
+          name: toStringOrNull(project.name),
+          isArchived: toBooleanOrNull(project.isArchived),
+          projectStatus: toStringOrNull(project.projectStatus),
+          fusionWebUrl: toStringOrNull(project.fusionWebUrl),
+          dataManagementProjectId: toStringOrNull(
             obj(project, 'alternativeIdentifiers')?.dataManagementAPIProjectId
           ),
         })),

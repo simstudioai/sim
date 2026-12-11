@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskApiUrl, autodeskHeaders } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssBucketParams,
   AutodeskOssDeleteBucketResponse,
@@ -22,7 +22,7 @@ export const autodeskOssDeleteBucketTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: { ...AUTODESK_OAUTH, requiredScopes: ['bucket:delete'] },
+  oauth: { ...AUTODESK_APP_OAUTH, requiredScopes: ['bucket:delete'] },
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

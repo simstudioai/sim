@@ -1,4 +1,4 @@
-import { AUTODESK_OAUTH } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssDownloadObjectParams,
   AutodeskOssDownloadObjectResponse,
@@ -21,7 +21,7 @@ export const autodeskOssDownloadObjectTool: InternalToolConfig<
   version: '1.0.0',
   effect: 'read',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,
@@ -31,7 +31,8 @@ export const autodeskOssDownloadObjectTool: InternalToolConfig<
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'File name for the downloaded file (defaults to the object key)',
+      description:
+        'File name for the downloaded file (defaults to the last segment of the object key)',
     },
   },
 

@@ -1,6 +1,6 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toArray } from '@sim/utils/object'
-import { AUTODESK_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
+import { AUTODESK_APP_OAUTH, autodeskHeaders } from '@/tools/autodesk/shared'
 import type {
   AutodeskOssCreateSignedUrlParams,
   AutodeskOssCreateSignedUrlResponse,
@@ -36,7 +36,7 @@ export const autodeskOssCreateSignedUrlTool: ToolConfig<
   version: '1.0.0',
   effect: 'write',
 
-  oauth: AUTODESK_OAUTH,
+  oauth: AUTODESK_APP_OAUTH,
 
   params: {
     ...AUTODESK_OSS_AUTH_PARAMS,

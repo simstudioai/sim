@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import {
   CURSOR_PARAM,
   graphQlList,
@@ -8,7 +9,6 @@ import {
   paginationInput,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -82,9 +82,9 @@ export const autodeskAecDataModelListProjectsTool: ToolConfig<
       success: true,
       output: {
         projects: results.map((project) => ({
-          id: str(project.id),
-          name: str(project.name),
-          dataManagementProjectId: str(
+          id: toStringOrNull(project.id),
+          name: toStringOrNull(project.name),
+          dataManagementProjectId: toStringOrNull(
             obj(project, 'alternativeIdentifiers')?.dataManagementAPIProjectId
           ),
         })),

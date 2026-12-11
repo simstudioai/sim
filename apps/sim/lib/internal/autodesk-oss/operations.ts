@@ -20,6 +20,7 @@ import {
 import { docNotReadyMessage, isDocNotReadyError } from '@/lib/uploads/utils/doc-not-ready'
 import { processSingleFileToUserFile } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import { parseRawFileInput } from '@/lib/uploads/utils/file-schemas'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
@@ -54,13 +55,12 @@ async function resolveUploadFile(
   input: AutodeskOssUploadInput,
   context: AutodeskOssOperationContext
 ): Promise<UserFile> {
-  if (!input.file || typeof input.file === 'string') {
-    throw new AutodeskOperationError('A file to upload is required', 400)
-  }
+  const file = parseRawFileInput(input.file)
+  if (!file) throw new AutodeskOperationError('A file to upload is required', 400)
   if (!context.userId) throw new AutodeskOperationError('Authentication required', 401)
   let userFile: UserFile
   try {
-    userFile = processSingleFileToUserFile(input.file, context.requestId, logger)
+    userFile = processSingleFileToUserFile(file, context.requestId, logger)
   } catch (error) {
     throw new AutodeskOperationError(getErrorMessage(error, 'Invalid file input'), 400)
   }

@@ -1,3 +1,4 @@
+import { toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
 import {
   limitParam,
@@ -6,7 +7,6 @@ import {
   pageLimit,
   requiredId,
   requireGraphQlObject,
-  str,
 } from '@/tools/autodesk/graphql'
 import { AUTODESK_ACCESS_TOKEN_PARAM, AUTODESK_USER_OAUTH } from '@/tools/autodesk/shared'
 import type {
@@ -112,7 +112,7 @@ export const autodeskAecDataModelGetDistinctPropertyValuesByIdTool: ToolConfig<
     return {
       success: true,
       output: {
-        definitionId: str(obj(result, 'definition')?.id),
+        definitionId: toStringOrNull(obj(result, 'definition')?.id),
         values: (Array.isArray(result.values) ? result.values : [])
           .filter(isRecordLike)
           .map((item) => ({ value: item.value ?? null, count: num(item.count) })),
