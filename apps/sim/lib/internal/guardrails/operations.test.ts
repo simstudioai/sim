@@ -8,6 +8,10 @@ import {
   billingUsageGateCacheMockFns,
 } from '@sim/testing/mocks/billing-usage-gate-cache.mock'
 import {
+  internalAwsCredentialsMock,
+  internalAwsCredentialsMockFns,
+} from '@sim/testing/mocks/internal-aws-credentials.mock'
+import {
   mothershipEnvironmentContextMock,
   mothershipEnvironmentContextMockFns,
 } from '@sim/testing/mocks/mothership-environment-context.mock'
@@ -42,6 +46,8 @@ vi.mock('@/lib/guardrails/validation-client', () => ({
   validatePIIViaHttp: mocks.validatePIIViaHttp,
 }))
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
+vi.mock('@/lib/internal/aws/credentials', () => internalAwsCredentialsMock)
+vi.mock('@/lib/oauth/token-resolution', () => ({ recordCredentialAccess: vi.fn() }))
 
 const { mockRequireBillingAttributionHeader, mockToBillingContext } = billingAttributionMockFns
 
@@ -52,6 +58,37 @@ import { executeGuardrailsValidation } from '@/lib/internal/guardrails/operation
 const { mockPrepareCopilotEnvironmentContext } = mothershipEnvironmentContextMockFns
 
 const { mockCheckExecutionUsageLimits } = billingUsageGateCacheMockFns
+const { mockResolveAuthorizedAwsCredential } = internalAwsCredentialsMockFns
+
+const BEDROCK_HALLUCINATION_INPUT = {
+  validationType: 'hallucination',
+  input: 'claim',
+  knowledgeBaseId: 'knowledge-1',
+  model: 'bedrock/my-inference-profile',
+  bedrockAuthMode: 'credential',
+  bedrockCredential: 'aws-cred',
+  bedrockAccessKeyId: 'AKIAINLINEKEY0000001',
+  bedrockSecretKey: 'inline-secret',
+  workflowId: 'workflow-1',
+}
+
+const HALLUCINATION_CONTEXT = {
+  actorUserId: 'user-1',
+  executionContext: {
+    workflowId: 'workflow-1',
+    workspaceId: 'workspace-1',
+    executionId: 'execution-1',
+  },
+  headers: new Headers(),
+  requestId: 'request-1',
+}
+
+const AUTHORIZED_AWS_CREDENTIAL = {
+  ok: true,
+  credentialType: 'service_account',
+  resolvedCredentialId: 'aws-cred',
+  workspaceId: 'workspace-1',
+}
 
 const BILLING_ATTRIBUTION = {
   actorUserId: 'user-1',
@@ -200,6 +237,83 @@ describe('executeGuardrailsValidation', () => {
         }
       )
     ).rejects.toBe(abortError)
+    expect(mocks.validateHallucination).not.toHaveBeenCalled()
+  })
+
+  it("scores a Bedrock check with the selected AWS credential's session, pinned to the workflow's workspace", async () => {
+    mocks.authorizeCredential.mockResolvedValueOnce(AUTHORIZED_AWS_CREDENTIAL)
+    mockResolveAuthorizedAwsCredential.mockResolvedValueOnce({
+      accessKeyId: 'ASIASESSIONKEY000001',
+      secretAccessKey: 'session-secret',
+      sessionToken: 'session-token',
+    })
+
+    const result = await executeGuardrailsValidation(
+      BEDROCK_HALLUCINATION_INPUT,
+      HALLUCINATION_CONTEXT
+    )
+
+    expect(result.output.passed).toBe(true)
+    expect(mocks.authorizeCredential).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1' }),
+      expect.objectContaining({
+        credentialId: 'aws-cred',
+        workflowId: 'workflow-1',
+        workspaceId: 'workspace-1',
+        callerUserId: 'user-1',
+      })
+    )
+    expect(mockResolveAuthorizedAwsCredential).toHaveBeenCalledWith(
+      'aws-cred',
+      { workspaceId: 'workspace-1', executionId: 'execution-1' },
+      undefined
+    )
+    expect(mocks.validateHallucination).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerCredentials: expect.objectContaining({
+          bedrockSession: {
+            credentialId: 'aws-cred',
+            accessKeyId: 'ASIASESSIONKEY000001',
+            secretAccessKey: 'session-secret',
+            sessionToken: 'session-token',
+          },
+        }),
+      })
+    )
+  })
+
+  it('refuses an AWS credential the caller may not use without falling back to inline keys', async () => {
+    mocks.authorizeCredential.mockResolvedValueOnce({
+      ok: false,
+      error: 'Credential access denied',
+    })
+
+    await expect(
+      executeGuardrailsValidation(BEDROCK_HALLUCINATION_INPUT, HALLUCINATION_CONTEXT)
+    ).rejects.toMatchObject({ status: 401, body: { error: 'Credential access denied' } })
+    expect(mockResolveAuthorizedAwsCredential).not.toHaveBeenCalled()
+    expect(mocks.validateHallucination).not.toHaveBeenCalled()
+  })
+
+  it('fails the check when AWS refuses the credential, and reports a brief STS outage as unavailable', async () => {
+    mocks.authorizeCredential.mockResolvedValue(AUTHORIZED_AWS_CREDENTIAL)
+    mockResolveAuthorizedAwsCredential.mockRejectedValueOnce(new Error('AccessDenied'))
+    await expect(
+      executeGuardrailsValidation(BEDROCK_HALLUCINATION_INPUT, HALLUCINATION_CONTEXT)
+    ).rejects.toMatchObject({
+      status: 400,
+      body: { error: 'Could not use the AWS credential: AccessDenied' },
+    })
+
+    mockResolveAuthorizedAwsCredential.mockRejectedValueOnce(
+      Object.assign(new Error('Rate exceeded'), {
+        name: 'ThrottlingException',
+        $metadata: { httpStatusCode: 400 },
+      })
+    )
+    await expect(
+      executeGuardrailsValidation(BEDROCK_HALLUCINATION_INPUT, HALLUCINATION_CONTEXT)
+    ).rejects.toMatchObject({ status: 503 })
     expect(mocks.validateHallucination).not.toHaveBeenCalled()
   })
 })

@@ -18,6 +18,10 @@ import { validateRegex } from '@/lib/guardrails/validate-regex'
 import { validatePIIViaHttp } from '@/lib/guardrails/validation-client'
 import { GuardrailsOperationError } from '@/lib/internal/guardrails/errors'
 import type { GuardrailsValidationInput } from '@/lib/internal/guardrails/input'
+import {
+  BedrockCredentialError,
+  resolveBedrockCredentialSession,
+} from '@/lib/internal/llm/bedrock-credential'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {
@@ -28,6 +32,7 @@ import {
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { isAutoModel } from '@/providers/models'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
+import type { BedrockCredentialSession } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('GuardrailsOperation')
@@ -92,19 +97,17 @@ function authenticatedCaller(context: GuardrailsOperationContext) {
   } as const
 }
 
+/** The scoring model's provider; sim-auto has none to look up (the lookup throws for it). */
+function scoringProvider(model: string | undefined): string | undefined {
+  if (!model || isAutoModel(model)) return undefined
+  return getProviderFromModel(model)
+}
+
 async function authorizeVertexCredential(
   input: GuardrailsValidationInput,
   context: GuardrailsOperationContext
 ): Promise<void> {
-  if (
-    !input.vertexCredential ||
-    !input.model ||
-    // sim-auto has no provider to look up (the lookup throws for it), so it is never Vertex.
-    isAutoModel(input.model) ||
-    getProviderFromModel(input.model) !== 'vertex'
-  ) {
-    return
-  }
+  if (!input.vertexCredential || scoringProvider(input.model) !== 'vertex') return
   const access = await authorizeCredentialUseForAuth(authenticatedCaller(context), {
     credentialId: input.vertexCredential,
     workflowId: input.workflowId,
@@ -120,6 +123,40 @@ async function authorizeVertexCredential(
   }
 }
 
+/**
+ * Resolves the saved AWS credential a Bedrock scoring call signs with, for the
+ * acting user within the workflow's workspace. A credential that fails here
+ * fails the check: the call never falls back to inline keys or the
+ * deployment's own AWS credentials.
+ */
+async function resolveBedrockSession(
+  input: GuardrailsValidationInput,
+  workspaceId: string,
+  context: GuardrailsOperationContext
+): Promise<BedrockCredentialSession | undefined> {
+  if (!input.bedrockCredential || scoringProvider(input.model) !== 'bedrock') return undefined
+  try {
+    return await resolveBedrockCredentialSession({
+      credentialId: input.bedrockCredential,
+      actingUserId: context.actorUserId,
+      workflowId: input.workflowId,
+      workspaceId,
+      executionId: context.executionContext.executionId,
+      signal: context.signal,
+    })
+  } catch (error) {
+    if (!(error instanceof BedrockCredentialError)) throw error
+    if (error.reason === 'unauthorized') {
+      logger.warn('Bedrock credential access denied', {
+        requestId: context.requestId,
+        credentialId: input.bedrockCredential,
+      })
+      fail(401, error.message)
+    }
+    fail(error.reason === 'unavailable' ? 503 : 400, error.message)
+  }
+}
+
 async function prepareHallucinationContext(
   input: GuardrailsValidationInput,
   inputString: string,
@@ -128,6 +165,7 @@ async function prepareHallucinationContext(
   workspaceId: string
   billingAttribution: BillingAttributionSnapshot
   resolvedSecretTraceRegistry: ResolvedSecretTraceRegistry
+  bedrockSession?: BedrockCredentialSession
 }> {
   if (!input.workflowId || typeof input.workflowId !== 'string') {
     throw new Error('Workflow context missing')
@@ -198,7 +236,8 @@ async function prepareHallucinationContext(
     fail(400, 'Model input provenance is unavailable')
   }
 
-  return { workspaceId, billingAttribution, resolvedSecretTraceRegistry }
+  const bedrockSession = await resolveBedrockSession(input, workspaceId, context)
+  return { workspaceId, billingAttribution, resolvedSecretTraceRegistry, bedrockSession }
 }
 
 function convertInputToString(input: unknown): string {
@@ -246,6 +285,7 @@ async function executeValidation(
         bedrockAccessKeyId: input.bedrockAccessKeyId,
         bedrockSecretKey: input.bedrockSecretKey,
         bedrockRegion: input.bedrockRegion,
+        bedrockSession: hallucinationContext.bedrockSession,
       },
       workflowId: input.workflowId,
       workspaceId: hallucinationContext.workspaceId,
