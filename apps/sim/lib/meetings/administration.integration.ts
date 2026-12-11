@@ -4,10 +4,9 @@
  */
 import type { AdminPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { meeting, member, organization, permissionGroup, user } from '@sim/db/schema'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { meeting, organization, permissionGroup } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -44,6 +43,13 @@ import {
   stopMeeting,
 } from '@/lib/meetings/application/use-cases'
 import {
+  addMember,
+  addOrganization,
+  as,
+  HOUR_MS,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
+import {
   listPermissionGroups,
   updatePermissionGroup,
 } from '@/lib/permission-groups/application/use-cases'
@@ -64,7 +70,6 @@ import { GET as readRecordingPolicy } from '@/app/api/organizations/[id]/meeting
 import { GET as listRoute, POST as startRoute } from '@/app/api/organizations/[id]/meetings/route'
 import { discoverAccessRequests } from '@/ee/access-requests/lib/application/requests'
 
-const HOUR_MS = 3_600_000
 const platformAdmin: AdminPrincipal = {
   kind: 'admin',
   access: 'write',
@@ -75,22 +80,6 @@ const MAC = generateId()
 let organizationId: string
 let admin: string
 let recorder: string
-
-const as = (userId: string) => createSessionPrincipal({ userId })
-
-async function addMember(role: 'owner' | 'member'): Promise<string> {
-  const id = generateId()
-  await db.insert(user).values({
-    id,
-    name: `Person ${id}`,
-    email: `${id}@example.test`,
-    emailVerified: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  })
-  await db.insert(member).values({ id: generateId(), organizationId, userId: id, role })
-  return id
-}
 
 type Handler = (
   request: NextRequest,
@@ -174,12 +163,9 @@ async function withholdRecording(disableMeetingRecording: boolean) {
 beforeEach(async () => {
   state.meetings = true
   state.hosted = false
-  organizationId = generateId()
-  await db
-    .insert(organization)
-    .values({ id: organizationId, slug: organizationId, name: 'Meetings', createdAt: new Date() })
-  admin = await addMember('owner')
-  recorder = await addMember('member')
+  organizationId = await addOrganization()
+  admin = await addMember(organizationId, 'owner')
+  recorder = await addMember(organizationId)
   await db.insert(permissionGroup).values({
     id: generateId(),
     organizationId,
@@ -190,10 +176,7 @@ beforeEach(async () => {
   })
 })
 
-afterEach(async () => {
-  await db.delete(organization).where(eq(organization.id, organizationId))
-  await db.delete(user).where(inArray(user.id, [admin, recorder]))
-})
+afterEach(removeFixtures)
 
 describe('withholding recording', () => {
   const refusal = { status: 403, body: { error: expect.stringContaining('Recording a meeting') } }
