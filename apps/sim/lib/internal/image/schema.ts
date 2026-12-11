@@ -46,6 +46,7 @@ export const imageGenerationInputSchema = z
       .array(userFileSchema)
       .max(MAX_REFERENCE_IMAGES, `Attach at most ${MAX_REFERENCE_IMAGES} reference images`)
       .optional(),
+    useHostedCostTracking: z.boolean().optional(),
   })
   .passthrough()
   .superRefine((input, context) => {

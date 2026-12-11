@@ -151,6 +151,8 @@ export function getFalAIValidationError(input: VideoGenerationInput): string | u
       : `Unknown Fal.ai model: ${model}`
   }
   if (modelConfig.custom) {
+    if (input.useHostedCostTracking)
+      return `Custom Fal.ai endpoints need your own Fal.ai API key: ${model} is not a listed model`
     try {
       assertNoCustomModelSettings(model, {
         duration,

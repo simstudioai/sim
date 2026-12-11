@@ -156,15 +156,6 @@ const customKeyBlockConfig = {
   tools: { access: ['custom_key_tool'], config: { tool: () => 'custom_key_tool' } },
 }
 
-// A block whose tool takes only the workspace's saved key on hosted Sim.
-const byokOnlyBlockConfig = {
-  type: 'byok_only_block',
-  name: 'BYOK-only Block',
-  outputs: {},
-  subBlocks: [{ id: 'apiKey', type: 'short-input' }],
-  tools: { access: ['byok_only_tool'], config: { tool: () => 'byok_only_tool' } },
-}
-
 // Single tool with a per-provider `enabled` gate (mirrors image_generate, falai-only hosting).
 const imageBlockConfig = {
   type: 'image_generator_v2',
@@ -237,10 +228,6 @@ const toolsByIdMock: Record<string, unknown> = {
   video_falai: { id: 'video_falai', hosting: { apiKeyParam: 'apiKey' } },
   video_runway: { id: 'video_runway' },
   custom_key_tool: { id: 'custom_key_tool', hosting: { apiKeyParam: 'serviceKey' } },
-  byok_only_tool: {
-    id: 'byok_only_tool',
-    byok: { providerId: 'falai', providerName: 'Fal.ai', apiKeyParam: 'apiKey' },
-  },
   image_generate: {
     id: 'image_generate',
     hosting: {
@@ -272,7 +259,6 @@ const blockConfigsByType: Record<string, unknown> = {
   dualsurface: dualSurfaceBlockConfig,
   video_generator_v3: videoBlockConfig,
   custom_key_block: customKeyBlockConfig,
-  byok_only_block: byokOnlyBlockConfig,
   image_generator_v2: imageBlockConfig,
   throw_gate_block: throwGateBlockConfig,
   throw_selector_block: throwSelectorBlockConfig,
@@ -849,22 +835,6 @@ describe('preValidateCredentialInputs (hosted-tool blocks)', () => {
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0]).toMatchObject({ blockId: 'video-1', field: 'apiKey' })
     expect(result.errors[0]?.error).toContain('managed by Sim')
-  })
-
-  it("strips a key authored into a BYOK-only tool's hidden field, which would override the workspace key", async () => {
-    const operations = [
-      {
-        operation_type: 'add' as const,
-        block_id: 'byok-1',
-        params: { type: 'byok_only_block', inputs: { apiKey: '{{FAL_API_KEY}}' } },
-      },
-    ]
-
-    const result = await preValidateCredentialInputs(operations, ctx)
-
-    expect(result.filteredOperations[0]?.params?.inputs?.apiKey).toBeUndefined()
-    expect(result.errors[0]).toMatchObject({ blockId: 'byok-1', field: 'apiKey' })
-    expect(result.errors[0]?.error).toContain('Settings → BYOK')
   })
 
   it('preserves apiKey when the resolved tool has no hosting (non-falai provider)', async () => {

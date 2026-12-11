@@ -1,3 +1,4 @@
+import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import type { UserFile } from '@/executor/types'
 import type { ToolResponse } from '@/tools/types'
 
@@ -38,5 +39,7 @@ export interface ImageGenerationResponse extends ToolResponse {
       jobId?: string
       contentType?: string
     }
+    __falaiCostDollars?: number
+    __falaiBilling?: FalAICostMetadata
   }
 }

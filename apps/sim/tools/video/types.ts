@@ -1,3 +1,4 @@
+import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import type { UserFile } from '@/executor/types'
 import type { ToolResponse } from '@/tools/types'
 
@@ -27,5 +28,7 @@ export interface VideoResponse extends ToolResponse {
     provider?: string
     model?: string
     jobId?: string
+    __falaiCostDollars?: number
+    __falaiBilling?: FalAICostMetadata
   }
 }

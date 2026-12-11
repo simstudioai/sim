@@ -421,12 +421,6 @@ export interface ToolConfig<P = any, R = any> {
   hosting?: ToolHostingConfig<P>
 
   /**
-   * Lets a workspace's own saved key (Settings → BYOK) fill a key Sim never supplies. Use
-   * `hosting` instead when Sim's own key may stand in.
-   */
-  byok?: ToolBYOKConfig<P>
-
-  /**
    * Makes this tool's declared `timeout` param the execution deadline, in milliseconds.
    *
    * A caller may pass `params.timeout` to bound any tool that does not declare one. A tool that
@@ -530,6 +524,23 @@ interface CustomPricing<P = Record<string, unknown>> {
 /** Union of all pricing models */
 export type ToolHostingPricing<P = Record<string, unknown>> = PerRequestPricing | CustomPricing<P>
 
+export type ToolHostingCondition =
+  | {
+      field: string
+      operator: 'equals'
+      value: string | number | boolean | null
+    }
+  | {
+      field: string
+      operator: 'one_of'
+      values: Array<string | number | boolean | null>
+    }
+
+export type ToolHostingPredicate<P> = ((params: P) => boolean) & {
+  /** Serializable equivalent of this predicate for VFS consumers. */
+  condition?: ToolHostingCondition
+}
+
 /**
  * Configuration for hosted API key support.
  * When configured, the tool can use Sim's hosted API keys if user doesn't provide their own.
@@ -559,7 +570,7 @@ export type ToolHostingPricing<P = Record<string, unknown>> = PerRequestPricing 
  */
 export interface ToolHostingConfig<P = Record<string, unknown>> {
   /** Optional predicate for tools where hosted keys only apply to some parameter combinations. */
-  enabled?: (params: P) => boolean
+  enabled?: ToolHostingPredicate<P>
   /**
    * Env var name prefix for hosted keys.
    * At runtime, `{envKeyPrefix}_COUNT` is read to determine how many keys exist,
@@ -571,23 +582,17 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
   apiKeyParam: string
   /** BYOK provider ID for workspace key lookup */
   byokProviderId?: BYOKProviderId
+  /**
+   * Bills the hosted charge again from the provider's exact receipt once it is recorded, for a
+   * provider whose receipt arrives after the result. `falai` settles through fal's billing events.
+   */
+  exactCostSettlement?: 'falai'
+  /** Withholds the hosted key during a trial as well as on the free plan ({@link mayUseHostedKey}). */
+  refuseTrials?: boolean
   /** Pricing when using hosted key */
   pricing: ToolHostingPricing<P>
   /** Hosted key rate limit configuration (required for hosted key distribution) */
   rateLimit: HostedKeyRateLimitConfig
-}
-
-/**
- * A key only the workspace can supply. On hosted Sim, where the block hides the key field, a blank
- * `apiKeyParam` is filled from the workspace's saved key for `providerId`.
- */
-interface ToolBYOKConfig<P = Record<string, unknown>> {
-  providerId: BYOKProviderId
-  /** The display name the missing-key error uses. */
-  providerName: string
-  apiKeyParam: string
-  /** Limits the lookup to the params that call this provider. */
-  appliesTo?: (params: P) => boolean
 }
 
 export interface InternalToolOperationConfig<P> {

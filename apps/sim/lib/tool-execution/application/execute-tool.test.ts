@@ -134,39 +134,16 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
     },
     hosting: { apiKeyParam: 'apiKey' },
   },
-  multi_provider_generate: {
-    id: 'multi_provider_generate',
-    name: 'Multi-provider Generate',
+  image_generate: {
+    id: 'image_generate',
+    name: 'Image Generate',
     params: {
       provider: { type: 'string', required: true, visibility: 'user-only' },
       apiKey: { type: 'string', required: true, visibility: 'user-only' },
     },
     hosting: {
       apiKeyParam: 'apiKey',
-      enabled: (params: { provider?: unknown }) => params.provider === 'hosted-provider',
-    },
-  },
-  byok_only_generate: {
-    id: 'byok_only_generate',
-    name: 'BYOK-only Generate',
-    params: {
-      prompt: { type: 'string', required: true, visibility: 'user-or-llm' },
-      apiKey: { type: 'string', required: true, visibility: 'user-only' },
-    },
-    byok: { providerId: 'falai', providerName: 'Fal.ai', apiKeyParam: 'apiKey' },
-  },
-  byok_provider_generate: {
-    id: 'byok_provider_generate',
-    name: 'BYOK Provider Generate',
-    params: {
-      provider: { type: 'string', required: true, visibility: 'user-only' },
-      apiKey: { type: 'string', required: true, visibility: 'user-only' },
-    },
-    byok: {
-      providerId: 'falai',
-      providerName: 'Fal.ai',
-      apiKeyParam: 'apiKey',
-      appliesTo: (params: { provider?: unknown }) => params.provider === 'falai',
+      enabled: (params: { provider?: unknown }) => params.provider === 'falai',
     },
   },
   snowflake_execute_sql: {
@@ -262,14 +239,7 @@ function block(overrides: Partial<BlockConfig> & { type: string }): BlockConfig 
 const fileBlock = block({ type: 'file_v5', tools: { access: ['file_read'] } })
 const slackBlock = block({ type: 'slack', tools: { access: ['slack_message'] } })
 const firecrawlBlock = block({ type: 'firecrawl', tools: { access: ['firecrawl_scrape'] } })
-const imageBlock = block({
-  type: 'multi_provider',
-  tools: { access: ['multi_provider_generate'] },
-})
-const byokOnlyBlock = block({
-  type: 'byok_only',
-  tools: { access: ['byok_only_generate', 'byok_provider_generate'] },
-})
+const imageBlock = block({ type: 'image_generator', tools: { access: ['image_generate'] } })
 const previewBlock = block({
   type: 'preview_thing',
   preview: true,
@@ -322,7 +292,6 @@ describe('executeToolForCaller', () => {
       slackBlock,
       firecrawlBlock,
       imageBlock,
-      byokOnlyBlock,
       previewBlock,
       confluenceBlock,
       zendeskBlock,
@@ -447,6 +416,16 @@ describe('executeToolForCaller', () => {
     await expect(run({ input: { url: 'https://example.com' } })).resolves.toMatchObject({
       status: 'succeeded',
     })
+  })
+
+  it('does not require the key when a reference selects the provider the deployment hosts', async () => {
+    environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
+      IMAGE_PROVIDER: 'falai',
+    })
+
+    await expect(
+      run({ toolId: 'image_generate', input: { provider: '{{IMAGE_PROVIDER}}' } })
+    ).resolves.toMatchObject({ status: 'succeeded' })
   })
 
   /**
@@ -691,7 +670,7 @@ describe('executeToolForCaller', () => {
   })
 
   const referencedImageCall = {
-    toolId: 'multi_provider_generate',
+    toolId: 'image_generate',
     input: { provider: '{{IMAGE_PROVIDER}}', apiKey: '{{IMAGE_KEY}}' },
   }
 
@@ -705,7 +684,7 @@ describe('executeToolForCaller', () => {
     [
       'a reference selects the hosted provider',
       referencedImageCall,
-      { IMAGE_PROVIDER: 'hosted-provider', IMAGE_KEY: '' },
+      { IMAGE_PROVIDER: 'falai', IMAGE_KEY: '' },
     ],
   ])('refuses a hosted-key call over the usage limit when %s', async (_case, input, env) => {
     mocks.checkUsageLimits.mockResolvedValue({ isExceeded: true, message: 'Usage limit exceeded' })
@@ -741,22 +720,6 @@ describe('executeToolForCaller', () => {
     environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue(env)
 
     await expect(run(input)).resolves.toMatchObject({ status: 'succeeded' })
-  })
-
-  it("leaves a BYOK-only key to the registry, which fills it from the workspace's saved key", async () => {
-    await expect(
-      run({ toolId: 'byok_only_generate', input: { prompt: 'a sunrise' } })
-    ).resolves.toMatchObject({ status: 'succeeded' })
-  })
-
-  it('reads a referenced provider before deciding the workspace fills the key', async () => {
-    environmentUtilsMockFns.mockGetEffectiveDecryptedEnv.mockResolvedValue({
-      IMAGE_PROVIDER: 'falai',
-    })
-
-    await expect(
-      run({ toolId: 'byok_provider_generate', input: { provider: '{{IMAGE_PROVIDER}}' } })
-    ).resolves.toMatchObject({ status: 'succeeded' })
   })
 
   /**
