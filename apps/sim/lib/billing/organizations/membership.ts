@@ -26,10 +26,7 @@ import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
-import {
-  invalidateMembershipCache,
-  invalidateSecurityPolicyVersionCache,
-} from '@/lib/auth/security-policy'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { createUserStatsIfMissing, syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { assertNoUnresolvedEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
@@ -1449,8 +1446,8 @@ export async function removeUserFromOrganization(
           workspaceIds,
         })
         /**
-         * Leaving ends live access at once: sessions go with the membership
-         * rather than lingering until a cookie cache lapses, and any directory
+         * Leaving ends live access at once: sessions go with the membership,
+         * and any directory
          * row that described this membership is replaced by its tombstone in the
          * same commit, so the directory and the organization can never disagree
          * about who is a member.
@@ -1475,16 +1472,8 @@ export async function removeUserFromOrganization(
           }
         }
 
-        /**
-         * Session revocation writes the organization row, so it waits until the
-         * handoff above holds the workspace rows. Storage writers lock a
-         * workspace row and then its organization payer row; writing the
-         * organization first and then waiting on the workspace rows inverts that
-         * order and deadlocks against a concurrent upload or delete.
-         */
         await revokeUserSessionsTx(tx, {
           userId,
-          organizationId,
           ...(spareSessionToken ? { spareSessionToken } : {}),
           ...(spareSessionId ? { spareSessionId } : {}),
         })
@@ -1545,10 +1534,9 @@ export async function removeUserFromOrganization(
     billingActions.workspaceAccessRevoked = result.workspaceIdsToRevoke.length
     billingActions.pendingInvitationsCancelled = result.pendingInvitationsCancelled
 
-    // The departed member's cookie-version/hook-clamp fallbacks must stop
-    // resolving to this org immediately, not after the membership-cache TTL.
+    // The departed member's session-policy fallbacks must stop resolving to
+    // this org immediately, not after the membership-cache TTL.
     invalidateMembershipCache(userId)
-    invalidateSecurityPolicyVersionCache(organizationId)
 
     logger.info('Removed member from organization', {
       organizationId,

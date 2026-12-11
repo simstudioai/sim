@@ -89,8 +89,8 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
     return <InvalidRequest />
   }
 
-  // Force a DB-backed session read (bypass the cookie cache) so a revoked
-  // browser session goes to login instead of starting a doomed link flow.
+  // A database read even if the session cookie cache is turned back on, so a
+  // revoked browser session goes to sign-in instead of a doomed link flow.
   const hdrs = await headers()
   const session = await enforceTwoFactorRequirement(
     await auth.api.getSession({

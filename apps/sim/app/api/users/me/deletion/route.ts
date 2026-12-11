@@ -44,9 +44,8 @@ export const POST = defineInternalJsonRoute({
   useCase: deleteAccountUseCase,
   present: () => ({ success: true as const }),
   /**
-   * The session row is gone, but the signed cookie cache authenticates this
-   * browser for up to five more minutes. Clear the cookies on the deletion
-   * response itself so nothing the page does afterwards can carry them.
+   * The session row is gone; clear the cookies on the deletion response itself
+   * so the browser stops presenting them.
    */
   finalizeResponse: async ({ request }) => {
     try {

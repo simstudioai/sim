@@ -6,13 +6,12 @@ import {
   type SessionPolicySettings,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type {
   OrganizationRetentionValues,
   UpdateOrganizationDataRetentionBody,
   UpdateOrganizationSessionPolicyBody,
 } from '@/lib/api/contracts/organization'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { CLEANUP_CONFIG } from '@/lib/billing/cleanup-dispatcher'
 import {
@@ -138,7 +137,6 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
         .update(organization)
         .set({
           sessionPolicySettings: settings,
-          securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, input.organizationId))
@@ -149,7 +147,6 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
     })
     requireOrganization(updated)
     invalidateSessionPolicyCache(input.organizationId)
-    invalidateSecurityPolicyVersionCache(input.organizationId)
     logger.info('Updated organization session policy', { organizationId: input.organizationId })
     return {
       data: { isEnterprise: true, configured: settings },

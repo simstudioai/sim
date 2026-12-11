@@ -1,7 +1,7 @@
 import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { type DataRetentionSettings, organization } from '@sim/db/schema'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
 import { requireAdminOrganization } from '@/lib/admin/records'
@@ -10,7 +10,6 @@ import type {
   adminV1UpdateOrganizationDataRetentionContract,
   adminV1UpdateOrganizationSessionPolicyContract,
 } from '@/lib/api/contracts/v1/admin/organizations'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { getForeignWorkspaceTargetsReason } from '@/lib/billing/retention'
@@ -115,13 +114,12 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
       idleTimeoutHours: policy.idleTimeoutHours,
     }
 
-    /** The policy, the version bump, and the clamp of issued sessions commit together. */
+    /** The policy and the clamp of issued sessions commit together. */
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(organization)
         .set({
           sessionPolicySettings: merged,
-          securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, organizationId))
@@ -133,7 +131,6 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
 
     invalidateSessionPolicyCache(organizationId)
-    invalidateSecurityPolicyVersionCache(organizationId)
 
     recordAudit({
       workspaceId: null,

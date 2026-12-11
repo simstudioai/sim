@@ -53,8 +53,10 @@ vi.mock('@/lib/organizations/members/lifecycle', () => ({
   suspendMemberTx: hoistedMocks.suspend,
   unsuspendMemberTx: hoistedMocks.unsuspend,
 }))
+vi.mock('@/lib/auth/security-policy', () => ({
+  invalidateMembershipCache: hoistedMocks.invalidate,
+}))
 vi.mock('@/lib/organizations/members/revocation', () => ({
-  invalidateAfterSessionRevocation: hoistedMocks.invalidate,
   revokeUserSessionsTx: hoistedMocks.revokeSessions,
 }))
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
@@ -261,7 +263,7 @@ describe('provisionScimUser', () => {
     )
     expect(mocks.unsuspend).not.toHaveBeenCalled()
     expect(result.resource.active).toBe(false)
-    expect(mocks.invalidate).toHaveBeenCalledWith({ userId: 'u-new', organizationId: 'org-1' })
+    expect(mocks.invalidate).toHaveBeenCalledWith('u-new')
   })
 
   it('refuses an inactive create that links the organization owner without reporting success', async () => {

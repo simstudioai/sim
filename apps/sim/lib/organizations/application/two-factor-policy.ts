@@ -3,10 +3,9 @@ import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session, user } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { revokeOAuthGrantsForUsers } from '@/lib/auth/oauth-access-token'
-import { invalidateSecurityPolicyVersionCache } from '@/lib/auth/security-policy'
 import { invalidateTwoFactorPolicyCache } from '@/lib/auth/two-factor/policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
@@ -151,7 +150,6 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
         .update(organization)
         .set({
           requireTwoFactor: input.requireTwoFactor,
-          securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, input.organizationId))
@@ -178,7 +176,6 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
     })
 
     invalidateTwoFactorPolicyCache(input.organizationId)
-    invalidateSecurityPolicyVersionCache(input.organizationId)
 
     /**
      * Recorded from the committed values before the read-back below, so a failure there cannot
