@@ -1,4 +1,4 @@
-import { isEqual } from 'es-toolkit'
+import { isEqual, sortBy } from 'es-toolkit'
 import type { UpdateOrganizationDataRetentionBody } from '@/lib/api/contracts/organization'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import {
@@ -72,6 +72,11 @@ function piiRules({ defaultPii, piiOverrides }: RetentionState) {
   }))
 }
 
+/** Editing a workspace moves it to the end of its list, which changes nothing. */
+function inOrder(value: RetentionState[keyof RetentionState]) {
+  return Array.isArray(value) ? sortBy<{ workspaceId: string }>(value, ['workspaceId']) : value
+}
+
 /**
  * The settings that differ, and no others: anything sent replaces what another admin may have just
  * saved. The PII rules, and the workspace overrides, are each saved as one list.
@@ -81,7 +86,7 @@ export function retentionChanges(
   next: RetentionState
 ): UpdateOrganizationDataRetentionBody {
   const differs = (...fields: (keyof RetentionState)[]) =>
-    fields.some((field) => !isEqual(current[field], next[field]))
+    fields.some((field) => !isEqual(inOrder(current[field]), inOrder(next[field])))
   const changes: UpdateOrganizationDataRetentionBody = {}
   if (differs('logDays')) changes.logRetentionHours = daysToHours(next.logDays)
   if (differs('softDeleteDays')) changes.softDeleteRetentionHours = daysToHours(next.softDeleteDays)

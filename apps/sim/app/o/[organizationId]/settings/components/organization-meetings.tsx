@@ -4,7 +4,10 @@ import { Label, Switch, toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { UpdateMeetingSettingsBody } from '@/lib/api/contracts/meeting-settings'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useMeetingSettings, useUpdateMeetingSettings } from '@/hooks/queries/meeting-settings'
 
@@ -27,13 +30,15 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
   if (!settings) {
     return (
       <SettingsPanel>
-        {error && (
+        {error ? (
           <SettingsQueryErrorState
             error={error}
             fallback='Failed to load meeting settings'
             isRetrying={isFetching}
             onRetry={() => void refetch()}
           />
+        ) : (
+          <SettingsEmptyState variant='inline'>Loading meeting settings</SettingsEmptyState>
         )}
       </SettingsPanel>
     )

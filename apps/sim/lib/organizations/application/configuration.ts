@@ -193,7 +193,11 @@ export const getOrganizationDataRetention = defineOrganizationConfigurationUseCa
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
     const configured = configuredRetention(current.settings, meetingsEnabled)
     const defaults = retentionDefaults(meetingsEnabled)
-    return { isEnterprise, defaults, configured, effective: isEnterprise ? configured : defaults }
+    /** How long meetings are kept is followed whatever the plan is now. */
+    const effective = isEnterprise
+      ? configured
+      : { ...defaults, ...(meetingsEnabled ? meetingRetention(current.settings) : {}) }
+    return { isEnterprise, defaults, configured, effective }
   },
 })
 

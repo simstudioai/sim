@@ -11,7 +11,16 @@ import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ userId: '', meetings: true }))
+const state = vi.hoisted(() => ({ userId: '', meetings: true, hosted: false }))
+vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
+  get isBillingEnabled() {
+    return state.hosted
+  },
+  get isHosted() {
+    return state.hosted
+  },
+}))
 vi.mock('@/lib/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/auth')>()),
   getSession: async () => ({ user: { id: state.userId }, session: { id: 'session-fixture' } }),
@@ -164,6 +173,7 @@ async function withholdRecording(disableMeetingRecording: boolean) {
 
 beforeEach(async () => {
   state.meetings = true
+  state.hosted = false
   organizationId = generateId()
   await db
     .insert(organization)
@@ -369,6 +379,15 @@ describe('how long deleted meetings can be restored', () => {
   })
 })
 
+it('shows the meeting periods that hold once the plan that set them has ended', async () => {
+  const periods = { meetingTranscriptRetentionHours: 48, deletedMeetingRetentionHours: null }
+  await retain({ ...periods, logRetentionHours: 720 })
+  state.hosted = true
+  const { isEnterprise, effective, defaults } = (await call(readRetention, admin)).body.data
+  expect(isEnterprise).toBe(false)
+  expect(effective).toEqual({ ...defaults, ...periods })
+})
+
 describe('transcript retention', () => {
   it('refuses less than 24 hours', async () => {
     expect(await retain({ meetingTranscriptRetentionHours: 23 })).toMatchObject({ status: 400 })
@@ -411,6 +430,16 @@ describe('meeting settings', () => {
     })
     expect((await stored()).meetingSettings).toEqual({ consentReminder: false })
     expect((await patch({})).status).toBe(400)
+  })
+
+  it('are left as they were when saving one cannot make sense of another', async () => {
+    const meetingSettings = { transcriptSharing: 'sometimes' }
+    await db
+      .update(organization)
+      .set({ meetingSettings })
+      .where(eq(organization.id, organizationId))
+    expect((await patch({ consentReminder: false })).status).toBe(500)
+    expect((await stored()).meetingSettings).toEqual(meetingSettings)
   })
 
   it('both survive being saved at once by different people', async () => {

@@ -25,6 +25,14 @@ describe('retentionChanges', () => {
     expect(retentionChanges(state, { ...structuredClone(state), ...edit })).toEqual(sent)
   })
 
+  it('takes the same workspaces in another order for no change', () => {
+    const rules = ['1', '2'].map((id) => ({ id, workspaceId: id, stages: emptyPiiStages() }))
+    const overrides = ['1', '2'].map((workspaceId) => ({ workspaceId, logRetentionHours: 24 }))
+    const listed = { ...state, piiOverrides: rules, overrides }
+    const reordered = { piiOverrides: [...rules].reverse(), overrides: [...overrides].reverse() }
+    expect(retentionChanges(listed, { ...listed, ...reordered })).toEqual({})
+  })
+
   it('sends every PII rule when one of them changes', () => {
     const changes = retentionChanges(state, { ...state, piiOverrides: [] })
     expect(Object.keys(changes)).toEqual(['piiRedaction'])

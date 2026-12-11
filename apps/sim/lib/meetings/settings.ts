@@ -26,19 +26,24 @@ export async function loadMeetingSettings(organizationId: string) {
   return parseMeetingSettings(requireOrganization(row).settings)
 }
 
-/** Merged by the database, so that two people saving different settings at once both succeed. */
+/**
+ * Merged by the database, so that two people saving different settings at once both succeed. Saved
+ * only if what comes of it can be read.
+ */
 export async function updateMeetingSettings(
   organizationId: string,
   patch: UpdateMeetingSettingsBody
 ) {
-  const [row] = await db
-    .update(organization)
-    .set({
-      meetingSettings: sql`coalesce(${organization.meetingSettings}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
-      updatedAt: new Date(),
-    })
-    .where(eq(organization.id, organizationId))
-    .returning({ name: organization.name, settings: organization.meetingSettings })
-  const { name, settings } = requireOrganization(row)
-  return { organizationName: name, settings: parseMeetingSettings(settings) }
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(organization)
+      .set({
+        meetingSettings: sql`coalesce(${organization.meetingSettings}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`,
+        updatedAt: new Date(),
+      })
+      .where(eq(organization.id, organizationId))
+      .returning({ name: organization.name, settings: organization.meetingSettings })
+    const { name, settings } = requireOrganization(row)
+    return { organizationName: name, settings: parseMeetingSettings(settings) }
+  })
 }
