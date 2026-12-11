@@ -302,7 +302,14 @@ export class SharePointClient {
             'SharePoint upload session error response',
             this.signal
           )
-      if (response.status === 416 && attempt > 1 && (await this.fragmentStored(uploadUrl, end))) {
+      // The final fragment commits the file, and its stored item can't be recovered from the session.
+      const isFinalFragment = end === totalBytes - 1
+      if (
+        response.status === 416 &&
+        attempt > 1 &&
+        !isFinalFragment &&
+        (await this.fragmentStored(uploadUrl, end))
+      ) {
         return { ok: true, status: 202, data: {} }
       }
       return { ok: response.ok, status: response.status, data }

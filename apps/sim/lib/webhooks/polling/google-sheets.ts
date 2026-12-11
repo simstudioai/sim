@@ -442,7 +442,7 @@ async function processRows(
             // Headers used to stop at column Z, so saved references to later columns read `Column N`.
             for (let j = LEGACY_HEADER_COLUMNS; j < headers.length; j++) {
               const legacyKey = `Column ${j + 1}`
-              if (headers[j] && !(legacyKey in mappedRow)) mappedRow[legacyKey] = row[j] ?? ''
+              if (headers[j]) mappedRow[legacyKey] = row[j] ?? ''
             }
           }
 

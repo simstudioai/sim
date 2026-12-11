@@ -76,7 +76,9 @@ export function assertGraphNextPageUrlForCollection(
   let collection: string | undefined
   try {
     collection = last && decodeURIComponent(last).replace(/\(.*\)$/, '')
-  } catch {}
+  } catch {
+    throw new Error('nextPageUrl must be a Microsoft Graph @odata.nextLink URL')
+  }
   // Graph matches path segments case-insensitively, so a nextLink may not echo the request's casing.
   const expected = expectedSegments.map((segment) => segment.toLowerCase())
   if (!collection || !expected.includes(collection.toLowerCase())) {
