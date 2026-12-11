@@ -75,7 +75,9 @@ mac:
     NSRemindersFullAccessUsageDescription: Mothership adds reminders you confirm and lists your reminder lists so it can file them correctly.
     NSCalendarsFullAccessUsageDescription: Mothership adds calendar events you confirm and lists your calendars so it can file them correctly.
     NSContactsUsageDescription: Mothership adds contacts and contact groups you confirm.
-    NSMicrophoneUsageDescription: Sim uses your microphone for voice input in Chat and for meetings you join in the built-in browser.
+    NSMicrophoneUsageDescription: Sim uses your microphone for voice input in Chat, for meetings you record, and for meetings you join in the built-in browser.
+    # Without this, macOS gives a recording silence instead of the call's sound, and no error.
+    NSAudioCaptureUsageDescription: Sim transcribes what others say in the meetings you record.
     NSCameraUsageDescription: Sim uses your camera for meetings you join in the built-in browser, such as Google Meet.
     # Without these, macOS asks about these folders with no reason shown when a
     # chat reads a file or folder the user shared from them.

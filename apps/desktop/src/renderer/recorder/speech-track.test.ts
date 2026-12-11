@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
+import type { SpeechSessionEvents, SpokenWord } from '@/renderer/recorder/speech-session'
+import { SpeechTrack } from '@/renderer/recorder/speech-track'
+import { type CaptureEvent, type HeardLine, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
+
+const SECOND = 1_000
+const MINUTE = 60 * SECOND
+const CHUNK_MS = 250
+
+/** A speech-to-text session, spoken for by the test in its own time: seconds of sound sent. */
+class FakeSession {
+  sentMs = 0
+  closed = false
+  commits = 0
+
+  constructor(readonly events: SpeechSessionEvents) {}
+
+  sendAudio(samples: Int16Array) {
+    this.sentMs += (samples.length / MEETING_SAMPLE_RATE) * 1_000
+  }
+  commit() {
+    this.commits += 1
+  }
+  close() {
+    this.closed = true
+  }
+  die() {
+    this.events.onClosed()
+  }
+  /** Settles words, each given as [text, startMs, endMs]. */
+  hear(...spoken: [string, number, number][]) {
+    if (this.closed) return
+    const words = spoken.flatMap(([text, startMs, endMs], i): SpokenWord[] => [
+      ...(i > 0 ? [{ text: ' ', startMs, endMs: startMs, spoken: false }] : []),
+      { text, startMs, endMs, spoken: true },
+    ])
+    this.events.onSegment({ text: spoken.map(([text]) => text).join(' '), words, index: 0 })
+  }
+}
+
+let sessions: FakeSession[]
+let events: CaptureEvent[]
+let available: boolean
+let asked: number
+let connects: boolean
+let nowMs: number
+let track: SpeechTrack
+
+const lines = (): HeardLine[] => events.flatMap((e) => (e.type === 'line' ? [e.line] : []))
+const summary = () =>
+  lines().map(({ kind, text, startMs, endMs }) => [kind === 'gap' ? '[gap]' : text, startMs, endMs])
+
+/** Lets the meeting go on, sound and all. */
+async function listen(ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= CHUNK_MS) {
+    track.push(new Int16Array((MEETING_SAMPLE_RATE * CHUNK_MS) / 1_000), nowMs)
+    nowMs += CHUNK_MS
+    await vi.advanceTimersByTimeAsync(CHUNK_MS)
+  }
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers()
+  sessions = []
+  events = []
+  available = true
+  asked = 0
+  connects = true
+  nowMs = 0
+  track = new SpeechTrack({
+    track: 'me',
+    openSession: async () => {
+      asked += 1
+      return available ? { protocol: 'elevenlabs-realtime', url: 'wss://x.elevenlabs.io' } : null
+    },
+    connect: (_url, sessionEvents) => {
+      const session = new FakeSession(sessionEvents)
+      sessions.push(session)
+      if (connects) queueMicrotask(() => sessionEvents.onReady())
+      return session
+    },
+    emit: (event) => events.push(event),
+  })
+  await vi.advanceTimersByTimeAsync(0)
+})
+
+afterEach(() => {
+  track.abort()
+  vi.useRealTimers()
+})
+
+describe('reconnecting', () => {
+  it('repeats unsettled sound to the next session, at its place in the meeting', async () => {
+    await listen(10 * SECOND)
+    sessions[0].hear(['settled', 1_000, 4_000])
+    sessions[0].die()
+    await listen(5 * SECOND)
+
+    // From 4.0s on, the second session hears everything again; its 2s is the meeting's 6s.
+    expect(sessions[1].sentMs).toBe(11 * SECOND)
+    sessions[1].hear(['unsettled', 2_000, 2_500])
+    expect(summary()).toEqual([
+      ['settled', 1_000, 4_000],
+      ['unsettled', 6_000, 6_500],
+    ])
+  })
+
+  it('keeps the last 30 seconds of a longer outage, and says that the rest is missing', async () => {
+    await listen(10 * SECOND)
+    sessions[0].hear(['before', 0, 8_000])
+    available = false
+    sessions[0].die()
+    await listen(60 * SECOND)
+    available = true
+    await listen(10 * SECOND)
+
+    const [, gap] = summary()
+    expect(gap[0]).toBe('[gap]')
+    expect(gap[1]).toBe(8_000)
+    const resumesAt = Number(gap[2])
+    expect(resumesAt).toBeGreaterThanOrEqual(40_000)
+    expect(resumesAt).toBeLessThanOrEqual(50_000)
+
+    sessions[1].hear(['after', 1_000, 2_000])
+    expect(summary()[2]).toEqual(['after', resumesAt + 1_000, resumesAt + 2_000])
+  })
+
+  it('maps times on both sides of a stretch that no sound was heard in', async () => {
+    await listen(5 * SECOND)
+    nowMs += 20 * MINUTE
+    await listen(5 * SECOND)
+    sessions[0].hear(['about', 3_000, 5_000])
+    sessions[0].hear(['lid', 4_000, 5_000], ['closed', 5_000, 6_000])
+    sessions[0].hear(['open', 5_000, 6_000])
+    expect(summary()).toEqual([
+      ['about', 3_000, 5_000],
+      ['lid closed', 4_000, 20 * MINUTE + 6_000],
+      ['open', 20 * MINUTE + 5_000, 20 * MINUTE + 6_000],
+    ])
+  })
+
+  it('gives up on a connection that never becomes ready', async () => {
+    connects = false
+    sessions[0].die()
+    await listen(12 * SECOND)
+    expect(sessions[1].closed).toBe(true)
+    connects = true
+    await listen(5 * SECOND)
+    expect(events.at(-1)).toMatchObject({ type: 'track', status: 'live' })
+  })
+
+  it('asks less often the longer an outage lasts', async () => {
+    available = false
+    asked = 0
+    sessions[0].die()
+    await listen(60 * SECOND)
+    expect(asked).toBeGreaterThan(3)
+    expect(asked).toBeLessThan(12)
+  })
+})
+
+describe('rotating', () => {
+  async function overlap(): Promise<void> {
+    while (sessions.length < 2) await listen(CHUNK_MS)
+  }
+
+  it('gives each word to one session, though both hear those at the boundary', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(1_500)
+    expect(sessions[0].commits).toBe(1)
+    const heardTwice: [string, number, number][] = [
+      ['one', 0, 200],
+      ['two', 250, 450],
+      ['three', 600, 800],
+    ]
+    sessions[0].hear(
+      ...heardTwice.map(([text, from, to]): [string, number, number] => [
+        text,
+        startMs + from,
+        startMs + to,
+      ])
+    )
+    sessions[1].hear(...heardTwice, ['four', 1_100, 1_300])
+    expect(lines().map(({ text }) => text)).toEqual(['one two', 'three four'])
+    expect(lines()[0].endMs).toBeLessThanOrEqual(lines()[1].startMs)
+    await listen(2 * SECOND)
+    expect(sessions[0].closed).toBe(true)
+    expect(events.filter((e) => e.type === 'track')).toHaveLength(1)
+  })
+
+  it('drops a line both sessions settled, when they give no times', async () => {
+    await overlap()
+    await listen(SECOND / 2)
+    sessions[1].events.onPartial('Thank')
+    await listen(SECOND)
+    sessions[0].events.onSegment({ text: 'Thank you.', words: null, index: null })
+    sessions[1].events.onSegment({ text: 'thank you', words: null, index: null })
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('stays with the old session when the new one fails, and tries again', async () => {
+    await overlap()
+    sessions[1].die()
+    await listen(5 * SECOND)
+    const { sentMs } = sessions[0]
+    sessions[0].hear(['still', sentMs - 1_000, sentMs])
+    expect(lines().at(-1)?.text).toBe('still')
+    await listen(2 * MINUTE)
+    expect(sessions[0].closed).toBe(true)
+    expect(sessions).toHaveLength(3)
+  })
+})
+
+describe('finishing', () => {
+  it('waits for the last words, then closes', async () => {
+    await listen(3 * SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(sessions[0].commits).toBe(1)
+    sessions[0].hear(['earlier', 0, 1_000])
+    await vi.advanceTimersByTimeAsync(200)
+    sessions[0].hear(['goodbye', 2_000, 3_000])
+    await vi.advanceTimersByTimeAsync(400)
+    expect(finished).toHaveBeenCalled()
+    expect(lines().map(({ text }) => text)).toEqual(['earlier', 'goodbye'])
+    expect(sessions[0].closed).toBe(true)
+  })
+
+  it('does not wait long for a session that says nothing', async () => {
+    await listen(SECOND)
+    const finished = vi.fn()
+    void track.finish().then(finished)
+    await vi.advanceTimersByTimeAsync(2 * SECOND)
+    expect(finished).toHaveBeenCalled()
+  })
+
+  it('marks what was held for a session that never came', async () => {
+    await listen(5 * SECOND)
+    sessions[0].hear(['heard', 0, 5_000])
+    available = false
+    sessions[0].die()
+    await listen(8 * SECOND)
+    await track.finish()
+    expect(summary().at(-1)).toEqual(['[gap]', 5_000, 13_000])
+  })
+})
+
+describe('placing chunks', () => {
+  it('follows the sound through a late chunk, and the clock through a real skip', () => {
+    const placer = new ChunkPlacer()
+    let arrivedMs = CHUNK_MS
+    const next = (lateMs = 0) => {
+      const startMs = placer.place(CHUNK_MS, arrivedMs + lateMs)
+      arrivedMs += CHUNK_MS
+      return startMs
+    }
+    const starts = Array.from({ length: 100 }, (_, i) =>
+      next(i % 20 === 0 && i > 0 ? 2 * SECOND : 0)
+    )
+    expect(starts).toEqual(Array.from({ length: 100 }, (_, i) => i * CHUNK_MS))
+
+    arrivedMs += MINUTE
+    const after = Array.from({ length: 60 }, () => next())
+    expect(after.at(-1)).toBe(159 * CHUNK_MS + MINUTE)
+    expect(after.every((startMs, i) => i === 0 || startMs > after[i - 1])).toBe(true)
+  })
+})
