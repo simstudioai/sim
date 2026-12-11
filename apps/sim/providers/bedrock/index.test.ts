@@ -787,6 +787,97 @@ describe('bedrockProvider Claude prompt caching and thinking', () => {
     }
   })
 
+  it('ends on the forced structured_output call instead of running it as a tool', async () => {
+    providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => ({
+      ...adaptiveThinking,
+      forcedToolUse: true,
+    }))
+    providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => true)
+    mockSend.mockResolvedValueOnce({
+      output: {
+        message: {
+          content: [
+            { text: 'Here is the answer.' },
+            {
+              toolUse: {
+                toolUseId: 'structured-1',
+                name: 'structured_output',
+                input: { answer: 'formatted' },
+              },
+            },
+          ],
+        },
+      },
+      stopReason: 'tool_use',
+      usage: { inputTokens: 3, outputTokens: 3 },
+    })
+    try {
+      const result = (await bedrockProvider.executeRequest({
+        model: 'bedrock/anthropic.claude-haiku-5-5',
+        messages: [{ role: 'user', content: 'Hello' }],
+        thinkingLevel: 'high',
+        responseFormat: {
+          name: 'answer',
+          schema: {
+            type: 'object',
+            properties: { answer: { type: 'string' } },
+            required: ['answer'],
+          },
+        },
+      })) as ProviderResponse
+
+      expect(mockSend).toHaveBeenCalledTimes(1)
+      expect(lastPayload()?.toolConfig?.toolChoice).toEqual({ tool: { name: 'structured_output' } })
+      expect(result.content).toBe('{\n  "answer": "formatted"\n}')
+      expect(result.toolCalls).toBeUndefined()
+    } finally {
+      providersModelsMockFns.mockSupportsNativeStructuredOutputs.mockImplementation(() => false)
+    }
+  })
+
+  it('caches the system prompt but not a lone structured_output tool', async () => {
+    vi.mocked(getModelCapabilities).mockReturnValueOnce({
+      promptCaching: { minimumCacheableTokens: 512 },
+    })
+    mockSend.mockResolvedValueOnce({
+      output: {
+        message: {
+          content: [
+            {
+              toolUse: {
+                toolUseId: 'structured-1',
+                name: 'structured_output',
+                input: { answer: 'formatted' },
+              },
+            },
+          ],
+        },
+      },
+      stopReason: 'tool_use',
+      usage: { inputTokens: 3, outputTokens: 3 },
+    })
+
+    await bedrockProvider.executeRequest({
+      model: 'bedrock/anthropic.claude-sonnet-5-5',
+      systemPrompt: 'You are helpful.',
+      messages: [{ role: 'user', content: 'Hello' }],
+      promptCaching: true,
+      responseFormat: {
+        name: 'answer',
+        schema: { type: 'object', properties: { answer: { type: 'string' } } },
+      },
+    })
+
+    const payload = lastPayload()
+    expect(payload?.system).toEqual([
+      { text: 'You are helpful.' },
+      { cachePoint: { type: 'default' } },
+    ])
+    expect(payload?.toolConfig?.tools).toEqual([
+      expect.objectContaining({ toolSpec: expect.objectContaining({ name: 'structured_output' }) }),
+    ])
+  })
+
   it('runs a Claude block with no saved thinking level exactly as before', async () => {
     providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => ({
       ...adaptiveThinking,

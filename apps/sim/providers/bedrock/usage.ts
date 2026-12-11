@@ -60,8 +60,13 @@ interface BedrockUsageAccumulator {
   turns: ModelUsage[]
 }
 
+/**
+ * Starts a request's usage. The catalog prices base models, so a geographic or global
+ * inference profile (`bedrock/us.…`, `bedrock/us-gov.…`, `bedrock/global.…`) prices as the
+ * model it routes to; unknown models and ARNs keep their id and price as before.
+ */
 export function createBedrockUsageAccumulator(model: string): BedrockUsageAccumulator {
-  return { model, turns: [] }
+  return { model: `bedrock/${getBedrockBaseModelId(model)}`, turns: [] }
 }
 
 /** Adds one Converse or ConverseStream response's usage. */

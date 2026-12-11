@@ -272,9 +272,10 @@ export const bedrockProvider: ProviderConfig = {
         )
       : null
     if (request.thinkingLevel && request.thinkingLevel !== 'none' && !thinkingRequest) {
-      logger.warn(
-        `Thinking level "${describeModelLevel(request.thinkingLevel)}" not supported for model: ${request.model}, ignoring`
-      )
+      logger.warn('Thinking level not supported for model, ignoring', {
+        thinkingLevel: describeModelLevel(request.thinkingLevel),
+        model: request.model,
+      })
     }
     const additionalModelRequestFields = thinkingRequest?.additionalModelRequestFields
     const canForceTools =
@@ -425,8 +426,12 @@ export const bedrockProvider: ProviderConfig = {
     const systemPromptWithSchema = cacheStaticPrefix
       ? withSystemCachePoint(systemContent)
       : systemContent
+    // Only the block's own tools are a stable prefix; the lone forced `structured_output`
+    // tool is request-specific, so it gets no breakpoint.
     const requestTools =
-      cacheStaticPrefix && bedrockTools ? withToolsCachePoint(bedrockTools) : bedrockTools
+      cacheStaticPrefix && bedrockTools && request.tools?.length
+        ? withToolsCachePoint(bedrockTools)
+        : bedrockTools
 
     const hasToolContentInMessages = messages.some((msg) =>
       msg.content?.some(
@@ -726,6 +731,21 @@ export const bedrockProvider: ProviderConfig = {
       }
 
       while (iterationCount < MAX_TOOL_ITERATIONS) {
+        /**
+         * The synthetic `structured_output` tool is the answer, not a tool to run: once the
+         * model calls it, take its input and stop, as the forced extraction call below does.
+         */
+        const structuredOutputCall = structuredOutputTool
+          ? currentResponse.output?.message?.content?.find(
+              (block): block is ContentBlock & { toolUse: ToolUseBlock } =>
+                'toolUse' in block && block.toolUse?.name === structuredOutputToolName
+            )
+          : undefined
+        if (structuredOutputCall) {
+          content = JSON.stringify(structuredOutputCall.toolUse.input, null, 2)
+          break
+        }
+
         const textContentBlocks = (currentResponse.output?.message?.content || []).filter(
           (block): block is ContentBlock & { text: string } => 'text' in block
         )
