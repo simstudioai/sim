@@ -2,7 +2,12 @@ import type {
   GoogleDocsDeleteNamedRangeResponse,
   GoogleDocsToolParams,
 } from '@/tools/google_docs/types'
-import { buildBatchUpdateMetadata, resolveDocumentId } from '@/tools/google_docs/utils'
+import {
+  buildBatchUpdateMetadata,
+  buildTabsCriteria,
+  resolveDocumentId,
+  resolveTabId,
+} from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const deleteNamedRangeTool: ToolConfig<
@@ -46,6 +51,13 @@ export const deleteNamedRangeTool: ToolConfig<
       description:
         'The name of the named range(s) to delete. All ranges sharing this name are removed. Provide exactly one of namedRangeId or namedRangeName.',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab to delete the named range(s) from (from Read with includeTabsContent). When omitted, matching ranges are deleted from every tab.',
+    },
   },
   request: {
     url: (params) => {
@@ -71,7 +83,10 @@ export const deleteNamedRangeTool: ToolConfig<
       if (namedRangeId && name) {
         throw new Error('Provide exactly one of namedRangeId or namedRangeName, not both')
       }
-      const deleteNamedRange = namedRangeId ? { namedRangeId } : { name }
+      const deleteNamedRange = {
+        ...(namedRangeId ? { namedRangeId } : { name }),
+        ...buildTabsCriteria(resolveTabId(params.tabId)),
+      }
       return {
         requests: [{ deleteNamedRange }],
       }

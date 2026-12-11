@@ -1,6 +1,7 @@
 {
   "namespace": "googleSheets",
   "methods": {
+    "add_sheet": "addSheet",
     "append": "appendData",
     "batch_clear": "batchClear",
     "batch_get": "batchRead",
@@ -8,12 +9,21 @@
     "clear": "clearData",
     "copy_sheet": "copySheet",
     "create": "createSpreadsheet",
+    "delete_columns": "deleteColumns",
+    "delete_duplicates": "removeDuplicates",
     "delete_rows": "deleteRows",
     "delete_sheet": "deleteSheet",
     "delete_spreadsheet": "deleteSpreadsheet",
+    "find_replace": "findAndReplace",
+    "format_cells": "formatCells",
     "get_info": "getSpreadsheetInfo",
+    "insert_dimension": "insertRowsOrColumns",
     "read": "readData",
+    "set_data_validation": "setDataValidation",
+    "sort_range": "sortRange",
+    "trim_whitespace": "trimWhitespace",
     "update": "updateData",
+    "update_sheet_properties": "updateSheetProperties",
     "write": "writeData"
   },
   "triggers": {

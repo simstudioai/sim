@@ -9017,6 +9017,46 @@
             {
               "id": "delete_spreadsheet",
               "label": "Delete Spreadsheet"
+            },
+            {
+              "id": "add_sheet",
+              "label": "Add Sheet"
+            },
+            {
+              "id": "update_sheet_properties",
+              "label": "Update Sheet Properties"
+            },
+            {
+              "id": "insert_dimension",
+              "label": "Insert Rows or Columns"
+            },
+            {
+              "id": "delete_columns",
+              "label": "Delete Columns"
+            },
+            {
+              "id": "find_replace",
+              "label": "Find and Replace"
+            },
+            {
+              "id": "sort_range",
+              "label": "Sort Range"
+            },
+            {
+              "id": "format_cells",
+              "label": "Format Cells"
+            },
+            {
+              "id": "delete_duplicates",
+              "label": "Remove Duplicates"
+            },
+            {
+              "id": "trim_whitespace",
+              "label": "Trim Whitespace"
+            },
+            {
+              "id": "set_data_validation",
+              "label": "Set Data Validation"
             }
           ]
         },
@@ -9607,10 +9647,58 @@
             "field": "operation",
             "value": [
               "delete_rows",
-              "delete_sheet"
+              "delete_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           },
-          "required": true
+          "required": {
+            "field": "operation",
+            "value": [
+              "delete_rows",
+              "delete_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
+            ]
+          }
+        },
+        {
+          "id": "dimension",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Insert",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          },
+          "valueDefault": {
+            "constant": "ROWS"
+          },
+          "options": [
+            {
+              "id": "ROWS",
+              "label": "Rows"
+            },
+            {
+              "id": "COLUMNS",
+              "label": "Columns"
+            }
+          ]
         },
         {
           "id": "startIndex",
@@ -9618,11 +9706,15 @@
           "valueKind": "string",
           "storage": "native",
           "acceptsNumber": true,
-          "title": "Start Row Index",
+          "title": "Start Index",
           "surface": "action",
           "condition": {
             "field": "operation",
-            "value": "delete_rows"
+            "value": [
+              "delete_rows",
+              "insert_dimension",
+              "delete_columns"
+            ]
           },
           "required": true
         },
@@ -9632,13 +9724,731 @@
           "valueKind": "string",
           "storage": "native",
           "acceptsNumber": true,
-          "title": "End Row Index",
+          "title": "End Index",
           "surface": "action",
           "condition": {
             "field": "operation",
-            "value": "delete_rows"
+            "value": [
+              "delete_rows",
+              "insert_dimension",
+              "delete_columns"
+            ]
           },
           "required": true
+        },
+        {
+          "id": "inheritFromBefore",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Copy Formatting From Before",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "sheetTitle",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Sheet Name",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "add_sheet",
+              "update_sheet_properties"
+            ]
+          },
+          "required": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        {
+          "id": "sheetIndex",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Tab Position",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "add_sheet",
+              "update_sheet_properties"
+            ]
+          }
+        },
+        {
+          "id": "frozenRowCount",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Frozen Rows",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "frozenColumnCount",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Frozen Columns",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "tabColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Tab Color",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "hidden",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Visibility",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "Hide sheet"
+            },
+            {
+              "id": "false",
+              "label": "Show sheet"
+            }
+          ]
+        },
+        {
+          "id": "find",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Find",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "required": true
+        },
+        {
+          "id": "replacement",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Replace With",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        {
+          "id": "range",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Range",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
+            ]
+          },
+          "required": {
+            "field": "operation",
+            "value": "set_data_validation"
+          }
+        },
+        {
+          "id": "matchCase",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Match Case",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "matchEntireCell",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Match Entire Cell",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "searchByRegex",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Use Regular Expression",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "includeFormulas",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Search Formulas",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "sortColumn",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Sort By Column",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          },
+          "required": true
+        },
+        {
+          "id": "sortOrder",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Sort Order",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          },
+          "valueDefault": {
+            "constant": "ASCENDING"
+          },
+          "options": [
+            {
+              "id": "ASCENDING",
+              "label": "Ascending (A→Z)"
+            },
+            {
+              "id": "DESCENDING",
+              "label": "Descending (Z→A)"
+            }
+          ]
+        },
+        {
+          "id": "bold",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Bold",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "italic",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Italic",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "underline",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Underline",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "strikethrough",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Strikethrough",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "backgroundColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Background Color",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "textColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Text Color",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "fontSize",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Font Size",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "fontFamily",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Font",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "horizontalAlignment",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Horizontal Alignment",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "LEFT",
+              "label": "Left"
+            },
+            {
+              "id": "CENTER",
+              "label": "Center"
+            },
+            {
+              "id": "RIGHT",
+              "label": "Right"
+            }
+          ]
+        },
+        {
+          "id": "verticalAlignment",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Vertical Alignment",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "TOP",
+              "label": "Top"
+            },
+            {
+              "id": "MIDDLE",
+              "label": "Middle"
+            },
+            {
+              "id": "BOTTOM",
+              "label": "Bottom"
+            }
+          ]
+        },
+        {
+          "id": "wrapStrategy",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Text Wrapping",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "OVERFLOW_CELL",
+              "label": "Overflow"
+            },
+            {
+              "id": "WRAP",
+              "label": "Wrap"
+            },
+            {
+              "id": "CLIP",
+              "label": "Clip"
+            }
+          ]
+        },
+        {
+          "id": "numberFormatType",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Number Format",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "TEXT",
+              "label": "Text"
+            },
+            {
+              "id": "NUMBER",
+              "label": "Number"
+            },
+            {
+              "id": "PERCENT",
+              "label": "Percent"
+            },
+            {
+              "id": "CURRENCY",
+              "label": "Currency"
+            },
+            {
+              "id": "DATE",
+              "label": "Date"
+            },
+            {
+              "id": "TIME",
+              "label": "Time"
+            },
+            {
+              "id": "DATE_TIME",
+              "label": "Date and Time"
+            },
+            {
+              "id": "SCIENTIFIC",
+              "label": "Scientific"
+            }
+          ]
+        },
+        {
+          "id": "numberFormatPattern",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Number Format Pattern",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells",
+            "and": {
+              "field": "numberFormatType",
+              "value": "keep",
+              "not": true
+            }
+          }
+        },
+        {
+          "id": "comparisonColumns",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Compare Columns",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "delete_duplicates"
+          }
+        },
+        {
+          "id": "validationType",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Validation",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation"
+          },
+          "valueDefault": {
+            "constant": "list"
+          },
+          "options": [
+            {
+              "id": "list",
+              "label": "Dropdown list"
+            },
+            {
+              "id": "checkbox",
+              "label": "Checkbox"
+            },
+            {
+              "id": "clear",
+              "label": "Clear validation"
+            }
+          ]
+        },
+        {
+          "id": "listValues",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Dropdown Options",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "list"
+            }
+          },
+          "required": true
+        },
+        {
+          "id": "strict",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Reject Invalid Input",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "clear",
+              "not": true
+            }
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "inputMessage",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Help Text",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "clear",
+              "not": true
+            }
+          }
         },
         {
           "id": "triggerCredentials",
@@ -9815,7 +10625,17 @@
           "google_sheets_copy_sheet_v2",
           "google_sheets_delete_rows_v2",
           "google_sheets_delete_sheet_v2",
-          "google_sheets_delete_spreadsheet_v2"
+          "google_sheets_delete_spreadsheet_v2",
+          "google_sheets_add_sheet_v2",
+          "google_sheets_update_sheet_properties_v2",
+          "google_sheets_insert_dimension_v2",
+          "google_sheets_delete_columns_v2",
+          "google_sheets_find_replace_v2",
+          "google_sheets_sort_range_v2",
+          "google_sheets_format_cells_v2",
+          "google_sheets_delete_duplicates_v2",
+          "google_sheets_trim_whitespace_v2",
+          "google_sheets_set_data_validation_v2"
         ],
         "selector": "operation"
       },
@@ -9842,6 +10662,14 @@
         "values": {
           "type": "json",
           "description": "Cell values as 2D array",
+          "condition": {
+            "field": "operation",
+            "value": "read"
+          }
+        },
+        "mayBeTruncated": {
+          "type": "boolean",
+          "description": "Present when no cell range was given: true when the data reaches row 1000 or column Z of the default A1:Z1000 range, so the sheet may hold more",
           "condition": {
             "field": "operation",
             "value": "read"
@@ -9952,19 +10780,30 @@
               "batch_clear",
               "delete_rows",
               "delete_sheet",
-              "delete_spreadsheet"
+              "delete_spreadsheet",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         },
         "title": {
           "type": "string",
-          "description": "Spreadsheet title (or copied sheet title for copy_sheet)",
+          "description": "Spreadsheet title (or the sheet title for copy_sheet and add_sheet)",
           "condition": {
             "field": "operation",
             "value": [
               "get_info",
               "create",
-              "copy_sheet"
+              "copy_sheet",
+              "add_sheet"
             ]
           }
         },
@@ -10064,21 +10903,170 @@
         },
         "sheetId": {
           "type": "number",
-          "description": "ID of the copied sheet in the destination, or the sheet the rows were deleted from",
+          "description": "ID of the copied or added sheet, or of the sheet the operation acted on",
           "condition": {
             "field": "operation",
             "value": [
               "copy_sheet",
-              "delete_rows"
+              "delete_rows",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         },
         "index": {
           "type": "number",
-          "description": "Position/index of the copied sheet",
+          "description": "Position/index of the copied or added sheet",
           "condition": {
             "field": "operation",
-            "value": "copy_sheet"
+            "value": [
+              "copy_sheet",
+              "add_sheet"
+            ]
+          }
+        },
+        "rowCount": {
+          "type": "number",
+          "description": "Rows in the added sheet",
+          "condition": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        "columnCount": {
+          "type": "number",
+          "description": "Columns in the added sheet",
+          "condition": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        "updatedFields": {
+          "type": "json",
+          "description": "The sheet properties or cell format fields that were changed",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "update_sheet_properties",
+              "format_cells"
+            ]
+          }
+        },
+        "dimension": {
+          "type": "string",
+          "description": "ROWS or COLUMNS",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          }
+        },
+        "startIndex": {
+          "type": "number",
+          "description": "Start index of the inserted or deleted range (inclusive)",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "insert_dimension",
+              "delete_columns"
+            ]
+          }
+        },
+        "endIndex": {
+          "type": "number",
+          "description": "End index of the inserted or deleted range (exclusive)",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "insert_dimension",
+              "delete_columns"
+            ]
+          }
+        },
+        "occurrencesChanged": {
+          "type": "number",
+          "description": "Number of occurrences replaced",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "valuesChanged": {
+          "type": "number",
+          "description": "Number of non-formula cells changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "formulasChanged": {
+          "type": "number",
+          "description": "Number of formula cells changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "rowsChanged": {
+          "type": "number",
+          "description": "Number of rows changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "sheetsChanged": {
+          "type": "number",
+          "description": "Number of sheets changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "sortColumn": {
+          "type": "string",
+          "description": "Column the rows were sorted by",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          }
+        },
+        "sortOrder": {
+          "type": "string",
+          "description": "ASCENDING or DESCENDING",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          }
+        },
+        "duplicatesRemovedCount": {
+          "type": "number",
+          "description": "Number of duplicate rows removed",
+          "condition": {
+            "field": "operation",
+            "value": "delete_duplicates"
+          }
+        },
+        "cellsChangedCount": {
+          "type": "number",
+          "description": "Number of cells whose whitespace was trimmed",
+          "condition": {
+            "field": "operation",
+            "value": "trim_whitespace"
+          }
+        },
+        "validationType": {
+          "type": "string",
+          "description": "list, checkbox or clear",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation"
           }
         },
         "sheetType": {
@@ -10144,7 +11132,17 @@
               "batch_update",
               "batch_clear",
               "delete_rows",
-              "delete_sheet"
+              "delete_sheet",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         }
@@ -10161,6 +11159,7 @@
             "sheetName",
             "range",
             "values",
+            "mayBeTruncated",
             "majorDimension",
             "metadata"
           ],
@@ -10287,6 +11286,103 @@
           "names": [
             "spreadsheetId",
             "deleted"
+          ]
+        },
+        "add_sheet": {
+          "names": [
+            "spreadsheetId",
+            "title",
+            "sheetId",
+            "index",
+            "rowCount",
+            "columnCount",
+            "metadata"
+          ],
+          "nullable": [
+            "title",
+            "sheetId",
+            "index",
+            "rowCount",
+            "columnCount"
+          ]
+        },
+        "update_sheet_properties": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "updatedFields",
+            "metadata"
+          ]
+        },
+        "insert_dimension": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "dimension",
+            "startIndex",
+            "endIndex",
+            "metadata"
+          ]
+        },
+        "delete_columns": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "startIndex",
+            "endIndex",
+            "metadata"
+          ]
+        },
+        "find_replace": {
+          "names": [
+            "spreadsheetId",
+            "occurrencesChanged",
+            "valuesChanged",
+            "formulasChanged",
+            "rowsChanged",
+            "sheetsChanged",
+            "metadata"
+          ]
+        },
+        "sort_range": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "sortColumn",
+            "sortOrder",
+            "metadata"
+          ]
+        },
+        "format_cells": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "updatedFields",
+            "metadata"
+          ]
+        },
+        "delete_duplicates": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "duplicatesRemovedCount",
+            "metadata"
+          ]
+        },
+        "trim_whitespace": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "cellsChangedCount",
+            "metadata"
+          ]
+        },
+        "set_data_validation": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "validationType",
+            "metadata"
           ]
         }
       },
@@ -34368,6 +35464,10 @@
       "type": "gmail_v2",
       "operation": "update_label_gmail"
     },
+    "googleSheets.addSheet": {
+      "type": "google_sheets_v2",
+      "operation": "add_sheet"
+    },
     "googleSheets.appendData": {
       "type": "google_sheets_v2",
       "operation": "append"
@@ -34396,6 +35496,10 @@
       "type": "google_sheets_v2",
       "operation": "create"
     },
+    "googleSheets.deleteColumns": {
+      "type": "google_sheets_v2",
+      "operation": "delete_columns"
+    },
     "googleSheets.deleteRows": {
       "type": "google_sheets_v2",
       "operation": "delete_rows"
@@ -34408,17 +35512,49 @@
       "type": "google_sheets_v2",
       "operation": "delete_spreadsheet"
     },
+    "googleSheets.findAndReplace": {
+      "type": "google_sheets_v2",
+      "operation": "find_replace"
+    },
+    "googleSheets.formatCells": {
+      "type": "google_sheets_v2",
+      "operation": "format_cells"
+    },
     "googleSheets.getSpreadsheetInfo": {
       "type": "google_sheets_v2",
       "operation": "get_info"
+    },
+    "googleSheets.insertRowsOrColumns": {
+      "type": "google_sheets_v2",
+      "operation": "insert_dimension"
     },
     "googleSheets.readData": {
       "type": "google_sheets_v2",
       "operation": "read"
     },
+    "googleSheets.removeDuplicates": {
+      "type": "google_sheets_v2",
+      "operation": "delete_duplicates"
+    },
+    "googleSheets.setDataValidation": {
+      "type": "google_sheets_v2",
+      "operation": "set_data_validation"
+    },
+    "googleSheets.sortRange": {
+      "type": "google_sheets_v2",
+      "operation": "sort_range"
+    },
+    "googleSheets.trimWhitespace": {
+      "type": "google_sheets_v2",
+      "operation": "trim_whitespace"
+    },
     "googleSheets.updateData": {
       "type": "google_sheets_v2",
       "operation": "update"
+    },
+    "googleSheets.updateSheetProperties": {
+      "type": "google_sheets_v2",
+      "operation": "update_sheet_properties"
     },
     "googleSheets.writeData": {
       "type": "google_sheets_v2",

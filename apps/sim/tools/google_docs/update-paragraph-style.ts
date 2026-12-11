@@ -6,6 +6,7 @@ import {
   buildBatchUpdateMetadata,
   buildContentRange,
   resolveDocumentId,
+  resolveTabId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -88,6 +89,13 @@ export const updateParagraphStyleTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The paragraph alignment to apply. One of: LEFT, CENTER, RIGHT, JUSTIFY.',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab holding the paragraphs to style (from Read with includeTabsContent). When omitted, the first tab is used.',
+    },
   },
   request: {
     url: (params) => {
@@ -105,7 +113,11 @@ export const updateParagraphStyleTool: ToolConfig<
       }
     },
     body: (params) => {
-      const range = buildContentRange(params.startIndex, params.endIndex)
+      const range = buildContentRange(
+        params.startIndex,
+        params.endIndex,
+        resolveTabId(params.tabId)
+      )
 
       const paragraphStyle: Record<string, unknown> = {}
       const fields: string[] = []
