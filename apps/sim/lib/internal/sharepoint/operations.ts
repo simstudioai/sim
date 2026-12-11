@@ -1,14 +1,16 @@
-import type { Readable } from 'node:stream'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
+  GraphUploadSessionError,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
 import {
   MAX_SHAREPOINT_DOWNLOAD_BYTES,
   SharePointClient,
   SharePointGraphError,
   type SharePointUploadedItem,
-  type SharePointUploadResult,
-  UPLOAD_SESSION_FRAGMENT_BYTES,
 } from '@/lib/internal/sharepoint/client'
 import type {
   SharePointDownloadFileInput,
@@ -163,62 +165,9 @@ function storageLocation(userFile: UserFile): StorageLocation {
   }
 }
 
-/**
- * Streams a stored file into a Graph upload session one fragment at a time, so memory stays at
- * one fragment however large the file is. The session is cancelled if any part fails.
- */
-async function uploadThroughSession(
-  client: SharePointClient,
-  sessionUrl: string,
-  location: StorageLocation,
-  totalBytes: number,
-  signal?: AbortSignal
-): Promise<SharePointUploadResult> {
-  const uploadUrl = await client.createUploadSession(sessionUrl)
-  let stream: Readable | undefined
-  let completed = false
-  try {
-    stream = await downloadFileStream(location)
-    const pending: Buffer[] = []
-    let pendingBytes = 0
-    let offset = 0
-    const send = async (fragment: Buffer): Promise<SharePointUploadResult> => {
-      const sent = await client.uploadFragment(uploadUrl, fragment, offset, totalBytes)
-      offset += fragment.length
-      return sent
-    }
-    const changedSize = () => new Error('File changed size while it was being uploaded')
-    for await (const chunk of stream) {
-      signal?.throwIfAborted()
-      const bytes = Buffer.from(chunk as Uint8Array)
-      pending.push(bytes)
-      pendingBytes += bytes.length
-      if (pendingBytes < UPLOAD_SESSION_FRAGMENT_BYTES) continue
-      let buffered = Buffer.concat(pending, pendingBytes)
-      pending.length = 0
-      // The fragment that completes the file is held until the stream has ended and its size
-      // matched: Graph commits the file on that fragment, and a cancel cannot undo it.
-      while (
-        buffered.length >= UPLOAD_SESSION_FRAGMENT_BYTES &&
-        offset + UPLOAD_SESSION_FRAGMENT_BYTES < totalBytes
-      ) {
-        const result = await send(buffered.subarray(0, UPLOAD_SESSION_FRAGMENT_BYTES))
-        if (!result.ok) return result
-        buffered = buffered.subarray(UPLOAD_SESSION_FRAGMENT_BYTES)
-      }
-      if (offset + buffered.length > totalBytes) throw changedSize()
-      pending.push(buffered)
-      pendingBytes = buffered.length
-    }
-    if (offset + pendingBytes !== totalBytes) throw changedSize()
-    const result = await send(Buffer.concat(pending, pendingBytes))
-    if (!result.ok) return result
-    completed = true
-    return result
-  } finally {
-    stream?.destroy()
-    if (!completed) await client.cancelUploadSession(uploadUrl)
-  }
+/** Streams a stored file's bytes. Iteration that stops early destroys the underlying stream. */
+async function* storedFileBytes(location: StorageLocation): AsyncGenerator<Buffer> {
+  yield* await downloadFileStream(location)
 }
 
 /**
@@ -261,24 +210,24 @@ async function uploadLargeFile(
         },
       }
     }
-    const result = await uploadThroughSession(client, sessionUrl, location, size, signal)
-    if (result.ok)
-      return { kind: 'uploaded', item: uploadedFile(result.data as SharePointUploadedItem) }
-    return {
-      kind: 'failed',
-      error: {
-        name: fileName,
-        status: result.status,
-        error: SharePointClient.errorMessage(result, `Failed to upload file: ${fileName}`),
-      },
-    }
+    const item: unknown = await uploadToGraphSession({
+      uploadUrl: await client.createUploadSession(sessionUrl),
+      content: storedFileBytes(location),
+      totalBytes: size,
+      fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
+      signal,
+    })
+    return { kind: 'uploaded', item: uploadedFile(item as SharePointUploadedItem) }
   } catch (error) {
     signal?.throwIfAborted()
     return {
       kind: 'failed',
       error: {
         name: fileName,
-        status: error instanceof SharePointGraphError ? error.status : 500,
+        status:
+          error instanceof SharePointGraphError || error instanceof GraphUploadSessionError
+            ? error.status
+            : 500,
         error: getErrorMessage(error, `Failed to upload file: ${fileName}`),
       },
     }

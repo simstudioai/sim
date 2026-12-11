@@ -1,6 +1,4 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
-import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import {
   type SecureFetchOptions,
   type SecureFetchResponse,
@@ -43,22 +41,11 @@ export interface SharePointUploadedItem {
   lastModifiedDateTime?: string
 }
 
-export interface SharePointUploadResult {
+interface SharePointUploadResult {
   ok: boolean
   status: number
   data: SharePointUploadedItem | GraphErrorBody
 }
-
-/**
- * Bytes sent per upload-session request. Graph requires every fragment but the last to be a
- * multiple of 320 KiB and each request to stay under 60 MiB; 10 MiB is both (32 × 320 KiB) and
- * inside the 5-10 MiB range Microsoft recommends. Only one fragment is held in memory at a time.
- *
- * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
- */
-export const UPLOAD_SESSION_FRAGMENT_BYTES = 10 * 1024 * 1024
-
-const MAX_FRAGMENT_ATTEMPTS = 3
 
 export class SharePointGraphError extends Error {
   constructor(
@@ -253,101 +240,6 @@ export class SharePointClient {
       throw new SharePointGraphError('Microsoft Graph did not return an upload URL', 502)
     }
     return uploadUrl
-  }
-
-  /**
-   * Sends one byte range to a session's upload URL, retrying throttling and server errors.
-   * The URL is preauthenticated and comes from a Graph response, so it carries no bearer token
-   * (Graph documents that one can fail the request) and is judged as content.
-   */
-  async uploadFragment(
-    uploadUrl: string,
-    fragment: Buffer,
-    start: number,
-    totalBytes: number
-  ): Promise<SharePointUploadResult> {
-    const end = start + fragment.length - 1
-    for (let attempt = 1; ; attempt++) {
-      this.signal?.throwIfAborted()
-      const response = await secureFetchWithValidation(
-        uploadUrl,
-        {
-          profile: 'contentFetch',
-          method: 'PUT',
-          headers: {
-            'Content-Length': String(fragment.length),
-            'Content-Range': `bytes ${start}-${end}/${totalBytes}`,
-          },
-          body: fragment,
-          signal: this.signal,
-        },
-        'uploadSessionUrl'
-      )
-      const retryable = response.status === 429 || response.status >= 500
-      if (retryable && attempt < MAX_FRAGMENT_ATTEMPTS) {
-        await readJsonOrEmpty<GraphErrorBody>(response, 'SharePoint fragment retry', this.signal)
-        await sleep(
-          backoffWithJitter(attempt, parseRetryAfter(response.headers.get('retry-after')))
-        )
-        continue
-      }
-      const data = response.ok
-        ? await readJson<SharePointUploadedItem>(
-            response,
-            'SharePoint upload session response',
-            this.signal
-          )
-        : await readJsonOrEmpty<GraphErrorBody>(
-            response,
-            'SharePoint upload session error response',
-            this.signal
-          )
-      // The final fragment commits the file, and its stored item can't be recovered from the session.
-      const isFinalFragment = end === totalBytes - 1
-      if (
-        response.status === 416 &&
-        attempt > 1 &&
-        !isFinalFragment &&
-        (await this.fragmentStored(uploadUrl, end))
-      ) {
-        return { ok: true, status: 202, data: {} }
-      }
-      return { ok: response.ok, status: response.status, data }
-    }
-  }
-
-  /**
-   * Whether the session already holds every byte through `end`. A retried fragment that Graph
-   * stored before failing the first attempt comes back 416; the session status says so.
-   */
-  private async fragmentStored(uploadUrl: string, end: number): Promise<boolean> {
-    const response = await secureFetchWithValidation(
-      uploadUrl,
-      { profile: 'contentFetch', method: 'GET', signal: this.signal },
-      'uploadSessionUrl'
-    )
-    const status = await readJsonOrEmpty<{ nextExpectedRanges?: unknown }>(
-      response,
-      'SharePoint upload session status',
-      this.signal
-    )
-    if (!response.ok || !Array.isArray(status.nextExpectedRanges)) return false
-    const next = status.nextExpectedRanges[0]
-    if (typeof next !== 'string') return false
-    const nextStart = Number.parseInt(next.split('-')[0], 10)
-    return Number.isFinite(nextStart) && nextStart > end
-  }
-
-  /** Best-effort cancel so an abandoned session does not hold a partial file. */
-  async cancelUploadSession(uploadUrl: string): Promise<void> {
-    try {
-      const response = await secureFetchWithValidation(
-        uploadUrl,
-        { profile: 'contentFetch', method: 'DELETE' },
-        'uploadSessionUrl'
-      )
-      await readJsonOrEmpty<GraphErrorBody>(response, 'SharePoint cancel upload session')
-    } catch {}
   }
 
   static errorMessage(result: SharePointUploadResult, fallback: string): string {
