@@ -28,6 +28,16 @@ describe('guardrailsValidateTool.operation.input', () => {
     ])
     expect(guardrailsValidationInputSchema.safeParse(body).success).toBe(true)
   })
+
+  it('carries the saved AWS credential through the contract to the operation', () => {
+    const body = buildBody({
+      input: 'claim',
+      validationType: 'hallucination',
+      model: 'bedrock/my-inference-profile',
+      bedrockCredential: 'aws-cred',
+    })
+    expect(guardrailsValidationInputSchema.parse(body).bedrockCredential).toBe('aws-cred')
+  })
 })
 
 describe('guardrailsValidateTool.operation.modelInput', () => {
