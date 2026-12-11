@@ -11,25 +11,18 @@ import {
 } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
-import { safeUrlPathSegment } from '@/tools/url-path'
 
 export const duoListBypassCodesTool: ToolConfig<DuoListBypassCodesParams, ToolResponse> = {
   id: 'duo_list_bypass_codes',
   name: 'Duo List Bypass Codes',
   description:
-    'List when bypass codes were made and expire, for one user or everyone. Never returns the codes themselves.',
+    "List when everyone's bypass codes were made and expire. Never returns the codes themselves.",
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.DUO_ERRORS,
   oauth: DUO_OAUTH,
   params: {
     ...DUO_AUTH_PARAMS,
-    userId: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Duo user ID. Leave blank for every user',
-    },
     limit: {
       type: 'number',
       required: false,
@@ -44,9 +37,7 @@ export const duoListBypassCodesTool: ToolConfig<DuoListBypassCodesParams, ToolRe
     },
   },
   request: duoRequest('GET', (params) => ({
-    path: params.userId?.trim()
-      ? `/admin/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/bypass_codes`
-      : '/admin/v1/bypass_codes',
+    path: '/admin/v1/bypass_codes',
     query: duoPaging(params, 500),
   })),
   transformResponse: async (response) => {

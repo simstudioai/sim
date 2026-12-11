@@ -1,13 +1,9 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
-import {
-  confirmPerson,
-  type DuoConfirmationInput,
-  DuoOperationError,
-} from '@/lib/internal/duo/operations'
+import { checkPasscode, confirmPerson, DuoOperationError } from '@/lib/internal/duo/operations'
 import type { InternalToolOperationHandler } from '@/lib/internal/tool-operations/types'
 
-const optionalText = z.string().trim().optional()
+const optionalText = z.string().optional()
 
 const authShape = {
   accessToken: z.string().min(1),
@@ -21,7 +17,7 @@ const authShape = {
 const pushSchema = z.object({
   ...authShape,
   factor: z.enum(['push', 'phone']),
-  device: z.string().trim().min(1),
+  device: z.string().min(1),
   wait: z.boolean(),
   pushType: optionalText,
   pushInfo: z.string().max(19_999, 'Push details are too long').optional(),
@@ -31,35 +27,33 @@ const pushSchema = z.object({
 const passcodeSchema = z.object({
   ...authShape,
   factor: z.literal('passcode'),
-  passcode: z.string().trim().min(1, 'Passcode is required'),
+  passcode: z.string().min(1, 'Passcode is required'),
 })
+
+async function runDuoTool(toolId: string, input: unknown, signal?: AbortSignal) {
+  switch (toolId) {
+    case 'duo_send_push':
+      return confirmPerson(pushSchema.parse(input), signal)
+    case 'duo_verify_passcode':
+      return checkPasscode(passcodeSchema.parse(input), signal)
+    default:
+      throw new Error(`Unsupported Duo tool: ${toolId}`)
+  }
+}
 
 export const executeDuoTool: InternalToolOperationHandler = async (request) => {
   request.signal?.throwIfAborted()
-  const schema =
-    request.toolId === 'duo_send_push'
-      ? pushSchema
-      : request.toolId === 'duo_verify_passcode'
-        ? passcodeSchema
-        : undefined
-  if (!schema) {
-    return Response.json(
-      { success: false, error: `Unsupported Duo tool: ${request.toolId}` },
-      { status: 500 }
-    )
-  }
-  const parsed = schema.safeParse(request.input)
-  if (!parsed.success) {
-    return Response.json(
-      { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid request data' },
-      { status: 400 }
-    )
-  }
   try {
-    const input: DuoConfirmationInput = parsed.data
-    return Response.json({ success: true, output: await confirmPerson(input, request.signal) })
+    const output = await runDuoTool(request.toolId, request.input, request.signal)
+    return Response.json({ success: true, output })
   } catch (error) {
     request.signal?.throwIfAborted()
+    if (error instanceof z.ZodError) {
+      return Response.json(
+        { success: false, error: error.issues[0]?.message ?? 'Invalid request data' },
+        { status: 400 }
+      )
+    }
     return Response.json(
       { success: false, error: getErrorMessage(error, 'Duo request failed') },
       { status: error instanceof DuoOperationError ? error.status : 500 }

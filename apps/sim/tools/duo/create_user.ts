@@ -51,12 +51,6 @@ export const duoCreateUserTool: ToolConfig<DuoCreateUserParams, ToolResponse> = 
       visibility: 'user-or-llm',
       description: 'Last name',
     },
-    status: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'active (must do MFA), bypass (signs in WITHOUT MFA), disabled (cannot sign in)',
-    },
     notes: {
       type: 'string',
       required: false,
@@ -96,7 +90,6 @@ export const duoCreateUserTool: ToolConfig<DuoCreateUserParams, ToolResponse> = 
       realname: params.realname,
       firstname: params.firstname,
       lastname: params.lastname,
-      status: params.status,
       notes: params.notes,
       alias1: params.alias1,
       alias2: params.alias2,

@@ -1,6 +1,5 @@
 import {
   fetchProvider,
-  isVendorJsonForbidden,
   TokenServiceAccountValidationError,
   throwForProviderResponse,
 } from '@/lib/credentials/token-service-accounts/errors'
@@ -37,7 +36,7 @@ async function accepts(
     STEP,
     { dnsFailureCode: 'site_not_found' }
   )
-  if (isVendorJsonForbidden(response)) {
+  if (response.status === 403) {
     await response.body?.cancel().catch(() => undefined)
     return false
   }

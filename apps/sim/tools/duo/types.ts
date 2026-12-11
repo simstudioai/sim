@@ -18,6 +18,14 @@ export interface DuoConfirmation {
   verificationCode: string | null
 }
 
+export interface DuoPasscodeCheck {
+  accepted: boolean
+  checked: boolean
+  result: string
+  status: string | null
+  statusMessage: string | null
+}
+
 export interface DuoGetAuthStatusParams extends DuoAuthParams {
   txid: string
 }
@@ -39,10 +47,13 @@ export interface DuoGetVerificationPushParams extends DuoAuthParams {
 }
 
 export interface DuoListUsersParams extends DuoAuthParams {
-  username?: string
-  email?: string
   limit?: number
   offset?: number
+}
+
+export interface DuoFindUserParams extends DuoAuthParams {
+  username?: string
+  email?: string
 }
 
 export interface DuoGetUserParams extends DuoAuthParams {
@@ -55,7 +66,6 @@ export interface DuoCreateUserParams extends DuoAuthParams {
   realname?: string
   firstname?: string
   lastname?: string
-  status?: string
   notes?: string
   alias1?: string
   alias2?: string
@@ -65,7 +75,7 @@ export interface DuoCreateUserParams extends DuoAuthParams {
 
 export interface DuoUpdateUserParams extends DuoAuthParams {
   userId: string
-  username?: string
+  newUsername?: string
   email?: string
   realname?: string
   firstname?: string
@@ -112,7 +122,12 @@ export interface DuoCreateBypassCodesParams extends DuoAuthParams {
 }
 
 export interface DuoListBypassCodesParams extends DuoAuthParams {
-  userId?: string
+  limit?: number
+  offset?: number
+}
+
+export interface DuoListUserBypassCodesParams extends DuoAuthParams {
+  userId: string
   limit?: number
   offset?: number
 }
@@ -166,8 +181,12 @@ export interface DuoRemoveUserFromGroupParams extends DuoAuthParams {
 }
 
 export interface DuoListPhonesParams extends DuoAuthParams {
-  userId?: string
-  number?: string
+  limit?: number
+  offset?: number
+}
+
+export interface DuoListUserPhonesParams extends DuoAuthParams {
+  userId: string
   limit?: number
   offset?: number
 }
@@ -244,6 +263,6 @@ export interface DuoSendPushParams extends DuoAuthParams {
 export interface DuoVerifyPasscodeParams extends DuoAuthParams {
   username?: string
   userId?: string
-  passcode: string
+  passcodeSecret: string
   ipAddress?: string
 }

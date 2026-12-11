@@ -1,6 +1,12 @@
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoGetVerificationPushParams } from '@/tools/duo/types'
-import { DUO_AUTH_PARAMS, DUO_OAUTH, DUO_OUTCOME_OUTPUTS, readDuoRecord } from '@/tools/duo/utils'
+import {
+  DUO_AUTH_PARAMS,
+  DUO_OAUTH,
+  DUO_OUTCOME_OUTPUTS,
+  duoText,
+  readDuoRecord,
+} from '@/tools/duo/utils'
 import { readPushOutcome } from '@/tools/duo/verification'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
@@ -32,14 +38,15 @@ export const duoGetVerificationPushTool: ToolConfig<DuoGetVerificationPushParams
   },
   request: duoRequest('GET', (params) => ({
     path: `/admin/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/verification_push_response`,
-    query: { push_id: params.pushId.trim() },
+    query: { push_id: duoText(params.pushId, 'pushId') },
   })),
   transformResponse: async (response, params) => {
     const record = await readDuoRecord(response)
-    return { success: true, output: readPushOutcome(record, params?.pushId.trim() ?? '') }
+    return { success: true, output: readPushOutcome(record, duoText(params?.pushId, 'pushId')) }
   },
   outputs: {
     ...DUO_OUTCOME_OUTPUTS,
     pushId: { type: 'string', description: 'Push ID' },
   },
+  dryRunOutput: () => ({ verified: false, result: 'waiting' }),
 }

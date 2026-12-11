@@ -9,7 +9,7 @@ type DuoMethod = 'GET' | 'POST' | 'DELETE'
 /** One Duo call: ids in `path` are already encoded, and blank values are left out of the request. */
 export interface DuoCall {
   path: string
-  query?: Record<string, string | number | undefined>
+  query?: Record<string, string | number | null | undefined>
   body?: Record<string, unknown>
 }
 
@@ -42,7 +42,7 @@ function encodeRfc3986(value: string): string {
 
 function duoQueryString(query: DuoCall['query'] = {}): string {
   return Object.entries(query)
-    .filter(([, value]) => value !== undefined && value !== '')
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => [encodeRfc3986(key), encodeRfc3986(String(value))])
     .sort(([a], [b]) => compareStrings(a, b))
     .map(([key, value]) => `${key}=${value}`)

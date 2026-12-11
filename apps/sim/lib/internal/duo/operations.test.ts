@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { confirmPerson } from '@/lib/internal/duo/operations'
+import { checkPasscode, confirmPerson } from '@/lib/internal/duo/operations'
+import { sampleToolOutput } from '@/lib/workflows/dry-run/samples'
+import { duoGetAuthStatusTool } from '@/tools/duo/get_auth_status'
+import { duoGetVerificationPushTool } from '@/tools/duo/get_verification_push'
+import { duoSendPushTool } from '@/tools/duo/send_push'
 import { readAuthOutcome, readPushOutcome } from '@/tools/duo/verification'
+import { duoVerifyPasscodeTool } from '@/tools/duo/verify_passcode'
+
+// The dry-run sample reads real output declarations.
+vi.unmock('@/tools/metadata-outputs')
 
 const AUTH = {
   accessToken: 'testtesttesttesttesttesttesttesttesttest',
@@ -14,6 +22,8 @@ const PUSH = {
   device: 'auto',
   wait: true,
 }
+
+const PASSCODE = { ...AUTH, userId: 'DU1', factor: 'passcode' as const, passcode: '123456' }
 
 const fetchMock = vi.fn()
 const ok = (response: unknown) => Response.json({ stat: 'OK', response })
@@ -103,9 +113,14 @@ describe('confirmPerson', () => {
 
   it('checks the same way before accepting a passcode', async () => {
     duoAnswers({ result: 'allow' }, { result: 'allow', status: 'allow' })
-    expect(
-      await confirmPerson({ ...AUTH, userId: 'DU1', factor: 'passcode', passcode: '123456' })
-    ).toMatchObject({ verified: false, prompted: false })
+    expect(await checkPasscode(PASSCODE)).toMatchObject({ accepted: false, checked: false })
+  })
+
+  it('never calls an accepted passcode verified, since it may be a bypass code', async () => {
+    duoAnswers({ result: 'auth' }, { result: 'allow', status: 'allow' })
+    const outcome = await checkPasscode(PASSCODE)
+    expect(outcome).toMatchObject({ accepted: true, checked: true })
+    expect(outcome).not.toHaveProperty('verified')
   })
 
   it('does not verify a push it did not wait for', async () => {
@@ -168,4 +183,27 @@ describe('confirmPerson', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     }
   )
+})
+
+/** A dry run answers an unsent call with a sample whose booleans are all true. */
+describe('a dry run, which asks nobody', () => {
+  it.each([duoSendPushTool, duoGetAuthStatusTool, duoGetVerificationPushTool])(
+    'never reports $id as verified',
+    (tool) => {
+      const params = { ...AUTH, txid: 't1', userId: 'DU1', pushId: 'p1' }
+      expect(sampleToolOutput(tool.id, tool.dryRunOutput?.(params))).toHaveProperty(
+        'verified',
+        false
+      )
+    }
+  )
+
+  it('never reports a passcode as accepted', () => {
+    expect(
+      sampleToolOutput(
+        duoVerifyPasscodeTool.id,
+        duoVerifyPasscodeTool.dryRunOutput?.({ ...AUTH, passcodeSecret: '1' })
+      )
+    ).toHaveProperty('accepted', false)
+  })
 })

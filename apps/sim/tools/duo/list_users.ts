@@ -15,25 +15,13 @@ import type { ToolConfig, ToolResponse } from '@/tools/types'
 export const duoListUsersTool: ToolConfig<DuoListUsersParams, ToolResponse> = {
   id: 'duo_list_users',
   name: 'Duo List Users',
-  description: 'List Duo users, or look one up by username, alias, or email.',
+  description: 'List every Duo user, a page at a time. To look one person up, use Find User.',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.DUO_ERRORS,
   oauth: DUO_OAUTH,
   params: {
     ...DUO_AUTH_PARAMS,
-    username: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Username or alias of one user',
-    },
-    email: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Email of one user',
-    },
     limit: {
       type: 'number',
       required: false,
@@ -49,11 +37,7 @@ export const duoListUsersTool: ToolConfig<DuoListUsersParams, ToolResponse> = {
   },
   request: duoRequest('GET', (params) => ({
     path: '/admin/v1/users',
-    query: {
-      username: params.username,
-      email: params.email,
-      ...duoPaging(params, 300),
-    },
+    query: duoPaging(params, 300),
   })),
   transformResponse: async (response) => {
     const { items, nextOffset, totalObjects } = await readDuoPage(response)
@@ -65,7 +49,7 @@ export const duoListUsersTool: ToolConfig<DuoListUsersParams, ToolResponse> = {
   outputs: {
     users: {
       type: 'array',
-      description: 'Users, empty when none match',
+      description: 'Users',
       items: { type: 'object', properties: DUO_USER_PROPERTIES },
     },
     ...DUO_PAGE_OUTPUTS,

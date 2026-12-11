@@ -41,6 +41,7 @@ export const duoPreauthTool: ToolConfig<DuoPreauthParams, ToolResponse> = {
     body: {
       ...duoPerson(params),
       ...duoFields({ ipaddr: params.ipAddress }),
+      client_supports_verified_push: '1',
     },
   })),
   transformResponse: async (response) => {

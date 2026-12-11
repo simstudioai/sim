@@ -1,6 +1,6 @@
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoAddUserToGroupParams } from '@/tools/duo/types'
-import { assertDuoSuccess, DUO_AUTH_PARAMS, DUO_OAUTH } from '@/tools/duo/utils'
+import { assertDuoSuccess, DUO_AUTH_PARAMS, DUO_OAUTH, duoText } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -30,7 +30,7 @@ export const duoAddUserToGroupTool: ToolConfig<DuoAddUserToGroupParams, ToolResp
   },
   request: duoRequest('POST', (params) => ({
     path: `/admin/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/groups`,
-    body: { group_id: params.groupId.trim() },
+    body: { group_id: duoText(params.groupId, 'groupId') },
   })),
   transformResponse: async (response, params) => {
     await assertDuoSuccess(response)

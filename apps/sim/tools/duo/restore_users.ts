@@ -7,7 +7,8 @@ import type { ToolConfig, ToolResponse } from '@/tools/types'
 export const duoRestoreUsersTool: ToolConfig<DuoRestoreUsersParams, ToolResponse> = {
   id: 'duo_restore_users',
   name: 'Duo Restore Users',
-  description: 'Restore up to 100 users from the trash. If one fails, none are restored.',
+  description:
+    'Restore up to 100 users from the trash. If one fails, none are restored. They stay disabled until Update User makes them active.',
   version: '1.0.0',
   effect: 'write',
   errorExtractor: ErrorExtractorId.DUO_ERRORS,

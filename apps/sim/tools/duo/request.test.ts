@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { describe, expect, it } from 'vitest'
+import { duoFindUserTool } from '@/tools/duo/find_user'
 import { duoRequest, signDuoRequest } from '@/tools/duo/request'
 import type { DuoAuthParams } from '@/tools/duo/types'
 import { prepareToolRequest } from '@/tools/request-transport'
@@ -103,7 +104,7 @@ describe('duoRequest', () => {
     const request = prepared(
       duoRequest('GET', () => ({
         path: `/admin/v1/users/${encodeURIComponent("a!'()*b é")}`,
-        query: { username: "o'brien+(x)*! é", email: 'a@b.co', limit: 5, skipped: '' },
+        query: { username: "o'brien+(x)*! é", email: 'a@b.co', limit: 5, blank: '', absent: null },
       }))
     )
     expect(new URL(request.url).search).toBe(
@@ -139,4 +140,16 @@ describe('duoRequest', () => {
       )
     ).toThrow(/Duo API hostname/)
   })
+})
+
+describe('duo_find_user', () => {
+  /** Duo answers a blank lookup with every user, and a later block would act on the first one. */
+  it.each([{}, { username: '' }, { username: ' ', email: null }, { username: 'a', email: 'b' }])(
+    'refuses to send a lookup that does not name one person: %j',
+    (lookup) => {
+      expect(() => prepareToolRequest(duoFindUserTool, { ...AUTH, ...lookup })).toThrow(
+        /username or an email/
+      )
+    }
+  )
 })

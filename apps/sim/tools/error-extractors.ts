@@ -21,7 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import { describeDuoFailure } from '@/tools/duo/failure'
+import { describeDuoHttpFailure } from '@/tools/duo/failure'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
@@ -671,13 +671,7 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       'Duo failure body: {stat: "FAIL", code, message, message_detail}, where message_detail names the rejected parameter. A 403 means the credential is for the other Duo API or lacks a permission',
     examples: ['Duo Admin API', 'Duo Auth API'],
     explicitOnly: true,
-    extract: (errorInfo) => {
-      const message = describeDuoFailure(errorInfo?.data)
-      if (errorInfo?.status !== 403) return message
-      const hint =
-        'Check that this Duo credential is for the right API (Admin API or Auth API) and that its application has the permission this operation needs.'
-      return message ? `${message}. ${hint}` : hint
-    },
+    extract: (errorInfo) => describeDuoHttpFailure(errorInfo?.status, errorInfo?.data),
   },
   {
     id: 'plain-text-data',

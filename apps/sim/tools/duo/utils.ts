@@ -143,10 +143,38 @@ export function duoUserIds(value: unknown): string[] {
   return ids
 }
 
+/** Text from a field that may hold a number (a referenced passcode or ID), or nothing. */
+export function duoOptionalText(value: unknown): string | undefined {
+  const text = typeof value === 'number' ? String(value) : value
+  return (typeof text === 'string' && text.trim()) || undefined
+}
+
+export function duoText(value: unknown, label: string): string {
+  const text = duoOptionalText(value)
+  if (!text) throw new Error(`${label} is required`)
+  return text
+}
+
+/**
+ * Query finding one user. Duo answers a blank lookup with every user, so a blank one, such as an
+ * empty reference, is refused rather than sent.
+ */
+export function duoLookup(params: { username?: unknown; email?: unknown }) {
+  const username = duoOptionalText(params.username)
+  const email = duoOptionalText(params.email)
+  if (Boolean(username) === Boolean(email)) {
+    throw new Error('Provide either a username or an email, and not both')
+  }
+  return { username, email }
+}
+
 /** The one person a call names, by username or by Duo user ID. */
-export function duoPerson(params: { username?: string; userId?: string }): Record<string, string> {
-  const username = params.username?.trim()
-  const userId = params.userId?.trim()
+export function duoPerson(params: {
+  username?: unknown
+  userId?: unknown
+}): Record<string, string> {
+  const username = duoOptionalText(params.username)
+  const userId = duoOptionalText(params.userId)
   if (Boolean(username) === Boolean(userId)) {
     throw new Error('Provide either a username or a user ID, and not both')
   }
@@ -430,7 +458,29 @@ const VERIFIED_OUTPUT = {
     'True only when the person really approved. False for a denial, a timeout, a skip or bypass, and anything Duo reports that is not a clear approval',
 } as const satisfies OutputProperty
 
-/** Outputs of the operations that prompt a person through the Auth API. */
+/**
+ * Outputs of a passcode check. It never reports `verified`: Duo accepts a bypass code as a
+ * passcode without saying so, and an admin or an agent can hold one.
+ */
+export const DUO_PASSCODE_OUTPUTS = {
+  accepted: {
+    type: 'boolean',
+    description:
+      'Whether Duo accepted the passcode, which may have been a bypass code. Not proof that the person approved',
+  },
+  checked: {
+    type: 'boolean',
+    description: 'Whether the passcode was checked. False when Duo would skip or refuse the person',
+  },
+  result: {
+    type: 'string',
+    description: 'allow or deny from Duo, or not_prompted when Duo would not ask the person',
+  },
+  status: { type: 'string', description: 'Detail from Duo', optional: true },
+  statusMessage: { type: 'string', description: 'Readable detail from Duo', optional: true },
+} as const satisfies DuoProperties
+
+/** Outputs of a push or phone call sent through the Auth API. */
 export const DUO_CONFIRMATION_OUTPUTS = {
   verified: VERIFIED_OUTPUT,
   prompted: {

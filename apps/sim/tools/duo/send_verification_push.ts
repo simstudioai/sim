@@ -1,7 +1,7 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { duoRequest } from '@/tools/duo/request'
 import type { DuoSendVerificationPushParams } from '@/tools/duo/types'
-import { DUO_AUTH_PARAMS, DUO_OAUTH, readDuoRecord } from '@/tools/duo/utils'
+import { DUO_AUTH_PARAMS, DUO_OAUTH, duoText, readDuoRecord } from '@/tools/duo/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig, ToolResponse } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -33,7 +33,7 @@ export const duoSendVerificationPushTool: ToolConfig<DuoSendVerificationPushPara
     },
     request: duoRequest('POST', (params) => ({
       path: `/admin/v1/users/${safeUrlPathSegment(params.userId, 'userId')}/send_verification_push`,
-      body: { phone_id: params.phoneId.trim() },
+      body: { phone_id: duoText(params.phoneId, 'phoneId') },
     })),
     transformResponse: async (response) => {
       const record = await readDuoRecord(response)

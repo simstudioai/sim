@@ -1,9 +1,10 @@
 import { toStringOrNull } from '@sim/utils/coerce'
+import { getErrorMessage } from '@sim/utils/errors'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
-import { describeDuoFailure } from '@/tools/duo/failure'
+import { describeDuoHttpFailure } from '@/tools/duo/failure'
 import { prepareDuoRequest } from '@/tools/duo/request'
-import type { DuoAuthParams, DuoConfirmation } from '@/tools/duo/types'
+import type { DuoAuthParams, DuoConfirmation, DuoPasscodeCheck } from '@/tools/duo/types'
 import { duoPerson, readDuoRecord } from '@/tools/duo/utils'
 import { readAuthOutcome } from '@/tools/duo/verification'
 
@@ -57,6 +58,11 @@ async function callDuo(
     body: request.body,
     redirect: 'error',
     signal: callSignal,
+  }).catch((error: unknown) => {
+    if (timeout.aborted && !signal?.aborted) {
+      throw new DuoOperationError('Duo did not answer in time', 504)
+    }
+    throw error
   })
   const json = () =>
     readResponseJsonWithLimit(response, {
@@ -65,13 +71,21 @@ async function callDuo(
       signal: callSignal,
     })
   if (!response.ok) {
-    const failure = describeDuoFailure(await json().catch(() => undefined))
+    const failure = describeDuoHttpFailure(response.status, await json().catch(() => undefined))
     throw new DuoOperationError(
       failure ?? `Duo answered with status ${response.status}`,
       response.status
     )
   }
   return readDuoRecord({ json })
+}
+
+function namedPerson(input: DuoConfirmationInput) {
+  try {
+    return duoPerson(input)
+  } catch (error) {
+    throw new DuoOperationError(getErrorMessage(error), 400)
+  }
 }
 
 /**
@@ -86,7 +100,7 @@ export async function confirmPerson(
   signal?: AbortSignal
 ): Promise<DuoConfirmation> {
   const person = {
-    ...duoPerson(input),
+    ...namedPerson(input),
     ...(input.ipAddress ? { ipaddr: input.ipAddress } : {}),
   }
   const preauth = await callDuo(
@@ -157,4 +171,16 @@ export async function confirmPerson(
     txid: auth.txid,
     verificationCode: verifiedPushTxid ? toStringOrNull(preauth.verification_code) : null,
   }
+}
+
+/**
+ * Asks Duo to check a passcode. Reported as `accepted`, never as `verified`: Duo takes a bypass
+ * code as a passcode without saying so, so an accepted one is not a person's approval.
+ */
+export async function checkPasscode(
+  input: Extract<DuoConfirmationInput, { factor: 'passcode' }>,
+  signal?: AbortSignal
+): Promise<DuoPasscodeCheck> {
+  const { verified, prompted, result, status, statusMessage } = await confirmPerson(input, signal)
+  return { accepted: verified, checked: prompted, result, status, statusMessage }
 }

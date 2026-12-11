@@ -29,11 +29,11 @@ export const duoUpdateUserTool: ToolConfig<DuoUpdateUserParams, ToolResponse> = 
       visibility: 'user-or-llm',
       description: 'Duo user ID, starting with DU',
     },
-    username: {
+    newUsername: {
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'New username',
+      description: 'New username, to rename them',
     },
     email: {
       type: 'string',
@@ -100,7 +100,7 @@ export const duoUpdateUserTool: ToolConfig<DuoUpdateUserParams, ToolResponse> = 
   request: duoRequest('POST', (params) => ({
     path: `/admin/v1/users/${safeUrlPathSegment(params.userId, 'userId')}`,
     body: duoChanges({
-      username: params.username,
+      username: params.newUsername,
       email: params.email,
       realname: params.realname,
       firstname: params.firstname,

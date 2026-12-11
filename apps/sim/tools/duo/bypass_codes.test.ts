@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { redactApiKeys } from '@/lib/core/security/redaction'
 import { duoCreateBypassCodesTool } from '@/tools/duo/create_bypass_codes'
+import { duoVerifyPasscodeTool } from '@/tools/duo/verify_passcode'
 
 const PARAMS = {
   accessToken: 'secret',
@@ -36,6 +37,13 @@ describe('duo_create_bypass_codes', () => {
     )
     expect(result?.output.codes).toEqual([{ secret: '407176182' }])
     expect(JSON.stringify(redactApiKeys(result?.output))).not.toContain('407176182')
+  })
+
+  it('keeps a code a person hands back out of logged input', () => {
+    const [codeParam] = Object.keys(duoVerifyPasscodeTool.params).filter((name) =>
+      name.startsWith('passcode')
+    )
+    expect(redactApiKeys({ [codeParam]: '407176182' })[codeParam]).not.toBe('407176182')
   })
 
   it.each([{ 0: '407176182' }, [407176182], '407176182'])(
