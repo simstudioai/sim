@@ -1,3 +1,4 @@
+export { embeddingsBedrockTool } from '@/tools/embeddings/bedrock'
 export { embeddingsCohereTool } from '@/tools/embeddings/cohere'
 export { createEmbeddingTool } from '@/tools/embeddings/factory'
 export { embeddingsGeminiTool } from '@/tools/embeddings/gemini'

@@ -1541,7 +1541,7 @@ export const OCR_CAPABILITY = defineCapability({
  * import. `apps/sim/lib/embeddings/knowledge-embedding-family.test.ts` pins the
  * two together, including for ids the runtime rejects.
  */
-export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama'
+export type KnowledgeEmbeddingFamily = 'openai' | 'gemini' | 'ollama' | 'bedrock'
 
 const OLLAMA_EMBEDDING_MODEL_PREFIX = 'ollama/'
 
@@ -1554,10 +1554,14 @@ const KB_EMBEDDING_MODEL_WIDTHS: Readonly<Record<string, readonly number[]>> = {
   'text-embedding-3-small': [1536, 1024, 768],
   'text-embedding-3-large': [3072, 1536, 1024, 768],
   'gemini-embedding-001': [3072, 1536, 768],
+  'amazon.titan-embed-text-v2:0': [1024],
 }
 
 /** Knowledge-base-eligible Gemini model ids, as the app catalog defines them. */
 const GEMINI_KB_EMBEDDING_MODELS: readonly string[] = ['gemini-embedding-001']
+
+/** Knowledge-base-eligible Bedrock model ids, as the app catalog defines them. */
+const BEDROCK_KB_EMBEDDING_MODELS: readonly string[] = ['amazon.titan-embed-text-v2:0']
 
 /**
  * Rejects a width the *selected model* cannot emit, which the per-field pattern
@@ -1596,6 +1600,7 @@ export function knowledgeEmbeddingFamily(values: EnvCapabilityValues): Knowledge
     return model.length > OLLAMA_EMBEDDING_MODEL_PREFIX.length ? 'ollama' : 'openai'
   }
   if (GEMINI_KB_EMBEDDING_MODELS.includes(model)) return 'gemini'
+  if (BEDROCK_KB_EMBEDDING_MODELS.includes(model)) return 'bedrock'
   return 'openai'
 }
 
@@ -1626,6 +1631,7 @@ function embeddingOutputDimsField(widths: readonly number[]) {
 const OPENAI_EMBEDDING_WIDTHS = [768, 1024, 1536, 3072] as const
 const GEMINI_EMBEDDING_WIDTHS = [768, 1536, 3072] as const
 const OLLAMA_EMBEDDING_WIDTHS = [384, 768, 1024, 1536, 3072] as const
+const BEDROCK_EMBEDDING_WIDTHS = [1024] as const
 
 /**
  * Which credential serves knowledge-base embeddings.
@@ -1757,6 +1763,24 @@ export const KNOWLEDGE_EMBEDDINGS_CAPABILITY = defineCapability({
         })
       ),
       optionalFields: [embeddingOutputDimsField(OLLAMA_EMBEDDING_WIDTHS)],
+    },
+    {
+      /**
+       * Signs with the deployment's own AWS credentials (workload identity,
+       * environment keys, or the task role), which no environment field can
+       * prove, so the model id is the only requirement. The Region defaults to
+       * `AWS_BEDROCK_REGION`, else a GovCloud `AWS_REGION`, else us-east-1.
+       */
+      id: 'bedrock',
+      label: 'AWS Bedrock',
+      activation: { mode: 'any-present', keys: ['KB_EMBEDDING_MODEL'] },
+      activeWhen: embeddingFamilyIs('bedrock'),
+      requires: envField('KB_EMBEDDING_MODEL'),
+      optionalFields: [
+        envField('AWS_BEDROCK_REGION'),
+        embeddingOutputDimsField(BEDROCK_EMBEDDING_WIDTHS),
+      ],
+      validate: validateEmbeddingModelWidth,
     },
   ],
 } as const)

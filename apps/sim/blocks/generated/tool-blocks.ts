@@ -1457,6 +1457,7 @@ export const TOOL_BLOCK_TYPES: Readonly<Record<string, string>> = {
   emailbison_update_campaign: 'emailbison',
   emailbison_update_campaign_status: 'emailbison',
   emailbison_update_lead: 'emailbison',
+  embeddings_bedrock: 'embeddings',
   embeddings_cohere: 'embeddings',
   embeddings_gemini: 'embeddings',
   embeddings_mistral: 'embeddings',

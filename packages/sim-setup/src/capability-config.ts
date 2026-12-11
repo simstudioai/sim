@@ -1074,8 +1074,26 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
         },
       ],
     },
+    bedrock: {
+      hint: 'Amazon Titan Text Embeddings V2 with the deployment AWS credentials; works in GovCloud',
+      /**
+       * Like Gemini, picking Bedrock is the choice of model: Titan Text
+       * Embeddings V2 is the one Bedrock model knowledge bases can use, and the
+       * only one Bedrock serves in both GovCloud Regions. It has one width
+       * knowledge bases can store, so that is written too.
+       */
+      env: { KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0', EMBEDDING_OUTPUT_DIMS: '1024' },
+      prompts: [
+        {
+          type: 'field',
+          key: 'AWS_BEDROCK_REGION',
+          input: 'text',
+          hint: 'optional — defaults to AWS_REGION in GovCloud, else us-east-1',
+        },
+      ],
+    },
   },
-  optionOrder: ['openai', 'azure-openai', 'gemini', 'ollama', 'openrouter'],
+  optionOrder: ['openai', 'azure-openai', 'gemini', 'bedrock', 'ollama', 'openrouter'],
 })
 
 const CAPABILITY_SETUPS = [

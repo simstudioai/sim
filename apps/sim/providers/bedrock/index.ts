@@ -16,8 +16,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { getAwsCredentials } from '@/lib/core/config/aws'
-import { env } from '@/lib/core/config/env'
+import { getAwsCredentials, getDefaultBedrockRegion } from '@/lib/core/config/aws'
 import { organizationAwsRequestHandler } from '@/lib/core/network/organization-aws-handler.server'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import { validateAwsRegion } from '@/lib/core/security/input-validation'
@@ -207,11 +206,7 @@ export const bedrockProvider: ProviderConfig = {
   ): Promise<ProviderResponse | StreamingExecution> => {
     const { credentials, credentialKey, createRequestHandler } =
       resolveBedrockClientCredentials(request)
-    // GovCloud credentials cannot sign for a commercial Region, so GovCloud defaults to its own.
-    const region =
-      request.bedrockRegion ||
-      env.AWS_BEDROCK_REGION ||
-      (env.AWS_REGION?.startsWith('us-gov-') ? env.AWS_REGION : 'us-east-1')
+    const region = request.bedrockRegion || getDefaultBedrockRegion()
 
     // The AWS SDK interpolates the region into the Bedrock endpoint hostname, so an
     // unvalidated value can redirect the signed request to an attacker-chosen host.

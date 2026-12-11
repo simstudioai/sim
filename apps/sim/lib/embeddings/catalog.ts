@@ -14,6 +14,8 @@ import type { BYOKProviderId } from '@/tools/types'
 
 export const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small'
 
+const BEDROCK_TITAN_EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0'
+
 /**
  * Widths the `embedding` table has a pgvector column for, largest first.
  *
@@ -179,13 +181,35 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
     maxInputTokens: 8192,
     kbEligible: false,
   },
+  /**
+   * The one text-embedding model Bedrock serves in-Region in both AWS GovCloud
+   * Regions as well as the commercial ones. It emits 1024, 512, or 256
+   * dimensions, so a knowledge base indexed with it is created at 1024.
+   * Reached with AWS credentials, never a Sim-funded key, so it has no pricing
+   * entry: every token is the caller's or the operator's own AWS spend.
+   */
+  [BEDROCK_TITAN_EMBEDDING_MODEL]: {
+    provider: 'bedrock',
+    label: 'Amazon Titan Text Embeddings V2',
+    pricingId: BEDROCK_TITAN_EMBEDDING_MODEL,
+    tokenizerProvider: 'bedrock',
+    nativeDimensions: 1024,
+    supportedDimensions: [1024, 512, 256],
+    maxInputTokens: 8192,
+    kbEligible: true,
+  },
 }
+
+/** Model a Bedrock embedding uses when the caller names none. */
+export const DEFAULT_BEDROCK_EMBEDDING_MODEL = BEDROCK_TITAN_EMBEDDING_MODEL
 
 /**
  * Providers a user can pick, in the order the block offers them. Ollama is
  * absent because its models are whatever the operator has pulled onto their own
  * server, which no static catalog can enumerate; it is reachable through the
- * `ollama/` model prefix that {@link findEmbeddingModelInfo} resolves.
+ * `ollama/` model prefix that {@link findEmbeddingModelInfo} resolves. Bedrock
+ * is absent because it signs with AWS credentials rather than an API key, so
+ * the block lists it on its own.
  */
 export const EMBEDDING_CATALOG_PROVIDERS: readonly KeyedEmbeddingProvider[] = [
   'openai',
@@ -301,7 +325,7 @@ export function findEmbeddingModelInfo(model: string): EmbeddingModelInfo | unde
   return Object.hasOwn(EMBEDDING_MODELS, model) ? EMBEDDING_MODELS[model] : undefined
 }
 
-export function getModelsForProvider(provider: KeyedEmbeddingProvider): string[] {
+export function getModelsForProvider(provider: EmbeddingCatalogProvider): string[] {
   return Object.keys(EMBEDDING_MODELS).filter((id) => EMBEDDING_MODELS[id].provider === provider)
 }
 

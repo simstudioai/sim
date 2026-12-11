@@ -12,6 +12,7 @@ export type EmbeddingProviderKind =
   | 'cohere'
   | 'mistral'
   | 'ollama'
+  | 'bedrock'
 
 /**
  * Providers a catalog model can belong to. Azure OpenAI and OpenRouter are
@@ -21,13 +22,14 @@ export type EmbeddingCatalogProvider = Exclude<EmbeddingProviderKind, 'azure-ope
 
 /**
  * Catalog providers reached with an API key. Ollama is a self-hosted server
- * addressed by URL and takes no credential, so every key-resolution table is
- * keyed by this narrower type rather than carrying a meaningless Ollama entry.
+ * addressed by URL and takes no credential, and Bedrock signs with AWS
+ * credentials rather than a key, so every key-resolution table is keyed by this
+ * narrower type rather than carrying a meaningless entry for either.
  */
-export type KeyedEmbeddingProvider = Exclude<EmbeddingCatalogProvider, 'ollama'>
+export type KeyedEmbeddingProvider = Exclude<EmbeddingCatalogProvider, 'ollama' | 'bedrock'>
 
 /** Provider id for `estimateTokenCount` so token counts match the embedding provider's tokenization. */
-export type TokenizerProviderId = 'openai' | 'google' | 'cohere' | 'mistral' | 'ollama'
+export type TokenizerProviderId = 'openai' | 'google' | 'cohere' | 'mistral' | 'ollama' | 'bedrock'
 
 /**
  * What the embedding will be used for. Providers that support task-conditioned
@@ -40,7 +42,7 @@ export type EmbeddingTaskType =
   | 'classification'
   | 'clustering'
 
-interface EmbeddingProviderRequest {
+export interface EmbeddingProviderRequest {
   apiUrl: string
   headers: Record<string, string>
   body: unknown
@@ -61,6 +63,13 @@ export interface EmbeddingProviderAdapter {
   buildRequest: (options: BuildEmbeddingRequestOptions) => EmbeddingProviderRequest
   /** Hard per-request item cap enforced by the provider (e.g. Gemini caps at 100). */
   maxItemsPerRequest?: number
+  /**
+   * Sends the request in place of a plain `fetch`, for a provider whose requests
+   * must be signed (Bedrock's SigV4). Resolves to the provider's HTTP response,
+   * error statuses included, so status handling, retries, and quota detection
+   * stay the same for every provider.
+   */
+  send?: (request: EmbeddingProviderRequest, signal: AbortSignal) => Promise<Response>
 }
 
 /** What every adapter needs regardless of how its provider is reached. */
@@ -95,6 +104,22 @@ export interface OllamaEmbeddingAdapterContext extends EmbeddingAdapterIdentity 
 export interface AzureEmbeddingAdapterContext extends EmbeddingAdapterContext {
   endpoint: string
   apiVersion: string
+}
+
+/** AWS access keys a caller supplies for Bedrock instead of the deployment's own credentials. */
+export interface BedrockEmbeddingAccessKeys {
+  accessKeyId: string
+  secretAccessKey: string
+}
+
+/**
+ * Bedrock is reached in an AWS Region with AWS credentials, not an API key.
+ * Without `accessKeys` the request signs with the deployment's own AWS
+ * credentials (workload identity, environment keys, or the task role).
+ */
+export interface BedrockEmbeddingAdapterContext extends EmbeddingAdapterIdentity {
+  region: string
+  accessKeys?: BedrockEmbeddingAccessKeys
 }
 
 export type EmbeddingAdapterFactory<
@@ -147,6 +172,14 @@ export interface EmbedOptions {
    * Used by the Embeddings block when the user pastes their own key.
    */
   apiKey?: string
+  /**
+   * AWS access keys for a Bedrock model, from the Embeddings block. Without them
+   * a Bedrock model signs with the deployment's own AWS credentials, which only
+   * a self-hosted deployment may use.
+   */
+  bedrockAccessKeys?: BedrockEmbeddingAccessKeys
+  /** AWS Region for a Bedrock model. Defaults to the deployment's Bedrock Region. */
+  bedrockRegion?: string
   /**
    * Rewrites resolved-secret plaintext back to placeholders before the inputs
    * reach a provider.

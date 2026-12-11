@@ -1572,6 +1572,7 @@ import {
   emailBisonUpdateLeadTool,
 } from '@/tools/emailbison'
 import {
+  embeddingsBedrockTool,
   embeddingsCohereTool,
   embeddingsGeminiTool,
   embeddingsMistralTool,
@@ -10453,6 +10454,7 @@ export const tools: Record<string, ExecutableToolConfig> = {
   embeddings_cohere: embeddingsCohereTool,
   embeddings_mistral: embeddingsMistralTool,
   embeddings_openrouter: embeddingsOpenRouterTool,
+  embeddings_bedrock: embeddingsBedrockTool,
   embeddings_ollama: embeddingsOllamaTool,
   enrich_check_credits: enrichCheckCreditsTool,
   enrich_company_funding: enrichCompanyFundingTool,

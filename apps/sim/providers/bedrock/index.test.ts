@@ -18,7 +18,10 @@ const mockGetAwsCredentials = vi.hoisted(() => vi.fn(() => 'deployment-credentia
 
 vi.mock('@/providers/conversation-history', () => providersConversationHistoryMock)
 
-vi.mock('@/lib/core/config/aws', () => ({ getAwsCredentials: mockGetAwsCredentials }))
+vi.mock('@/lib/core/config/aws', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/core/config/aws')>()),
+  getAwsCredentials: mockGetAwsCredentials,
+}))
 
 vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
   BedrockRuntimeClient: vi.fn().mockImplementation(

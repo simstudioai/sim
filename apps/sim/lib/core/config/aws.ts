@@ -124,3 +124,13 @@ export async function refreshAwsCredentialsForRun(): Promise<void> {
     logger.error('Could not exchange the workload-identity token for AWS credentials', { error })
   }
 }
+
+/**
+ * The AWS Region a Bedrock call goes to when the caller names none: `AWS_BEDROCK_REGION`, else
+ * `AWS_REGION` when it is a GovCloud Region (GovCloud credentials cannot sign for a commercial
+ * Region), else `us-east-1`.
+ */
+export function getDefaultBedrockRegion(): string {
+  if (env.AWS_BEDROCK_REGION) return env.AWS_BEDROCK_REGION
+  return env.AWS_REGION?.startsWith('us-gov-') ? env.AWS_REGION : 'us-east-1'
+}

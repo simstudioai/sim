@@ -262,10 +262,7 @@ const GEO_PROFILE_MODEL_IDS = new Set([
   'mistral.pixtral-large-2502-v1:0',
 ])
 
-/**
- * Current Claude profiles use AU rather than the older APAC geography, and US-GOV in AWS GovCloud
- * (US), the only profile that routes inside that partition.
- */
+/** Current Claude profiles use AU rather than the older APAC geography. */
 const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
@@ -286,6 +283,28 @@ const CA_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-sonnet-5-5',
   'anthropic.claude-haiku-5-5',
   'amazon.nova-lite-v1:0',
+])
+
+/**
+ * Models AWS GovCloud (US) serves through its US-GOV geographic inference profile, the only
+ * profile that routes inside that partition. Every other catalog model is invoked there by its
+ * bare ID: GovCloud runs the Nova models in-Region only, and a model GovCloud does not offer fails
+ * at AWS with its own error rather than under a profile name that does not exist.
+ *
+ * Source: https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html
+ */
+const GOVCLOUD_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-fable-5-2',
+  'anthropic.claude-fable-5-1',
+  'anthropic.claude-opus-5-5',
+  'anthropic.claude-sonnet-5-5',
+  'anthropic.claude-haiku-5-5',
+  'anthropic.claude-opus-5',
+  'anthropic.claude-sonnet-5',
+  'anthropic.claude-opus-4-8',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
+  'openai.gpt-5.6-terra',
+  'openai.gpt-5.6-luna',
 ])
 
 /** Unqualified IDs for these models use US geographic inference profiles. */
@@ -331,12 +350,15 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
     return baseModelId
   }
 
+  if (region.startsWith('us-gov-')) {
+    return GOVCLOUD_GEO_PROFILE_MODEL_IDS.has(baseModelId) ? `us-gov.${baseModelId}` : baseModelId
+  }
+
   if (region.startsWith('ca-') && CA_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
     return `ca.${baseModelId}`
   }
 
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if (region.startsWith('us-gov-')) return `us-gov.${baseModelId}`
     if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
     }
@@ -349,7 +371,7 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   if (US_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if (region.startsWith('us-') && !region.startsWith('us-gov-')) return `us.${baseModelId}`
+    if (region.startsWith('us-')) return `us.${baseModelId}`
     throw new Error(
       `${baseModelId} only has a US geographic inference profile. ` +
         'Use an enabled US region. Supply an explicit bedrock/global. model ID only for models with a global profile.'
@@ -361,9 +383,7 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   let inferencePrefix: string
-  if (region.startsWith('us-gov-')) {
-    inferencePrefix = 'us-gov'
-  } else if (region.startsWith('us-') || region.startsWith('ca-')) {
+  if (region.startsWith('us-') || region.startsWith('ca-')) {
     inferencePrefix = 'us'
   } else if (region.startsWith('eu-') || region === 'il-central-1') {
     inferencePrefix = 'eu'
