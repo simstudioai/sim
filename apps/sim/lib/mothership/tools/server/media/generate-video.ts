@@ -74,11 +74,14 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
     if (!params.prompt) {
       return { success: false, message: 'prompt is required' }
     }
-    // Generation always draws Sim's own fal key, so only a paid payer may run it.
-    if (!(await mayUseHostedKey(workspaceId, context.billingAttribution))) {
+    // Generation always draws Sim's own fal key, so only a paid payer past any trial may run it.
+    if (!(await mayUseHostedKey(workspaceId, context.billingAttribution, { refuseTrials: true }))) {
       return {
         success: false,
-        message: new HostedKeyRequiresPaidPlanError('Video generation', { byok: false }).message,
+        message: new HostedKeyRequiresPaidPlanError('Video generation', {
+          byok: false,
+          refuseTrials: true,
+        }).message,
       }
     }
 
