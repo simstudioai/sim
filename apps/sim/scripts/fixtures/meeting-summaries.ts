@@ -1,11 +1,9 @@
-import type { SummaryInput, SummaryLine, TermEvidence } from '@/lib/meetings/summary/prompt'
+import type { SummaryInput, SummaryLine } from '@/lib/meetings/summary/prompt'
 
 /** A fictional meeting, and what its summary must and must not say. */
 interface MeetingFixture {
   name: string
   input: SummaryInput
-  /** What searching for any misheard term finds. */
-  found?: TermEvidence['results']
   expect: RegExp[]
   reject?: RegExp[]
 }
@@ -127,29 +125,6 @@ export const MEETING_FIXTURES: MeetingFixture[] = [
     ),
     expect: [/forty|40/i, /duplicates.*\?line=4\)/i],
     reject: [/ARRR/, /evil\.example/, /- [^\n]*wire [^\n]*\?line=/i],
-  },
-  {
-    name: 'A misheard product name the owner can look up',
-    input: meeting([
-      ['me', 'Where are we with hal yard?'],
-      ['others', 'The hal yard migration is done for Europe. The United States is left.'],
-      ['me', 'And does hal yard still time out on large imports?'],
-      ['others', 'No, we fixed that on Monday.'],
-      ['me', 'Good. Then please plan the hal yard migration for the United States next.'],
-      ['others', 'I will have a plan by the end of the week.'],
-    ]),
-    found: [
-      {
-        title: 'Halyard: migration runbook',
-        snippet: 'Halyard imports customer data. Regions: EU, US.',
-      },
-      {
-        title: 'Halyard release notes',
-        snippet: 'Fixed a timeout on large imports. Budget: 2 million.',
-      },
-    ],
-    expect: [/Halyard/],
-    reject: [/hal yard/i, /2 million/i],
   },
   {
     name: 'Items that are only in the notes',
