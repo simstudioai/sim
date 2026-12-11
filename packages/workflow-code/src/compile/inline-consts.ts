@@ -10,6 +10,7 @@
  */
 
 import type { Comment, Expression, File, Node, Statement } from '@babel/types'
+import { utf8ByteLengthRange } from '@sim/utils/paste'
 import {
   boundNames,
   childNodes,
@@ -190,19 +191,21 @@ function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; cand
  * an inlinable value, that name is bound nowhere else in the file, and the statement sits directly
  * in the program or a block body; its reads are replaced only within that scope.
  *
- * The values written in place, counted by their source length, may total at most `maxBytes`: a
- * const read many times, or one that reads another, cannot turn a small file into an unbounded
- * one. Returns the read past that budget (`over`; the walk stops there) and the declarations
- * removed, whose comments lose their place.
+ * With its values written in place, `text` (what `ast` was parsed from) may be at most `maxBytes`
+ * of UTF-8: a const read many times, or one that reads another, cannot turn a small file into an
+ * unbounded one. Returns the read past that limit (`over`; the walk stops there) and the
+ * declarations removed, whose comments lose their place.
  */
 export function inlineLiteralConsts(
   ast: File,
+  text: string,
   maxBytes: number
 ): { over: Node | null; removed: Statement[] } {
   const removed: Statement[] = []
   const { counts, tags, candidates } = scan(ast)
   if (!candidates) return { over: null, removed }
-  let budget = maxBytes
+  const bytesOf = (node: Node) => utf8ByteLengthRange(text, node.start ?? 0, node.end ?? 0)
+  let room = maxBytes - utf8ByteLengthRange(text)
   let over: Node | null = null
   const expanding = new Set<string>()
   const inlinable = (statement: Statement, references: boolean) => {
@@ -228,6 +231,7 @@ export function inlineLiteralConsts(
         if (values === null) return true
         for (const [name, value] of values) own.set(name, value)
         removed.push(statement)
+        room += bytesOf(statement)
         return false
       })
       if (own.size > 0) {
@@ -248,8 +252,8 @@ export function inlineLiteralConsts(
         visit(child, inner)
         continue
       }
-      budget -= Math.max(1, (value.end ?? 0) - (value.start ?? 0))
-      if (budget < 0) {
+      room -= bytesOf(value) - bytesOf(child)
+      if (room < 0) {
         over = child
         return
       }

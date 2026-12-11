@@ -1,3 +1,4 @@
+import { utf8ByteLength } from '@sim/utils/paste'
 import { describe, expect, it } from 'vitest'
 import { TEST_CATALOG } from './catalog.test-helpers'
 import { type CompileResult, compileWorkflow } from './index'
@@ -161,13 +162,25 @@ describe('literal consts', () => {
     expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
   })
 
-  it('counts the values written in place against the room the file leaves under the limit', () => {
-    const top = `const LONG = '${'x'.repeat(40)}'`
+  it.each([
+    ['ASCII', 'x', 10],
+    ['multi-byte', 'é', 40],
+  ])('refuses %s values whose copies grow the file past the limit', (_, char, room) => {
+    const top = `const LONG = '${char.repeat(40)}'`
     const body = `${START}\nconst a = api('A', { url: LONG, body: LONG })`
     const result = compile(top, body, {
-      limits: { maxTotalBytes: source(top, body).length + 60 },
+      limits: { maxTotalBytes: utf8ByteLength(source(top, body)) + room },
     })
     expect(result.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it('accepts a const read once in a file at the limit, since writing it in place adds nothing', () => {
+    const top = `const LONG = '${'x'.repeat(1_000)}'`
+    const body = `${START}\nconst a = api('A', { url: LONG })`
+    const result = compile(top, body, {
+      limits: { maxTotalBytes: utf8ByteLength(source(top, body)) },
+    })
+    expect(result.workflow).not.toBeNull()
   })
 
   it('stores a const with a type annotation as the literal written there', () => {
