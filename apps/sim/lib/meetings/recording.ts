@@ -455,30 +455,51 @@ async function labelSpeakers(
     )
 }
 
+interface AppendInput {
+  meetingId: string
+  lines: TranscriptLine[]
+  speakers?: LineSpeaker[]
+}
+
+/**
+ * Uploads overlap while a meeting is recording, so they share its lock, under which it cannot end.
+ * Lines for one that has ended may put it back to be summarized, which takes the lock alone: two
+ * uploads sharing it would each wait for the other to let go. Null when that is the one needed.
+ */
+async function tryAppend(
+  reader: MeetingReader,
+  input: AppendInput,
+  strength: 'share' | 'update'
+): Promise<AppendResult | null> {
+  return db.transaction(async (tx) => {
+    const row = await lockOwnMeeting(tx, reader, input.meetingId, strength)
+    if (strength === 'share' && !isActive(row)) return null
+    if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
+    const lines = input.lines.filter((line) => takesLine(row, line))
+    const refused = input.lines.length > 0 ? lines.length === 0 : !takesUploads(row)
+    if (refused) throw ended(row)
+    const { added, ...result } =
+      lines.length > 0
+        ? await storeLines(tx, row.id, lines)
+        : { accepted: [], reused: [], added: 0 }
+    if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
+    if (added > 0 && !isActive(row)) await summarizeLateLines(tx, row.id)
+    return result
+  })
+}
+
 /**
  * Takes a batch of lines, and the speakers of earlier ones, from the recorder; {@link AFTER_END}
  * decides what an ended meeting takes.
  */
 export async function appendLines(
   reader: MeetingReader,
-  input: { meetingId: string; lines: TranscriptLine[]; speakers?: LineSpeaker[] }
+  input: AppendInput
 ): Promise<AppendResult> {
-  const { late, accepted, reused } = await db.transaction(async (tx) => {
-    const row = await lockOwnMeeting(tx, reader, input.meetingId, 'share')
-    if (await isTranscriptExpired(tx, reader, row.id)) throw new MeetingGoneError()
-    const lines = input.lines.filter((line) => takesLine(row, line))
-    const refused = input.lines.length > 0 ? lines.length === 0 : !takesUploads(row)
-    if (refused) throw ended(row)
-    const stored =
-      lines.length > 0
-        ? await storeLines(tx, row.id, lines)
-        : { accepted: [], reused: [], added: 0 }
-    if (input.speakers?.length) await labelSpeakers(tx, row.id, input.speakers)
-    return { ...stored, late: stored.added > 0 && !isActive(row) }
-  })
-  /** Uploads share the meeting's lock, so none may write to it until theirs has committed. */
-  if (late) await summarizeLateLines(input.meetingId)
-  return { accepted, reused }
+  const appended =
+    (await tryAppend(reader, input, 'share')) ?? (await tryAppend(reader, input, 'update'))
+  if (!appended) throw new Error('An upload holding the meeting alone was turned away')
+  return appended
 }
 
 interface HeartbeatInput {

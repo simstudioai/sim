@@ -49,22 +49,33 @@ export async function requestSummary(
 }
 
 /** Puts the matching meeting back to `processing` and asks for its summary. */
-export async function summarizeAgain(where: SQL | undefined, delayMs?: number): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const [requested] = await tx
-      .update(meeting)
-      .set({ status: 'processing', statusReason: null, updatedAt: new Date() })
-      .where(and(where, isNull(meeting.deletedAt)))
-      .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
-    if (!requested) return false
-    await requestSummary(tx, requested, delayMs)
-    return true
-  })
+async function summarizeAgainTx(
+  tx: DbTransaction,
+  where: SQL | undefined,
+  delayMs?: number
+): Promise<boolean> {
+  const [requested] = await tx
+    .update(meeting)
+    .set({ status: 'processing', statusReason: null, updatedAt: new Date() })
+    .where(and(where, isNull(meeting.deletedAt)))
+    .returning({ id: meeting.id, capture: meeting.capture, endedAt: meeting.endedAt })
+  if (!requested) return false
+  await requestSummary(tx, requested, delayMs)
+  return true
 }
 
-/** Summarizes a meeting again for lines that came after its summary was written. */
-export async function summarizeLateLines(meetingId: string): Promise<void> {
-  await summarizeAgain(
+/** {@link summarizeAgainTx} on its own. */
+export function summarizeAgain(where: SQL | undefined, delayMs?: number): Promise<boolean> {
+  return db.transaction((tx) => summarizeAgainTx(tx, where, delayMs))
+}
+
+/**
+ * Summarizes a meeting again for lines that came after its summary was written, in the transaction
+ * that stores them: sent again, they would no longer be new.
+ */
+export async function summarizeLateLines(tx: DbTransaction, meetingId: string): Promise<void> {
+  await summarizeAgainTx(
+    tx,
     and(eq(meeting.id, meetingId), inArray(meeting.status, ['ready', 'failed'])),
     LATE_LINES_SETTLE_MS
   )
