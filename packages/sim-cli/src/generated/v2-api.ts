@@ -9037,6 +9037,7 @@ export type GetSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -13614,6 +13615,7 @@ export type ListSelectorBody = {
     | 'netsuite.recordTypes'
     | 'netsuite.asyncTasks'
     | 'pipedrive.pipelines'
+    | 'sharepoint.drives'
     | 'sharepoint.lists'
     | 'trello.boards'
     | 'zoho_desk.organizations'
@@ -24505,6 +24507,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',
@@ -27054,6 +27057,7 @@ export const V2_OPERATIONS = {
           'netsuite.recordTypes',
           'netsuite.asyncTasks',
           'pipedrive.pipelines',
+          'sharepoint.drives',
           'sharepoint.lists',
           'trello.boards',
           'zoho_desk.organizations',

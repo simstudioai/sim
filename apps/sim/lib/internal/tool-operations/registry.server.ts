@@ -1191,6 +1191,7 @@ const GOOGLE_DRIVE_TOOL_IDS = [
   'google_drive_export',
   'google_drive_move',
   'google_drive_upload',
+  'google_docs_export',
 ] as const
 
 const STAGEHAND_TOOL_IDS = ['stagehand_agent', 'stagehand_extract'] as const

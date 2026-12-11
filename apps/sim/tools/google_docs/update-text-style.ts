@@ -3,7 +3,11 @@ import type {
   GoogleDocsToolParams,
   GoogleDocsUpdateTextStyleResponse,
 } from '@/tools/google_docs/types'
-import { buildBatchUpdateMetadata, resolveDocumentId } from '@/tools/google_docs/utils'
+import {
+  buildBatchUpdateMetadata,
+  resolveDocumentId,
+  resolveTabId,
+} from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const updateTextStyleTool: ToolConfig<
@@ -70,6 +74,13 @@ export const updateTextStyleTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'The font size to apply, in points (PT)',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab holding the text to style (from Read with includeTabsContent). When omitted, the first tab is used.',
+    },
   },
   request: {
     url: (params) => {
@@ -96,6 +107,7 @@ export const updateTextStyleTool: ToolConfig<
         throw new Error('endIndex must be greater than startIndex')
       }
 
+      const tabId = resolveTabId(params.tabId)
       const textStyle: Record<string, unknown> = {}
       const fields: string[] = []
 
@@ -130,7 +142,7 @@ export const updateTextStyleTool: ToolConfig<
         requests: [
           {
             updateTextStyle: {
-              range: { startIndex, endIndex },
+              range: { startIndex, endIndex, ...(tabId ? { tabId } : {}) },
               textStyle,
               fields: fields.join(','),
             },

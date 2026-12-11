@@ -33,7 +33,7 @@ Sim requests these scopes when someone connects a Google Sheets account. For a s
 
 ## Use the block [#usage-instructions]
 
-Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, copy sheets, and run batch range operations.
+Select a sheet to read, write, append, update, or clear cell values. Create spreadsheets, inspect their metadata, add, rename, copy and delete sheets, insert or delete rows and columns, find and replace, sort, format cells, remove duplicates, trim whitespace, add dropdowns, and run batch range operations.
 
 ## Actions
 
@@ -49,7 +49,7 @@ Read data from a specific sheet in a Google Sheets spreadsheet
 | --------- | ---- | -------- | ----------- |
 | `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
 | `sheetName` | string | Yes | The name of the sheet/tab to read from |
-| `cellRange` | string | No | The cell range to read \(e.g. "A1:D10"\). Defaults to "A1:Z1000" if not specified. |
+| `cellRange` | string | No | The cell range to read \(e.g. "A1:D10" or "A1:AD5000"\). Defaults to "A1:Z1000" if not specified; mayBeTruncated then says whether data reached its edge. |
 | `majorDimension` | string | No | The major dimension of the returned values: "ROWS" \(default\) or "COLUMNS" |
 | `valueRenderOption` | string | No | How values should be rendered: "FORMATTED_VALUE" \(default, as displayed\), "UNFORMATTED_VALUE" \(raw numbers/booleans\), or "FORMULA" \(formulas instead of results\) |
 | `dateTimeRenderOption` | string | No | How dates, times, and durations should be rendered: "SERIAL_NUMBER" \(default, days since 1899-12-30\) or "FORMATTED_STRING" \(as displayed\). Ignored when the value render option is "FORMATTED_VALUE". |
@@ -450,6 +450,324 @@ Permanently delete a Google Sheets spreadsheet using the Google Drive API
 | --------- | ---- | ----------- |
 | `spreadsheetId` | string | The ID of the deleted spreadsheet |
 | `deleted` | boolean | Whether the spreadsheet was successfully deleted |
+
+</ReferenceDetails>
+
+### Add Sheet V2
+
+Add a new sheet (tab) to a Google Sheets spreadsheet
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `title` | string | Yes | Name of the new sheet/tab. Must not match an existing sheet name. |
+| `index` | number | No | 0-based position of the new tab. Defaults to after the last tab. |
+| `rowCount` | number | No | Number of rows in the new sheet \(Google defaults to 1000\) |
+| `columnCount` | number | No | Number of columns in the new sheet \(Google defaults to 26\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | Numeric ID of the new sheet |
+| `title` | string | Name of the new sheet |
+| `index` | number | 0-based position of the new tab |
+| `rowCount` | number | Rows in the new sheet |
+| `columnCount` | number | Columns in the new sheet |
+
+</ReferenceDetails>
+
+### Update Sheet Properties V2
+
+Rename a sheet (tab), move it, freeze rows or columns, set its tab color, or hide it. Only the properties you set are changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `title` | string | No | New name for the sheet/tab |
+| `index` | number | No | New 0-based position of the tab |
+| `frozenRowCount` | number | No | Number of rows to freeze at the top \(0 unfreezes\) |
+| `frozenColumnCount` | number | No | Number of columns to freeze at the left \(0 unfreezes\) |
+| `tabColor` | string | No | Tab color as a hex value \(e.g. "#34A853"\) |
+| `hidden` | boolean | No | Whether the sheet is hidden |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the updated sheet |
+| `updatedFields` | array | The sheet properties that were changed \(e.g. title, tabColorStyle\) |
+
+</ReferenceDetails>
+
+### Insert Rows or Columns V2
+
+Insert empty rows or columns into a sheet, shifting existing cells down or to the right
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `dimension` | string | Yes | What to insert: "ROWS" or "COLUMNS" |
+| `startIndex` | number | Yes | 0-based index where the insertion starts \(inclusive\). Row 1 and column A are index 0. |
+| `endIndex` | number | Yes | 0-based index where the insertion ends \(exclusive\). endIndex - startIndex rows or columns are inserted. |
+| `inheritFromBefore` | boolean | No | Copy formatting from the row/column before the insertion \(true, needs startIndex &gt; 0\) or after it \(false, default\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sheet |
+| `dimension` | string | ROWS or COLUMNS |
+| `startIndex` | number | Start index of the inserted range \(inclusive\) |
+| `endIndex` | number | End index of the inserted range \(exclusive\) |
+
+</ReferenceDetails>
+
+### Delete Columns V2
+
+Delete columns from a sheet, shifting the columns to their right to the left
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `startIndex` | number | Yes | The start column index \(0-based, inclusive\). Column A is 0. |
+| `endIndex` | number | Yes | The end column index \(0-based, exclusive\). 2 deletes through column B. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sheet |
+| `startIndex` | number | Start index of the deleted columns \(inclusive\) |
+| `endIndex` | number | End index of the deleted columns \(exclusive\) |
+
+</ReferenceDetails>
+
+### Find and Replace V2
+
+Find and replace text across a spreadsheet, one sheet, or a range. Returns how many cells and occurrences changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `find` | string | Yes | The text \(or regular expression, with searchByRegex\) to find |
+| `replacement` | string | No | The replacement text. Empty removes the matches. |
+| `sheetId` | number | No | Numeric ID of the sheet/tab to search. Leave empty to search every sheet. Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | No | Cell range on the chosen sheet in A1 notation without the sheet name \(e.g. "A1:D10"\). Needs sheetId. |
+| `matchCase` | boolean | No | Whether the search is case sensitive |
+| `matchEntireCell` | boolean | No | Whether the find text must match the whole cell value |
+| `searchByRegex` | boolean | No | Treat the find text as a Java regular expression; the replacement may use capture groups such as $1 |
+| `includeFormulas` | boolean | No | Whether to also search and replace inside formulas |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `occurrencesChanged` | number | Number of occurrences replaced |
+| `valuesChanged` | number | Number of non-formula cells changed |
+| `formulasChanged` | number | Number of formula cells changed |
+| `rowsChanged` | number | Number of rows changed |
+| `sheetsChanged` | number | Number of sheets changed |
+
+</ReferenceDetails>
+
+### Sort Range V2
+
+Sort the rows of a range by one column. Start the range below a header row so the header stays put.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | No | Cell range on the sheet in A1 notation without the sheet name \(e.g. "A1:D10", "A:C", "2:50"\). Leave empty for the whole sheet. |
+| `sortColumn` | string | Yes | Column letter to sort by \(e.g. "B"\) |
+| `sortOrder` | string | No | "ASCENDING" \(default\) or "DESCENDING" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sorted sheet |
+| `sortColumn` | string | Column the rows were sorted by |
+| `sortOrder` | string | ASCENDING or DESCENDING |
+
+</ReferenceDetails>
+
+### Format Cells V2
+
+Format a range of cells: bold, italic, font, text and background color, alignment, wrapping, and number format. Only the formatting you set is changed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | No | Cell range on the sheet in A1 notation without the sheet name \(e.g. "A1:D10", "A:C", "2:50"\). Leave empty for the whole sheet. |
+| `bold` | boolean | No | Bold text |
+| `italic` | boolean | No | Italic text |
+| `strikethrough` | boolean | No | Strikethrough text |
+| `underline` | boolean | No | Underlined text |
+| `fontSize` | number | No | Font size in points |
+| `fontFamily` | string | No | Font family \(e.g. "Roboto"\) |
+| `textColor` | string | No | Text color as a hex value \(e.g. "#1A73E8"\) |
+| `backgroundColor` | string | No | Cell background color as a hex value \(e.g. "#FFF2CC"\) |
+| `horizontalAlignment` | string | No | "LEFT", "CENTER" or "RIGHT" |
+| `verticalAlignment` | string | No | "TOP", "MIDDLE" or "BOTTOM" |
+| `wrapStrategy` | string | No | "OVERFLOW_CELL", "CLIP" or "WRAP" |
+| `numberFormatType` | string | No | Number format: "TEXT", "NUMBER", "PERCENT", "CURRENCY", "DATE", "TIME", "DATE_TIME" or "SCIENTIFIC" |
+| `numberFormatPattern` | string | No | Optional pattern for the number format \(e.g. "#,##0.00", "yyyy-mm-dd"\). Needs numberFormatType. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the formatted sheet |
+| `updatedFields` | array | The cell format fields that were set |
+
+</ReferenceDetails>
+
+### Remove Duplicates V2
+
+Remove duplicate rows from a range, keeping the first occurrence. Start the range below a header row so the header is never compared.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | No | Cell range on the sheet in A1 notation without the sheet name \(e.g. "A1:D10", "A:C", "2:50"\). Leave empty for the whole sheet. |
+| `comparisonColumns` | string | No | Comma-separated column letters that decide whether rows are duplicates \(e.g. "A,C"\). Leave empty to compare every column. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sheet |
+| `duplicatesRemovedCount` | number | Number of duplicate rows removed |
+
+</ReferenceDetails>
+
+### Trim Whitespace V2
+
+Trim leading and trailing whitespace in every cell of a range and collapse runs of inner whitespace to one space
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | No | Cell range on the sheet in A1 notation without the sheet name \(e.g. "A1:D10", "A:C", "2:50"\). Leave empty for the whole sheet. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sheet |
+| `cellsChangedCount` | number | Number of cells whose value changed |
+
+</ReferenceDetails>
+
+### Set Data Validation V2
+
+Add a dropdown list or checkboxes to a range of cells, or clear the validation from it
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `spreadsheetId` | string | Yes | Google Sheets spreadsheet ID |
+| `sheetId` | number | Yes | The numeric ID of the sheet/tab \(not the sheet name\). Use Get Spreadsheet to find sheet IDs. |
+| `range` | string | Yes | Cell range on the sheet in A1 notation without the sheet name \(e.g. "C2:C100"\) |
+| `validationType` | string | Yes | "list" \(dropdown of listValues\), "checkbox" \(TRUE/FALSE checkboxes\), or "clear" \(remove validation\) |
+| `listValues` | json | No | The dropdown options for a "list" validation, as an array \(e.g. \["Open", "In progress", "Done"\]\) or comma-separated text. Formulas are not supported. |
+| `strict` | boolean | No | Reject input that fails validation \(true\) or only show a warning \(false\) |
+| `showDropdown` | boolean | No | Show a dropdown arrow on list cells \(default true\) |
+| `inputMessage` | string | No | Help text shown when a user selects a validated cell |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Spreadsheet metadata including ID and URL |
+|   ↳ `spreadsheetId` | string | Google Sheets spreadsheet ID |
+|   ↳ `spreadsheetUrl` | string | Spreadsheet URL |
+| `spreadsheetId` | string | Google Sheets spreadsheet ID |
+| `sheetId` | number | The numeric ID of the sheet |
+| `validationType` | string | list, checkbox or clear |
 
 </ReferenceDetails>
 

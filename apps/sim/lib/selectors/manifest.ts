@@ -323,6 +323,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'pipedrive.pipelines': providerSelector([], { detail: true }),
+  'sharepoint.drives': providerSelector(['siteId'], {
+    readiness: { all: ['oauthCredential', 'siteId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'sharepoint.lists': providerSelector(['siteId'], {
     readiness: { all: ['oauthCredential', 'siteId'] },
     listMode: 'paginated',

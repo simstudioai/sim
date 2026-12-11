@@ -281,13 +281,14 @@ async function getDriveFileModifiedTime(
 }
 
 /**
- * Fetches the sheet (A:Z) and returns the row count, auto-detected headers,
- * and the 1-indexed header row number in a single API call.
+ * Reads the row count, the auto-detected headers, and the 1-indexed header row number in a single
+ * `values:batchGet` call (one request against the per-user read quota).
  *
- * The Sheets API omits trailing empty rows, so `rows.length` equals the last
- * non-empty row in columns A–Z. Header detection scans the first
- * {@link HEADER_SCAN_ROWS} rows for the first non-empty row. Returns
- * `headerRowIndex = 0` when no header is found within the scan window.
+ * The row count and the header row come from columns A–Z: the Sheets API omits trailing empty
+ * rows, so `rows.length` is the last non-empty row there. Header detection scans the first
+ * {@link HEADER_SCAN_ROWS} rows for the first non-empty one and returns `headerRowIndex = 0` when
+ * none is found. The header cells themselves come from the full width of those first rows, so a
+ * sheet wider than column Z keeps the names of its later columns.
  */
 async function fetchSheetState(
   accessToken: string,
@@ -296,14 +297,15 @@ async function fetchSheetState(
   valueRenderOption: ValueRenderOption,
   dateTimeRenderOption: DateTimeRenderOption
 ): Promise<{ rowCount: number; headers: string[]; headerRowIndex: number }> {
-  const encodedSheet = encodeURIComponent(sheetName)
   const params = new URLSearchParams({
     majorDimension: 'ROWS',
-    fields: 'values',
+    fields: 'valueRanges.values',
     valueRenderOption,
     dateTimeRenderOption,
   })
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!A:Z?${params.toString()}`
+  params.append('ranges', sheetRange(sheetName, 'A:Z'))
+  params.append('ranges', sheetRange(sheetName, `1:${HEADER_SCAN_ROWS}`))
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchGet?${params.toString()}`
 
   const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -325,7 +327,9 @@ async function fetchSheetState(
   }
 
   const data = await response.json()
-  const rows = (data.values as string[][] | undefined) ?? []
+  const valueRanges = (data.valueRanges as { values?: string[][] }[] | undefined) ?? []
+  const rows = valueRanges[0]?.values ?? []
+  const leadingRows = valueRanges[1]?.values ?? []
   const rowCount = rows.length
 
   let headers: string[] = []
@@ -333,13 +337,26 @@ async function fetchSheetState(
   for (let i = 0; i < Math.min(rows.length, HEADER_SCAN_ROWS); i++) {
     const row = rows[i]
     if (row?.some((cell) => cell !== '')) {
-      headers = row
+      headers = leadingRows[i] ?? row
       headerRowIndex = i + 1
       break
     }
   }
 
   return { rowCount, headers, headerRowIndex }
+}
+
+/**
+ * An A1 range on the named sheet. The title is quoted (with any `'` doubled): Sheets requires
+ * quotes for titles with spaces or special characters and accepts them on any title. A name
+ * typed already quoted is used as given.
+ */
+function sheetRange(sheetName: string, cells: string): string {
+  const quoted =
+    sheetName.length > 1 && sheetName.startsWith("'") && sheetName.endsWith("'")
+      ? sheetName
+      : `'${sheetName.replace(/'/g, "''")}'`
+  return `${quoted}!${cells}`
 }
 
 async function fetchRowRange(
@@ -351,13 +368,12 @@ async function fetchRowRange(
   valueRenderOption: ValueRenderOption,
   dateTimeRenderOption: DateTimeRenderOption
 ): Promise<string[][]> {
-  const encodedSheet = encodeURIComponent(sheetName)
   const params = new URLSearchParams({
     fields: 'values',
     valueRenderOption,
     dateTimeRenderOption,
   })
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedSheet}!${startRow}:${endRow}?${params.toString()}`
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(sheetRange(sheetName, `${startRow}:${endRow}`))}?${params.toString()}`
 
   const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },

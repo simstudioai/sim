@@ -1,15 +1,14 @@
 import { readCurrentAdminCredential } from '@/lib/admin/credentials/application'
 import { adminCredentialOperations } from '@/lib/admin/credentials/operations'
 import { currentAdminCredentialContract } from '@/lib/api/contracts/admin-credentials'
-import { adminApiAuth, adminApiRateLimit } from '@/lib/api/server/admin'
-import { defineInternalJsonRoute, internalOrchestrationErrorPolicy } from '@/lib/api/server/routes'
+import { adminApiAuth, adminRoute } from '@/lib/api/server/admin'
+import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 
 export const GET = defineInternalJsonRoute({
-  contract: currentAdminCredentialContract,
+  ...adminRoute,
   auth: adminApiAuth,
+  contract: currentAdminCredentialContract,
   operation: adminCredentialOperations.current,
-  rateLimit: adminApiRateLimit,
-  errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: () => ({}),
   useCase: readCurrentAdminCredential,
   present: ({ principal }) => ({ principal }),

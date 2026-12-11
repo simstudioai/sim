@@ -6,6 +6,7 @@ import {
   buildBatchUpdateMetadata,
   buildContentRange,
   resolveDocumentId,
+  resolveTabId,
 } from '@/tools/google_docs/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -73,6 +74,13 @@ export const createParagraphBulletsTool: ToolConfig<
       description:
         'The bullet glyph preset to apply. Defaults to BULLET_DISC_CIRCLE_SQUARE. Examples: BULLET_DISC_CIRCLE_SQUARE, BULLET_CHECKBOX, NUMBERED_DECIMAL_ALPHA_ROMAN, NUMBERED_DECIMAL_NESTED.',
     },
+    tabId: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'ID of the tab holding the paragraphs to bullet (from Read with includeTabsContent). When omitted, the first tab is used.',
+    },
   },
   request: {
     url: (params) => {
@@ -90,7 +98,11 @@ export const createParagraphBulletsTool: ToolConfig<
       }
     },
     body: (params) => {
-      const range = buildContentRange(params.startIndex, params.endIndex)
+      const range = buildContentRange(
+        params.startIndex,
+        params.endIndex,
+        resolveTabId(params.tabId)
+      )
 
       let bulletPreset = DEFAULT_BULLET_PRESET
       if (params.bulletPreset != null && String(params.bulletPreset).trim() !== '') {

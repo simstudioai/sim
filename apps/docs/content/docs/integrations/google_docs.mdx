@@ -31,7 +31,7 @@ Sim requests these scopes when someone connects a Google Docs account. For a sel
 
 ## Use the block [#usage-instructions]
 
-Read, write, and create documents, insert text, tables, images, and page breaks, find and replace text, and apply text styling.
+Read, write, create, copy, and export documents; insert text, tables, images, and page breaks; find and replace text; apply text styling; grow or shrink tables; add headers, footers, and tabs; and target any tab of a multi-tab document.
 
 ## Actions
 
@@ -54,6 +54,10 @@ Read content from a Google Docs document
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `content` | string | Extracted document text content |
+| `tables` | array | Top-level tables in the document body \(the first tab when every tab is read\), in order. Pass a startIndex as tableStartIndex to the table row and column operations. |
+|   ↳ `startIndex` | number | Index where the table starts |
+|   ↳ `rows` | number | Number of rows |
+|   ↳ `columns` | number | Number of columns |
 | `metadata` | json | Document metadata including ID, title, and URL |
 |   ↳ `documentId` | string | Google Docs document ID |
 |   ↳ `title` | string | Document title |
@@ -67,6 +71,10 @@ Read content from a Google Docs document
 |   ↳ `index` | number | Zero-based index within the parent |
 |   ↳ `nestingLevel` | number | Depth of the tab |
 |   ↳ `content` | string | Extracted text content of the tab |
+|   ↳ `tables` | array | Top-level tables in the tab: \[\{startIndex, rows, columns\}\] |
+|     ↳ `startIndex` | number | Index where the table starts |
+|     ↳ `rows` | number | Number of rows |
+|     ↳ `columns` | number | Number of columns |
 
 </ReferenceDetails>
 
@@ -139,6 +147,7 @@ Insert text at a specific index in a Google Docs document. When no index is prov
 | `text` | string | Yes | The text to insert |
 | `index` | number | No | The character index \(the document body starts at index 1\) at which to insert the text. When omitted, text is appended to the end of the document. |
 | `tabId` | string | No | ID of the tab to insert the text into \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+| `segmentId` | string | No | ID of a header or footer to insert into \(the headerId or footerId from Create Header or Create Footer\). When omitted, text goes into the document body. The index, when given, counts from the start of that header or footer. |
 
 #### Output
 
@@ -286,6 +295,7 @@ Apply bold, italic, underline, and/or font size to a range of text in a Google D
 | `italic` | boolean | No | Whether to make the text italic |
 | `underline` | boolean | No | Whether to underline the text |
 | `fontSize` | number | No | The font size to apply, in points \(PT\) |
+| `tabId` | string | No | ID of the tab holding the text to style \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -315,6 +325,7 @@ Apply a named paragraph style (such as a heading or title) and/or alignment to t
 | `endIndex` | number | Yes | The end character index of the range to style \(exclusive\) |
 | `namedStyleType` | string | No | The named paragraph style to apply. One of: NORMAL_TEXT, TITLE, SUBTITLE, HEADING_1, HEADING_2, HEADING_3, HEADING_4, HEADING_5, HEADING_6. |
 | `alignment` | string | No | The paragraph alignment to apply. One of: LEFT, CENTER, RIGHT, JUSTIFY. |
+| `tabId` | string | No | ID of the tab holding the paragraphs to style \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -343,6 +354,7 @@ Add bulleted or numbered list formatting to the paragraphs overlapping a range o
 | `startIndex` | number | Yes | The start character index \(the document body starts at index 1\) of the range to bullet \(inclusive\) |
 | `endIndex` | number | Yes | The end character index of the range to bullet \(exclusive\) |
 | `bulletPreset` | string | No | The bullet glyph preset to apply. Defaults to BULLET_DISC_CIRCLE_SQUARE. Examples: BULLET_DISC_CIRCLE_SQUARE, BULLET_CHECKBOX, NUMBERED_DECIMAL_ALPHA_ROMAN, NUMBERED_DECIMAL_NESTED. |
+| `tabId` | string | No | ID of the tab holding the paragraphs to bullet \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -370,6 +382,7 @@ Remove bullet or numbered list formatting from the paragraphs overlapping a rang
 | `documentId` | string | Yes | The ID of the document to update |
 | `startIndex` | number | Yes | The start character index \(the document body starts at index 1\) of the range to clear bullets from \(inclusive\) |
 | `endIndex` | number | Yes | The end character index of the range to clear bullets from \(exclusive\) |
+| `tabId` | string | No | ID of the tab holding the paragraphs to clear bullets from \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -397,6 +410,7 @@ Delete all content between a start and end character index in a Google Docs docu
 | `documentId` | string | Yes | The ID of the document to delete content from |
 | `startIndex` | number | Yes | The start character index \(the document body starts at index 1\) of the range to delete \(inclusive\) |
 | `endIndex` | number | Yes | The end character index of the range to delete \(exclusive\) |
+| `tabId` | string | No | ID of the tab holding the content to delete \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -425,6 +439,7 @@ Create a named range over a span of content in a Google Docs document so it can 
 | `name` | string | Yes | The name of the range to create \(1-256 characters\) |
 | `startIndex` | number | Yes | The start character index \(the document body starts at index 1\) of the range \(inclusive\) |
 | `endIndex` | number | Yes | The end character index of the range \(exclusive\) |
+| `tabId` | string | No | ID of the tab holding the range \(from Read with includeTabsContent\). When omitted, the first tab is used. |
 
 #### Output
 
@@ -452,6 +467,7 @@ Delete one or more named ranges from a Google Docs document by their ID or by na
 | `documentId` | string | Yes | The ID of the document to update |
 | `namedRangeId` | string | No | The ID of the named range to delete. Provide exactly one of namedRangeId or namedRangeName. |
 | `namedRangeName` | string | No | The name of the named range\(s\) to delete. All ranges sharing this name are removed. Provide exactly one of namedRangeId or namedRangeName. |
+| `tabId` | string | No | ID of the tab to delete the named range\(s\) from \(from Read with includeTabsContent\). When omitted, matching ranges are deleted from every tab. |
 
 #### Output
 
@@ -463,6 +479,366 @@ Delete one or more named ranges from a Google Docs document by their ID or by na
 |   ↳ `title` | string | Document title |
 |   ↳ `mimeType` | string | Document MIME type |
 |   ↳ `url` | string | Document URL |
+
+</ReferenceDetails>
+
+### Replace Named Range Content in Google Docs Document
+
+Replace the content of a named range in a Google Docs document with new text, keeping the named range. If the named range spans several pieces of content, only the first is replaced and the rest are deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document to update |
+| `text` | string | Yes | The text to put in place of the named range content |
+| `namedRangeId` | string | No | The ID of the named range to replace. Provide exactly one of namedRangeId or namedRangeName. |
+| `namedRangeName` | string | No | The name of the named range\(s\) to replace. Every range with this name is replaced. Provide exactly one of namedRangeId or namedRangeName. |
+| `tabId` | string | No | ID of the tab to replace in \(from Read with includeTabsContent\). When omitted, matching ranges in every tab are replaced. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the named range content was replaced successfully |
+
+</ReferenceDetails>
+
+### Copy Google Docs Document
+
+Copy a Google Docs document, such as a template, into a new document. Fill the copy in with Find & Replace Text, then export it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document to copy |
+| `title` | string | No | Title of the copy. When omitted, Google names it "Copy of &lt;original title&gt;". |
+| `folderId` | string | No | ID of the Drive folder to put the copy in. When omitted, the copy goes in the same folder as the original. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | The new document: its ID, title, MIME type, and URL |
+|   ↳ `documentId` | string | Google Docs document ID of the copy |
+|   ↳ `title` | string | Title of the copy |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | URL to open the copy |
+
+</ReferenceDetails>
+
+### Export Google Docs Document
+
+Export a Google Docs document as PDF, DOCX, ODT, RTF, plain text, Markdown, HTML, or EPUB and return it as a file. Google limits exports to 10 MB.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document to export |
+| `exportFormat` | string | No | Format to export to: pdf \(default\), docx, odt, rtf, txt, markdown, html, or epub |
+| `fileName` | string | No | Name for the exported file. When omitted, the document title is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The exported document, stored in execution files |
+| `exportedMimeType` | string | The MIME type the document was exported to |
+
+</ReferenceDetails>
+
+### Insert Table Row in Google Docs Document
+
+Insert an empty row into a table in a Google Docs document, above or below the row of a reference cell.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document holding the table |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
+| `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
+| `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
+| `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+| `insertBelow` | boolean | No | When true, the row is inserted below the reference cell; otherwise above. Default: false |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the row was inserted successfully |
+
+</ReferenceDetails>
+
+### Insert Table Column in Google Docs Document
+
+Insert an empty column into a table in a Google Docs document, left or right of the column of a reference cell.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document holding the table |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
+| `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
+| `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
+| `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+| `insertRight` | boolean | No | When true, the column is inserted to the right of the reference cell; otherwise to the left. Default: false |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the column was inserted successfully |
+
+</ReferenceDetails>
+
+### Delete Table Row in Google Docs Document
+
+Delete the row of a reference cell from a table in a Google Docs document. Deleting the last row deletes the whole table.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document holding the table |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
+| `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
+| `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
+| `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the row was deleted successfully |
+
+</ReferenceDetails>
+
+### Delete Table Column in Google Docs Document
+
+Delete the column of a reference cell from a table in a Google Docs document. Deleting the last column deletes the whole table.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document holding the table |
+| `tableStartIndex` | number | Yes | The index where the table starts: a startIndex from Read Document's tables output \(or the tab's tables when reading every tab\) |
+| `rowIndex` | number | No | Zero-based row index of the reference cell. Default: 0 |
+| `columnIndex` | number | No | Zero-based column index of the reference cell. Default: 0 |
+| `tabId` | string | No | ID of the tab holding the table \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the column was deleted successfully |
+
+</ReferenceDetails>
+
+### Replace Image in Google Docs Document
+
+Replace an existing image in a Google Docs document with a new image from a public URL. The new image is scaled and centered to fill the original bounds, cropping where needed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document holding the image |
+| `imageObjectId` | string | Yes | Object ID of the image to replace \(the objectId Insert Image returns, or the inline object ID from the Docs API documents.get\) |
+| `imageUrl` | string | Yes | Public URL of the new image: PNG, JPEG, or GIF, under 50 MB and 25 megapixels, with a URL of at most 2 KB |
+| `tabId` | string | No | ID of the tab holding the image \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `updatedContent` | boolean | Indicates if the image was replaced successfully |
+
+</ReferenceDetails>
+
+### Create Header in Google Docs Document
+
+Add an empty default header to a Google Docs document and return its ID. Write into it with Insert Text, passing the headerId as the segment ID. Fails if the document already has a default header.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document to add the header to |
+| `tabId` | string | No | ID of the tab to add the header to \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `headerId` | string | ID of the created header |
+
+</ReferenceDetails>
+
+### Create Footer in Google Docs Document
+
+Add an empty default footer to a Google Docs document and return its ID. Write into it with Insert Text, passing the footerId as the segment ID. Fails if the document already has a default footer.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document to add the footer to |
+| `tabId` | string | No | ID of the tab to add the footer to \(from Read with includeTabsContent\). When omitted, the first tab is used. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `footerId` | string | ID of the created footer |
+
+</ReferenceDetails>
+
+### Add Tab to Google Docs Document
+
+Add a new tab to a Google Docs document, optionally nested under another tab, and return its ID.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document |
+| `title` | string | No | Title of the new tab. When omitted, Google picks a default title. |
+| `parentTabId` | string | No | ID of the tab to nest the new tab under. When omitted, it is a top-level tab. |
+| `tabIndex` | number | No | Zero-based position of the new tab among its siblings. When omitted, it is added last. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `tabId` | string | ID of the new tab |
+| `title` | string | Title of the new tab |
+| `index` | number | Zero-based index within its parent |
+| `parentTabId` | string | ID of the parent tab, when nested |
+
+</ReferenceDetails>
+
+### Rename Tab in Google Docs Document
+
+Rename a tab in a Google Docs document.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document |
+| `tabId` | string | Yes | ID of the tab to rename |
+| `title` | string | Yes | New title for the tab |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `tabId` | string | ID of the renamed tab |
+
+</ReferenceDetails>
+
+### Delete Tab from Google Docs Document
+
+Delete a tab and all its content from a Google Docs document. Its child tabs are deleted too.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `documentId` | string | Yes | The ID of the document |
+| `tabId` | string | Yes | ID of the tab to delete |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `metadata` | json | Updated document metadata including ID, title, and URL |
+|   ↳ `documentId` | string | Google Docs document ID |
+|   ↳ `title` | string | Document title |
+|   ↳ `mimeType` | string | Document MIME type |
+|   ↳ `url` | string | Document URL |
+| `tabId` | string | ID of the deleted tab |
 
 </ReferenceDetails>
 
