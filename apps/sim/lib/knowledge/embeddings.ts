@@ -6,7 +6,7 @@ import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billi
 import { env, envNumber } from '@/lib/core/config/env'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { embedKnowledge } from '@/lib/embeddings'
-import { isOllamaEmbeddingModel } from '@/lib/embeddings/catalog'
+import { getKbEligibleModels, isOllamaEmbeddingModel } from '@/lib/embeddings/catalog'
 import { EmbeddingInputLimitError } from '@/lib/embeddings/client'
 import {
   getOllamaEmbeddingModelMetadata,
@@ -43,21 +43,22 @@ export interface KbEmbeddingTarget {
 }
 
 /**
- * Returns the embedding model to use for new knowledge bases.
- * Sourced from the `KB_EMBEDDING_MODEL` env var; falls back to the default if
- * unset or set to a model knowledge bases cannot use.
+ * Returns the embedding model to use for new knowledge bases, from
+ * `KB_EMBEDDING_MODEL`, or the default when it is unset.
+ *
+ * A value that names no model knowledge bases can use refuses creation rather
+ * than falling back: the fallback is a different provider, so a mistyped
+ * Bedrock or Ollama id would silently send documents to OpenAI. Bases that
+ * already exist keep the model they were created with.
  */
 function resolveConfiguredEmbeddingModel(): string {
   const configured = env.KB_EMBEDDING_MODEL
-  if (configured && isKbEmbeddingModel(configured)) {
-    return configured
-  }
-  if (configured) {
-    logger.warn(
-      `KB_EMBEDDING_MODEL="${configured}" is not a supported embedding model — falling back to ${DEFAULT_EMBEDDING_MODEL}`
-    )
-  }
-  return DEFAULT_EMBEDDING_MODEL
+  if (!configured?.trim()) return DEFAULT_EMBEDDING_MODEL
+  if (isKbEmbeddingModel(configured)) return configured
+  throw new OrchestrationError(
+    'validation',
+    `KB_EMBEDDING_MODEL="${configured}" is not an embedding model knowledge bases can use. Set it to one of ${getKbEligibleModels().join(', ')}, or ollama/<model>, or unset it for ${DEFAULT_EMBEDDING_MODEL}.`
+  )
 }
 
 /**

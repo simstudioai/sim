@@ -1574,11 +1574,21 @@ function validateEmbeddingModelWidth(
   values: EnvCapabilityValues
 ): readonly EnvProviderValidationIssue[] {
   const model = String(readValue(values, 'KB_EMBEDDING_MODEL') ?? '')
+  const widths = Object.hasOwn(KB_EMBEDDING_MODEL_WIDTHS, model)
+    ? KB_EMBEDDING_MODEL_WIDTHS[model]
+    : undefined
+  /** The runtime refuses to create a base on an id it does not know, so it is reported here too. */
+  if (hasValue(values, 'KB_EMBEDDING_MODEL') && !widths) {
+    return [
+      {
+        kind: 'invalid',
+        fields: ['KB_EMBEDDING_MODEL'],
+        message: `KB_EMBEDDING_MODEL must be one of ${Object.keys(KB_EMBEDDING_MODEL_WIDTHS).join(', ')}, or ollama/<model>`,
+      },
+    ]
+  }
   const rawWidth = readValue(values, 'EMBEDDING_OUTPUT_DIMS')
-  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS')) return []
-
-  const widths = KB_EMBEDDING_MODEL_WIDTHS[model]
-  if (!widths) return []
+  if (!hasValue(values, 'EMBEDDING_OUTPUT_DIMS') || !widths) return []
   if (widths.includes(Number(String(rawWidth).trim()))) return []
   return [
     {

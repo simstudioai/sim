@@ -1,3 +1,4 @@
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import {
   providersConversationHistoryMock,
@@ -179,6 +180,30 @@ describe('bedrockProvider credential handling', () => {
       )
     } finally {
       resetEnvMock()
+    }
+  })
+
+  /** On hosted Sim the deployment's AWS account is Sim's, so Bedrock never falls back to it. */
+  it('refuses a call with no keys or saved credential on hosted Sim, and keeps keyed calls working', async () => {
+    setEnvFlags({ isHosted: true })
+    try {
+      await expect(bedrockProvider.executeRequest(baseRequest)).rejects.toThrow(
+        'AWS Bedrock needs your AWS access keys or a saved AWS credential'
+      )
+      expect(mockGetAwsCredentials).not.toHaveBeenCalled()
+
+      await bedrockProvider.executeRequest({
+        ...baseRequest,
+        bedrockAccessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+        bedrockSecretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      })
+      expect(BedrockRuntimeClient).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          credentials: expect.objectContaining({ accessKeyId: 'AKIAIOSFODNN7EXAMPLE' }),
+        })
+      )
+    } finally {
+      resetEnvFlagsMock()
     }
   })
 

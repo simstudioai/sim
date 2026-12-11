@@ -69,12 +69,24 @@ describe('getConfiguredKbEmbedding', () => {
     })
   })
 
-  it('falls back to the default model when the configured one cannot index a knowledge base', async () => {
-    mockEnvObject.KB_EMBEDDING_MODEL = 'text-embedding-ada-002'
-    mockEnvObject.EMBEDDING_OUTPUT_DIMS = '768'
+  /**
+   * The fallback is a different provider, so a mistyped Bedrock id would send
+   * documents to OpenAI; a model that cannot index a base is refused the same way.
+   */
+  it.each(['amazon.titan-embed-text-v2', 'text-embedding-ada-002'])(
+    'refuses to create a base when KB_EMBEDDING_MODEL is %s',
+    async (model) => {
+      mockEnvObject.KB_EMBEDDING_MODEL = model
+      await expect(getConfiguredKbEmbedding()).rejects.toThrow(
+        `KB_EMBEDDING_MODEL="${model}" is not an embedding model`
+      )
+    }
+  )
+
+  it('uses the default model when KB_EMBEDDING_MODEL is unset', async () => {
     await expect(getConfiguredKbEmbedding()).resolves.toEqual({
       model: 'text-embedding-3-small',
-      dimensions: 768,
+      dimensions: 1536,
     })
   })
 })
