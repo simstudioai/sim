@@ -54,8 +54,13 @@ export const SttBlock: BlockConfig = {
       title: 'Model',
       type: 'dropdown',
       condition: { field: 'provider', value: 'whisper' },
-      options: [{ label: 'Whisper-1', id: 'whisper-1' }],
-      value: () => 'whisper-1',
+      options: [
+        { label: 'Automatic', id: 'auto' },
+        { label: 'Whisper-1 (legacy)', id: 'whisper-1' },
+      ],
+      tooltip:
+        'Automatic uses GPT Transcribe for plain text and Whisper-1 for timestamps or translation. OpenAI retires Whisper-1 on February 26, 2027.',
+      value: () => 'auto',
       dependsOn: ['provider'],
       required: true,
     },
