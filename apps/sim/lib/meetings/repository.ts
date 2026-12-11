@@ -189,11 +189,16 @@ export async function restoreMeeting(actor: MeetingActor, meetingId: string): Pr
       .from(organization)
       .where(eq(organization.id, actor.organizationId))
     if (!owner) throw new MeetingNotFoundError()
+    const cutoff = purgeCutoff(owner.retention)
     const restored = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
       .where(
-        and(ownMeeting(actor, meetingId), gte(meeting.deletedAt, purgeCutoff(owner.retention)))
+        and(
+          ownMeeting(actor, meetingId),
+          isNotNull(meeting.deletedAt),
+          cutoff ? gte(meeting.deletedAt, cutoff) : undefined
+        )
       )
       .returning({ id: meeting.id, status: meeting.status })
     if (restored.length === 0) throw new MeetingNotFoundError()

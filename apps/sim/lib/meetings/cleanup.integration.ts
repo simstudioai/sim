@@ -3,7 +3,16 @@
  * meetings, at their exact boundaries, when a run stops partway, and what they must leave alone.
  */
 import { db, runOutsideTransactionContext } from '@sim/db'
-import { copilotChats, meeting, meetingChat, meetingSummary, outboxEvent } from '@sim/db/schema'
+import {
+  copilotChats,
+  type DataRetentionSettings,
+  meeting,
+  meetingChat,
+  meetingSegment,
+  meetingSummary,
+  organization,
+  outboxEvent,
+} from '@sim/db/schema'
 import { sleep } from '@sim/utils/helpers'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,9 +42,9 @@ vi.mock('@/lib/mothership/chat/deletion', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/mothership/chat/deletion')>()
   return {
     ...actual,
-    deleteCopilotChat: (chat: Parameters<typeof actual.deleteCopilotChat>[0]) => {
-      if (deletion.fail?.(chat.chatId)) throw new Error('crashed')
-      return actual.deleteCopilotChat(chat)
+    deleteCopilotChatTx: (...args: Parameters<typeof actual.deleteCopilotChatTx>) => {
+      if (deletion.fail?.(args[1].chatId)) throw new Error('crashed')
+      return actual.deleteCopilotChatTx(...args)
     },
   }
 })
@@ -65,6 +74,35 @@ async function addChat(
   }
   return chat.id
 }
+const setRetention = (dataRetentionSettings: DataRetentionSettings) =>
+  db.update(organization).set({ dataRetentionSettings }).where(eq(organization.id, organizationId))
+
+/** Keeps a meeting's lines from being deleted until `work` is done. */
+const holdingLines = (meetingId: string, work: () => Promise<void>) =>
+  db.transaction(async (tx) => {
+    await tx
+      .select()
+      .from(meetingSegment)
+      .where(eq(meetingSegment.meetingId, meetingId))
+      .for('update')
+    await work()
+  })
+
+/** Sweeps while a change to the organization's settings holds the sweep up at the meeting. */
+async function changingWhileSwept(meetingId: string, settings: DataRetentionSettings) {
+  let sweep: ReturnType<typeof cleanUpMeetings> | undefined
+  await db.transaction(async (tx) => {
+    await tx.select().from(meeting).where(eq(meeting.id, meetingId)).for('update')
+    sweep = runOutsideTransactionContext(() => cleanUpMeetings(BUDGET_MS))
+    await sleep(500)
+    await tx
+      .update(organization)
+      .set({ dataRetentionSettings: settings })
+      .where(eq(organization.id, organizationId))
+  })
+  expect(await sweep).toMatchObject({ failed: 0 })
+}
+
 async function survivingChats(ids: string[]) {
   const rows = await db
     .select({ id: copilotChats.id })
@@ -190,6 +228,44 @@ describe('transcript retention', () => {
     expect(await lineCount(id)).toBe(0)
   })
 
+  it('hides a transcript before deleting any of it, and finishes one left half deleted', async () => {
+    const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 3)
+    let sweep: ReturnType<typeof cleanUpMeetings> | undefined
+    await holdingLines(id, async () => {
+      sweep = runOutsideTransactionContext(() => cleanUpMeetings(BUDGET_MS))
+      await vi.waitFor(async () => {
+        const row = await runOutsideTransactionContext(() => meetingRow(id))
+        expect(row.transcriptDeletedAt).not.toBeNull()
+      })
+    })
+    await sweep
+    expect(await lineCount(id)).toBe(0)
+
+    const interrupted = await addMeeting(owner, { transcriptDeletedAt: new Date() }, 3)
+    await setRetention({})
+    await cleanUpMeetings(BUDGET_MS)
+    expect(await lineCount(interrupted)).toBe(0)
+  })
+
+  it('keeps a transcript whose retention is lengthened as the sweep reaches it', async () => {
+    const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 3)
+    await changingWhileSwept(id, { meetingTranscriptRetentionHours: 72 })
+    expect(await lineCount(id)).toBe(3)
+    expect((await meetingRow(id)).transcriptDeletedAt).toBeNull()
+  })
+
+  it('does not let a slow transcript use up the time for purging', async () => {
+    const slow = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 1)
+    const due = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) })
+    let sweep: ReturnType<typeof cleanUpMeetings> | undefined
+    await holdingLines(slow, async () => {
+      sweep = runOutsideTransactionContext(() => cleanUpMeetings(400))
+      await sleep(800)
+    })
+    await sweep
+    expect(await meetingRow(due)).toBeUndefined()
+  })
+
   it('does not let one organization with a bad setting stop the rest', async () => {
     await addOrganization({ meetingTranscriptRetentionHours: -1 })
     const id = await addMeeting(owner, { startedAt: ago(2 * DAY_MS) }, 1)
@@ -217,6 +293,22 @@ describe('purging deleted meetings', () => {
     for (const id of [recent, live, strictRecent]) expect(await meetingRow(id)).toBeDefined()
     expect(await lineCount(recent)).toBe(3)
     expect(await lineCount(live)).toBe(3)
+  })
+
+  it('never purges where Forever was chosen, and keeps those meetings restorable', async () => {
+    await setRetention({ softDeleteRetentionHours: null })
+    const id = await addMeeting(owner, { deletedAt: ago(400 * DAY_MS) })
+    expect(await cleanUpMeetings(BUDGET_MS)).toMatchObject({ purgedMeetings: 0, failed: 0 })
+    await expect(restore(id)).resolves.toMatchObject({ id })
+  })
+
+  it('touches nothing of a meeting whose retention is lengthened as the sweep reaches it', async () => {
+    const id = await addMeeting(owner, { deletedAt: ago(31 * DAY_MS) }, 3)
+    const chat = await addChat({ meetingId: id })
+    await changingWhileSwept(id, { softDeleteRetentionHours: 60 * 24 })
+    expect(await lineCount(id)).toBe(3)
+    expect(await survivingChats([chat])).toEqual([chat])
+    await expect(restore(id)).resolves.toMatchObject({ id, transcriptUnavailable: null })
   })
 
   it('purges every chat about the meeting, Mothership’s copy included, and no other', async () => {

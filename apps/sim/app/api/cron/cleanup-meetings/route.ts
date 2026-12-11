@@ -7,8 +7,8 @@ import { cleanUpMeetings } from '@/lib/meetings/cleanup'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
-/** Leaves the shortest scheduler timeout room for a meeting started at the deadline to finish. */
-const CLEANUP_BUDGET_MS = 4 * 60_000
+/** For each of two jobs, leaving the shortest scheduler timeout room for the last meeting to finish. */
+const CLEANUP_BUDGET_MS = 2 * 60_000
 
 const logger = createLogger('CleanupMeetingsAPI')
 
