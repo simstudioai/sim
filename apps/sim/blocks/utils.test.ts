@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { oauthUtilsMock } from '@sim/testing/mocks/oauth-utils.mock'
 import { providersUtilsMock } from '@sim/testing/mocks/providers-utils.mock'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -403,6 +403,16 @@ describe('getModelFieldDefaults', () => {
       DEFAULT_BLOCK_MODEL,
     ])
   })
+
+  it("starts a field declaring the built-in default on the deployment's DEFAULT_MODEL", () => {
+    setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+    try {
+      expect(getModelFieldDefaults(agentModel)).toEqual(['bedrock/anthropic.claude-sonnet-5-5'])
+      expect(getModelFieldDefaults({ ...agentModel, defaultValue: 'gpt-4o' })).toEqual(['gpt-4o'])
+    } finally {
+      resetEnvMock()
+    }
+  })
 })
 
 describe('resolveModelProviderId', () => {
@@ -419,6 +429,19 @@ describe('resolveModelProviderId', () => {
   it('uses the default block model when the model is unset or still an unresolved reference', () => {
     expect(resolveModelProviderId('openrouter/<variable.vllm>')).toBe('anthropic')
     expect(resolveModelProviderId(undefined)).toBe('anthropic')
+  })
+
+  it("answers an unset model with the deployment's DEFAULT_MODEL provider", () => {
+    resolver.mockImplementation(((model: string) =>
+      model === 'bedrock/anthropic.claude-sonnet-5-5'
+        ? 'bedrock'
+        : 'anthropic') as unknown as typeof getProviderFromModel)
+    setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+    try {
+      expect(resolveModelProviderId(undefined)).toBe('bedrock')
+    } finally {
+      resetEnvMock()
+    }
   })
 
   it('never throws when the resolver rejects the model', () => {

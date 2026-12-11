@@ -281,6 +281,13 @@ export const deploymentShapeSchema = z.object({
   slackExtendedScopes: z.boolean().optional(),
   invitationsDisabled: z.boolean().optional(),
   publicApiDisabled: z.boolean().optional(),
+  /**
+   * The model new Agent, Router and Evaluator blocks start on: `DEFAULT_MODEL` once the server
+   * has checked it against the catalog and the deployment's blacklists. Projected only by
+   * `resolveServerDeploymentShape`, since the catalog is too heavy for the browser's graph.
+   * Optional for rolling compatibility; readers treat absent as the built-in default.
+   */
+  defaultModel: z.string().min(1).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>

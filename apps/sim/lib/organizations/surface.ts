@@ -10,7 +10,7 @@ import {
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
-import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
@@ -93,7 +93,7 @@ async function resolveOrganizationSurfaceContext(
     .limit(1)
   if (!row) return null
 
-  const deployment = getDeploymentShape()
+  const deployment = resolveServerDeploymentShape()
   const [
     config,
     [{ memberCount }],
