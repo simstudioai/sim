@@ -361,6 +361,11 @@ export const SEARCH_RESULTS_OUTPUT: OutputProperty = {
     properties: {
       object: { type: 'string', description: 'Object type: "page" or "database"' },
       id: { type: 'string', description: 'Object UUID' },
+      data_source_id: {
+        type: 'string',
+        description: 'For a database result, the data source this result describes',
+        optional: true,
+      },
       created_time: { type: 'string', description: 'ISO 8601 creation timestamp' },
       last_edited_time: { type: 'string', description: 'ISO 8601 last edit timestamp' },
       created_by: PARTIAL_USER_OUTPUT,
@@ -484,13 +489,19 @@ export interface NotionUpdatePageParams {
   accessToken: string
 }
 
-export interface NotionQueryDatabaseParams {
+/** Params shared by the tools that act on one data source of a database. */
+export interface NotionDataSourceParams {
   databaseId: string
+  /** Picks one data source of a database that has several. */
+  dataSourceId?: string
+  accessToken: string
+}
+
+export interface NotionQueryDatabaseParams extends NotionDataSourceParams {
   filter?: string
   sorts?: string
   pageSize?: number
   startCursor?: string
-  accessToken: string
 }
 
 export interface NotionSearchParams {
@@ -508,10 +519,8 @@ export interface NotionCreateDatabaseParams {
   accessToken: string
 }
 
-export interface NotionAddDatabaseRowParams {
-  databaseId: string
+export interface NotionAddDatabaseRowParams extends NotionDataSourceParams {
   properties: Record<string, any>
-  accessToken: string
 }
 
 export interface NotionAppendBlocksParams {

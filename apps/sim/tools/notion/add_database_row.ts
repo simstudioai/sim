@@ -1,3 +1,12 @@
+import {
+  DATA_SOURCE_ID_PARAM,
+  databaseLookupResponse,
+  hasDataSourceId,
+  type NotionDatabaseLookupResponse,
+  notionDatabaseUrl,
+  notionDataSourceHeaders,
+  runOnDataSource,
+} from '@/tools/notion/data-source'
 import type { NotionAddDatabaseRowParams } from '@/tools/notion/types'
 import { PAGE_OUTPUT_PROPERTIES } from '@/tools/notion/types'
 import type { ToolConfig } from '@/tools/types'
@@ -15,13 +24,14 @@ interface NotionAddDatabaseRowResponse {
 
 export const notionAddDatabaseRowTool: ToolConfig<
   NotionAddDatabaseRowParams,
-  NotionAddDatabaseRowResponse
+  NotionAddDatabaseRowResponse | NotionDatabaseLookupResponse
 > = {
   id: 'notion_add_database_row',
   name: 'Add Notion Database Row',
   description: 'Add a new row to a Notion database with specified properties',
   version: '1.0.0',
   effect: 'write',
+  readsWhen: (params) => !hasDataSourceId(params),
 
   oauth: {
     required: true,
@@ -41,6 +51,7 @@ export const notionAddDatabaseRowTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'ID of the database to add the row to',
     },
+    dataSourceId: DATA_SOURCE_ID_PARAM,
     properties: {
       type: 'json',
       required: true,
@@ -51,32 +62,27 @@ export const notionAddDatabaseRowTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://api.notion.com/v1/pages',
-    method: 'POST',
-    headers: (params: NotionAddDatabaseRowParams) => {
-      if (!params.accessToken) {
-        throw new Error('Access token is required')
-      }
-
-      return {
-        Authorization: `Bearer ${params.accessToken}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-      }
-    },
+    url: (params: NotionAddDatabaseRowParams) =>
+      hasDataSourceId(params)
+        ? 'https://api.notion.com/v1/pages'
+        : notionDatabaseUrl(params.databaseId),
+    method: (params: NotionAddDatabaseRowParams) => (hasDataSourceId(params) ? 'POST' : 'GET'),
+    headers: notionDataSourceHeaders,
     body: (params: NotionAddDatabaseRowParams) => {
+      if (!hasDataSourceId(params)) return undefined
       return {
         parent: {
-          type: 'database_id',
-          database_id: params.databaseId.trim(),
+          type: 'data_source_id',
+          data_source_id: params.dataSourceId.trim(),
         },
         properties: params.properties,
       }
     },
   },
 
-  transformResponse: async (response: Response) => {
+  transformResponse: async (response: Response, params) => {
     const data = await response.json()
+    if (!hasDataSourceId(params)) return databaseLookupResponse(data)
 
     // Extract title from properties if available
     let rowTitle = 'Untitled'
@@ -100,6 +106,8 @@ export const notionAddDatabaseRowTool: ToolConfig<
     }
   },
 
+  postProcess: runOnDataSource('notion_add_database_row'),
+
   outputs: {
     id: PAGE_OUTPUT_PROPERTIES.id,
     url: PAGE_OUTPUT_PROPERTIES.url,
@@ -111,9 +119,10 @@ export const notionAddDatabaseRowTool: ToolConfig<
 
 export const notionAddDatabaseRowV2Tool: ToolConfig<
   NotionAddDatabaseRowParams,
-  NotionAddDatabaseRowResponse
+  NotionAddDatabaseRowResponse | NotionDatabaseLookupResponse
 > = {
   ...notionAddDatabaseRowTool,
   id: 'notion_add_database_row_v2',
   version: '2.0.0',
+  postProcess: runOnDataSource('notion_add_database_row_v2'),
 }
