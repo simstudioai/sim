@@ -385,3 +385,27 @@ describe('update of a manually installed Compose file', () => {
     expect(mockConfirm).not.toHaveBeenCalled()
   })
 })
+
+describe('logs on a Compose stack', () => {
+  it('exits with the status of docker compose logs, so automation sees a failure', async () => {
+    rmSync(path.join(fakeRoot, 'apps'), { recursive: true, force: true })
+    const stackDir = mkdtempSync(path.join(tmpdir(), 'sim-setup-logs-'))
+    const base = path.join(stackDir, 'docker-compose.prod.yml')
+    writeFileSync(base, 'services:\n  simstudio:\n    image: ghcr.io/simstudioai/simstudio\n')
+    mockSpawnSync.mockImplementation((command: string, args: string[]) => {
+      if (command !== 'docker' || args[0] !== 'compose')
+        return { status: 1, stdout: '', stderr: '' }
+      if (args[1] === 'ls') {
+        const stack = { Name: 'sim-logs', Status: 'running(6)', ConfigFiles: base }
+        return { status: 0, stdout: JSON.stringify([stack]), stderr: '' }
+      }
+      return { status: 18, stdout: '', stderr: '' }
+    })
+
+    try {
+      await expect(runLifecycle('logs')).resolves.toBe(18)
+    } finally {
+      rmSync(stackDir, { recursive: true, force: true })
+    }
+  })
+})

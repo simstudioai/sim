@@ -90,3 +90,20 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "NODE_ENV"
+
+  - it: rejects a CPU written with a memory unit
+    template: deployment-app.yaml
+    set:
+      app.resources.limits.cpu: 1Gi
+    asserts:
+      - failedTemplate:
+          errorPattern: "resources.limits.cpu"
+
+  - it: rejects an app.envDefaults setting that is not a plain value
+    template: deployment-app.yaml
+    set:
+      app.envDefaults.RATE_LIMIT_WINDOW_MS:
+        bad: value
+    asserts:
+      - failedTemplate:
+          errorPattern: "RATE_LIMIT_WINDOW_MS"

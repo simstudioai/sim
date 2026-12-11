@@ -713,10 +713,10 @@ async function update(install: Install, yes: boolean): Promise<void> {
   )
 }
 
-function showLogs(install: Install): void {
+/** Streams logs; returns the log command's exit code (0 for a dev install, which only prints hints). */
+function showLogs(install: Install): number {
   if (install.kind === 'compose') {
-    dockerInherit(composeArgs(install, 'logs', '-f', '--tail', '100'), install.dir)
-    return
+    return dockerInherit(composeArgs(install, 'logs', '-f', '--tail', '100'), install.dir)
   }
   if (install.kind === 'dev') {
     const names = managedNames(install)
@@ -727,12 +727,22 @@ function showLogs(install: Install): void {
       ].join('\n'),
       'Logs'
     )
-    return
+    return 0
   }
-  spawnSync(
-    'kubectl',
-    ['--context', install.context, '-n', K8S_NAMESPACE, 'logs', '-f', `deploy/${K8S_RELEASE}-app`],
-    { stdio: 'inherit' }
+  return (
+    spawnSync(
+      'kubectl',
+      [
+        '--context',
+        install.context,
+        '-n',
+        K8S_NAMESPACE,
+        'logs',
+        '-f',
+        `deploy/${K8S_RELEASE}-app`,
+      ],
+      { stdio: 'inherit' }
+    ).status ?? 1
   )
 }
 
@@ -958,8 +968,7 @@ export async function runLifecycle(
       await update(install, yes)
       break
     case 'logs':
-      showLogs(install)
-      break
+      return showLogs(install)
     case 'down':
       await down(install, yes)
       break
