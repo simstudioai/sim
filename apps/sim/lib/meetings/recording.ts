@@ -213,6 +213,18 @@ async function reopens(executor: DbOrTx, row: Recording): Promise<boolean> {
   )
 }
 
+/** Whether a meeting that ended may go on, if the Mac that recorded it asks. */
+async function mayResume(tx: DbTransaction, row: Recording, now: Date): Promise<boolean> {
+  return (
+    row.endedBy !== null &&
+    AFTER_END[row.endedBy].resumes &&
+    row.endedAt !== null &&
+    now.getTime() - row.endedAt.getTime() < MEETING_RESUME_WINDOW_MS &&
+    !isSpent(row, now) &&
+    !(await isShared(tx, row.id))
+  )
+}
+
 /** The last sign of a recording: its last line, or its Mac's last heartbeat if that came later. */
 async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> {
   const [last] = await tx
@@ -648,20 +660,25 @@ export async function heartbeat(actor: MeetingActor, input: HeartbeatInput): Pro
 export async function stopRecording(
   actor: MeetingActor,
   input: { meetingId: string; capture: number }
-): Promise<Recording> {
+): Promise<Recording & { resumable: boolean }> {
   return db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
-    if (row.capture !== input.capture) return row
+    if (row.capture !== input.capture) return { ...row, resumable: false }
     const now = new Date()
-    if (isActive(row)) return endCapture(tx, row, 'owner', now)
-    if (row.endedBy !== 'watchdog') return row
-    const [confirmed] = await tx
-      .update(meeting)
-      .set({ endedBy: 'owner', updatedAt: now })
-      .where(eq(meeting.id, row.id))
-      .returning(recordingColumns)
-    return confirmed
+    const stopped = await endByOwner(tx, row, now)
+    return { ...stopped, resumable: await mayResume(tx, stopped, now) }
   })
+}
+
+async function endByOwner(tx: DbTransaction, row: Recording, now: Date): Promise<Recording> {
+  if (isActive(row)) return endCapture(tx, row, 'owner', now)
+  if (row.endedBy !== 'watchdog') return row
+  const [confirmed] = await tx
+    .update(meeting)
+    .set({ endedBy: 'owner', updatedAt: now })
+    .where(eq(meeting.id, row.id))
+    .returning(recordingColumns)
+  return confirmed
 }
 
 function abandoned(now: Date) {
@@ -743,12 +760,7 @@ export async function resumeRecording(
       const resumable =
         sameDevice &&
         row.capture + 1 === input.capture &&
-        row.endedBy !== null &&
-        AFTER_END[row.endedBy].resumes &&
-        row.endedAt !== null &&
-        now.getTime() - row.endedAt.getTime() < MEETING_RESUME_WINDOW_MS &&
-        !isSpent(row, now) &&
-        !(await isShared(tx, row.id)) &&
+        (await mayResume(tx, row, now)) &&
         !(await isTranscriptExpired(tx, reader, row.id))
       if (!resumable) {
         throw new MeetingConflictError('not_resumable', 'This meeting can no longer be resumed')

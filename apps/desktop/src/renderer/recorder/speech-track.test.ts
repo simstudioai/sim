@@ -227,6 +227,32 @@ describe('reconnecting', () => {
   })
 })
 
+describe('saying whether it transcribes', () => {
+  const statuses = () => events.flatMap((e) => (e.type === 'track' ? [e.status] : []))
+
+  it('is not live again until it has a session, however often it is asked', async () => {
+    available = false
+    await listen(5 * SECOND)
+    track.report()
+    expect(statuses()).toEqual(['reconnecting', 'reconnecting'])
+    available = true
+    await listen(6 * SECOND)
+    track.report()
+    expect(statuses().slice(2)).toEqual(['live', 'live'])
+  })
+
+  it('finds out that an outage is over though nobody speaks any more', async () => {
+    available = false
+    await listen(5 * SECOND)
+    loudness = 0
+    await listen(MINUTE)
+    expect(statuses().at(-1)).toBe('reconnecting')
+    available = true
+    await listen(10 * SECOND)
+    expect(statuses().at(-1)).toBe('live')
+  })
+})
+
 describe('silence', () => {
   it('opens no session, and what comes before the first words is not missed', async () => {
     loudness = 20

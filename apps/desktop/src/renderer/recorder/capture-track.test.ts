@@ -37,6 +37,7 @@ vi.mock('@/renderer/recorder/audio-source', () => ({
 }))
 
 import { CaptureTrack } from '@/renderer/recorder/capture-track'
+import { SpeechTrack } from '@/renderer/recorder/speech-track'
 
 let events: CaptureEvent[]
 let track: CaptureTrack
@@ -141,3 +142,37 @@ it('leaves nothing open that was granted after it was let go', async () => {
   expect(devices.sources).toHaveLength(1)
   expect(openSources()).toEqual([])
 })
+
+it.each(['a pause', 'a headset being swapped'])(
+  'does not claim, after %s, to transcribe what it cannot',
+  async (after) => {
+    const api = {
+      openSpeechSession: async () => ({ retryAfterMs: null }),
+      send: (event: CaptureEvent) => void events.push(event),
+    }
+    const speech = new SpeechTrack({
+      track: 'me',
+      openSession: api.openSpeechSession,
+      connect: () => {
+        throw new Error('There is no session to connect to')
+      },
+      emit: api.send,
+    })
+    track = new CaptureTrack('me', new MeetingClock(), api, speech)
+    void track.open()
+    await answer('grant')
+    speech.push(new Int16Array(4_000).fill(5_000), 0)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(statuses().at(-1)).toBe('reconnecting')
+
+    if (after === 'a pause') {
+      track = new CaptureTrack('me', new MeetingClock(), api, track.release())
+      void track.open()
+      await answer('grant')
+    } else {
+      devices.sources[0].end()
+      await followRetries(1_000, 'grant')
+    }
+    expect(statuses().at(-1)).toBe('reconnecting')
+  }
+)

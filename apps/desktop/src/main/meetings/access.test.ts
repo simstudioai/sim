@@ -8,6 +8,7 @@ let organizationId: string | null
 let answer: () => Promise<boolean>
 let changes: (MeetingAccess | null)[]
 let access: AccessWatch
+let recording: boolean
 
 const refuse = () => Promise.reject(new MeetingRequestError('forbidden', 'No'))
 const unreachable = () => Promise.reject(new MeetingRequestError('unreachable', 'Offline'))
@@ -17,9 +18,11 @@ beforeEach(() => {
   organizationId = ORG
   answer = async () => true
   changes = []
+  recording = false
   access = new AccessWatch({
     readOrganizationId: async () => organizationId,
     client: { readConsentReminder: () => answer() },
+    isRecording: () => recording,
     onChange: (next) => changes.push(next),
   })
 })
@@ -60,6 +63,24 @@ it('does not carry one organization’s yes over to another', async () => {
   organizationId = 'org-2'
   answer = unreachable
   await access.check()
+  expect(access.current).toBeNull()
+})
+
+it('takes nothing away while a meeting is being recorded, until the person signs out', async () => {
+  await access.check()
+  recording = true
+  answer = refuse
+  await access.check()
+  expect(access.current).toEqual({ organizationId: ORG })
+
+  recording = false
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  expect(access.current).toBeNull()
+
+  answer = async () => true
+  await access.check()
+  recording = true
+  access.clear()
   expect(access.current).toBeNull()
 })
 

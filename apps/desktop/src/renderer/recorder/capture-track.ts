@@ -82,7 +82,7 @@ export class CaptureTrack {
       connect: connectSpeech,
       emit: (event) => this.api.send(event),
     })
-    this.api.send({ type: 'track', track: this.track, status: 'live' })
+    this.speech.report()
   }
 
   /** There is no sound: it stopped, or could not be had. */
@@ -91,7 +91,7 @@ export class CaptureTrack {
     const { retries } = this
     if (retries && performance.now() - retries.since < GIVE_UP_MS) {
       const retryInMs = Math.min(RETRY_MS * 2 ** retries.count++, MAX_RETRY_MS)
-      this.api.send({ type: 'track', track: this.track, status: 'reconnecting' })
+      this.api.send({ type: 'track', track: this.track, status: 'starting' })
       this.api.send({ type: 'lost', track: this.track, retryInMs })
       return
     }

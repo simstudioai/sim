@@ -176,7 +176,7 @@ class FakeSim {
           if (isActive(meeting)) this.end(meeting, 'owner')
           else if (meeting.endedBy === 'watchdog') meeting.endedBy = 'owner'
         }
-        return ok(meeting)
+        return [200, { resumable: meeting.endedBy === 'owner' }]
       case 'resume':
         if (isActive(meeting) && body.capture === meeting.capture) return ok(meeting)
         if (body.capture !== meeting.capture + 1 || meeting.endedBy === 'takeover') {
@@ -728,6 +728,16 @@ describe('time', () => {
       await settle()
       expect(state).toMatchObject({ phase: 'stopped', notice: 'sleep_stopped' })
       expect(sim.only().endedBy).toBe('owner')
+    })
+
+    it('does not offer to resume a meeting another Mac took over meanwhile', async () => {
+      await startRecording()
+      recorder.suspend()
+      await settle()
+      sim.end(sim.only(), 'takeover')
+      await sleepFor(10 * MINUTE)
+      await settle()
+      expect(state).toMatchObject({ phase: 'stopped', resumableUntil: null })
     })
 
     it.each([true, false])(

@@ -162,7 +162,7 @@ export class MeetingRecorder {
         this.connection = error ? connectionAfter(error) : 'online'
         this.changed()
       },
-      onSettled: (meeting, stopped) => this.settled(meeting, stopped),
+      onSettled: (meeting, resumable) => this.settled(meeting, resumable),
     })
   }
 
@@ -315,7 +315,7 @@ export class MeetingRecorder {
         const numbered = this.deps.outbox.addLine(meetingId, line)
         if (!numbered) return
         if (ref) meeting.seqByRef.set(ref, numbered.seq)
-        meeting.outageSince = null
+        if (line.kind === 'speech') meeting.outageSince = null
         if (line.track === 'others' && line.kind === 'speech') this.putOffEnd(meeting, line.endMs)
         this.deps.onTranscript({ meetingId, type: 'line', ...numbered })
         this.uploader.schedule()
@@ -750,14 +750,14 @@ export class MeetingRecorder {
   }
 
   /** Sim has everything there was to send for a meeting. */
-  private settled(entry: OutboxMeeting, stopped: boolean): void {
+  private settled(entry: OutboxMeeting, resumes: boolean): void {
     const { meeting } = this
     if (meeting?.id === entry.id) {
       meeting.phase = 'stopped'
       meeting.resumable =
-        stopped && meeting.notice !== 'access_removed' ? this.resumable(entry) : null
+        resumes && meeting.notice !== 'access_removed' ? this.resumable(entry) : null
       this.changed()
-    } else if (stopped && !meeting && !this.starting) {
+    } else if (resumes && !meeting && !this.starting) {
       // Cut off by a crash or a quit, and only now over.
       const resumable = this.resumable(entry)
       if (!resumable) return

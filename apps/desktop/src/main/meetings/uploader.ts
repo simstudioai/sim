@@ -29,8 +29,8 @@ interface MeetingUploaderDeps {
   onRenumbered(meetingId: string, renumbered: ReadonlyMap<number, number>): void
   /** Whether the last pass got everything through. */
   onPass(error: MeetingRequestError | null): void
-  /** Nothing more is owed for a meeting, whether this Mac stopped it or Sim had already. */
-  onSettled(meeting: OutboxMeeting, stopped: boolean): void
+  /** Nothing more is owed for a meeting, which Sim may say can be resumed. */
+  onSettled(meeting: OutboxMeeting, resumable: boolean): void
 }
 
 /**
@@ -132,10 +132,10 @@ export class MeetingUploader {
           if (this.disposed) return null
           outbox.dropSpeakers(id, speakers)
         } else {
-          await client.stop(meeting, meeting.capture)
+          const { resumable } = await client.stop(meeting, meeting.capture)
           if (this.disposed) return null
           outbox.remove(id)
-          this.deps.onSettled(meeting, true)
+          this.deps.onSettled(meeting, resumable)
           return null
         }
       } catch (error) {
