@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
-import { meeting, meetingShare, organization } from '@sim/db/schema'
-import { and, eq, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
+import { meeting, meetingShare, member, organization } from '@sim/db/schema'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
 import type { DbTransaction } from '@/lib/db/types'
@@ -38,6 +38,21 @@ export async function holdMembership(
     executor: tx,
     forShare: true,
   })
+}
+
+/** Which of these people are members, each held until commit as {@link holdMembership} does. */
+export async function holdMembers(
+  tx: DbTransaction,
+  organizationId: string,
+  userIds: string[]
+): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, userIds)))
+    .orderBy(asc(member.userId))
+    .for('share')
+  return rows.map((row) => row.userId)
 }
 
 /** A setting that does not fit its schema throws, so a bad one never widens who can read. */

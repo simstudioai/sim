@@ -9,7 +9,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { truncate, truncateAtCodePoint } from '@sim/utils/string'
+import { truncate } from '@sim/utils/string'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import { getCredentialGroupConnectionRequestSubject } from '@/components/emails/subjects'
@@ -20,7 +20,7 @@ import {
   pendingWorkflowRequestCondition,
 } from '@/lib/credential-groups/connection-request-event'
 import { sendEmail } from '@/lib/messaging/email/mailer'
-import { getFromEmailAddress } from '@/lib/messaging/email/utils'
+import { cleanEmailName, getFromEmailAddress } from '@/lib/messaging/email/utils'
 
 const logger = createLogger('CredentialGroupConnectionRequestEmail')
 
@@ -42,20 +42,6 @@ function parsePayload(payload: unknown): ConnectionRequestEmailPayload {
     connectUrl: payload.connectUrl,
     reminder: payload.reminder === true,
   }
-}
-
-/**
- * The requesting workflow's name as the email body shows it. The name is whatever its builder
- * typed, so whitespace (line breaks and tabs included) is collapsed to single spaces, the
- * remaining control and invisible formatting characters (which could reorder or hide text) are
- * removed, and it is cut to {@link WORKFLOW_NAME_MAX_LENGTH} characters.
- */
-function connectionRequestWorkflowName(name: string | undefined): string {
-  const cleaned = (name ?? '')
-    .replace(/\s+/g, ' ')
-    .replace(/[\p{Cc}\p{Cf}]/gu, '')
-    .trim()
-  return cleaned ? truncateAtCodePoint(cleaned, WORKFLOW_NAME_MAX_LENGTH, '…') : 'A workflow'
 }
 
 /**
@@ -111,7 +97,7 @@ const sendConnectionRequestEmail: OutboxHandler = async (rawPayload) => {
     owner: { kind: 'organization', name: target.organizationName },
     invitationLink: payload.connectUrl,
     workflowRequest: {
-      workflowName: connectionRequestWorkflowName(requester?.name),
+      workflowName: cleanEmailName(requester?.name ?? '', WORKFLOW_NAME_MAX_LENGTH) || 'A workflow',
       providerName: payload.providerName,
     },
   })

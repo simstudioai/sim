@@ -21,5 +21,8 @@ export const MEETING_SEGMENT_TEXT_MAX_LENGTH = 4_000
 export const MEETING_TRANSCRIPT_PAGE_SIZE = 500
 export const MEETING_LIST_PAGE_SIZE = 50
 
+/** The most people one request can share a meeting with. */
+export const MEETING_SHARE_BATCH_MAX = 50
+
 /** The model new meetings are transcribed with. */
 export const MEETING_STT_MODEL = 'scribe_v3_live'
