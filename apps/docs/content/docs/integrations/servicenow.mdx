@@ -1582,9 +1582,9 @@ Trigger workflow when a new change request is created in ServiceNow
 | `assignedTo` | string | User assigned to this record |
 | `assignmentGroup` | string | Group assigned to this record |
 | `createdBy` | string | User who created the record |
-| `createdOn` | string | When the record was created \(ISO 8601\) |
+| `createdOn` | string | When the record was created \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `updatedBy` | string | User who last updated the record |
-| `updatedOn` | string | When the record was last updated \(ISO 8601\) |
+| `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `type` | string | Change type \(Normal, Standard, Emergency\) |
 | `risk` | string | Risk level of the change |
 | `impact` | string | Impact level of the change |
@@ -1623,9 +1623,9 @@ Trigger workflow when a change request is updated in ServiceNow
 | `assignedTo` | string | User assigned to this record |
 | `assignmentGroup` | string | Group assigned to this record |
 | `createdBy` | string | User who created the record |
-| `createdOn` | string | When the record was created \(ISO 8601\) |
+| `createdOn` | string | When the record was created \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `updatedBy` | string | User who last updated the record |
-| `updatedOn` | string | When the record was last updated \(ISO 8601\) |
+| `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `type` | string | Change type \(Normal, Standard, Emergency\) |
 | `risk` | string | Risk level of the change |
 | `impact` | string | Impact level of the change |
@@ -1664,9 +1664,9 @@ Trigger workflow when a new incident is created in ServiceNow
 | `assignedTo` | string | User assigned to this record |
 | `assignmentGroup` | string | Group assigned to this record |
 | `createdBy` | string | User who created the record |
-| `createdOn` | string | When the record was created \(ISO 8601\) |
+| `createdOn` | string | When the record was created \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `updatedBy` | string | User who last updated the record |
-| `updatedOn` | string | When the record was last updated \(ISO 8601\) |
+| `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `urgency` | string | Urgency level \(1=High, 2=Medium, 3=Low\) |
 | `impact` | string | Impact level \(1=High, 2=Medium, 3=Low\) |
 | `category` | string | Incident category |
@@ -1706,9 +1706,9 @@ Trigger workflow when an incident is updated in ServiceNow
 | `assignedTo` | string | User assigned to this record |
 | `assignmentGroup` | string | Group assigned to this record |
 | `createdBy` | string | User who created the record |
-| `createdOn` | string | When the record was created \(ISO 8601\) |
+| `createdOn` | string | When the record was created \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `updatedBy` | string | User who last updated the record |
-| `updatedOn` | string | When the record was last updated \(ISO 8601\) |
+| `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `urgency` | string | Urgency level \(1=High, 2=Medium, 3=Low\) |
 | `impact` | string | Impact level \(1=High, 2=Medium, 3=Low\) |
 | `category` | string | Incident category |
@@ -1748,9 +1748,9 @@ Trigger workflow on any ServiceNow webhook event
 | `assignedTo` | string | User assigned to this record |
 | `assignmentGroup` | string | Group assigned to this record |
 | `createdBy` | string | User who created the record |
-| `createdOn` | string | When the record was created \(ISO 8601\) |
+| `createdOn` | string | When the record was created \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `updatedBy` | string | User who last updated the record |
-| `updatedOn` | string | When the record was last updated \(ISO 8601\) |
+| `updatedOn` | string | When the record was last updated \(UTC, YYYY-MM-DD HH:mm:ss\) |
 | `eventType` | string | The type of event that triggered this workflow \(e.g., insert, update, delete\) |
 | `category` | string | Record category |
 | `record` | json | Full record data from the webhook payload |
