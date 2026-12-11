@@ -7,58 +7,26 @@ import type {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { randomFloat } from '@sim/utils/random'
-import { toAnthropicModelUsage } from '@/providers/anthropic/usage'
 import { GEO_PROFILE_PREFIX_PATTERN, getBedrockBaseModelId } from '@/providers/bedrock/model-id'
-import type { ModelUsage } from '@/providers/pricing'
+import type { BedrockStreamUsage } from '@/providers/bedrock/usage'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import { trackForcedToolUsage } from '@/providers/utils'
 
 const logger = createLogger('BedrockUtils')
 
-export interface BedrockStreamUsage {
-  inputTokens: number
-  outputTokens: number
-  cacheReadInputTokens?: number
-  cacheWriteInputTokens?: number
-  cacheDetails?: TokenUsage['cacheDetails']
-}
-
-/** Converse reports uncached input separately from cache reads and writes. */
-export function toBedrockConversationUsage(
-  usage: Partial<BedrockStreamUsage> | undefined,
-  model: string
-): ModelUsage | undefined {
-  if (!usage) return undefined
-  if (getBedrockBaseModelId(model).startsWith('anthropic.')) {
-    return toAnthropicModelUsage({
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cache_read_input_tokens: usage.cacheReadInputTokens,
-      cache_creation_input_tokens: usage.cacheWriteInputTokens,
-      ...(usage.cacheDetails
-        ? {
-            cache_creation: {
-              ephemeral_5m_input_tokens: usage.cacheDetails.reduce(
-                (total, detail) => total + (detail.ttl === '5m' ? (detail.inputTokens ?? 0) : 0),
-                0
-              ),
-              ephemeral_1h_input_tokens: usage.cacheDetails.reduce(
-                (total, detail) => total + (detail.ttl === '1h' ? (detail.inputTokens ?? 0) : 0),
-                0
-              ),
-            },
-          }
-        : {}),
+/**
+ * Readable reasoning text from Converse content blocks, for traces: redacted reasoning becomes
+ * `[redacted]`, and signed blocks with omitted display (empty text) are skipped.
+ */
+export function getBedrockReasoningText(blocks: readonly ContentBlock[]): string {
+  return blocks
+    .map((block) => {
+      if (!block.reasoningContent) return ''
+      if (block.reasoningContent.redactedContent) return '[redacted]'
+      return block.reasoningContent.reasoningText?.text ?? ''
     })
-  }
-  return {
-    input: usage.inputTokens ?? 0,
-    output: usage.outputTokens ?? 0,
-    ...(usage.cacheReadInputTokens ? { cacheRead: usage.cacheReadInputTokens } : {}),
-    ...(usage.cacheWriteInputTokens
-      ? { cacheWrites: [{ tokens: usage.cacheWriteInputTokens, inputRateMultiplier: 1 }] }
-      : {}),
-  }
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /**
@@ -79,10 +47,9 @@ export function getBedrockStreamError(event: ConverseStreamOutput): Error | unde
 
 /**
  * Bedrock ConverseStream → agent-events-v1 for the legacy (non-tool-loop)
- * streaming path. Text deltas only: tools on this path are never executed, so
- * emitting `tool_call_start` here would leave a chip running forever with no
- * matching end. Sim does not request Bedrock reasoning, so there is no
- * thinking to forward either.
+ * streaming path. Text and reasoning deltas only: tools on this path are never
+ * executed, so emitting `tool_call_start` here would leave a chip running
+ * forever with no matching end.
  */
 export function createReadableStreamFromBedrockStream(
   bedrockStream: AsyncIterable<ConverseStreamOutput>,
@@ -129,6 +96,9 @@ export function createReadableStreamFromBedrockStream(
             if (delta.reasoningContent.redactedContent)
               reasoning.redacted.push(delta.reasoningContent.redactedContent)
             reasoningByIndex.set(index, reasoning)
+            if (delta.reasoningContent.text) {
+              controller.enqueue({ type: 'thinking_delta', text: delta.reasoningContent.text })
+            }
           }
           if (event.contentBlockDelta?.delta?.text) {
             const text = event.contentBlockDelta.delta.text
