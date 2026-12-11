@@ -19,6 +19,7 @@ interface RetryResultsModalProps {
 
 /** What happened to one run, in the words the list row reads them. */
 export function describeRetryOutcome(outcome: RetryRunOutcome): string {
+  if (outcome.status === 'needs_start') return `${outcome.message} It can run again from the start.`
   if (outcome.status !== 'started') return outcome.message
   if (outcome.from.kind === 'start') return 'Retried from the start'
   const step = outcome.from.blockName ?? 'the failed step'
