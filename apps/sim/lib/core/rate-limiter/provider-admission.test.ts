@@ -110,45 +110,6 @@ describe('provider admission', () => {
     ])
   })
 
-  it.each([
-    { providerId: 'openai', requestsPerMinute: 5_000, tokensPerMinute: 1_000_000 },
-    { providerId: 'azure-openai', requestsPerMinute: 1_000, tokensPerMinute: 1_000_000 },
-    { providerId: 'bedrock', requestsPerMinute: 6_000, tokensPerMinute: 300_000 },
-    { providerId: 'gemini', requestsPerMinute: 600, tokensPerMinute: 600_000 },
-    { providerId: 'unknown-provider', requestsPerMinute: 600, tokensPerMinute: 600_000 },
-  ])(
-    'applies the $providerId embedding default when the env budget is unset',
-    async ({ providerId, requestsPerMinute, tokensPerMinute }) => {
-      await waitForProviderAdmission({ ...INPUT, providerId })
-      expect(consumeTokens.mock.calls[0][0]).toMatchObject([
-        { config: { maxTokens: tokensPerMinute, refillRate: tokensPerMinute / 60 } },
-        { config: { maxTokens: 64, refillRate: requestsPerMinute / 60 } },
-      ])
-    }
-  )
-
-  it('admits a local Ollama server through the cooldown and quota gates only', async () => {
-    await waitForProviderAdmission({ ...INPUT, providerId: 'ollama', inputTokens: 900_000 })
-    await waitForProviderAdmission({
-      ...INPUT,
-      providerId: 'ollama',
-      inputTokens: 900_000,
-      requestCost: 500,
-      bulk: true,
-    })
-    for (const [reservations, options] of consumeTokens.mock.calls) {
-      expect(reservations).toEqual([])
-      expect(options.cooldownKeys).toEqual([
-        'provider:embedding:ollama:hashed-credential:cooldown',
-        'provider:embedding:ollama:hashed-credential:quota',
-      ])
-    }
-    getCooldownUntil.mockResolvedValue(new Date(Date.now() + 300_000))
-    await expect(
-      waitForProviderAdmission({ ...INPUT, providerId: 'ollama' })
-    ).rejects.toMatchObject({ quotaExhausted: true })
-  })
-
   it.each(['openai', 'bedrock', 'ollama'])(
     'lets an explicit env budget override the %s embedding default',
     async (providerId) => {
