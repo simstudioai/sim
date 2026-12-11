@@ -101,7 +101,7 @@ export function getCardSubBlocks(
 
     /* Configures the block as an agent tool; it has no meaning on the canvas. */
     if (isToolInputOnlySubBlock(subBlock)) return false
-    if (isSubBlockHidden(subBlock)) return false
+    if (isSubBlockHidden(subBlock, { values: conditionValues })) return false
 
     if (triggerMode) {
       const isValidTriggerSubBlock = isPureTriggerBlock

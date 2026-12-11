@@ -115,8 +115,8 @@ export function useEditorSubblockLayout(
       // Check required feature if specified - declarative feature gating
       if (!isSubBlockFeatureEnabled(block)) return false
 
-      // Hide tool API key fields when hosted or when env var is set
-      if (isSubBlockHidden(block)) return false
+      // Hide tool API key fields when hosted, and credential fields the deployment supplies
+      if (isSubBlockHidden(block, { values: rawValues })) return false
 
       if (!isSubBlockVisibleForTriggerMode(block, displayTriggerMode, config)) {
         return false

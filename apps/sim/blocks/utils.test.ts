@@ -173,6 +173,8 @@ describe('Bedrock credential fields', () => {
     setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
     try {
       expect(keyFields.filter((subBlock) => !isSubBlockHidden(subBlock))).toEqual([])
+      const ownKeys = { values: { bedrockAccessKeyId: 'AKIAOWN', bedrockSecretKey: '' } }
+      expect(keyFields.filter((subBlock) => isSubBlockHidden(subBlock, ownKeys))).toEqual([])
     } finally {
       setEnvFlags({ isBedrockDeploymentCredentialsEnabled: false })
     }

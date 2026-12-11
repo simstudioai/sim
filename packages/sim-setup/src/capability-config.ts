@@ -1075,7 +1075,7 @@ export const KNOWLEDGE_EMBEDDINGS_SETUP = defineCapabilitySetup(KNOWLEDGE_EMBEDD
       ],
     },
     bedrock: {
-      hint: 'Amazon Titan Text Embeddings V2; lends the deployment AWS credentials to every Bedrock call without its own saved credential; works in GovCloud',
+      hint: 'Amazon Titan Text Embeddings V2; lends the deployment AWS credentials to every Bedrock call that brings none; works in GovCloud',
       /**
        * Like Gemini, picking Bedrock is the choice of model: Titan Text
        * Embeddings V2 is the one Bedrock model knowledge bases can use, and the

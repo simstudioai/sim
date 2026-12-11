@@ -574,7 +574,7 @@ warnDeprecatedSetting(
  * Never on hosted Sim, whose AWS credentials are Sim's own. On a self-hosted deployment, on when
  * `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is true or the deprecated
  * `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` is; off otherwise. The browser reads the server's
- * answer to hide the Bedrock key fields.
+ * answer to hide the Bedrock key fields while they are empty.
  */
 export const isBedrockDeploymentCredentialsEnabled = resolveServerSwitch(
   !isHosted &&
@@ -598,7 +598,8 @@ if (
   typeof window === 'undefined' &&
   !isHosted &&
   !isBedrockDeploymentCredentialsEnabled &&
-  (knowledgeEmbeddingFamily(env) === 'bedrock' || env.DEFAULT_MODEL?.startsWith('bedrock/'))
+  (knowledgeEmbeddingFamily(env) === 'bedrock' ||
+    env.DEFAULT_MODEL?.trim().toLowerCase().startsWith('bedrock/'))
 ) {
   import('@sim/logger')
     .then(({ createLogger }) => {

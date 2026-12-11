@@ -443,8 +443,9 @@ export interface SubBlockConfig {
   showWhenFeature?: EnterpriseFeature
   hideWhenHosted?: boolean // Hide this subblock when running on hosted sim
   /**
-   * Hide this subblock when the deployment supplies these credentials itself: Azure's endpoint
-   * and key, or AWS credentials for Bedrock calls without keys. Read through
+   * Hide this subblock when the deployment supplies these credentials itself (Azure's endpoint
+   * and key, or AWS credentials for Bedrock calls without keys) and the block holds no copy of
+   * its own; see `holdsOwnDeploymentSuppliedCredential`. Read through
    * `getDeploymentShape()`, so it follows the server-resolved shape in the browser and the
    * deployment's own configuration on the server.
    */

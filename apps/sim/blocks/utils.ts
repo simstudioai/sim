@@ -7,7 +7,10 @@ import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
-import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
+import {
+  holdsOwnDeploymentSuppliedCredential,
+  isTriggerModeSubBlock,
+} from '@/lib/workflows/subblocks/visibility'
 import type {
   BlockConfig,
   BlockToolParamsContext,
@@ -594,9 +597,23 @@ export function getModelCapabilityCondition(
 export function getApiKeyCondition() {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
-    const shouldShow = shouldRequireApiKeyForModel(model)
+    const shouldShow = shouldRequireApiKeyForModel(model) || keepsOwnAzureCredentials(model, values)
     return buildModelVisibilityCondition(model, shouldShow)
   }
+}
+
+/**
+ * An Azure block that holds its own endpoint, version or key keeps its API Key field where the
+ * deployment supplies Azure, so the key it signs with is never swapped for the deployment's.
+ */
+function keepsOwnAzureCredentials(
+  model: string,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!getDeploymentShape().azureConfigured) return false
+  const provider = findProviderFromModel(model.trim())
+  if (provider !== 'azure-openai' && provider !== 'azure-anthropic') return false
+  return holdsOwnDeploymentSuppliedCredential('azureConfigured', values)
 }
 
 /**

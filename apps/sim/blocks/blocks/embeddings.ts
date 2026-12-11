@@ -259,9 +259,9 @@ export const EmbeddingsBlock: BlockConfig = {
       connectionDroppable: false,
     },
     /**
-     * The same ids the agent block's Bedrock fields use. Hidden when the
-     * deployment signs Bedrock calls with its own AWS credentials (an IAM role
-     * in GovCloud, for one), and then the call needs no keys.
+     * The same ids the agent block's Bedrock fields use. Hidden while empty when
+     * the deployment lends its own AWS credentials (an IAM role in GovCloud, for
+     * one), and then the call needs no keys; keys a block holds still sign.
      */
     {
       id: 'bedrockAccessKeyId',

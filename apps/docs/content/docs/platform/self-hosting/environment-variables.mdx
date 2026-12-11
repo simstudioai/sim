@@ -80,7 +80,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Copilot and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. It also hides the AWS access key fields in the editor, so blocks set to access keys sign with the deployment's credentials, including blocks that already hold keys; a saved AWS credential still signs as itself. Unset, such calls are refused and the key fields stay required. Always off on Sim Cloud |
+| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Copilot and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. Blocks that hold their own access keys or a saved AWS credential keep signing as themselves; the editor hides the AWS access key fields only while they are empty. Unset, such calls are refused and the key fields stay required. Always off on Sim Cloud |
 | `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` | Deprecated: use `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. Still turns it on, with a warning in the app log, and will be removed in a later release |
 | `AWS_BEDROCK_REGION` | Region for Bedrock calls that name none: blocks that leave **AWS Region** empty, and knowledge-base embeddings on Bedrock. Defaults to `AWS_REGION` when that is a GovCloud Region, otherwise `us-east-1` |
 
@@ -93,7 +93,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 | `AZURE_OPENAI_API_VERSION` | API version supported by your deployment; check the [API lifecycle](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle) |
 | `KB_OPENAI_MODEL_NAME` | Azure deployment name serving the knowledge base embedding model. Defaults to the model id, which is only correct when the deployment is named after the model |
 
-When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropic, the Agent block hides its Azure endpoint, key, and version fields and runs on these values. With only one family configured the fields stay, since the other family's blocks still need them. `NEXT_PUBLIC_AZURE_CONFIGURED` is deprecated: it still hides the fields regardless, and logs a warning.
+When an endpoint and an API key are set for both Azure OpenAI and Azure Anthropic, the Agent block hides its Azure endpoint, key, and version fields while they are empty, and runs on these values. A block that holds its own Azure endpoint or key keeps them and runs on them. With only one family configured the fields stay, since the other family's blocks still need them. `NEXT_PUBLIC_AZURE_CONFIGURED` is deprecated: it still turns this on with one family configured, and logs a warning.
 
 ### Azure Anthropic
 

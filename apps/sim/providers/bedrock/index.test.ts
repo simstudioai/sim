@@ -212,6 +212,19 @@ describe('bedrockProvider credential handling', () => {
     )
   })
 
+  it('keeps the AWS error as the cause of the provider error, so callers can tell a credential failure', async () => {
+    const awsError = Object.assign(new Error('Could not load credentials from any providers'), {
+      name: 'CredentialsProviderError',
+    })
+    mockSend.mockRejectedValueOnce(awsError)
+
+    const failure = await bedrockProvider.executeRequest(baseRequest).catch((error) => error)
+
+    expect(failure).toBeInstanceOf(Error)
+    expect(failure.name).toBe('ProviderError')
+    expect(failure.cause).toBe(awsError)
+  })
+
   /** On hosted Sim the deployment's AWS account is Sim's, so Bedrock never falls back to it. */
   it('refuses a call with no keys or saved credential on hosted Sim, and keeps keyed calls working', async () => {
     setEnvFlags({ isHosted: true })

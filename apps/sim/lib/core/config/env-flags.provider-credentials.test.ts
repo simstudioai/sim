@@ -110,6 +110,16 @@ describe('isAzureConfigured', () => {
 })
 
 describe('Bedrock configuration the deployment cannot run', () => {
+  it('warns at startup for a Bedrock DEFAULT_MODEL written with spacing or capitals', async () => {
+    await loadFlags({ DEFAULT_MODEL: '  Bedrock/anthropic.claude-sonnet-5-5 ' })
+
+    await vi.waitFor(() =>
+      expect(getMockLogger('EnvFlags').warn).toHaveBeenCalledWith(
+        expect.stringContaining('BEDROCK_USE_DEPLOYMENT_CREDENTIALS is not true')
+      )
+    )
+  })
+
   it('warns at startup when a Titan knowledge-base model has no lent AWS credentials', async () => {
     await loadFlags({ KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0' })
 

@@ -843,7 +843,7 @@ export function getSubBlocksForToolInput(
       if (isTriggerModeSubBlock(sb)) continue
 
       // Hide fields the deployment supplies itself: tool API keys on hosted Sim, provider credentials it lends
-      if (isSubBlockHidden(sb)) continue
+      if (isSubBlockHidden(sb, { values })) continue
 
       // A field the deployment has switched off is not offerable here either —
       // the canvas already hides it, and offering it in tool-input lets an author
