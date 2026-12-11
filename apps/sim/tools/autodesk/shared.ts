@@ -332,15 +332,19 @@ const PROVISIONING_PATTERN =
 /**
  * A user-facing message for a failed APS response: the body's own message when it has one, else
  * the HTTP status. Token-shaped text is removed and the result is length-capped. A 403 whose
- * message points at app access gets {@link AUTODESK_PROVISIONING_HINT}.
+ * message points at app access gets {@link AUTODESK_PROVISIONING_HINT}; a bare 403 gets it as a
+ * conditional, since a scope or permission failure can also answer without a message.
  */
 export function formatAutodeskError(status: number | undefined, body: unknown): string {
   const raw = messageFromBody(body)
   const base = raw
     ? redactAutodeskSecrets(raw).slice(0, MAX_ERROR_MESSAGE_LENGTH)
     : `Autodesk request failed${status ? ` with HTTP ${status}` : ''}`
-  if (status === 403 && (!raw || PROVISIONING_PATTERN.test(raw))) {
+  if (status === 403 && raw && PROVISIONING_PATTERN.test(raw)) {
     return `${base}. ${AUTODESK_PROVISIONING_HINT}`
+  }
+  if (status === 403 && !raw) {
+    return `${base}. If this is an ACC or BIM 360 project: ${AUTODESK_PROVISIONING_HINT}`
   }
   return base
 }

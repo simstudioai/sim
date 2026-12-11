@@ -117,7 +117,7 @@ async function requestUntilReady(
 function objectIdParam(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') return undefined
   const id = Number(value)
-  if (!Number.isInteger(id) || id < 0)
+  if (!Number.isSafeInteger(id) || id < 0)
     throw new AutodeskOperationError('Object ID must be a whole number', 400)
   return id
 }

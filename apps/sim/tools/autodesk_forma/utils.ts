@@ -147,7 +147,8 @@ export function joinList(value: unknown): string | undefined {
 
 /** A number from a block or model value, or undefined when blank. Throws on a non-number. */
 export function optionalNumber(value: unknown, label: string): number | undefined {
-  if (value === undefined || value === null || value === '') return undefined
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'number' && String(value).trim() === '') return undefined
   const number = typeof value === 'number' ? value : Number(String(value).trim())
   if (!Number.isFinite(number)) throw new Error(`${label} must be a number`)
   return number

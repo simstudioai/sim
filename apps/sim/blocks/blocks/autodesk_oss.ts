@@ -83,7 +83,7 @@ export const AutodeskOssBlock: BlockConfig = {
         copy_object: [
           { text: 'Copy object', field: 'objectKey', core: true },
           { text: 'to', field: 'newObjectKey', core: true },
-          { text: 'in', field: 'bucketKey' },
+          { text: 'in', field: 'bucketKey', core: true },
         ],
         create_signed_url: [
           { text: 'Create signed URL for', field: 'objectKey', core: true },
