@@ -9,9 +9,18 @@
  * compile to refuse with its usual hint.
  */
 
-import type { Expression, File, Node, Statement } from '@babel/types'
-import { boundNames, childNodes, childSlots, literalText, memberSegment } from '../babel'
-import { isTemplateTag, SDK_MODULE } from '../sdk'
+import type { Comment, Expression, File, Node, Statement } from '@babel/types'
+import { utf8ByteLengthRange } from '@sim/utils/paste'
+import {
+  boundNames,
+  childNodes,
+  childSlots,
+  literalText,
+  memberSegment,
+  sdkImports,
+} from '../babel'
+import { isTemplateTag } from '../sdk'
+import type { Reporter } from './report'
 
 /**
  * The name a reference reads from, for a path a stored reference can spell (`name` or
@@ -80,7 +89,6 @@ function isInlinable(node: Node | null | undefined, allowed: Allowed): node is E
         (property) =>
           property.type === 'ObjectProperty' &&
           !property.computed &&
-          !property.shorthand &&
           (property.key.type === 'Identifier' ||
             property.key.type === 'StringLiteral' ||
             property.key.type === 'NumericLiteral') &&
@@ -91,7 +99,7 @@ function isInlinable(node: Node | null | undefined, allowed: Allowed): node is E
   }
 }
 
-/** A declarator's value without `as const` or `satisfies T`, which change only its type. */
+/** A declarator's value without `as const` or `satisfies T`, which change only its type, as a `: T` annotation does. */
 function unwrapType(node: Node | null | undefined): Node | null | undefined {
   return node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression'
     ? unwrapType(node.expression)
@@ -116,11 +124,6 @@ function isRead(parent: Node, key: string): boolean {
     default:
       return true
   }
-}
-
-/** Whether `node` holds an identifier, so a copy of it may read another inlined const. */
-function holdsIdentifier(node: Node): boolean {
-  return node.type === 'Identifier' || childNodes(node).some(holdsIdentifier)
 }
 
 /** A deep copy of a parsed node: plain objects, arrays and primitives only. */
@@ -149,18 +152,11 @@ function useOf(value: Expression, inTemplate: boolean): Expression {
  */
 function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; candidates: boolean } {
   const counts = new Map<string, number>()
-  const tags = new Set<string>()
-  for (const statement of ast.program.body) {
-    if (statement.type !== 'ImportDeclaration' || statement.source.value !== SDK_MODULE) continue
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== 'ImportSpecifier') continue
-      const imported =
-        specifier.imported.type === 'Identifier'
-          ? specifier.imported.name
-          : specifier.imported.value
-      if (isTemplateTag(imported)) tags.add(specifier.local.name)
-    }
-  }
+  const tags = new Set(
+    sdkImports(ast.program.body)
+      .filter(({ imported }) => isTemplateTag(imported))
+      .map(({ local }) => local)
+  )
   let candidates = false
   const add = (pattern: Node | null | undefined) => {
     for (const name of boundNames(pattern)) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -195,21 +191,31 @@ function scan(ast: File): { counts: Map<string, number>; tags: Set<string>; cand
  * an inlinable value, that name is bound nowhere else in the file, and the statement sits directly
  * in the program or a block body; its reads are replaced only within that scope.
  *
- * The values written in place, counted by their source length, may total at most `maxBytes`: a
- * const read many times, or one that reads another, cannot turn a small file into an unbounded
- * one. Returns the read past that budget (the walk stops there), else `null`.
+ * With its values written in place, `text` (what `ast` was parsed from) may be at most `maxBytes`
+ * of UTF-8: a const read many times, or one that reads another, cannot turn a small file into an
+ * unbounded one. Returns the read past that limit (`over`; the walk stops there) and the
+ * declarations removed, whose comments lose their place.
  */
-export function inlineLiteralConsts(ast: File, maxBytes: number): Node | null {
+export function inlineLiteralConsts(
+  ast: File,
+  text: string,
+  maxBytes: number
+): { over: Node | null; removed: Statement[] } {
+  const removed: Statement[] = []
   const { counts, tags, candidates } = scan(ast)
-  if (!candidates) return null
-  let budget = maxBytes
+  if (!candidates) return { over: null, removed }
+  const bytesOf = (node: Node) => utf8ByteLengthRange(text, node.start ?? 0, node.end ?? 0)
+  let room = maxBytes - utf8ByteLengthRange(text)
+  // The values written at least once: the first copy takes the declaration's place in the size.
+  const placed = new Set<Expression>()
   let over: Node | null = null
+  const expanding = new Set<string>()
   const inlinable = (statement: Statement, references: boolean) => {
     if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return null
     const values = new Map<string, Expression>()
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
-      if (declarator.id.type !== 'Identifier' || declarator.id.typeAnnotation) return null
+      if (declarator.id.type !== 'Identifier') return null
       if (counts.get(declarator.id.name) !== 1 || !isInlinable(init, { tags, references, counts }))
         return null
       values.set(declarator.id.name, init)
@@ -224,8 +230,10 @@ export function inlineLiteralConsts(ast: File, maxBytes: number): Node | null {
       const own = new Map<string, Expression>()
       const kept = node.body.filter((statement) => {
         const values = inlinable(statement, node.type === 'BlockStatement')
-        for (const [name, value] of values ?? []) own.set(name, value)
-        return values === null
+        if (values === null) return true
+        for (const [name, value] of values) own.set(name, value)
+        removed.push(statement)
+        return false
       })
       if (own.size > 0) {
         node.body = kept
@@ -238,26 +246,69 @@ export function inlineLiteralConsts(ast: File, maxBytes: number): Node | null {
     }
     for (const { child, key, replace } of childSlots(node)) {
       const value =
-        child.type === 'Identifier' && isRead(node, key) ? inner.get(child.name) : undefined
+        child.type === 'Identifier' && isRead(node, key) && !expanding.has(child.name)
+          ? inner.get(child.name)
+          : undefined
       if (child.type !== 'Identifier' || !value) {
         visit(child, inner)
         continue
       }
-      budget -= Math.max(1, (value.end ?? 0) - (value.start ?? 0))
-      if (budget < 0) {
+      // A shorthand property's name stays, as its key.
+      if (node.type !== 'ObjectProperty' || !node.shorthand) room += bytesOf(child)
+      if (placed.has(value)) room -= bytesOf(value)
+      placed.add(value)
+      if (room < 0) {
         over = child
         return
       }
       if (node.type === 'ObjectProperty') node.shorthand = false
       const use = useOf(value, node.type === 'TemplateLiteral' && key === 'expressions')
       replace(use)
-      if (!holdsIdentifier(use)) continue
       // A value may read another inlined const; never its own name, which would not end.
-      const rest = new Map(inner)
-      rest.delete(child.name)
-      visit(use, rest)
+      expanding.add(child.name)
+      visit(use, inner)
+      expanding.delete(child.name)
     }
   }
   visit(ast.program, new Map())
-  return over
+  return { over, removed }
+}
+
+/**
+ * Warns on each comment a removed declaration carried, above it, on its line or inside its value:
+ * with the declaration gone, the comment moves to the nearest anchor on the next print.
+ */
+export function reportRemovedComments(
+  file: string,
+  reporter: Reporter,
+  comments: readonly Comment[],
+  removed: readonly Statement[]
+): void {
+  if (removed.length === 0) return
+  const attached = new Set(
+    removed.flatMap((statement) =>
+      [...(statement.leadingComments ?? []), ...(statement.trailingComments ?? [])].map(
+        (comment) => comment.start
+      )
+    )
+  )
+  // Removed declarations never overlap and comments come in source order, so one forward pass
+  // over both finds the declaration around each comment.
+  const ranges = removed
+    .map((statement) => ({ start: statement.start ?? 0, end: statement.end ?? 0 }))
+    .sort((a, b) => a.start - b.start)
+  let next = 0
+  for (const comment of comments) {
+    const start = comment.start ?? 0
+    const end = comment.end ?? start
+    while (next < ranges.length && ranges[next].end < end) next++
+    const inside = next < ranges.length && ranges[next].start <= start
+    if (!inside && !attached.has(comment.start)) continue
+    reporter.report(
+      'W_COMMENT_MOVED',
+      'This comment was on a const written where it is read; it moves to the nearest anchor on the next print.',
+      { file, start, end },
+      { hint: 'Put comments above a block, a param, or a wiring statement.' }
+    )
+  }
 }
