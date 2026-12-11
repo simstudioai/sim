@@ -93,12 +93,12 @@ function organizationInput(context: SettingsContext) {
   return { organizationId: context.organizationId }
 }
 
-/** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
 /** Shortening transcript retention deletes transcripts for good, so only the settings page does it. */
 const dataRetentionPatchSchema = updateOrganizationDataRetentionBodySchema
   .omit({ meetingTranscriptRetentionHours: true })
   .strict()
 
+/** Closed adapters call the same application operations as Settings; no route proxy or metadata patch. */
 const adapters: Record<string, SettingAdapter> = {
   'workspace/general': {
     schema: workspaceIdentityPatchSchema,

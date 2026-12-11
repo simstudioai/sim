@@ -18,13 +18,13 @@ import {
   isOrganizationFeatureEntitled,
   isOrganizationOnEnterprisePlan,
 } from '@/lib/billing/core/subscription'
-import { getForeignWorkspaceTargetsReason } from '@/lib/billing/retention'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { coercePiiLanguage } from '@/lib/guardrails/pii-entities'
 import { isMeetingsEnabled, requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { defineOrganizationConfigurationUseCase } from '@/lib/organizations/application/authorized-configuration-use-case'
 import { organizationConfigurationOperations } from '@/lib/organizations/application/configuration-operations'
+import { saveDataRetention } from '@/lib/organizations/data-retention'
 
 const logger = createLogger('OrganizationConfiguration')
 
@@ -200,39 +200,11 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
     if (input.settings.meetingTranscriptRetentionHours !== undefined)
       await requireMeetingsEnabled(input.organizationId)
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)
-    const [row] = await db
-      .select({ name: organization.name, settings: organization.dataRetentionSettings })
-      .from(organization)
-      .where(eq(organization.id, input.organizationId))
-      .limit(1)
-    const current = requireOrganization(row)
-    const merged: DataRetentionSettings = {
-      ...current.settings,
-      ...configuredRetention(current.settings, meetingsEnabled),
-    }
-    const body = input.settings
-    if (body.logRetentionHours !== undefined) merged.logRetentionHours = body.logRetentionHours
-    if (body.softDeleteRetentionHours !== undefined)
-      merged.softDeleteRetentionHours = body.softDeleteRetentionHours
-    if (body.taskCleanupHours !== undefined) merged.taskCleanupHours = body.taskCleanupHours
-    if (body.fileVersionRetentionHours !== undefined)
-      merged.fileVersionRetentionHours = body.fileVersionRetentionHours
-    if (body.meetingTranscriptRetentionHours !== undefined)
-      merged.meetingTranscriptRetentionHours = body.meetingTranscriptRetentionHours
-    if (body.piiRedaction !== undefined) merged.piiRedaction = body.piiRedaction
-    if (body.retentionOverrides !== undefined) merged.retentionOverrides = body.retentionOverrides
-    const reason = await getForeignWorkspaceTargetsReason({
-      organizationId: input.organizationId,
-      retentionOverrides: body.retentionOverrides,
-      piiRedaction: body.piiRedaction,
-    })
-    if (reason) throw new OrchestrationError('validation', reason)
-    const [updated] = await db
-      .update(organization)
-      .set({ dataRetentionSettings: merged, updatedAt: new Date() })
-      .where(eq(organization.id, input.organizationId))
-      .returning({ settings: organization.dataRetentionSettings })
-    const configured = configuredRetention(requireOrganization(updated).settings, meetingsEnabled)
+    const { organizationName, settings } = await saveDataRetention(
+      input.organizationId,
+      input.settings
+    )
+    const configured = configuredRetention(settings, meetingsEnabled)
     return {
       data: {
         isEnterprise: true,
@@ -240,7 +212,7 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
         configured,
         effective: configured,
       },
-      organizationName: current.name,
+      organizationName,
     }
   },
   projectAudit: ({ input, result }) => ({
