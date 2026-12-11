@@ -3919,15 +3919,14 @@ export async function bulkDocumentOperationByFilter(
     deletedAt?: Date | null
   }>
 }> {
-  logger.info(
-    `Starting bulk ${operation} operation on all matching documents in knowledge base ${knowledgeBaseId}`,
-    {
-      requestId,
-      enabledFilter: filter.enabledFilter ?? 'all',
-      hasSearch: Boolean(filter.search),
-      tagFilterCount: filter.tagFilters?.length ?? 0,
-    }
-  )
+  logger.info('Starting bulk operation on all matching documents', {
+    requestId,
+    operation,
+    knowledgeBaseId,
+    enabledFilter: filter.enabledFilter ?? 'all',
+    hasSearch: Boolean(filter.search),
+    tagFilterCount: filter.tagFilters?.length ?? 0,
+  })
 
   const whereConditions = documentListConditions(knowledgeBaseId, filter)
 

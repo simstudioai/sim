@@ -3,7 +3,7 @@ import { document, organization, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -41,12 +41,12 @@ beforeAll(async () => {
   )
 })
 
-beforeEach(async () => {
+async function resetDocuments() {
   await db
     .update(document)
     .set({ enabled: true, userExcluded: false })
     .where(inArray(document.id, docIds))
-})
+}
 
 afterAll(async () => {
   await deleteWorkspaceFixture(db, eq(workspace.id, ids.workspaceId))
@@ -61,32 +61,32 @@ const financeTag = {
   value: 'finance',
 }
 
+const FILTERS = [
+  { name: 'search', filter: { search: 'invoice' }, kept: ['handbook.txt'] },
+  { name: 'tag', filter: { tagFilters: [financeTag] }, kept: ['invoice-april.txt'] },
+  {
+    name: 'search and tag',
+    filter: { search: 'invoice', tagFilters: [financeTag] },
+    kept: ['handbook.txt', 'invoice-april.txt'],
+  },
+]
+
 describe('bulk operations on a filtered selection', () => {
   it.each([
-    { name: 'search', filter: { search: 'invoice' }, kept: ['handbook.txt'] },
-    { name: 'tag', filter: { tagFilters: [financeTag] }, kept: ['invoice-april.txt'] },
-    {
-      name: 'search and tag',
-      filter: { search: 'invoice', tagFilters: [financeTag] },
-      kept: ['handbook.txt', 'invoice-april.txt'],
-    },
-  ])('leaves documents outside the $name filter alone', async ({ filter, kept }) => {
-    for (const operation of ['disable', 'delete'] as const) {
+    { operation: 'disable' as const, untouched: eq(document.enabled, true) },
+    { operation: 'delete' as const, untouched: eq(document.userExcluded, false) },
+  ])('$operation leaves documents outside the filter alone', async ({ operation, untouched }) => {
+    for (const { name, filter, kept } of FILTERS) {
+      await resetDocuments()
       await bulkUpdateKnowledgeDocuments.execute({
         principal,
         input: { knowledgeBaseId: ids.knowledgeBaseId, operation, selectAll: true, ...filter },
       })
-      const untouched = await db
+      const remaining = await db
         .select({ filename: document.filename })
         .from(document)
-        .where(
-          and(
-            inArray(document.id, docIds),
-            eq(document.enabled, true),
-            eq(document.userExcluded, false)
-          )
-        )
-      expect(untouched.map((doc) => doc.filename).sort()).toEqual(kept)
+        .where(and(inArray(document.id, docIds), untouched))
+      expect(remaining.map((doc) => doc.filename).sort(), name).toEqual(kept)
     }
   })
 })

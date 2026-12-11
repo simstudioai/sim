@@ -41,6 +41,7 @@ import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
 import {
   ALL_TAG_SLOTS,
   type AllTagSlot,
@@ -115,7 +116,7 @@ import {
 } from '@/hooks/kb/use-knowledge-base-tag-definitions'
 import type { ConnectorData } from '@/hooks/queries/kb/connectors'
 import { isConnectorSyncingOrPending, useConnectorList } from '@/hooks/queries/kb/connectors'
-import type { BulkDocumentFilter, DocumentTagFilter } from '@/hooks/queries/kb/knowledge'
+import type { DocumentTagFilter } from '@/hooks/queries/kb/knowledge'
 import {
   downloadKnowledgeBaseExport,
   useBulkDocumentOperation,

@@ -79,7 +79,6 @@ const logger = createLogger('KnowledgeQueries')
 
 export type {
   DocumentTagDefinitionData,
-  BulkDocumentFilter,
   DocumentTagFilter,
   KnowledgeChunksResponse,
   KnowledgeDocumentsResponse,
