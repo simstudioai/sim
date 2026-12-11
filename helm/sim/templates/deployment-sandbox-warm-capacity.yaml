@@ -23,8 +23,7 @@ kind: PriorityClass
 metadata:
   name: {{ $name }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: sandbox-warm-capacity
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox-warm-capacity") | nindent 4 }}
 value: -10
 globalDefault: false
 preemptionPolicy: Never
@@ -36,8 +35,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox-warm-capacity
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: sandbox-warm-capacity
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox-warm-capacity") | nindent 4 }}
 spec:
   replicas: {{ $sbx.warmCapacity.sandboxes }}
   # A surge placeholder during a rollout would make the autoscaler add a node for nothing.
@@ -47,13 +45,11 @@ spec:
       maxUnavailable: 1
   selector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: sandbox-warm-capacity
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "sandbox-warm-capacity") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "sim.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: sandbox-warm-capacity
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "sandbox-warm-capacity") | nindent 8 }}
     spec:
       priorityClassName: {{ $name }}
       {{- with .Values.global.imagePullSecrets }}

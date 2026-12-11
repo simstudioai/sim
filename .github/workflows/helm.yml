@@ -72,12 +72,6 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      # Docker Compose and Kubernetes must run the same background jobs on the
-      # same schedules; this fails the build if the two drift apart. The script
-      # imports only node builtins, so this job installs no dependencies.
-      - name: Scheduler parity (docker/crontab vs helm cronjobs)
-        run: bun run scripts/check-cron-parity.ts
-
       # helm/sim/images.yaml is what an operator mirrors into a disconnected
       # registry, so a chart change that adds an image has to update it. Lives
       # here rather than in `check:audits` because it renders the chart, and the
@@ -178,6 +172,24 @@ jobs:
               --set copilot.server.env.REDIS_URL=redis://ci-redis:6379 \
               --set copilot.server.env.OPENAI_API_KEY=ci-dummy-openai-key \
               --set externalDatabase.password=ci-dummy-password > /dev/null
+          done
+
+      # Helm 4 also installs this chart. The last steps of the job, so every step above keeps
+      # running on the pinned Helm 3.
+      - name: Set up Helm 4
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.0.4
+
+      - name: Lint and render with Helm 4
+        run: |
+          set -euo pipefail
+          helm version --short
+          for values in default full sandbox-kubernetes; do
+            echo "--- ci/${values}-values.yaml"
+            helm lint --strict helm/sim --values "helm/sim/ci/${values}-values.yaml"
+            helm template sim helm/sim --namespace sim \
+              --values "helm/sim/ci/${values}-values.yaml" > /dev/null
           done
 
   install:

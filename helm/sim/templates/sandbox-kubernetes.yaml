@@ -22,7 +22,7 @@ kind: Namespace
 metadata:
   name: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/warn: baseline
@@ -45,7 +45,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox-manager
   namespace: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 rules:
   - apiGroups: [""]
     resources: ["pods"]
@@ -61,7 +61,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox-manager
   namespace: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -78,7 +78,7 @@ kind: ClusterRole
 metadata:
   name: {{ printf "%s-%s-sandbox-runtimeclass" .Release.Namespace (include "sim.fullname" .) }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 rules:
   - apiGroups: ["node.k8s.io"]
     resources: ["runtimeclasses"]
@@ -90,7 +90,7 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ printf "%s-%s-sandbox-runtimeclass" .Release.Namespace (include "sim.fullname" .) }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -107,7 +107,7 @@ kind: RuntimeClass
 metadata:
   name: {{ $runtimeClassName | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 handler: {{ include "sim.sandbox.runtimeClassHandler" . | quote }}
 {{- with $sbx.runtimeClass.overhead }}
 overhead:
@@ -129,7 +129,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox
   namespace: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 spec:
   podSelector: {}
   policyTypes:
@@ -142,7 +142,7 @@ spec:
           kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
       podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ include "sim.sandbox.agentPort" . }}
@@ -242,7 +242,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox
   namespace: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 spec:
   hard:
     pods: {{ $sbx.quota.pods | toString | quote }}
@@ -263,7 +263,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox
   namespace: {{ $ns | quote }}
   labels:
-    {{- include "sim.sandbox.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox") | nindent 4 }}
 spec:
   limits:
   - type: Container

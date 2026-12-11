@@ -6,7 +6,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "realtime") | nindent 4 }}
 spec:
   {{- /* The HPA owns replicas only when the realtime HPA actually renders —
       with autoscaling.realtime.enabled=false, replicaCount stays in charge. */}}
@@ -15,7 +15,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "sim.realtime.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -29,7 +29,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.realtime.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

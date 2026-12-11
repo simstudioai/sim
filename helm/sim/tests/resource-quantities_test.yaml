@@ -1,0 +1,74 @@
+suite: values.schema.json — resource quantities accept numbers (--set cpu=2)
+release:
+  name: t
+  namespace: sim
+set:
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+tests:
+  # `--set app.resources.limits.cpu=2` reaches the schema as the number 2, not the string "2".
+  - it: accepts a whole-number app CPU limit and renders it unchanged
+    template: deployment-app.yaml
+    set:
+      app.resources.limits.cpu: 2
+      app.resources.requests.cpu: 0.5
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "app")].resources.limits.cpu
+          value: 2
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "app")].resources.requests.cpu
+          value: 0.5
+
+  - it: accepts a numeric realtime memory request
+    template: deployment-realtime.yaml
+    set:
+      realtime.resources.requests.memory: 536870912
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 536870912
+
+  - it: accepts a whole-number postgresql CPU limit
+    template: statefulset-postgresql.yaml
+    documentSelector: { path: kind, value: StatefulSet }
+    set:
+      postgresql.resources.limits.cpu: 1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 1
+
+  - it: accepts a numeric ollama GPU count and CPU limit
+    template: deployment-ollama.yaml
+    documentSelector: { path: kind, value: Deployment }
+    set:
+      ollama.enabled: true
+      ollama.resources.limits.cpu: 4
+      ollama.resources.limits:
+        nvidia.com/gpu: 1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits["nvidia.com/gpu"]
+          value: 1
+
+  - it: accepts a whole-number pii CPU request
+    template: deployment-pii.yaml
+    set:
+      pii.enabled: true
+      pii.resources.requests.cpu: 1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: 1
+
+  - it: still rejects a CPU that is not a quantity
+    template: deployment-app.yaml
+    set:
+      app.resources.limits.cpu: two
+    asserts:
+      - failedTemplate:
+          errorPattern: "resources.limits.cpu"

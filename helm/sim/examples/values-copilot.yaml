@@ -46,11 +46,10 @@
 # www.license.copilot.sim.ai for its license. Model and host settings are documented in
 # the Mothership release's ENTERPRISE.md.
 
-# Enable the copilot service
+# Only what differs from the chart defaults; see values.yaml `copilot:` for every setting.
 copilot:
   enabled: true
-  
-  # Server configuration
+
   server:
     # The registry token reaches the copilot pods only (added to global.imagePullSecrets).
     imagePullSecrets:
@@ -59,91 +58,19 @@ copilot:
       tag: ""  # REQUIRED: the main-<commit> tag from the Mothership release notes (or set digest)
     replicaCount: 2
 
-    # Keep about 30s above the worker's COPILOT_SHUTDOWN_HANDOFF_MS (75000 by default)
-    terminationGracePeriodSeconds: 120
-    
-    # Node scheduling (OPTIONAL)
-    # By default, copilot runs on the same nodes as the main Sim platform
-    nodeSelector: {}
-    # nodeSelector:
-    #   workload-type: copilot
-    
-    resources:
-      limits:
-        memory: "2Gi"
-        cpu: "1000m"
-      requests:
-        memory: "1Gi"
-        cpu: "500m"
-    
-    # Required secrets (set via values or provide your own secret)
-    env:
-      LICENSE_KEY: ""                          # Runtime license (lic-...) from Sim
-      COPILOT_INBOUND_API_KEY: ""              # openssl rand -hex 32; the app reads it as COPILOT_API_KEY
-      OPENAI_API_KEY: ""                       # For models on OpenAI (default chat model)
-      ANTHROPIC_API_KEY_1: ""                  # For models on Anthropic (default title/Search models)
-      # Optional configuration
-      OTEL_EXPORTER_OTLP_ENDPOINT: ""
-
-    # Non-secret settings — inlined as plain container env, never go through
-    # the Secret/ExternalSecret, so they don't need externalSecrets.remoteRefs.copilot entries.
-    # Model routing belongs here, e.g. all Claude on Bedrock in AWS GovCloud:
+    # Secrets (LICENSE_KEY, COPILOT_INBOUND_API_KEY, provider keys) go in copilot.server.env,
+    # set with --set as above. Non-secret settings go in envDefaults, which is plain container
+    # env and needs no externalSecrets.remoteRefs.copilot entry. Model routing belongs there,
+    # e.g. all Claude on Bedrock in AWS GovCloud:
+    # envDefaults:
     #   AWS_REGION: "us-gov-west-1"
     #   AWS_USE_FIPS_ENDPOINT: "true"
     #   COPILOT_ANTHROPIC_PROVIDER: "bedrock"
     #   COPILOT_MODEL: "claude-opus-5-5"
     #   COPILOT_SUBAGENT_MODEL: "claude-opus-5-5"
-    envDefaults:
-      PORT: "8080"
-      NODE_ENV: "production"
 
-    # Create a Secret from the values above. Set create=false to reference an existing secret instead.
-    secret:
-      create: true
-      name: ""
-      annotations: {}
-    
-    service:
-      type: ClusterIP
-      port: 8080
-      targetPort: 8080
-  
-  # Internal PostgreSQL database (disable to use an external database)
-  postgresql:
-    enabled: true
-    
-    auth:
-      password: ""  # REQUIRED - set via --set copilot.postgresql.auth.password
-    nodeSelector: {}
-    # nodeSelector:
-    #   workload-type: copilot
-    
-    resources:
-      limits:
-        memory: "1Gi"
-        cpu: "500m"
-      requests:
-        memory: "512Mi"
-        cpu: "250m"
-    
-    persistence:
-      enabled: true
-  # External database configuration (only used when postgresql.enabled=false)
-  database:
-    existingSecretName: ""
-    url: ""
-  
-  # Migration job
-  migrations:
-    enabled: true
-    
-    resources:
-      limits:
-        memory: "512Mi"
-        cpu: "500m"
-      requests:
-        memory: "256Mi"
-        cpu: "100m"
+  # The bundled copilot Postgres is on by default. To use an external database instead, set
+  # copilot.postgresql.enabled=false and copilot.database.url (or database.existingSecretName).
 
 # Optional: Configure ingress to expose copilot service
 # Uncomment if you need external access to copilot
@@ -161,8 +88,3 @@ copilot:
 #   tls:
 #     enabled: true
 #     secretName: copilot-tls-secret
-
-# If using private Docker Hub repository
-# global:
-#   imagePullSecrets:
-#     - name: dockerhub-secret
