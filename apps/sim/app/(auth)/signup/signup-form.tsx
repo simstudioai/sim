@@ -313,12 +313,10 @@ function SignupFormContent({
               ctx.error.message?.includes('Email and password sign up is not enabled')
             ) {
               errorCode = 'signup_disabled'
-              errorMessage.push('Email sign-up is disabled.')
-              setEmailError(errorMessage[0])
+              setEmailError('Email sign-up is disabled.')
             } else if (ctx.error.code?.includes('INVALID_EMAIL')) {
               errorCode = 'invalid_email'
-              errorMessage.push('Enter a valid email address.')
-              setEmailError(errorMessage[0])
+              setEmailError('Enter a valid email address.')
             } else if (ctx.error.code?.includes('PASSWORD_TOO_SHORT')) {
               errorCode = 'password_too_short'
               errorMessage.push('Password must be at least 8 characters long.')

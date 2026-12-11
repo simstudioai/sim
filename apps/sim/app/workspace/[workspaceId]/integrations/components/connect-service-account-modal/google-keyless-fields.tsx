@@ -231,7 +231,11 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
         <ChipModalField
           type='custom'
           title='Setup commands'
-          hint='Run these in the project above. They create a pool and a provider that accepts only this credential, which can then act as the service account. If the pool already exists, skip the first command.'
+          hint={
+            delegated
+              ? 'Run these in the project above. They create a pool and a provider that accepts only this credential, which can then act as and sign for the service account. If the pool already exists, skip the first command.'
+              : 'Run these in the project above. They create a pool and a provider that accepts only this credential, which can then act as the service account. If the pool already exists, skip the first command.'
+          }
         >
           {(aria) => (
             <ChipTextarea

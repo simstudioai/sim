@@ -52,7 +52,7 @@ export function useGitHubInstallationSetup({
         !result.credentialId ||
         !credentials.some((credential) => credential.id === result.credentialId)
       )
-        throw new Error('Failed to connect GitHub. Try again.')
+        throw new Error('GitHub is not available for this source. Try connecting again.')
       await Promise.all([
         client.invalidateQueries({ queryKey: oauthCredentialKeys.lists() }),
         client.invalidateQueries({

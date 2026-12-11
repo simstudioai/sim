@@ -31,7 +31,7 @@ function continueErrorMessage(error: BrowserContinueSignInError, browserLabel: s
     case 'launch-failed':
       return `Failed to open ${browserLabel}. Open it, then try again.`
     default:
-      return `Failed to open this page in ${browserLabel}`
+      return `Failed to open this page in ${browserLabel}. Try again.`
   }
 }
 

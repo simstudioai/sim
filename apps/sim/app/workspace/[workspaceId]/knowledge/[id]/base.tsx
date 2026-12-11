@@ -1434,7 +1434,13 @@ export function KnowledgeBase({
         title='Delete documents'
         text={[
           `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
-          { text: 'This cannot be undone.', error: true },
+          {
+            text:
+              isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
+                ? 'Synced documents will be excluded from future syncs. Other documents cannot be recovered.'
+                : 'This cannot be undone.',
+            error: true,
+          },
         ]}
         confirm={{
           label: `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}`,
