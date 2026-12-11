@@ -12,7 +12,7 @@ export const exportPdfTool: InternalToolConfig<
   id: 'microsoft_word_export_pdf',
   name: 'Export Microsoft Word Document as PDF',
   description:
-    'Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file.',
+    'Convert a Microsoft Word (.docx) document to PDF using Microsoft Graph and return it as a file. Microsoft documents a 2 MB limit for this conversion; larger documents may fail.',
   version: '1.0',
   effect: 'read',
   errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,

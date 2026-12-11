@@ -94,6 +94,34 @@ export function significantTerms(query: string): string[] {
 const isStopword = (term: string) =>
   STOPWORDS.has(term.toLowerCase()) && !(term.length === 2 && term === term.toUpperCase())
 
+/**
+ * A qualifier such as `repo:org/name` or `-path:docs/`, which narrows a search but finds nothing
+ * alone. Its value is matched as written, so it keeps any punctuation; a URL is not one.
+ */
+const QUALIFIER = /^-?[\w.-]+:(?!\/\/)\S/
+
+/** Syntax relating words to each other: a quoted phrase, a group, or a boolean operator. */
+const SEARCH_SYNTAX = /["()|]|(?:^|\s)(?:AND|OR|NOT)(?:\s|$)/
+
+/**
+ * A query without its stopwords, its other words and qualifiers kept in order, for providers
+ * whose text search requires every word: a question such as `how to diagnose the battery`
+ * otherwise matches only items that also contain `how`, `to` and `the`. Sentence punctuation
+ * ending a word is dropped. A query using search syntax is kept as written, since removing a
+ * word could leave an operator without its operand, and so is one left with no positive search
+ * term, which would otherwise widen to everything its qualifiers allow.
+ */
+export function withoutStopwords(query: string): string {
+  const text = query.trim()
+  if (SEARCH_SYNTAX.test(text)) return text
+  const kept = text
+    .split(/\s+/)
+    .map((word) => (QUALIFIER.test(word) ? word : word.replace(/[.,;:!?]+$/, '')))
+    .filter((word) => word && !isStopword(word))
+  const terms = kept.filter((word) => !QUALIFIER.test(word) && !word.startsWith('-'))
+  return terms.length ? kept.join(' ') : text
+}
+
 function distinctTerms(
   query: string,
   keyOf: (term: string) => string,
