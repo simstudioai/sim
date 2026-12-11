@@ -1,16 +1,17 @@
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { createBlock } from '@sim/testing/factories/block.factory'
+import { blocksMock, createMockGetBlock } from '@sim/testing/mocks/blocks.mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AgentBlock } from '@/blocks/blocks/agent'
+import { EmbeddingsBlock } from '@/blocks/blocks/embeddings'
+import { Serializer } from '@/serializer'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
-vi.mock('@/blocks', async () => {
-  const { AgentBlock } = await import('@/blocks/blocks/agent')
-  const { EmbeddingsBlock } = await import('@/blocks/blocks/embeddings')
-  const configs: Record<string, unknown> = { agent: AgentBlock, embeddings: EmbeddingsBlock }
-  return { getBlock: (type: string) => configs[type] ?? null }
-})
-
-import { Serializer } from '@/serializer'
+/** The real Agent and Embeddings definitions, so their credential fields are the ones under test. */
+vi.mock('@/blocks', () => ({
+  ...blocksMock,
+  getBlock: createMockGetBlock({ agent: AgentBlock, embeddings: EmbeddingsBlock }),
+}))
 
 afterEach(resetEnvFlagsMock)
 

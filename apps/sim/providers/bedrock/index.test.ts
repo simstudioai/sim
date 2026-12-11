@@ -617,6 +617,8 @@ describe('bedrockProvider Claude prompt caching and thinking', () => {
   const lastPayload = () => vi.mocked(ConverseCommand).mock.calls.at(-1)?.[0]
 
   beforeEach(() => {
+    /** These requests carry no keys; the deployment lends its AWS credentials to them. */
+    setEnvFlags({ isBedrockDeploymentCredentialsEnabled: true })
     vi.mocked(ConverseCommand).mockClear()
     mockSend.mockReset()
     mockSend.mockResolvedValue({
@@ -627,6 +629,8 @@ describe('bedrockProvider Claude prompt caching and thinking', () => {
     providersModelsMockFns.mockGetThinkingCapability.mockImplementation(() => null)
     providersModelsMockFns.mockGetMaxOutputTokensForModel.mockImplementation(() => 64000)
   })
+
+  afterEach(resetEnvFlagsMock)
 
   it('places cache points after the system prompt and tools for a Claude model that supports caching', async () => {
     vi.mocked(getModelCapabilities).mockReturnValueOnce({
