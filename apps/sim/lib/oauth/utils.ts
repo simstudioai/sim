@@ -631,6 +631,19 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
   ramp: {
     'users:read': 'View Ramp users and roles',
   },
+  autodesk: {
+    openid: 'Confirm your Autodesk identity and email address',
+    'data:read': 'View your files, folders, and project data',
+    'data:write': 'Update and delete your files, folders, and project data',
+    'data:create': 'Upload files and create folders and items',
+    'data:search': 'Search your project data',
+    'account:read': 'View hubs, accounts, projects, and members you have access to',
+    'viewables:read': 'View design viewables such as derivatives and thumbnails',
+    'code:all': 'Create and run Design Automation work items',
+    'bucket:create': 'Create storage buckets',
+    'bucket:read': 'View storage buckets and their objects',
+    'bucket:delete': 'Delete storage buckets',
+  },
   /**
    * Word documents are ordinary drive items, so the integration asks for the
    * generic Files permissions. The shared labels name OneDrive specifically,

@@ -6060,6 +6060,17 @@ export function AttioIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function AutodeskIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0.35 -1.55 14.17 14.17' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <path
+        fill='currentColor'
+        d='M 9,0.682 0.348,6.06 v 4.32 h 0.075 L 9.098,4.979 h 4.502 c 0.139,0 0.266,0.11 0.266,0.266 0,0.127 -0.058,0.179 -0.127,0.22 L 9.48,8.021 C 9.202,8.188 9.104,8.518 9.104,8.767 l -0.006,1.614 H 14.514 V 1.018 c 0,-0.179 -0.139,-0.336 -0.347,-0.336 z'
+      />
+    </svg>
+  )
+}
+
 export function AsanaIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'>

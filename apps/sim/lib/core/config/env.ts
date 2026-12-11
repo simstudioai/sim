@@ -599,6 +599,8 @@ export const env = createEnv({
     RAMP_CLIENT_SECRET:                    z.string().optional(),
     HELPSCOUT_CLIENT_ID:                   z.string().optional(),                  // Help Scout OAuth app ID
     HELPSCOUT_CLIENT_SECRET:               z.string().optional(),                  // Help Scout OAuth app secret
+    AUTODESK_CLIENT_ID:                    z.string().optional(),                  // Autodesk Platform Services app client ID
+    AUTODESK_CLIENT_SECRET:                z.string().optional(),                  // Autodesk Platform Services app client secret
     WEBFLOW_CLIENT_ID:                     z.string().optional(),                  // Webflow OAuth client ID
     WEBFLOW_CLIENT_SECRET:                 z.string().optional(),                  // Webflow OAuth client secret
     TRELLO_API_KEY:                        z.string().optional(),                  // Trello API Key

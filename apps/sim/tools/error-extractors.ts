@@ -21,6 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
 
@@ -267,6 +268,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
       if (typeof firstError === 'string') return firstError
       return firstError?.message
     },
+  },
+  {
+    id: 'autodesk-errors',
+    description:
+      'Autodesk Platform Services errors (Data Management warnings and JSON:API errors, Model Derivative diagnostics, OSS reason, gateway developerMessage), with token-shaped text removed and a provisioning hint on app-access 403s',
+    examples: ['Autodesk Platform Services', 'Autodesk Construction Cloud'],
+    explicitOnly: true,
+    extract: (errorInfo) => formatAutodeskError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => redactAutodeskData(errorInfo?.data),
   },
   {
     id: 'helpscout-errors',
@@ -787,6 +797,7 @@ export const ErrorExtractorId = {
   HARMONIC_ERRORS: 'harmonic-errors',
   CODA_ERRORS: 'coda-errors',
   HELPSCOUT_ERRORS: 'helpscout-errors',
+  AUTODESK_ERRORS: 'autodesk-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',

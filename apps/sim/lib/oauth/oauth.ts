@@ -12,6 +12,7 @@ import {
   AshbyIcon,
   AtlassianIcon,
   AttioIcon,
+  AutodeskIcon,
   AzureDataExplorerIcon,
   AzureIcon,
   BitbucketIcon,
@@ -214,6 +215,23 @@ export function getSlackApprovalGatedScopes(enabled: boolean): readonly string[]
 }
 
 const SLACK_APPROVAL_GATED_SCOPES = getSlackApprovalGatedScopes(isSlackExtendedScopesEnabled)
+
+/**
+ * Scopes every Autodesk tool may rely on. Tools that need more name it in their own
+ * `requiredScopes`, so a connection made before an optional scope existed stays valid.
+ * @see https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/scopes/
+ */
+const AUTODESK_DEFAULT_TOOL_SCOPES = [
+  'data:read',
+  'data:write',
+  'data:create',
+  'data:search',
+  'account:read',
+  'viewables:read',
+]
+
+/** Scopes only some Autodesk tools need: Design Automation and OSS buckets. */
+const AUTODESK_OPTIONAL_SCOPES = ['code:all', 'bucket:create', 'bucket:read', 'bucket:delete']
 
 /**
  * Scopes of the board and sprint read tools. Optional, so an account connected before Sim requested
@@ -1871,6 +1889,27 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'helpscout',
+  },
+  autodesk: {
+    name: 'Autodesk',
+    icon: AutodeskIcon,
+    services: {
+      autodesk: {
+        name: 'Autodesk',
+        description:
+          'Work with Autodesk Construction Cloud, BIM 360, and Autodesk Platform Services data.',
+        providerId: 'autodesk',
+        serviceAccountProviderId: 'autodesk-service-account',
+        authType: 'oauth',
+        icon: AutodeskIcon,
+        baseProviderIcon: AutodeskIcon,
+        // `openid` is consent-only: the userinfo endpoint answers 403 without it, and no tool needs it.
+        scopes: ['openid', ...AUTODESK_DEFAULT_TOOL_SCOPES, ...AUTODESK_OPTIONAL_SCOPES],
+        defaultToolScopes: AUTODESK_DEFAULT_TOOL_SCOPES,
+        optionalScopes: AUTODESK_OPTIONAL_SCOPES,
+      },
+    },
+    defaultService: 'autodesk',
   },
   hubspot: {
     name: 'HubSpot',

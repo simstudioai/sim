@@ -1,0 +1,29 @@
+{
+  "namespace": "autodeskModelDerivative",
+  "methods": {
+    "check_derivative": "checkDerivative",
+    "delete_manifest": "deleteManifest",
+    "download_derivative": "downloadDerivative",
+    "get_manifest": "getManifest",
+    "get_object_tree": "getObjectTree",
+    "get_properties": "getProperties",
+    "get_thumbnail": "getThumbnail",
+    "list_formats": "listSupportedFormats",
+    "list_model_views": "listModelViews",
+    "query_properties": "queryProperties",
+    "specify_references": "specifyReferences",
+    "translate": "translate"
+  },
+  "triggers": {
+    "autodesk_model_derivative_translation_finished": "translationFinished",
+    "autodesk_model_derivative_translation_updated": "translationUpdated"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    },
+    "trigger": {
+      "oauthCredential": "credential"
+    }
+  }
+}

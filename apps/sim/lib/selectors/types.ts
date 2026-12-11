@@ -10,6 +10,7 @@ export const selectorContextKeys = [
   'mcpServerId',
   'domain',
   'teamId',
+  'hubId',
   'projectId',
   'knowledgeBaseId',
   'planId',

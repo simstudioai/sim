@@ -19,6 +19,7 @@ import {
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { createApolloProvider } from '@/lib/oauth/apollo'
 import { exchangeAtlassianAuthorizationCode } from '@/lib/oauth/atlassian-token'
+import { getAutodeskUserInfo } from '@/lib/oauth/autodesk.server'
 import { getDocusignOAuthUrl } from '@/lib/oauth/docusign'
 import { createGitHubRepositoriesProvider } from '@/lib/oauth/github-repositories'
 import { createGreenhouseProvider } from '@/lib/oauth/greenhouse'
@@ -36,6 +37,7 @@ import {
 } from '@/lib/oauth/monday'
 import { SALESFORCE_LOGIN_HOSTS } from '@/lib/oauth/salesforce'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
+import { AUTODESK_AUTHORIZE_URL, AUTODESK_TOKEN_URL } from '@/tools/autodesk/shared'
 import { MONDAY_API_URL, MONDAY_API_VERSION } from '@/tools/monday/utils'
 import { REDDIT_USER_AGENT } from '@/tools/reddit/constants'
 import { deriveZohoDeskBaseFromApiDomain } from '@/tools/zoho_desk/host-allowlist'
@@ -2998,6 +3000,26 @@ export function buildConnectorProviders(): GenericOAuthConfig[] {
           return null
         }
       },
+    },
+
+    {
+      providerId: 'autodesk',
+      clientId: env.AUTODESK_CLIENT_ID as string,
+      clientSecret: env.AUTODESK_CLIENT_SECRET as string,
+      authorizationUrl: AUTODESK_AUTHORIZE_URL,
+      tokenUrl: AUTODESK_TOKEN_URL,
+      scopes: getCanonicalScopesForProvider('autodesk'),
+      responseType: 'code',
+      // APS asks confidential (web) apps to send their credentials in Basic auth only.
+      authentication: 'basic',
+      redirectURI: `${getBaseUrl()}/api/auth/oauth2/callback/autodesk`,
+      // APS documents PKCE only for public clients; this confidential client authenticates with
+      // its secret, so it uses the plain authorization code flow.
+      pkce: false,
+      // APS requires a nonce whenever `openid` is requested; Sim reads the ID token only as an
+      // identity fallback, so a fresh value per authorization is all it needs.
+      authorizationUrlParams: () => ({ nonce: generateId() }),
+      getUserInfo: getAutodeskUserInfo,
     },
 
     // Cal.com provider

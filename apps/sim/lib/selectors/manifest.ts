@@ -102,6 +102,21 @@ export const selectorManifest = {
   'asana.workspaces': providerSelector([], { detail: true }),
   'attio.lists': providerSelector([], { detail: true }),
   'attio.objects': providerSelector([], { detail: true }),
+  'autodesk.folders': providerSelector(['hubId', 'projectId'], {
+    readiness: { all: ['oauthCredential', 'hubId', 'projectId'] },
+    detail: true,
+  }),
+  'autodesk.hubs': providerSelector([], { detail: true }),
+  'autodesk.issueTypes': providerSelector(['projectId'], {
+    readiness: { all: ['oauthCredential', 'projectId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'autodesk.projects': providerSelector(['hubId'], {
+    readiness: { all: ['oauthCredential', 'hubId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'bigquery.datasets': providerSelector(['projectId', 'impersonateUserEmail'], {
     readiness: { all: ['oauthCredential', 'projectId'] },
     listMode: 'paginated',
