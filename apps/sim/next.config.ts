@@ -472,7 +472,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/models/compare/gpt-5-vs-claude-sonnet-4-5',
-        destination: `${SIM_DOCS_URL}/models/compare/gpt-5-vs-claude-sonnet-4-6`,
+        destination: `${SIM_DOCS_URL}/models/openai/gpt-5`,
         permanent: true,
       },
       {

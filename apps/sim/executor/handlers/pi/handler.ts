@@ -59,6 +59,7 @@ import { noticeDeprecatedModel } from '@/executor/utils/deprecated-model-notice'
 import { attachTrustedExecutionCost } from '@/executor/utils/errors'
 import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret-projection-refusal'
 import type { ModelCost } from '@/providers/cost-policy'
+import { getModelSuccessor } from '@/providers/models'
 import { isPiSupportedProvider, resolvePiModelId } from '@/providers/pi-providers'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
@@ -214,7 +215,8 @@ export class PiBlockHandler implements BlockHandler {
       })
     }
     const task = taskProjection.value.task
-    const model = asOptString(inputs.model) ?? DEFAULT_MODEL
+    const configuredModel = asOptString(inputs.model) ?? DEFAULT_MODEL
+    const model = getModelSuccessor(configuredModel) ?? configuredModel
 
     const providerId = getProviderFromModel(model)
     if (!isPiSupportedProvider(providerId)) {
@@ -226,7 +228,7 @@ export class PiBlockHandler implements BlockHandler {
         `Pi model "${model}" is not available for provider "${providerId}" in the installed Pi catalog. Choose a supported Pi model in the block settings.`
       )
     }
-    noticeDeprecatedModel(ctx, model)
+    noticeDeprecatedModel(ctx, configuredModel)
 
     const { apiKey, isBYOK } = await resolvePiModelKey({
       providerId,

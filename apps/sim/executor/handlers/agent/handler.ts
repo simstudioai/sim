@@ -139,7 +139,12 @@ import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
 } from '@/providers/file-attachments.server'
-import { isAutoModel, isEvaluationModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import {
+  getModelSuccessor,
+  isAutoModel,
+  isEvaluationModel,
+  SIM_AUTO_MODEL_ID,
+} from '@/providers/models'
 import { isRunAbortError } from '@/providers/streaming-tool-loop-shared'
 import {
   type ProviderToolInputProvenance,
@@ -2772,7 +2777,10 @@ export class AgentBlockHandler implements BlockHandler {
         }
         return {
           result,
-          servedModel: config.agentConversation?.getFinalResponse()?.model ?? candidate.model,
+          servedModel:
+            config.agentConversation?.getFinalResponse()?.model ??
+            getModelSuccessor(candidate.model) ??
+            candidate.model,
           resultRegistry,
         }
       },

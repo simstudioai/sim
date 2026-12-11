@@ -30,7 +30,7 @@ import {
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
 import type { ExecutionContext } from '@/executor/types'
-import { isAutoModel } from '@/providers/models'
+import { getModelSuccessor, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
@@ -57,8 +57,13 @@ export class ProviderNotAllowedError extends Error {
 }
 
 export class ModelNotAllowedError extends Error {
-  constructor(model: string) {
-    super(`Model "${model}" is not allowed based on your permission group settings`)
+  /** `retiredModel` is the model the block names, when it now runs on `model` as its successor. */
+  constructor(model: string, retiredModel?: string) {
+    super(
+      retiredModel
+        ? `Model "${retiredModel}" was retired by its provider and now runs on "${model}", which is not allowed based on your permission group settings`
+        : `Model "${model}" is not allowed based on your permission group settings`
+    )
     this.name = 'ModelNotAllowedError'
   }
 }
@@ -322,6 +327,20 @@ function assertModelAllowed(
   if (isModelDenied(config, model)) {
     logger.warn('Model blocked by permission group', { ...subject, model })
     throw new ModelNotAllowedError(model)
+  }
+
+  /**
+   * A retired model runs on its successor, so the successor is what the policy has to
+   * allow. It shares the retired model's provider, so the provider check above covers it.
+   */
+  const successor = getModelSuccessor(model)
+  if (successor && isModelDenied(config, successor)) {
+    logger.warn('Successor of a retired model blocked by permission group', {
+      ...subject,
+      model: successor,
+      retiredModel: model,
+    })
+    throw new ModelNotAllowedError(successor, model)
   }
 }
 

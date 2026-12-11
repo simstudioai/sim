@@ -24,6 +24,7 @@ import {
 import { downloadFileFromStorage, resolveInternalFileUrl } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import { getModelSuccessor } from '@/providers/models'
 import type { TranscriptSegment } from '@/tools/stt/types'
 
 const logger = createLogger('SttOperations')
@@ -869,7 +870,8 @@ async function transcribeWithGemini(
   duration?: number
   confidence?: number
 }> {
-  const modelName = model || 'gemini-2.5-flash'
+  const requestedModel = model || 'gemini-2.5-flash'
+  const modelName = getModelSuccessor(requestedModel) ?? requestedModel
 
   const estimatedSize = audioBuffer.length * 1.34
   if (estimatedSize > 20 * 1024 * 1024) {

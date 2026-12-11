@@ -143,6 +143,8 @@ export interface CatalogModel {
   deprecated: boolean
   /** Retired by the provider (`sunset.status === 'deprecated'`): API calls to it now fail. */
   retired: boolean
+  /** The model a retired one runs on in its place (`sunset.replacedBy`), or null when none. */
+  replacedBy: string | null
   featured: boolean
   recommended: boolean
   pricing: PricingInfo
@@ -529,6 +531,7 @@ const rawProviders = Object.values(PROVIDER_DEFINITIONS).map((provider) => {
       releaseDate: model.releaseDate ?? null,
       deprecated: !!model.sunset,
       retired,
+      replacedBy: (retired && model.sunset?.replacedBy) || null,
       featured: model.featured ?? false,
       recommended: model.recommended ?? false,
       pricing: model.pricing,

@@ -8,6 +8,7 @@ import { acquireLock, extendLock, releaseLock } from '@/lib/core/config/redis'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { resolveOwnerAndAdminRecipients } from '@/lib/workflows/notifications/recipients'
+import { getModelSuccessor } from '@/providers/models'
 
 const logger = createLogger('DeprecatedModelNotifications')
 
@@ -28,7 +29,8 @@ function noticeKey(workflowId: string, model: string): string {
 
 /**
  * Emails a workflow's owner and its workspace admins that the workflow calls a
- * model its provider has retired, at most once per workflow and model per
+ * model its provider has retired, and which model it now runs on when the
+ * catalog names a successor, at most once per workflow and model per
  * {@link NOTICE_INTERVAL_SECONDS}. The claim is short while sending and only
  * extended once an email is delivered, so an attempt that reaches nobody retries on a
  * later run. The notice is per workflow, not per recipient: once anyone responsible
@@ -104,6 +106,7 @@ async function sendNotice(workflowId: string, model: string): Promise<number> {
     ? `${getBaseUrl()}/workspace/${row.workspaceId}/w/${workflowId}`
     : undefined
   const subject = getEmailSubject('deprecated-model')
+  const successor = getModelSuccessor(model)
 
   let delivered = 0
   for (const recipient of recipients) {
@@ -112,6 +115,7 @@ async function sendNotice(workflowId: string, model: string): Promise<number> {
         recipientName: recipient.name ?? undefined,
         workflowName: row.name,
         model,
+        successor,
         workflowLink,
       })
       const result = await sendEmail({
