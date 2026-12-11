@@ -3,7 +3,7 @@ import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session, user } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { revokeOAuthGrantsForUsers } from '@/lib/auth/oauth-access-token'
 import { invalidateTwoFactorPolicyCache } from '@/lib/auth/two-factor/policy'
@@ -150,7 +150,6 @@ export const setOrganizationTwoFactorPolicy = defineOrganizationConfigurationUse
         .update(organization)
         .set({
           requireTwoFactor: input.requireTwoFactor,
-          securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, input.organizationId))

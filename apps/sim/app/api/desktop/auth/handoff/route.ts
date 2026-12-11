@@ -29,9 +29,9 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
   if (rateLimited) return rateLimited
 
   const hdrs = await headers()
-  // Force a database-backed read. A cookie-cached session can outlive its row
-  // after a sign-out or revoke, and minting against one would hand the desktop
-  // a token that can never be redeemed.
+  // A database read even if the session cookie cache is turned back on: a
+  // cached session can outlive its row, and minting against one would hand the
+  // desktop a token that can never be redeemed.
   const session = await enforceTwoFactorRequirement(
     await auth.api.getSession({
       headers: hdrs,

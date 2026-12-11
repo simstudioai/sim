@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, organization, session } from '@sim/db/schema'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -38,30 +38,23 @@ export const revokeOrganizationSessions = defineOrganizationConfigurationUseCase
         'forbidden',
         'Current session is no longer available. Sign in again.'
       )
-    const revoked = await db.transaction(async (tx) => {
-      const deleted = await tx
-        .delete(session)
-        .where(
-          and(
-            inArray(
-              session.userId,
-              tx
-                .select({ userId: member.userId })
-                .from(member)
-                .where(eq(member.organizationId, input.organizationId))
-            ),
-            isNull(session.impersonatedBy),
-            ne(session.id, principal.sessionId),
-            ...(current.impersonatedBy ? [ne(session.userId, current.impersonatedBy)] : [])
-          )
+    const revoked = await db
+      .delete(session)
+      .where(
+        and(
+          inArray(
+            session.userId,
+            db
+              .select({ userId: member.userId })
+              .from(member)
+              .where(eq(member.organizationId, input.organizationId))
+          ),
+          isNull(session.impersonatedBy),
+          ne(session.id, principal.sessionId),
+          ...(current.impersonatedBy ? [ne(session.userId, current.impersonatedBy)] : [])
         )
-        .returning({ id: session.id })
-      await tx
-        .update(organization)
-        .set({ securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1` })
-        .where(eq(organization.id, input.organizationId))
-      return deleted
-    })
+      )
+      .returning({ id: session.id })
     return { revokedSessions: revoked.length, organizationName: org.name }
   },
   projectAudit: ({ input, result }) => ({

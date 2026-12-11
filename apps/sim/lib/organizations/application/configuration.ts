@@ -6,7 +6,7 @@ import {
   type SessionPolicySettings,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type {
   OrganizationRetentionValues,
   UpdateOrganizationDataRetentionBody,
@@ -137,7 +137,6 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
         .update(organization)
         .set({
           sessionPolicySettings: settings,
-          securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
           updatedAt: new Date(),
         })
         .where(eq(organization.id, input.organizationId))

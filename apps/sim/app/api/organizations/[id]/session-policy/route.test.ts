@@ -86,7 +86,7 @@ describe('session policy route', () => {
       expect(response.status).toBe(403)
     })
 
-    it('rejects an idle timeout below the cookie-cache window', async () => {
+    it('rejects an idle timeout below twice the session refresh interval', async () => {
       queueTableRows(member, [{ role: 'admin' }])
       const response = await PUT(
         putRequest({ maxSessionHours: null, idleTimeoutHours: 5 }),
@@ -121,10 +121,6 @@ describe('session policy route', () => {
         ORG_ID,
         { maxSessionHours: 72, idleTimeoutHours: 48 },
         expect.anything()
-      )
-      // The version bump rides the settings UPDATE (single round trip).
-      expect(dbChainMockFns.set).toHaveBeenCalledWith(
-        expect.objectContaining({ securityPolicyVersion: expect.anything() })
       )
       expect(mockRecordAudit).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'organization.session_policy.updated' })

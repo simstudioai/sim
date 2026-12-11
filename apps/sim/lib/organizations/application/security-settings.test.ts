@@ -287,7 +287,7 @@ describe('organization session revocation', () => {
     ).rejects.toThrow('Current session')
     expect(dbChainMockFns.delete).not.toHaveBeenCalled()
   })
-  it('spares the current session, impersonation sessions and impersonator while atomically bumping policy', async () => {
+  it('spares the current session, impersonation sessions and impersonator', async () => {
     queueTableRows(member, [{ role: 'admin' }])
     queueTableRows(organization, [{ name: 'Org' }])
     queueTableRows(session, [{ impersonatedBy: 'platform-admin' }])
@@ -295,7 +295,6 @@ describe('organization session revocation', () => {
     await expect(
       revokeOrganizationSessions.execute({ principal, input: { organizationId: 'org' } })
     ).resolves.toEqual({ revokedSessions: 1, organizationName: 'Org' })
-    expect(dbChainMockFns.transaction).toHaveBeenCalledOnce()
     const predicates = JSON.stringify(dbChainMockFns.where.mock.calls)
     expect(predicates).toContain('current-session')
     expect(predicates).toContain('platform-admin')

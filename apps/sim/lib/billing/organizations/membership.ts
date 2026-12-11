@@ -1446,8 +1446,8 @@ export async function removeUserFromOrganization(
           workspaceIds,
         })
         /**
-         * Leaving ends live access at once: sessions go with the membership
-         * rather than lingering until a cookie cache lapses, and any directory
+         * Leaving ends live access at once: sessions go with the membership,
+         * and any directory
          * row that described this membership is replaced by its tombstone in the
          * same commit, so the directory and the organization can never disagree
          * about who is a member.
@@ -1472,16 +1472,8 @@ export async function removeUserFromOrganization(
           }
         }
 
-        /**
-         * Session revocation writes the organization row, so it waits until the
-         * handoff above holds the workspace rows. Storage writers lock a
-         * workspace row and then its organization payer row; writing the
-         * organization first and then waiting on the workspace rows inverts that
-         * order and deadlocks against a concurrent upload or delete.
-         */
         await revokeUserSessionsTx(tx, {
           userId,
-          organizationId,
           ...(spareSessionToken ? { spareSessionToken } : {}),
           ...(spareSessionId ? { spareSessionId } : {}),
         })

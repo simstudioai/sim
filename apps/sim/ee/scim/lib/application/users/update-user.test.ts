@@ -27,9 +27,11 @@ vi.mock('@/lib/organizations/members/lifecycle', () => ({
   suspendMemberTx: hoistedMocks.suspend,
   unsuspendMemberTx: hoistedMocks.unsuspend,
 }))
+vi.mock('@/lib/auth/security-policy', () => ({
+  invalidateMembershipCache: hoistedMocks.invalidate,
+}))
 vi.mock('@/lib/organizations/members/revocation', () => ({
   revokeUserSessionsTx: hoistedMocks.revokeSessions,
-  invalidateAfterSessionRevocation: hoistedMocks.invalidate,
 }))
 vi.mock('@/ee/scim/lib/identity/account-identity', () => ({
   syncAccountIdentityTx: hoistedMocks.syncIdentity,
@@ -244,7 +246,7 @@ describe('user updates', () => {
       (entry: { action: string }) => entry.action
     )
     expect(actions).toEqual(['scim_user.updated', 'scim_user.deactivated'])
-    expect(mocks.invalidate).toHaveBeenCalledWith({ userId: 'u-1', organizationId: 'org-1' })
+    expect(mocks.invalidate).toHaveBeenCalledWith('u-1')
   })
 
   it.each(['patch', 'replace'] as const)(

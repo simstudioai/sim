@@ -2273,9 +2273,8 @@ export const organization = pgTable('organization', {
   metadata: json('metadata'),
   sessionPolicySettings: json('session_policy_settings').$type<SessionPolicySettings>(),
   /**
-   * Monotonic counter bumped on any security-policy change or org-wide
-   * session revocation. Not read since session reads stopped using a cookie
-   * cache (every read checks the session row); kept until a contract
+   * Formerly invalidated cached session cookies. No longer read or written,
+   * since every session read checks the session row; kept until a contract
    * migration drops it.
    */
   securityPolicyVersion: integer('security_policy_version').notNull().default(1),

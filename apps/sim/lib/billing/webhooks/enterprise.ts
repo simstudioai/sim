@@ -535,12 +535,6 @@ async function reconcileManualEnterpriseSubscription(
               sql`${session.impersonatedBy} IS NULL`
             )
           )
-        await tx
-          .update(organization)
-          .set({
-            securityPolicyVersion: sql`${organization.securityPolicyVersion} + 1`,
-          })
-          .where(eq(organization.id, referenceId))
       }
     }
 

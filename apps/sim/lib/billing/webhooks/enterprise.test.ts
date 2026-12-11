@@ -316,9 +316,6 @@ describe('Enterprise webhook issuance correlation', () => {
       ]
     )
     expect(dbChainMockFns.delete).toHaveBeenCalledWith(schemaMock.session)
-    expect(dbChainMockFns.set.mock.calls).toContainEqual([
-      expect.objectContaining({ securityPolicyVersion: expect.anything() }),
-    ])
   })
 
   it('does not apply issuance children or logout until Stripe reports an entitled status', async () => {
@@ -345,9 +342,6 @@ describe('Enterprise webhook issuance correlation', () => {
     expect(mocks.enqueueOutboxEvent).not.toHaveBeenCalled()
     expect(mocks.patchOutboxEventPayload).not.toHaveBeenCalled()
     expect(dbChainMockFns.delete).not.toHaveBeenCalled()
-    expect(dbChainMockFns.set.mock.calls).not.toContainEqual([
-      expect.objectContaining({ securityPolicyVersion: expect.anything() }),
-    ])
     expect(dbChainMockFns.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'incomplete' })
     )
