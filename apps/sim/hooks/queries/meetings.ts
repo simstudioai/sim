@@ -254,7 +254,10 @@ export function useDeleteMeeting(organizationId: string, meetingId: string) {
   return useMutation({
     mutationFn: () =>
       requestJson(deleteMeetingContract, { params: { id: organizationId, meetingId } }),
-    onSuccess: () => client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) }),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: meetingKeys.detail(organizationId, meetingId) })
+      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
+    },
     onError: () => recheckAccess(client, organizationId, meetingId),
   })
 }
