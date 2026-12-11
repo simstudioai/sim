@@ -3,7 +3,7 @@ import type {
   MicrosoftAdAssignLicenseResponse,
 } from '@/tools/microsoft_ad/types'
 import { ASSIGNED_LICENSE_OUTPUT_PROPERTIES } from '@/tools/microsoft_ad/types'
-import { parseIdList } from '@/tools/microsoft_ad/utils'
+import { buildAssignLicenseBody } from '@/tools/microsoft_ad/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -68,18 +68,7 @@ export const assignLicenseTool: ToolConfig<
       Authorization: `Bearer ${params.accessToken}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => {
-      const addSkuIds = parseIdList(params.addSkuIds)
-      const removeLicenses = parseIdList(params.removeSkuIds)
-      if (addSkuIds.length === 0 && removeLicenses.length === 0) {
-        throw new Error('Provide at least one SKU ID to add or remove')
-      }
-      const disabledPlans = parseIdList(params.disabledPlanIds)
-      return {
-        addLicenses: addSkuIds.map((skuId) => ({ skuId, disabledPlans })),
-        removeLicenses,
-      }
-    },
+    body: (params) => buildAssignLicenseBody(params),
   },
   transformResponse: async (response: Response) => {
     const user = await response.json()

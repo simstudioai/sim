@@ -44,10 +44,12 @@ Sim requests these scopes when someone connects an Azure AD account. For a self-
 | `Device.Read.All` | Read all devices |
 | `Policy.Read.All` | Read conditional access and other policies |
 | `offline_access` | Access account when not using the application |
+| `User-PasswordProfile.ReadWrite.All` |  |
+| `User.DeleteRestore.All` |  |
 
 ## Use the block [#usage-instructions]
 
-Create, update, and delete users and groups, manage group memberships, assign and remove licenses, reset passwords, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.
+Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.
 
 ## Actions
 
@@ -219,7 +221,7 @@ Update user properties in Azure AD (Microsoft Entra ID)
 
 ### Delete Azure AD User
 
-Delete a user from Azure AD (Microsoft Entra ID). The user is moved to a temporary container and can be restored within 30 days.
+Delete a user from Azure AD (Microsoft Entra ID). The user is moved to deleted items and can be restored within 30 days. The signed-in user needs User Administrator or Privileged Authentication Administrator. Deleting a user who holds an administrator role needs a higher administrator role and the Directory.AccessAsUser.All permission, which Sim does not request.
 
 <ReferenceDetails>
 
@@ -396,6 +398,7 @@ List members of a group in Azure AD (Microsoft Entra ID)
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `groupId` | string | No | Group ID. Not needed when Next Page is provided to fetch a later page. |
+| `transitive` | boolean | No | Include members of nested groups \(transitiveMembers\). Defaults to direct members only. |
 | `top` | number | No | Maximum number of members to return \(default 100, max 999\) |
 | `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
 
@@ -524,7 +527,7 @@ Add or remove subscription licenses (SKUs) on a user in Microsoft Entra ID. Remo
 
 ### List Microsoft Entra ID User Licenses
 
-List the subscription licenses assigned to a user in Microsoft Entra ID
+List the subscription licenses assigned to a user in Microsoft Entra ID. Needs a connected Microsoft account, not an app credential. The signed-in user needs a role that can read license details, such as Directory Readers, License Administrator or User Administrator.
 
 <ReferenceDetails>
 
@@ -610,7 +613,7 @@ Invalidate every refresh token and session cookie issued to a user, forcing them
 
 ### Set Microsoft Entra ID User Password
 
-Set a specific password on a user by updating their password profile. Cannot be used for federated users. Requires an administrator role in Microsoft Entra ID.
+Set a specific password on a user by updating their password profile. Cannot be used for federated users. Microsoft Graph requires the User-PasswordProfile.ReadWrite.All permission, so a Microsoft account connected before Sim requested it must be reconnected. The signed-in user (or the app) needs User Administrator for non-admin users, or Privileged Authentication Administrator for administrators.
 
 <ReferenceDetails>
 
@@ -619,7 +622,7 @@ Set a specific password on a user by updating their password profile. Cannot be 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `userId` | string | Yes | User ID or user principal name whose password should be set |
-| `password` | string | Yes | The new password. Must satisfy the tenant password policy. |
+| `password` | string | Yes | The new password, sent exactly as entered. Must satisfy the tenant password policy. |
 | `forceChangePasswordNextSignIn` | boolean | No | Whether the user must change this password at their next sign-in. Defaults to true. |
 | `forceChangePasswordNextSignInWithMfa` | boolean | No | Whether the user must complete multifactor authentication before being forced to change the password |
 
@@ -635,7 +638,7 @@ Set a specific password on a user by updating their password profile. Cannot be 
 
 ### Reset Microsoft Entra ID User Password
 
-Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account.
+Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account. Needs a connected Microsoft account, not an app credential; the signed-in user needs Authentication Administrator or Privileged Authentication Administrator (User, Helpdesk or Password Administrator can reset non-admin users).
 
 <ReferenceDetails>
 
@@ -683,7 +686,7 @@ List the authentication methods a user has registered, such as passwords, phone 
 
 ### List Microsoft Entra ID Sign-Ins
 
-List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license. Apply a date filter to keep large queries from timing out.
+List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license, and the signed-in user needs Reports Reader, Security Reader, Security Operator, Security Administrator or Global Reader. Apply a date filter to keep large queries from timing out.
 
 <ReferenceDetails>
 
@@ -936,7 +939,7 @@ List every user, group, and service principal assigned to an application, by rea
 
 ### List Microsoft Entra ID Directory Roles
 
-List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned.
+List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned; use List Role Definitions for every built-in and custom role.
 
 <ReferenceDetails>
 
@@ -986,7 +989,7 @@ List the principals holding an administrator role. Returns up to 1000 members; t
 
 ### Add Microsoft Entra ID Directory Role Member
 
-Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant.
+Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant. Works only for activated roles; use Create Role Assignment for any role. The signed-in user needs Privileged Role Administrator.
 
 <ReferenceDetails>
 
@@ -1009,7 +1012,7 @@ Grant a user an administrator role in Microsoft Entra ID. This is a privileged c
 
 ### Remove Microsoft Entra ID Directory Role Member
 
-Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted.
+Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted. The signed-in user needs Privileged Role Administrator.
 
 <ReferenceDetails>
 
@@ -1105,7 +1108,7 @@ Get a registered device by its object ID from Microsoft Entra ID
 
 ### List Microsoft Entra ID User Devices
 
-List the devices a user has registered or owns. Devices the caller cannot read are returned with only their ID and the remaining fields null.
+List the devices a user has registered or owns. Needs a connected Microsoft account, not an app credential. Devices the caller cannot read are returned with only their ID and the remaining fields null.
 
 <ReferenceDetails>
 
@@ -1201,6 +1204,411 @@ Get a single conditional access policy by ID, including the conditions it matche
 |   ↳ `conditions` | json | Conditions that trigger the policy \(users, applications, platforms, locations, risk levels\) |
 |   ↳ `grantControls` | json | Controls enforced when the policy applies, or null when none are configured |
 |   ↳ `sessionControls` | json | Session controls enforced when the policy applies, or null when none are set |
+
+</ReferenceDetails>
+
+### List Azure AD Direct Reports
+
+List the users and contacts who report directly to a user in Azure AD (Microsoft Entra ID)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | No | User ID or user principal name of the manager. Required unless continuing from a nextLink. |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `directReports` | array | Users and contacts who report directly to the user |
+|   ↳ `id` | string | Member ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `mail` | string | Email address |
+|   ↳ `odataType` | string | Directory object type |
+|   ↳ `userPrincipalName` | string | User principal name, null for members that are not users |
+| `directReportCount` | number | Number of direct reports returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### Set Azure AD User Manager
+
+Set or replace a user's manager in Azure AD (Microsoft Entra ID). The manager can be another user or an organizational contact.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or user principal name of the user whose manager is set |
+| `managerId` | string | Yes | Object ID of the new manager |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `updated` | boolean | Whether the manager was set |
+| `userId` | string | ID of the user whose manager was set |
+| `managerId` | string | Object ID of the new manager |
+
+</ReferenceDetails>
+
+### Remove Azure AD User Manager
+
+Remove a user's manager in Azure AD (Microsoft Entra ID)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or user principal name of the user whose manager is removed |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `removed` | boolean | Whether the manager was removed |
+| `userId` | string | ID of the user whose manager was removed |
+
+</ReferenceDetails>
+
+### Invite Azure AD Guest User
+
+Invite an external user to the tenant as a guest (B2B collaboration). Creates the guest account and, optionally, emails the invitation. The signed-in user needs Guest Inviter, Directory Writers or User Administrator, unless the tenant lets members invite guests.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `invitedUserEmailAddress` | string | Yes | Email address of the person to invite |
+| `inviteRedirectUrl` | string | Yes | URL the guest is sent to after redeeming the invitation \(e.g., https://myapps.microsoft.com) |
+| `invitedUserDisplayName` | string | No | Display name for the guest |
+| `sendInvitationMessage` | boolean | No | Whether Microsoft emails the invitation to the guest. Defaults to false. |
+| `customizedMessageBody` | string | No | Custom message added to the invitation email. Requires sendInvitationMessage. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `invitationId` | string | ID of the invitation |
+| `invitedUserId` | string | Object ID of the guest user that was created |
+| `invitedUserEmailAddress` | string | Email address that was invited |
+| `inviteRedeemUrl` | string | Link the guest opens to accept the invitation. Anyone with the link can start redemption, and like every tool output it appears in run history. |
+| `status` | string | Invitation status, such as PendingAcceptance |
+
+</ReferenceDetails>
+
+### List Azure AD Deleted Users or Groups
+
+List users or groups deleted in the last 30 days, which can still be restored in Azure AD (Microsoft Entra ID)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `objectType` | string | No | Which deleted objects to list: "user" \(default\) or "group" |
+| `top` | number | No | Maximum number of deleted objects to return per page \(default 100, max 999\) |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deletedItems` | array | Deleted users or groups that can still be restored |
+|   ↳ `id` | string | Member ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `mail` | string | Email address |
+|   ↳ `odataType` | string | Directory object type |
+|   ↳ `userPrincipalName` | string | User principal name, null for members that are not users |
+|   ↳ `deletedDateTime` | string | When the object was deleted |
+| `deletedItemCount` | number | Number of deleted objects returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### Restore Azure AD Deleted User or Group
+
+Restore a user or group deleted in the last 30 days in Azure AD (Microsoft Entra ID). Restoring a user needs the User.DeleteRestore.All permission, so a Microsoft account connected before Sim requested it must be reconnected; the signed-in user needs User Administrator, Authentication Administrator or Privileged Authentication Administrator. Restoring a group needs Groups Administrator or User Administrator (Privileged Role Administrator for role-assignable groups).
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deletedItemId` | string | Yes | Object ID of the deleted user or group, from List Deleted Users or Groups |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `restored` | boolean | Whether the object was restored |
+| `id` | string | Object ID of the restored user or group |
+| `displayName` | string | Display name of the restored object |
+| `odataType` | string | Directory object type |
+
+</ReferenceDetails>
+
+### List Azure AD Group Owners
+
+List the owners of a group in Azure AD (Microsoft Entra ID)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | No | Group ID. Not needed when Next Page is provided to fetch a later page. |
+| `top` | number | No | Maximum number of owners to return \(default 100, max 999\) |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `owners` | array | Owners of the group |
+|   ↳ `id` | string | Member ID |
+|   ↳ `displayName` | string | Display name |
+|   ↳ `mail` | string | Email address |
+|   ↳ `odataType` | string | Directory object type |
+|   ↳ `userPrincipalName` | string | User principal name, null for members that are not users |
+| `ownerCount` | number | Number of owners returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### Add Azure AD Group Owner
+
+Add a user or service principal as an owner of a group in Azure AD (Microsoft Entra ID). The signed-in user needs to own the group or hold Groups Administrator; User Administrator and Directory Writers can add user owners only.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Group ID |
+| `ownerId` | string | Yes | Object ID of the user or service principal to add as an owner |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `added` | boolean | Whether the owner was added |
+| `groupId` | string | Group ID |
+| `ownerId` | string | Object ID of the owner that was added |
+
+</ReferenceDetails>
+
+### Remove Azure AD Group Owner
+
+Remove an owner from a group in Azure AD (Microsoft Entra ID). A group's last user owner cannot be removed. Needs the same roles as Add Group Owner.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Group ID |
+| `ownerId` | string | Yes | Object ID of the owner to remove |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `removed` | boolean | Whether the owner was removed |
+| `groupId` | string | Group ID |
+| `ownerId` | string | Object ID of the owner that was removed |
+
+</ReferenceDetails>
+
+### Create Azure AD Temporary Access Pass
+
+Create a Temporary Access Pass, a time-limited passcode a user signs in with to register passwordless methods or recover access. It replaces the user's existing pass. The tenant's Temporary Access Pass policy must be enabled, and the signed-in user needs Authentication Administrator or Privileged Authentication Administrator.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or user principal name to create the pass for |
+| `lifetimeInMinutes` | number | No | How long the pass is valid, from 10 to 43200 minutes \(30 days\). Defaults to the tenant policy's lifetime. |
+| `isUsableOnce` | boolean | No | Whether the pass can be used only once. Defaults to the tenant policy. |
+| `startDateTime` | string | No | When the pass becomes usable, as an ISO 8601 timestamp. Defaults to now. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | ID of the Temporary Access Pass method |
+| `temporaryAccessPass` | string | The passcode. Microsoft returns it only when the pass is created. Like every tool output it appears in workflow outputs and run history, and is sent to the model when an agent calls this tool. |
+| `startDateTime` | string | When the pass becomes usable |
+| `lifetimeInMinutes` | number | How long the pass is valid, in minutes |
+| `isUsableOnce` | boolean | Whether the pass can be used only once |
+| `isUsable` | boolean | Whether the pass can be used now |
+| `methodUsabilityReason` | string | Why the pass is or is not usable, such as EnabledByPolicy or NotYetValid |
+
+</ReferenceDetails>
+
+### List Azure AD Role Definitions
+
+List every built-in and custom administrator role in Microsoft Entra ID, whether or not it has been activated. Use the returned ID as the role definition ID when creating a role assignment.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | OData $filter on id, displayName or isBuiltIn \(eq and in only\), e.g. displayName eq 'User Administrator' |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `roleDefinitions` | array | Administrator role definitions |
+|   ↳ `id` | string | Role definition ID, used as roleDefinitionId |
+|   ↳ `displayName` | string | Role name |
+|   ↳ `description` | string | Role description |
+|   ↳ `isBuiltIn` | boolean | Whether the role is built in or custom |
+|   ↳ `isEnabled` | boolean | Whether the role is enabled |
+|   ↳ `templateId` | string | Role template ID |
+| `roleDefinitionCount` | number | Number of role definitions returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### List Azure AD Role Assignments
+
+List administrator role assignments in Microsoft Entra ID, for any role whether or not it has been activated. Filter by principal or role to see who holds what.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | OData $filter, e.g. principalId eq '&lt;object ID&gt;' or roleDefinitionId eq '&lt;role definition ID&gt;' |
+| `nextLink` | string | No | Continuation URL from a previous response's 'nextLink' output, used to fetch the next page of results |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `roleAssignments` | array | Administrator role assignments |
+|   ↳ `id` | string | Role assignment ID |
+|   ↳ `principalId` | string | Object ID of the user, group or service principal |
+|   ↳ `roleDefinitionId` | string | ID of the assigned role definition |
+|   ↳ `directoryScopeId` | string | Scope of the assignment, "/" for the whole tenant |
+| `roleAssignmentCount` | number | Number of role assignments returned |
+| `nextLink` | string | Continuation URL for the next page of results, or null if there are no more |
+
+</ReferenceDetails>
+
+### Create Azure AD Role Assignment
+
+Assign an administrator role to a user, group or service principal in Microsoft Entra ID, tenant-wide or scoped to an administrative unit. Works for any role, including ones never activated. This is a privileged change; the signed-in user needs Privileged Role Administrator.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `principalId` | string | Yes | Object ID \(GUID\) of the user, group or service principal to assign |
+| `roleDefinitionId` | string | Yes | ID of the role definition to assign, from List Role Definitions |
+| `directoryScopeId` | string | No | Scope of the assignment: "/" for the whole tenant \(default\) or /administrativeUnits/\{id\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `roleAssignment` | object | The role assignment that was created |
+|   ↳ `id` | string | Role assignment ID |
+|   ↳ `principalId` | string | Object ID of the user, group or service principal |
+|   ↳ `roleDefinitionId` | string | ID of the assigned role definition |
+|   ↳ `directoryScopeId` | string | Scope of the assignment, "/" for the whole tenant |
+
+</ReferenceDetails>
+
+### Delete Azure AD Role Assignment
+
+Remove an administrator role assignment in Microsoft Entra ID. The principal itself is not deleted. The signed-in user needs Privileged Role Administrator.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `roleAssignmentId` | string | Yes | ID of the role assignment to remove, from List Role Assignments |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the role assignment was removed |
+| `roleAssignmentId` | string | ID of the role assignment that was removed |
+
+</ReferenceDetails>
+
+### Assign Azure AD Group License
+
+Add or remove licenses on a group so every member inherits them (group-based licensing). Microsoft applies the change to members in the background. The signed-in user needs License Administrator, Groups Administrator, User Administrator or Directory Writers.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Group ID |
+| `addSkuIds` | string | No | Comma-separated SKU IDs \(GUIDs\) of the licenses to assign. Leave empty to only remove licenses. |
+| `removeSkuIds` | string | No | Comma-separated SKU IDs \(GUIDs\) of the licenses to remove. Leave empty to only add licenses. |
+| `disabledPlanIds` | string | No | Comma-separated service plan IDs \(GUIDs\) to disable on every license being assigned |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accepted` | boolean | Whether Microsoft accepted the license change for background processing |
+| `groupId` | string | ID of the group whose licenses changed |
+
+</ReferenceDetails>
+
+### Reprocess Azure AD License Assignment
+
+Re-apply a user's group-based licenses, for example after fixing a license error or a missing usage location. The signed-in user needs License Administrator, User Administrator or Directory Writers.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | User ID or user principal name |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reprocessed` | boolean | Whether the license assignment was reprocessed |
+| `userId` | string | ID of the user whose licenses were reprocessed |
 
 </ReferenceDetails>
 

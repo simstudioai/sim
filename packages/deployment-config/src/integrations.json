@@ -3038,7 +3038,7 @@
       "slug": "azure-ad",
       "name": "Azure AD",
       "description": "Manage identities, licenses, roles, and access in Azure AD (Microsoft Entra ID)",
-      "longDescription": "Create, update, and delete users and groups, manage group memberships, assign and remove licenses, reset passwords, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.",
+      "longDescription": "Create, update, delete, and restore users and groups, invite guests, manage managers, group members, and group owners, assign licenses to users and groups, reset passwords and issue Temporary Access Passes, revoke sign-in sessions, read sign-in and directory audit logs, grant and revoke app and directory roles, and read registered devices and conditional access policies. Device writes are not supported.",
       "bgColor": "#0078D4",
       "iconName": "AzureIcon",
       "docsUrl": "https://docs.sim.ai/integrations/microsoft_ad",
@@ -3061,7 +3061,7 @@
         },
         {
           "name": "Delete User",
-          "description": "Delete a user from Azure AD (Microsoft Entra ID). The user is moved to a temporary container and can be restored within 30 days."
+          "description": "Delete a user from Azure AD (Microsoft Entra ID). The user is moved to deleted items and can be restored within 30 days. The signed-in user needs User Administrator or Privileged Authentication Administrator. Deleting a user who holds an administrator role needs a higher administrator role and the Directory.AccessAsUser.All permission, which Sim does not request."
         },
         {
           "name": "List Groups",
@@ -3105,7 +3105,7 @@
         },
         {
           "name": "List User Licenses",
-          "description": "List the subscription licenses assigned to a user in Microsoft Entra ID"
+          "description": "List the subscription licenses assigned to a user in Microsoft Entra ID. Needs a connected Microsoft account, not an app credential. The signed-in user needs a role that can read license details, such as Directory Readers, License Administrator or User Administrator."
         },
         {
           "name": "List Subscribed SKUs",
@@ -3117,11 +3117,11 @@
         },
         {
           "name": "Set Password",
-          "description": "Set a specific password on a user by updating their password profile. Cannot be used for federated users. Requires an administrator role in Microsoft Entra ID."
+          "description": "Set a specific password on a user by updating their password profile. Cannot be used for federated users. Microsoft Graph requires the User-PasswordProfile.ReadWrite.All permission, so a Microsoft account connected before Sim requested it must be reconnected. The signed-in user (or the app) needs User Administrator for non-admin users, or Privileged Authentication Administrator for administrators."
         },
         {
           "name": "Reset Password",
-          "description": "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account."
+          "description": "Reset another user's password through their password authentication method. Leave the new password empty to have Microsoft generate one and return it. The user is prompted to change the password at their next sign-in. Cannot be run against your own account. Needs a connected Microsoft account, not an app credential; the signed-in user needs Authentication Administrator or Privileged Authentication Administrator (User, Helpdesk or Password Administrator can reset non-admin users)."
         },
         {
           "name": "List Authentication Methods",
@@ -3129,7 +3129,7 @@
         },
         {
           "name": "List Sign-Ins",
-          "description": "List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license. Apply a date filter to keep large queries from timing out."
+          "description": "List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license, and the signed-in user needs Reports Reader, Security Reader, Security Operator, Security Administrator or Global Reader. Apply a date filter to keep large queries from timing out."
         },
         {
           "name": "List Directory Audits",
@@ -3157,7 +3157,7 @@
         },
         {
           "name": "List Directory Roles",
-          "description": "List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned."
+          "description": "List the administrator roles that are activated in the tenant, such as Global Administrator and User Administrator. Roles that have never been activated are not returned; use List Role Definitions for every built-in and custom role."
         },
         {
           "name": "List Directory Role Members",
@@ -3165,11 +3165,11 @@
         },
         {
           "name": "Add Directory Role Member",
-          "description": "Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant."
+          "description": "Grant a user an administrator role in Microsoft Entra ID. This is a privileged change that expands what the user can do across the tenant. Works only for activated roles; use Create Role Assignment for any role. The signed-in user needs Privileged Role Administrator."
         },
         {
           "name": "Remove Directory Role Member",
-          "description": "Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted."
+          "description": "Revoke an administrator role from a user in Microsoft Entra ID. Removes only the role membership; the user account itself is not deleted. The signed-in user needs Privileged Role Administrator."
         },
         {
           "name": "List Devices",
@@ -3181,7 +3181,7 @@
         },
         {
           "name": "List User Devices",
-          "description": "List the devices a user has registered or owns. Devices the caller cannot read are returned with only their ID and the remaining fields null."
+          "description": "List the devices a user has registered or owns. Needs a connected Microsoft account, not an app credential. Devices the caller cannot read are returned with only their ID and the remaining fields null."
         },
         {
           "name": "List Conditional Access Policies",
@@ -3190,9 +3190,73 @@
         {
           "name": "Get Conditional Access Policy",
           "description": "Get a single conditional access policy by ID, including the conditions it matches and the controls it enforces. Read-only."
+        },
+        {
+          "name": "List Direct Reports",
+          "description": "List the users and contacts who report directly to a user in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Set Manager",
+          "description": "Set or replace a user's manager in Azure AD (Microsoft Entra ID). The manager can be another user or an organizational contact."
+        },
+        {
+          "name": "Remove Manager",
+          "description": "Remove a user's manager in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Invite Guest",
+          "description": "Invite an external user to the tenant as a guest (B2B collaboration). Creates the guest account and, optionally, emails the invitation. The signed-in user needs Guest Inviter, Directory Writers or User Administrator, unless the tenant lets members invite guests."
+        },
+        {
+          "name": "List Deleted Users or Groups",
+          "description": "List users or groups deleted in the last 30 days, which can still be restored in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Restore Deleted User or Group",
+          "description": "Restore a user or group deleted in the last 30 days in Azure AD (Microsoft Entra ID). Restoring a user needs the User.DeleteRestore.All permission, so a Microsoft account connected before Sim requested it must be reconnected; the signed-in user needs User Administrator, Authentication Administrator or Privileged Authentication Administrator. Restoring a group needs Groups Administrator or User Administrator (Privileged Role Administrator for role-assignable groups)."
+        },
+        {
+          "name": "List Group Owners",
+          "description": "List the owners of a group in Azure AD (Microsoft Entra ID)"
+        },
+        {
+          "name": "Add Group Owner",
+          "description": "Add a user or service principal as an owner of a group in Azure AD (Microsoft Entra ID). The signed-in user needs to own the group or hold Groups Administrator; User Administrator and Directory Writers can add user owners only."
+        },
+        {
+          "name": "Remove Group Owner",
+          "description": "Remove an owner from a group in Azure AD (Microsoft Entra ID). A group's last user owner cannot be removed. Needs the same roles as Add Group Owner."
+        },
+        {
+          "name": "Create Temporary Access Pass",
+          "description": "Create a Temporary Access Pass, a time-limited passcode a user signs in with to register passwordless methods or recover access. It replaces the user's existing pass. The tenant's Temporary Access Pass policy must be enabled, and the signed-in user needs Authentication Administrator or Privileged Authentication Administrator."
+        },
+        {
+          "name": "List Role Definitions",
+          "description": "List every built-in and custom administrator role in Microsoft Entra ID, whether or not it has been activated. Use the returned ID as the role definition ID when creating a role assignment."
+        },
+        {
+          "name": "List Role Assignments",
+          "description": "List administrator role assignments in Microsoft Entra ID, for any role whether or not it has been activated. Filter by principal or role to see who holds what."
+        },
+        {
+          "name": "Create Role Assignment",
+          "description": "Assign an administrator role to a user, group or service principal in Microsoft Entra ID, tenant-wide or scoped to an administrative unit. Works for any role, including ones never activated. This is a privileged change; the signed-in user needs Privileged Role Administrator."
+        },
+        {
+          "name": "Delete Role Assignment",
+          "description": "Remove an administrator role assignment in Microsoft Entra ID. The principal itself is not deleted. The signed-in user needs Privileged Role Administrator."
+        },
+        {
+          "name": "Assign Group License",
+          "description": "Add or remove licenses on a group so every member inherits them (group-based licensing). Microsoft applies the change to members in the background. The signed-in user needs License Administrator, Groups Administrator, User Administrator or Directory Writers."
+        },
+        {
+          "name": "Reprocess License Assignment",
+          "description": "Re-apply a user's group-based licenses, for example after fixing a license error or a missing usage location. The signed-in user needs License Administrator, User Administrator or Directory Writers."
         }
       ],
-      "operationCount": 37,
+      "operationCount": 53,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -3200,7 +3264,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "microsoft-365"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2026-12-11"
     },
     {
       "type": "azure_data_explorer_v2",
