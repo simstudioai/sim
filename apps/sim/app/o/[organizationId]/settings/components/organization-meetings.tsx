@@ -32,6 +32,7 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
       <SettingsPanel>
         {error ? (
           <SettingsQueryErrorState
+            variant='inline'
             error={error}
             fallback='Failed to load meeting settings'
             isRetrying={isFetching}

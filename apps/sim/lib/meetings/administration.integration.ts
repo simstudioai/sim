@@ -7,7 +7,7 @@ import { db } from '@sim/db'
 import { meeting, member, organization, permissionGroup, user } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -436,7 +436,7 @@ describe('meeting settings', () => {
     const meetingSettings = { transcriptSharing: 'sometimes' }
     await db
       .update(organization)
-      .set({ meetingSettings })
+      .set({ meetingSettings: sql`${JSON.stringify(meetingSettings)}::jsonb` })
       .where(eq(organization.id, organizationId))
     expect((await patch({ consentReminder: false })).status).toBe(500)
     expect((await stored()).meetingSettings).toEqual(meetingSettings)
