@@ -13,7 +13,7 @@ export const outlookDeleteRuleTool: ToolConfig<
   description: 'Delete an inbox rule',
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

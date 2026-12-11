@@ -952,6 +952,21 @@ export function getMissingRequiredScopes(
 }
 
 /**
+ * The scopes a tool needs that a connection to its provider may lack and still be valid: those it
+ * declares beyond the provider's `defaultToolScopes`. Empty for a provider that declares none.
+ */
+export function getAdditionalToolScopes(
+  oauth: { provider: string; requiredScopes?: string[] } | undefined
+): string[] {
+  if (!oauth?.requiredScopes) return []
+  const service =
+    getServiceConfigByServiceId(oauth.provider) ?? getServiceConfigByProviderId(oauth.provider)
+  const defaultScopes = service?.defaultToolScopes
+  if (!defaultScopes) return []
+  return oauth.requiredScopes.filter((scope) => !defaultScopes.includes(scope))
+}
+
+/**
  * Whether a granted scope already covers `required` despite not matching it verbatim.
  *
  * A read-write scope subsumes its `.readonly` sibling — a credential holding

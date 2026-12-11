@@ -18,7 +18,7 @@ export const outlookListRulesTool: ToolConfig<
   description: 'List the inbox rules of the Outlook mailbox, in the order they run',
   version: '1.0.0',
   effect: 'read',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

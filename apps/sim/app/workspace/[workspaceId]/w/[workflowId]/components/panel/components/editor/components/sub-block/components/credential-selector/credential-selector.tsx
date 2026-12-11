@@ -11,7 +11,11 @@ import {
   type OAuthProvider,
   parseProvider,
 } from '@/lib/oauth'
-import { getMissingRequiredScopes, getServiceConfigByServiceId } from '@/lib/oauth/utils'
+import {
+  getAdditionalToolScopes,
+  getMissingRequiredScopes,
+  getServiceConfigByServiceId,
+} from '@/lib/oauth/utils'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   ConnectServiceAccountModal,
@@ -34,6 +38,8 @@ import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-tri
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import { getToolMetadata } from '@/tools/metadata'
+import { getToolIdForOperation } from '@/tools/params'
 
 interface CredentialSelectorProps {
   blockId: string
@@ -62,6 +68,7 @@ export function CredentialSelector({
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const blockType = useWorkflowStore((state) => state.blocks[blockId]?.type)
   const [storeValue, setStoreValue] = useSubBlockValue<string | null>(blockId, subBlock.id)
+  const [operation] = useSubBlockValue<string | null>(blockId, 'operation')
 
   const label = subBlock.placeholder || 'Select credential'
   const serviceId = subBlock.serviceId || ''
@@ -199,9 +206,21 @@ export function CredentialSelector({
     providerId: effectiveProviderId,
     selectedCredentialScopes: selectedCredential?.scopes,
   })
+  const operationToolId =
+    blockType &&
+    operation &&
+    !isTriggerMode &&
+    getServiceConfigByServiceId(serviceId)?.defaultToolScopes
+      ? getToolIdForOperation(blockType, operation)
+      : undefined
   const requiredScopes = dataversePolicy.applies
     ? dataversePolicy.requiredScopes
-    : (subBlock.requiredScopes ?? [])
+    : [
+        ...(subBlock.requiredScopes ?? []),
+        ...getAdditionalToolScopes(
+          operationToolId ? getToolMetadata(operationToolId)?.oauth : undefined
+        ),
+      ]
 
   const refetch = useCallback(
     () => (isAllCredentials ? refetchAllCredentials() : refetchCredentials()),

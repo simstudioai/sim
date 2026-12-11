@@ -17,7 +17,7 @@ export const outlookGetAutoRepliesTool: ToolConfig<
   description: 'Get the automatic reply (out-of-office) settings of the Outlook mailbox',
   version: '1.0.0',
   effect: 'read',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

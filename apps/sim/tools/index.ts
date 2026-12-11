@@ -2068,6 +2068,7 @@ async function executeToolImplementation(
     let refreshCredential: ((signal: AbortSignal) => Promise<void>) | undefined
     // Set only by the credential resolution below, never from tool params.
     let authorizedServiceAccountCredential: AuthorizedServiceAccountCredential | undefined
+    let connectionMissesScopes = false
     if (contextParams.credential) {
       logger.info('Resolving tool access token', { requestId, toolId: normalizedToolId })
       try {
@@ -2152,6 +2153,7 @@ async function executeToolImplementation(
             data.credentialType === 'service_account' && credentialTool.oauth
               ? { credentialId, service: credentialTool.oauth.provider }
               : undefined
+          connectionMissesScopes = Boolean(data.missingScopes?.length)
           for (const paramId of credentialTool.oauth?.authoritativeParams ?? []) {
             contextParams[paramId] = undefined
           }
@@ -2424,13 +2426,14 @@ async function executeToolImplementation(
       }).catch(async (error: unknown) => {
         const hint = codeNetwork?.failureHint()
         if (hint && error instanceof Error) error.message = `${error.message} ${hint}`
-        throw authorizedServiceAccountCredential
-          ? await explainExpiredServiceAccountToken(
-              error,
-              authorizedServiceAccountCredential.credentialId,
-              requestId
-            )
-          : error
+        if (authorizedServiceAccountCredential) {
+          throw await explainExpiredServiceAccountToken(
+            error,
+            authorizedServiceAccountCredential.credentialId,
+            requestId
+          )
+        }
+        throw connectionMissesScopes ? await explainMissingScopes(error, tool) : error
       })
 
       let finalResult = result
@@ -2535,7 +2538,7 @@ async function executeToolImplementation(
               requestId
             )
           }
-          throw error
+          throw connectionMissesScopes ? await explainMissingScopes(error, tool) : error
         })
 
     let finalResult = result
@@ -3254,6 +3257,35 @@ async function explainExpiredServiceAccountToken(
     })
     return error
   }
+}
+
+/**
+ * A 401 or 403 for a connection that lacks a scope the tool needs becomes an error that asks for a
+ * reconnect, keeping the provider's status and body and the refusal's log attribution. Any other
+ * failure is returned unchanged.
+ */
+async function explainMissingScopes(error: unknown, tool: ToolDefinition): Promise<unknown> {
+  if (!(error instanceof Error) || !('status' in error) || !tool.oauth) return error
+  if (error.status !== 401 && error.status !== 403) return error
+  const { getServiceConfigByProviderId, getServiceConfigByServiceId } = await import(
+    '@/lib/oauth/utils'
+  )
+  const { provider } = tool.oauth
+  const name =
+    (getServiceConfigByServiceId(provider) ?? getServiceConfigByProviderId(provider))?.name ??
+    provider
+  const explained = Object.assign(
+    new Error(
+      `This ${name} account was connected without a permission this action needs. Reconnect ${name} to grant it, or ask your admin if your organization blocks it. ${name} answered: ${error.message}`
+    ),
+    {
+      status: error.status,
+      statusText: 'statusText' in error ? error.statusText : undefined,
+      data: 'data' in error ? error.data : undefined,
+    }
+  )
+  if (externalHttpFailures.has(error)) externalHttpFailures.add(explained)
+  return inheritFailureMarks(explained, error)
 }
 
 /**

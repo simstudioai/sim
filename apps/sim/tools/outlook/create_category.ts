@@ -20,7 +20,7 @@ export const outlookCreateCategoryTool: ToolConfig<
   description: "Add a category to the user's Outlook master category list",
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,
