@@ -68,7 +68,7 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for meeting summaries and workflow test checks. Defaults to `claude-sonnet-5-5`. Set it when the deployment cannot reach Anthropic directly, e.g. `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, or that `BLACKLISTED_PROVIDERS` or `BLACKLISTED_MODELS` hides, falls back to `claude-sonnet-5-5` with a warning in the app log. Blocks that already name a model keep it |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for workflow test checks, and for meeting summaries when it is an Anthropic, OpenAI, Google or Bedrock model. Defaults to `claude-sonnet-5-5`. Set it when the deployment cannot reach Anthropic directly, e.g. `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, or that `BLACKLISTED_PROVIDERS` or `BLACKLISTED_MODELS` hides, falls back to `claude-sonnet-5-5` with a warning in the app log. Blocks that already name a model keep it |
 
 ### Catalog visibility
 

@@ -362,7 +362,7 @@ async function callModelRouter(
  * model check it throws when the workspace's permission group denies sim-auto itself or its
  * permission config cannot be loaded. Otherwise it never fails the workflow: any error,
  * timeout, or column with nothing this run can serve falls back down {@link fallbackChain}
- * to `fallbackModel` (the block's standard default). A self-hosted deployment has no router,
+ * to `fallbackModel` (the deployment's default model). A self-hosted deployment has no router,
  * no Fireworks pool and no saved provider keys: its only key is the one the block's API Key
  * field asks for, which is the default model's provider, so it runs `fallbackModel`. Callers must
  * supply the same already-projected model-facing signals they pass to their provider
