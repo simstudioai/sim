@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
+import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import type { Session, WebContents } from 'electron'
 import { BrowserWindow } from 'electron'
 import {
@@ -175,6 +176,26 @@ export async function readSessionUserId(
   origin: string,
   timeoutMs: number = SESSION_PROBE_TIMEOUT_MS
 ): Promise<string | null> {
+  const data = await readSession(session, origin, timeoutMs)
+  const id = isRecordLike(data?.user) ? data.user.id : null
+  return typeof id === 'string' ? id : null
+}
+
+/** The organization the app partition's session is in, or null when there is none to be known. */
+export async function readSessionOrganizationId(
+  session: Session,
+  origin: string
+): Promise<string | null> {
+  const data = await readSession(session, origin, SESSION_PROBE_TIMEOUT_MS)
+  const id = isRecordLike(data?.session) ? data.session.activeOrganizationId : null
+  return typeof id === 'string' ? id : null
+}
+
+async function readSession(
+  session: Session,
+  origin: string,
+  timeoutMs: number
+): Promise<Record<string, unknown> | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -186,10 +207,8 @@ export async function readSessionUserId(
     if (!response.ok) {
       return null
     }
-    const data = (await response.json().catch(() => null)) as {
-      user?: { id?: unknown }
-    } | null
-    return typeof data?.user?.id === 'string' ? data.user.id : null
+    const data: unknown = await response.json().catch(() => null)
+    return toRecordOrNull(data)
   } catch {
     return null
   } finally {

@@ -43,6 +43,11 @@ function asNativeClient(headers: Record<string, string>): Record<string, string>
   )
 }
 
+/** How the page is told something. */
+function script(message: CaptureCommand): string {
+  return `meetingCapture(${JSON.stringify(message)})`
+}
+
 /** The one document that may hear anything. */
 function isRecorderFrame(frame: WebFrameMain | null | undefined): boolean {
   return frame?.url === PAGE_URL && frame.parent === null
@@ -164,10 +169,9 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
   function command(message: CaptureCommand): void {
     const target = win
     if (!target) return
-    const script = `meetingCapture(${JSON.stringify(message)})`
     loaded
       .then(async () => {
-        if (win === target) await target.webContents.executeJavaScript(script, true)
+        if (win === target) await target.webContents.executeJavaScript(script(message), true)
       })
       .catch((error: unknown) => {
         if (win !== target) return
@@ -188,6 +192,14 @@ export function createMeetingCapture(deps: CaptureWindowDeps): MeetingCapture {
     },
     retry(track) {
       command({ type: 'retry', track })
+    },
+    async flush() {
+      const target = win
+      if (!target || !hearing) return
+      await target.webContents
+        .executeJavaScript(script({ type: 'flush' }), true)
+        // Best effort: what is being said arrives by itself soon enough.
+        .catch(() => {})
     },
     async halt() {
       if (!win) return

@@ -27,6 +27,8 @@ import {
   isDesktopAppearanceTheme,
   isDesktopScopeId,
   isDesktopZoomPercent,
+  isMeetingShortcut,
+  isMeetingShortcutAction,
   isPendingDesktopScopeId,
   isQuickChatShortcut,
 } from '@sim/desktop-bridge'
@@ -107,7 +109,7 @@ import { hasRecentDeliberateInput, hasRecentDiscreteInput } from '@/main/input-a
 import type { LocalFilePermissions } from '@/main/local-file-permissions'
 import { executeLocalFileRequest, localFileErrorMessage } from '@/main/local-files'
 import type { LocalFileAccess, LocalFilesystemService } from '@/main/local-filesystem'
-import type { MeetingService } from '@/main/meetings/service'
+import type { Meetings } from '@/main/meetings/feature'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
 import type { TerminalRegistry } from '@/main/terminal/registry'
@@ -156,7 +158,7 @@ const MICROPHONE_SETTINGS_URLS: Partial<Record<NodeJS.Platform, string>> = {
 
 const CALL_AUDIO_SETTINGS_URL =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture'
-const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true, consentReminder: true }
+const UNKNOWN_MEETING_POLICY: DesktopMeetingPolicy = { canRecord: true }
 const MEETING_REFUSED: DesktopMeetingActionResult = { ok: false, reason: 'failed' }
 
 /** Opens the native microphone privacy pane without accepting a renderer-provided URL. */
@@ -435,7 +437,7 @@ export interface IpcDeps {
   /** The device a new chat turn may bind to, or null while Sim has not enabled one. */
   getExecutorDevice: () => DesktopExecutorDevice | null
   /** Absent where the platform cannot record meetings. */
-  meetings?: MeetingService
+  meetings?: Meetings
   /** Selects the {@link desktopFeatures} whose channels are registered. Defaults to the host. */
   platform?: NodeJS.Platform
   /** The OS version those features depend on. Defaults to the host's. */
@@ -1016,6 +1018,22 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       denied: undefined,
       handler: () => deps.meetings?.keepRecording(),
     },
+    'meetings:flush': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.flush(),
+    },
+    'meetings:open-window': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      platformFeature: 'meetings',
+      requiresAccountData: true,
+      denied: undefined,
+      handler: () => deps.meetings?.openWindow(),
+    },
     'meetings:retry-track': {
       kind: 'invoke',
       gate: 'app-origin',
@@ -1053,6 +1071,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         isDesktopPreferenceKey(key) && typeof value === 'boolean'
           ? deps.settings.setPreference(key, value)
           : deps.settings.getPreferences(),
+    },
+    'desktop:settings:set-meeting-shortcut': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      denied: null,
+      handler: (action, shortcut) => {
+        if (!isMeetingShortcutAction(action)) return null
+        if (shortcut !== null && !isMeetingShortcut(action, shortcut)) return null
+        return deps.settings.setMeetingShortcut(action, shortcut)
+      },
     },
     'desktop:settings:set-browser-search-suggestions': {
       kind: 'invoke',

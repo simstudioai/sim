@@ -11,6 +11,8 @@ export type CaptureCommand =
   | { type: 'sync'; elapsedMs: number }
   /** Closes both tracks, sends what was still being said, and answers `halted`. */
   | { type: 'halt' }
+  /** Settles what is being said right now, and finishes once it has. */
+  | { type: 'flush' }
   /** Opens a failed track again. */
   | { type: 'retry'; track: DesktopMeetingTrack }
 

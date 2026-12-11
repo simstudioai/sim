@@ -36,12 +36,6 @@ import type {
   DesktopExecutorDevice,
   DesktopLocalFileRequest,
   DesktopLocalFileResponse,
-  DesktopMeetingActionResult,
-  DesktopMeetingPolicy,
-  DesktopMeetingRecording,
-  DesktopMeetingStart,
-  DesktopMeetingTrack,
-  DesktopMeetingTranscriptEvent,
   DesktopNotificationPayload,
   DesktopOAuthConnectResult,
   DesktopOAuthConnectScope,
@@ -55,6 +49,8 @@ import type {
   DesktopZoomPercent,
   LocalFilesystemRequest,
   LocalFilesystemResponse,
+  MeetingShortcut,
+  MeetingShortcutAction,
   QuickChatShortcut,
   SimDesktopApi,
   TerminalShortcutCommand,
@@ -70,6 +66,7 @@ import {
   type TerminalToolResponse,
 } from '@sim/terminal-protocol'
 import { contextBridge, ipcRenderer } from 'electron'
+import { meetingsBridge } from '@/preload/meetings'
 import { exposeShellTheme, observeAppTheme } from '@/preload/shell-theme'
 import { desktopFeatures } from '@/shared/platform-features'
 
@@ -240,6 +237,11 @@ const api: SimDesktopApi = {
       ipcRenderer.invoke('desktop:settings:set-prevent-sleep', enabled),
     setQuickChatShortcut: (shortcut: QuickChatShortcut | null): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-quick-chat-shortcut', shortcut),
+    setMeetingShortcut: (
+      action: MeetingShortcutAction,
+      shortcut: MeetingShortcut | null
+    ): Promise<DesktopPreferences> =>
+      ipcRenderer.invoke('desktop:settings:set-meeting-shortcut', action, shortcut),
     setBrowserSearchSuggestionsEnabled: (enabled: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set-browser-search-suggestions', enabled),
     notify: (payload: DesktopNotificationPayload): Promise<boolean> =>
@@ -259,38 +261,7 @@ const api: SimDesktopApi = {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>
       ipcRenderer.invoke('desktop-executor:get-device'),
   },
-  ...(features.meetings
-    ? {
-        meetings: {
-          getPolicy: (organizationId: string): Promise<DesktopMeetingPolicy> =>
-            ipcRenderer.invoke('meetings:get-policy', organizationId),
-          getRecording: (): Promise<DesktopMeetingRecording | null> =>
-            ipcRenderer.invoke('meetings:get-recording'),
-          start: (input: DesktopMeetingStart): Promise<DesktopMeetingActionResult> =>
-            ipcRenderer.invoke('meetings:start', input),
-          pause: (): Promise<void> => ipcRenderer.invoke('meetings:pause'),
-          resume: (): Promise<DesktopMeetingActionResult> => ipcRenderer.invoke('meetings:resume'),
-          stop: (): Promise<void> => ipcRenderer.invoke('meetings:stop'),
-          keepRecording: (): Promise<void> => ipcRenderer.invoke('meetings:keep-recording'),
-          retryTrack: (track: DesktopMeetingTrack): Promise<void> =>
-            ipcRenderer.invoke('meetings:retry-track', track),
-          openCallAudioSettings: (): Promise<boolean> =>
-            ipcRenderer.invoke('meetings:open-call-audio-settings'),
-          onRecording: (callback: (recording: DesktopMeetingRecording | null) => void) => {
-            const listener = (_event: unknown, recording: DesktopMeetingRecording | null) =>
-              callback(recording)
-            ipcRenderer.on('meetings:recording', listener)
-            return () => ipcRenderer.removeListener('meetings:recording', listener)
-          },
-          onTranscript: (callback: (event: DesktopMeetingTranscriptEvent) => void) => {
-            const listener = (_event: unknown, event: DesktopMeetingTranscriptEvent) =>
-              callback(event)
-            ipcRenderer.on('meetings:transcript', listener)
-            return () => ipcRenderer.removeListener('meetings:transcript', listener)
-          },
-        },
-      }
-    : {}),
+  ...meetingsBridge,
   updates: {
     getState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('desktop:updates:get-state'),
     check: (): void => {

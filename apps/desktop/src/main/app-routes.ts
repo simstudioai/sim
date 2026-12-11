@@ -33,7 +33,8 @@ function workspaceIdFromRoute(lastRoute: string | undefined): string | null {
   return null
 }
 
-function organizationIdFromRoute(lastRoute: string | undefined): string | null {
+/** Organization id from the last visited route, or null when it carries none. */
+export function organizationIdFromRoute(lastRoute: string | undefined): string | null {
   if (isSafeInternalPath(lastRoute)) {
     const match = /^\/o\/([^/?#]+)/.exec(lastRoute)
     if (match) {

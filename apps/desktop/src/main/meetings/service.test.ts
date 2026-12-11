@@ -2,9 +2,8 @@ import { mkdir, mkdtemp, readdir, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
-import { sleep } from '@sim/utils/helpers'
 import type { Session } from 'electron'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', async () => ({
   ...(await import('@/test/electron-mock')),
@@ -16,7 +15,7 @@ const page = vi.hoisted(() => ({ onEvent: (_event: unknown): void => {} }))
 vi.mock('@/main/meetings/capture-window', () => ({
   createMeetingCapture: (deps: typeof page) => {
     page.onEvent = deps.onEvent
-    return { start() {}, sync() {}, async halt() {}, abort() {}, retry() {} }
+    return { start() {}, sync() {}, async flush() {}, async halt() {}, abort() {}, retry() {} }
   },
 }))
 
@@ -29,14 +28,25 @@ let userId: string | null
 let uploads: { userId: string | null; text: string }[]
 let offline: boolean
 let recording: DesktopMeetingRecording | null
+let policy: { consentReminder: boolean } | 'forbidden' | 'unreadable'
+let started: string[]
+/** The consent reminder: how often it was shown, and how the person answers it. */
+let reminders: number
+let answerConsent: (signal: AbortSignal) => Promise<boolean>
 let service: MeetingService
 
 async function simFetch(url: string, init?: RequestInit): Promise<Response> {
   if (url.endsWith('/get-session')) {
     return Response.json(userId ? { user: { id: userId } } : null)
   }
+  if (url.endsWith('/recording-policy')) {
+    if (policy === 'unreadable') throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
+    if (policy === 'forbidden') return Response.json({ error: 'No' }, { status: 403 })
+    return Response.json({ policy })
+  }
   if (offline) throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
   const body = JSON.parse(String(init?.body))
+  if (url.endsWith('/meetings') || url.endsWith('/resume')) started.push(url)
   if (url.endsWith('/segments')) {
     for (const { text } of body.lines) uploads.push({ userId, text })
     return Response.json({
@@ -49,7 +59,7 @@ async function simFetch(url: string, init?: RequestInit): Promise<Response> {
       id: body.id ?? 'meeting',
       title: 'Standup',
       status: 'recording',
-      capture: 1,
+      capture: body.capture ?? 1,
       startedAt: new Date().toISOString(),
     },
   })
@@ -61,6 +71,12 @@ function launch(): void {
     origin: () => 'https://sim.test',
     appSession: () => ({ fetch: simFetch }) as unknown as Session,
     accountDataAvailable: () => true,
+    readOrganizationId: async () => ORG.organizationId,
+    askConsent: (signal) => {
+      reminders += 1
+      return answerConsent(signal)
+    },
+    onAccess: () => {},
     onRecording: (next) => {
       recording = next
     },
@@ -90,6 +106,10 @@ beforeEach(async () => {
   uploads = []
   offline = false
   recording = null
+  policy = { consentReminder: false }
+  started = []
+  reminders = 0
+  answerConsent = async () => true
   launch()
 })
 
@@ -123,8 +143,8 @@ it('deletes every account’s unsent lines at sign-out, even one still being ope
   await service.signOut()
   await opening
   expect(recording).toBeNull()
-  // Long enough for any write still under way to have put a file back.
-  await sleep(100)
+  // Time for any write still under way to have put a file back.
+  for (let i = 0; i < 50; i += 1) await new Promise((resolve) => setImmediate(resolve))
   expect(await files()).toEqual([])
 })
 
@@ -144,4 +164,77 @@ it('says why it cannot record when nobody is signed in', async () => {
   userId = null
   await service.signOut()
   expect(await service.record(ORG)).toEqual({ ok: false, reason: 'signed_out' })
+})
+
+describe('the consent reminder', () => {
+  beforeEach(() => {
+    policy = { consentReminder: true }
+  })
+
+  it('comes before anything else, and a no leaves no meeting behind', async () => {
+    answerConsent = async () => {
+      expect(started).toEqual([])
+      return false
+    }
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'cancelled' })
+    expect(reminders).toBe(1)
+    expect(started).toEqual([])
+    expect(recording).toBeNull()
+  })
+
+  it('is skipped only when the organization turned it off', async () => {
+    policy = 'unreadable'
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(1)
+    await service.stop()
+    policy = { consentReminder: false }
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    expect(reminders).toBe(1)
+  })
+
+  it('is not shown to someone who may not record', async () => {
+    policy = 'forbidden'
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'access_removed' })
+    expect(reminders).toBe(0)
+  })
+
+  it('is shown once, however often Record is pressed meanwhile', async () => {
+    let answer = (_yes: boolean) => {}
+    answerConsent = () =>
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    const first = service.record(ORG)
+    await vi.waitFor(() => expect(reminders).toBe(1))
+    expect(await service.record(ORG)).toEqual({ ok: false, reason: 'already_recording' })
+    answer(true)
+    expect(await first).toEqual({ ok: true })
+    expect(reminders).toBe(1)
+    expect(started).toHaveLength(1)
+  })
+
+  it('goes away with the account, and starts nothing', async () => {
+    answerConsent = (signal) =>
+      new Promise((resolve) => signal.addEventListener('abort', () => resolve(true)))
+    const pending = service.record(ORG)
+    await vi.waitFor(() => expect(reminders).toBe(1))
+    await service.signOut()
+    expect(await pending).toEqual({ ok: false, reason: 'cancelled' })
+    expect(started).toEqual([])
+  })
+
+  it('comes again after a stop, but not after a pause', async () => {
+    expect(await service.record(ORG)).toEqual({ ok: true })
+    service.pause()
+    expect(await service.resume()).toEqual({ ok: true })
+    expect(reminders).toBe(1)
+
+    await service.stop()
+    await vi.waitFor(() => expect(recording?.resumableUntil).not.toBeNull())
+    answerConsent = async () => false
+    expect(await service.resume()).toEqual({ ok: false, reason: 'cancelled' })
+    expect(reminders).toBe(2)
+    expect(started).toHaveLength(1)
+    expect(recording?.phase).toBe('stopped')
+  })
 })

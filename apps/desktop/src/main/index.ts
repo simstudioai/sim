@@ -30,7 +30,12 @@ import {
   retryAccountDataTeardown,
   waitForAccountDataMutations,
 } from '@/main/account-data-generation'
-import { newChatRoute, quickChatRoute, settingsRoute } from '@/main/app-routes'
+import {
+  newChatRoute,
+  organizationIdFromRoute,
+  quickChatRoute,
+  settingsRoute,
+} from '@/main/app-routes'
 import {
   activateBrowserScope as activateAgentBrowserScope,
   type ClearBrowserProfileOptions,
@@ -83,6 +88,7 @@ import {
   installDocumentationHelpSearch,
   uninstallDocumentationHelpSearch,
 } from '@/main/help-search'
+import type { HostedPanelHost } from '@/main/hosted-panel'
 import {
   countWindowsWithUnsavedChanges,
   createQuitGuard,
@@ -100,7 +106,7 @@ import {
   localPageUrl,
   registerLocalPageScheme,
 } from '@/main/local-pages'
-import { createMeetingService, type MeetingService } from '@/main/meetings/service'
+import { createMeetings, type Meetings } from '@/main/meetings/feature'
 import { installApplicationMenu } from '@/main/menu'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import { createEventLog, installMainProcessFailureObservers } from '@/main/observability'
@@ -114,6 +120,7 @@ import {
   decideStartRoute,
   handleConnectIntercept,
   isSessionCookieName,
+  readSessionOrganizationId,
   readSessionUserId,
   resolveStartRoute,
 } from '@/main/session-lifecycle'
@@ -361,12 +368,6 @@ function main(): void {
       win.webContents.send(channel, ...args)
     }
   }
-
-  /** The pages of Sim's own that are open in full windows. */
-  const appPages = () =>
-    getWindows()
-      .map((win) => win.webContents)
-      .filter((contents) => isAppOrigin(contents.getURL(), appOrigin()))
 
   /** Restore/show/focus one full Sim window and activate the app. */
   function showMainWindow(target?: BrowserWindow | null): void {
@@ -717,18 +718,22 @@ function main(): void {
     showMainWindow(win)
   }
 
-  const quickChat = createQuickChat({
-    isAvailable: accountDataAvailable,
+  const panelHost: HostedPanelHost = {
     partition: () => {
       // Configures the partition's permission and header handlers on first use, as a full window does.
       ensureAppSession()
       return appPartition()
     },
-    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
     themeBackground: () => config.get('themeBackground'),
     isPackaged: app.isPackaged,
     windowPolicy: appWindowPolicy({ activate: true }),
     contextMenu: appContextMenuDeps(),
+  }
+
+  const quickChat = createQuickChat({
+    ...panelHost,
+    isAvailable: accountDataAvailable,
+    startUrl: () => `${appOrigin()}${quickChatRoute(config.get('lastRoute'))}`,
   })
 
   /** Installs or removes the menu-bar status item; safe to call repeatedly. */
@@ -745,6 +750,7 @@ function main(): void {
         lastRoute: () => config.get('lastRoute'),
         openMainWindow: (route) => void openMainWindowAt(route),
         openQuickChat: quickChat.toggle,
+        meeting: meetings,
       })
     }
   }
@@ -779,6 +785,8 @@ function main(): void {
     setPreventSleepWhileRunning: () => sleepBlocker.refresh(),
     setQuickChatShortcut: quickChat.bindShortcut,
     isQuickChatShortcutAvailable: quickChat.isShortcutAvailable,
+    bindMeetingShortcuts: () => meetings?.bindShortcuts(),
+    getMeetingShortcuts: () => meetings?.shortcuts(),
     setBrowserTheme: setAgentBrowserTheme,
     setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
     setTerminalDefaultZoom: (zoom) => {
@@ -887,19 +895,22 @@ function main(): void {
     }),
   })
 
-  /** The meeting recorder, where this Mac can record. */
-  const meetings: MeetingService | undefined = desktopFeatures(process.platform).meetings
-    ? createMeetingService({
+  /** Meetings, where this Mac can record them. */
+  const meetings: Meetings | undefined = desktopFeatures(process.platform).meetings
+    ? createMeetings({
         userDataPath,
+        config,
         origin: appOrigin,
         appSession: ensureAppSession,
         accountDataAvailable,
-        onRecording: (recording) => {
-          for (const page of appPages()) page.send('meetings:recording', recording)
-        },
-        onTranscript: (event) => {
-          for (const page of appPages()) page.send('meetings:transcript', event)
-        },
+        readOrganizationId: async () =>
+          (await readSessionOrganizationId(ensureAppSession(), appOrigin())) ??
+          organizationIdFromRoute(config.get('lastRoute')),
+        appPages: () => getWindows().map((win) => win.webContents),
+        openMainWindow: (route) => void openMainWindowAt(route),
+        onTrayChanged: () => tray?.refreshMeeting(),
+        preferences: () => desktopSettings.getPreferences(),
+        panelHost,
       })
     : undefined
 
@@ -965,10 +976,10 @@ function main(): void {
   /** Names the work a quit or restart would interrupt; empty when there is none. */
   async function describeWorkInProgress(): Promise<string[]> {
     // Native activity is read after the window probes so work started meanwhile still counts.
-    const quickChatPage = quickChat.webContents()
+    const panels = [quickChat.webContents(), meetings?.webContents()]
     const windows = await countWindowsWithUnsavedChanges([
       ...getWindows().map((win) => win.webContents),
-      ...(quickChatPage ? [quickChatPage] : []),
+      ...panels.filter((page) => page !== null && page !== undefined),
     ])
     const terminalWork = await terminal.runningWork()
     const computerUseActivity = computerUse.getActivity()
@@ -1095,6 +1106,7 @@ function main(): void {
     computerUse.cancel()
     if (computerStopShortcutRegistered) globalShortcut.unregister(computerStopShortcut)
     quickChat.bindShortcut(null)
+    meetings?.quit()
     localFilesystem.close()
     quiesceBrowserSessions()
     terminal.dispose()

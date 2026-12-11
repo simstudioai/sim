@@ -178,7 +178,7 @@ function sanitizeBounds(bounds: WindowBounds | undefined): WindowBounds | undefi
 }
 
 /** Keeps restored bounds fully visible within the display Electron matched to them. */
-function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
+export function fitBoundsToWorkArea(bounds: WindowBounds, workArea: Rectangle): WindowBounds {
   const width = Math.min(bounds.width, workArea.width)
   const height = Math.min(bounds.height, workArea.height)
   const x = Math.min(

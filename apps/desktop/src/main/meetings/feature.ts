@@ -1,0 +1,316 @@
+import type {
+  DesktopMeetingActionResult,
+  DesktopMeetingRecording,
+  DesktopMeetingTranscriptEvent,
+  DesktopPreferences,
+} from '@sim/desktop-bridge'
+import type { MenuItemConstructorOptions, Session, WebContents } from 'electron'
+import { app } from 'electron'
+import type { ConfigStore } from '@/main/config'
+import { readMeetingShortcut } from '@/main/desktop-settings'
+import { showShellDialog } from '@/main/dialogs'
+import { GlobalShortcut } from '@/main/global-shortcut'
+import type { HostedPanelHost } from '@/main/hosted-panel'
+import { CallWatcher } from '@/main/meetings/call-watcher'
+import { askConsent } from '@/main/meetings/consent'
+import { watchMicrophoneUse } from '@/main/meetings/microphone-use'
+import { MeetingNotifier } from '@/main/meetings/notifier'
+import { MeetingPill } from '@/main/meetings/pill'
+import { createMeetingService } from '@/main/meetings/service'
+import { MeetingWindow } from '@/main/meetings/window'
+import { pillView, REFUSALS } from '@/main/meetings/wording'
+import { isAppOrigin } from '@/main/navigation'
+import type { PillCommand } from '@/shared/meeting-pill'
+
+/** Colors the dot beside Sim's icon in the menu bar. */
+const RED_DOT = '\u001b[31m●\u001b[0m'
+const PAUSED_DOT = '○'
+
+export interface MeetingsDeps {
+  userDataPath: string
+  config: ConfigStore
+  origin: () => string
+  appSession: () => Session
+  accountDataAvailable: () => boolean
+  readOrganizationId: () => Promise<string | null>
+  /** The pages of Sim's own that are open in full windows. */
+  appPages: () => WebContents[]
+  openMainWindow: (route?: string) => void
+  /** Something the tray shows has changed. */
+  onTrayChanged: () => void
+  preferences: () => DesktopPreferences
+  panelHost: HostedPanelHost
+}
+
+/**
+ * Everything this Mac does about meetings: the recording itself, and the pill, window, tray
+ * items, notifications and shortcuts that show and control it. Until Sim says this person can
+ * record, none of it can be seen.
+ */
+export function createMeetings(deps: MeetingsDeps) {
+  const { config } = deps
+  /** The person hid the pill, until there is something new to show. */
+  let pillHidden = false
+  let hasAnswer = false
+  let shownRecording: DesktopMeetingRecording | null = null
+  let pillTimer: NodeJS.Timeout | null = null
+  let stopWatchingCalls: (() => void) | null = null
+
+  const notifier = new MeetingNotifier({ preferences: deps.preferences })
+
+  const service = createMeetingService({
+    userDataPath: deps.userDataPath,
+    origin: deps.origin,
+    appSession: deps.appSession,
+    accountDataAvailable: deps.accountDataAvailable,
+    readOrganizationId: deps.readOrganizationId,
+    askConsent,
+    onRecording: showRecording,
+    onTranscript: (event: DesktopMeetingTranscriptEvent) => {
+      for (const page of pages()) page.send('meetings:transcript', event)
+    },
+    onAccess: (access) => {
+      stopWatchingCalls?.()
+      calls.reset()
+      stopWatchingCalls = access ? watchMicrophoneUse((users) => calls.update(users)) : null
+      calls.recordingChanged()
+      if (!access) notifier.close()
+      bindShortcuts()
+      deps.onTrayChanged()
+    },
+  })
+
+  const calls = new CallWatcher({
+    isRecording: () => service.isRecording(),
+    isSim: (pid) => app.getAppMetrics().some((process) => process.pid === pid),
+    onCall: (name) =>
+      notifier.show({
+        title: "Looks like you're in a call. Record?",
+        body: name,
+        action: { label: 'Record', run: () => void record() },
+      }),
+    onCallEnded: () => void service.stop('call_ended'),
+  })
+
+  const pill = new MeetingPill({
+    position: {
+      get: () => config.get('meetingPillPosition'),
+      set: (position) => config.set('meetingPillPosition', position),
+    },
+    onCommand: runPillCommand,
+  })
+
+  const meetingWindow = new MeetingWindow({
+    ...deps.panelHost,
+    origin: deps.origin,
+    docked: {
+      get: () => config.get('meetingWindowDocked') === true,
+      set: (docked) => config.set('meetingWindowDocked', docked),
+    },
+    openPage: deps.openMainWindow,
+    onAnswer: () => {
+      hasAnswer = !meetingWindow.visible
+      showPill()
+    },
+    onShown: () => {
+      hasAnswer = false
+      showPill()
+    },
+    onMinimized: () => {
+      pillHidden = false
+      showPill()
+    },
+  })
+
+  const shortcuts = {
+    record: new GlobalShortcut('record a meeting', () => {
+      if (service.isRecording()) void service.stop()
+      else void record()
+    }),
+    hide: new GlobalShortcut('hide a meeting', () => {
+      if (meetingWindow.visible) {
+        meetingWindow.hide()
+        pillHidden = false
+      } else {
+        pillHidden = !pillHidden
+      }
+      showPill()
+    }),
+  }
+
+  /** The pages that follow the recording. */
+  function pages(): WebContents[] {
+    const own = meetingWindow.webContents()
+    const all = own ? [...deps.appPages(), own] : deps.appPages()
+    return all.filter((page) => isAppOrigin(page.getURL(), deps.origin()))
+  }
+
+  function showRecording(recording: DesktopMeetingRecording | null): void {
+    const before = shownRecording
+    shownRecording = recording
+    for (const page of pages()) page.send('meetings:recording', recording)
+    calls.recordingChanged()
+
+    const isNew =
+      recording?.meetingId !== before?.meetingId || recording?.capture !== before?.capture
+    // Hiding it is no reason not to hear that the recording started, or ended by itself.
+    if (isNew || (recording?.notice && recording.notice !== before?.notice)) pillHidden = false
+    if (isNew) hasAnswer = false
+    if (isNew && recording?.phase === 'recording') notifier.close()
+    if (recording?.prompt !== before?.prompt) notifyPrompt(recording?.prompt ?? null)
+    if (!recording) meetingWindow.close()
+    showPill()
+    if (isNew || recording?.phase !== before?.phase) deps.onTrayChanged()
+  }
+
+  function notifyPrompt(prompt: DesktopMeetingRecording['prompt']): void {
+    if (prompt === 'still_recording') {
+      notifier.show({
+        title: 'Still recording?',
+        action: { label: 'Keep recording', run: () => service.keepRecording() },
+      })
+    } else if (prompt === 'stopping_soon') {
+      notifier.show({ title: 'Recording stops in 10 minutes' })
+    } else {
+      notifier.close()
+    }
+  }
+
+  function showPill(): void {
+    if (pillTimer) clearTimeout(pillTimer)
+    pillTimer = null
+    const recording = service.getRecording()
+    const resumableMs = recording?.resumableUntil
+      ? Date.parse(recording.resumableUntil) - Date.now()
+      : 0
+    const over = recording?.phase === 'stopped' && resumableMs <= 0 && !recording.notice
+    if (!recording || over || pillHidden) {
+      pill.hide()
+      return
+    }
+    pill.show(pillView(recording, hasAnswer))
+    if (resumableMs > 0) pillTimer = setTimeout(showPill, resumableMs)
+  }
+
+  function runPillCommand(command: PillCommand): void {
+    switch (command) {
+      case 'pause':
+        service.pause()
+        break
+      case 'resume':
+        void resume()
+        break
+      case 'stop':
+        void service.stop()
+        break
+      case 'open':
+        openWindow()
+        break
+      case 'dismiss':
+        pillHidden = true
+        showPill()
+        break
+      case 'keep-recording':
+        service.keepRecording()
+        break
+      case 'retry-me':
+        service.retryTrack('me')
+        break
+      case 'retry-others':
+        service.retryTrack('others')
+        break
+      case 'sign-in':
+        deps.openMainWindow()
+        break
+    }
+  }
+
+  function openWindow(): void {
+    const recording = service.getRecording()
+    if (!recording) return
+    meetingWindow.open({ organizationId: recording.organizationId, id: recording.meetingId })
+  }
+
+  async function record(takeover = false): Promise<void> {
+    const access = service.access()
+    if (!access) return
+    const result = await service.record({ organizationId: access.organizationId, takeover })
+    if (result.ok) return
+    if (result.reason !== 'recording_elsewhere') return explain(result)
+    const { response } = await showShellDialog({
+      message: "You're recording on another Mac.",
+      buttons: ['Stop that one and start here', 'Cancel'],
+      defaultId: 0,
+      cancelId: 1,
+      floating: true,
+    })
+    if (response === 0) await record(true)
+  }
+
+  async function resume(): Promise<void> {
+    await explain(await service.resume())
+  }
+
+  async function explain(result: DesktopMeetingActionResult): Promise<void> {
+    const message = result.ok ? undefined : REFUSALS[result.reason]
+    if (message) await showShellDialog({ message, buttons: ['OK'], floating: true })
+  }
+
+  function bindShortcuts(): void {
+    const allowed = service.access() !== null
+    shortcuts.record.bind(allowed ? readMeetingShortcut(config, 'record') : null)
+    shortcuts.hide.bind(allowed ? readMeetingShortcut(config, 'hide') : null)
+  }
+
+  return {
+    ...service,
+    openWindow,
+    bindShortcuts,
+    /** As desktop settings shows them; null while this person cannot record. */
+    shortcuts(): DesktopPreferences['meetingShortcuts'] | null {
+      if (!service.access()) return null
+      return {
+        record: {
+          shortcut: readMeetingShortcut(config, 'record'),
+          available: shortcuts.record.isAvailable(),
+        },
+        hide: {
+          shortcut: readMeetingShortcut(config, 'hide'),
+          available: shortcuts.hide.isAvailable(),
+        },
+      }
+    },
+    /** Beside Sim's icon in the menu bar, for as long as a meeting is being recorded. */
+    trayTitle(): string {
+      if (!service.isRecording()) return ''
+      return service.getRecording()?.phase === 'paused' ? PAUSED_DOT : RED_DOT
+    },
+    trayItems(): MenuItemConstructorOptions[] {
+      const recording = service.getRecording()
+      const open = { label: 'Open Meeting', click: openWindow }
+      const stop = { label: 'Stop Recording', click: () => void service.stop() }
+      if (recording?.phase === 'recording') {
+        return [{ label: 'Pause Recording', click: () => service.pause() }, stop, open]
+      }
+      if (recording?.phase === 'paused') {
+        return [{ label: 'Resume Recording', click: () => void resume() }, stop, open]
+      }
+      if (!service.access()) return []
+      const start = { label: 'Record Meeting', click: () => void record() }
+      const resumable =
+        recording?.resumableUntil && Date.parse(recording.resumableUntil) > Date.now()
+      return resumable
+        ? [{ label: 'Resume Recording', click: () => void resume() }, start]
+        : [start]
+    },
+    /** The meeting window's page, for checks that must see every app page before a relaunch. */
+    webContents: () => meetingWindow.webContents(),
+    /** Lets go of what belongs to the app rather than to a recording, as it quits. */
+    quit(): void {
+      stopWatchingCalls?.()
+      for (const shortcut of Object.values(shortcuts)) shortcut.bind(null)
+    },
+  }
+}
+
+export type Meetings = ReturnType<typeof createMeetings>

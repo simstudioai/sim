@@ -31,6 +31,7 @@ const TRANSCRIPTION_OUTAGE_MS = 2 * MINUTE_MS
 const HEARTBEAT_MS = 30_000
 const TICK_MS = 5_000
 const START_ATTEMPTS = 3
+const FLUSH_MS = 1_000
 const START_RETRY_MS = 1_000
 
 const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
@@ -48,6 +49,8 @@ const FAILED_TO_START: Record<MeetingRequestFailure, DesktopMeetingRefusal> = {
 export interface MeetingCapture {
   start(elapsedMs: number): void
   sync(elapsedMs: number): void
+  /** Has what is being said right now reported. */
+  flush(): Promise<void>
   /** Stops hearing, once what was still being said has been reported. */
   halt(): Promise<void>
   /** Stops hearing at once. */
@@ -140,7 +143,7 @@ export class MeetingRecorder {
       .filter(({ stage }) => stage === 'stopped')
       .at(-1)
     if (stopped) this.offerResume(stopped)
-    this.uploader.sendNow()
+    void this.uploader.sendNow()
   }
 
   state(): DesktopMeetingRecording | null {
@@ -222,6 +225,13 @@ export class MeetingRecorder {
     this.changed()
   }
 
+  /** Has Sim store what is being said right now, as far as that takes no more than a second. */
+  async flush(): Promise<void> {
+    if (this.meeting?.phase !== 'recording') return
+    const stored = this.deps.capture.flush().then(() => this.uploader.sendNow())
+    await Promise.race([stored, sleep(FLUSH_MS)])
+  }
+
   /** The Mac is about to sleep. */
   suspend(): void {
     this.meeting?.clock.suspend()
@@ -235,7 +245,7 @@ export class MeetingRecorder {
     this.deps.capture.sync(meeting.clock.now())
     this.tick()
     if (this.live()) this.beat()
-    this.uploader.sendNow()
+    void this.uploader.sendNow()
   }
 
   /** Lets go of the account at once. What the outbox holds is for the caller to keep or delete. */
@@ -482,7 +492,7 @@ export class MeetingRecorder {
       this.reachable = true
       meeting.title = title
       this.changed()
-      if (!wasReachable) this.uploader.sendNow()
+      if (!wasReachable) void this.uploader.sendNow()
     } catch (error) {
       if (!(error instanceof MeetingRequestError) || this.disposed) return
       // Answers a recording that has since ended, or ended and resumed.
@@ -618,7 +628,7 @@ export class MeetingRecorder {
       return
     }
     this.deps.outbox.setStage(meeting.id, stage)
-    this.uploader.sendNow()
+    void this.uploader.sendNow()
   }
 
   /** Ends the recording at once, keeping nothing more of it. */
@@ -627,7 +637,7 @@ export class MeetingRecorder {
     if (!meeting || meeting.phase === 'stopped') return
     this.deps.capture.abort()
     this.close(meeting, 'stopped', notice)
-    this.uploader.sendNow()
+    void this.uploader.sendNow()
   }
 
   private close(

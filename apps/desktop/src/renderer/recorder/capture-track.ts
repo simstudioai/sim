@@ -63,6 +63,11 @@ export class CaptureTrack {
     this.placer = new ChunkPlacer()
   }
 
+  /** Settles what is being said right now. */
+  async flush(): Promise<void> {
+    await this.speech?.flush()
+  }
+
   /** Stops hearing, once its last words are in. */
   async finish(): Promise<void> {
     this.generation += 1
