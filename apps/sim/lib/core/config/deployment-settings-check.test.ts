@@ -41,6 +41,12 @@ describe('deploymentSettingProblems', () => {
     expect(deploymentSettingProblems({ ...valid, DATABASE_URL: undefined })).toEqual([])
   })
 
+  it('names an encryption key padded with whitespace, which the app rejects', () => {
+    expect(deploymentSettingProblems({ ...valid, ENCRYPTION_KEY: `${'a'.repeat(64)}\n` })).toEqual([
+      'ENCRYPTION_KEY must be 64 hex characters (openssl rand -hex 32)',
+    ])
+  })
+
   it('does not hold an optional secret such as CRON_SECRET to the 32-character minimum', () => {
     expect(deploymentSettingProblems({ ...valid, CRON_SECRET: 'short-but-working' })).toEqual([])
   })

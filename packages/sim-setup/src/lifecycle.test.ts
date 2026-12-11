@@ -112,6 +112,18 @@ describe('lifecycle exit codes and confirmation', () => {
     await expect(runLifecycle('status')).resolves.toBe(0)
   })
 
+  it('does not fail status for a Kubernetes release whose port-forwards are stopped', async () => {
+    mockSpawnSync.mockImplementation((command: string, args: string[]) => {
+      if (command === 'kubectl' && args[0] === 'config')
+        return { status: 0, stdout: 'kind-sim\n', stderr: '' }
+      if (command === 'helm' && args[0] === 'status') return { status: 0, stdout: '', stderr: '' }
+      return { status: 1, stdout: '', stderr: '' }
+    })
+    mockHttpHealth.mockImplementation(async () => false)
+
+    await expect(runLifecycle('status')).resolves.toBe(0)
+  })
+
   it('refuses down without a terminal or --yes instead of waiting for an answer', async () => {
     devInstallOnly()
     process.stdin.isTTY = false

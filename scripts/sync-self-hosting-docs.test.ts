@@ -52,6 +52,14 @@ describe('parseCronJobs', () => {
     )
     expect(() => parseCronJobs(withoutDescription)).toThrow('outboxProcess has no description')
   })
+
+  it('reads a job key with a hyphen or underscore instead of merging it into the previous job', () => {
+    const renamed = VALUES.replace('    outboxProcess:', '    outbox-process_v2:')
+    expect(parseCronJobs(renamed).map((job) => job.key)).toEqual([
+      'scheduleExecution',
+      'outbox-process_v2',
+    ])
+  })
 })
 
 describe('cron values', () => {

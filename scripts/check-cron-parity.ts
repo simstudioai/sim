@@ -77,7 +77,7 @@ export function parseCronJobs(valuesYaml: string): CronJob[] {
       continue
     }
     if (!inJobs) continue
-    const key = line.match(/^ {4}([a-zA-Z0-9]+):\s*$/)
+    const key = line.match(/^ {4}([a-zA-Z0-9_-]+):\s*$/)
     if (key) {
       finish()
       current = { key: key[1] }

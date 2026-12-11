@@ -546,21 +546,64 @@ describe('doctor live probes alongside the app self-check', () => {
     mockSelfCheckReport.mockReset()
   })
 
-  it('takes the database, migrations and Redis from the self-check report, and still probes realtime on its host port', async () => {
+  it('takes migrations and Redis from a passing self-check, and still probes pgvector and realtime from the host', async () => {
     mockSelfCheckReport.mockResolvedValue({
       status: 200,
       body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
     })
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: true,
+      migrations: { applied: 1, journal: 2 },
+    })
 
     const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
 
-    expect(mockPgProbe).not.toHaveBeenCalled()
     expect(mockRedisPing).not.toHaveBeenCalled()
     expect(findings.map((finding) => finding.message)).toEqual([
+      'database reachable',
       'app healthy on :3000',
       'realtime healthy on :3002',
       'self-check passed (database, migrations, redis, realtime)',
     ])
+  })
+
+  it('reports a database without pgvector even when the self-check passes', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: { ok: true, checks: ['database', 'migrations', 'redis', 'realtime'].map(passing) },
+    })
+    mockPgProbe.mockResolvedValueOnce({
+      ok: true,
+      pgvectorAvailable: false,
+      migrations: { applied: 2, journal: 2 },
+    })
+
+    const findings = await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: 'pgvector extension is not available on this Postgres',
+      })
+    )
+  })
+
+  it('keeps the host probe, and its fix, for a check the self-check failed', async () => {
+    mockSelfCheckReport.mockResolvedValue({
+      status: 200,
+      body: {
+        ok: false,
+        checks: [
+          ...['database', 'migrations', 'realtime'].map(passing),
+          { name: 'redis', status: 'fail', durationMs: 1, detail: 'ping failed' },
+        ],
+      },
+    })
+
+    await runChecks({ ...rootContext(values), live: true }, ['live'])
+
+    expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
   })
 
   it('probes from the host what the self-check skipped', async () => {
@@ -577,7 +620,6 @@ describe('doctor live probes alongside the app self-check', () => {
 
     await runChecks({ ...rootContext(values), live: true }, ['live'])
 
-    expect(mockPgProbe).not.toHaveBeenCalled()
     expect(mockRedisPing).toHaveBeenCalledWith(values.REDIS_URL)
   })
 

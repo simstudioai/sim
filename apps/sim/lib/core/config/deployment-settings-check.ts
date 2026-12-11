@@ -15,11 +15,12 @@ export function deploymentSettingProblems(values: Record<string, string | undefi
   for (const setting of DEPLOYMENT_SETTINGS) {
     if (!(setting.services as readonly string[]).includes('app')) continue
     if (setting.kind !== 'secret' && setting.kind !== 'hexKey') continue
-    const value = values[setting.key]?.trim()
-    if (!value) {
+    const value = values[setting.key]
+    if (!value?.trim()) {
       if (setting.required) problems.push(`${setting.key} is required`)
       continue
     }
+    // The raw value, as the app reads it: a key with stray whitespace fails there too.
     if (setting.kind === 'hexKey' && !isHexEncryptionKey(value)) {
       problems.push(`${setting.key} must be 64 hex characters (openssl rand -hex 32)`)
     }

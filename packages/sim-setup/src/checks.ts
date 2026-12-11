@@ -692,7 +692,11 @@ function migrateFix(compose: boolean): string {
     : 'cd packages/db && bun run db:migrate'
 }
 
-async function checkDatabase(sim: EnvFile, compose: boolean): Promise<Finding[]> {
+async function checkDatabase(
+  sim: EnvFile,
+  compose: boolean,
+  { judgeMigrations }: { judgeMigrations: boolean }
+): Promise<Finding[]> {
   const findings: Finding[] = []
   const dsn = sim.vars.get('DATABASE_URL')
   const dsnPassword = (() => {
@@ -725,33 +729,35 @@ async function checkDatabase(sim: EnvFile, compose: boolean): Promise<Finding[]>
           fix: 'use the pgvector/pgvector:pg17 image or install the extension',
         })
       }
-      const { applied, journal } = probe.migrations ?? {
-        applied: null,
-        journal: null,
-      }
-      if (applied === null) {
-        findings.push({
-          group: 'live',
-          status: 'fail',
-          message: 'migrations have never run on this database',
-          fix: migrateFix(compose),
-        })
-      } else if (journal !== null && applied < journal) {
-        findings.push({
-          group: 'live',
-          status: 'warn',
-          message: `database has ${applied}/${journal} migrations applied`,
-          fix: migrateFix(compose),
-        })
-      } else {
-        findings.push({
-          group: 'live',
-          status: 'pass',
-          message:
-            journal === null
-              ? `database has ${applied} migrations applied`
-              : `migrations up to date (${applied})`,
-        })
+      if (judgeMigrations) {
+        const { applied, journal } = probe.migrations ?? {
+          applied: null,
+          journal: null,
+        }
+        if (applied === null) {
+          findings.push({
+            group: 'live',
+            status: 'fail',
+            message: 'migrations have never run on this database',
+            fix: migrateFix(compose),
+          })
+        } else if (journal !== null && applied < journal) {
+          findings.push({
+            group: 'live',
+            status: 'warn',
+            message: `database has ${applied}/${journal} migrations applied`,
+            fix: migrateFix(compose),
+          })
+        } else {
+          findings.push({
+            group: 'live',
+            status: 'pass',
+            message:
+              journal === null
+                ? `database has ${applied} migrations applied`
+                : `migrations up to date (${applied})`,
+          })
+        }
       }
     }
   } else {
@@ -995,7 +1001,7 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
     })
   }
   const covered = new Set(
-    checks.filter((check) => check.status !== 'skip').map((check) => check.name)
+    checks.filter((check) => check.status === 'pass').map((check) => check.name)
   )
   const problems: Finding[] = checks.flatMap((check) =>
     check.status === 'fail' || check.status === 'warn'
@@ -1019,10 +1025,11 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
 }
 
 /**
- * The app's self-check is the authority on the database, migrations and Redis,
- * so their host probes run only for what it did not report: no CRON_SECRET, the
- * app down, or an image that predates it. Realtime is probed on its host port
- * regardless: the app reaches it internally, but browsers reach it there. Independent probes
+ * The app's self-check is the authority on migrations and Redis when it passes
+ * them, so the host probe skips what it passed; a failing check keeps its host
+ * probe for the fix. The database is always probed from the host for pgvector,
+ * which the self-check does not test, and realtime on its host port, which
+ * browsers use while the app reaches it internally. Independent probes
  * run concurrently, and results are concatenated in a fixed order so the report
  * stays deterministic regardless of which probe settles first.
  */
@@ -1036,7 +1043,7 @@ async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   ])
   const { covered } = selfCheck
   const [database, redis, realtime] = await Promise.all([
-    covered.has('database') && covered.has('migrations') ? [] : checkDatabase(sim, compose),
+    checkDatabase(sim, compose, { judgeMigrations: !covered.has('migrations') }),
     covered.has('redis') ? [] : checkRedis(sim),
     checkService('realtime', 3002, 'http://localhost:3002/health', compose),
   ])

@@ -868,7 +868,7 @@ async function reset(install: Install | null, yes: boolean): Promise<void> {
   p.note(`start fresh with ${theme.command('npx sim-setup')}`, 'Reset complete')
 }
 
-/** Prints what is installed and healthy; 1 when nothing is installed or a service is unhealthy. */
+/** Prints what is installed and healthy; 1 when nothing is installed or a local install is unhealthy. */
 async function status(): Promise<number> {
   const detection = await runDetection()
   const installs = scopeInstallsToInvocation(detectInstalls(detection))
@@ -913,7 +913,15 @@ async function status(): Promise<number> {
   console.log()
   console.log(` app (:3000)       ${app ? glyph.pass : glyph.fail}`)
   console.log(` realtime (:3002)  ${realtime ? glyph.pass : glyph.fail}`)
-  return app && realtime ? 0 : 1
+  // A Kubernetes release answers on these ports only while port-forwarding, so they say nothing
+  // about its health; only a local install's health decides the exit code.
+  const local = installs.some((install) => install.kind !== 'k8s')
+  if (!local) {
+    console.log(
+      `   ${theme.muted('Kubernetes answers here only while port-forwarding; check pods with kubectl.')}`
+    )
+  }
+  return !local || (app && realtime) ? 0 : 1
 }
 
 /** Runs a lifecycle command and returns the process exit code. */

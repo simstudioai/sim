@@ -10,6 +10,10 @@
         { "type": "number", "minimum": 0 }
       ]
     },
+    "wholeQuantity": {
+      "description": "A whole-number extended resource quantity such as nvidia.com/gpu: \"1\" or 1. Kubernetes rejects fractions.",
+      "anyOf": [{ "type": "string", "pattern": "^[0-9]+$" }, { "type": "integer", "minimum": 0 }]
+    },
     "resources": {
       "type": "object",
       "description": "Container resource limits and requests (cpu, memory, and extended resources such as nvidia.com/gpu).",
@@ -19,7 +23,7 @@
           "properties": {
             "cpu": { "$ref": "#/definitions/quantity" },
             "memory": { "$ref": "#/definitions/quantity" },
-            "nvidia.com/gpu": { "$ref": "#/definitions/quantity" }
+            "nvidia.com/gpu": { "$ref": "#/definitions/wholeQuantity" }
           }
         },
         "requests": {
@@ -191,6 +195,11 @@
             "SSO_TRUSTED_PROVIDER_IDS": {
               "type": "string",
               "description": "Comma-separated SSO provider IDs to trust for automatic account linking when an SSO sign-in matches an existing account's email. Only needed for IdPs that do not assert email_verified. Merged into Better Auth accountLinking.trustedProviders."
+            },
+            "NODE_ENV": {
+              "type": "string",
+              "enum": ["development", "test", "production"],
+              "description": "Runtime environment"
             },
             "RESEND_API_KEY": {
               "type": "string",
@@ -376,7 +385,11 @@
           "type": "object",
           "description": "Non-secret operational settings rendered as inline container env. Override a key here, or set it to null to remove it.",
           "properties": {
-            "NODE_ENV": { "description": "Runtime environment (development, test, or production)" },
+            "NODE_ENV": {
+              "type": ["string", "null"],
+              "enum": ["development", "test", "production", null],
+              "description": "Runtime environment; null removes it"
+            },
             "NEXT_TELEMETRY_DISABLED": { "description": "Disable Next.js telemetry" },
             "RATE_LIMIT_WINDOW_MS": { "description": "Rate limit window duration in milliseconds" },
             "RATE_LIMIT_FREE_SYNC": { "description": "Free tier sync API executions per minute" },

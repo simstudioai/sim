@@ -72,3 +72,21 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "resources.limits.cpu"
+
+  - it: rejects a fractional GPU limit, which Kubernetes refuses
+    template: deployment-ollama.yaml
+    set:
+      ollama.enabled: true
+      ollama.resources.limits:
+        nvidia.com/gpu: 0.5
+    asserts:
+      - failedTemplate:
+          errorPattern: "gpu"
+
+  - it: rejects an unknown NODE_ENV in app.env and app.envDefaults
+    template: deployment-app.yaml
+    set:
+      app.envDefaults.NODE_ENV: staging
+    asserts:
+      - failedTemplate:
+          errorPattern: "NODE_ENV"

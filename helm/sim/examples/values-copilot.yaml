@@ -70,7 +70,7 @@ copilot:
     #   COPILOT_SUBAGENT_MODEL: "claude-opus-5-5"
 
   # The bundled copilot Postgres is on by default. To use an external database instead, set
-  # copilot.postgresql.enabled=false and copilot.database.url (or database.existingSecretName).
+  # copilot.postgresql.enabled=false and copilot.database.url (or copilot.database.existingSecretName).
 
 # Optional: Configure ingress to expose copilot service
 # Uncomment if you need external access to copilot
