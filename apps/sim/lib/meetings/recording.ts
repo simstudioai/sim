@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName } from '@sim/utils/errors'
 import { and, eq, inArray, isNull, max, ne } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   holdMembership,
   type MeetingActor,
@@ -118,14 +118,45 @@ async function lockOwnMeeting(
   meetingId: string,
   strength: 'share' | 'update'
 ): Promise<Recording> {
-  const [row] = await tx
+  const [row] = await selectOwnMeeting(tx, actor, meetingId).for(strength)
+  return requirePresent(row)
+}
+
+function selectOwnMeeting(executor: DbOrTx, actor: MeetingActor, meetingId: string) {
+  return executor
     .select(recordingColumns)
     .from(meeting)
     .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
-    .for(strength)
+}
+
+function requirePresent(row: Recording | undefined): Recording {
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()
   return row
+}
+
+/** Refuses a message from before the meeting was resumed. */
+function requireCurrentCapture(row: Recording, capture: number): void {
+  if (row.capture === capture) return
+  throw isActive(row)
+    ? new MeetingConflictError('superseded', 'This meeting has since been resumed')
+    : ended(row)
+}
+
+/**
+ * How long the owner's meeting may go on recording this capture. Refused unless it is recording
+ * now: a paused one hears nothing, and its time is not counted.
+ */
+export async function remainingRecordingMs(
+  actor: MeetingActor,
+  input: { meetingId: string; capture: number }
+): Promise<number> {
+  const [found] = await selectOwnMeeting(db, actor, input.meetingId)
+  const row = requirePresent(found)
+  requireCurrentCapture(row, input.capture)
+  const remainingMs = row.startedAt.getTime() + MEETING_MAX_DURATION_MS - Date.now()
+  if (row.status !== 'recording' || remainingMs <= 0) throw ended(row)
+  return remainingMs
 }
 
 async function isTranscriptExpired(
@@ -373,11 +404,7 @@ export async function heartbeat(
     .transaction(async (tx) => {
       const now = new Date()
       const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
-      if (row.capture !== input.capture) {
-        throw isActive(row)
-          ? new MeetingConflictError('superseded', 'This meeting has since been resumed')
-          : ended(row)
-      }
+      requireCurrentCapture(row, input.capture)
       if (isSpent(row, now)) {
         return { row: isActive(row) ? await endCapture(tx, row, 'watchdog', now) : row }
       }
