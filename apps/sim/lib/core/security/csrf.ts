@@ -32,20 +32,19 @@ function approvedOrigins(request: NextRequest): Set<string> {
 
 /**
  * Whether a state-changing request rides a session cookie from a page this deployment does not
- * own, and must be refused. `SameSite=Lax` stops other sites' cookies but not a sibling subdomain
- * of the same site, and the JSON routes accept a `text/plain` body that needs no preflight, so
- * the browser's own `Sec-Fetch-Site` and `Origin` decide:
+ * own. `SameSite=Lax` stops other sites' cookies but not a sibling subdomain of the same site, and
+ * the JSON routes accept a `text/plain` body that needs no preflight, so the browser's own
+ * `Sec-Fetch-Site` and `Origin` decide:
  *
  * - `same-origin` or `none` (typed into the address bar, or sent by the desktop app's main
  *   process) passes.
  * - An `Origin` on the approved list passes; `same-site` alone does not.
  * - A request with neither header is not from a browser page, so it cannot be a forgery.
- * - Anything else is refused, including `Origin: null` from a sandboxed frame.
+ * - Anything else is foreign, including `Origin: null` from a sandboxed frame.
  *
- * Requests without a session cookie pass untouched: signed webhooks, cross-site embeds and
- * identity-provider callbacks, which `SameSite=Lax` never sends the cookie to. So do requests
- * carrying an API key or bearer token, which authenticate with that instead: a page can attach
- * those headers only after a CORS preflight the app approved, so they cannot be a forgery.
+ * Requests without a session cookie pass untouched. So do requests carrying an API key or bearer
+ * token, which authenticate with that instead: a page can attach those headers only after a CORS
+ * preflight the app approved, so they cannot be a forgery.
  */
 export function isForeignSessionMutation(request: NextRequest): boolean {
   if (!UNSAFE_METHODS.has(request.method)) return false
@@ -56,6 +55,15 @@ export function isForeignSessionMutation(request: NextRequest): boolean {
   const origin = request.headers.get('origin')
   if (origin === null) return fetchSite !== null
   return !approvedOrigins(request).has(origin)
+}
+
+/**
+ * Removes the session cookie from a request to a public endpoint that other sites' pages may post
+ * to, so it runs as an anonymous visitor rather than as whoever is signed in.
+ */
+export function dropSessionCookie(request: NextRequest): void {
+  const names = request.cookies.getAll().map(({ name }) => name)
+  request.cookies.delete(names.filter((name) => /better-auth[.-]session_token$/.test(name)))
 }
 
 /** The refusal for a request {@link isForeignSessionMutation} matches. */
