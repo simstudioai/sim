@@ -1377,7 +1377,7 @@ export interface DesktopMeetingRecording {
   /** `saving` while the Mac still holds lines Sim has not stored. */
   phase: 'recording' | 'paused' | 'saving' | 'stopped'
   startedAt: string
-  /** Time since the meeting first started, when this state was sent. */
+  /** Time since the meeting first started, when this state was sent, or up to its Stop. */
   elapsedMs: number
   /** Goes up each time the meeting is resumed after a stop. */
   capture: number
@@ -1436,6 +1436,11 @@ export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
       text: string
       startMs: number
       endMs: number
+      /**
+       * The number this line was first sent under, which Sim turned out to have another line under:
+       * nothing sent under that one holds any more.
+       */
+      replacesSeq?: number
     }
   /** Who spoke a line already sent. */
   | { type: 'speaker'; seq: number; speakerLabel: string }
@@ -1564,6 +1569,8 @@ export interface SimDesktopApi {
   desktopExecutor?: SimDesktopExecutorApi
   /** Records meetings. Present only where the shell can: macOS 14.2 or later. */
   meetings?: SimDesktopMeetingsApi
+  /** Why `meetings` is missing: this Mac's macOS. Without this, the shell predates meetings. */
+  meetingsNeedNewerMacos?: true
   /** Reads and selects Terminal.app or iTerm2 color profiles. Present only on macOS. */
   terminalThemes?: SimDesktopTerminalThemesApi
 }
