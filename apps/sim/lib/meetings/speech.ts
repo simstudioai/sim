@@ -27,6 +27,8 @@ export async function createSpeechSession(
     commit_strategy: 'vad',
     include_timestamps: 'true',
     multilang_mode: 'true',
+    /** Has it answer even silence, which is how the desktop knows its sound arrives. */
+    keepalive_interval_ms: '3000',
     /** Zero retention: people are told no audio is saved. */
     enable_logging: 'false',
     ...(track === 'others' ? { diarize: 'true' } : {}),

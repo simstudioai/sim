@@ -70,12 +70,16 @@ it('delivers half a minute held through an outage, once, over one slow connectio
   expect(opened).toBe(1)
 }, 40_000)
 
-it('finds another connection when one takes nothing, and loses nothing it had room for', async () => {
-  server.bytesPerSecond = 0
-  speak(30)
+it('finds another connection when one has gone without a word, and sends it all again', async () => {
+  speak(1)
+  await vi.waitFor(() => expect(heard(0)).toEqual(range(0, 4)), 5_000)
+  server.gone = true
+  speak(10)
+  const speaking = setInterval(() => speak(0.25), CHUNK_MS)
   await vi.waitFor(() => expect(events).toContainEqual(RECONNECTING), 25_000)
-  server.bytesPerSecond = Number.POSITIVE_INFINITY
-  await vi.waitFor(() => expect(heard(1)).toEqual(range(0, 120)), 25_000)
+  clearInterval(speaking)
+  server.gone = false
+  await vi.waitFor(() => expect(heard(1)).toEqual(range(0, chunks)), 25_000)
   expect(opened).toBe(2)
   expect(events.filter(({ type }) => type === 'line')).toEqual([])
 }, 60_000)

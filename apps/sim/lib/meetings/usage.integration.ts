@@ -284,6 +284,7 @@ describe('speech sessions', () => {
       commit_strategy: 'vad',
       include_timestamps: 'true',
       multilang_mode: 'true',
+      keepalive_interval_ms: '3000',
       enable_logging: 'false',
       diarize: 'true',
       token: 'single-use',
