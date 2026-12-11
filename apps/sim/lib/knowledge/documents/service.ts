@@ -2932,16 +2932,54 @@ export async function createDocumentRecords(
   return returnData
 }
 
+interface DocumentListFilter {
+  enabledFilter?: 'all' | 'enabled' | 'disabled'
+  search?: string
+  tagFilters?: TagFilterCondition[]
+}
+
+/**
+ * The documents a filtered list shows. The list and the bulk operations made
+ * from it share this, so a bulk operation can never reach a document its list
+ * would not have shown.
+ */
+function documentListConditions(
+  knowledgeBaseId: string,
+  { enabledFilter, search, tagFilters = [] }: DocumentListFilter
+): (SQL | undefined)[] {
+  const conditions: (SQL | undefined)[] = [
+    eq(document.knowledgeBaseId, knowledgeBaseId),
+    eq(document.userExcluded, false),
+    isNull(document.archivedAt),
+    isNull(document.deletedAt),
+  ]
+
+  if (enabledFilter === 'enabled') {
+    conditions.push(eq(document.enabled, true))
+  } else if (enabledFilter === 'disabled') {
+    conditions.push(eq(document.enabled, false))
+  }
+
+  if (search) {
+    conditions.push(searchFilter(document.filename, search))
+  }
+
+  for (const filter of tagFilters) {
+    const condition = buildTagFilterCondition(filter)
+    if (!condition) throw uncompilableTagFilterError(filter)
+    conditions.push(condition)
+  }
+
+  return conditions
+}
+
 export async function getDocuments(
   knowledgeBaseId: string,
-  options: {
-    enabledFilter?: 'all' | 'enabled' | 'disabled'
-    search?: string
+  options: DocumentListFilter & {
     limit?: number
     offset?: number
     sortBy?: DocumentSortField
     sortOrder?: SortOrder
-    tagFilters?: TagFilterCondition[]
   },
   requestId: string,
   access: KnowledgeReadAccess
@@ -2993,40 +3031,9 @@ export async function getDocuments(
     hasMore: boolean
   }
 }> {
-  const {
-    enabledFilter = 'all',
-    search,
-    limit = 50,
-    offset = 0,
-    sortBy = 'filename',
-    sortOrder = 'asc',
-    tagFilters,
-  } = options
+  const { limit = 50, offset = 0, sortBy = 'filename', sortOrder = 'asc' } = options
 
-  const whereConditions: (SQL | undefined)[] = [
-    eq(document.knowledgeBaseId, knowledgeBaseId),
-    eq(document.userExcluded, false),
-    isNull(document.archivedAt),
-    isNull(document.deletedAt),
-  ]
-
-  if (enabledFilter === 'enabled') {
-    whereConditions.push(eq(document.enabled, true))
-  } else if (enabledFilter === 'disabled') {
-    whereConditions.push(eq(document.enabled, false))
-  }
-
-  if (search) {
-    whereConditions.push(searchFilter(document.filename, search))
-  }
-
-  if (tagFilters && tagFilters.length > 0) {
-    for (const filter of tagFilters) {
-      const condition = buildTagFilterCondition(filter)
-      if (!condition) throw uncompilableTagFilterError(filter)
-      whereConditions.push(condition)
-    }
-  }
+  const whereConditions = documentListConditions(knowledgeBaseId, options)
 
   const getOrderByColumn = () => {
     switch (sortBy) {
@@ -3900,7 +3907,7 @@ export async function bulkDocumentOperation(
 export async function bulkDocumentOperationByFilter(
   knowledgeBaseId: string,
   operation: 'enable' | 'disable' | 'delete',
-  enabledFilter: 'all' | 'enabled' | 'disabled' | undefined,
+  filter: DocumentListFilter,
   access: KnowledgeReadAccess,
   requestId: string
 ): Promise<{
@@ -3912,23 +3919,16 @@ export async function bulkDocumentOperationByFilter(
     deletedAt?: Date | null
   }>
 }> {
-  logger.info(
-    `Starting bulk ${operation} operation on all documents (filter: ${enabledFilter || 'all'}) in knowledge base ${knowledgeBaseId}`,
-    { requestId }
-  )
+  logger.info('Starting bulk operation on all matching documents', {
+    requestId,
+    operation,
+    knowledgeBaseId,
+    enabledFilter: filter.enabledFilter ?? 'all',
+    hasSearch: Boolean(filter.search),
+    tagFilterCount: filter.tagFilters?.length ?? 0,
+  })
 
-  const whereConditions = [
-    eq(document.knowledgeBaseId, knowledgeBaseId),
-    eq(document.userExcluded, false),
-    isNull(document.archivedAt),
-    isNull(document.deletedAt),
-  ]
-
-  if (enabledFilter === 'enabled') {
-    whereConditions.push(eq(document.enabled, true))
-  } else if (enabledFilter === 'disabled') {
-    whereConditions.push(eq(document.enabled, false))
-  }
+  const whereConditions = documentListConditions(knowledgeBaseId, filter)
 
   const updateResult: Array<{
     id: string
