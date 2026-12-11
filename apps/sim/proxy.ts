@@ -3,6 +3,7 @@ import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
+import { isForeignSessionMutation } from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
@@ -358,6 +359,20 @@ export function proxy(request: NextRequest) {
     const policy = resolveApiCorsPolicy(request)
     if (request.method === 'OPTIONS') {
       return buildPreflightResponse(policy)
+    }
+    if (isForeignSessionMutation(request)) {
+      logger.warn('Refused a session request from an unapproved origin', {
+        method: request.method,
+        path: url.pathname,
+        origin: request.headers.get('origin'),
+        fetchSite: request.headers.get('sec-fetch-site'),
+      })
+      const refused = NextResponse.json(
+        { error: 'This request must come from the app itself' },
+        { status: 403 }
+      )
+      applyCorsHeaders(refused, policy)
+      return refused
     }
     const response = NextResponse.next()
     applyCorsHeaders(response, policy)

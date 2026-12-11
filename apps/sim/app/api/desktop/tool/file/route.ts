@@ -18,6 +18,7 @@ import {
   readBrowserUploadFile,
   saveBrowserDownload,
 } from '@/lib/browser-agent/application/browser-file-transfer'
+import { isForeignSessionMutation } from '@/lib/core/security/csrf'
 import { PayloadSizeLimitError, readStreamToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { workspaceFileVfsPath } from '@/lib/uploads/contexts/workspace'
@@ -50,13 +51,22 @@ const readUploadFile = defineInternalBinaryRoute({
   }),
 })
 
-/** Off the proxy (see `proxy.ts`), so the dedicated MCP host is refused here, as the proxy would. */
-function notFoundOffAppHost(): NextResponse {
-  return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
+/**
+ * Off the proxy (see `proxy.ts`), so what the proxy would refuse is refused here: the dedicated
+ * MCP host, and a session mutation from an unapproved origin.
+ */
+function refusedByProxyRules(request: NextRequest): NextResponse | null {
+  if (isOffAppHost(request))
+    return NextResponse.json(withRequestId({ error: 'Not found' }), { status: 404 })
+  if (isForeignSessionMutation(request))
+    return NextResponse.json(withRequestId({ error: 'Forbidden' }), { status: 403 })
+  return null
 }
 
-export const POST: typeof readUploadFile = (request, context) =>
-  isOffAppHost(request) ? Promise.resolve(notFoundOffAppHost()) : readUploadFile(request, context)
+export const POST: typeof readUploadFile = (request, context) => {
+  const refused = refusedByProxyRules(request)
+  return refused ? Promise.resolve(refused) : readUploadFile(request, context)
+}
 
 /**
  * PUT /api/desktop/tool/file?toolCallId=…&name=…
@@ -67,7 +77,8 @@ export const POST: typeof readUploadFile = (request, context) =>
  * re-validates and claims that call.
  */
 export const PUT = withRouteHandler(async (request: NextRequest) => {
-  if (isOffAppHost(request)) return notFoundOffAppHost()
+  const refused = refusedByProxyRules(request)
+  if (refused) return refused
   let principal
   try {
     principal = await internalSessionAuth.authenticate()
