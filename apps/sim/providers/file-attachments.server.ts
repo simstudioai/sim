@@ -316,10 +316,25 @@ async function uploadGeminiFile(
 ): Promise<void> {
   const mimeType = inferAttachmentMimeType(file)
   const blob = await downloadFileForUpload(file, maxBytes)
+  file.providerFileUri = await uploadGeminiBlob(ai, blob, mimeType, file.name, removals, signal)
+}
 
+/**
+ * Uploads bytes to the Gemini Files API and waits until Gemini has processed them, returning the
+ * file URI to reference in a request. The removal is pushed onto `removals` as soon as Gemini
+ * names the file, so a caller that runs its removals deletes it even when processing fails.
+ */
+export async function uploadGeminiBlob(
+  ai: GoogleGenAI,
+  blob: Blob,
+  mimeType: string,
+  label: string,
+  removals: ProviderFileRemoval[],
+  signal?: AbortSignal
+): Promise<string> {
   let uploaded = await ai.files.upload({ file: blob, config: { mimeType, abortSignal: signal } })
   if (!uploaded.name) {
-    throw new Error(`Gemini upload for "${file.name}" returned no file name`)
+    throw new Error(`Gemini upload for "${label}" returned no file name`)
   }
   const uploadedName = uploaded.name
   removals.push(() => deleteGeminiFile(uploadedName, ai))
@@ -327,7 +342,7 @@ async function uploadGeminiFile(
   const deadline = Date.now() + GEMINI_PROCESSING_TIMEOUT_MS
   while (uploaded.state === FileState.PROCESSING) {
     if (Date.now() > deadline) {
-      throw new Error(`Gemini file processing timed out for "${file.name}"`)
+      throw new Error(`Gemini file processing timed out for "${label}"`)
     }
     await sleep(GEMINI_POLL_INTERVAL_MS)
     uploaded = await ai.files.get({ name: uploadedName })
@@ -335,11 +350,11 @@ async function uploadGeminiFile(
 
   if (uploaded.state === FileState.FAILED || !uploaded.uri) {
     throw new Error(
-      `Gemini file processing failed for "${file.name}": ${getErrorMessage(uploaded.error, 'unknown error')}`
+      `Gemini file processing failed for "${label}": ${getErrorMessage(uploaded.error, 'unknown error')}`
     )
   }
-  file.providerFileUri = uploaded.uri
-  logger.info(`Uploaded "${file.name}" to Gemini File API`, { fileUri: uploaded.uri })
+  logger.info(`Uploaded "${label}" to Gemini File API`, { fileUri: uploaded.uri })
+  return uploaded.uri
 }
 
 async function deleteGeminiFile(name: string, ai: GoogleGenAI): Promise<void> {

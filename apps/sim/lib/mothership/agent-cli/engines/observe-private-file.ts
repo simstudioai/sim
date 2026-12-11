@@ -1,5 +1,12 @@
 import { ContentRefusedError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  type MediaObservationScope,
+  type ObservedMedia,
+  observeMedia,
+  understandableMediaKind,
+  withMediaReason,
+} from '@/lib/mothership/agent-cli/engines/observe-media'
 import type { AgentCliFlags } from '@/lib/mothership/agent-cli/types'
 import { agentCliOk } from '@/lib/mothership/agent-cli/types'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
@@ -24,7 +31,7 @@ export async function observePrivateFile(
     source: 'sandbox' | 'upload' | 'knowledge' | 'project'
     fileId?: string
     contentType?: string
-    /** The bytes hold secrets whose text redaction a rendered image would bypass. */
+    /** The bytes hold secrets that text redaction cannot reach in an image, audio or video. */
     hasRecordedSecrets?: boolean
     knowledge?: {
       documentId: string
@@ -36,7 +43,8 @@ export async function observePrivateFile(
   },
   flags: AgentCliFlags,
   options: { offset?: number; limit?: number; visual?: boolean },
-  signal?: AbortSignal
+  /** Without a scope, audio and video stay binary: nobody is billed for listening. */
+  scope?: MediaObservationScope
 ) {
   const type = file.contentType ?? getMimeTypeFromExtension(getFileExtension(file.name))
   const metadata = {
@@ -59,7 +67,7 @@ export async function observePrivateFile(
       type,
       pages: typeof flags.pages === 'string' ? flags.pages : undefined,
       render: flags.render === true,
-      signal: signal,
+      signal: scope?.signal,
     })
     return {
       ...agentCliOk(
@@ -91,18 +99,56 @@ export async function observePrivateFile(
     return presentObservedText(metadata, extracted)
   }
   if (textRange) throw new OrchestrationError('validation', 'This file has no text decoder')
+  const mediaKind = understandableMediaKind(type)
+  /** Bytes holding resolved secrets never leave for a provider; they stay binary as before. */
+  const media =
+    mediaKind && scope && !file.hasRecordedSecrets
+      ? await observeMedia(
+          { size: file.buffer.length, type, load: async () => file.buffer },
+          mediaKind,
+          scope
+        )
+      : null
+  if (media?.ok) return presentObservedMedia(metadata, file.buffer.length, media)
   return agentCliOk(
     JSON.stringify({
       ...metadata,
       representation: 'binary',
       bytes: file.buffer.length,
       contentAvailable: false,
-      note:
+      note: withMediaReason(
+        media,
         file.source === 'project'
           ? 'Content was not inspected: this file has no model-readable decoder. Download its stored bytes to inspect it.'
           : file.source === 'knowledge'
             ? 'Content was not inspected: this original has no model-readable decoder.'
-            : 'Content was not inspected: this file has no model-readable decoder. Process its mounted sandbox path with run_code.',
+            : 'Content was not inspected: this file has no model-readable decoder. Process its mounted sandbox path with run_code.'
+      ),
+    })
+  )
+}
+
+/**
+ * An audio transcript or a video description, in the `text` representation every reader
+ * already understands. `derivedFrom` marks it as Gemini's account of the file, not its bytes.
+ */
+export function presentObservedMedia(
+  metadata: Record<string, unknown>,
+  byteCount: number,
+  media: ObservedMedia
+) {
+  return agentCliOk(
+    JSON.stringify({
+      ...metadata,
+      representation: 'text',
+      derivedFrom: media.derivedFrom,
+      model: media.model,
+      text: media.text,
+      truncated: media.truncated,
+      degraded: false,
+      degradedReason: null,
+      charCount: media.text.length,
+      byteCount,
     })
   )
 }

@@ -192,12 +192,18 @@ export const CHAT_ACCEPT_ATTRIBUTE = [
  * Accept attribute for the mothership copilot input only. Archives are scoped
  * here — NOT in {@link CHAT_ACCEPT_ATTRIBUTE} — because only the copilot flow
  * has zip handling (save_upload "extract"); a zip picked in a workflow or
- * deployed chat would flow into execution, where no parser exists.
+ * deployed chat would flow into execution, where no parser exists. Audio and
+ * video are listed because the copilot's file read transcribes and describes them.
  */
 export const MOTHERSHIP_ACCEPT_ATTRIBUTE = [
   CHAT_ACCEPT_ATTRIBUTE,
   ...SUPPORTED_ARCHIVE_MIME_TYPES,
   ...SUPPORTED_ARCHIVE_EXTENSIONS.map((ext) => `.${ext}`),
+  'audio/*',
+  'video/*',
+  ...new Set(
+    [...SUPPORTED_AUDIO_EXTENSIONS, ...SUPPORTED_VIDEO_EXTENSIONS].map((ext) => `.${ext}`)
+  ),
 ].join(',')
 
 export interface FileValidationError {
