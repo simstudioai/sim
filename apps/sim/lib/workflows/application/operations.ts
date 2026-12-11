@@ -629,6 +629,20 @@ export const workflowOperations = {
     contentDelivery: 'sourced',
     ...ALL_WORKFLOW_PRINCIPAL_POLICY,
   }),
+  /**
+   * Retrying failed runs from Logs: each starts a new run of its workflow's live
+   * deployment, from the failed step when the saved run allows it. Write, like
+   * running a chosen version, because it re-sends what the failed run's steps
+   * send; session-only until another surface needs it.
+   */
+  // permission-group-exempt: a retry is a new run of a deployed workflow, governed by workspace role as running it is
+  retryRuns: defineWorkspaceOperation({
+    id: 'workflows.runs.retry',
+    minimumRole: 'write',
+    workspaceApiKey: 'deny',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
   // permission-group-exempt: listing a workspace's paused runs is governed by workspace role, as reading one run is; logs.trace_spans withholds the pause points' resolved fields inside the list, not the right to read it
   listPausedRuns: defineWorkspaceOperation({
     id: 'workflows.runs.list_paused',

@@ -62,6 +62,7 @@ import {
   pickLatestCompletedMarker,
   pickLatestStartedMarker,
 } from '@/lib/logs/execution/progress-markers'
+import { describeSavedRunChanges } from '@/lib/logs/execution/saved-run-changes'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import { traceSpansHaveHandledErrors } from '@/lib/logs/execution/trace-spans/handled-errors'
 import {
@@ -1077,29 +1078,28 @@ export class ExecutionLogger {
     const redactedWorkflowInput =
       filteredWorkflowInput !== undefined ? redactApiKeys(filteredWorkflowInput) : undefined
 
+    const redactionPayload: RedactablePayload = {
+      traceSpans: [],
+      finalOutput: redactedFinalOutput,
+      ...(redactedWorkflowInput !== undefined ? { workflowInput: redactedWorkflowInput } : {}),
+      ...(builtExecutionData.error !== undefined ? { error: builtExecutionData.error } : {}),
+      ...(builtExecutionData.completionFailure !== undefined
+        ? { completionFailure: builtExecutionData.completionFailure }
+        : {}),
+      ...(builtExecutionData.trigger !== undefined ? { trigger: builtExecutionData.trigger } : {}),
+      ...(builtExecutionData.executionState !== undefined
+        ? { executionState: builtExecutionData.executionState }
+        : {}),
+      ...(builtExecutionData.environment !== undefined
+        ? { environment: builtExecutionData.environment }
+        : {}),
+      ...(builtExecutionData.correlation !== undefined
+        ? { correlation: builtExecutionData.correlation }
+        : {}),
+    }
     const pii = await this.applyPiiRedaction(
       existingLog?.workspaceId ?? null,
-      {
-        traceSpans: [],
-        finalOutput: redactedFinalOutput,
-        ...(redactedWorkflowInput !== undefined ? { workflowInput: redactedWorkflowInput } : {}),
-        ...(builtExecutionData.error !== undefined ? { error: builtExecutionData.error } : {}),
-        ...(builtExecutionData.completionFailure !== undefined
-          ? { completionFailure: builtExecutionData.completionFailure }
-          : {}),
-        ...(builtExecutionData.trigger !== undefined
-          ? { trigger: builtExecutionData.trigger }
-          : {}),
-        ...(builtExecutionData.executionState !== undefined
-          ? { executionState: builtExecutionData.executionState }
-          : {}),
-        ...(builtExecutionData.environment !== undefined
-          ? { environment: builtExecutionData.environment }
-          : {}),
-        ...(builtExecutionData.correlation !== undefined
-          ? { correlation: builtExecutionData.correlation }
-          : {}),
-      },
+      redactionPayload,
       {
         workflowId: existingLog?.workflowId ?? null,
         executionId,
@@ -1143,6 +1143,13 @@ export class ExecutionLogger {
       pii.executionState as SerializableExecutionState | undefined,
       builtExecutionData.executionState
     )
+    const savedRunChanges = describeSavedRunChanges({
+      usedInput: builtExecutionData.workflowInput,
+      savedInput: pii.workflowInput,
+      usedState: builtExecutionData.executionState,
+      savedState: safeExecutionState,
+      blockOutputsMasked: pii !== redactionPayload,
+    })
 
     /**
      * Duplicated top-level so the display projection can still rebuild its
@@ -1171,6 +1178,7 @@ export class ExecutionLogger {
       ...(pii.correlation !== undefined
         ? { correlation: pii.correlation as ExecutionData['correlation'] }
         : {}),
+      savedRunChanges,
     }
 
     // Bounded in-memory form. Returned to callers (notification delivery/events)

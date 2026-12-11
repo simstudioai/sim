@@ -44,6 +44,7 @@ import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import { executeWorkflowCore } from '@/lib/workflows/executor/execution-core'
+import { getExecutionStateForWorkflow } from '@/lib/workflows/executor/execution-state'
 import { handlePostExecutionPauseState } from '@/lib/workflows/executor/pause-persistence'
 import {
   isRecordedWorkflowFailure,
@@ -82,6 +83,15 @@ export function buildWorkflowCorrelation(
   }
 }
 
+/**
+ * A queued restart from a block. Only ids ride the payload: the worker reloads
+ * the source run's saved state, which can be far larger than a job payload.
+ */
+export interface QueuedRunFromBlock {
+  startBlockId: string
+  sourceExecutionId: string
+}
+
 export type WorkflowExecutionPayload = {
   workflowId: string
   principal: SerializedPrincipalV1
@@ -118,6 +128,8 @@ export type WorkflowExecutionPayload = {
    * payload; jobs queued without it run the active deployment.
    */
   pinnedDeploymentVersionId?: string
+  /** Validated by the enqueuing use case against the version the job runs. */
+  runFromBlock?: QueuedRunFromBlock
 }
 
 type LegacyWorkflowExecutionPayload = Omit<WorkflowExecutionPayload, 'principal'> & {
@@ -176,6 +188,21 @@ function parseWorkflowJobPrincipal(
     }
   }
   return { kind: 'system', serviceId: 'internal', workspaceId, workflowId }
+}
+
+/**
+ * The source run's saved state for a queued restart. Read when the job runs, so a
+ * source whose state is gone by then fails this run rather than starting it bare.
+ */
+async function loadQueuedRunFromBlock(queued: QueuedRunFromBlock, workflowId: string) {
+  const sourceSnapshot = await withDatabaseReadRetry(
+    () => getExecutionStateForWorkflow(queued.sourceExecutionId, workflowId),
+    { label: 'loadRunFromBlockSource' }
+  )
+  if (!sourceSnapshot) {
+    throw new Error('The run this retry restarts from no longer has saved state')
+  }
+  return { ...queued, sourceSnapshot }
 }
 
 /**
@@ -336,6 +363,10 @@ export async function executeWorkflowJob(
           []
         )
 
+        const runFromBlock = payload.runFromBlock
+          ? await loadQueuedRunFromBlock(payload.runFromBlock, workflowId)
+          : undefined
+
         const result = await executeWorkflowCore({
           snapshot,
           callbacks: {},
@@ -345,6 +376,7 @@ export async function executeWorkflowJob(
           abortSignal: timeoutController.signal,
           trustedInitialResolvedSecretTraceProvenance:
             payload.trustedInitialResolvedSecretTraceProvenance,
+          ...(runFromBlock ? { runFromBlock } : {}),
         })
 
         let timeoutError: ExecutionTimeoutError | undefined

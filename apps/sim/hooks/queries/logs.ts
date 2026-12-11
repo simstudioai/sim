@@ -20,6 +20,8 @@ import {
   getLogDetailContract,
   type ListLogsQuery,
   listLogsContract,
+  type RetryRunsBody,
+  retryRunsContract,
   type WorkflowLogDetail,
   type WorkflowLogSummary,
   type WorkflowStats,
@@ -644,6 +646,22 @@ export function useRetryExecution() {
       queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.details() })
       queryClient.invalidateQueries({ queryKey: logKeys.byExecutionAll() })
+      queryClient.invalidateQueries({ queryKey: logKeys.stats() })
+    },
+  })
+}
+
+/**
+ * Retries failed runs on their workflows' live deployments: from the failed step
+ * where the saved run allows it, or from the start when `from` is `start`. Each run
+ * reports whether its retry started.
+ */
+export function useRetryRuns() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: RetryRunsBody) => requestJson(retryRunsContract, { body }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: logKeys.lists() })
       queryClient.invalidateQueries({ queryKey: logKeys.stats() })
     },
   })
