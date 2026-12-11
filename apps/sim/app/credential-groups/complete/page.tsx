@@ -55,7 +55,7 @@ export default async function CredentialGroupCompletePage({
             ? 'Return to Slack to continue.'
             : integrationsHref
               ? 'Returning to Integrations.'
-              : 'Your accounts are ready to use. You can close this tab.')
+              : 'You can close this tab.')
         }
       />
       {(appLink || slackHref) && (

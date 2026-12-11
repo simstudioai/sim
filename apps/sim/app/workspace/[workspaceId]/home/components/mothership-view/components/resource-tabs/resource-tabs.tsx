@@ -356,7 +356,7 @@ export function ResourceTabs({
             requestBrowserOmniboxFocus(state.activeTabId, state.scopeId)
             selectResource(state.activeTabId)
           })
-          .catch(() => toast.error('Could not open a new browser tab. Please try again.'))
+          .catch(() => toast.error('Failed to open a browser tab. Try again.'))
         return
       }
       if (resource.type === 'terminal') {
@@ -366,7 +366,7 @@ export function ResourceTabs({
             selectResource(terminalResourceId(state.activeTerminalId))
             requestTerminalFocus(state.activeTerminalId)
           })
-          .catch(() => toast.error('Could not open a new terminal. Please try again.'))
+          .catch(() => toast.error('Failed to open a terminal. Try again.'))
         return
       }
       // The chat owner handles optimistic state and its single ordered persistence queue.
@@ -465,7 +465,7 @@ export function ResourceTabs({
       for (const r of targets) {
         if (r.type === 'terminal') {
           void closeTerminal(terminalIdFromResourceId(r.id), desktopScopeId).catch(() =>
-            toast.error('Could not close that terminal. Please try again.')
+            toast.error('Failed to close the terminal. Try again.')
           )
           continue
         }
@@ -578,7 +578,7 @@ export function ResourceTabs({
           terminalIdFromResourceId(moved.id),
           nativeIndex(),
           desktopScopeId
-        ).catch(() => toast.error('Could not reorder that terminal. Please try again.'))
+        ).catch(() => toast.error('Failed to move the terminal. Try again.'))
       }
     },
     [chatId, desktopScopeId, resources, onReorderResources]

@@ -133,12 +133,9 @@ export function InputMapping({
   if (!selectedWorkflowId) {
     return (
       <div className='flex h-32 items-center justify-center rounded-sm border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
-        <div className='text-center'>
-          <p className='text-[var(--text-secondary)] text-sm'>No workflow selected</p>
-          <p className='mt-1 text-[var(--text-muted)] text-xs'>
-            Select a workflow above to configure inputs
-          </p>
-        </div>
+        <p className='text-[var(--text-secondary)] text-sm'>
+          Select a workflow to configure inputs
+        </p>
       </div>
     )
   }

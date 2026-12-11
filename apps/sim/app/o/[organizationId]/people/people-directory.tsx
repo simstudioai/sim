@@ -167,7 +167,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
                   isLoading={departmentWaiting || departments.isPending}
                   error={departments.error?.message}
                   searchPlaceholder='Search departments...'
-                  emptyMessage='No departments match'
+                  emptyMessage='No departments found'
                   className='w-full'
                 />
                 {departments.isError && (
@@ -196,7 +196,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
         loadMoreFailed={people.isFetchNextPageError}
         emptyState={
           people.isPending || changingFilter ? (
-            <LoadingStatus>Loading people…</LoadingStatus>
+            <LoadingStatus>Loading people...</LoadingStatus>
           ) : people.isLoadingError || people.isRefetchError ? (
             <ResourceLoadError
               message={people.error.message}
@@ -204,7 +204,7 @@ export function PeopleDirectory({ organizationId }: PeopleProps) {
             />
           ) : !query && !hasDepartment ? (
             <EmptyState
-              title='No people to show'
+              title='No people yet'
               description='Organization members and people from a connected directory appear here.'
             />
           ) : (

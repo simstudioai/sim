@@ -55,12 +55,9 @@ const SNOWFLAKE_DESCRIPTOR = getTokenServiceAccountDescriptor(SNOWFLAKE_SERVICE_
 const SNOWFLAKE_DOCS_URL = 'https://docs.sim.ai/integrations/snowflake-service-account'
 const HOST_PATTERN = /^[a-z0-9][a-z0-9_.-]*\.snowflakecomputing\.(com|cn)$/i
 
-const AUTH_TYPE_HINTS: Record<SnowflakeAuthType, string> = {
-  workload_identity:
-    'No secret is stored. Sim signs a short-lived token your Snowflake service user trusts.',
-  key_pair:
-    'Sim stores the private key and signs a short-lived token with it for each run. Assign the public key to the user in Snowflake first.',
-  programmatic_access_token: 'Sim sends this token on every request.',
+const AUTH_TYPE_HINTS: Partial<Record<SnowflakeAuthType, string>> = {
+  workload_identity: 'No secret is stored.',
+  key_pair: 'Sim stores the private key. Assign the public key to the user in Snowflake first.',
 }
 
 /** Copy for the shared verification codes a key-pair save reports. */
@@ -79,9 +76,9 @@ function keylessErrorMessage(code: string): string | undefined {
     case 'invalid_credentials':
       return 'Snowflake did not accept Sim’s token. Check that a service user on this account was created with exactly the issuer and subject shown, that a network policy allows Sim to reach the account, and that no authentication policy blocks workload identity.'
     case 'site_not_found':
-      return "We couldn't find a Snowflake account at that host. It should look like myorg-myaccount.snowflakecomputing.com."
+      return 'No Snowflake account found at that host. It should look like myorg-myaccount.snowflakecomputing.com.'
     case 'provider_unavailable':
-      return "We couldn't reach Snowflake to verify this connection. Try again in a moment."
+      return 'Failed to reach Snowflake. Try again in a moment.'
     default:
       return undefined
   }
@@ -227,7 +224,7 @@ function SnowflakeAccountForm({
       setTokenError(
         SNOWFLAKE_DESCRIPTOR
           ? getTokenServiceAccountErrorMessage(SNOWFLAKE_DESCRIPTOR, code)
-          : 'Could not verify the credential. Check the details and try again.'
+          : 'Failed to verify the credential. Check the details and try again.'
       )
     }
   }
@@ -379,7 +376,7 @@ function SnowflakeAccountForm({
           <ChipModalField
             type='custom'
             title='Service user'
-            hint='An admin runs this once in the account, then grants the user a role and sets it as its default role, before you save. If SIM_WORKFLOWS already exists, change the name in the statement you run and in any follow-up GRANT or ALTER commands.'
+            hint='An admin runs this once before you save, then grants the user a role and makes it the default. If SIM_WORKFLOWS already exists, use another name in this and any later GRANT or ALTER commands.'
           >
             {(aria) => (
               <ChipTextarea

@@ -241,8 +241,8 @@ export function ConnectorSelectorField({
         context,
         message:
           result.status === 'partial'
-            ? 'There are too many results to select all. Select items individually or enter keys.'
-            : 'Could not load all options. Try again.',
+            ? 'Too many results to select all. Select items individually or enter keys.'
+            : 'Failed to load all options. Try again.',
       })
       return
     }
@@ -345,8 +345,8 @@ function getEmptyMessage(
     truncated: boolean
   }
 ): string {
-  if (state.error) return 'Could not load options. Try again.'
-  if (state.truncated) return 'No match — too many to list. Try a more exact term'
+  if (state.error) return 'Failed to load options. Try again.'
+  if (state.truncated) return 'Too many to list. Try a more exact term.'
   return `No ${noun} found`
 }
 

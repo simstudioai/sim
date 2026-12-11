@@ -108,10 +108,10 @@ export function useExportPeopleSyncIssues(organizationId: string) {
       }
     },
     onSuccess: ({ blob, fileName, truncated }) => {
-      if (truncated) toast.info('The export holds the first 100,000 warnings.')
+      if (truncated) toast.info('Only the first 100,000 warnings were exported.')
       saveBlob(blob, fileName)
     },
-    onError: () => toast.error('Could not export sync warnings.'),
+    onError: () => toast.error('Failed to export sync warnings. Try again.'),
   })
 }
 

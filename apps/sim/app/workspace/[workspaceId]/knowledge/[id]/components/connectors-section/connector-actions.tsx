@@ -73,7 +73,7 @@ function ConnectorActionMenuItem({ action, history }: ConnectorActionMenuItemPro
       onSelect={action.onSelect}
       disabled={action.disabled}
       aria-label={
-        action.disabled && action.tooltip ? `${action.text} — ${action.tooltip}` : action.text
+        action.disabled && action.tooltip ? `${action.text}: ${action.tooltip}` : action.text
       }
       aria-expanded={history?.expanded}
       aria-controls={history?.contentId}
@@ -114,14 +114,14 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         title='Remove connection'
         text={
           removal.requiresDocumentDeletion
-            ? 'This removes the connection, stops future syncs, and deletes its synced documents from Sim.'
-            : 'This removes the connection and stops future syncs. Synced documents remain unless you delete them below.'
+            ? 'Syncing will stop and its synced documents will be deleted from Sim.'
+            : 'Syncing will stop. Synced documents remain unless you delete them below.'
         }
         confirm={{
           label: 'Remove',
           pending: removal.pending,
           disabled: removal.disabled,
-          pendingLabel: 'Removing…',
+          pendingLabel: 'Removing...',
           onClick: removal.onConfirm,
         }}
       >

@@ -433,7 +433,7 @@
     "apps/sim/vitest.config.ts": 1
   },
   "text-size-literal": {
-    "apps/sim/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-client.tsx": 3,
+    "apps/sim/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-client.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/components/error/error.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-diagram.tsx": 2,

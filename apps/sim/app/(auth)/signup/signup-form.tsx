@@ -85,7 +85,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(emailValue.trim().toLowerCase())
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -263,7 +263,7 @@ function SignupFormContent({
       }
 
       if (trimmedName.length > 100) {
-        setNameErrors(['Name will be truncated to 100 characters. Please shorten your name.'])
+        setNameErrors(['Name must be 100 characters or less.'])
         setShowNameValidationError(true)
         setIsLoading(false)
         return
@@ -280,7 +280,7 @@ function SignupFormContent({
           captureEvent(posthog, 'signup_failed', {
             error_code: 'captcha_client_failure',
           })
-          setFormError('Captcha verification failed. Please try again.')
+          setFormError('Captcha verification failed. Try again.')
           setIsLoading(false)
           return
         }
@@ -304,7 +304,7 @@ function SignupFormContent({
             let errorCode = 'unknown'
             if (ctx.error.code?.includes('USER_ALREADY_EXISTS')) {
               errorCode = 'user_already_exists'
-              setEmailError('An account with this email already exists. Please sign in instead.')
+              setEmailError('An account with this email already exists. Sign in instead.')
             } else if (ctx.error.code === DISPOSABLE_EMAIL_ERROR_CODE) {
               errorCode = 'disposable_email'
               setEmailError(DISPOSABLE_EMAIL_MESSAGE)
@@ -313,12 +313,10 @@ function SignupFormContent({
               ctx.error.message?.includes('Email and password sign up is not enabled')
             ) {
               errorCode = 'signup_disabled'
-              errorMessage.push('Email signup is currently disabled.')
-              setEmailError(errorMessage[0])
+              setEmailError('Email sign-up is disabled.')
             } else if (ctx.error.code?.includes('INVALID_EMAIL')) {
               errorCode = 'invalid_email'
-              errorMessage.push('Please enter a valid email address.')
-              setEmailError(errorMessage[0])
+              setEmailError('Enter a valid email address.')
             } else if (ctx.error.code?.includes('PASSWORD_TOO_SHORT')) {
               errorCode = 'password_too_short'
               errorMessage.push('Password must be at least 8 characters long.')
@@ -331,12 +329,12 @@ function SignupFormContent({
               setShowValidationError(true)
             } else if (ctx.error.code?.includes('network')) {
               errorCode = 'network_error'
-              errorMessage.push('Network error. Please check your connection and try again.')
+              errorMessage.push('Network error. Check your connection and try again.')
               setPasswordErrors(errorMessage)
               setShowValidationError(true)
             } else if (ctx.error.code?.includes('rate limit')) {
               errorCode = 'rate_limited'
-              errorMessage.push('Too many requests. Please wait a moment before trying again.')
+              errorMessage.push('Too many requests. Wait a moment and try again.')
               setPasswordErrors(errorMessage)
               setShowValidationError(true)
             } else {
@@ -417,11 +415,11 @@ function SignupFormContent({
 
   return (
     <div className='au:space-y-[var(--auth-group-gap)]'>
-      <AuthHeader title='Create an account' description='Get started with Sim.' />
+      <AuthHeader title='Create an account' />
 
       {!emailSignupEnabled && !hasSocial && !ssoEnabled && (
         <AuthFormMessage type='error'>
-          No sign-in methods are enabled. Contact your administrator for access.
+          No sign-in methods are enabled. Contact your admin for access.
         </AuthFormMessage>
       )}
 
@@ -494,7 +492,7 @@ function SignupFormContent({
 
           <AuthSubmitButton
             loading={isLoading}
-            loadingLabel='Creating account…'
+            loadingLabel='Creating account...'
             disabled={!canSubmit}
           >
             Create account

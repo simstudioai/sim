@@ -1184,7 +1184,7 @@ export function Table({
       if (exported.status === 'completed') {
         await downloadExportResult(workspaceId, exported.id)
       } else {
-        toast.success('Export started — the download will begin when it finishes')
+        toast.success('Export started. The download will begin when it finishes.')
       }
       captureEvent(posthogRef.current, 'table_exported', {
         table_id: tableData.id,
@@ -1327,7 +1327,7 @@ export function Table({
                   ...(userPermissions.canAdmin
                     ? [
                         {
-                          label: 'Table Security',
+                          label: 'Table security',
                           icon: Lock,
                           onClick: () => setShowLockSettings(true),
                         },
@@ -1379,7 +1379,7 @@ export function Table({
         description: text,
         ...(canOpenLockSettings
           ? {
-              action: { label: 'Table Security', onClick: () => setShowLockSettings(true) },
+              action: { label: 'Table security', onClick: () => setShowLockSettings(true) },
               // An action would otherwise pin the toast open until dismissed.
               duration: BLOCKED_TOAST_MS,
             }
@@ -1842,7 +1842,7 @@ export function Table({
         title='Delete rows'
         text={`Delete ${deletingAll ? deletingAll.estimatedCount.toLocaleString() : 0} ${
           deletingAll?.estimatedCount === 1 ? 'row' : 'rows'
-        }${effectiveFilter ? ' matching the current filter' : ''}? This can't be undone.`}
+        }${effectiveFilter ? ' matching the current filter' : ''}? This cannot be undone.`}
         confirm={{
           label: 'Delete',
           pending: deleteRowsAsyncMutation.isPending,
@@ -1872,17 +1872,17 @@ export function Table({
         }}
         srTitle={
           deletingColumns && deletingColumns.length > 1
-            ? `Delete ${deletingColumns.length} Columns`
-            : 'Delete Column'
+            ? `Delete ${deletingColumns.length} columns`
+            : 'Delete column'
         }
         title={
           deletingColumns && deletingColumns.length > 1
-            ? `Delete ${deletingColumns.length} Columns`
-            : 'Delete Column'
+            ? `Delete ${deletingColumns.length} columns`
+            : 'Delete column'
         }
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           deletingColumns && deletingColumns.length > 1
             ? { text: `${deletingColumns.length} columns`, bold: true }
             : {
@@ -1895,10 +1895,10 @@ export function Table({
               },
           '? ',
           {
-            text: `This will remove all data in ${deletingColumns && deletingColumns.length > 1 ? 'these columns' : 'this column'}.`,
+            text: `All data in ${deletingColumns && deletingColumns.length > 1 ? 'these columns' : 'this column'} will be removed.`,
             error: true,
           },
-          ' You can undo this action.',
+          ' You can undo this.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1909,15 +1909,15 @@ export function Table({
         <ChipConfirmModal
           open={showDeleteTableConfirm}
           onOpenChange={setShowDeleteTableConfirm}
-          srTitle='Delete Table'
-          title='Delete Table'
+          srTitle='Delete table'
+          title='Delete table'
           defaultAction='dismiss'
           text={[
-            'Are you sure you want to delete ',
+            'Delete ',
             { text: tableData?.name ?? 'this table', bold: true },
             '? ',
             { text: `All ${tableData?.rowCount ?? 0} rows will be removed.`, error: true },
-            ' You can restore it from Recently Deleted in Settings.',
+            ' You can restore it from Recently deleted in Settings.',
           ]}
           confirm={{
             label: 'Delete',

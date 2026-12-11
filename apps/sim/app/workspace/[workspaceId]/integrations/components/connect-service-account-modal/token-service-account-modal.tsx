@@ -266,7 +266,9 @@ function TokenServiceAccountModalForm({
         getTokenServiceAccountErrorMessage(
           descriptor,
           code,
-          onSubmitCredentials ? getErrorMessage(err, 'Could not save this connection.') : undefined,
+          onSubmitCredentials
+            ? getErrorMessage(err, 'Failed to save connection. Try again.')
+            : undefined,
           authMethod ?? undefined
         )
       )

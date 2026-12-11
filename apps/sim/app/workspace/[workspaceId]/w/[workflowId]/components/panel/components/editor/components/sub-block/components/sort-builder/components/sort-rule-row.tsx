@@ -98,7 +98,7 @@ export function SortRuleRow({
       >
         <Button variant='ghost' onClick={onAdd} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add Sort</span>
+          <span className='sr-only'>Add sort</span>
         </Button>
         <Button
           variant='ghost'
@@ -107,7 +107,7 @@ export function SortRuleRow({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Sort</span>
+          <span className='sr-only'>Delete sort</span>
         </Button>
       </div>
     </div>

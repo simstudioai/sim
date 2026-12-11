@@ -547,9 +547,9 @@ console.log(limits);`
                 size='sm'
                 className='w-fit! min-w-[100px] rounded-md px-[9px] py-0.5!'
                 options={[
-                  { label: 'Start Execution', value: 'execute' },
-                  { label: 'Check Status', value: 'status' },
-                  { label: 'Usage Limits', value: 'rate-limits' },
+                  { label: 'Start execution', value: 'execute' },
+                  { label: 'Check status', value: 'status' },
+                  { label: 'Usage limits', value: 'rate-limits' },
                 ]}
                 value={asyncExampleType}
                 onChange={(value) => setAsyncExampleType(value as AsyncExampleType)}

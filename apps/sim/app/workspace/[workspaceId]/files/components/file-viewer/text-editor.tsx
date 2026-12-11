@@ -280,7 +280,7 @@ export const TextEditor = memo(function TextEditor({
     })
     if (admission.accepted) return true
     toast.warning('Paste would make this file too large to edit', {
-      description: `Inline editing supports files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. Import or replace the file to keep larger content available without loading it into the editor.`,
+      description: `You can edit files up to ${formatPasteLimit(PASTE_LIMITS.TEXT_EDITOR_BYTES)}. For larger content, import or replace the file.`,
     })
     return false
   }

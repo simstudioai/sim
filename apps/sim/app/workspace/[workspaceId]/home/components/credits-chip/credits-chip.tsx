@@ -51,7 +51,7 @@ function CreditsChipInner() {
 
   if (!canManageBilling) {
     const unavailableMessage = hostContext.hostOrganizationId
-      ? 'Contact an organization admin to manage this workspace’s billing.'
+      ? 'Ask an organization admin to manage billing.'
       : 'Only the workspace owner can manage billing.'
 
     return (
@@ -68,7 +68,7 @@ function CreditsChipInner() {
 
   return (
     <Chip
-      aria-label='Workspace credits remaining — upgrade plan'
+      aria-label='Workspace credits remaining, upgrade plan'
       onClick={() => router.push(upgradeHref)}
       onMouseEnter={prefetchUpgrade}
       onFocus={prefetchUpgrade}

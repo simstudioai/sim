@@ -98,8 +98,8 @@ export function ChangelogEmptyState() {
   return (
     <EmptyState
       graphic={<ChangelogGraphic />}
-      title='Changelog'
-      description='Sim publishes a release here when it ships changes to this workspace.'
+      title='No releases yet'
+      description='Releases appear here when Sim ships changes to this workspace.'
     />
   )
 }

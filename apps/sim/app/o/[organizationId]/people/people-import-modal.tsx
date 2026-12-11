@@ -204,7 +204,7 @@ function SourceImportModal({
     } catch (cause) {
       if (source !== 'file' && apply && isApiClientError(cause) && cause.status === 409)
         setPreview(null)
-      setError(getErrorMessage(cause, 'Could not import people data'))
+      setError(getErrorMessage(cause, 'Failed to import people data'))
     } finally {
       busy.current = false
       setReading(false)
@@ -257,13 +257,6 @@ function SourceImportModal({
                 </div>
               )}
             </ChipModalField>
-            {!done && (
-              <ChipModalDescription>
-                {source !== 'file'
-                  ? 'Import updates matching members’ profiles. If the directory changes, you’ll be asked to preview it again.'
-                  : 'Import applies these profile updates to matching members.'}
-              </ChipModalDescription>
-            )}
           </>
         ) : provider ? (
           <ProviderFields
@@ -314,8 +307,8 @@ function SourceImportModal({
         primaryAction={{
           label: pending
             ? preview
-              ? 'Importing…'
-              : 'Reading…'
+              ? 'Importing...'
+              : 'Reading...'
             : done
               ? 'Done'
               : preview

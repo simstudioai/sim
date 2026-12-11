@@ -72,9 +72,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
             </time>
           </div>
           {snapshot.truncated && (
-            <p className='text-[var(--text-muted)] text-caption'>
-              Partial capture. Some page text is omitted.
-            </p>
+            <p className='text-[var(--text-muted)] text-caption'>Some page text was left out.</p>
           )}
           <pre
             ref={setPreview}

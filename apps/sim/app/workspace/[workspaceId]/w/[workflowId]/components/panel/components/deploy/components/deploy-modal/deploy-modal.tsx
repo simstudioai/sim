@@ -187,7 +187,7 @@ export function DeployModal({
   const deploymentAttemptStatus = deploymentInfoData?.latestDeploymentAttempt?.status
   const attemptErrorMessage =
     deploymentInfoData?.latestDeploymentAttempt?.error?.message ??
-    (deploymentAttemptStatus === 'failed' ? 'Deployment preparation failed' : null)
+    (deploymentAttemptStatus === 'failed' ? 'Deployment failed' : null)
 
   const isWorkflowStillActive = (targetWorkflowId: string) => {
     return useWorkflowRegistry.getState().activeWorkflowId === targetWorkflowId
@@ -453,7 +453,7 @@ export function DeployModal({
         workflowId,
       })
       if (!checkResult.passed) {
-        setDeployError(checkResult.error || 'Pre-deploy validation failed')
+        setDeployError(checkResult.error || 'Failed to validate workflow')
         return
       }
 
@@ -547,12 +547,12 @@ export function DeployModal({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) handleCloseModal()
         }}
-        srTitle='Workflow Deployment'
+        srTitle='Workflow deployment'
         aria-describedby={descriptionId}
         size='lg'
         className='h-[76vh] [&>div]:h-full'
       >
-        <ChipModalHeader onClose={handleCloseModal}>Workflow Deployment</ChipModalHeader>
+        <ChipModalHeader onClose={handleCloseModal}>Workflow deployment</ChipModalHeader>
 
         <ChipModalBody>
           <p id={descriptionId} className='sr-only'>
@@ -653,11 +653,11 @@ export function DeployModal({
             hideCancel
             defaultAction='none'
             primaryAdjacentAction={{
-              label: 'Edit API Info',
+              label: 'Edit API info',
               onClick: () => setIsApiInfoModalOpen(true),
             }}
             primaryAction={{
-              label: 'Generate API Key',
+              label: 'Generate API key',
               onClick: () => setIsCreateKeyModalOpen(true),
               disabled: createButtonDisabled,
             }}
@@ -697,7 +697,7 @@ export function DeployModal({
                 }),
             }}
             primaryAction={{
-              label: mcpToolSubmitting ? 'Saving...' : 'Save Tool',
+              label: mcpToolSubmitting ? 'Saving...' : 'Save tool',
               type: 'submit',
               form: 'mcp-deploy-form',
               disabled: mcpToolSubmitting || !mcpToolCanSave,
@@ -715,9 +715,9 @@ export function DeployModal({
         srTitle='Undeploy API'
         title='Undeploy API'
         text={[
-          'Are you sure you want to undeploy this workflow? ',
+          'Undeploy this workflow? ',
           {
-            text: 'This will remove the API endpoint and make it unavailable to external users.',
+            text: 'Its API endpoint will be removed and external users will lose access.',
             error: true,
           },
         ]}
@@ -787,11 +787,11 @@ function StatusBadge({
           <p className='text-caption'>
             {isRetrying
               ? isDeployed
-                ? 'Retrying automatically. The current version stays live until cutover completes.'
-                : 'Retrying automatically. The workflow goes live once activation completes.'
+                ? 'Retrying automatically. The current version stays live until the new one is ready.'
+                : 'Retrying automatically. The workflow is not live yet.'
               : isDeployed
-                ? 'A new version is being prepared. The current version stays live until cutover completes.'
-                : 'Triggers and schedules are being registered. The workflow goes live once activation completes.'}
+                ? 'Preparing a new version. The current one stays live until it is ready.'
+                : 'Setting up triggers and schedules. The workflow is not live yet.'}
           </p>
         </Tooltip.Content>
       </Tooltip.Root>
@@ -807,11 +807,9 @@ function StatusBadge({
           </Badge>
         </Tooltip.Trigger>
         <Tooltip.Content side='top' className='max-w-[320px]'>
-          <p className='text-caption'>{attemptErrorMessage || 'Deployment preparation failed.'}</p>
+          <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
           <p className='text-caption'>
-            {isDeployed
-              ? 'The previously deployed version is still live.'
-              : 'The workflow remains undeployed.'}
+            {isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'}
           </p>
         </Tooltip.Content>
       </Tooltip.Root>

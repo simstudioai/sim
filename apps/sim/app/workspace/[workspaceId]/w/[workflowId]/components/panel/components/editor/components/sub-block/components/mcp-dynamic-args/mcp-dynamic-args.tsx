@@ -465,7 +465,7 @@ export function McpDynamicArgs({
             id: subBlockId,
             type: 'long-input',
             title: 'JSON arguments',
-            placeholder: 'JSON arguments or an upstream reference',
+            placeholder: 'JSON or a reference to another block',
           }}
           disabled={disabled}
           isPreview={isPreview}
@@ -486,7 +486,7 @@ export function McpDynamicArgs({
   if (selectedTool && !cachedSchema && !selectedToolConfig && isLoading) {
     return (
       <div className='rounded-lg border p-8 text-center'>
-        <p className='text-muted-foreground text-sm'>Loading tool schema…</p>
+        <p className='text-muted-foreground text-sm'>Loading parameters...</p>
       </div>
     )
   }
@@ -494,7 +494,7 @@ export function McpDynamicArgs({
   if (!toolSchema) {
     return (
       <p className='text-[var(--text-error)] text-small'>
-        Operation schema unavailable. Refresh or select an available operation.
+        This tool is unavailable. Refresh or select another.
       </p>
     )
   }
@@ -502,7 +502,7 @@ export function McpDynamicArgs({
   if (!toolSchema?.properties || Object.keys(toolSchema.properties).length === 0) {
     return (
       <div className='rounded-lg border p-8 text-center'>
-        <p className='text-muted-foreground text-sm'>This tool requires no parameters</p>
+        <p className='text-muted-foreground text-sm'>This tool has no parameters</p>
       </div>
     )
   }

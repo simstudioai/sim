@@ -356,8 +356,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     // The chip looks clickable, so refusing silently reads as a broken button.
     toast.error(
       resolved === null
-        ? `Couldn't find "${ref.title}" in this workspace`
-        : `Couldn't open "${ref.title}" — check your connection and try again`
+        ? `"${ref.title}" was not found in this workspace`
+        : `Failed to open "${ref.title}". Check your connection and try again.`
     )
     logger.warn('Ignored a resource chip that did not resolve', {
       type: ref.type,

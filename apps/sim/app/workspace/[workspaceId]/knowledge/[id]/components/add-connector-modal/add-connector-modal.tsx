@@ -477,7 +477,7 @@ export function AddConnectorModal({
         {!showCredentialPicker && credentialsError && rawCredentials.length === 0 && (
           <SettingsQueryErrorState
             error={credentialsError}
-            fallback='Could not load accounts'
+            fallback='Failed to load accounts'
             isRetrying={credentialsFetching}
             onRetry={() => void refetchCredentials()}
             variant='inline'
@@ -686,9 +686,7 @@ export function AddConnectorModal({
                   ))}
                   {filteredEntries.length === 0 && (
                     <SettingsEmptyState variant='inline'>
-                      {CONNECTOR_ENTRIES.length === 0
-                        ? 'No connectors available.'
-                        : `No sources found matching "${searchTerm}"`}
+                      {CONNECTOR_ENTRIES.length === 0 ? 'No sources available' : 'No sources found'}
                     </SettingsEmptyState>
                   )}
                 </div>
@@ -700,11 +698,11 @@ export function AddConnectorModal({
                 <GitLabPermissionTabs form={gitlabPermissions} disabled={isCreating} />
               )}
               {integrationAvailabilityError && (
-                <ChipModalField type='custom' title='Connection availability'>
+                <ChipModalField type='custom' title='Connection options'>
                   <SettingsQueryErrorState
                     error={integrationAvailabilityError}
                     isRetrying={isIntegrationAvailabilityFetching}
-                    fallback='Could not load connection availability'
+                    fallback='Failed to load connection options'
                     onRetry={() => void refetchIntegrationAvailability()}
                     variant='inline'
                   />
@@ -778,7 +776,7 @@ export function AddConnectorModal({
                       {credentialsError && rawCredentials.length === 0 ? (
                         <SettingsQueryErrorState
                           error={credentialsError}
-                          fallback='Could not load accounts'
+                          fallback='Failed to load accounts'
                           isRetrying={credentialsFetching}
                           onRetry={() => void refetchCredentials()}
                           variant='inline'
@@ -947,7 +945,7 @@ export function AddConnectorModal({
                   {!isSearchIndex && (!hasOptionalSetupFields || showMetadata) && (
                     <ChipModalField
                       type='custom'
-                      title='Sync Frequency'
+                      title='Sync frequency'
                       hint={
                         showGitLabPermissions && gitlabPermissions.mode === 'csv'
                           ? undefined
@@ -1005,15 +1003,15 @@ export function AddConnectorModal({
               primaryAction={{
                 label: isCreating
                   ? isMembersMode
-                    ? 'Creating…'
-                    : 'Connecting…'
+                    ? 'Creating...'
+                    : 'Connecting...'
                   : isMembersMode
                     ? scope.kind === 'organization'
                       ? (searchLabels?.add ?? 'Add connection')
-                      : 'Create & Invite'
+                      : 'Create and invite'
                     : liveSearch
                       ? 'Save connection'
-                      : 'Connect & Sync',
+                      : 'Connect and sync',
                 onClick: handleSubmit,
                 disabled: !canSubmit || isCreating || githubSetup.pending,
               }}

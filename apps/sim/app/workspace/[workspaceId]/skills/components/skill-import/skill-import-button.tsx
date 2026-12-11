@@ -28,8 +28,8 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
     try {
       onImport(await readSkillFile(file))
     } catch (error) {
-      toast.error("Couldn't import skill", {
-        description: getErrorMessage(error, 'Please try a .md or .zip file.'),
+      toast.error('Failed to import skill', {
+        description: getErrorMessage(error, 'Try a .md or .zip file.'),
       })
     } finally {
       setImporting(false)

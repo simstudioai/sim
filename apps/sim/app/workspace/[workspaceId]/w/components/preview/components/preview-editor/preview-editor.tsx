@@ -626,18 +626,13 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
         <Label className='mb-[6.5px] block pl-0.5 text-small'>{getConfigLabel()}</Label>
 
         {isCountMode ? (
-          <div>
-            <Input
-              type='text'
-              value={iterations.toString()}
-              onChange={() => {}}
-              disabled
-              className='mb-1'
-            />
-            <div className='text-[var(--text-tertiary)] text-micro'>
-              Enter a whole number greater than 0.
-            </div>
-          </div>
+          <Input
+            type='text'
+            value={iterations.toString()}
+            onChange={() => {}}
+            disabled
+            className='mb-1'
+          />
         ) : (
           <div className='relative'>
             <Code.Container>
@@ -692,7 +687,7 @@ interface PreviewEditorProps {
   loops?: Record<string, Loop>
   /** Parallel configurations for subflow blocks */
   parallels?: Record<string, Parallel>
-  /** When true, shows "Not Executed" badge if no executionData is provided */
+  /** When true, shows "Not run" badge if no executionData is provided */
   isExecutionMode?: boolean
   /** Child workflow snapshots keyed by snapshot ID (execution mode only) */
   childWorkflowSnapshots?: Record<string, WorkflowState>
@@ -1101,7 +1096,7 @@ function PreviewEditorContent({
           </span>
         </div>
         <div className='p-3'>
-          <p className='text-[var(--text-secondary)] text-small'>Block configuration not found.</p>
+          <p className='text-[var(--text-secondary)] text-small'>Block settings not found</p>
         </div>
       </div>
     )
@@ -1181,7 +1176,7 @@ function PreviewEditorContent({
               <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-[var(--border)] border-b px-3 py-2.5'>
                 <div className='flex items-center justify-between'>
                   <Badge variant='gray-secondary' size='sm' dot>
-                    Not Executed
+                    Not run
                   </Badge>
                 </div>
               </div>
@@ -1356,7 +1351,7 @@ function PreviewEditorContent({
               <div className='px-2 pt-3'>
                 <div className='subblock-content flex flex-col gap-[9.5px]'>
                   <div className='pl-0.5 text-[var(--text-primary)] text-small leading-none'>
-                    Workflow Preview
+                    Workflow preview
                   </div>
                   <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
                     {resolvedIsLoadingChildWorkflow ? (
@@ -1414,10 +1409,10 @@ function PreviewEditorContent({
                       <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
                         <span className='text-[var(--text-tertiary)] text-small'>
                           {isBlockNotExecuted
-                            ? 'Not Executed'
+                            ? 'Not run'
                             : isMissingChildWorkflow
                               ? DELETED_WORKFLOW_LABEL
-                              : 'Unable to load preview'}
+                              : 'Failed to load preview'}
                         </span>
                       </div>
                     )}
@@ -1464,9 +1459,7 @@ function PreviewEditorContent({
                 </div>
               ) : (
                 <div className='py-4 text-center'>
-                  <p className='text-[var(--text-secondary)] text-small'>
-                    No configurable fields for this block.
-                  </p>
+                  <p className='text-[var(--text-secondary)] text-small'>No configurable fields</p>
                 </div>
               )}
             </div>

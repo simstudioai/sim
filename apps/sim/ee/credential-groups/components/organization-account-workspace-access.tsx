@@ -52,13 +52,13 @@ export function OrganizationAccountWorkspaceAccess({
       {access.error ? (
         <SettingsQueryErrorState
           error={access.error}
-          fallback='Could not load workspace access'
+          fallback='Failed to load workspace access'
           isRetrying={access.isFetching}
           onRetry={() => void access.refetch()}
           variant='inline'
         />
       ) : !access.data ? (
-        <SettingsEmptyState variant='inline'>Loading workspace access…</SettingsEmptyState>
+        <SettingsEmptyState variant='inline'>Loading workspace access...</SettingsEmptyState>
       ) : (
         <WorkspaceAccessForm
           key={organizationId}
@@ -105,7 +105,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
       setEditor(null)
       toast.success('Workspace access updated')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not update workspace access'))
+      toast.error(getErrorMessage(error, 'Failed to update workspace access'))
     }
   }
   const saveGrant = (grant: Grant) => {
@@ -165,7 +165,7 @@ function WorkspaceAccessForm({ organizationId, access, searchTerm }: WorkspaceAc
         )}
         {!visibleWorkspaces.length ? (
           <SettingsEmptyState variant='inline'>
-            {normalizedSearch ? 'No workspaces match your search' : 'No workspaces have access'}
+            {normalizedSearch ? 'No workspaces found' : 'No workspaces have access'}
           </SettingsEmptyState>
         ) : (
           <div className={RESOURCE_LIST_STACK}>

@@ -73,7 +73,7 @@ export function SearchLandingHistory({
                   sources.map((source) => <SourceCard key={source.url} source={source} dense />)
                 ) : (
                   <p className='px-2 py-2 text-[var(--text-tertiary)] text-small'>
-                    Sources you open will appear here.
+                    No recently viewed sources
                   </p>
                 )}
               </div>
@@ -95,7 +95,7 @@ export function SearchLandingHistory({
                   ))
                 ) : (
                   <p className='px-2 py-2 text-[var(--text-tertiary)] text-small'>
-                    Your recent searches will appear here.
+                    No recent searches
                   </p>
                 )}
               </div>
@@ -104,7 +104,7 @@ export function SearchLandingHistory({
         )}
         {history.isError && (
           <div className='mt-6 flex items-center gap-2 px-4 text-[var(--text-tertiary)] text-small'>
-            Recent activity couldn’t load.
+            Failed to load recent activity
             <Chip onClick={() => void history.refetch()} disabled={history.isFetching}>
               Try again
             </Chip>

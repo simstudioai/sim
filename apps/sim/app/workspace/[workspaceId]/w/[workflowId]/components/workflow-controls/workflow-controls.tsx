@@ -93,7 +93,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
   return (
     <>
       <CanvasToolbar
-        fitLabel='Fit to View'
+        fitLabel='Fit to view'
         fitShortcut='⌘⇧F'
         onFit={handleFitToView}
         onContextMenu={handleContextMenu}

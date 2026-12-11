@@ -120,11 +120,8 @@ export function TablesEmptyState(props: TablesEmptyStateProps) {
   return (
     <EmptyState
       graphic={<TablesGraphic />}
-      title={content?.title ?? 'Tables'}
-      description={
-        content?.description ??
-        'Create a table to store structured data your agents can read and write.'
-      }
+      title={content?.title ?? 'No tables yet'}
+      description={content?.description ?? 'Store data your agents can read and write.'}
       action={
         <>
           {'onCreate' in props ? (

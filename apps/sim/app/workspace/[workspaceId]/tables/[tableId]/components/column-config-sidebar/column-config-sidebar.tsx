@@ -414,7 +414,7 @@ function ColumnConfigBody({
             disabled={saveDisabled}
             className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
           >
-            {saveDisabled ? 'Saving…' : 'Save'}
+            {saveDisabled ? 'Saving...' : 'Save'}
           </Button>
         )}
       </div>

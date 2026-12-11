@@ -835,7 +835,7 @@ function chatEffortMutationOptions(queryClient: QueryClient, chatId: string | un
     onError: (_error, _effort, context) => {
       if (!chatId || !context) return
       if (useMothershipEffortStore.getState().dropChatEffort(chatId, context.pick)) {
-        toast.error("Couldn't change reasoning effort")
+        toast.error('Failed to change reasoning effort')
       }
     },
     onSuccess: (_data, effort) => {

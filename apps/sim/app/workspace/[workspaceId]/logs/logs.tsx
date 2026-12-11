@@ -615,7 +615,7 @@ export default function Logs() {
       await retryExecution.mutateAsync({ workflowId, executionId })
       toast.success('Retry started')
     } catch {
-      toast.error('Failed to retry execution')
+      toast.error('Failed to retry run')
     }
   }, [])
 
@@ -1043,7 +1043,7 @@ export default function Logs() {
           <div className='py-1'>
             {suggestionType === 'filters' && (
               <div className='px-3 py-1.5 text-[var(--text-tertiary)] text-caption uppercase tracking-wide'>
-                SUGGESTED FILTERS
+                Suggested filters
               </div>
             )}
             {suggestions.map((suggestion, index) => (
@@ -1511,7 +1511,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
       </div>
 
       <div className='flex flex-col gap-[9px]'>
-        <span className='text-[var(--text-muted)] text-small'>Time Range</span>
+        <span className='text-[var(--text-muted)] text-small'>Time range</span>
         <div className='relative'>
           <ChipCombobox
             options={TIME_RANGE_OPTIONS}
@@ -1556,7 +1556,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
           onClick={handleClearFilters}
           className='h-[32px] w-full rounded-md'
         >
-          Clear All Filters
+          Clear all filters
         </Button>
       )}
     </div>

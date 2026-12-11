@@ -74,7 +74,7 @@ export function NoteMarkdownEditor({
       surface='bare'
       autoFocus
       autoFocusAt={openedAt}
-      placeholder="Add note, or press '/' for commands…"
+      placeholder="Add note, or press '/' for commands..."
       proseClassName={cn(NOTE_EDITOR_PROSE_CLASS_NAME, selectionClassName)}
       editorClassName={caretClassName}
       uploadImage={uploadImage}

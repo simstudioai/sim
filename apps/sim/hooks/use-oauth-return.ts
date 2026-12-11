@@ -56,7 +56,7 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
   if (ctx.reconnect) {
     return {
       kind: 'success',
-      text: `"${ctx.displayName}" reconnected successfully.`,
+      text: `"${ctx.displayName}" reconnected.`,
     }
   }
 
@@ -88,7 +88,7 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
         (added.length === 1 ? added[0] : undefined)
       return {
         kind: 'success',
-        text: `"${ctx.displayName}" credential connected successfully.`,
+        text: `"${ctx.displayName}" connected.`,
         ...(connected && { credentialId: connected.id }),
       }
     }
@@ -111,13 +111,13 @@ export async function resolveOAuthMessage(ctx: OAuthReturnContext): Promise<OAut
   } catch {
     return {
       kind: 'error',
-      text: `We couldn’t verify the "${ctx.displayName}" connection. Try again.`,
+      text: `Failed to verify the "${ctx.displayName}" connection. Try again.`,
     }
   }
 
   return {
     kind: 'error',
-    text: `We couldn’t verify the "${ctx.displayName}" connection. Try again.`,
+    text: `Failed to verify the "${ctx.displayName}" connection. Try again.`,
   }
 }
 
@@ -260,7 +260,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
       if (hasOAuthCredentialChanged(attempt, credentials)) {
         setOAuthChatAttemptStatus(attempt.id, 'connected')
         dispatchCredentialUpdate(attempt)
-        toast.success(`${attempt.displayName} connected successfully.`)
+        toast.success(`${attempt.displayName} connected.`)
         return
       }
     } catch {
@@ -276,7 +276,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
   }
 
   setOAuthChatAttemptStatus(attempt.id, 'failed')
-  toast.error(`We couldn’t verify the ${attempt.displayName} connection. Try again.`)
+  toast.error(`Failed to verify the ${attempt.displayName} connection. Try again.`)
 }
 
 /**
@@ -548,7 +548,7 @@ export function useDesktopOAuthConnectListener() {
       const chatAttempt = resolveDesktopOAuthChatAttempt(result, result.ok ? 'connected' : 'failed')
 
       if (!result.ok) {
-        toast.error('The account connection didn’t finish. Try connecting again.')
+        toast.error('The account connection didn’t finish. Try again.')
         return
       }
       if (chatAttempt) dispatchCredentialUpdate(chatAttempt)
@@ -560,7 +560,7 @@ export function useDesktopOAuthConnectListener() {
         })()
         return
       }
-      toast.success('Credential connected successfully.')
+      toast.success('Account connected.')
     })
   }, [queryClient])
 }

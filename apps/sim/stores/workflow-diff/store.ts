@@ -413,7 +413,7 @@ export const useWorkflowDiffStore = create<WorkflowDiffState & WorkflowDiffActio
             get().setWorkflowReconciliationInProgress(baselineWorkflowId, false)
             get().setWorkflowReconciliationError(
               baselineWorkflowId,
-              'Failed to save rejected copilot changes. Refresh and try again.'
+              'Failed to reject the changes. Refresh and try again.'
             )
             if (
               (get().pendingExternalUpdates[baselineWorkflowId] ?? 0) >

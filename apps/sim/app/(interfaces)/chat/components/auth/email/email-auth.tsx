@@ -24,7 +24,7 @@ const validateEmailField = (emailValue: string): string[] => {
 
   const validation = quickValidateEmail(emailValue.trim().toLowerCase())
   if (!validation.isValid) {
-    errors.push(validation.reason || 'Please enter a valid email address.')
+    errors.push(validation.reason || 'Enter a valid email address.')
   }
 
   return errors
@@ -115,8 +115,8 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
           title={showOtpVerification ? 'Verify your email' : 'Email verification'}
           description={
             showOtpVerification
-              ? `A verification code has been sent to ${email}`
-              : 'This chat requires email verification'
+              ? `We sent a verification code to ${email}`
+              : 'Enter your email to get a verification code'
           }
         />
         {!showOtpVerification ? (
@@ -139,7 +139,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
                 disabled={requestOtp.isPending}
               />
             </AuthField>
-            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code…'>
+            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code...'>
               Continue
             </AuthSubmitButton>
           </form>
@@ -165,7 +165,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
             resending={requestOtp.isPending}
             countdown={countdown}
             error={authError}
-            help="Enter the six-digit code to verify your access. If you don't see it in your inbox, check your spam folder."
+            help="Check your spam folder if you don't see it."
           />
         )}
       </AuthStack>

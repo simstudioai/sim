@@ -280,7 +280,7 @@ function getTools(overlayVersion: number): BlockItem[] {
 
 interface ToolbarSectionProps {
   label: string
-  tooltip: string
+  tooltip?: string
   sectionKey: ToolbarSectionKey
   items: BlockItem[]
   isTrigger: boolean
@@ -331,7 +331,7 @@ const ToolbarSection = memo(function ToolbarSection({
             )}
           />
         </button>
-        <Info>{tooltip}</Info>
+        {tooltip && <Info>{tooltip}</Info>}
       </div>
       <Expandable expanded={expanded}>
         <ExpandableContent className={animate ? undefined : 'animate-none!'}>
@@ -902,8 +902,7 @@ export const Toolbar = memo(
             onContextMenu={handleItemContextMenu}
           />
           <ToolbarSection
-            label='Core Blocks'
-            tooltip='Core building blocks for agent logic'
+            label='Core blocks'
             sectionKey='blocks'
             items={filteredBlocks}
             isTrigger={false}
@@ -918,8 +917,8 @@ export const Toolbar = memo(
           />
           {allCustomBlocks.length > 0 && (
             <ToolbarSection
-              label='Custom Blocks'
-              tooltip='Workflows published as reusable blocks across your organization'
+              label='Custom blocks'
+              tooltip='Workflows published as blocks in your organization'
               sectionKey='customBlocks'
               items={filteredCustomBlocks}
               isTrigger={false}
@@ -935,7 +934,6 @@ export const Toolbar = memo(
           )}
           <ToolbarSection
             label='Integrations'
-            tooltip='Connect agents to external services'
             sectionKey='tools'
             items={filteredTools}
             isTrigger={false}
@@ -952,9 +950,7 @@ export const Toolbar = memo(
             <section aria-label='Access required'>
               <div className='sticky top-0 z-10 flex w-full items-center gap-2 bg-[var(--bg)] px-4 pt-3 pb-2'>
                 <span className='flex-1 text-[var(--text-muted)] text-small'>Access required</span>
-                <Info>
-                  Ask your organization admin to enable these blocks for your permission group.
-                </Info>
+                <Info>Ask your organization admin for access to these blocks.</Info>
               </div>
               <div className='flex flex-col gap-0.5 px-2'>
                 {filteredRestrictedItems.map((item, index) => (

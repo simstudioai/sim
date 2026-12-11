@@ -49,11 +49,11 @@ function gateActionFor(state: DesktopUpdateState): GateAction {
   }
   switch (state.status) {
     case 'checking':
-      return { label: 'Checking for updates…', disabled: true, onClick: () => {} }
+      return { label: 'Checking for updates...', disabled: true, onClick: () => {} }
     case 'downloading':
       return {
         label:
-          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update…',
+          state.percent !== undefined ? `Downloading ${state.percent}%` : 'Downloading update...',
         disabled: true,
         onClick: () => {},
       }
@@ -104,8 +104,7 @@ export function DesktopUpdateGate() {
       <div className='flex max-w-sm flex-col gap-2'>
         <h1 className='text-[var(--text-primary)] text-lg'>Update Sim to continue</h1>
         <p className='text-[var(--text-secondary)] text-sm'>
-          This version of the Sim desktop app is no longer compatible with the latest Sim. Install
-          the update to keep going.
+          This version of the Sim desktop app is no longer supported.
         </p>
       </div>
       <Chip variant='primary' disabled={action.disabled} onClick={action.onClick}>
@@ -113,7 +112,7 @@ export function DesktopUpdateGate() {
       </Chip>
       {updateState.status === 'error' && (
         <p className='text-[var(--text-error)] text-xs'>
-          The update could not be downloaded. Check your connection and try again.
+          Failed to download the update. Check your connection and try again.
         </p>
       )}
     </div>

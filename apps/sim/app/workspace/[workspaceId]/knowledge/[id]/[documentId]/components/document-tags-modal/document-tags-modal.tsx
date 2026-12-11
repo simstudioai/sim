@@ -377,8 +377,8 @@ export function DocumentTagsModal({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={handleClose} srTitle='Document Tags' size='sm'>
-      <ChipModalHeader onClose={() => handleClose(false)}>Document Tags</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={handleClose} srTitle='Document tags' size='sm'>
+      <ChipModalHeader onClose={() => handleClose(false)}>Document tags</ChipModalHeader>
 
       <ChipModalBody>
         <ChipModalField type='custom' title='Tags' submitOnEnter={false}>
@@ -423,7 +423,7 @@ export function DocumentTagsModal({
                 {editingTagIndex === index && (
                   <div className='space-y-2 rounded-md border p-3'>
                     <div className='flex flex-col gap-2'>
-                      <Label htmlFor={`tagName-${index}`}>Tag Name</Label>
+                      <Label htmlFor={`tagName-${index}`}>Tag name</Label>
                       {availableDefinitions.length > 0 ? (
                         <ChipCombobox
                           id={`tagName-${index}`}
@@ -555,7 +555,7 @@ export function DocumentTagsModal({
                         className='flex-1'
                         disabled={!canSaveTag}
                       >
-                        Save Changes
+                        Save changes
                       </Button>
                     </div>
                   </div>
@@ -570,14 +570,14 @@ export function DocumentTagsModal({
                 disabled={!canAddNewTag}
                 className='w-full'
               >
-                Add Tag
+                Add tag
               </Button>
             )}
 
             {(isCreatingTag || documentTags.length === 0) && editingTagIndex === null && (
               <div className='space-y-2 rounded-md border p-3'>
                 <div className='flex flex-col gap-2'>
-                  <Label htmlFor='newTagName'>Tag Name</Label>
+                  <Label htmlFor='newTagName'>Tag name</Label>
                   {tagNameOptions.length > 0 ? (
                     <ChipCombobox
                       id='newTagName'
@@ -702,8 +702,7 @@ export function DocumentTagsModal({
                     (def) => def.displayName.toLowerCase() === editTagForm.displayName.toLowerCase()
                   ) && (
                     <Badge variant='amber' size='lg' dot className='max-w-full'>
-                      Maximum tag definitions reached. You can still use existing tag definitions,
-                      but cannot create new ones.
+                      Tag limit reached. You can only use existing tags.
                     </Badge>
                   )}
 
@@ -727,7 +726,7 @@ export function DocumentTagsModal({
                         ))
                     }
                   >
-                    {isSavingTag ? 'Applying...' : 'Apply Tag'}
+                    {isSavingTag ? 'Applying...' : 'Apply tag'}
                   </Button>
                 </div>
               </div>

@@ -224,7 +224,7 @@ export function AgentStreamToolCallsChrome({
         <ChevronDown
           className={cn('size-[14px] transition-transform', open ? 'rotate-0' : '-rotate-90')}
         />
-        <span>{isStreaming ? 'Using tools…' : 'Tools'}</span>
+        <span>{isStreaming ? 'Using tools...' : 'Tools'}</span>
       </button>
       {open && (
         <ul className='mt-2 space-y-1.5 text-[var(--text-muted)] text-sm'>
@@ -233,7 +233,7 @@ export function AgentStreamToolCallsChrome({
               <ToolStatusIcon status={tool.status} />
               <span className='truncate'>
                 {tool.displayName || humanizeToolName(tool.name)}
-                {tool.status === 'running' ? '…' : ''}
+                {tool.status === 'running' ? '...' : ''}
               </span>
             </li>
           ))}

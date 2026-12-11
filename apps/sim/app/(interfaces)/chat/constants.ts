@@ -1,6 +1,6 @@
 export const CHAT_ERROR_MESSAGES = {
-  GENERIC_ERROR: 'Sorry, there was an error processing your message. Please try again.',
-  CHAT_UNAVAILABLE: 'This chat is currently unavailable. Please try again later.',
+  GENERIC_ERROR: 'Failed to process your message. Try again.',
+  CHAT_UNAVAILABLE: 'Try again later.',
 } as const
 
 export const CHAT_REQUEST_TIMEOUT_MS = 5 * 60 * 1000

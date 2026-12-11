@@ -21,21 +21,19 @@ export function FileSaveConflict({
       className='flex shrink-0 flex-wrap items-center gap-2 border-[var(--border)] border-b px-4 py-2 text-[var(--text-body)] text-small'
     >
       <p className='min-w-0 flex-1'>
-        Saving paused: the file changed elsewhere. Your local draft is preserved. Reload replaces it
-        with the latest version.
+        Saving paused: this file changed elsewhere. Your draft is kept. Reloading replaces it with
+        the latest version.
       </p>
-      <Chip onClick={downloadDraft}>Download local draft</Chip>
+      <Chip onClick={downloadDraft}>Download draft</Chip>
       <Chip
         disabled={isReloading}
         onClick={() => {
           void reloadLatestContent().catch((error) =>
-            toast.error(
-              getErrorMessage(error, 'Could not reload the file. Your local draft is unchanged.')
-            )
+            toast.error(getErrorMessage(error, 'Failed to reload file. Your draft is unchanged.'))
           )
         }}
       >
-        {isReloading ? 'Reloading…' : 'Discard draft and reload'}
+        {isReloading ? 'Reloading...' : 'Discard draft and reload'}
       </Chip>
     </div>
   )

@@ -93,7 +93,7 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
         {!isMultiSelect && onCopyLink && (
           <DropdownMenuItem onSelect={onCopyLink}>
             <Link />
-            Copy Link
+            Copy link
           </DropdownMenuItem>
         )}
         {onDownload && (

@@ -86,8 +86,8 @@ function EnrichmentsSidebarBody({
         </div>
         <div className='flex flex-1 items-center justify-center px-6 text-center'>
           <p className='text-[var(--text-tertiary)] text-small'>
-            This enrichment ("{editGroup.enrichmentId}") is no longer available. Delete the column
-            and add a current enrichment.
+            The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
+            add another enrichment.
           </p>
         </div>
       </div>
@@ -145,7 +145,7 @@ function EnrichmentsSidebarBody({
 
       <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 [overflow-anchor:none]'>
         {filtered.length === 0 ? (
-          <p className='px-1 pt-2 text-[var(--text-tertiary)] text-small'>No enrichments found.</p>
+          <p className='px-1 pt-2 text-[var(--text-tertiary)] text-small'>No enrichments found</p>
         ) : (
           <ul className='flex flex-col'>
             {filtered.map((enrichment) => {

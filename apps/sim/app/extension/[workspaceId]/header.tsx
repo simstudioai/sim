@@ -98,7 +98,7 @@ export function ExtensionHeader({
         >
           {isPending || error || !chats?.length ? (
             <DropdownMenuItem disabled>
-              {isPending ? 'Loading chats…' : error ? 'Chat history unavailable' : 'No chats yet'}
+              {isPending ? 'Loading chats...' : error ? 'Failed to load chats' : 'No chats yet'}
             </DropdownMenuItem>
           ) : (
             chats.slice(0, 50).map((chat) => (

@@ -1289,7 +1289,7 @@ export function usePromptEditor({
       if (!admission.accepted) {
         e.preventDefault()
         toast.warning('Paste is too large for a message', {
-          description: `Messages support up to ${PASTE_LIMITS.CHAT_CHARACTERS.toLocaleString()} characters. Attach the content as a file to send more without slowing the editor.`,
+          description: `Messages support up to ${PASTE_LIMITS.CHAT_CHARACTERS.toLocaleString()} characters. Attach a file to send more.`,
         })
         return
       }

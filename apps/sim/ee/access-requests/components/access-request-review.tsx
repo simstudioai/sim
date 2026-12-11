@@ -85,7 +85,7 @@ export function AccessRequestReview({
           </p>
         )}
         {preview.isError && (
-          <ChipModalField type='custom' title='Unable to load preview'>
+          <ChipModalField type='custom' title='Failed to load preview'>
             <p className='text-[var(--text-muted)] text-sm'>{preview.error.message}</p>
             <Chip onClick={() => void preview.refetch()}>Try again</Chip>
           </ChipModalField>

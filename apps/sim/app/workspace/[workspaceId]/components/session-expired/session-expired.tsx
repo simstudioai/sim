@@ -74,7 +74,7 @@ export function SessionExpired() {
           failed ? 'text-[var(--text-error)]' : 'text-[var(--text-secondary)]'
         )}
       >
-        {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out…`}
+        {failed ? `${subject}, but signing out failed.` : `${subject}. Signing you out...`}
       </p>
       {failed && (
         <Chip variant='primary' onClick={attemptRecovery}>

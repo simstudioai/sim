@@ -125,8 +125,8 @@ export function DocumentsEmptyState({
   return (
     <EmptyState
       graphic={<DocumentsGraphic />}
-      title='Documents'
-      description='Upload documents so your agents can search this base.'
+      title='No documents yet'
+      description='Upload documents for your agents to search.'
       action={
         <>
           <Chip variant='primary' onClick={onAddDocuments} disabled={addDisabled} leftIcon={Plus}>

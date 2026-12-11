@@ -183,8 +183,8 @@ export function useCredentialDetailForm({
         return Object.keys(overrides).length ? { ...current, values: overrides } : null
       })
     } catch (error) {
-      toast.error("Couldn't save changes", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
+      toast.error('Failed to save changes', {
+        description: getErrorMessage(error, 'Try again.'),
       })
       logger.error('Failed to save credential details', error)
     }

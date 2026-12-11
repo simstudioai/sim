@@ -33,7 +33,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
       await authenticate.mutateAsync({ password })
       router.refresh()
     } catch (err) {
-      setError(getErrorMessage(err, 'Invalid password. Please try again.'))
+      setError(getErrorMessage(err, 'Invalid password. Try again.'))
     }
   }
 
@@ -67,7 +67,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
         <AuthSubmitButton
           disabled={!password.trim()}
           loading={authenticate.isPending}
-          loadingLabel='Authenticating…'
+          loadingLabel='Authenticating...'
         >
           Continue
         </AuthSubmitButton>

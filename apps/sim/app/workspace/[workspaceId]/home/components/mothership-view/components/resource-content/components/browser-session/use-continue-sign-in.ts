@@ -27,11 +27,11 @@ function continueErrorMessage(error: BrowserContinueSignInError, browserLabel: s
     case 'chrome-not-found':
       return `That ${browserLabel} profile no longer exists. Choose another one.`
     case 'unsupported-page':
-      return 'This page can’t be continued in another browser.'
+      return 'This page cannot be continued in another browser.'
     case 'launch-failed':
-      return `Couldn’t open ${browserLabel}. Open it, then try again.`
+      return `Failed to open ${browserLabel}. Open it, then try again.`
     default:
-      return `Couldn’t open this page in ${browserLabel}.`
+      return `Failed to open this page in ${browserLabel}. Try again.`
   }
 }
 
@@ -150,7 +150,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
       const result = await importBack()
       // An older shell (no `retired`) ends the handoff on success, taking the notice with it.
       if (!result.error && result.cookiesImported > 0 && result.retired === undefined) {
-        toast.success(`Brought back your ${site} session from ${browserLabel}`)
+        toast.success(`Brought back your ${site} sign-in from ${browserLabel}`)
       }
     } catch {
       // The failure stays in the mutation state, which the notice shows.

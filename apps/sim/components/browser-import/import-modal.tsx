@@ -92,9 +92,7 @@ export function ImportModal({
         </p>
         {(loading || (!error && profiles.length === 0)) && (
           <p className='px-2 text-[var(--text-muted)] text-small' role='status'>
-            {loading
-              ? 'Looking for browser profiles…'
-              : 'No supported browser profiles were found on this device.'}
+            {loading ? 'Looking for browser profiles...' : 'No supported browser profiles found'}
           </p>
         )}
         <ChipModalField
