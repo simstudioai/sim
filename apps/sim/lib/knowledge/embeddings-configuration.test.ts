@@ -1,5 +1,6 @@
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { mockEnvObject } from '@sim/testing/mocks/env.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockOllamaMetadata } = vi.hoisted(() => ({ mockOllamaMetadata: vi.fn() }))
 
@@ -11,10 +12,33 @@ vi.mock('@/lib/embeddings/ollama-model-catalog.server', async (importOriginal) =
 import { getConfiguredKbEmbedding } from '@/lib/knowledge/embeddings'
 
 describe('getConfiguredKbEmbedding', () => {
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
   beforeEach(() => {
     mockEnvObject.KB_EMBEDDING_MODEL = undefined
     mockEnvObject.EMBEDDING_OUTPUT_DIMS = undefined
     mockOllamaMetadata.mockRejectedValue(new Error('no server configured'))
+  })
+
+  it('refuses creation when ALLOWED_MODEL_PROVIDERS leaves out every provider of the model', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    await expect(getConfiguredKbEmbedding()).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('text-embedding-3-small) runs on openai'),
+    })
+
+    mockEnvObject.KB_EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0'
+    await expect(getConfiguredKbEmbedding()).resolves.toMatchObject({
+      model: 'amazon.titan-embed-text-v2:0',
+    })
+
+    mockEnvObject.KB_EMBEDDING_MODEL = undefined
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['azure-openai'])
+    await expect(getConfiguredKbEmbedding()).resolves.toMatchObject({
+      model: 'text-embedding-3-small',
+    })
   })
 
   it('accepts any storable width from a model on the deployment’s own Ollama', async () => {

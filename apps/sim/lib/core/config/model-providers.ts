@@ -4,6 +4,24 @@ import {
 } from '@/lib/core/config/env-flags'
 
 /**
+ * Allowlist ids for the vendors Sim sends model data to that are not model providers: Cohere
+ * (embeddings, reranking), Mistral OCR on Azure, and fal (Copilot audio and video generation).
+ */
+export const NON_MODEL_PROVIDER_ALLOWLIST_IDS = ['cohere', 'azure-mistral', 'falai'] as const
+
+/**
+ * Whether `ALLOWED_MODEL_PROVIDERS` lets the deployment send data to `providerId`: true when the
+ * setting is unset or lists it. `BLACKLISTED_PROVIDERS` is not consulted, so this is the check
+ * for vendor calls the blacklist has never governed (OCR, reranking, AI field generation, Copilot
+ * media): setting the allowlist keeps them on the listed vendors without the blacklist newly
+ * stopping them.
+ */
+export function isModelProviderAllowlisted(providerId: string): boolean {
+  const allowed = getAllowedModelProvidersFromEnv()
+  return allowed === null || allowed.includes(providerId.toLowerCase())
+}
+
+/**
  * Whether the deployment hides model provider `providerId` from pickers and model lists and
  * refuses to run it: `BLACKLISTED_PROVIDERS` names it, or `ALLOWED_MODEL_PROVIDERS` is set and
  * leaves it out. A provider Sim adds later is therefore hidden on an allowlisted deployment until
@@ -14,8 +32,6 @@ import {
  * code learns the hidden providers from the server (`/api/settings/allowed-providers`).
  */
 export function isModelProviderHidden(providerId: string): boolean {
-  const id = providerId.toLowerCase()
-  if (getBlacklistedProvidersFromEnv().includes(id)) return true
-  const allowed = getAllowedModelProvidersFromEnv()
-  return allowed !== null && !allowed.includes(id)
+  if (getBlacklistedProvidersFromEnv().includes(providerId.toLowerCase())) return true
+  return !isModelProviderAllowlisted(providerId)
 }

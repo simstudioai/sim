@@ -38,6 +38,44 @@ afterEach(() => {
   setEnvFlags({ isHosted: false })
   setEnv({ OLLAMA_URL: undefined })
   envFlagsMockFns.getBlacklistedProvidersFromEnv.mockReset().mockImplementation(() => [])
+  envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockImplementation(() => null)
+  setEnv({ BLACKLISTED_MODELS: undefined })
+})
+
+describe('models the deployment hides', () => {
+  it.each(['agent', 'router_v2', 'translate'])(
+    'refuses writing a model whose provider ALLOWED_MODEL_PROVIDERS leaves out on %s',
+    (blockType) => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+      const { errors, model } = validateModel(blockType, 'claude-sonnet-4-0')
+      expect(model).toBeUndefined()
+      expect(errors[0]?.error).toContain('this deployment does not offer anthropic models')
+      expect(validateModel(blockType, 'bedrock/anthropic.claude-sonnet-5-5').errors).toEqual([])
+    }
+  )
+
+  it('refuses a hidden fallback row, and keeps blacklisted models writable as before', () => {
+    setEnv({ BLACKLISTED_MODELS: 'gpt-4o' })
+    expect(validateModel('agent', 'gpt-4o').errors).toEqual([])
+
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    const result = validateInputsForBlock(
+      'agent',
+      { fallbackModels: [{ id: 'row-1', model: 'claude-sonnet-4-0' }] },
+      'agent-1'
+    )
+    expect(result.errors[0]?.error).toContain('fallbackModels[0]: Model "claude-sonnet-4-0"')
+  })
+
+  it('keeps a hidden model the block already holds writable, so saved workflows still save', () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    const saved = { model: 'claude-sonnet-4-0', fallbackModels: [{ id: 'row-1', model: 'gpt-4o' }] }
+    const result = validateInputsForBlock('agent', saved, 'agent-1', saved)
+    expect(result.errors).toEqual([])
+    expect(
+      validateInputsForBlock('agent', { model: 'gpt-4o' }, 'agent-1', saved).errors
+    ).toHaveLength(1)
+  })
 })
 
 describe('agent model field', () => {

@@ -5,6 +5,7 @@ import {
   resolveCatalogGate,
   withCatalogBlockScope,
 } from '@/lib/catalog/application/context'
+import { withoutHiddenModels } from '@/lib/catalog/application/model-visibility'
 import { catalogOperations } from '@/lib/catalog/application/operations'
 import { type CatalogBlockDetail, projectBlockDetail } from '@/lib/catalog/projection/block-detail'
 import { getContainerBlockDetail } from '@/lib/catalog/projection/container-blocks'
@@ -86,8 +87,11 @@ export const getCatalogBlock = defineAuthorizedWorkspaceUseCase({
       const container = getContainerBlockDetail(input.blockId)
       if (container) return container
       const project = (block: BlockConfig) =>
-        withDeploymentDefaultModel(
-          projectBlockDetail(block, { deployment: { hostedKeys: isHosted } })
+        withoutHiddenModels(
+          withDeploymentDefaultModel(
+            projectBlockDetail(block, { deployment: { hostedKeys: isHosted } })
+          ),
+          block
         )
       const latest = getLatestBlockForViewer(input.blockId)
       if (latest) return isBlockVisibleToCaller(latest, gate) ? project(latest) : null

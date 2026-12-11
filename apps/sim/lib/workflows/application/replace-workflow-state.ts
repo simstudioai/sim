@@ -37,6 +37,7 @@ import {
   validateToolBindingAuthoring,
 } from '@/lib/workflows/tool-input/authoring'
 import { getBlock } from '@/blocks/registry'
+import { isCatalogModelField } from '@/blocks/utils'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 
 const logger = createLogger('ReplaceWorkflowState')
@@ -170,6 +171,17 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
           'Cannot validate tool edits without the saved workflow state'
         )
       }
+      /**
+       * The saved state, read once and only for a model field: a model the workflow already holds
+       * stays writable after the deployment hides it, so a whole-state replace of a saved
+       * workflow is not refused for a block it leaves as it was.
+       */
+      let saved = previous
+      const savedValueOf = async (blockId: string, blockType: string, fieldId: string) => {
+        saved ??= (await loadWorkflowFromNormalizedTables(context.workflowId)) ?? undefined
+        const savedBlock = saved?.blocks[blockId]
+        return savedBlock?.type === blockType ? savedBlock.subBlocks[fieldId]?.value : undefined
+      }
       for (const [blockId, block] of Object.entries(blocks)) {
         const config = getBlock(block.type)
         if (!config) continue
@@ -196,7 +208,10 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
             stored.value,
             field.id,
             block.type,
-            blockId
+            blockId,
+            isCatalogModelField(field) || field.type === 'model-fallback-list'
+              ? await savedValueOf(blockId, block.type, fieldId)
+              : undefined
           )
           if (!result.valid) {
             throw new OrchestrationError(

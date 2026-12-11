@@ -1,8 +1,10 @@
-import { EMBEDDING_PROVIDER_ALLOWLIST_IDS } from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { compareStrings } from '@sim/utils/string'
 import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
-import { isModelProviderHidden } from '@/lib/core/config/model-providers'
+import {
+  isModelProviderHidden,
+  NON_MODEL_PROVIDER_ALLOWLIST_IDS,
+} from '@/lib/core/config/model-providers'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { findProviderFromModel, PROVIDER_DEFINITIONS } from '@/providers/models'
 
@@ -20,10 +22,7 @@ export function reportAllowedModelProviders(): void {
   if (!allowed) return
 
   const modelProviderIds = Object.keys(PROVIDER_DEFINITIONS)
-  const knownIds = new Set<string>([
-    ...modelProviderIds,
-    ...Object.values(EMBEDDING_PROVIDER_ALLOWLIST_IDS),
-  ])
+  const knownIds = new Set<string>([...modelProviderIds, ...NON_MODEL_PROVIDER_ALLOWLIST_IDS])
   const unknown = allowed.filter((id) => !knownIds.has(id))
   if (unknown.length > 0) {
     logger.warn('ALLOWED_MODEL_PROVIDERS names provider ids Sim does not know; they are ignored', {

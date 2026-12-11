@@ -3,6 +3,7 @@
  * semantic policy; every other image keeps the OCR path it had before.
  */
 
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { authInternalMock, authInternalMockFns } from '@sim/testing/mocks/auth-internal.mock'
 import { fileParsersMock } from '@sim/testing/mocks/file-parsers.mock'
 import {
@@ -10,7 +11,7 @@ import {
   fileUtilsServerMockFns,
 } from '@sim/testing/mocks/file-utils-server.mock'
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockExecuteMistralParse, mockExtractImageText } = vi.hoisted(() => ({
   mockExecuteMistralParse: vi.fn(),
@@ -61,6 +62,10 @@ function process(policy: ImageExtractionPolicy | undefined, mimeType = 'image/pn
 }
 
 describe('image document routing', () => {
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
   beforeEach(() => {
     Object.assign(env, { OCR_PROVIDER: undefined, MISTRAL_API_KEY: undefined })
     fileUtilsServerMockFns.mockDownloadFileFromUrl.mockResolvedValue(IMAGE_BYTES)
@@ -107,6 +112,13 @@ describe('image document routing', () => {
       expect(mockExtractImageText).not.toHaveBeenCalled()
     }
   )
+
+  it('refuses OCR from a vendor ALLOWED_MODEL_PROVIDERS leaves out, even with a key', async () => {
+    Object.assign(env, { MISTRAL_API_KEY: 'mistral-key' })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    await expect(process('ocr')).rejects.toThrow('ALLOWED_MODEL_PROVIDERS does not include mistral')
+    expect(mockExecuteMistralParse).not.toHaveBeenCalled()
+  })
 
   it('keeps an AVIF image on the OCR path even for a semantic source', async () => {
     await expect(process('semantic', 'image/avif')).rejects.toThrow(

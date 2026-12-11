@@ -1,9 +1,14 @@
+import {
+  EMBEDDING_PROVIDER_ALLOWLIST_IDS,
+  isEmbeddingProviderAllowed,
+} from '@sim/deployment-config/env-capabilities'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing/core/attribution'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import { env, envNumber } from '@/lib/core/config/env'
+import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { embedKnowledge } from '@/lib/embeddings'
 import { getKbEligibleModels, isOllamaEmbeddingModel } from '@/lib/embeddings/catalog'
@@ -13,7 +18,7 @@ import {
   OllamaEmbeddingModelNotFoundError,
   OllamaEmbeddingWidthUnknownError,
 } from '@/lib/embeddings/ollama-model-catalog.server'
-import type { EmbeddingBatchCheckpoints } from '@/lib/embeddings/types'
+import type { EmbeddingBatchCheckpoints, EmbeddingProviderKind } from '@/lib/embeddings/types'
 import { PermanentDocumentProcessingError } from '@/lib/knowledge/documents/processing-error'
 import {
   assertKbEmbeddingModel,
@@ -43,6 +48,30 @@ export interface KbEmbeddingTarget {
 }
 
 /**
+ * `model`, when `ALLOWED_MODEL_PROVIDERS` lets some provider embed with it: an OpenAI model also
+ * runs through Azure OpenAI or OpenRouter. Otherwise creation is refused up front, the same way an
+ * unsupported `KB_EMBEDDING_MODEL` is, rather than every document failing once indexing starts.
+ */
+function allowedKbEmbeddingModel(model: string): string {
+  const { provider } = getEmbeddingModelInfo(model)
+  const providers: EmbeddingProviderKind[] =
+    provider === 'openai' ? ['openai', 'azure-openai', 'openrouter'] : [provider]
+  const allowed = getAllowedModelProvidersFromEnv()
+  if (providers.some((candidate) => isEmbeddingProviderAllowed(candidate, allowed))) return model
+  logger.error(
+    'ALLOWED_MODEL_PROVIDERS leaves out the provider of the knowledge-base embedding model',
+    {
+      model,
+      provider,
+    }
+  )
+  throw new OrchestrationError(
+    'conflict',
+    `Knowledge bases cannot be created: this deployment's embedding model (${model}) runs on ${EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider]}, which ALLOWED_MODEL_PROVIDERS does not include. Ask your administrator to set KB_EMBEDDING_MODEL to a model of an allowed provider, such as amazon.titan-embed-text-v2:0 on Bedrock.`
+  )
+}
+
+/**
  * Returns the embedding model to use for new knowledge bases, from
  * `KB_EMBEDDING_MODEL`, or the default when it is unset.
  *
@@ -53,8 +82,8 @@ export interface KbEmbeddingTarget {
  */
 function resolveConfiguredEmbeddingModel(): string {
   const configured = env.KB_EMBEDDING_MODEL
-  if (!configured?.trim()) return DEFAULT_EMBEDDING_MODEL
-  if (isKbEmbeddingModel(configured)) return configured
+  if (!configured?.trim()) return allowedKbEmbeddingModel(DEFAULT_EMBEDDING_MODEL)
+  if (isKbEmbeddingModel(configured)) return allowedKbEmbeddingModel(configured)
   logger.error('KB_EMBEDDING_MODEL names no model knowledge bases can use', {
     configured,
     supported: getKbEligibleModels(),

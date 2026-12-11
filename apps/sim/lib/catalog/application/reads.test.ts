@@ -1,5 +1,5 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
   blockVisibilityMock,
@@ -64,6 +64,7 @@ import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
 import { getAllBlocks, getBlock, getBlockMeta, getLatestBlockForViewer } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
+import { getModelOptions } from '@/blocks/utils'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
 
@@ -273,6 +274,50 @@ describe('catalog block and tool reads', () => {
         confluenceV2,
       ])
     )
+  })
+
+  it('offers only the catalog models the deployment does not hide', async () => {
+    const modelBlock = block({
+      type: 'model_block',
+      subBlocks: [
+        {
+          id: 'model',
+          type: 'combobox',
+          title: 'Model',
+          options: getModelOptions,
+          defaultValue: 'claude-sonnet-4-0',
+        },
+      ],
+    })
+    mocks.getAllBlocks.mockReturnValue([modelBlock])
+    mocks.getLatestBlockForViewer.mockImplementation((type: string) =>
+      resolveLatestForViewer(type, [modelBlock])
+    )
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    try {
+      const modelIds = (detail: {
+        inputSchema: Array<{ id: string; options?: { id: string }[] }>
+      }) =>
+        detail.inputSchema.find((field) => field.id === 'model')?.options?.map((o) => o.id) ?? []
+
+      const { block: detail } = await getCatalogBlock.execute({
+        principal: session,
+        input: { workspaceId: WORKSPACE_ID, blockId: 'model_block' },
+      })
+      expect(detail.inputSchema.find((field) => field.id === 'model')?.defaultValue).toBeUndefined()
+      const { blocks } = await readBlockCatalog.execute({
+        principal: session,
+        input: { workspaceId: WORKSPACE_ID },
+      })
+      const listed = blocks.find((entry) => entry.id === 'model_block')
+
+      for (const ids of [modelIds(detail), listed ? modelIds(listed) : []]) {
+        expect(ids.length).toBeGreaterThan(0)
+        expect(ids.filter((id) => !id.startsWith('bedrock/'))).toEqual([])
+      }
+    } finally {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockReturnValue(null)
+    }
   })
 
   it('refreshes visibility and allowlist for every bulk read', async () => {

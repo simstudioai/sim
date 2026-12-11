@@ -234,7 +234,7 @@
             },
             "ALLOWED_MODEL_PROVIDERS": {
               "type": "string",
-              "description": "Comma-separated provider IDs to allow, e.g. 'bedrock'. Every other model and embedding provider is hidden and refused, including providers added in later releases. Combines with BLACKLISTED_PROVIDERS. Empty allows every provider."
+              "description": "Comma-separated provider IDs to allow, e.g. 'bedrock'. Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads, AI field generation), including providers added in later releases. Combines with BLACKLISTED_PROVIDERS. Empty allows every provider."
             },
             "DEFAULT_MODEL": {
               "type": "string",

@@ -18,6 +18,7 @@ import {
 } from '@/lib/chunkers'
 import type { ChunkingStrategy, StrategyOptions } from '@/lib/chunkers/types'
 import { env } from '@/lib/core/config/env'
+import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import {
   recordProviderCooldown,
   waitForProviderAdmission,
@@ -559,8 +560,13 @@ async function parseDocument(
       OCR_AZURE_MODEL_NAME: env.OCR_AZURE_MODEL_NAME,
       MISTRAL_API_KEY: mistralApiKey,
     }).providerId
+    /**
+     * An OCR vendor `ALLOWED_MODEL_PROVIDERS` leaves out is never called, a workspace's own Mistral
+     * key included: PDFs fall back to the local parser, and images, which only OCR can read, fail.
+     */
+    const ocrRefused = ocrProvider !== 'local' && !isModelProviderAllowlisted(ocrProvider)
 
-    if (ocrProvider === 'azure-mistral' || ocrProvider === 'mistral') {
+    if (!ocrRefused && (ocrProvider === 'azure-mistral' || ocrProvider === 'mistral')) {
       /**
        * Most PDFs carry a usable text layer, and reading it costs nothing. OCR is
        * a per-document call to an external service, so it is reserved for the
@@ -585,7 +591,13 @@ async function parseDocument(
       logger.info('Using Mistral OCR')
       return parseWithMistralOCR(buffer, filename, mimeType, access, mistralApiKey)
     }
-    if (isImage) throw new Error('Configure Mistral or Azure OCR to index image files')
+    if (isImage) {
+      throw new Error(
+        ocrRefused
+          ? `Image files cannot be indexed because this deployment's ALLOWED_MODEL_PROVIDERS does not include ${ocrProvider}, the OCR provider they need`
+          : 'Configure Mistral or Azure OCR to index image files'
+      )
+    }
   }
 
   logger.info('Using file parser')
