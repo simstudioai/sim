@@ -91,6 +91,7 @@ import { DropcontactBlock, DropcontactBlockMeta } from '@/blocks/blocks/dropcont
 import { DSPyBlock, DSPyBlockMeta } from '@/blocks/blocks/dspy'
 import { DubBlock, DubBlockMeta, DubV2Block, DubV3Block } from '@/blocks/blocks/dub'
 import { DuckDuckGoBlock, DuckDuckGoBlockMeta } from '@/blocks/blocks/duckduckgo'
+import { DuoBlock } from '@/blocks/blocks/duo'
 import { DynamoDBBlock, DynamoDBBlockMeta, DynamoDBV2Block } from '@/blocks/blocks/dynamodb'
 import { DynatraceBlock, DynatraceBlockMeta, DynatraceV2Block } from '@/blocks/blocks/dynatrace'
 import { EC2Block, EC2BlockMeta, EC2V2Block } from '@/blocks/blocks/ec2'
@@ -600,6 +601,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   dub_v2: DubV2Block,
   dub_v3: DubV3Block,
   duckduckgo: DuckDuckGoBlock,
+  duo: DuoBlock,
   dynamodb: DynamoDBBlock,
   dynamodb_v2: DynamoDBV2Block,
   dynatrace: DynatraceBlock,

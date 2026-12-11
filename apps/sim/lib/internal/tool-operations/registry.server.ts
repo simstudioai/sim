@@ -1190,6 +1190,8 @@ const GITHUB_TOOL_IDS = [
 
 const TWILIO_VOICE_TOOL_IDS = ['twilio_voice_get_recording'] as const
 
+const DUO_TOOL_IDS = ['duo_send_push', 'duo_verify_passcode'] as const
+
 const PERSONA_TOOL_IDS = ['persona_import_accounts'] as const
 
 const SHAREPOINT_TOOL_IDS = ['sharepoint_download_file', 'sharepoint_upload_file'] as const
@@ -1879,6 +1881,9 @@ registerFamily(handlerLoaders, GITHUB_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, TWILIO_VOICE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/twilio-voice/execute-tool')).executeTwilioVoiceTool
+})
+registerFamily(handlerLoaders, DUO_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/duo/execute-tool')).executeDuoTool
 })
 registerFamily(handlerLoaders, PERSONA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/persona/execute-tool')).executePersonaTool

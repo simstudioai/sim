@@ -1,0 +1,48 @@
+{
+  "namespace": "duo",
+  "methods": {
+    "duo_add_phone_to_user": "addPhoneToUser",
+    "duo_add_user_to_group": "addUserToGroup",
+    "duo_create_activation_code": "createActivationLink",
+    "duo_create_bypass_codes": "createBypassCodes",
+    "duo_create_group": "createGroup",
+    "duo_create_phone": "createPhone",
+    "duo_create_user": "createUser",
+    "duo_delete_bypass_code": "deleteBypassCode",
+    "duo_delete_group": "deleteGroup",
+    "duo_delete_phone": "deletePhone",
+    "duo_delete_user": "deleteUserPermanently",
+    "duo_enroll_user": "enrollUser",
+    "duo_get_auth_status": "getPushStatus",
+    "duo_get_phone": "getPhone",
+    "duo_get_user": "getUser",
+    "duo_get_verification_push": "getVerificationPush",
+    "duo_list_bypass_codes": "listBypassCodes",
+    "duo_list_directory_syncs": "listDirectorySyncs",
+    "duo_list_group_members": "listGroupMembers",
+    "duo_list_groups": "listGroups",
+    "duo_list_phones": "listPhones",
+    "duo_list_user_groups": "listUserGroups",
+    "duo_list_users": "listUsers",
+    "duo_preauth": "checkSignIn",
+    "duo_remove_phone_from_user": "removePhoneFromUser",
+    "duo_remove_user_from_group": "removeUserFromGroup",
+    "duo_restore_users": "restoreUsers",
+    "duo_send_activation_sms": "textActivationLink",
+    "duo_send_push": "sendPush",
+    "duo_send_sms_passcodes": "textPasscodes",
+    "duo_send_verification_push": "sendVerificationPush",
+    "duo_set_phone_quarantine": "quarantinePhone",
+    "duo_sync_user": "syncUser",
+    "duo_trash_users": "sendUsersToTrash",
+    "duo_update_group": "updateGroup",
+    "duo_update_phone": "updatePhone",
+    "duo_update_user": "updateUser",
+    "duo_verify_passcode": "verifyPasscode"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

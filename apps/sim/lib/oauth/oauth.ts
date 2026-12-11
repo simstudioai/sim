@@ -43,6 +43,7 @@ import {
   DocuSignIcon,
   DropboxIcon,
   DubIcon,
+  DuoIcon,
   DynatraceIcon,
   ElevenLabsIcon,
   EmailBisonIcon,
@@ -2109,6 +2110,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'kalshi',
+  },
+  duo: {
+    name: 'Duo',
+    icon: DuoIcon,
+    services: {
+      duo: {
+        name: 'Duo',
+        description: 'Confirm people with Duo and manage Duo users, phones, and groups.',
+        providerId: 'duo',
+        serviceAccountProviderId: 'duo-service-account',
+        icon: DuoIcon,
+        baseProviderIcon: DuoIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'duo',
   },
   splunk: {
     name: 'Splunk',

@@ -37,6 +37,7 @@ import {
   DEVIN_SERVICE_ACCOUNT_PROVIDER_ID,
   DISCORD_SERVICE_ACCOUNT_PROVIDER_ID,
   DUB_SERVICE_ACCOUNT_PROVIDER_ID,
+  DUO_SERVICE_ACCOUNT_PROVIDER_ID,
   DYNATRACE_SERVICE_ACCOUNT_PROVIDER_ID,
   ELEVENLABS_SERVICE_ACCOUNT_PROVIDER_ID,
   EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -142,6 +143,7 @@ import { validateCalcomServiceAccount } from '@/lib/credentials/token-service-ac
 import { validateClaudePlatformServiceAccount } from '@/lib/credentials/token-service-accounts/validators/claude-platform'
 import { validateClickupServiceAccount } from '@/lib/credentials/token-service-accounts/validators/clickup'
 import { validateCodaServiceAccount } from '@/lib/credentials/token-service-accounts/validators/coda'
+import { validateDuoServiceAccount } from '@/lib/credentials/token-service-accounts/validators/duo'
 import { validateFlowServiceAccount } from '@/lib/credentials/token-service-accounts/validators/flow'
 import { validateGaugeServiceAccount } from '@/lib/credentials/token-service-accounts/validators/gauge'
 import { validateHarmonicServiceAccount } from '@/lib/credentials/token-service-accounts/validators/harmonic'
@@ -443,6 +445,7 @@ const TOKEN_SERVICE_ACCOUNT_VALIDATORS: Record<
   [ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID]: validateRootlyServiceAccount,
   [SENTRY_SERVICE_ACCOUNT_PROVIDER_ID]: validateSentryServiceAccount,
   [SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID]: validateServiceNowServiceAccount,
+  [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: validateDuoServiceAccount,
   [SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID]: validateSplunkServiceAccount,
   [STRIPE_SERVICE_ACCOUNT_PROVIDER_ID]: validateStripeServiceAccount,
   [SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID]: validateSupabaseServiceAccount,

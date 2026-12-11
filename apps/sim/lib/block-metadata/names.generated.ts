@@ -70,6 +70,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   dspy: 'DSPy',
   dub_v3: 'Dub',
   duckduckgo: 'DuckDuckGo',
+  duo: 'Duo',
   dynamodb_v2: 'Amazon DynamoDB',
   dynatrace_v2: 'Dynatrace',
   ec2_v2: 'Amazon EC2',

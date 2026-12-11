@@ -308,6 +308,7 @@ export const AFFINITY_SERVICE_ACCOUNT_PROVIDER_ID = 'affinity-service-account' a
 export const TAVILY_SERVICE_ACCOUNT_PROVIDER_ID = 'tavily-service-account' as const
 export const AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID = 'amplitude-service-account' as const
 export const KALSHI_SERVICE_ACCOUNT_PROVIDER_ID = 'kalshi-service-account' as const
+export const DUO_SERVICE_ACCOUNT_PROVIDER_ID = 'duo-service-account' as const
 export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as const
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
@@ -447,6 +448,7 @@ export type TokenServiceAccountProviderId =
   | typeof TAVILY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof AMPLITUDE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof KALSHI_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof DUO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -2761,6 +2763,37 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'In Kalshi, open Account Settings > Profile Settings > API Keys and create a key, then paste its key ID and the private key Kalshi shows only once. Ed25519 and RSA keys both work. The key can trade for your account, so share this credential only with people who may place orders.',
     invalidCredentialsHelp:
       'Kalshi rejected this key. Check that the key ID and private key belong to the same API key, that the key has not been deleted, and that you pasted the whole private key file.',
+  },
+  [DUO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: DUO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Duo',
+    tokenNoun: 'secret key',
+    connectNoun: 'application keys',
+    fields: [
+      {
+        id: 'providerWorkspaceId',
+        label: 'Integration key',
+        placeholder: 'DIXXXXXXXXXXXXXXXXXX',
+        secret: false,
+      },
+      {
+        id: 'apiToken',
+        label: 'Secret key',
+        placeholder: 'Paste the secret key',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'API hostname',
+        placeholder: 'api-xxxxxxxx.duosecurity.com',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://duo.com/docs/adminapi#first-steps',
+    helpText:
+      'In the Duo Admin Panel, add an Admin API application to manage users and phones, or an Auth API application to send pushes, then paste its three values. They use different keys, so connect each one separately.',
+    invalidCredentialsHelp:
+      'Duo rejected these keys. Check that all three values come from the same Admin API or Auth API application. An Admin API application also needs Grant read information or Grant resource - Read, and must allow requests from Sim.',
   },
   [SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID,
