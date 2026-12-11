@@ -50,6 +50,13 @@ const turnContextCache = new LRUCache<
   }
 >({ max: 256, ttl: 10 * 60 * 1000, updateAgeOnGet: true })
 
+/** The chat's policy could not be read, which is not the workspace's failure. */
+class ChatPolicyUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super('Chat policy could not be read', { cause })
+  }
+}
+
 async function getTurnToolContext(
   userId: string,
   workspaceId: string | undefined,
@@ -73,7 +80,11 @@ async function getTurnToolContext(
     chatId && messageId
       ? getRunSecretAuthority({ streamId: messageId, userId, chatId })
       : NO_SECRET_AUTHORITY,
-    chatId ? loadChatPolicy(chatId) : null,
+    chatId
+      ? loadChatPolicy(chatId).catch((cause: unknown) => {
+          throw new ChatPolicyUnavailableError(cause)
+        })
+      : null,
   ])
   const entry = {
     registry: environmentContext.resolvedSecretTraceRegistry,
@@ -182,6 +193,20 @@ export const POST = withRouteHandler((request: NextRequest) =>
         chatPolicy = turn.chatPolicy
         toolRegistry = turnRegistry.forkForInputPaths([])
       } catch (err) {
+        if (err instanceof ChatPolicyUnavailableError) {
+          logger.error('Chat policy unavailable; refusing the call', {
+            toolName,
+            toolCallId,
+            chatId,
+            error: getErrorMessage(err.cause),
+          })
+          rootSpan.setAttributes({ [TraceAttr.ToolOutcome]: MothershipStreamV1ToolOutcome.error })
+          return NextResponse.json({
+            success: false,
+            error: `${toolName} was not run: what this chat may do could not be read. Try again.`,
+            output: { resultWithheld: true, effect: TOOL_EFFECT_PHASE.notAttempted },
+          })
+        }
         /**
          * Without a catalog the projection can vouch for nothing, so every result this call
          * could produce would be withheld. Running the tool anyway was the worst of both
