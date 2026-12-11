@@ -33,6 +33,7 @@ Sim requests these scopes when someone connects a Microsoft OneNote account. For
 | Setting | Value |
 | ------- | ----- |
 | Redirect URI | `<NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/microsoft-onenote` |
+| Environment variables | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` |
 
 | Scope | Description |
 | ----- | ----------- |
@@ -59,13 +60,14 @@ List the signed-in user's OneNote notebooks, sorted by name
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `top` | number | No | Maximum number of notebooks to return, from 1 to 100 |
+| `skip` | number | No | Number of notebooks to skip, for reading the next batch |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `notebooks` | array | The user's notebooks |
-| `hasMore` | boolean | Whether more notebooks exist beyond this list |
+| `hasMore` | boolean | Whether more notebooks exist; raise skip by the number returned to read them |
 
 </ReferenceDetails>
 
@@ -101,13 +103,14 @@ List the sections in a OneNote notebook, sorted by name
 | --------- | ---- | -------- | ----------- |
 | `notebookId` | string | Yes | ID of the notebook whose sections to list \(e.g., "1-6d2b5f8e-..."\) |
 | `top` | number | No | Maximum number of sections to return, from 1 to 100 |
+| `skip` | number | No | Number of sections to skip, for reading the next batch |
 
 #### Output
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `sections` | array | Sections in the notebook |
-| `hasMore` | boolean | Whether more sections exist beyond this list |
+| `hasMore` | boolean | Whether more sections exist; raise skip by the number returned to read them |
 
 </ReferenceDetails>
 
@@ -167,7 +170,8 @@ Create a page in a OneNote section from HTML or plain text
 | --------- | ---- | -------- | ----------- |
 | `sectionId` | string | Yes | ID of the section to add the page to |
 | `title` | string | No | Page title |
-| `content` | string | Yes | Page body as HTML \(paragraphs, headings, lists, tables, and images by public URL\) or plain text. Up to 4 MB |
+| `content` | string | Yes | Page body. As HTML: paragraphs, headings, lists, tables, and images by public URL. As text: escaped, one paragraph per line. Up to 4 MB |
+| `contentFormat` | string | No | How to read content: "html" \(default\) or "text" |
 
 #### Output
 

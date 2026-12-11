@@ -189,10 +189,21 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       condition: { field: 'operation', value: 'create_page' },
     },
     {
+      id: 'contentFormat',
+      title: 'Content Format',
+      type: 'dropdown',
+      options: [
+        { label: 'HTML', id: 'html' },
+        { label: 'Plain text', id: 'text' },
+      ],
+      value: () => 'html',
+      condition: { field: 'operation', value: 'create_page' },
+    },
+    {
       id: 'content',
       title: 'Content',
       type: 'long-input',
-      placeholder: 'HTML or plain text, e.g. <h1>Agenda</h1><ul><li>Item</li></ul>',
+      placeholder: 'e.g. <h1>Agenda</h1><ul><li>Item</li></ul>, or plain text',
       condition: { field: 'operation', value: 'create_page' },
       required: { field: 'operation', value: 'create_page' },
       wandConfig: {
@@ -235,9 +246,9 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       id: 'skip',
       title: 'Skip',
       type: 'short-input',
-      placeholder: 'Number of pages to skip',
+      placeholder: 'Number of results to skip',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'list_pages' },
+      condition: { field: 'operation', value: [...LIST_OPERATIONS] },
     },
   ],
 
@@ -258,15 +269,19 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
       params: (params, context) => {
         const operation = mapperOperation(params, context)
         const { oauthCredential, notebookId, sectionId, pageId } = params
+        const paging = () => ({
+          top: parseOptionalNumberInput(params.top, 'Max Results', {
+            integer: true,
+            min: 1,
+            max: 100,
+          }),
+          skip: parseOptionalNumberInput(params.skip, 'Skip', { integer: true, min: 0 }),
+        })
         switch (operation) {
           case 'list_notebooks':
             return {
               oauthCredential,
-              top: parseOptionalNumberInput(params.top, 'Max Results', {
-                integer: true,
-                min: 1,
-                max: 100,
-              }),
+              ...paging(),
             }
           case 'create_notebook':
             return {
@@ -278,11 +293,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
             return {
               oauthCredential,
               notebookId,
-              top: parseOptionalNumberInput(params.top, 'Max Results', {
-                integer: true,
-                min: 1,
-                max: 100,
-              }),
+              ...paging(),
             }
           case 'create_section':
             return {
@@ -295,12 +306,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
             return {
               oauthCredential,
               sectionId,
-              top: parseOptionalNumberInput(params.top, 'Max Results', {
-                integer: true,
-                min: 1,
-                max: 100,
-              }),
-              skip: parseOptionalNumberInput(params.skip, 'Skip', { integer: true, min: 0 }),
+              ...paging(),
             }
           case 'create_page':
             return {
@@ -308,6 +314,7 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
               sectionId,
               title: optionalString(params.title),
               content: params.content,
+              contentFormat: params.contentFormat === 'text' ? 'text' : 'html',
             }
           case 'get_page_content':
             return {
@@ -339,7 +346,8 @@ export const MicrosoftOneNoteBlock: BlockConfig = {
     changes: { type: 'json', description: 'JSON array of page changes for Update Page' },
     includeIds: { type: 'boolean', description: 'Include generated element IDs in page content' },
     top: { type: 'number', description: 'Maximum number of results, from 1 to 100' },
-    skip: { type: 'number', description: 'Number of pages to skip' },
+    skip: { type: 'number', description: 'Number of results to skip' },
+    contentFormat: { type: 'string', description: 'Page content format: html or text' },
   },
 
   outputs: {

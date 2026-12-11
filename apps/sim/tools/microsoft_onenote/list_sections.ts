@@ -48,11 +48,17 @@ export const listSectionsTool: ToolConfig<OneNoteListSectionsParams, OneNoteList
         visibility: 'user-or-llm',
         description: 'Maximum number of sections to return, from 1 to 100',
       },
+      skip: {
+        type: 'number',
+        required: false,
+        visibility: 'user-or-llm',
+        description: 'Number of sections to skip, for reading the next batch',
+      },
     },
 
     request: {
       url: (params) =>
-        `${ONENOTE_BASE_URL}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections${listQuery({ top: params.top })}`,
+        `${ONENOTE_BASE_URL}/notebooks/${oneNoteIdSegment(params.notebookId, 'notebookId')}/sections${listQuery(params)}`,
       method: 'GET',
       headers: (params) => oneNoteHeaders(params.accessToken),
       retry: ONENOTE_READ_RETRY,
@@ -69,6 +75,9 @@ export const listSectionsTool: ToolConfig<OneNoteListSectionsParams, OneNoteList
         description: 'Sections in the notebook',
         items: { type: 'object', properties: SECTION_OUTPUT_PROPERTIES },
       },
-      hasMore: { type: 'boolean', description: 'Whether more sections exist beyond this list' },
+      hasMore: {
+        type: 'boolean',
+        description: 'Whether more sections exist; raise skip by the number returned to read them',
+      },
     },
   }

@@ -39,6 +39,7 @@ interface OneNoteAuthParams {
 
 export interface OneNoteListNotebooksParams extends OneNoteAuthParams {
   top?: number
+  skip?: number
 }
 
 export interface OneNoteListNotebooksResponse extends ToolResponse {
@@ -56,6 +57,7 @@ export interface OneNoteCreateNotebookResponse extends ToolResponse {
 export interface OneNoteListSectionsParams extends OneNoteAuthParams {
   notebookId: string
   top?: number
+  skip?: number
 }
 
 export interface OneNoteListSectionsResponse extends ToolResponse {
@@ -85,6 +87,7 @@ export interface OneNoteCreatePageParams extends OneNoteAuthParams {
   sectionId: string
   title?: string
   content: string
+  contentFormat?: 'html' | 'text'
 }
 
 export interface OneNoteCreatePageResponse extends ToolResponse {

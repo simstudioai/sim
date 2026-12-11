@@ -43,10 +43,16 @@ export const listNotebooksTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Maximum number of notebooks to return, from 1 to 100',
     },
+    skip: {
+      type: 'number',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Number of notebooks to skip, for reading the next batch',
+    },
   },
 
   request: {
-    url: (params) => `${ONENOTE_BASE_URL}/notebooks${listQuery({ top: params.top })}`,
+    url: (params) => `${ONENOTE_BASE_URL}/notebooks${listQuery(params)}`,
     method: 'GET',
     headers: (params) => oneNoteHeaders(params.accessToken),
     retry: ONENOTE_READ_RETRY,
@@ -63,6 +69,9 @@ export const listNotebooksTool: ToolConfig<
       description: "The user's notebooks",
       items: { type: 'object', properties: NOTEBOOK_OUTPUT_PROPERTIES },
     },
-    hasMore: { type: 'boolean', description: 'Whether more notebooks exist beyond this list' },
+    hasMore: {
+      type: 'boolean',
+      description: 'Whether more notebooks exist; raise skip by the number returned to read them',
+    },
   },
 }
