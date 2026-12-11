@@ -23573,7 +23573,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using personal API keys."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -23631,7 +23631,7 @@
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using the Sim CLI."
+                "description": "Prevent members from signing in to the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -24151,7 +24151,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using personal API keys."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24209,7 +24209,7 @@
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using the Sim CLI."
+                "description": "Prevent members from signing in to the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -24643,7 +24643,7 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using personal API keys."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
@@ -24701,7 +24701,7 @@
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent members from using the Sim CLI."
+                "description": "Prevent members from signing in to the Sim CLI."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
@@ -28390,7 +28390,7 @@
                   },
                   "disablePersonalApiKeys": {
                     "type": "boolean",
-                    "description": "Prevent members from using personal API keys."
+                    "description": "Prevent members from using personal API keys in this group's workspaces."
                   },
                   "disableLogExport": {
                     "type": "boolean",
@@ -28448,7 +28448,7 @@
                   },
                   "disableCliAccess": {
                     "type": "boolean",
-                    "description": "Prevent members from using the Sim CLI."
+                    "description": "Prevent members from signing in to the Sim CLI."
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",

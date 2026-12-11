@@ -405,7 +405,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-personal-api-keys',
     label: 'Personal API Keys',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using personal API keys.',
+    hint: "Prevent members from using personal API keys in this group's workspaces.",
   }),
   disableLogExport: booleanRestriction('capability', {
     scope: 'workspace',
@@ -486,7 +486,7 @@ export const PERMISSION_GROUP_FIELDS = {
     id: 'disable-cli-access',
     label: 'CLI Access',
     category: 'Credentials & Access',
-    hint: 'Prevent members from using the Sim CLI.',
+    hint: 'Prevent members from signing in to the Sim CLI.',
   }),
   disableWebhookTriggers: booleanRestriction('capability', {
     scope: 'workspace',
