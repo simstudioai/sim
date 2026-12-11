@@ -1,3 +1,4 @@
+import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
@@ -6,7 +7,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
-import { loadChatPolicy } from '@/lib/mothership/chat/policy'
+import { chatPolicyOf } from '@/lib/mothership/chat/policy'
 import type {
   LiveReferencesRequest,
   LiveReferencesResponse,
@@ -45,24 +46,31 @@ export const readLiveReferences = defineAuthorizedOrganizationUseCase({
   }: OrganizationUseCaseContext<
     LiveReferencesRequest & { organizationId: string }
   >): Promise<LiveReferencesResponse> {
-    const chat = await resolveOwnedChatContext(principal, input.chatId)
+    /** Whether the person may still read each record is decided as it is read. */
+    const [chat, banned] = await Promise.all([
+      resolveOwnedChatContext(principal, input.chatId, { allowWithheld: true }),
+      getActivelyBannedUserIds([context.userId]),
+    ])
+    if (banned.length > 0) throw new OrchestrationError('forbidden', 'User account is suspended')
     const delegated =
       principal.kind === 'organization_delegated' &&
       principal.serviceId === 'copilot' &&
       principal.resourceScope.chatId === chat.chatId &&
       chat.organizationId === context.organizationId
-    const policy = delegated ? await loadChatPolicy(chat.chatId) : null
+    const policy = delegated ? chatPolicyOf(chat) : null
     if (!policy) throw new OrchestrationError('not_found', 'Chat not found')
-    return {
-      references: await Promise.all(
-        input.references.map(async ({ type, id }) => {
-          const named = policy.references.some((own) => own.type === type && own.id === id)
-          const read = READERS[type]
-          if (!named || !read)
-            throw new OrchestrationError('forbidden', 'This chat is not about that record')
-          return { type, id, content: await read(context, id) }
-        })
-      ),
-    }
+    const references = await Promise.all(
+      input.references.map(async ({ type, id }) => {
+        const named = policy.references.some((own) => own.type === type && own.id === id)
+        const read = READERS[type]
+        if (!named || !read)
+          throw new OrchestrationError('forbidden', 'This chat is not about that record')
+        return { type, id, content: await read(context, id) }
+      })
+    )
+    /** A chat whose person may no longer read what it is about is gone to them, as everywhere. */
+    if (references.some(({ content }) => content === null))
+      throw new OrchestrationError('not_found', 'Chat not found')
+    return { references }
   },
 })

@@ -348,7 +348,7 @@ describe('writing a summary', () => {
     await run(id)
 
     const [usage] = await db.select().from(usageLog).where(eq(usageLog.userId, owner))
-    expect(usage).toMatchObject({ category: 'model_unbilled', cost: '0', source: 'meeting' })
+    expect(usage).toMatchObject({ category: 'model', cost: '0', source: 'meeting' })
     expect(usage.metadata).toEqual({ inputTokens: 100, outputTokens: 20 })
   })
 

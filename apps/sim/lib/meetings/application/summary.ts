@@ -6,19 +6,19 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { loadMeetingReader, ownedMeetings } from '@/lib/meetings/access'
+import { type MeetingInput, requireEnabled } from '@/lib/meetings/application/inputs'
 import { meetingOperations } from '@/lib/meetings/application/operations'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
-import { requireMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { getMeeting } from '@/lib/meetings/repository'
 import { summarizeAgain } from '@/lib/meetings/summary/request'
 import { startSummary } from '@/lib/meetings/summary/start'
 
-type RetryContext = OrganizationUseCaseContext<{ organizationId: string; meetingId: string }>
+type RetryContext = OrganizationUseCaseContext<MeetingInput>
 
 /** Tries a failed summary again, for the person who recorded the meeting. */
 export const retryMeetingSummary = defineAuthorizedOrganizationUseCase({
   operation: meetingOperations.retrySummary,
-  authorizeResource: ({ input }: RetryContext) => requireMeetingsEnabled(input.organizationId),
+  authorizeResource: requireEnabled,
   async execute({ input: { meetingId }, context }: RetryContext) {
     const reader = await loadMeetingReader(context)
     const retried = await summarizeAgain(

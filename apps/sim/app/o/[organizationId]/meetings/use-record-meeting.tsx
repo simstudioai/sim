@@ -10,7 +10,8 @@ import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
 
-function explainRefusal(result: DesktopMeetingActionResult): void {
+/** Tells the person why Sim Desktop would not do what they asked, if it would not. */
+export function explainRefusal(result: DesktopMeetingActionResult): void {
   const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
   if (message) toast.error(message)
 }

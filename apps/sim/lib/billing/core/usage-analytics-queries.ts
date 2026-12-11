@@ -1,7 +1,7 @@
 import { dbReplica } from '@sim/db'
 import { usageLog, user, workflow, workspace } from '@sim/db/schema'
 import { assertValidTimezone } from '@sim/utils/timezone'
-import { and, eq, inArray, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import {
   buildUsageAnalyticsScope,
   mergeRowsByKey,
@@ -133,11 +133,7 @@ function breakdownConditions(scope: SQL[], dimension: UsageBreakdownDimension): 
    * on who paid: `model` is what Sim charged for, `byok` is the customer's own key.
    */
   if (dimension === 'model') conditions.push(eq(usageLog.category, 'model'))
-  if (dimension === 'byok') {
-    conditions.push(eq(usageLog.category, 'model_unbilled'))
-    /** Unbilled because the organization's plan includes them, on Sim's keys. */
-    conditions.push(ne(usageLog.source, 'meeting'))
-  }
+  if (dimension === 'byok') conditions.push(eq(usageLog.category, 'model_unbilled'))
   /**
    * Only `source = 'workflow'` rows ever carry a `workflow_id` — Chat, Agent block,
    * Wand, knowledge base, and voice have none by construction, not by omission. So a

@@ -14,7 +14,7 @@ const meetingMarkSchema = z.object({ id: z.string().min(1) })
 export type MeetingChatMark = z.output<typeof meetingMarkSchema>
 
 /** What a chat may do, or null for an ordinary chat. One about a meeting it does not name throws. */
-function policyOf({ type, mark }: { type: string; mark: unknown }): ChatPolicy | null {
+export function chatPolicyOf({ type, mark }: { type: string; mark: unknown }): ChatPolicy | null {
   if (type !== 'meeting' && mark == null) return null
   const { id } = meetingMarkSchema.parse(mark)
   return {
@@ -32,7 +32,7 @@ export async function loadChatPolicy(chatId: string): Promise<ChatPolicy | null>
     .from(copilotChats)
     .where(eq(copilotChats.id, chatId))
     .limit(1)
-  return chat ? policyOf(chat) : null
+  return chat ? chatPolicyOf(chat) : null
 }
 
 export const TOOL_NOT_ALLOWED_MESSAGE = 'This tool is not available in this chat.'
@@ -51,6 +51,18 @@ export async function isToolAllowed(
 }
 
 /**
+ * Refuses a turn a restricted chat may not take: anything but an Assistant question, or one that
+ * brings attachments or context of its own.
+ */
+export function checkTurn(turn: { mode?: unknown; attachments?: number }): void {
+  if (turn.mode !== 'assistant' || turn.attachments)
+    throw new OrchestrationError(
+      'validation',
+      'This chat only answers questions, without attachments or context.'
+    )
+}
+
+/**
  * A turn as its chat's policy lets it run: an Assistant turn carrying the policy and nothing that
  * would widen it. A worker too old to know the policy refuses the field, and so the turn.
  */
@@ -63,7 +75,6 @@ export function restrictTurn<
   },
 >(policy: ChatPolicy, request: T) {
   const { context, assistantImages, integrationCatalog, ...turn } = request
-  if (request.mode !== 'assistant')
-    throw new OrchestrationError('validation', 'This chat only answers questions')
+  checkTurn({ mode: request.mode })
   return { ...turn, chatPolicy: policy }
 }

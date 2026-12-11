@@ -23,6 +23,7 @@ import {
 } from '@/lib/meetings/access'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { lineColumns } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
 import { purgeCutoff } from '@/lib/meetings/retention'
 import { requestSummary } from '@/lib/meetings/summary/request'
@@ -121,16 +122,7 @@ export async function readTranscript(
   { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
 ) {
   const rows = await db
-    .select({
-      seq: meetingSegment.seq,
-      capture: meetingSegment.capture,
-      kind: meetingSegment.kind,
-      track: meetingSegment.track,
-      speakerLabel: meetingSegment.speakerLabel,
-      text: meetingSegment.text,
-      startMs: meetingSegment.startMs,
-      endMs: meetingSegment.endMs,
-    })
+    .select(lineColumns)
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
     .where(

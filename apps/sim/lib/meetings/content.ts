@@ -15,6 +15,7 @@ import {
   MEETING_TRANSCRIPT_READ_MAX_BYTES,
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { lineColumns } from '@/lib/meetings/lines'
 import { formatOffset } from '@/lib/meetings/offset'
 
 /** Characters shown of what a person can write without limit. */
@@ -42,14 +43,7 @@ function transcriptLines(where: SQL | undefined, from: number | undefined) {
   const nearest = from === undefined ? desc(meetingSegment.seq) : asc(meetingSegment.seq)
   const measured = db
     .select({
-      seq: meetingSegment.seq,
-      capture: meetingSegment.capture,
-      kind: meetingSegment.kind,
-      track: meetingSegment.track,
-      speakerLabel: meetingSegment.speakerLabel,
-      text: meetingSegment.text,
-      startMs: meetingSegment.startMs,
-      endMs: meetingSegment.endMs,
+      ...lineColumns,
       total: sql<number>`count(*) OVER ()`.mapWith(Number).as('total'),
       bytes:
         sql<number>`sum(octet_length(${meetingSegment.text}) + ${MEETING_LINE_OVERHEAD_BYTES}) OVER (ORDER BY ${nearest})`

@@ -13,8 +13,11 @@ export async function readMeetingReference(
   meetingId: string
 ): Promise<string[] | null> {
   try {
-    await requireMeetingsEnabled(actor.organizationId)
-    const content = await readMeetingContent(await loadMeetingReader(actor), meetingId)
+    const [reader] = await Promise.all([
+      loadMeetingReader(actor),
+      requireMeetingsEnabled(actor.organizationId),
+    ])
+    const content = await readMeetingContent(reader, meetingId)
     const transcript = formatTranscript(content)
     const newest = transcript.pop()
     return [

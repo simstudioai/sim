@@ -1,12 +1,8 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
-import {
-  type DesktopMeetingRecording,
-  MEETING_REFUSALS,
-  type SimMeetingWindowApi,
-} from '@sim/desktop-bridge'
-import { Badge, Button, Chip, ChipLink, ChipSwitch, cn, OverflowText, toast } from '@sim/emcn'
+import type { DesktopMeetingRecording, SimMeetingWindowApi } from '@sim/desktop-bridge'
+import { Badge, Button, Chip, ChipLink, ChipSwitch, cn, OverflowText } from '@sim/emcn'
 import { Minus, PanelLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -20,6 +16,7 @@ import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/t
 import { useLiveTranscript } from '@/app/o/[organizationId]/meetings/[meetingId]/use-live-transcript'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { type RecordingRemedy, recordingMessage } from '@/app/o/[organizationId]/meetings/recording'
+import { explainRefusal } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useElapsed, useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -54,9 +51,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
   const { phase } = recording
 
   const resume = async () => {
-    const result = await meetings.resume()
-    const message = result.ok ? undefined : MEETING_REFUSALS[result.reason]
-    if (message) toast.error(message)
+    explainRefusal(await meetings.resume())
   }
 
   if (phase === 'recording' || phase === 'paused') {
