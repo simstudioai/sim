@@ -1,5 +1,3 @@
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
 import { getRotatingApiKey } from '@/lib/core/config/api-keys'
 import { SummaryError } from '@/lib/meetings/summary/errors'
@@ -9,29 +7,20 @@ import {
   DRAFT_SYSTEM_PROMPT,
   draftPrompt,
   formatLine,
-  REFINE_SYSTEM_PROMPT,
-  refinePrompt,
   type SummaryInput,
-  type TermEvidence,
 } from '@/lib/meetings/summary/prompt'
 import { renderSummary } from '@/lib/meetings/summary/render'
-import { draftSchema, type SummaryDraft, summarySchema } from '@/lib/meetings/summary/schema'
+import { type SummaryAnswer, summarySchema } from '@/lib/meetings/summary/schema'
 import { executeProviderRequest } from '@/providers'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import type { ProviderResponse } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
-
-const logger = createLogger('MeetingSummary')
 
 const MODEL = DEFAULT_BLOCK_MODEL
 /** Includes thinking. A three-hour meeting's notes take a fifth of it. */
 const MAX_OUTPUT_TOKENS = 20_000
 const CHARS_PER_TOKEN = 4
 const CHUNK_MAX_CHARS = 60_000 * CHARS_PER_TOKEN
-const MAX_TERMS = 10
-const TERM_MAX_CHARS = 100
-/** What correcting misheard terms may add to the wait for a summary that is already written. */
-const REFINE_TIMEOUT_MS = 60_000
 
 export interface WrittenSummary {
   gist: string
@@ -43,7 +32,6 @@ interface SummaryServices {
   signal: AbortSignal
   /** Called after every model call that answered, whether or not the answer was any use. */
   onUsage: (response: ProviderResponse) => Promise<void>
-  lookUp: (terms: string[], signal: AbortSignal) => Promise<TermEvidence[]>
 }
 
 /** One answer from the model. It is given no tools, so nothing said in a meeting can make it act. */
@@ -51,7 +39,7 @@ async function ask<T>(
   schema: z.ZodType<T>,
   systemPrompt: string,
   prompt: string,
-  { signal, onUsage }: Pick<SummaryServices, 'signal' | 'onUsage'>
+  { signal, onUsage }: SummaryServices
 ): Promise<T> {
   const provider = getProviderFromModel(MODEL)
   const { $schema: _draft, ...jsonSchema } = z.toJSONSchema(schema)
@@ -99,56 +87,27 @@ function chunkTranscript({ lines, ownerName }: SummaryInput): string[] {
   return chunk ? [...chunks, chunk] : chunks
 }
 
-async function writeDraft(input: SummaryInput, services: SummaryServices): Promise<SummaryDraft> {
+async function answer(input: SummaryInput, services: SummaryServices): Promise<SummaryAnswer> {
   const chunks = chunkTranscript(input)
   if (chunks.length === 1)
-    return ask(draftSchema, DRAFT_SYSTEM_PROMPT, draftPrompt(input, chunks[0]), services)
+    return ask(summarySchema, DRAFT_SYSTEM_PROMPT, draftPrompt(input, chunks[0]), services)
   const parts = await Promise.all(
     chunks.map((chunk, index) =>
       ask(
-        draftSchema,
+        summarySchema,
         DRAFT_SYSTEM_PROMPT,
         draftPrompt(input, chunk, { number: index + 1, of: chunks.length }),
         services
       )
     )
   )
-  return ask(draftSchema, COMBINE_SYSTEM_PROMPT, combinePrompt(input, parts), services)
+  return ask(summarySchema, COMBINE_SYSTEM_PROMPT, combinePrompt(input, parts), services)
 }
 
-/** The draft with its misheard terms put right, or null when there is nothing to put right. */
-async function refine(draft: SummaryDraft, services: SummaryServices) {
-  const terms = [...new Set(draft.misheardTerms.map((term) => term.trim()))]
-    .filter((term) => term.length > 0 && term.length <= TERM_MAX_CHARS)
-    .slice(0, MAX_TERMS)
-  if (terms.length === 0) return null
-  const signal = AbortSignal.any([services.signal, AbortSignal.timeout(REFINE_TIMEOUT_MS)])
-  const evidence = (await services.lookUp(terms, signal)).filter(
-    ({ results }) => results.length > 0
-  )
-  if (evidence.length === 0) return null
-  return ask(summarySchema, REFINE_SYSTEM_PROMPT, refinePrompt(draft, evidence), {
-    ...services,
-    signal,
-  })
-}
-
-/**
- * Writes a meeting's summary in two passes: a draft that also lists the terms it thinks were
- * misheard, and, once those have been looked up, the draft corrected. The draft stands when the
- * second pass finds nothing or fails.
- */
+/** Writes a meeting's summary. */
 export async function writeSummary(
   input: SummaryInput,
   services: SummaryServices
 ): Promise<WrittenSummary> {
-  const draft = await writeDraft(input, services)
-  const written = { ...renderSummary(draft, input), model: MODEL }
-  try {
-    const refined = await refine(draft, services)
-    return refined ? { ...renderSummary(refined, input), model: MODEL } : written
-  } catch (error) {
-    logger.warn('Keeping the draft of a meeting summary', { error: getErrorMessage(error) })
-    return written
-  }
+  return { ...renderSummary(await answer(input, services), input), model: MODEL }
 }

@@ -1,6 +1,6 @@
 import { generateShortId } from '@sim/utils/id'
 import { truncateAtCodePoint } from '@sim/utils/string'
-import type { SummaryDraft } from '@/lib/meetings/summary/schema'
+import type { SummaryAnswer } from '@/lib/meetings/summary/schema'
 
 /** Sim's interface has no language setting, so the language of the app is English for everyone. */
 const APP_LANGUAGE = 'English'
@@ -32,12 +32,6 @@ export interface SummaryInput {
   url: string
 }
 
-/** What a search for one term found in the owner's sources. */
-export interface TermEvidence {
-  term: string
-  results: { title: string; snippet: string }[]
-}
-
 const CONTENT = `What to write:
 - Write in ${APP_LANGUAGE}, whatever language was spoken. Keep names, product names and quoted words as they are.
 - gist: one sentence of at most 200 characters with what the meeting was about and its main outcome.
@@ -60,23 +54,13 @@ ${TRUST}
 
 ${TRANSCRIPT}
 
-${CONTENT}
-
-misheardTerms: up to 10 names, acronyms or product names in your summary that were probably misheard, exactly as you wrote them, most important first. They will be looked up. Leave out ordinary words and anything you are sure of.`
+${CONTENT}`
 
 export const COMBINE_SYSTEM_PROMPT = `You write the notes of a long meeting for the person who recorded it. The meeting was split into consecutive parts and each part was summarized. Combine the parts into one summary of the whole meeting: join topics that continue across parts, drop repetition, and keep the line number of every next step exactly as it is.
 
 ${TRUST}
 
-${CONTENT}
-
-misheardTerms: up to 10 of the parts' misheard terms that are still in your summary, exactly as you wrote them, most important first.`
-
-export const REFINE_SYSTEM_PROMPT = `You correct misheard terms in the notes of a meeting. Speech recognition may have misheard some names, acronyms and product names, and each was searched for in the owner's documents.
-
-Return the same notes with a term replaced wherever the results make clear what was meant, judging by sound and subject. Leave a term as it is when they do not. Change nothing else: add no fact, name or detail from the results, since the notes may be shared with people who cannot read those documents. Keep every line number, and keep writing plain sentences in ${APP_LANGUAGE}.
-
-${TRUST}`
+${CONTENT}`
 
 /** `14:32`, or `1:04:32` past an hour. */
 export function formatOffset(ms: number): string {
@@ -146,17 +130,9 @@ export function draftPrompt(
   ].join('\n\n')
 }
 
-export function combinePrompt(input: SummaryInput, parts: SummaryDraft[]): string {
+export function combinePrompt(input: SummaryInput, parts: SummaryAnswer[]): string {
   return [
     about(input),
     ...parts.map((part, index) => block(`part-${index + 1}`, JSON.stringify(part))),
-  ].join('\n\n')
-}
-
-export function refinePrompt(draft: SummaryDraft, evidence: TermEvidence[]): string {
-  const { misheardTerms: _searched, ...summary } = draft
-  return [
-    block('notes', JSON.stringify(summary)),
-    block('search-results', JSON.stringify(evidence)),
   ].join('\n\n')
 }

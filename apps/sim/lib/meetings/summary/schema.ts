@@ -21,7 +21,4 @@ export const summarySchema = z.object({
   ),
 })
 
-export const draftSchema = summarySchema.extend({ misheardTerms: z.array(z.string()) })
-
 export type SummaryAnswer = z.output<typeof summarySchema>
-export type SummaryDraft = z.output<typeof draftSchema>
