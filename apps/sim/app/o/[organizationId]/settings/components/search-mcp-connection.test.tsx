@@ -84,6 +84,7 @@ describe('Search MCP client connection', () => {
       allowed: ['devin', 'https://example.cloud.databricks.com'],
       offered: ['Devin', 'Databricks'],
     },
+    { allowed: ['devin', 'https://adb-1.7.databricks.azure.us'], offered: ['Devin', 'Databricks'] },
     { allowed: ['devin', 'https://tool.example.com'], offered: ['Devin', 'Other'] },
     { allowed: ['devin', 'https://notdatabricks.com'], offered: ['Devin', 'Other'] },
     { allowed: ['devin', 'https://claude.ai'], offered: ['Claude', 'Devin'] },

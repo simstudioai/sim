@@ -60,7 +60,8 @@ const HINTS: Record<Exclude<SearchMcpClient, 'cursor'>, string> = {
 }
 
 /** Databricks workspaces, each of which calls back to its own address. */
-const DATABRICKS_HOST = /\.(?:databricks\.com|azuredatabricks\.net)$/
+const DATABRICKS_HOST =
+  /\.(?:databricks\.com|azuredatabricks\.net|cloud\.databricks\.(?:us|mil)|databricks\.azure\.(?:us|cn))$/
 
 /**
  * The clients the organization's `allowedOAuthApps` policy lets a member
