@@ -17,9 +17,13 @@ const logger = createLogger('SubblocksHandlers')
 const DEBOUNCE_INTERVAL_MS = 25
 
 type PendingSubblock = {
-  latest: { blockId: string; subblockId: string; value: any; timestamp: number }
-  timeout: NodeJS.Timeout
-  // Map operationId -> socketId to emit confirmations/failures to correct clients
+  /** Newest value, until a flush takes it. */
+  latest?: { blockId: string; subblockId: string; value: any; timestamp: number }
+  timeout?: NodeJS.Timeout
+  /** Settles with the last flush due, so one field's flushes run one at a time, in order. */
+  lastFlush: Promise<void>
+  // Map operationId -> socketId to emit confirmations/failures to correct clients.
+  // Holds only operations no flush has taken yet.
   opToSocket: Map<string, string>
 }
 
@@ -188,31 +192,23 @@ export function setupSubblocksHandlers(socket: AuthenticatedSocket, roomManager:
 
       // Server-side debounce/coalesce by workflowId+blockId+subblockId
       const debouncedKey = `${workflowId}:${blockId}:${subblockId}`
-      const existing = pendingSubblockUpdates.get(debouncedKey)
-      if (existing) {
-        clearTimeout(existing.timeout)
-        existing.latest = { blockId, subblockId, value, timestamp }
-        if (operationId) existing.opToSocket.set(operationId, socket.id)
-        existing.timeout = setTimeout(async () => {
-          await flushSubblockUpdate(workflowId, existing, roomManager)
-          pendingSubblockUpdates.delete(debouncedKey)
-        }, DEBOUNCE_INTERVAL_MS)
-      } else {
-        const opToSocket = new Map<string, string>()
-        if (operationId) opToSocket.set(operationId, socket.id)
-        const timeout = setTimeout(async () => {
-          const pending = pendingSubblockUpdates.get(debouncedKey)
-          if (pending) {
-            await flushSubblockUpdate(workflowId, pending, roomManager)
-            pendingSubblockUpdates.delete(debouncedKey)
-          }
-        }, DEBOUNCE_INTERVAL_MS)
-        pendingSubblockUpdates.set(debouncedKey, {
-          latest: { blockId, subblockId, value, timestamp },
-          timeout,
-          opToSocket,
-        })
+      const pending: PendingSubblock = pendingSubblockUpdates.get(debouncedKey) ?? {
+        opToSocket: new Map(),
+        lastFlush: Promise.resolve(),
       }
+      pendingSubblockUpdates.set(debouncedKey, pending)
+      pending.latest = { blockId, subblockId, value, timestamp }
+      if (operationId) pending.opToSocket.set(operationId, socket.id)
+      clearTimeout(pending.timeout)
+      const timeout = setTimeout(async () => {
+        pending.lastFlush = pending.lastFlush.then(() =>
+          flushSubblockUpdate(workflowId, pending, roomManager)
+        )
+        await pending.lastFlush
+        // A newer update has its own timer and still needs this entry.
+        if (pending.timeout === timeout) pendingSubblockUpdates.delete(debouncedKey)
+      }, DEBOUNCE_INTERVAL_MS)
+      pending.timeout = timeout
     } catch (error) {
       logger.error('Error handling subblock update:', error)
 
@@ -241,7 +237,14 @@ async function flushSubblockUpdate(
   pending: PendingSubblock,
   roomManager: IRoomManager
 ) {
-  const { blockId, subblockId, value, timestamp } = pending.latest
+  // Take the value with its own operations: one that arrives while this is being stored belongs to
+  // the next flush, and must not be answered before its value is persisted.
+  const { latest, opToSocket: operations } = pending
+  if (!latest) return
+  pending.latest = undefined
+  pending.opToSocket = new Map()
+
+  const { blockId, subblockId, value, timestamp } = latest
   const io = roomManager.io
 
   try {
@@ -253,7 +256,7 @@ async function flushSubblockUpdate(
       .limit(1)
 
     if (workflowExists.length === 0) {
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
           error: 'Workflow not found',
@@ -267,7 +270,7 @@ async function flushSubblockUpdate(
       await assertWorkflowMutable(workflowId)
     } catch (error) {
       if (error instanceof WorkflowLockedError) {
-        pending.opToSocket.forEach((socketId, opId) => {
+        operations.forEach((socketId, opId) => {
           io.to(socketId).emit('operation-failed', {
             operationId: opId,
             error: error.message,
@@ -342,8 +345,9 @@ async function flushSubblockUpdate(
     })
 
     if (updateSuccessful) {
-      // Broadcast to room excluding all senders (works cross-pod via Redis adapter)
-      const senderSocketIds = [...pending.opToSocket.values()]
+      // Broadcast to room excluding all senders (works cross-pod via Redis adapter), and those whose
+      // newer value is waiting for the next flush, which would not send it back to them
+      const senderSocketIds = [...operations.values(), ...pending.opToSocket.values()]
       const broadcastPayload = {
         workflowId,
         blockId,
@@ -358,21 +362,21 @@ async function flushSubblockUpdate(
       }
 
       // Confirm all coalesced operationIds (io.to(socketId) works cross-pod)
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-confirmed', {
           operationId: opId,
           serverTimestamp: Date.now(),
         })
       })
     } else if (blockLocked) {
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-confirmed', {
           operationId: opId,
           serverTimestamp: Date.now(),
         })
       })
     } else {
-      pending.opToSocket.forEach((socketId, opId) => {
+      operations.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
           error: 'Block no longer exists',
@@ -382,7 +386,7 @@ async function flushSubblockUpdate(
     }
   } catch (error) {
     logger.error('Error flushing subblock update:', error)
-    pending.opToSocket.forEach((socketId, opId) => {
+    operations.forEach((socketId, opId) => {
       io.to(socketId).emit('operation-failed', {
         operationId: opId,
         error: getErrorMessage(error, 'Unknown error'),
