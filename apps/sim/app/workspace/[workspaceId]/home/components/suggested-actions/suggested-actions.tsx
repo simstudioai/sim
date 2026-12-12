@@ -52,8 +52,8 @@ interface Candidate {
   id: string
   /** Diversity key — at most one suggestion per block is ever shown. */
   blockType: string
-  /** The integration the prompt needs; `null` for a table starter. */
-  integrationType: string | null
+  /** Every integration the prompt names; empty for a table starter. */
+  integrationTypes: readonly string[]
   label: string
   prompt: string
   icon: ActionIcon
@@ -73,7 +73,7 @@ const TABLE_STARTERS: readonly Candidate[] = [
 ].map(({ label, prompt }, i) => ({
   id: `table-starter-${i}`,
   blockType: `table-starter-${i}`,
-  integrationType: null,
+  integrationTypes: [],
   label,
   prompt,
   icon: Table,
@@ -108,7 +108,12 @@ const CANDIDATES: readonly Candidate[] = (() => {
       out.push({
         id: `${blockType}-${i}`,
         blockType,
-        integrationType: integration.type,
+        integrationTypes: [
+          integration.type,
+          ...(template.alsoIntegrations ?? []).flatMap(
+            (type) => integrationByType.get(type)?.type ?? []
+          ),
+        ],
         label: template.title,
         prompt: template.prompt,
         icon: template.icon as ActionIcon,
@@ -142,7 +147,7 @@ interface OfferPolicy {
 function isCandidateOffered(candidate: Candidate, policy: OfferPolicy): boolean {
   return (
     !candidate.modules.some((module) => policy.withheldModules.has(module)) &&
-    (candidate.integrationType === null || policy.isIntegrationOffered(candidate.integrationType))
+    candidate.integrationTypes.every(policy.isIntegrationOffered)
   )
 }
 
@@ -219,7 +224,9 @@ function computeActions(
       (TEMPLATE_COUNT_BY_TYPE.get(stripVersionSuffix(TYPE_BY_SLUG.get(slug) ?? '')) ?? 0) + 1
   ).map(({ service, slug }) => toIntegrationAction(service, slug))
 
-  const scored = CANDIDATES.filter((c) => isCandidateOffered(c, policy))
+  const isReachable = (c: Candidate) =>
+    policy.canConnect || !c.service || isServiceConnected(signals.connectedProviders, c.service)
+  const scored = CANDIDATES.filter((c) => isCandidateOffered(c, policy) && isReachable(c))
     .map((c) => ({ c, weight: scoreCandidate(c, signals) }))
     .filter((entry) => entry.weight > 0)
   const prompts: Action[] = []

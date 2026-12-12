@@ -186,9 +186,9 @@ When the subject is **persisted and read back later** — the table dispatch pip
 
 A gate alone leaves a button that can only fail. Ask `usePermissionConfig().isCapabilityAllowed('<id>')` wherever a page offers the action, and omit the action when it is denied; `disabled` stays for workspace roles and in-flight work. Cover every entry point: header actions, the empty state, context menus, the command palette (an action's `allowed` field in `search-modal.tsx`), and URL params that open a modal. Never read `config.<key>` for this: the rule can honor more keys than the one you would name.
 
-For an allowlist, filter the options with the parameterized form, `isCapabilityAllowed('knowledge.connectors', type)`. Keep whatever a member needs to undo existing exposure, such as unsharing a file. Under `/o/[organizationId]` there is no workspace, so send the decision in `lib/organizations/surface.ts` instead.
+For an allowlist, filter the options with the parameterized form, `isCapabilityAllowed('knowledge.connectors', type)`. End the list with `RequestMoreAccess`, which shows only when an admin lets members request more. Keep whatever a member needs to undo existing exposure, such as unsharing a file. Under `/o/[organizationId]` there is no workspace, so send the decision in `lib/organizations/surface.ts` instead.
 
-`check:permission-group-enforcement` fails on a capability no page reads. `NO_PAGE_READS` in that script is for a capability no page offers, with the reason.
+`check:permission-group-enforcement` fails on a capability no page reads. `NO_PAGE_READS` in that script is for a capability whose decision the server sends to the page another way, or that no page offers, with the reason.
 
 ## Step 5: Add it to the golden corpus
 

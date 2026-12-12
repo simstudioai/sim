@@ -93,6 +93,9 @@ vi.mock('@/hooks/use-github-installation-setup', () => ({
     error: null,
   }),
 }))
+vi.mock('@/hooks/queries/access-requests', () => ({
+  useDiscoverAccessRequests: () => ({ data: undefined }),
+}))
 vi.mock('@/hooks/use-permission-config', () => ({
   usePermissionConfig: () => ({
     isCapabilityAllowed: () => true,

@@ -57,7 +57,7 @@ A non-default group needs a workspace when created, but you can later remove all
 
 ### Model Providers
 
-All providers are allowed by default. Select a subset to allow only those providers. A workspace's **BYOK** page then lists only those model providers, plus any that already have a key so you can remove it. Expand a provider to deny individual models while leaving its other models available.
+All providers are allowed by default. Select a subset to allow only those providers. A workspace's **BYOK** page then lists only those model providers, plus any that already have a key so you can remove it. If members can request a restricted provider, the list ends with **Request access**. Expand a provider to deny individual models while leaving its other models available.
 
 The **Agent default** chooses the initial model for new Agent blocks. Choose an allowed model, or **Platform default** to use Sim's default. This setting does not itself restrict models or rewrite existing blocks.
 
@@ -112,7 +112,7 @@ Most platform restrictions refuse the protected operation at the server and leav
 
 Additional lists narrow selected capabilities:
 
-- **Knowledge Base** has a connector allowlist. Leave it unrestricted to allow all connectors, or select permitted sources.
+- **Knowledge Base** has a connector allowlist. Leave it unrestricted to allow all connectors, or select permitted sources. Members see only the permitted sources. If they can request others, the list ends with **Request access**.
 - **Public Sharing** has an auth-mode allowlist: Anyone with link, Password, Email, and SSO.
 - **Chat Deployment** has an auth-mode allowlist: Public, Password, Email, and SSO.
 - **OAuth App Access** has a list of allowed apps. Leave it on **Any app**, or choose **Only these apps** and pick from Claude, ChatGPT, Gemini, Perplexity, Mistral, Devin, Notion, Antigravity, Replit, Lovable, Dust, v0, Make, Command-line apps, Cursor, VS Code, and Grok. Add any other app, such as your Databricks workspace, by its HTTPS address; a pasted callback URL is saved as its address. Sim recognizes each app by where it receives its sign-in code, not by the name it registers. Apps that sign in on the member's own device can't be told apart, so the Sim CLI, Claude Code, Codex CLI, Devin CLI, and other command-line apps are allowed together; the Sim CLI also still needs **CLI Access**; Cursor is listed separately by its `cursor://` app link and its cloud agents, but current versions also register a callback on the member's device, so choosing it also allows **Command-line apps**; VS Code and Grok work the same way. An app is allowed only when every callback it registered is allowed, and removing an app ends its existing grants on their next request. Members' Sim Search setup page shows only the allowed apps. The list doesn't cover API keys: a member can still connect any app with a personal API key unless you also restrict **Personal API Keys** here. Use that restriction rather than a workspace's **Allow personal API keys** switch, which also blocks OAuth apps in that workspace.

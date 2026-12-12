@@ -71,6 +71,7 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
+import { RequestMoreAccess } from '@/ee/access-requests/components/request-more-access'
 import {
   useBYOKKeys,
   useDeleteBYOKKey,
@@ -586,6 +587,23 @@ export function BYOK() {
     keysByProvider,
   ])
 
+  const sections = isOrganizationScope
+    ? PROVIDER_SECTIONS
+    : PROVIDER_SECTIONS.map((section) =>
+        section.label === MODELS_LABEL
+          ? {
+              ...section,
+              footer: (
+                <RequestMoreAccess
+                  scope={{ kind: 'workspace', workspaceId }}
+                  kind='provider'
+                  prompt='Need another model provider?'
+                />
+              ),
+            }
+          : section
+      )
+
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
       ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
@@ -637,7 +655,7 @@ export function BYOK() {
           key={`${workspaceId}:${effectiveScope}:${hostOrganizationId ?? 'none'}`}
           multiKey
           providers={providers}
-          sections={PROVIDER_SECTIONS}
+          sections={sections}
           keysByProvider={keysByProvider}
           maxKeysForProvider={maxByokKeysForProvider}
           isLoading={isLoading}

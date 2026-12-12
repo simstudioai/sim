@@ -10,6 +10,8 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { escapeRegExp } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
 
 /**
  * Proves that a page offers a member only what their permission group allows, in a real browser
@@ -176,6 +178,20 @@ async function run() {
         await capture(page, `${viewer}-connectors`)
       })
 
+      await check(`${viewer}: a way to request a missing connector`, async () => {
+        const link = page.getByRole('dialog').getByRole('link', { name: 'Request access' })
+        await expect(link).toHaveCount(1 - offered)
+        if (viewer === 'open') return
+        await link.click()
+        await expect(page.getByText('Showing knowledge base connectors')).toBeVisible({
+          timeout: 180_000,
+        })
+        const requests = page.getByRole('button', { name: /^Request access to / })
+        await expect(requests.first()).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(0)
+        await capture(page, `${viewer}-request-connectors`)
+      })
+
       await check(`${viewer}: a link to one connector`, async () => {
         await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=confluence`)
         const dialog = page.getByRole('dialog')
@@ -204,6 +220,7 @@ async function run() {
           await expect(provider(name)).toHaveCount(offered)
         }
         await expect(provider('Firecrawl')).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Request access' })).toHaveCount(1 - offered)
         await capture(page, `${viewer}-byok`)
       })
 
@@ -241,6 +258,25 @@ async function run() {
           `${response.status()} ${body}`
         )
       })
+      if (viewer === 'restricted') {
+        await check('restricted: nothing to request when connectors are unavailable', async () => {
+          const deniedAccessRequests = Object.keys(CONNECTOR_META_REGISTRY).map((id) =>
+            getAccessRequestTargetKey({ kind: 'knowledge_connector', id })
+          )
+          await sql`update permission_group
+            set config = ${sql.json({ ...RESTRICTIONS, deniedAccessRequests })}
+            where id = ${organizationId}`
+          await visit(page, `/knowledge/${knowledgeBaseId}`)
+          const discovered = page.waitForResponse((response) =>
+            response.url().includes('targetKind=knowledge_connector')
+          )
+          await page.getByRole('button', { name: 'New connector' }).click()
+          await discovered
+          const dialog = page.getByRole('dialog')
+          await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
+          await expect(dialog.getByRole('link', { name: 'Request access' })).toHaveCount(0)
+        })
+      }
       await context.close()
     }
   } finally {

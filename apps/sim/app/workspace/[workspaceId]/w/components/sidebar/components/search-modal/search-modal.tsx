@@ -47,6 +47,7 @@ import { sendMothershipMessage } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
+import { useCanOpenFileShare } from '@/app/workspace/[workspaceId]/files/components/share-modal/share-access'
 import { useInvokeGlobalCommand } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import {
   CommandFadedList,
@@ -169,6 +170,8 @@ function SearchModalContent({
     hasAllowedKnowledgeConnector,
     isInvitationsDisabled,
   } = usePermissionConfig()
+  const openFileId = typeof params.fileId === 'string' ? params.fileId : undefined
+  const canShareOpenFile = useCanOpenFileShare(workspaceId, openFileId)
   const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
@@ -542,7 +545,7 @@ function SearchModalContent({
           },
           {
             id: 'file-share',
-            allowed: isCapabilityAllowed('file_share.publish'),
+            allowed: canShareOpenFile,
             name: 'Share',
             keywords: 'link send',
             icon: Send,
@@ -673,6 +676,7 @@ function SearchModalContent({
     isCapabilityAllowed,
     hasAllowedKnowledgeConnector,
     isInvitationsDisabled,
+    canShareOpenFile,
     canEdit,
     canAdmin,
     canUseChat,

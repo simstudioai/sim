@@ -76,6 +76,7 @@ import {
 import { useGitLabPermissionForm } from '@/connectors/gitlab/permission-config/use-permission-form'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import type { ConnectorConfigField, ConnectorMeta } from '@/connectors/types'
+import { RequestMoreAccess } from '@/ee/access-requests/components/request-more-access'
 import { useCreateConnector } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
@@ -697,6 +698,11 @@ export function AddConnectorModal({
                       {entries.length === 0 ? 'No sources available' : 'No sources found'}
                     </SettingsEmptyState>
                   )}
+                  <RequestMoreAccess
+                    scope={scope}
+                    kind='knowledge_connector'
+                    prompt='Need another source?'
+                  />
                 </div>
               </div>
             </div>
