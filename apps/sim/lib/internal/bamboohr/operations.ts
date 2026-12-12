@@ -46,6 +46,7 @@ export async function executeBambooHRUploadEmployeeFile(
     return failure(getErrorMessage(error, 'Invalid request'), 400)
   }
 
+  if (typeof input.file === 'string') return failure('Invalid file input', 400)
   const userFile = processFilesToUserFiles([input.file], context.requestId, logger)[0]
   if (!userFile) return failure('Invalid file input', 400)
   const denied = await assertToolFileAccess(userFile.key, context.userId, context.requestId, logger)
