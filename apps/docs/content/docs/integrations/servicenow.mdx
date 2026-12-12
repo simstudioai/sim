@@ -283,6 +283,66 @@ Create an incident in ServiceNow. Reference fields (caller, assignment group, as
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -332,6 +392,66 @@ Retrieve a single ServiceNow incident by number (e.g., INC0010001) or sys_id. Re
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -389,6 +509,66 @@ Search ServiceNow incidents by state, priority, assignment, caller, or text. All
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -452,6 +632,66 @@ Update fields on an existing ServiceNow incident. Only the fields you supply are
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -505,6 +745,66 @@ Move a ServiceNow incident to Resolved (state 6) with a resolution code and reso
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -558,6 +858,66 @@ Move a ServiceNow incident to Closed (state 7) with a resolution code and resolu
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -609,6 +969,66 @@ Append an internal work note or a customer-visible additional comment to a Servi
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -675,6 +1095,66 @@ Create a change request in ServiceNow. Reference fields (assignment group, assig
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -724,6 +1204,66 @@ Retrieve a single ServiceNow change request by number (e.g., CHG0030001) or sys_
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -781,6 +1321,66 @@ Search ServiceNow change requests by state, type, risk, assignment, or text. All
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -844,6 +1444,66 @@ Update fields on an existing ServiceNow change request. Only the fields you supp
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -898,6 +1558,66 @@ Move a ServiceNow change request to another state. Base-system change model stat
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1081,6 +1801,66 @@ List requested items (RITMs) from the ServiceNow Requested Item [sc_req_item] ta
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1130,6 +1910,66 @@ Retrieve a single ServiceNow requested item (RITM) by number (e.g., RITM0010001)
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1183,6 +2023,66 @@ List approval records from the ServiceNow Approval [sysapproval_approver] table.
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1234,6 +2134,66 @@ Approve or reject a ServiceNow approval record by setting its state on the Appro
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1287,6 +2247,66 @@ Search the ServiceNow CMDB for configuration items. Defaults to the base cmdb_ci
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1371,6 +2391,66 @@ List rows from the CI Relationship [cmdb_rel_ci] table for a configuration item.
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1494,6 +2574,66 @@ Look up ServiceNow users by email, user name, or display name. Use this to resol
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
 
 </ReferenceDetails>
 
@@ -1546,6 +2686,1722 @@ List the members of a ServiceNow group from the Group Member [sys_user_grmember]
 | `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
 | `title` | string | Knowledge article title |
 | `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### ServiceNow REST Request
+
+Call any REST endpoint on the connected ServiceNow instance with the connection's credentials: a Table, CMDB or other built-in API, a scripted REST API, or a Workflow Studio REST trigger. The path must start with /api/.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `method` | string | No | HTTP method: GET \(default\), POST, PUT, PATCH or DELETE. |
+| `path` | string | Yes | Path on the instance, starting with /api/ \(e.g., /api/now/table/incident or /api/x_acme/my_api/run\). It may include a query string. |
+| `query` | json | No | Query parameters as a JSON object of names to values \(e.g., \{"sysparm_limit": "10"\}\), added to any already in the path. |
+| `body` | json | No | JSON request body, for POST, PUT and PATCH. |
+| `headers` | json | No | Extra request headers as a JSON object. Authorization and other credential headers come from the connection and cannot be set here. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `status` | number | HTTP status code of the response |
+| `data` | json | Response body: parsed JSON for a JSON response \(ServiceNow APIs usually wrap it in `result`\), otherwise the text; null when empty. |
+| `totalCount` | number | X-Total-Count header, sent by list endpoints; null otherwise |
+| `nextOffset` | number | Offset of the next page from the Link header; null on the last page or when absent |
+
+</ReferenceDetails>
+
+### ServiceNow Batch Request
+
+Send several ServiceNow REST requests in one call with the Batch API. Each runs with its own access checks; requests not reached in 30 seconds come back as unserviced.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `requests` | json | Yes | JSON array of requests, each \{id?, method, url, headers?, body?\}. url is a path starting with /api/ and may include a query string; body is a JSON value or text and is Base64-encoded for you. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `responses` | array | One entry per request that ran, in the order ServiceNow returns them |
+|   ↳ `id` | string | The id given to the request |
+|   ↳ `statusCode` | number | HTTP status code of the request |
+|   ↳ `statusText` | string | HTTP status text |
+|   ↳ `body` | json | Decoded response body: parsed JSON when it is JSON, otherwise text |
+|   ↳ `errorMessage` | string | Error message, if any |
+|   ↳ `executionTime` | number | Time the request took, in milliseconds |
+| `unserviced` | array | Ids of requests not run because the batch hit a size or time limit |
+
+</ReferenceDetails>
+
+### ServiceNow Import Set Insert
+
+Insert one row into an import set staging table and run its transform maps at once, returning what each map did. ServiceNow's transform maps decide the target table and coalescing.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `stagingTableName` | string | Yes | Import set staging table \(e.g., imp_user or u_my_import\) |
+| `row` | json | Yes | The row as a JSON object of staging column names to values. ServiceNow stores values as text, so send strings. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### ServiceNow Import Set Insert Multiple
+
+Insert many rows into an import set staging table in one request. The transform runs in the background by default, so this returns the import set ids rather than results.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `stagingTableName` | string | Yes | Import set staging table \(e.g., imp_user or u_my_import\) |
+| `rows` | json | Yes | JSON array of rows, each an object of staging columns to values. By default the keys are column labels; an admin can switch the mapping to column names. |
+| `multiImportSetId` | string | No | sys_id of a multi import set to add this import to, instead of a new one |
+| `runAfter` | string | No | sys_id of an import set to wait for before this one runs. Only for background transforms. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `importSetId` | string | sys_id of the new import set |
+| `multiImportSetId` | string | sys_id of the multi import set it joined |
+
+</ReferenceDetails>
+
+### Get ServiceNow Import Set Row
+
+Read a staging row and what its transform did. Import set tables are cleaned up on a schedule, so an old row can be gone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `stagingTableName` | string | Yes | Import set staging table \(e.g., imp_user or u_my_import\) |
+| `sysId` | string | Yes | sys_id of the staging row |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Get ServiceNow Catalog Item
+
+Retrieve one service catalog item, including the variables it asks for, through the Service Catalog API. Read the variables before ordering the item, adding it to the cart, or submitting it as a record producer.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogItemSysId` | string | Yes | sys_id of the catalog item to retrieve. Use List ServiceNow Catalog Items to find it. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `item` | json | The full catalog item as the Service Catalog API returns it: sys_id, name, short_description, description, type, sys_class_name, category \{sys_id, title\}, categories, catalogs \[\{sys_id, title\}\], price and currency fields, show_price, show_quantity, picture, icon, client_script, ui_policy, data_lookup, and variables |
+| `sysId` | string | Catalog item sys_id |
+| `name` | string | Catalog item name |
+| `shortDescription` | string | Brief description of the item |
+| `variables` | array | Variables associated with the item, as the instance returns them. Their names are the keys to send in the variables of an order, cart add, or record producer submission. ServiceNow does not document the shape of each entry |
+
+</ReferenceDetails>
+
+### Submit ServiceNow Record Producer
+
+Submit a ServiceNow record producer (a catalog item of type record_producer) with its variables, creating the record it produces, such as an incident. Returns the new record number, sys_id, and table.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `recordProducerSysId` | string | Yes | sys_id of the record producer catalog item. Use List ServiceNow Catalog Items to find it. |
+| `variables` | json | No | Name-value pairs for the record producer variables, as a JSON object \(e.g., \{"urgency": "2", "comments": "Laptop will not boot"\}\). Use Get ServiceNow Catalog Item to read the variable names. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sysId` | string | Sys_id of the created record |
+| `number` | string | Number of the created record, e.g. INC0010006 |
+| `table` | string | Table the record was created in, e.g. incident |
+| `record` | string | Table API relative path of the created record |
+| `redirectUrl` | string | Relative URL that opens the created record |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | Sys_id of the parent record the request was created from, if any |
+| `parentTable` | string | Name of the parent table |
+
+</ReferenceDetails>
+
+### Add Item to ServiceNow Cart
+
+Add a catalog item to the authenticated user's ServiceNow cart. Submit the cart with Submit ServiceNow Cart to turn its items into one request.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogItemSysId` | string | Yes | sys_id of the catalog item to add. Use List ServiceNow Catalog Items to find it. |
+| `quantity` | number | No | Quantity to add. Must not be negative. Defaults to 1. |
+| `requestedFor` | string | No | sys_id of the sys_user the item is ordered for. |
+| `variables` | json | No | Name-value pairs for the catalog item variables, as a JSON object \(e.g., \{"acrobat": "true"\}\). All variables the item marks mandatory must be supplied. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cartId` | string | Sys_id of the cart |
+| `subtotal` | string | Subtotal of the items in the cart, formatted with its currency |
+| `items` | array | Every item now in the cart |
+|   ↳ `cart_item_id` | string | Sys_id of the cart item, used to edit or remove it |
+|   ↳ `catalog_item_id` | string | Sys_id of the catalog item |
+|   ↳ `item_name` | string | Item name |
+|   ↳ `quantity` | string | Quantity in the cart |
+|   ↳ `price` | string | Base price |
+|   ↳ `localized_price` | string | Price in the user's local currency |
+|   ↳ `recurring_price` | string | Recurring price |
+|   ↳ `localized_recurring_price` | string | Recurring price in the user's local currency |
+|   ↳ `recurring_frequency` | string | How often the recurring price is charged |
+
+</ReferenceDetails>
+
+### Get ServiceNow Cart
+
+Read the authenticated user's ServiceNow service catalog cart: its sys_id, subtotals, and every item in it with price, quantity, and variables.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cartId` | string | Sys_id of the cart, used by Empty ServiceNow Cart |
+| `subtotalPrice` | string | Subtotal of all items in the cart, formatted with its currency |
+| `subtotalRecurringPrice` | string | Subtotal of the recurring fees of all items in the cart |
+| `items` | array | Every item in the cart, flattened from the per-recurring-frequency groups |
+|   ↳ `cart_item_id` | string | Sys_id of the item in this cart |
+|   ↳ `catalog_item_id` | string | Sys_id of the catalog item |
+|   ↳ `item_id` | string | Catalog sys_id of the item |
+|   ↳ `item_name` | string | Item name |
+|   ↳ `short_description` | string | Short description of the item |
+|   ↳ `quantity` | string | Quantity in the cart |
+|   ↳ `price` | string | Item price |
+|   ↳ `localized_price` | string | Price in local currency |
+|   ↳ `subtotal_price` | string | Item subtotal \(price x quantity\) |
+|   ↳ `recurring_frequency` | string | How often the recurring fee is charged |
+|   ↳ `recurring_price` | string | Recurring fee for the item |
+|   ↳ `delivery_time` | string | Time the item takes to be delivered |
+|   ↳ `sys_class_name` | string | Catalog item table |
+|   ↳ `variables` | json | Variable values set on the cart item |
+| `cart` | json | The full cart as ServiceNow returns it, including the per-recurring-frequency groups \(none, daily, monthly, yearly\) and their subtotal and title fields |
+| `metadata` | json | Operation metadata |
+|   ↳ `itemCount` | number | Number of items in the cart |
+
+</ReferenceDetails>
+
+### Submit ServiceNow Cart
+
+Check out the authenticated user's ServiceNow cart, turning every item in it into one request. On an instance using one-step checkout this places the order and returns the request number and sys_id. On an instance using two-step checkout ServiceNow instead returns the cart order status for a second confirmation step, which this tool does not report, so the request fields come back empty. Fails if the cart is empty.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `requestId` | string | Sys_id of the generated request. Null on two-step checkout instances |
+| `requestNumber` | string | Number of the generated request, e.g. REQ0010010. Null on two-step checkout instances |
+| `parentId` | string | Sys_id of the parent record the request was created from, if any |
+| `parentTable` | string | Name of the parent table |
+
+</ReferenceDetails>
+
+### Empty ServiceNow Cart
+
+Delete a ServiceNow service catalog cart and everything in it. Emptying another user's cart needs the admin or catalog_admin role.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `cartId` | string | Yes | sys_id of the cart to empty, as returned by Get ServiceNow Cart. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `emptied` | boolean | Whether the cart was emptied and deleted |
+| `cartId` | string | Sys_id of the cart that was emptied |
+
+</ReferenceDetails>
+
+### List ServiceNow Catalogs
+
+List the ServiceNow service catalogs the user can access, optionally filtered by title. Returns each catalog sys_id, which List ServiceNow Catalog Categories and List ServiceNow Catalog Items take.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchText` | string | No | Keyword to search for in the catalog titles \(sysparm_text\). |
+| `limit` | number | No | Maximum number of catalogs to return \(sysparm_limit\). ServiceNow defaults to 10,000. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `catalogs` | array | Service catalogs the user can access |
+|   ↳ `sys_id` | string | Catalog sys_id |
+|   ↳ `title` | string | Catalog title |
+|   ↳ `description` | string | Catalog description |
+|   ↳ `has_categories` | boolean | Whether the catalog contains categories |
+|   ↳ `has_items` | boolean | Whether the catalog contains items |
+|   ↳ `desktop_image` | string | Image shown on the desktop for this catalog |
+| `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of catalogs returned |
+
+</ReferenceDetails>
+
+### List ServiceNow Catalog Categories
+
+List the categories of a ServiceNow service catalog, with each category item count and subcategories. Pass a category sys_id to List ServiceNow Catalog Items to browse it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `catalogSysId` | string | Yes | sys_id of the catalog whose categories to list. Use List ServiceNow Catalogs to find it. |
+| `topLevelOnly` | boolean | No | Set to true to return only categories whose parent is the catalog itself \(sysparm_top_level_only\). |
+| `limit` | number | No | Maximum number of categories to return \(sysparm_limit\). ServiceNow defaults to 10,000. |
+| `offset` | number | No | Number of categories to skip for pagination \(sysparm_offset\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `categories` | array | Categories in the catalog |
+|   ↳ `sys_id` | string | Category sys_id |
+|   ↳ `title` | string | Category title |
+|   ↳ `description` | string | Brief category description |
+|   ↳ `full_description` | string | Detailed category description |
+|   ↳ `count` | number | Number of items in the category |
+|   ↳ `subcategories` | array | Subcategories, each \{sys_id, title\} |
+|   ↳ `icon` | string | Category icon |
+|   ↳ `header_icon` | string | Icon used on category headers |
+|   ↳ `homepage_image` | string | Image shown on the category's home page |
+| `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of categories returned |
+
+</ReferenceDetails>
+
+### Create ServiceNow Standard Change
+
+Create a standard change request from a pre-approved standard change template, via the Change Management API. The template fills the change; pass fields only to override values the template allows. Description, backout plan, test plan, implementation plan, read-only fields, and fields not on the template are ignored and reported back in ignoredFields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `templateSysId` | string | Yes | sys_id of the standard change template \(std_change_record_producer\). Use List ServiceNow Standard Change Templates to find it. |
+| `values` | json | No | Template field values to set on the new change, as a JSON object of raw column names \(e.g., \{"short_description": "Add network switch to cabinet", "assignment_group": "&lt;group sys_id&gt;"\}\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sysId` | string | Sys_id of the new standard change request |
+| `record` | json | The created change request. Its columns depend on the instance; every field is an object of the form \{value, display_value\} |
+| `ignoredFields` | array | Names of the passed fields ServiceNow did not apply because they are read-only or not on the template \(from the response's __meta.ignoredFields\) |
+
+</ReferenceDetails>
+
+### List ServiceNow Standard Change Templates
+
+List the standard change templates on a ServiceNow instance, via the Change Management API. Pass a template sys_id to Create ServiceNow Standard Change.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | No | ServiceNow encoded query used to filter the templates \(e.g., "active=true^ORDERBYnumber"\). |
+| `textSearch` | string | No | Text to search for across all template fields \(full text search\). |
+| `order` | string | No | Field to sort the templates by. ServiceNow defaults to number. |
+| `limit` | number | No | Maximum number of templates to return \(sysparm_limit\). ServiceNow defaults to 500. |
+| `offset` | number | No | Number of templates to skip for pagination \(sysparm_offset\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `templates` | array | Standard change templates. Columns depend on the instance; every field is an object of the form \{value, display_value\}. sys_id.value is the template sys_id that Create ServiceNow Standard Change takes, and template holds the underlying template record |
+| `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of templates returned |
+
+</ReferenceDetails>
+
+### List ServiceNow Change Models
+
+List the change models (chg_model) on a ServiceNow instance, via the Change Management API, to find the model that best fits a change request before creating it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | No | ServiceNow encoded query used to filter the change models \(e.g., "active=true^ORDERBYname"\). |
+| `textSearch` | string | No | Text to search for across all change model fields \(full text search\). |
+| `order` | string | No | Field to sort the change models by. ServiceNow defaults to name. |
+| `offset` | number | No | Number of change models to skip for pagination \(sysparm_offset\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `models` | array | Change models. Each field of the chg_model record is an object of the form \{value, display_value\}, some also with display_value_internal: for example sys_id, name, description, active, default_change_model, available_in_ui, record_preset, state_field, and table_name |
+| `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of change models returned |
+
+</ReferenceDetails>
+
+### Check ServiceNow Change Conflicts
+
+Start conflict checking for a ServiceNow change request, via the Change Management API. The check runs in the background; read its status and results with Get ServiceNow Change Conflicts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request to check. Use Get ServiceNow Change Request to resolve a CHG number to its sys_id. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `conflictCheckSysId` | string | Sys_id of the conflict checking process that was started |
+
+</ReferenceDetails>
+
+### Get ServiceNow Change Conflicts
+
+Read the status of the running conflict check for a ServiceNow change request, or the results of the last completed one, via the Change Management API. Start a check with Check ServiceNow Change Conflicts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request whose conflict check to read. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `checkStatus` | string | Outcome of the conflict check, such as "Conflict" or "Not run". ServiceNow reports "Conflict" even when none were found, so read conflicts to decide |
+| `jobStatus` | string | Status of the conflict checking job |
+| `lastRun` | string | Date and time the last conflict check started |
+| `recordCount` | number | Number of records checked |
+| `conflicts` | array | Conflicts found; empty when there are none. Columns depend on the instance; every field is an object of the form \{value, display_value\}, e.g. change \(the conflicting change request\) and type \(e.g. not_in_maintenance_window\) |
+
+</ReferenceDetails>
+
+### Add CIs to ServiceNow Change
+
+Associate configuration items with a ServiceNow change request as affected CIs, impacted services, or impacted service offerings, via the Change Management API. ServiceNow does the work asynchronously: the response describes the worker, and Get ServiceNow Change Worker reports when it finishes and any errors.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request. Use Get ServiceNow Change Request to resolve a CHG number to its sys_id. |
+| `associationType` | string | Yes | How the CIs relate to the change: "affected" \(CIs affected by the change\), "impacted" \(services impacted\), or "offering" \(impacted service offerings\). |
+| `cmdbCiSysIds` | string | Yes | Comma-separated sys_ids of the CMDB configuration items to associate \(e.g., "caf043a3b7fb23000999e4f6ee11a9c0,06f043a3b7fb23000999e4f6ee11a9c1"\). |
+| `refreshImpactedServices` | boolean | No | With associationType "affected", set to true to also populate the impacted services from the affected CIs. Defaults to false. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### List ServiceNow Change CIs
+
+List the configuration items associated with a ServiceNow change request for one association type (affected CIs, impacted services, or impacted service offerings), via the Change Management API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request. Use Get ServiceNow Change Request to resolve a CHG number to its sys_id. |
+| `associationType` | string | Yes | Which associations to list: "affected" \(CIs affected by the change\), "impacted" \(services impacted\), or "offering" \(impacted service offerings\). |
+| `query` | string | No | ServiceNow encoded query used to filter the associations. |
+| `limit` | number | No | Maximum number of associations to return \(sysparm_limit\). ServiceNow defaults to 500. |
+| `offset` | number | No | Number of associations to skip for pagination \(sysparm_offset\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `cis` | array | Association records. Columns depend on the association type; every field is an object of the form \{value, display_value\}. ci_item \(for affected\) or cmdb_ci_service \(for impacted and offering\) holds the CI or service |
+| `metadata` | json | Operation metadata |
+|   ↳ `recordCount` | number | Number of associations returned |
+
+</ReferenceDetails>
+
+### Get ServiceNow Change Worker
+
+Read the status, messages, and results of a ServiceNow Change Management asynchronous worker, such as the one Add CIs to ServiceNow Change or Get ServiceNow Change Schedule starts. For a schedule worker, payload.spans lists the available time slots once the state is Complete.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `workerSysId` | string | Yes | sys_id of the worker \(chg_mgt_worker\), from the workerSysId output of the operation that started it. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `workerSysId` | string | Sys_id of the asynchronous worker, for Get ServiceNow Change Worker |
+| `workerLink` | string | REST URL that returns the worker status |
+| `stateValue` | number | Numeric worker state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Worker state: Waiting, In-Progress, Complete, or Error |
+| `type` | string | Type of work, e.g. affected, impacted, offering, or schedule |
+| `request` | string | The original request the worker is processing, as a JSON string |
+| `messages` | json | Worker messages as \{errorMessages, warningMessages, infoMessages\}, each an array |
+| `payload` | json | Results of a schedule worker: \{spans: \[\{start, end\}\]\}, where start and end are \{value, display_value\} date-times of an available time slot. Absent for other workers and when no slot is available |
+
+</ReferenceDetails>
+
+### Create ServiceNow Change Task
+
+Create a change task on a ServiceNow change request, via the Change Management API, starting from the default change task record. Read-only fields and fields that do not exist are ignored and reported back in ignoredFields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request the task belongs to. Use Get ServiceNow Change Request to resolve a CHG number to its sys_id. |
+| `values` | json | No | Field values for the new task, as a JSON object of raw column names \(e.g., \{"short_description": "Retire node", "assignment_group": "&lt;group sys_id&gt;"\}\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sysId` | string | Sys_id of the new change task |
+| `record` | json | The created change task. Its columns depend on the instance; every field is an object of the form \{value, display_value\}, and parent holds the owning change request |
+| `ignoredFields` | array | Names of the passed fields ServiceNow did not apply because they are read-only or do not exist \(from the response's __meta.ignoredFields\) |
+
+</ReferenceDetails>
+
+### Update ServiceNow Change Task
+
+Update a change task on a ServiceNow change request, via the Change Management API. ServiceNow checks that the task belongs to the given change request. Read-only fields and fields that do not exist are ignored and reported back in ignoredFields.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request the task belongs to. |
+| `taskSysId` | string | Yes | sys_id of the change task to update. Use List ServiceNow Change Tasks to find it. |
+| `values` | json | Yes | Field values to update, as a JSON object of raw column names \(e.g., \{"state": "assess", "short_description": "Retire both nodes"\}\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sysId` | string | Sys_id of the updated change task |
+| `record` | json | The updated change task. Its columns depend on the instance; every field is an object of the form \{value, display_value\}, and parent holds the owning change request |
+| `ignoredFields` | array | Names of the passed fields ServiceNow did not apply because they are read-only or do not exist \(from the response's __meta.ignoredFields\) |
+
+</ReferenceDetails>
+
+### Get ServiceNow Change Schedule
+
+Start a search for the time slots in which a ServiceNow change request can be implemented, via the Change Management API. The change request needs a configuration item and planned start and end dates, and the caller needs the sn_change_writer role. The search runs in a background worker: this returns the worker, and Get ServiceNow Change Worker returns the available slots once it completes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `changeSysId` | string | Yes | sys_id of the change request to find time slots for. Use Get ServiceNow Change Request to resolve a CHG number to its sys_id. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### ServiceNow Identify and Reconcile CIs
+
+Insert or update configuration items in the CMDB through the Identification and Reconciliation engine (IRE), which matches each CI against identification rules to avoid duplicates and applies reconciliation rules to decide which source may update which attributes. Commits the changes; use Simulate ServiceNow Identify and Reconcile to preview them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `payload` | json | Yes | The IRE payload as a JSON object: \{"items": \[\{"className": "cmdb_ci_linux_server", "values": \{"name": "lnux101", "ip_address": "10.11.12.173"\}, "lookup": \[...\], "related": \[...\]\}\], "relations": \[\{"parent": 0, "child": 1, "type": "IP Connection::IP Connection"\}\], "referenceItems": \[...\]\}. "items" is required; each item needs a className. Relations reference items by index \(parent/child\) or by internal_id \(parent_id/child_id\). |
+| `dataSource` | string | No | Source of the CI information \(sysparm_data_source\), e.g. ServiceNow. Must be one of the choice values of the discovery_source field on cmdb_ci. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Simulate ServiceNow Identify and Reconcile
+
+Preview what the Identification and Reconciliation engine (IRE) would do with a CMDB payload, which CIs it would match, insert, or update, without committing anything to the database. Takes the same payload as ServiceNow Identify and Reconcile CIs.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `payload` | json | Yes | The IRE payload as a JSON object: \{"items": \[\{"className": "cmdb_ci_linux_server", "values": \{"name": "lnux101", "ip_address": "10.11.12.173"\}, "lookup": \[...\], "related": \[...\]\}\], "relations": \[\{"parent": 0, "child": 1, "type": "IP Connection::IP Connection"\}\], "referenceItems": \[...\]\}. "items" is required; each item needs a className. Relations reference items by index \(parent/child\) or by internal_id \(parent_id/child_id\). |
+| `dataSource` | string | No | Source of the CI information \(sysparm_data_source\), e.g. ServiceNow. Must be one of the choice values of the discovery_source field on cmdb_ci. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Create ServiceNow Configuration Item
+
+Create a single configuration item in a CMDB class through the CMDB Instance API, optionally with inbound and outbound relations. This writes the CMDB directly; use ServiceNow Identify and Reconcile CIs to match against identification rules first and avoid duplicates.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ciClass` | string | Yes | CMDB class \(table\) of the CI, e.g., cmdb_ci_linux_server. Read it from the sys_class_name field returned by Search ServiceNow Configuration Items. |
+| `source` | string | Yes | Entity that supplied the information, e.g., ServiceNow. Must be one of the choice values of the discovery_source field on cmdb_ci. |
+| `attributes` | json | No | CI attributes as a JSON object of column names to values \(e.g., \{"name": "lnux999", "firewall_status": "Intranet"\}\). The available columns depend on the CMDB class; use Get ServiceNow CMDB Class to list them. |
+| `inboundRelations` | json | No | Inbound relations to add, as a JSON array of \{"target": "&lt;sys_id of the related CI on cmdb_ci&gt;", "type": "&lt;sys_id of the relationship type on cmdb_rel_type&gt;"\}. |
+| `outboundRelations` | json | No | Outbound relations to add, as a JSON array of \{"target": "&lt;sys_id of the related CI on cmdb_ci&gt;", "type": "&lt;sys_id of the relationship type on cmdb_rel_type&gt;"\}. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Update ServiceNow Configuration Item
+
+Update attributes on an existing configuration item through the CMDB Instance API (PATCH). Only the attributes you pass change; relations are not created, updated, or deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ciClass` | string | Yes | CMDB class \(table\) of the CI, e.g., cmdb_ci_linux_server. Read it from the sys_class_name field returned by Search ServiceNow Configuration Items. |
+| `sysId` | string | Yes | sys_id of the configuration item to update. |
+| `source` | string | Yes | Entity that supplied the information, e.g., ServiceNow. Must be one of the choice values of the discovery_source field on cmdb_ci. |
+| `attributes` | json | Yes | Attributes to set, as a JSON object of column names to values \(e.g., \{"firewall_status": "Active", "used_for": "Production"\}\). The available columns depend on the CMDB class; use Get ServiceNow CMDB Class to list them. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Add ServiceNow CI Relations
+
+Add inbound and/or outbound relations to an existing configuration item through the CMDB Instance API. The specified CI is the parent. Returns the CI with all its relations.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ciClass` | string | Yes | CMDB class \(table\) of the CI, e.g., cmdb_ci_linux_server. Read it from the sys_class_name field returned by Search ServiceNow Configuration Items. |
+| `sysId` | string | Yes | sys_id of the configuration item to add relations to. |
+| `source` | string | Yes | Entity that supplied the information, e.g., ServiceNow. Must be one of the choice values of the discovery_source field on cmdb_ci. |
+| `inboundRelations` | json | No | Inbound relations to add, as a JSON array of \{"target": "&lt;sys_id of the related CI on cmdb_ci&gt;", "type": "&lt;sys_id of the relationship type on cmdb_rel_type&gt;"\}. |
+| `outboundRelations` | json | No | Outbound relations to add, as a JSON array of \{"target": "&lt;sys_id of the related CI on cmdb_ci&gt;", "type": "&lt;sys_id of the relationship type on cmdb_rel_type&gt;"\}. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `record` | json | Single ServiceNow record |
+| `records` | json | Array of ServiceNow records |
+| `success` | boolean | Operation success status |
+| `metadata` | json | Operation metadata |
+| `result` | json | Aggregate result \(stats or grouped array\) |
+| `count` | number | Aggregate matching record count |
+| `attachments` | json | Attachment metadata list — record attachments \(sys_id, file_name, content_type, download_link\) or knowledge article attachments \(sys_id, file_name, size_bytes, state\) |
+| `file` | file | Downloaded attachment file |
+| `content` | string | HTML body of a knowledge article |
+| `attachment` | json | Uploaded attachment metadata |
+| `tasks` | json | Change tasks belonging to a change request. Unlike the Table API operations, the Change Management API always returns every field as \{value, display_value\} regardless of the display value setting |
+| `items` | json | Service catalog items |
+| `articles` | json | Knowledge article search results |
+| `attributes` | json | Configuration item attributes |
+| `inboundRelations` | json | Inbound CI relationships |
+| `outboundRelations` | json | Outbound CI relationships |
+| `sysId` | string | sys_id returned by the operation |
+| `number` | string | Record number returned by the operation |
+| `requestNumber` | string | Catalog request number |
+| `requestId` | string | sys_id of the catalog request |
+| `table` | string | Table the catalog request was created on |
+| `availableStates` | json | State coded values a change request can reach, including its current state |
+| `allowedStates` | json | State coded values whose transition conditions the change request already meets |
+| `stateLabels` | json | This instance's own map of state coded value to label, e.g. \{'0': 'Review'\} |
+| `stateTransitions` | json | \[\{sys_id, display_value, from_state, to_state, transition_available, automatic_transition, conditions\}\] |
+| `title` | string | Knowledge article title |
+| `fields` | json | Requested knowledge article field values |
+| `status` | number | HTTP status of a REST request, or of sending events |
+| `data` | json | Response body of a REST request |
+| `totalCount` | number | Total matching records reported by the instance |
+| `nextOffset` | number | Offset of the next page, null on the last |
+| `responses` | json | Batch responses \[\{id, statusCode, statusText, body, errorMessage, executionTime\}\] |
+| `unserviced` | json | Ids of batch requests that did not run |
+| `importSet` | string | Import set number |
+| `stagingTable` | string | Import staging table |
+| `results` | json | Import transform results \[\{transformMap, table, status, sysId, recordLink, displayName, displayValue\}\] |
+| `importSetId` | string | sys_id of the import set |
+| `multiImportSetId` | string | sys_id of the multi import set |
+| `item` | json | Catalog item, with its variables |
+| `name` | string | Name of the catalog item or CMDB class |
+| `shortDescription` | string | Catalog item short description |
+| `variables` | json | Catalog item variables |
+| `redirectUrl` | string | URL of the record a producer created |
+| `redirectPortalUrl` | string | Service Portal redirect URL |
+| `redirectTo` | string | Redirect value |
+| `parentId` | string | sys_id of the parent record |
+| `parentTable` | string | Parent table |
+| `cartId` | string | Cart sys_id |
+| `subtotal` | string | Cart subtotal |
+| `subtotalPrice` | string | Cart subtotal price |
+| `subtotalRecurringPrice` | string | Cart recurring subtotal |
+| `cart` | json | The cart |
+| `emptied` | boolean | Whether the cart was emptied |
+| `catalogs` | json | Service catalogs |
+| `categories` | json | Catalog categories |
+| `ignoredFields` | json | Fields the Change Management API ignored |
+| `templates` | json | Standard change templates |
+| `models` | json | Change models |
+| `conflictCheckSysId` | string | sys_id of the conflict check that started |
+| `jobStatus` | string | Conflict check job status |
+| `checkStatus` | string | State of the conflict check |
+| `lastRun` | string | When conflicts were last checked |
+| `recordCount` | number | Number of records the conflict check covered |
+| `conflicts` | json | Change conflicts |
+| `cis` | json | CIs associated with the change request |
+| `workerSysId` | string | sys_id of the Change Management job |
+| `workerLink` | string | Table API link to the job |
+| `stateValue` | number | Job state: 1 to 4, matching stateLabel |
+| `stateLabel` | string | Job state label |
+| `type` | string | Job type |
+| `request` | string | What the job was asked to do, as JSON text |
+| `messages` | json | Job messages |
+| `payload` | json | Job result, such as the schedule spans |
+| `relations` | json | Relations the reconciliation processed |
+| `additionalCommittedItems` | json | Further CIs the reconciliation committed |
+| `additionalCommittedRelations` | json | Further relations the reconciliation committed |
+| `logContextId` | string | Identification and Reconciliation log context |
+| `label` | string | CMDB class label |
+| `parent` | string | Parent CMDB class |
+| `children` | json | Child CMDB classes |
+| `isExtendable` | boolean | Whether the CMDB class can be extended |
+| `icon` | string | CMDB class icon sys_id |
+| `iconUrl` | string | CMDB class icon URL |
+| `relationshipRules` | json | CMDB class relationship rules |
+| `identificationRules` | json | CMDB class identification rules |
+| `id` | string | sys_id of the email record |
+| `links` | json | Links to the email record \[\{rel, href\}\] |
+
+</ReferenceDetails>
+
+### Delete ServiceNow CI Relation
+
+Delete one relation of a configuration item through the CMDB Instance API. Get the relation sys_id from the inboundRelations or outboundRelations of Get ServiceNow Configuration Item.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ciClass` | string | Yes | CMDB class \(table\) of the CI, e.g., cmdb_ci_linux_server. Read it from the sys_class_name field returned by Search ServiceNow Configuration Items. |
+| `sysId` | string | Yes | sys_id of the configuration item the relation belongs to. |
+| `relationSysId` | string | Yes | sys_id of the relation to delete \(the relation record on cmdb_rel_ci\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the relation was deleted |
+
+</ReferenceDetails>
+
+### Get ServiceNow CMDB Class
+
+Read the metadata of a CMDB class through the CMDB Meta API: its fields (with type, label, and whether each is mandatory or read-only), parent and child classes, relationship rules, and identification rules. Use it to learn which attributes a CI of that class accepts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `ciClass` | string | Yes | CMDB class \(table\) of the CI, e.g., cmdb_ci_linux_server. Read it from the sys_class_name field returned by Search ServiceNow Configuration Items. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `name` | string | Table/class name |
+| `label` | string | Class display name |
+| `parent` | string | Parent class name |
+| `children` | array | Classes extended from this class |
+| `isExtendable` | boolean | Whether the class can be extended to create other classes |
+| `icon` | string | sys_id of the class icon |
+| `iconUrl` | string | Class icon URL |
+| `attributes` | array | Fields available on the class table |
+|   ↳ `element` | string | Column name |
+|   ↳ `label` | string | Column label |
+|   ↳ `type` | string | Field type, e.g. string, integer, glide_date |
+|   ↳ `max_length` | string | Maximum length |
+|   ↳ `default_value` | string | Default value, or null |
+|   ↳ `is_mandatory` | string | "true" when the field is mandatory |
+|   ↳ `is_read_only` | string | "true" when the field is read-only |
+|   ↳ `is_inherited` | string | "true" when the field is inherited from a parent class |
+|   ↳ `is_display` | string | "true" when the field is the display field |
+| `relationshipRules` | array | Relationship rules between this class and other CMDB classes |
+|   ↳ `parent` | string | Parent class name |
+|   ↳ `relation_type` | string | sys_id of the relationship type |
+|   ↳ `child` | string | Child class name |
+| `identificationRules` | json | Identification rule for the class, e.g. \{name, description, applies_to, active, is_independent, identifiers: \[...\], related_rules: \[...\]\}, where each identifier has table, attributes, condition, order, and matching flags |
+
+</ReferenceDetails>
+
+### Send ServiceNow Events
+
+Push one or more monitoring events into Event Management (the em_event table) in a single call, where ServiceNow de-duplicates them into alerts and binds them to CIs by node. Requires the evt_mgmt_integration role. ServiceNow does not document the response body, so this returns only whether the call succeeded and its HTTP status.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `records` | json | Yes | Events as a JSON array of objects. Fields: source \(event source type, e.g. SCOM\), event_class \(instance of the source\), node \(host name, FQDN, IP, or MAC; binds the event to a CI\), resource \(device or application, e.g. "Disk C:"\), metric_name, type, message_key \(de-duplication key; defaults to source+node+type+resource+metric_name\), severity \("0" Clear, "1" Critical to "5" OK\), description, additional_info \(stringified JSON of extra key/values\), time_of_event \(GMT, yyyy-MM-dd HH:mm:ss\), resolution_state \("New" or "Closing"\). |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether ServiceNow accepted the events |
+| `status` | number | HTTP status code ServiceNow answered with |
+
+</ReferenceDetails>
+
+### Send ServiceNow Email
+
+Send an email through the ServiceNow Email API, which creates an outbound record on sys_email for the instance to deliver, optionally associated with a record (for example an incident) so it appears in that record activity. Requires the email_api_send role.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `to` | json | Yes | Direct recipients, as a JSON array of addresses \(e.g., \["User1 &lt;user1@example.com&gt;", "user2@example.com"\]\) or a comma-separated list. At most 100. |
+| `cc` | json | No | Copied recipients, as a JSON array of addresses \(e.g., \["User1 &lt;user1@example.com&gt;", "user2@example.com"\]\) or a comma-separated list. At most 100. |
+| `bcc` | json | No | Blind-copied recipients, as a JSON array of addresses \(e.g., \["User1 &lt;user1@example.com&gt;", "user2@example.com"\]\) or a comma-separated list. At most 100. |
+| `subject` | string | No | Subject of the email |
+| `text` | string | No | Plain-text body of the email |
+| `html` | string | No | HTML body of the email |
+| `importance` | string | No | Importance of the email \(the importance field on sys_email\) |
+| `headers` | json | No | Extra email headers as a JSON object of names to values \(e.g., \{"X-Custom": "header"\}\) |
+| `tableName` | string | No | Table of the record to associate the email with \(e.g., incident\). Requires tableRecordId. |
+| `tableRecordId` | string | No | sys_id of the record to associate the email with. Requires tableName. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | sys_id of the created email record |
+| `links` | array | Email API links to the created email record |
+|   ↳ `rel` | string | Link type: "self" \(the full email record\) or "status" \(only its id, type, state, and error fields\) |
+|   ↳ `href` | string | Email API path for the record, e.g. /now/v1/email/\{id\} |
+
+</ReferenceDetails>
+
+### Get ServiceNow Attachment
+
+Read the metadata of one attachment (file name, MIME type, size, owning record, and download link) through the Attachment API. Does not download the file.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attachmentSysId` | string | Yes | sys_id of the attachment. Use List ServiceNow Attachments to find it. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `attachment` | json | Attachment metadata; absent fields are null |
+
+</ReferenceDetails>
+
+### Delete ServiceNow Attachment
+
+Permanently delete an attachment through the Attachment API.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `attachmentSysId` | string | Yes | sys_id of the attachment to delete. Use List ServiceNow Attachments to find it. |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the attachment was deleted |
 
 </ReferenceDetails>
 

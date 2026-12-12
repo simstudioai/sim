@@ -1,5 +1,5 @@
 import { savedCredentialTokenParam } from '@/tools/shared/saved-credentials'
-import type { ToolConfig } from '@/tools/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type ServiceNowParams = ToolConfig['params']
 
@@ -152,6 +152,23 @@ export const additionalFieldsParam: ServiceNowParams = {
   },
 }
 
+/** What every Table API list reports about its page. */
+export const listMetadataProperties = {
+  recordCount: { type: 'number', description: 'Number of records returned' },
+  totalCount: {
+    type: 'number',
+    description:
+      'Records matching the query, from the X-Total-Count header; null when the instance does not send it',
+    optional: true,
+  },
+  nextOffset: {
+    type: 'number',
+    description:
+      'Offset of the next page, from the Link header; null on the last page. A page can hold fewer records than the limit while more follow, so read on until this is null.',
+    optional: true,
+  },
+} satisfies Record<string, OutputProperty>
+
 /** Standard list-shaped outputs. */
 export const recordListOutputs: ToolConfig['outputs'] = {
   records: {
@@ -162,9 +179,7 @@ export const recordListOutputs: ToolConfig['outputs'] = {
   metadata: {
     type: 'json',
     description: 'Operation metadata',
-    properties: {
-      recordCount: { type: 'number', description: 'Number of records returned' },
-    },
+    properties: listMetadataProperties,
   },
 }
 

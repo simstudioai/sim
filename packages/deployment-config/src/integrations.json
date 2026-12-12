@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -27157,9 +27157,149 @@
         {
           "name": "Upload Attachment",
           "description": "Attach a file to a ServiceNow record"
+        },
+        {
+          "name": "REST Request",
+          "description": "Call any REST endpoint on the connected ServiceNow instance with the connection's credentials: a Table, CMDB or other built-in API, a scripted REST API, or a Workflow Studio REST trigger. The path must start with /api/."
+        },
+        {
+          "name": "Batch Request",
+          "description": "Send several ServiceNow REST requests in one call with the Batch API. Each runs with its own access checks; requests not reached in 30 seconds come back as unserviced."
+        },
+        {
+          "name": "Import Set: Insert Row",
+          "description": "Insert one row into an import set staging table and run its transform maps at once, returning what each map did. ServiceNow's transform maps decide the target table and coalescing."
+        },
+        {
+          "name": "Import Set: Insert Rows",
+          "description": "Insert many rows into an import set staging table in one request. The transform runs in the background by default, so this returns the import set ids rather than results."
+        },
+        {
+          "name": "Import Set: Get Row",
+          "description": "Read a staging row and what its transform did. Import set tables are cleaned up on a schedule, so an old row can be gone."
+        },
+        {
+          "name": "Get Catalog Item",
+          "description": "Retrieve one service catalog item, including the variables it asks for, through the Service Catalog API. Read the variables before ordering the item, adding it to the cart, or submitting it as a record producer."
+        },
+        {
+          "name": "Submit Record Producer",
+          "description": "Submit a ServiceNow record producer (a catalog item of type record_producer) with its variables, creating the record it produces, such as an incident. Returns the new record number, sys_id, and table."
+        },
+        {
+          "name": "Add to Cart",
+          "description": "Add a catalog item to the authenticated user's ServiceNow cart. Submit the cart with Submit ServiceNow Cart to turn its items into one request."
+        },
+        {
+          "name": "Get Cart",
+          "description": "Read the authenticated user's ServiceNow service catalog cart: its sys_id, subtotals, and every item in it with price, quantity, and variables."
+        },
+        {
+          "name": "Submit Cart",
+          "description": "Check out the authenticated user's ServiceNow cart, turning every item in it into one request. On an instance using one-step checkout this places the order and returns the request number and sys_id. On an instance using two-step checkout ServiceNow instead returns the cart order status for a second confirmation step, which this tool does not report, so the request fields come back empty. Fails if the cart is empty."
+        },
+        {
+          "name": "Empty Cart",
+          "description": "Delete a ServiceNow service catalog cart and everything in it. Emptying another user's cart needs the admin or catalog_admin role."
+        },
+        {
+          "name": "List Catalogs",
+          "description": "List the ServiceNow service catalogs the user can access, optionally filtered by title. Returns each catalog sys_id, which List ServiceNow Catalog Categories and List ServiceNow Catalog Items take."
+        },
+        {
+          "name": "List Catalog Categories",
+          "description": "List the categories of a ServiceNow service catalog, with each category item count and subcategories. Pass a category sys_id to List ServiceNow Catalog Items to browse it."
+        },
+        {
+          "name": "Create Standard Change",
+          "description": "Create a standard change request from a pre-approved standard change template, via the Change Management API. The template fills the change; pass fields only to override values the template allows. Description, backout plan, test plan, implementation plan, read-only fields, and fields not on the template are ignored and reported back in ignoredFields."
+        },
+        {
+          "name": "List Standard Change Templates",
+          "description": "List the standard change templates on a ServiceNow instance, via the Change Management API. Pass a template sys_id to Create ServiceNow Standard Change."
+        },
+        {
+          "name": "List Change Models",
+          "description": "List the change models (chg_model) on a ServiceNow instance, via the Change Management API, to find the model that best fits a change request before creating it."
+        },
+        {
+          "name": "Check Change Conflicts",
+          "description": "Start conflict checking for a ServiceNow change request, via the Change Management API. The check runs in the background; read its status and results with Get ServiceNow Change Conflicts."
+        },
+        {
+          "name": "Get Change Conflicts",
+          "description": "Read the status of the running conflict check for a ServiceNow change request, or the results of the last completed one, via the Change Management API. Start a check with Check ServiceNow Change Conflicts."
+        },
+        {
+          "name": "Add CIs to Change",
+          "description": "Associate configuration items with a ServiceNow change request as affected CIs, impacted services, or impacted service offerings, via the Change Management API. ServiceNow does the work asynchronously: the response describes the worker, and Get ServiceNow Change Worker reports when it finishes and any errors."
+        },
+        {
+          "name": "List Change CIs",
+          "description": "List the configuration items associated with a ServiceNow change request for one association type (affected CIs, impacted services, or impacted service offerings), via the Change Management API."
+        },
+        {
+          "name": "Get Change Job",
+          "description": "Read the status, messages, and results of a ServiceNow Change Management asynchronous worker, such as the one Add CIs to ServiceNow Change or Get ServiceNow Change Schedule starts. For a schedule worker, payload.spans lists the available time slots once the state is Complete."
+        },
+        {
+          "name": "Create Change Task",
+          "description": "Create a change task on a ServiceNow change request, via the Change Management API, starting from the default change task record. Read-only fields and fields that do not exist are ignored and reported back in ignoredFields."
+        },
+        {
+          "name": "Update Change Task",
+          "description": "Update a change task on a ServiceNow change request, via the Change Management API. ServiceNow checks that the task belongs to the given change request. Read-only fields and fields that do not exist are ignored and reported back in ignoredFields."
+        },
+        {
+          "name": "Find Change Schedule Window",
+          "description": "Start a search for the time slots in which a ServiceNow change request can be implemented, via the Change Management API. The change request needs a configuration item and planned start and end dates, and the caller needs the sn_change_writer role. The search runs in a background worker: this returns the worker, and Get ServiceNow Change Worker returns the available slots once it completes."
+        },
+        {
+          "name": "Identify and Reconcile CIs",
+          "description": "Insert or update configuration items in the CMDB through the Identification and Reconciliation engine (IRE), which matches each CI against identification rules to avoid duplicates and applies reconciliation rules to decide which source may update which attributes. Commits the changes; use Simulate ServiceNow Identify and Reconcile to preview them."
+        },
+        {
+          "name": "Preview Identify and Reconcile",
+          "description": "Preview what the Identification and Reconciliation engine (IRE) would do with a CMDB payload, which CIs it would match, insert, or update, without committing anything to the database. Takes the same payload as ServiceNow Identify and Reconcile CIs."
+        },
+        {
+          "name": "Create CI",
+          "description": "Create a single configuration item in a CMDB class through the CMDB Instance API, optionally with inbound and outbound relations. This writes the CMDB directly; use ServiceNow Identify and Reconcile CIs to match against identification rules first and avoid duplicates."
+        },
+        {
+          "name": "Update CI",
+          "description": "Update attributes on an existing configuration item through the CMDB Instance API (PATCH). Only the attributes you pass change; relations are not created, updated, or deleted."
+        },
+        {
+          "name": "Add CI Relations",
+          "description": "Add inbound and/or outbound relations to an existing configuration item through the CMDB Instance API. The specified CI is the parent. Returns the CI with all its relations."
+        },
+        {
+          "name": "Delete CI Relation",
+          "description": "Delete one relation of a configuration item through the CMDB Instance API. Get the relation sys_id from the inboundRelations or outboundRelations of Get ServiceNow Configuration Item."
+        },
+        {
+          "name": "Get CMDB Class",
+          "description": "Read the metadata of a CMDB class through the CMDB Meta API: its fields (with type, label, and whether each is mandatory or read-only), parent and child classes, relationship rules, and identification rules. Use it to learn which attributes a CI of that class accepts."
+        },
+        {
+          "name": "Send Events",
+          "description": "Push one or more monitoring events into Event Management (the em_event table) in a single call, where ServiceNow de-duplicates them into alerts and binds them to CIs by node. Requires the evt_mgmt_integration role. ServiceNow does not document the response body, so this returns only whether the call succeeded and its HTTP status."
+        },
+        {
+          "name": "Send Email",
+          "description": "Send an email through the ServiceNow Email API, which creates an outbound record on sys_email for the instance to deliver, optionally associated with a record (for example an incident) so it appears in that record activity. Requires the email_api_send role."
+        },
+        {
+          "name": "Get Attachment",
+          "description": "Read the metadata of one attachment (file name, MIME type, size, owning record, and download link) through the Attachment API. Does not download the file."
+        },
+        {
+          "name": "Delete Attachment",
+          "description": "Permanently delete an attachment through the Attachment API."
         }
       ],
-      "operationCount": 35,
+      "operationCount": 70,
       "triggers": [
         {
           "id": "servicenow_incident_created",
@@ -27193,7 +27333,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "incident-management"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "sftp_v2",

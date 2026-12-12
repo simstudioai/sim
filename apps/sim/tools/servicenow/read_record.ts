@@ -1,10 +1,11 @@
 import { createLogger } from '@sim/logger'
-import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
+import { listMetadataProperties, SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
 import type { ServiceNowReadParams, ServiceNowReadResponse } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseServiceNowResponse,
+  readListPaging,
   toRecordArray,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -154,6 +155,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
           records,
           metadata: {
             recordCount: records.length,
+            ...readListPaging(response),
           },
         },
       }
@@ -171,6 +173,7 @@ export const readRecordTool: ToolConfig<ServiceNowReadParams, ServiceNowReadResp
     metadata: {
       type: 'json',
       description: 'Operation metadata',
+      properties: listMetadataProperties,
     },
   },
 }

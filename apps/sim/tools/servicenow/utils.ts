@@ -291,7 +291,7 @@ export async function transformRecordListResponse(response: Response) {
     success: true as const,
     output: {
       records,
-      metadata: { recordCount: records.length },
+      metadata: { recordCount: records.length, ...readListPaging(response) },
     },
   }
 }
@@ -383,4 +383,70 @@ export function buildIdentifierQuery(
   const clauses = [sysId ? `sys_id=${sysId}` : `number=${number}`]
   if (extraQuery) clauses.push(extraQuery)
   return clauses.join('^')
+}
+
+/**
+ * Checks a caller-supplied instance path such as `/api/now/table/incident?sysparm_limit=1` and
+ * returns it. Only paths under `/api/` on the connected instance are allowed: no scheme, host, dot
+ * segments, empty segments, backslashes, encoded separators or dots, fragments, or whitespace, so
+ * the request and its credential can only reach the instance's REST APIs.
+ * @throws when the path is anything else
+ */
+export function checkInstanceApiPath(raw: unknown): string {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  const [path, query] = splitOnce(value, '?')
+  if (
+    !path.startsWith('/api/') ||
+    /[\s\\#]|%(?:2e|2f|5c)/i.test(value) ||
+    path
+      .slice(1)
+      .split('/')
+      .some((segment, index, all) =>
+        segment === '.' || segment === '..' ? true : segment === '' && index < all.length - 1
+      )
+  ) {
+    throw new Error(
+      'The path must be a ServiceNow REST path starting with /api/, such as /api/now/table/incident, with no "..", "//", backslash, fragment or encoded separator'
+    )
+  }
+  return query === undefined ? path : `${path}?${query}`
+}
+
+function splitOnce(value: string, separator: string): [string, string | undefined] {
+  const index = value.indexOf(separator)
+  return index === -1 ? [value, undefined] : [value.slice(0, index), value.slice(index + 1)]
+}
+
+/**
+ * The paging facts a Table API list response carries in its headers: `X-Total-Count`, and the
+ * offset in the `Link` header's `rel="next"` URL, which is absent on the last page. A page can
+ * hold fewer rows than asked for while more follow, because the limit is applied before access
+ * rules, so only `nextOffset` says whether to read on.
+ */
+export function readListPaging(response: Response): {
+  totalCount: number | null
+  nextOffset: number | null
+} {
+  const total = response.headers?.get('X-Total-Count')?.trim()
+  const next = /<([^>]*)>\s*;\s*rel="?next"?/i.exec(response.headers?.get('Link') ?? '')?.[1]
+  let nextOffset: number | null = null
+  if (next) {
+    const offset = new URL(next, 'https://instance.invalid').searchParams.get('sysparm_offset')
+    if (offset && /^\d+$/.test(offset)) nextOffset = Number(offset)
+  }
+  return { totalCount: total && /^\d+$/.test(total) ? Number(total) : null, nextOffset }
+}
+
+/**
+ * A JSON-object tool param, given as an object or as its JSON text (a block code field). Blank
+ * means absent.
+ * @throws when the value is anything but a JSON object
+ */
+export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRecord | undefined {
+  if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) {
+    return undefined
+  }
+  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
+  if (!isRecord(parsed)) throw new Error(`${name} must be a JSON object`)
+  return parsed
 }
