@@ -117,6 +117,7 @@ import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/compon
 import {
   canOpenFileShare,
   ShareModal,
+  useCanOpenFileShare,
 } from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { mergeFileListEntries } from '@/app/workspace/[workspaceId]/files/list-entries'
@@ -491,9 +492,7 @@ function FilesContent() {
     enabled: fileIdFromRoute !== null,
   })
   const selectedFile = fileIdFromRoute ? selectedFileRecord.data : null
-  const canShareSelected = Boolean(
-    selectedFile && canOpenFileShare(selectedFile, isCapabilityAllowed)
-  )
+  const canShareSelected = useCanOpenFileShare(workspaceId, selectedFile?.id)
   const routedFile = fileIdFromRoute ? workspaceFileRecordState(selectedFileRecord) : 'none'
   /** A route naming no live file falls back to the list, which is then what is shown. */
   const isRoutedFileMissing = routedFile === 'missing'

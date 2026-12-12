@@ -93,9 +93,12 @@ export function ConnectorRecovery({
   const credentialRevoked =
     connector.lastSyncError === CREDENTIAL_REVOKED_SYNC_ERROR && Boolean(connector.credentialId)
   const reconnectRequired = credentialRemoved || credentialRevoked
-  const pausedTitle = reconnectRequired
-    ? 'Reconnect to resume syncing'
-    : 'Sync paused after repeated failures'
+  const pausedTitle =
+    reconnectRequired && canReconnect
+      ? 'Reconnect to resume syncing'
+      : credentialRemoved
+        ? 'Sync paused because its account was removed'
+        : 'Sync paused after repeated failures'
 
   return (
     <>
@@ -115,7 +118,7 @@ export function ConnectorRecovery({
               ? pausedTitle
               : requiresAccountSettings
                 ? 'Update the source account, then resume syncing'
-                : serviceId
+                : serviceId && canReconnect
                   ? 'Reconnect to resume syncing'
                   : pausedTitle
           }

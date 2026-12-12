@@ -42,8 +42,8 @@ import {
   resolveFileCategory,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import {
-  canOpenFileShare,
   ShareModal,
+  useCanOpenFileShare,
 } from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
@@ -762,9 +762,9 @@ function EmbeddedFileActions({
 }: EmbeddedFileActionsProps) {
   const router = useRouter()
   const { canEdit } = useUserPermissionsContext()
-  const { isCapabilityAllowed } = usePermissionConfig()
   const [isShareOpen, setIsShareOpen] = useState(false)
   const { file } = useEmbeddedWorkspaceFile(workspaceId, fileId, filePath)
+  const canShare = useCanOpenFileShare(workspaceId, file?.id)
   const isUpload = file?.vfsNamespace === 'uploads'
 
   const handleDownload = async () => {
@@ -809,7 +809,7 @@ function EmbeddedFileActions({
           <p>Download</p>
         </Tooltip.Content>
       </Tooltip.Root>
-      {file && !isUpload && canEdit && canOpenFileShare(file, isCapabilityAllowed) && (
+      {file && !isUpload && canEdit && canShare && (
         <>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>

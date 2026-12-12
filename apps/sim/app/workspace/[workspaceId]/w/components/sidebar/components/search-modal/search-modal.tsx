@@ -154,7 +154,7 @@ function SearchModalContent({
 }: SearchModalContentProps) {
   const params = useParams()
   const router = useRouter()
-  const { chatEnabled } = useDeploymentShape()
+  const deployment = useDeploymentShape()
   const workspaceId = params.workspaceId as string
   const currentWorkflowId = params.workflowId as string | undefined
   const inputRef = useRef<HTMLInputElement>(null)
@@ -167,7 +167,9 @@ function SearchModalContent({
     config: permissionConfig,
     isCapabilityAllowed,
     hasAllowedKnowledgeConnector,
+    isInvitationsDisabled,
   } = usePermissionConfig()
+  const canUseChat = Boolean(deployment.chatEnabled) && isCapabilityAllowed('copilot.use')
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const invokeCommand = useInvokeGlobalCommand()
@@ -378,10 +380,9 @@ function SearchModalContent({
         },
       }
     )
-    if (chatEnabled) {
+    if (canUseChat) {
       list.push({
         id: 'new-chat',
-        allowed: isCapabilityAllowed('copilot.use'),
         name: 'New chat',
         keywords: 'chat chats message ask sim assistant home',
         exactQueries: ['chats'],
@@ -423,6 +424,7 @@ function SearchModalContent({
     }
     list.push({
       id: 'invite-teammates',
+      allowed: !isInvitationsDisabled,
       name: 'Invite teammates',
       keywords: 'members people add user organization',
       icon: Send,
@@ -670,9 +672,10 @@ function SearchModalContent({
     workspaceId,
     isCapabilityAllowed,
     hasAllowedKnowledgeConnector,
+    isInvitationsDisabled,
     canEdit,
     canAdmin,
-    chatEnabled,
+    canUseChat,
     pageContext,
     onCreateWorkflow,
     onCreateFolder,
@@ -741,7 +744,7 @@ function SearchModalContent({
    */
   const handleSearchKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Tab' || !chatEnabled) return
+      if (event.key !== 'Tab' || !canUseChat) return
       event.preventDefault()
       setAskMode((mode) => !mode)
       requestAnimationFrame(() => {
@@ -750,7 +753,7 @@ function SearchModalContent({
         )
       })
     },
-    [chatEnabled]
+    [canUseChat]
   )
 
   useEffect(() => {
@@ -1417,7 +1420,7 @@ function SearchModalContent({
               <CommandSearch
                 ref={inputRef}
                 surface='palette'
-                cycleResultsOnTab={!chatEnabled}
+                cycleResultsOnTab={!canUseChat}
                 autoFocus={!atomicBrowserOcclusion}
                 aria-label={askMode ? 'Ask Sim' : 'Search anything'}
                 value={search}
@@ -1425,7 +1428,7 @@ function SearchModalContent({
                 onKeyDown={handleSearchKeyDown}
                 placeholder={askMode ? 'Ask Sim anything...' : 'Search anything...'}
                 endAdornment={
-                  chatEnabled ? (
+                  canUseChat ? (
                     <span className='shrink-0 whitespace-nowrap text-[var(--text-subtle)] text-xs'>
                       {askMode ? '⇥ Search' : '⇥ Ask Sim'}
                     </span>

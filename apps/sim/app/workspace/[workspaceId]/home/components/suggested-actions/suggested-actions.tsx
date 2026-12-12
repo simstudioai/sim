@@ -52,7 +52,7 @@ interface Candidate {
   id: string
   /** Diversity key — at most one suggestion per block is ever shown. */
   blockType: string
-  /** The integration the prompt needs; `null` for a table starter, which needs table creation. */
+  /** The integration the prompt needs; `null` for a table starter. */
   integrationType: string | null
   label: string
   prompt: string
@@ -135,13 +135,15 @@ const TEMPLATE_COUNT_BY_TYPE: ReadonlyMap<string, number> = (() => {
 interface OfferPolicy {
   isIntegrationOffered: (blockType: string) => boolean
   canConnect: boolean
-  canCreateTable: boolean
+  /** Modules the viewer may not build in, which a prompt would ask Chat to do. */
+  withheldModules: ReadonlySet<ModuleTag>
 }
 
 function isCandidateOffered(candidate: Candidate, policy: OfferPolicy): boolean {
-  return candidate.integrationType === null
-    ? policy.canCreateTable
-    : policy.isIntegrationOffered(candidate.integrationType)
+  return (
+    !candidate.modules.some((module) => policy.withheldModules.has(module)) &&
+    (candidate.integrationType === null || policy.isIntegrationOffered(candidate.integrationType))
+  )
 }
 
 interface Signals {
@@ -263,12 +265,9 @@ const INITIAL_ACTIONS: Action[] = [
 ]
 
 /** The integrations {@link INITIAL_ACTIONS} names. */
-const INITIAL_INTEGRATION_TYPES = [
-  ...INITIAL_ACTIONS.flatMap((action) =>
-    action.kind === 'integration' ? (TYPE_BY_SLUG.get(action.slug) ?? []) : []
-  ),
-  ...INITIAL_PROMPTS.flatMap(({ integrationType }) => integrationType ?? []),
-]
+const INITIAL_INTEGRATION_TYPES = INITIAL_ACTIONS.flatMap((action) =>
+  action.kind === 'integration' ? (TYPE_BY_SLUG.get(action.slug) ?? []) : []
+)
 
 interface SuggestedActionsProps {
   organizationId?: string
@@ -331,6 +330,8 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
   const canConnect =
     isCapabilityAllowed('integrations.manage') && isCapabilityAllowed('credentials.personal')
   const canCreateTable = isCapabilityAllowed('tables.create')
+  const canCreateBase = isCapabilityAllowed('knowledge.create')
+  const canUseFiles = isCapabilityAllowed('files.use')
   /** Organization chat has no workspace to judge, and a pending policy keeps the first paint. */
   const withheldTypes = useMemo(
     () =>
@@ -347,16 +348,20 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
     return {
       isIntegrationOffered: (blockType) => !withheld.has(blockType),
       canConnect,
-      canCreateTable,
+      withheldModules: new Set<ModuleTag>([
+        ...(canCreateTable ? [] : (['tables'] as const)),
+        ...(canCreateBase ? [] : (['knowledge-base'] as const)),
+        ...(canUseFiles ? [] : (['files'] as const)),
+      ]),
     }
-  }, [withheldTypes, canConnect, canCreateTable])
+  }, [withheldTypes, canConnect, canCreateTable, canCreateBase, canUseFiles])
 
   const actions = useMemo(() => {
     const personalized = services.length > 0 && connectedProviders.size > 0
     const initialOffered =
       policy.canConnect &&
-      policy.canCreateTable &&
-      INITIAL_INTEGRATION_TYPES.every(policy.isIntegrationOffered)
+      INITIAL_INTEGRATION_TYPES.every(policy.isIntegrationOffered) &&
+      INITIAL_PROMPTS.every((prompt) => isCandidateOffered(prompt, policy))
     if (!personalized && initialOffered) return INITIAL_ACTIONS
     return computeActions(services, signals, policy)
   }, [connectedProviders, services, signals, policy])

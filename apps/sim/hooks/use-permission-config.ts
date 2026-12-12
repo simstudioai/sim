@@ -149,7 +149,8 @@ export function usePermissionConfig(): PermissionConfigResult {
     [config.allowedModelProviders]
   )
 
-  const hasAllowedKnowledgeConnector = config.allowedKnowledgeConnectors?.length !== 0
+  const hasAllowedKnowledgeConnector =
+    isCapabilityAllowed('knowledge.use') && config.allowedKnowledgeConnectors?.length !== 0
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')

@@ -104,8 +104,7 @@ export function ShareModal({
   )
 
   const modeDisallowed = !isAuthTypeAllowed(effectiveMode)
-  const enableBlockedByPolicy =
-    (!isCapabilityAllowed('file_share.publish') && !saved?.isActive) || modeDisallowed
+  const enableBlockedByPolicy = !isCapabilityAllowed('file_share.publish') || modeDisallowed
 
   const passwordMissing =
     effectiveMode === 'password' && !saved?.hasPassword && draftPassword.trim().length === 0
