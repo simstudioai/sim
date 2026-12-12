@@ -16,6 +16,7 @@ import { getConnectorRequiredScopes, isConnectorCredentialTypeAllowed } from '@/
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 interface ConnectorRecoveryProps {
   connector: ConnectorData
@@ -36,6 +37,10 @@ export function ConnectorRecovery({
   disabled = false,
   onEdit,
 }: ConnectorRecoveryProps) {
+  const { isCapabilityAllowed } = usePermissionConfig()
+  // Without a credential to reauthorize, reconnecting connects a new personal account.
+  const canReconnect =
+    Boolean(connector.credentialId) || isCapabilityAllowed('credentials.personal')
   const [showOAuthModal, setShowOAuthModal] = useState(false)
   const connectorDef = CONNECTOR_META_REGISTRY[connector.connectorType]
   const serviceId = connectorDef?.auth.mode === 'oauth' ? connectorDef.auth.provider : undefined
@@ -119,7 +124,7 @@ export function ConnectorRecovery({
               <Chip disabled={disabled} onClick={onEdit}>
                 Settings
               </Chip>
-            ) : canEdit && !requiresAccountSettings && serviceId && providerId ? (
+            ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
               <Chip
                 disabled={disabled || Boolean(connector.credentialId && !selectedCredential)}
                 onClick={openReconnect}
@@ -144,6 +149,7 @@ export function ConnectorRecovery({
       {showOAuthModal &&
         !requiresAccountSettings &&
         canEdit &&
+        canReconnect &&
         serviceId &&
         providerId &&
         !connector.credentialId && (

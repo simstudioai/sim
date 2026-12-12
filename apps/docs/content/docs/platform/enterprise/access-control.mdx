@@ -57,7 +57,7 @@ A non-default group needs a workspace when created, but you can later remove all
 
 ### Model Providers
 
-All providers are allowed by default. Select a subset to allow only those providers. Expand a provider to deny individual models while leaving its other models available.
+All providers are allowed by default. Select a subset to allow only those providers. A workspace's **BYOK** page then lists only those model providers, plus any that already have a key so you can remove it. Expand a provider to deny individual models while leaving its other models available.
 
 The **Agent default** chooses the initial model for new Agent blocks. Choose an allowed model, or **Platform default** to use Sim's default. This setting does not itself restrict models or rewrite existing blocks.
 
@@ -69,7 +69,7 @@ The `start_trigger` entry block is always allowed. Existing workflows are not re
 
 ### Platform
 
-Most platform restrictions refuse the protected operation at the server as well as limiting its UI. **Trace Spans** and **Execution Cost** instead control which fields an otherwise authorized log read or export returns.
+Most platform restrictions refuse the protected operation at the server and leave it out of the pages members see. **Trace Spans** and **Execution Cost** instead control which fields an otherwise authorized log read or export returns.
 
 | Category | Permission | Effect when restricted |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Most platform restrictions refuse the protected operation at the server as well 
 | Modules | Sandboxes | Prevents viewing, creating, or changing workspace sandboxes. |
 | Knowledge Base | Knowledge Base | Prevents opening, searching, or querying knowledge bases. |
 | Knowledge Base | Knowledge Base Creation | Prevents creating bases; existing permitted bases remain usable. |
-| Knowledge Base | Knowledge Base Uploads | Prevents local document uploads. |
+| Knowledge Base | Knowledge Base Uploads | Prevents uploading documents or adding workspace files. Connectors still work, so restrict this to allow connectors only. |
 | Knowledge Base | Knowledge Base Export | Prevents exporting a knowledge base. |
 | Tables | Tables | Prevents table reads and writes. |
 | Tables | Table Creation | Prevents creating tables. |

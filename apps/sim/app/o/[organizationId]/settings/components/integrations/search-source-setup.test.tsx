@@ -95,6 +95,7 @@ vi.mock('@/hooks/use-github-installation-setup', () => ({
 }))
 vi.mock('@/hooks/use-permission-config', () => ({
   usePermissionConfig: () => ({
+    isCapabilityAllowed: () => true,
     integrationAvailability: new Map([
       ['slack', { oauthAvailable: true, state: 'ready' }],
       ['slack_v2', { oauthAvailable: true, state: 'ready' }],

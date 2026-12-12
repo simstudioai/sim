@@ -80,6 +80,7 @@ import {
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { isPiSupportedProvider } from '@/providers/pi-providers'
 
 const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
@@ -402,13 +403,20 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
 ]
 
 /**
+ * The section a group's model provider allowlist narrows as a whole: a vendor the allowlist cannot
+ * name, such as Cohere or Fal.ai, is not one the admin approved. Organization keys are the way to
+ * add one anyway.
+ */
+const MODELS_LABEL = 'Models'
+
+/**
  * Provider groupings rendered as labeled sections. Every provider id in
  * {@link PROVIDERS} belongs to exactly one section; rows keep their
  * {@link PROVIDERS} order within each group.
  */
 const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   {
-    label: 'Models',
+    label: MODELS_LABEL,
     ids: [
       'openai',
       'anthropic',
@@ -469,12 +477,17 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   },
 ]
 
+const MODEL_VENDOR_IDS = new Set(
+  PROVIDER_SECTIONS.filter(({ label }) => label === MODELS_LABEL).flatMap(({ ids }) => ids)
+)
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
   const hostContext = useWorkspaceHostContext()
   const workspacePermissions = useUserPermissionsContext()
   const { hosted } = useDeploymentShape()
+  const { isModelProviderAllowed, isLoading: isPermissionLoading } = usePermissionConfig()
   const canManageWorkspace = canMutateWorkspaceSettingsSection('byok', workspacePermissions)
   const hostOrganizationId = hostContext.hostOrganizationId
   const canSelectOrganization = Boolean(
@@ -504,7 +517,9 @@ export function BYOK() {
 
   const activeQueryData = isOrganizationScope ? organizationKeys.data : workspaceKeys.data
   const activeKeys = activeQueryData?.keys
-  const isLoading = isOrganizationScope ? organizationKeys.isLoading : workspaceKeys.isLoading
+  const isLoading = isOrganizationScope
+    ? organizationKeys.isLoading
+    : workspaceKeys.isLoading || isPermissionLoading
   const keysError = isOrganizationScope ? organizationKeys.error : workspaceKeys.error
   const isSaving = isOrganizationScope
     ? upsertOrganizationKey.isPending
@@ -546,17 +561,30 @@ export function BYOK() {
   }, [activeKeys])
 
   const providers = useMemo(() => {
-    if (isOrganizationScope || inheritedStatus.isError) return PROVIDERS
+    // Organization keys serve every workspace, so no one workspace's group narrows them.
+    if (isOrganizationScope) return PROVIDERS
+
+    // A withheld provider that still has a key stays listed, so the key can be removed.
+    const offered = PROVIDERS.filter(
+      ({ id }) => !MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id) || keysByProvider.has(id)
+    )
+    if (inheritedStatus.isError) return offered
 
     const inheritedProviderIds = new Set(inheritedStatus.data?.inheritedProviderIds ?? [])
-    if (inheritedProviderIds.size === 0) return PROVIDERS
+    if (inheritedProviderIds.size === 0) return offered
 
-    return PROVIDERS.map((provider) =>
+    return offered.map((provider) =>
       inheritedProviderIds.has(provider.id)
         ? { ...provider, badge: <ChipTag variant='gray'>Inherited from organization</ChipTag> }
         : provider
     )
-  }, [inheritedStatus.data?.inheritedProviderIds, inheritedStatus.isError, isOrganizationScope])
+  }, [
+    inheritedStatus.data?.inheritedProviderIds,
+    inheritedStatus.isError,
+    isModelProviderAllowed,
+    isOrganizationScope,
+    keysByProvider,
+  ])
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false

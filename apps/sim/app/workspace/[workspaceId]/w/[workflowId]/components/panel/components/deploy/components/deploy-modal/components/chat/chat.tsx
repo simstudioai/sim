@@ -682,17 +682,18 @@ function AuthSelector({
     onPasswordChange(value)
   }
 
-  const { config: permissionConfig } = usePermissionConfig()
-  const allowedAuthTypes = permissionConfig.allowedChatDeployAuthTypes
+  const { config: permissionConfig, isCapabilityAllowed } = usePermissionConfig()
 
   const ssoAvailable =
-    features.sso || savedAuthType === 'sso' || (allowedAuthTypes?.includes('sso') ?? false)
+    features.sso ||
+    savedAuthType === 'sso' ||
+    (permissionConfig.allowedChatDeployAuthTypes?.includes('sso') ?? false)
   const baseAuthOptions: AuthType[] = ssoAvailable
     ? ['public', 'password', 'email', 'sso']
     : ['public', 'password', 'email']
 
   const authOptions = baseAuthOptions.filter(
-    (type) => allowedAuthTypes === null || allowedAuthTypes.includes(type) || type === savedAuthType
+    (type) => isCapabilityAllowed('deploy.chat.auth_mode', type) || type === savedAuthType
   )
 
   useEffect(() => {

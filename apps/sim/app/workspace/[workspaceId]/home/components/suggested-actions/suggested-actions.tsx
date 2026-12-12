@@ -8,6 +8,7 @@ import { stripVersionSuffix } from '@sim/utils/string'
 import { useParams, useRouter } from 'next/navigation'
 import { HomeSection } from '@/components/home/home-section'
 import { GmailIcon, SlackIcon } from '@/components/icons'
+import { isIntegrationPermitted } from '@/lib/integrations/access'
 import {
   resolveOAuthServiceForIntegration,
   resolveOAuthServiceForSlug,
@@ -33,11 +34,13 @@ import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useOAuthConnections } from '@/hooks/queries/oauth/connections'
 import { useTablesList } from '@/hooks/queries/tables'
+import { useIntegrationAccess } from '@/hooks/use-integration-access'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
 
-/** Lookup base block type by catalog slug, for the connect-row popularity weight. */
+/** Lookup block type by catalog slug. */
 const TYPE_BY_SLUG: ReadonlyMap<string, string> = new Map(
-  INTEGRATION_METADATA.map((i) => [i.slug, stripVersionSuffix(i.type)])
+  INTEGRATION_METADATA.map((i) => [i.slug, i.type])
 )
 
 /**
@@ -49,6 +52,8 @@ interface Candidate {
   id: string
   /** Diversity key — at most one suggestion per block is ever shown. */
   blockType: string
+  /** The integration the prompt needs; `null` for a table starter, which needs table creation. */
+  integrationType: string | null
   label: string
   prompt: string
   icon: ActionIcon
@@ -68,6 +73,7 @@ const TABLE_STARTERS: readonly Candidate[] = [
 ].map(({ label, prompt }, i) => ({
   id: `table-starter-${i}`,
   blockType: `table-starter-${i}`,
+  integrationType: null,
   label,
   prompt,
   icon: Table,
@@ -102,6 +108,7 @@ const CANDIDATES: readonly Candidate[] = (() => {
       out.push({
         id: `${blockType}-${i}`,
         blockType,
+        integrationType: integration.type,
         label: template.title,
         prompt: template.prompt,
         icon: template.icon as ActionIcon,
@@ -123,6 +130,19 @@ const TEMPLATE_COUNT_BY_TYPE: ReadonlyMap<string, number> = (() => {
   }
   return counts
 })()
+
+/** What the viewer may be offered here, so no suggestion leads to a refusal. */
+interface OfferPolicy {
+  isIntegrationOffered: (blockType: string) => boolean
+  canConnect: boolean
+  canCreateTable: boolean
+}
+
+function isCandidateOffered(candidate: Candidate, policy: OfferPolicy): boolean {
+  return candidate.integrationType === null
+    ? policy.canCreateTable
+    : policy.isIntegrationOffered(candidate.integrationType)
+}
 
 interface Signals {
   connectedProviders: ReadonlySet<string>
@@ -177,22 +197,29 @@ function toIntegrationAction(service: ServiceInfo, slug: string): Action {
  * Workspaces with at least one connection get a single connect row and three
  * prompts; fresh workspaces get two of each.
  */
-function computeActions(services: readonly ServiceInfo[], signals: Signals): Action[] {
-  const connectCandidates = unconnectedIntegrations(
-    services,
-    signals.connectedProviders,
-    INTEGRATION_METADATA
-  )
+function computeActions(
+  services: readonly ServiceInfo[],
+  signals: Signals,
+  policy: OfferPolicy
+): Action[] {
+  const connectCandidates = policy.canConnect
+    ? unconnectedIntegrations(
+        services,
+        signals.connectedProviders,
+        INTEGRATION_METADATA.filter(({ type }) => policy.isIntegrationOffered(type))
+      )
+    : []
   const connectCount = signals.connectedProviders.size === 0 ? 2 : 1
   const integrations = weightedSample(
     connectCandidates,
     connectCount,
-    ({ slug }) => (TEMPLATE_COUNT_BY_TYPE.get(TYPE_BY_SLUG.get(slug) ?? '') ?? 0) + 1
+    ({ slug }) =>
+      (TEMPLATE_COUNT_BY_TYPE.get(stripVersionSuffix(TYPE_BY_SLUG.get(slug) ?? '')) ?? 0) + 1
   ).map(({ service, slug }) => toIntegrationAction(service, slug))
 
-  const scored = CANDIDATES.map((c) => ({ c, weight: scoreCandidate(c, signals) })).filter(
-    (entry) => entry.weight > 0
-  )
+  const scored = CANDIDATES.filter((c) => isCandidateOffered(c, policy))
+    .map((c) => ({ c, weight: scoreCandidate(c, signals) }))
+    .filter((entry) => entry.weight > 0)
   const prompts: Action[] = []
   const usedBlockTypes = new Set<string>()
   while (prompts.length < 4 - integrations.length) {
@@ -206,11 +233,16 @@ function computeActions(services: readonly ServiceInfo[], signals: Signals): Act
   return [...integrations, ...prompts]
 }
 
+const INITIAL_PROMPTS: readonly Candidate[] = [
+  TABLE_STARTERS[0],
+  ...CANDIDATES.filter((c) => c.blockType === 'github' && c.featured).slice(0, 1),
+]
+
 /**
- * Initial actions rendered on first paint, before OAuth/credentials queries
- * resolve. For users with no connections this is also the final result, so the
- * section never flashes. Users with existing connections briefly see this
- * before the personalized recompute replaces it.
+ * Initial actions rendered on first paint, before the OAuth, credentials and access queries
+ * resolve. For a viewer with no connections whose policy allows all of them this is also the
+ * final result, so the section never flashes. Everyone else briefly sees this before the
+ * recompute replaces it.
  */
 const INITIAL_ACTIONS: Action[] = [
   {
@@ -227,10 +259,15 @@ const INITIAL_ACTIONS: Action[] = [
     icon: GmailIcon,
     slug: 'gmail',
   },
-  toPromptAction(TABLE_STARTERS[0]),
-  ...CANDIDATES.filter((c) => c.blockType === 'github' && c.featured)
-    .slice(0, 1)
-    .map(toPromptAction),
+  ...INITIAL_PROMPTS.map(toPromptAction),
+]
+
+/** The integrations {@link INITIAL_ACTIONS} names. */
+const INITIAL_INTEGRATION_TYPES = [
+  ...INITIAL_ACTIONS.flatMap((action) =>
+    action.kind === 'integration' ? (TYPE_BY_SLUG.get(action.slug) ?? []) : []
+  ),
+  ...INITIAL_PROMPTS.flatMap(({ integrationType }) => integrationType ?? []),
 ]
 
 interface SuggestedActionsProps {
@@ -289,11 +326,40 @@ export function SuggestedActions({ onSelectPrompt, organizationId }: SuggestedAc
     [connectedProviders, tables.length, knowledgeBases.length]
   )
 
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const { getAccess, isPending: isAccessPending } = useIntegrationAccess(workspaceId)
+  const canConnect =
+    isCapabilityAllowed('integrations.manage') && isCapabilityAllowed('credentials.personal')
+  const canCreateTable = isCapabilityAllowed('tables.create')
+  /** Organization chat has no workspace to judge, and a pending policy keeps the first paint. */
+  const withheldTypes = useMemo(
+    () =>
+      !workspaceId || isAccessPending
+        ? ''
+        : INTEGRATION_METADATA.filter(({ type }) => !isIntegrationPermitted(getAccess(type)))
+            .map(({ type }) => type)
+            .join(','),
+    [workspaceId, isAccessPending, getAccess]
+  )
+  /** Keyed on the verdict: actions are sampled at random, so a new `getAccess` would reshuffle them. */
+  const policy = useMemo<OfferPolicy>(() => {
+    const withheld = new Set(withheldTypes.split(','))
+    return {
+      isIntegrationOffered: (blockType) => !withheld.has(blockType),
+      canConnect,
+      canCreateTable,
+    }
+  }, [withheldTypes, canConnect, canCreateTable])
+
   const actions = useMemo(() => {
     const personalized = services.length > 0 && connectedProviders.size > 0
-    if (!personalized) return INITIAL_ACTIONS
-    return computeActions(services, signals)
-  }, [connectedProviders, services, signals])
+    const initialOffered =
+      policy.canConnect &&
+      policy.canCreateTable &&
+      INITIAL_INTEGRATION_TYPES.every(policy.isIntegrationOffered)
+    if (!personalized && initialOffered) return INITIAL_ACTIONS
+    return computeActions(services, signals, policy)
+  }, [connectedProviders, services, signals, policy])
 
   const handleSelect = (action: Action, position: number) => {
     if (workspaceId)

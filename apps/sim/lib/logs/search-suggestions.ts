@@ -119,12 +119,18 @@ export class SearchSuggestions {
   private workflowsData: WorkflowData[]
   private foldersData: FolderData[]
   private triggersData: TriggerData[]
+  private readonly filterDefinitions: readonly FilterDefinition[]
 
+  /** `canViewCost` is false when the viewer's permission group refuses cost queries. */
   constructor(
     workflowsData: WorkflowData[] = [],
     foldersData: FolderData[] = [],
-    triggersData: TriggerData[] = []
+    triggersData: TriggerData[] = [],
+    canViewCost = true
   ) {
+    this.filterDefinitions = canViewCost
+      ? FILTER_DEFINITIONS
+      : FILTER_DEFINITIONS.filter(({ key }) => key !== 'cost')
     this.workflowsData = workflowsData
     this.foldersData = foldersData
     this.triggersData = triggersData
@@ -176,7 +182,7 @@ export class SearchSuggestions {
   private getFilterKeysList(): SuggestionGroup {
     const suggestions: Suggestion[] = []
 
-    for (const filter of FILTER_DEFINITIONS) {
+    for (const filter of this.filterDefinitions) {
       suggestions.push({
         id: `filter-key-${filter.key}`,
         value: `${filter.key}:`,
@@ -240,7 +246,7 @@ export class SearchSuggestions {
    * Get filter values for a specific key
    */
   private getFilterValues(key: string, partial = ''): SuggestionGroup | null {
-    const filterDef = FILTER_DEFINITIONS.find((f) => f.key === key)
+    const filterDef = this.filterDefinitions.find((f) => f.key === key)
 
     if (filterDef) {
       const suggestions: Suggestion[] = filterDef.options
@@ -558,7 +564,7 @@ export class SearchSuggestions {
     const matches: Suggestion[] = []
     const lowerQuery = query.toLowerCase()
 
-    for (const filterDef of FILTER_DEFINITIONS) {
+    for (const filterDef of this.filterDefinitions) {
       for (const option of filterDef.options) {
         if (
           option.value.toLowerCase().includes(lowerQuery) ||

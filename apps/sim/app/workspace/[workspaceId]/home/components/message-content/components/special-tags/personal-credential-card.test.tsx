@@ -29,6 +29,9 @@ const mocks = vi.hoisted(() => ({
   error: null as Error | null,
 }))
 
+vi.mock('@/hooks/use-permission-config', () => ({
+  usePermissionConfig: () => ({ isCapabilityAllowed: () => true }),
+}))
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/desktop', () => libDesktopMock)
 vi.mock('@/lib/auth/client', () => authClientMock)

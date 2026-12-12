@@ -163,7 +163,11 @@ function SearchModalContent({
   const nativeSurfaceReady = useNativeSurfaceOcclusionReady(true, 'modal')
   const visuallyOpen = nativeSurfaceReady
   const { navigateToSettings } = useSettingsNavigation()
-  const { config: permissionConfig } = usePermissionConfig()
+  const {
+    config: permissionConfig,
+    isCapabilityAllowed,
+    hasAllowedKnowledgeConnector,
+  } = usePermissionConfig()
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const invokeCommand = useInvokeGlobalCommand()
@@ -377,6 +381,7 @@ function SearchModalContent({
     if (chatEnabled) {
       list.push({
         id: 'new-chat',
+        allowed: isCapabilityAllowed('copilot.use'),
         name: 'New chat',
         keywords: 'chat chats message ask sim assistant home',
         exactQueries: ['chats'],
@@ -429,6 +434,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'tables-new-table',
+          allowed: isCapabilityAllowed('tables.create'),
           name: 'New table',
           keywords: 'create add',
           icon: Plus,
@@ -445,6 +451,7 @@ function SearchModalContent({
         },
         {
           id: 'tables-import-csv',
+          allowed: isCapabilityAllowed('tables.create'),
           name: 'Import CSV',
           keywords: 'upload tsv spreadsheet',
           icon: Upload,
@@ -456,6 +463,7 @@ function SearchModalContent({
     if (pageContext === 'tableDetail') {
       list.push({
         id: 'table-export-csv',
+        allowed: isCapabilityAllowed('tables.export'),
         name: 'Export CSV',
         keywords: 'download spreadsheet',
         icon: Download,
@@ -532,6 +540,7 @@ function SearchModalContent({
           },
           {
             id: 'file-share',
+            allowed: isCapabilityAllowed('file_share.publish'),
             name: 'Share',
             keywords: 'link send',
             icon: Send,
@@ -553,6 +562,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'knowledge-new-base',
+          allowed: isCapabilityAllowed('knowledge.create'),
           name: 'New base',
           keywords: 'create add knowledge kb',
           icon: Plus,
@@ -573,6 +583,7 @@ function SearchModalContent({
       list.push(
         {
           id: 'knowledge-base-new-documents',
+          allowed: isCapabilityAllowed('knowledge.upload'),
           name: 'New documents',
           keywords: 'add upload document',
           icon: Plus,
@@ -581,6 +592,7 @@ function SearchModalContent({
         },
         {
           id: 'knowledge-base-new-connector',
+          allowed: hasAllowedKnowledgeConnector,
           name: 'New connector',
           keywords: 'add sync source connect',
           icon: Integration,
@@ -625,6 +637,7 @@ function SearchModalContent({
       if (canEdit) {
         list.push({
           id: 'logs-export',
+          allowed: isCapabilityAllowed('logs.export'),
           name: 'Export',
           keywords: 'download csv',
           icon: Download,
@@ -652,9 +665,11 @@ function SearchModalContent({
             }
       )
     }
-    return list
+    return list.filter(({ allowed }) => allowed !== false)
   }, [
     workspaceId,
+    isCapabilityAllowed,
+    hasAllowedKnowledgeConnector,
     canEdit,
     canAdmin,
     chatEnabled,

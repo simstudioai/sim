@@ -106,8 +106,8 @@ function TablesGraphic() {
 const TABLES_DOCS_URL = 'https://docs.sim.ai/tables'
 
 interface CreateTableEmptyStateProps {
-  /** Creates a table — the same action the header's primary chip runs. */
-  onCreate: () => void
+  /** Creates a table, as the header's primary chip does. Omit when creating is not allowed. */
+  onCreate?: () => void
   /** Mirrors the header chip's disabled state: no edit rights, or a create already in flight. */
   createDisabled?: boolean
 }
@@ -124,7 +124,7 @@ export function TablesEmptyState(props: TablesEmptyStateProps) {
       description={content?.description ?? 'Store data your agents can read and write.'}
       action={
         <>
-          {'onCreate' in props ? (
+          {'onCreate' in props && props.onCreate && (
             <Chip
               variant='primary'
               onClick={props.onCreate}
@@ -133,9 +133,8 @@ export function TablesEmptyState(props: TablesEmptyStateProps) {
             >
               New table
             </Chip>
-          ) : (
-            content?.action
           )}
+          {content?.action}
           <EmptyStateDocsLink href={TABLES_DOCS_URL} />
         </>
       }

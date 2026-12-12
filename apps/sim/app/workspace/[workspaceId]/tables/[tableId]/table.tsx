@@ -67,6 +67,7 @@ import {
   useUpdateTableView,
 } from '@/hooks/queries/tables'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import { useLogDetailsUIStore } from '@/stores/logs/store'
@@ -283,6 +284,8 @@ export function Table({
   )
 
   const userPermissions = useUserPermissionsContext()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canExport = isCapabilityAllowed('tables.export')
 
   const onOpenColumnConfig = useCallback((config: ColumnConfig) => {
     dispatch({ type: 'OPEN_COLUMN', config })
@@ -1439,14 +1442,18 @@ export function Table({
         // rather than letting the dialog run to a server-side 423.
         disabled: userPermissions.canEdit !== true || tableData.locks.insertLocked,
       },
-      {
-        label: 'Export CSV',
-        icon: Download,
-        onClick: () => void handleExportCsv(),
-        disabled: tableData.rowCount === 0,
-      },
+      ...(canExport
+        ? [
+            {
+              label: 'Export CSV',
+              icon: Download,
+              onClick: () => void handleExportCsv(),
+              disabled: tableData.rowCount === 0,
+            },
+          ]
+        : []),
     ]
-  }, [tableData, userPermissions.canEdit, handleExportCsv, onRequestImportCsv])
+  }, [tableData, userPermissions.canEdit, canExport, handleExportCsv, onRequestImportCsv])
 
   // Adding a column is a schema change. The trigger stays visible when the
   // table is schema-locked and explains itself instead of disappearing.

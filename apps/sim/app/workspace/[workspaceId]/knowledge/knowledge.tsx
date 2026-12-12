@@ -210,12 +210,8 @@ function KnowledgeContent() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { config: permissionConfig } = usePermissionConfig()
-  useEffect(() => {
-    if (permissionConfig.hideKnowledgeBaseTab) {
-      router.replace(`/workspace/${workspaceId}`)
-    }
-  }, [permissionConfig.hideKnowledgeBaseTab, router, workspaceId])
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canCreateBase = isCapabilityAllowed('knowledge.create')
 
   const { knowledgeBases, isLoading, isPlaceholderData, error } = useKnowledgeBasesList(
     workspaceId,
@@ -1232,15 +1228,19 @@ function KnowledgeContent() {
         onSelect: handleCreateFolder,
         disabled: createFolder.isPending || !canEdit,
       },
-      {
-        text: 'New base',
-        icon: Plus,
-        onSelect: handleOpenCreateModal,
-        disabled: !canEdit,
-        variant: 'primary',
-      },
+      ...(canCreateBase
+        ? [
+            {
+              text: 'New base',
+              icon: Plus,
+              onSelect: handleOpenCreateModal,
+              disabled: !canEdit,
+              variant: 'primary' as const,
+            },
+          ]
+        : []),
     ],
-    [handleOpenCreateModal, handleCreateFolder, createFolder.isPending, canEdit]
+    [handleOpenCreateModal, handleCreateFolder, createFolder.isPending, canEdit, canCreateBase]
   )
 
   const listBreadcrumbs: BreadcrumbItem[] = useMemo(
@@ -1523,7 +1523,10 @@ function KnowledgeContent() {
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              <KnowledgeEmptyState onCreate={handleOpenCreateModal} createDisabled={!canEdit} />
+              <KnowledgeEmptyState
+                onCreate={canCreateBase ? handleOpenCreateModal : undefined}
+                createDisabled={!canEdit}
+              />
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 search={debouncedSearchQuery}
@@ -1544,7 +1547,7 @@ function KnowledgeContent() {
         isOpen={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onAddKnowledgeBase={handleOpenCreateModal}
+        onAddKnowledgeBase={canCreateBase ? handleOpenCreateModal : undefined}
         onAddFolder={handleCreateFolder}
         disableAdd={!canEdit}
         disableAddFolder={createFolder.isPending || !canEdit}
@@ -1558,7 +1561,7 @@ function KnowledgeContent() {
           onOpenInNewTab={handleOpenInNewTab}
           onViewTags={handleViewTags}
           onCopyId={handleCopyId}
-          onExport={permissionConfig.disableKnowledgeBaseExport ? undefined : handleExport}
+          onExport={isCapabilityAllowed('knowledge.export') ? handleExport : undefined}
           onTogglePin={handleToggleBasePin}
           pinned={pinnedBaseIds.has(activeKnowledgeBase.id)}
           onEdit={handleEdit}

@@ -73,7 +73,7 @@ export function ShareModal({
     isError: isShareError,
     isFetchedAfterMount,
   } = useFileShare(workspaceId, fileId, { enabled: open })
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const upsertShare = useUpsertFileShare()
   const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
   const { features } = useDeploymentShape()
@@ -89,9 +89,8 @@ export function ShareModal({
   const effectiveMode = draftMode ?? savedAccessMode
   const effectiveEmails = draftEmails ?? saved?.allowedEmails ?? EMPTY_EMAILS
 
-  const allowedAuthTypes = permissionConfig.allowedFileShareAuthTypes
   const isAuthTypeAllowed = (mode: ShareAuthType) =>
-    allowedAuthTypes === null || allowedAuthTypes.includes(mode)
+    isCapabilityAllowed('file_share.auth_mode', mode)
 
   const ssoEnabled = features.sso || savedAccessMode === 'sso'
   const candidateAuthTypes: ShareAuthType[] = [
@@ -106,7 +105,7 @@ export function ShareModal({
 
   const modeDisallowed = !isAuthTypeAllowed(effectiveMode)
   const enableBlockedByPolicy =
-    (permissionConfig.disablePublicFileSharing && !saved?.isActive) || modeDisallowed
+    (!isCapabilityAllowed('file_share.publish') && !saved?.isActive) || modeDisallowed
 
   const passwordMissing =
     effectiveMode === 'password' && !saved?.hasPassword && draftPassword.trim().length === 0
