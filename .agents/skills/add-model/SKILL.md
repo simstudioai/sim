@@ -98,7 +98,7 @@ Open `apps/sim/providers/models.ts`, find `PROVIDER_DEFINITIONS[<provider>].mode
 
 Model id MUST be prefixed: `azure/`, `azure-anthropic/`, `vertex/`, `bedrock/`, `openrouter/`. Pricing usually mirrors the upstream provider but verify on the reseller's own pricing page.
 
-When `openai`, `anthropic`, or `google` already declares the model, list it on Azure, Vertex, or Bedrock as a mirror instead of a second copy (`ModelMirror` in `apps/sim/providers/model-mirrors.ts`):
+When `openai`, `anthropic`, or `google` already declares the model, list it on `azure-openai`, `azure-anthropic`, `vertex`, or `bedrock` as a mirror instead of a second copy (`ModelMirror` in `apps/sim/providers/model-mirrors.ts`):
 
 ```ts
 { mirrorOf: 'gpt-6-sol', id: 'azure/gpt-6-sol', pricing: { updatedAt: '<today YYYY-MM-DD>' } },
