@@ -3596,6 +3596,20 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Provision IAM Principal\n\nStand up a new IAM user or role with the right permissions.\n\n## Steps\n1. Decide whether to create a user (for a person or app) or a role (for a service or cross-account access).\n2. For a user, create the user, then add them to the relevant groups or attach the needed managed policy ARNs. For a role, create the role with a trust policy that names the allowed principal, then attach the policy ARNs.\n3. Prefer attaching existing managed policies over broad wildcards; grant only the actions required.\n4. Confirm the result by listing the attached user or role policies.\n\n## Output\nReport the created principal name and ARN and the policies now attached. Do not print any generated secret values.',
     },
     {
+      name: 'remove-iam-user',
+      description:
+        'Strip an IAM user of every credential, policy, and group, then delete the user. Use for offboarding, since AWS refuses Delete User while anything is still attached.',
+      content:
+        '# Remove IAM User\n\nDelete an IAM user completely. AWS rejects Delete User with a DeleteConflict while the user still has any of the items below, so remove them first.\n\n## Steps\n1. Delete the login profile to remove the console password. AWS answers NoSuchEntity when the user has no console password (common for service users); after confirming the user exists, treat that as done.\n2. List access keys and delete each one.\n3. List signing certificates, SSH public keys, and service-specific credentials, and delete each one.\n4. List MFA devices and deactivate each. Then delete the virtual ones: devices whose serial number is an ARN containing :mfa/. Passkeys and security keys are not virtual devices and need no delete.\n5. List the user inline policies and delete each; list attached user policies and detach each.\n6. List groups for the user and remove the user from each group.\n7. Delete the user.\n\n## Output\nReport the user and everything removed at each step. If Delete User still fails, quote the conflict AWS names and remove that item.',
+    },
+    {
+      name: 'find-unused-access-keys',
+      description:
+        'Find IAM access keys that have not been used recently and deactivate them. Use for credential hygiene reviews.',
+      content:
+        '# Find Unused Access Keys\n\nLocate stale long-term credentials.\n\n## Steps\n1. List users, then list the access keys of each user.\n2. For each key, get access key last used. A key with no last-used date has not been used since IAM began tracking.\n3. Flag keys unused past your threshold, and deactivate them by updating their status to Inactive before any deletion.\n\n## Output\nA table of user, key ID, status, created date, and last used date and service, with the keys that were deactivated.',
+    },
+    {
       name: 'rotate-access-keys',
       description:
         'Create a fresh IAM access key for a user and delete the old one to complete a safe rotation. Use for scheduled key rotation and remediating aged keys.',
@@ -3617,6 +3631,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Remove a permission set assignment from a user or group in Identity Center and confirm deletion. Use to wind down temporary or expired access.',
       content:
         '# Revoke Access\n\nRemove an account assignment to revoke access.\n\n## Steps\n1. List account assignments for principal to confirm the principal currently holds the permission set on the account.\n2. Delete the account assignment for that principal, permission set, and account.\n3. Poll check assignment deletion status until it reports SUCCEEDED.\n4. Re-list assignments to verify the grant is gone.\n\n## Output\nConfirm what was revoked and the final deletion status. Note if the assignment did not exist.',
+    },
+    {
+      name: 'offboard-identity-center-user',
+      description:
+        'Remove a departing user from every Identity Center group and account assignment, then delete the user. Use for offboarding when Identity Center is the user directory.',
+      content:
+        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too, or the next sync may not match.',
     },
     {
       name: 'access-audit-report',
