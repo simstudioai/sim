@@ -34,6 +34,7 @@ import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 import { gongAuthorization } from '@/tools/gong/utils'
 import { GRANOLA_API_BASE, granolaHeaders } from '@/tools/granola/utils'
 import { DEFAULT_HEX_HOST, hexApiBase, normalizeHexHost } from '@/tools/hex/utils'
+import { iruHeaders, normalizeIruDomain } from '@/tools/iru/utils'
 import { buildJotformHeaders, buildJotformUrl, JOTFORM_REGION_HOSTS } from '@/tools/jotform/utils'
 import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
@@ -980,6 +981,31 @@ export const validateIntercomServiceAccount = tokenCheckValidator({
       'Intercom-Version': '2.14',
     },
   }),
+})
+
+/**
+ * A one-device list on the tenant host the tools use. A wrong subdomain answers 401 just like a
+ * wrong token, so the error help names both. Iru documents 403 for a request it understood but
+ * cannot authorize, which is how it answers a valid token without the Device list permission;
+ * such a token still connects, since each token's permissions are ticked per endpoint.
+ */
+export const validateIruServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Iru',
+  forbiddenMeansScoped: true,
+  domain: ({ domain }) => normalizeIruDomain(domain ?? ''),
+  request: ({ apiToken, domain }) => ({
+    url: `https://${domain}/api/v1/devices?limit=1`,
+    headers: iruHeaders({ accessToken: apiToken.trim() }),
+  }),
+  acceptsBody: (body) => {
+    if (!Array.isArray(body)) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'Iru returned an unexpected device list',
+      })
+    }
+    return true
+  },
 })
 
 /**

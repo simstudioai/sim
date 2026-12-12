@@ -143,6 +143,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   instantly_v2: 'Instantly',
   intercom_v3: 'Intercom',
   intune: 'Microsoft Intune',
+  iru: 'Iru',
   jama: 'Jama Connect',
   jina: 'Jina',
   jira: 'Jira',

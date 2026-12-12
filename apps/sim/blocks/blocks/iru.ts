@@ -1,0 +1,522 @@
+import { IruIcon } from '@/components/icons'
+import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+
+const DEVICE_OPERATIONS = [
+  'iru_get_device',
+  'iru_get_device_details',
+  'iru_list_device_apps',
+  'iru_get_device_status',
+  'iru_list_device_activity',
+  'iru_list_device_commands',
+  'iru_update_device',
+  'iru_send_blank_push',
+  'iru_check_in_device',
+  'iru_set_device_name',
+  'iru_unlock_account',
+]
+
+const OFFSET_PAGED_OPERATIONS = [
+  'iru_list_devices',
+  'iru_list_device_activity',
+  'iru_list_device_commands',
+  'iru_list_blueprints',
+]
+
+const CURSOR_PAGED_OPERATIONS = ['iru_list_users', 'iru_list_audit_events']
+
+/** A number field's value, or undefined when it was left blank. */
+function optionalNumber(value: unknown): number | undefined {
+  return value === undefined || value === null || value === '' ? undefined : Number(value)
+}
+
+/**
+ * Iru (formerly Kandji) device management. Commands that erase, lock, shut down, restart, or
+ * remove a device are deliberately absent until a person-must-confirm marker exists for them.
+ */
+export const IruBlock: BlockConfig = {
+  type: 'iru',
+  name: 'Iru',
+  description: 'Find and manage Apple, Windows, and Android devices in Iru (formerly Kandji)',
+  longDescription:
+    'Search device inventory in Iru (formerly Kandji), read device details, installed apps, library item status, activity, and MDM command history, and change a device’s blueprint, user, asset tag, or tags. Send a blank push, run a daily check-in, rename an Apple device, or unlock a locked Mac account. Read directory users, blueprints, and the audit log. Connects with an Iru API token and the tenant API URL; each operation needs its endpoint ticked on the token.',
+  docsLink: 'https://docs.sim.ai/integrations/iru',
+  category: 'tools',
+  integrationType: IntegrationType.Security,
+  bgColor: '#475569',
+  icon: IruIcon,
+  authMode: AuthMode.OAuth,
+  preview: true,
+  canvasPresentation: {
+    defaultTitle: 'Iru',
+    sentences: {
+      byOperation: {
+        iru_list_devices: [
+          'List devices',
+          { text: 'with serial', field: 'serialNumber' },
+          { text: 'on', field: 'platform' },
+        ],
+        iru_get_device: [{ text: 'Read device', field: 'deviceId', core: true }],
+        iru_get_device_details: [{ text: 'Read details of', field: 'deviceId', core: true }],
+        iru_list_device_apps: [{ text: 'List apps on', field: 'deviceId', core: true }],
+        iru_get_device_status: [{ text: 'Read status of', field: 'deviceId', core: true }],
+        iru_list_device_activity: [{ text: 'List activity on', field: 'deviceId', core: true }],
+        iru_list_device_commands: [
+          { text: 'List commands sent to', field: 'deviceId', core: true },
+        ],
+        iru_update_device: [{ text: 'Update', field: 'deviceId', core: true }],
+        iru_send_blank_push: [{ text: 'Send a blank push to', field: 'deviceId', core: true }],
+        iru_check_in_device: [{ text: 'Run daily check-in on', field: 'deviceId', core: true }],
+        iru_set_device_name: [
+          { text: 'Rename', field: 'deviceId', core: true },
+          { text: 'to', field: 'newDeviceName', core: true },
+        ],
+        iru_unlock_account: [
+          { text: 'Unlock', field: 'userName', core: true },
+          { text: 'on', field: 'deviceId', core: true },
+        ],
+        iru_list_users: ['List users', { text: 'matching', field: 'email' }],
+        iru_get_user: [{ text: 'Read user', field: 'userId', core: true }],
+        iru_list_blueprints: ['List blueprints', { text: 'named', field: 'blueprintName' }],
+        iru_list_audit_events: ['List audit events', { text: 'since', field: 'startDate' }],
+      },
+    },
+  },
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [
+        { label: 'List Devices', id: 'iru_list_devices' },
+        { label: 'Get Device', id: 'iru_get_device' },
+        { label: 'Get Device Details', id: 'iru_get_device_details' },
+        { label: 'List Device Apps', id: 'iru_list_device_apps' },
+        { label: 'Get Device Status', id: 'iru_get_device_status' },
+        { label: 'List Device Activity', id: 'iru_list_device_activity' },
+        { label: 'List Device Commands', id: 'iru_list_device_commands' },
+        { label: 'Update Device', id: 'iru_update_device' },
+        { label: 'Send Blank Push', id: 'iru_send_blank_push' },
+        { label: 'Run Daily Check-in', id: 'iru_check_in_device' },
+        { label: 'Set Device Name', id: 'iru_set_device_name' },
+        { label: 'Unlock User Account', id: 'iru_unlock_account' },
+        { label: 'List Users', id: 'iru_list_users' },
+        { label: 'Get User', id: 'iru_get_user' },
+        { label: 'List Blueprints', id: 'iru_list_blueprints' },
+        { label: 'List Audit Events', id: 'iru_list_audit_events' },
+      ],
+      value: () => 'iru_list_devices',
+    },
+    {
+      id: 'credential',
+      title: 'Iru Account',
+      type: 'oauth-input',
+      serviceId: 'iru',
+      credentialKind: 'service-account',
+      canonicalParamId: 'oauthCredential',
+      mode: 'basic',
+      placeholder: 'Select Iru credential',
+      required: true,
+    },
+    {
+      id: 'manualCredential',
+      title: 'Iru Account',
+      type: 'short-input',
+      canonicalParamId: 'oauthCredential',
+      mode: 'advanced',
+      placeholder: 'Enter credential ID',
+      required: true,
+    },
+    {
+      id: 'deviceId',
+      title: 'Device ID',
+      type: 'short-input',
+      placeholder: 'Enter the Iru device ID',
+      condition: { field: 'operation', value: DEVICE_OPERATIONS },
+      required: true,
+    },
+    {
+      id: 'serialNumber',
+      title: 'Serial Number',
+      type: 'short-input',
+      placeholder: 'Serial number, or part of one',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+    },
+    {
+      id: 'deviceName',
+      title: 'Device Name',
+      type: 'short-input',
+      placeholder: 'Device name to match',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+      mode: 'advanced',
+    },
+    {
+      id: 'platform',
+      title: 'Platform',
+      type: 'dropdown',
+      options: [
+        { label: 'Any platform', id: '' },
+        { label: 'Mac', id: 'Mac' },
+        { label: 'iPhone', id: 'iPhone' },
+        { label: 'iPad', id: 'iPad' },
+        { label: 'Apple TV', id: 'AppleTV' },
+        { label: 'Windows', id: 'Windows' },
+        { label: 'Android', id: 'Android' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+    },
+    {
+      id: 'userEmail',
+      title: 'User Email',
+      type: 'short-input',
+      placeholder: 'Assigned user email, or part of one',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+      mode: 'advanced',
+    },
+    {
+      id: 'tagName',
+      title: 'Tag',
+      type: 'short-input',
+      placeholder: 'Tag name (case sensitive)',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+      mode: 'advanced',
+    },
+    {
+      id: 'filevaultEnabled',
+      title: 'FileVault',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'On', id: 'true' },
+        { label: 'Off', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+      mode: 'advanced',
+    },
+    {
+      id: 'ordering',
+      title: 'Sort By',
+      type: 'short-input',
+      placeholder: '-last_check_in or serial_number,platform',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+      mode: 'advanced',
+    },
+    {
+      id: 'userId',
+      title: 'User ID',
+      type: 'short-input',
+      placeholder: 'Iru user ID, as returned by List Users',
+      condition: {
+        field: 'operation',
+        value: ['iru_get_user', 'iru_list_devices', 'iru_update_device'],
+      },
+      required: { field: 'operation', value: 'iru_get_user' },
+    },
+    {
+      id: 'blueprintId',
+      title: 'Blueprint ID',
+      type: 'short-input',
+      placeholder: 'Blueprint ID, as returned by List Blueprints',
+      condition: { field: 'operation', value: ['iru_list_devices', 'iru_update_device'] },
+    },
+    {
+      id: 'assetTag',
+      title: 'Asset Tag',
+      type: 'short-input',
+      placeholder: 'Asset tag',
+      condition: { field: 'operation', value: ['iru_list_devices', 'iru_update_device'] },
+    },
+    {
+      id: 'tags',
+      title: 'Tags',
+      type: 'short-input',
+      placeholder: "Comma-separated tags; replaces the device's tags",
+      condition: { field: 'operation', value: 'iru_update_device' },
+    },
+    {
+      id: 'newDeviceName',
+      title: 'New Device Name',
+      type: 'short-input',
+      placeholder: 'Enter the new device name',
+      condition: { field: 'operation', value: 'iru_set_device_name' },
+      required: true,
+    },
+    {
+      id: 'userName',
+      title: 'Local Account',
+      type: 'short-input',
+      placeholder: 'Short name of the locked Mac account',
+      condition: { field: 'operation', value: 'iru_unlock_account' },
+      required: true,
+    },
+    {
+      id: 'email',
+      title: 'Email',
+      type: 'short-input',
+      placeholder: 'Email address, or part of one',
+      condition: { field: 'operation', value: 'iru_list_users' },
+    },
+    {
+      id: 'archived',
+      title: 'Archived',
+      type: 'dropdown',
+      options: [
+        { label: 'Any', id: '' },
+        { label: 'Active users only', id: 'false' },
+        { label: 'Archived users only', id: 'true' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'iru_list_users' },
+    },
+    {
+      id: 'integrationId',
+      title: 'Directory Integration ID',
+      type: 'short-input',
+      placeholder: 'Directory integration UUID',
+      condition: { field: 'operation', value: 'iru_list_users' },
+      mode: 'advanced',
+    },
+    {
+      id: 'blueprintName',
+      title: 'Blueprint Name',
+      type: 'short-input',
+      placeholder: 'Blueprint name, or part of one',
+      condition: { field: 'operation', value: 'iru_list_blueprints' },
+    },
+    {
+      id: 'startDate',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: '2024-11-26 or 2024-11-26T00:00:00Z',
+      condition: { field: 'operation', value: 'iru_list_audit_events' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 timestamp for the start of the requested time range. Return ONLY the timestamp string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'endDate',
+      title: 'End Date',
+      type: 'short-input',
+      placeholder: '2024-12-06 or 2024-12-06T00:00:00Z',
+      condition: { field: 'operation', value: 'iru_list_audit_events' },
+      mode: 'advanced',
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 timestamp for the end of the requested time range. Return ONLY the timestamp string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'sortBy',
+      title: 'Order',
+      type: 'dropdown',
+      options: [
+        { label: 'Oldest first', id: '' },
+        { label: 'Newest first', id: '-occurred_at' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'iru_list_audit_events' },
+      mode: 'advanced',
+    },
+    {
+      id: 'limit',
+      title: 'Limit',
+      type: 'short-input',
+      placeholder: 'Results per page',
+      condition: {
+        field: 'operation',
+        value: [...OFFSET_PAGED_OPERATIONS, ...CURSOR_PAGED_OPERATIONS],
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'offset',
+      title: 'Offset',
+      type: 'short-input',
+      placeholder: 'Results to skip, such as 300',
+      condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
+      mode: 'advanced',
+    },
+    {
+      id: 'cursor',
+      title: 'Cursor',
+      type: 'short-input',
+      placeholder: 'nextCursor from the previous page',
+      condition: { field: 'operation', value: CURSOR_PAGED_OPERATIONS },
+      mode: 'advanced',
+    },
+  ],
+  tools: {
+    access: [
+      'iru_list_devices',
+      'iru_get_device',
+      'iru_get_device_details',
+      'iru_list_device_apps',
+      'iru_get_device_status',
+      'iru_list_device_activity',
+      'iru_list_device_commands',
+      'iru_update_device',
+      'iru_send_blank_push',
+      'iru_check_in_device',
+      'iru_set_device_name',
+      'iru_unlock_account',
+      'iru_list_users',
+      'iru_get_user',
+      'iru_list_blueprints',
+      'iru_list_audit_events',
+    ],
+    config: {
+      tool: (params) => params.operation,
+      params: (params) => ({
+        limit: optionalNumber(params.limit),
+        offset: optionalNumber(params.offset),
+        ...(params.operation === 'iru_list_blueprints' ? { name: params.blueprintName } : {}),
+      }),
+    },
+  },
+  inputs: {
+    operation: { type: 'string', description: 'Operation to perform' },
+    oauthCredential: { type: 'string', description: 'Iru credential' },
+    deviceId: { type: 'string', description: 'Iru device ID' },
+    serialNumber: { type: 'string', description: 'Serial number filter' },
+    deviceName: { type: 'string', description: 'Device name filter' },
+    platform: { type: 'string', description: 'Platform filter' },
+    userEmail: { type: 'string', description: 'Assigned user email filter' },
+    tagName: { type: 'string', description: 'Tag name filter' },
+    filevaultEnabled: { type: 'string', description: 'FileVault filter (true or false)' },
+    ordering: { type: 'string', description: 'Device sort fields' },
+    userId: { type: 'string', description: 'Iru user ID' },
+    blueprintId: { type: 'string', description: 'Blueprint ID' },
+    assetTag: { type: 'string', description: 'Asset tag' },
+    tags: { type: 'string', description: 'Comma-separated tags' },
+    newDeviceName: { type: 'string', description: 'New device name' },
+    userName: { type: 'string', description: 'Local Mac account to unlock' },
+    email: { type: 'string', description: 'User email filter' },
+    archived: { type: 'string', description: 'Archived filter (true or false)' },
+    integrationId: { type: 'string', description: 'Directory integration UUID' },
+    blueprintName: { type: 'string', description: 'Blueprint name filter' },
+    startDate: { type: 'string', description: 'Earliest audit event time' },
+    endDate: { type: 'string', description: 'Latest audit event time' },
+    sortBy: { type: 'string', description: 'Audit event order' },
+    limit: { type: 'number', description: 'Results per page' },
+    offset: { type: 'number', description: 'Results to skip' },
+    cursor: { type: 'string', description: 'Cursor from the previous page' },
+  },
+  outputs: {
+    devices: {
+      type: 'json',
+      description:
+        'Devices (deviceId, deviceName, model, serialNumber, platform, osVersion, lastCheckIn, user, assetTag, blueprintId, blueprintName, mdmEnabled, agentInstalled, isMissing, isRemoved, tags)',
+      condition: { field: 'operation', value: 'iru_list_devices' },
+    },
+    device: {
+      type: 'json',
+      description:
+        'Device (deviceId, deviceName, model, serialNumber, platform, osVersion, lastCheckIn, user, assetTag, blueprintId, blueprintName, mdmEnabled, agentInstalled, isMissing, isRemoved, tags)',
+      condition: { field: 'operation', value: ['iru_get_device', 'iru_update_device'] },
+    },
+    deviceId: {
+      type: 'string',
+      description: 'Iru device ID',
+      condition: {
+        field: 'operation',
+        value: ['iru_get_device_details', 'iru_list_device_apps', 'iru_get_device_status'],
+      },
+    },
+    details: {
+      type: 'json',
+      description: 'Device inventory by section; sections differ by platform',
+      condition: { field: 'operation', value: 'iru_get_device_details' },
+    },
+    apps: {
+      type: 'json',
+      description: 'Installed apps; fields differ by platform',
+      condition: { field: 'operation', value: 'iru_list_device_apps' },
+    },
+    libraryItems: {
+      type: 'json',
+      description: 'Library items and their status (itemId, name, type, status, reportedAt, log)',
+      condition: { field: 'operation', value: 'iru_get_device_status' },
+    },
+    parameters: {
+      type: 'json',
+      description: 'Compliance parameters and their status (itemId, name, category, status)',
+      condition: { field: 'operation', value: 'iru_get_device_status' },
+    },
+    activity: {
+      type: 'json',
+      description: 'Activity entries (id, createdAt, actionType, details, blueprint)',
+      condition: { field: 'operation', value: 'iru_list_device_activity' },
+    },
+    commands: {
+      type: 'json',
+      description:
+        'MDM commands (uuid, commandType, status 1 pending to 5 "Not Now", dateRequested, dateCompleted)',
+      condition: { field: 'operation', value: 'iru_list_device_commands' },
+    },
+    accepted: {
+      type: 'boolean',
+      description: 'Iru queued the command; the device carries it out when it next checks in',
+      condition: {
+        field: 'operation',
+        value: [
+          'iru_send_blank_push',
+          'iru_check_in_device',
+          'iru_set_device_name',
+          'iru_unlock_account',
+        ],
+      },
+    },
+    users: {
+      type: 'json',
+      description:
+        'Directory users (id, name, email, department, jobTitle, active, archived, deviceCount, integration)',
+      condition: { field: 'operation', value: 'iru_list_users' },
+    },
+    user: {
+      type: 'json',
+      description:
+        'Directory user (id, name, email, department, jobTitle, active, archived, deviceCount, integration)',
+      condition: { field: 'operation', value: 'iru_get_user' },
+    },
+    blueprints: {
+      type: 'json',
+      description: 'Blueprints (id, name, description, type, deviceCount)',
+      condition: { field: 'operation', value: 'iru_list_blueprints' },
+    },
+    events: {
+      type: 'json',
+      description:
+        'Audit events (id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata)',
+      condition: { field: 'operation', value: 'iru_list_audit_events' },
+    },
+    count: {
+      type: 'number',
+      description: 'Devices on this page, or total results for other list operations',
+      condition: {
+        field: 'operation',
+        value: [
+          'iru_list_devices',
+          'iru_list_device_activity',
+          'iru_list_device_commands',
+          'iru_list_blueprints',
+        ],
+      },
+    },
+    hasMore: {
+      type: 'boolean',
+      description: 'Whether more results may follow at the next offset',
+      condition: { field: 'operation', value: OFFSET_PAGED_OPERATIONS },
+    },
+    nextCursor: {
+      type: 'string',
+      description: 'Cursor for the next page, or null on the last page',
+      condition: { field: 'operation', value: CURSOR_PAGED_OPERATIONS },
+    },
+  },
+}

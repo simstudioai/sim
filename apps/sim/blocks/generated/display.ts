@@ -156,6 +156,7 @@ import {
   InstantlyIcon,
   IntercomIcon,
   IntuneIcon,
+  IruIcon,
   JamaIcon,
   JinaAIIcon,
   JiraIcon,
@@ -2055,6 +2056,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: IntuneIcon,
+  },
+  iru: {
+    type: 'iru',
+    name: 'Iru',
+    category: 'tools',
+    bgColor: '#475569',
+    icon: IruIcon,
+    preview: true,
   },
   jama: {
     type: 'jama',

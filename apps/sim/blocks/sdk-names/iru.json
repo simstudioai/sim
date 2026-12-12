@@ -1,0 +1,26 @@
+{
+  "namespace": "iru",
+  "methods": {
+    "iru_check_in_device": "runDailyCheckIn",
+    "iru_get_device": "getDevice",
+    "iru_get_device_details": "getDeviceDetails",
+    "iru_get_device_status": "getDeviceStatus",
+    "iru_get_user": "getUser",
+    "iru_list_audit_events": "listAuditEvents",
+    "iru_list_blueprints": "listBlueprints",
+    "iru_list_device_activity": "listDeviceActivity",
+    "iru_list_device_apps": "listDeviceApps",
+    "iru_list_device_commands": "listDeviceCommands",
+    "iru_list_devices": "listDevices",
+    "iru_list_users": "listUsers",
+    "iru_send_blank_push": "sendBlankPush",
+    "iru_set_device_name": "setDeviceName",
+    "iru_unlock_account": "unlockUserAccount",
+    "iru_update_device": "updateDevice"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

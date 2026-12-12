@@ -1,0 +1,176 @@
+import type { mapIruBlueprint, mapIruDevice, mapIruUser } from '@/tools/iru/utils'
+import type { ToolResponse } from '@/tools/types'
+
+export interface IruAuthParams {
+  accessToken: string
+  domain: string
+}
+
+type IruDevice = ReturnType<typeof mapIruDevice>
+type IruUser = ReturnType<typeof mapIruUser>
+type IruBlueprint = ReturnType<typeof mapIruBlueprint>
+
+export interface IruDeviceParams extends IruAuthParams {
+  deviceId: string
+}
+
+interface IruOffsetPageParams {
+  limit?: number
+  offset?: number
+}
+
+export interface IruListDevicesParams extends IruAuthParams, IruOffsetPageParams {
+  serialNumber?: string
+  deviceName?: string
+  platform?: string
+  blueprintId?: string
+  userId?: string
+  userEmail?: string
+  assetTag?: string
+  tagName?: string
+  filevaultEnabled?: boolean | string
+  ordering?: string
+}
+
+export interface IruListDevicesResponse extends ToolResponse {
+  output: { devices: IruDevice[]; count: number; hasMore: boolean }
+}
+
+export interface IruGetDeviceResponse extends ToolResponse {
+  output: { device: IruDevice }
+}
+
+export interface IruGetDeviceDetailsResponse extends ToolResponse {
+  output: { deviceId: string; details: Record<string, unknown> }
+}
+
+export interface IruListDeviceAppsResponse extends ToolResponse {
+  output: { deviceId: string; apps: Record<string, unknown>[] }
+}
+
+interface IruDeviceStatusLibraryItem {
+  itemId: string | null
+  name: string | null
+  type: string | null
+  status: string | null
+  reportedAt: string | null
+  log: string | null
+  lastAuditLog: string | null
+}
+
+interface IruDeviceStatusParameter {
+  itemId: string | null
+  name: string | null
+  category: string | null
+  subcategory: string | null
+  status: string | null
+}
+
+export interface IruGetDeviceStatusResponse extends ToolResponse {
+  output: {
+    deviceId: string
+    libraryItems: IruDeviceStatusLibraryItem[]
+    parameters: IruDeviceStatusParameter[]
+  }
+}
+
+export interface IruUpdateDeviceParams extends IruDeviceParams {
+  blueprintId?: string
+  userId?: string
+  assetTag?: string
+  tags?: string | string[]
+}
+
+export interface IruDevicePageParams extends IruDeviceParams, IruOffsetPageParams {}
+
+interface IruDeviceActivity {
+  id: number | null
+  createdAt: string | null
+  actionType: string | null
+  details: Record<string, unknown> | null
+  blueprint: { id: string | null; name: string | null } | null
+}
+
+export interface IruListDeviceActivityResponse extends ToolResponse {
+  output: { activity: IruDeviceActivity[]; count: number | null; hasMore: boolean }
+}
+
+interface IruDeviceCommand {
+  uuid: string | null
+  commandType: string | null
+  requestType: string | null
+  status: number | null
+  attempts: number | null
+  dateRequested: string | null
+  dateCompleted: string | null
+  lastPushed: string | null
+}
+
+export interface IruListDeviceCommandsResponse extends ToolResponse {
+  output: { commands: IruDeviceCommand[]; count: number | null; hasMore: boolean }
+}
+
+export interface IruUnlockAccountParams extends IruDeviceParams {
+  userName: string
+}
+
+export interface IruSetDeviceNameParams extends IruDeviceParams {
+  newDeviceName: string
+}
+
+export interface IruDeviceActionResponse extends ToolResponse {
+  output: { accepted: boolean }
+}
+
+export interface IruListUsersParams extends IruAuthParams {
+  email?: string
+  integrationId?: string
+  archived?: boolean | string
+  limit?: number
+  cursor?: string
+}
+
+export interface IruListUsersResponse extends ToolResponse {
+  output: { users: IruUser[]; nextCursor: string | null }
+}
+
+export interface IruGetUserParams extends IruAuthParams {
+  userId: string
+}
+
+export interface IruGetUserResponse extends ToolResponse {
+  output: { user: IruUser }
+}
+
+export interface IruListBlueprintsParams extends IruAuthParams, IruOffsetPageParams {
+  name?: string
+}
+
+export interface IruListBlueprintsResponse extends ToolResponse {
+  output: { blueprints: IruBlueprint[]; count: number | null; hasMore: boolean }
+}
+
+export interface IruListAuditEventsParams extends IruAuthParams {
+  startDate?: string
+  endDate?: string
+  sortBy?: string
+  limit?: number
+  cursor?: string
+}
+
+interface IruAuditEvent {
+  id: string | null
+  action: string | null
+  occurredAt: string | null
+  actorId: string | null
+  actorType: string | null
+  targetId: string | null
+  targetType: string | null
+  targetComponent: string | null
+  newState: Record<string, unknown> | null
+  metadata: Record<string, unknown> | null
+}
+
+export interface IruListAuditEventsResponse extends ToolResponse {
+  output: { events: IruAuditEvent[]; nextCursor: string | null }
+}

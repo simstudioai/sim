@@ -312,6 +312,7 @@ export const SPLUNK_SERVICE_ACCOUNT_PROVIDER_ID = 'splunk-service-account' as co
 export const CBINSIGHTS_SERVICE_ACCOUNT_PROVIDER_ID = 'cbinsights-service-account' as const
 export const RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID = 'railway-service-account' as const
 export const QDRANT_SERVICE_ACCOUNT_PROVIDER_ID = 'qdrant-service-account' as const
+export const IRU_SERVICE_ACCOUNT_PROVIDER_ID = 'iru-service-account' as const
 
 const SHOPIFY_DOMAIN_HINT_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i
 
@@ -452,6 +453,7 @@ export type TokenServiceAccountProviderId =
   | typeof RAILWAY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof QDRANT_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FLOW_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof IRU_SERVICE_ACCOUNT_PROVIDER_ID
 
 export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
   TokenServiceAccountProviderId,
@@ -2886,6 +2888,31 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'For Qdrant Cloud, create a database API key on the cluster and enter the cluster URL with its port (6333). For a self-hosted instance, enter the key set as its service API key and a URL Sim can reach.',
     invalidCredentialsHelp:
       'Qdrant rejected this API key. Check that the key belongs to this cluster or instance and has not expired.',
+  },
+  [IRU_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: IRU_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Iru',
+    tokenNoun: 'API token',
+    connectNoun: 'API token',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API token',
+        placeholder: 'Paste your Iru API token',
+        secret: true,
+      },
+      {
+        id: 'domain',
+        label: 'API URL',
+        placeholder: 'https://yourcompany.api.kandji.io',
+        secret: false,
+      },
+    ],
+    docsUrl: 'https://docs.iru.com/en/endpoint/api/iru-api-overview',
+    helpText:
+      'In Iru (formerly Kandji), open Access > API tokens, create a token, and tick the endpoints this workflow needs, including Device list. Enter the API URL shown on the same page, such as https://yourcompany.api.kandji.io or https://yourcompany.api.eu.kandji.io.',
+    invalidCredentialsHelp:
+      'Iru rejected this token. Check that the token is active and that the API URL is the one shown with it under Access > API tokens: a wrong subdomain is refused the same way as a wrong token.',
   },
 }
 

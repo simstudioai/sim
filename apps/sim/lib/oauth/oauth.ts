@@ -90,6 +90,7 @@ import {
   InstantlyIcon,
   IntercomIcon,
   IntuneIcon,
+  IruIcon,
   JamaIcon,
   JiraIcon,
   JotformIcon,
@@ -2043,6 +2044,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'flow',
+  },
+  iru: {
+    name: 'Iru',
+    icon: IruIcon,
+    services: {
+      iru: {
+        name: 'Iru',
+        description: 'Find and manage devices, users, and blueprints in Iru (formerly Kandji).',
+        providerId: 'iru',
+        serviceAccountProviderId: 'iru-service-account',
+        icon: IruIcon,
+        baseProviderIcon: IruIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'iru',
   },
   coda: {
     name: 'Coda',
