@@ -53,7 +53,7 @@ export function BulkAccessSelect({ onChange, disabled, canRequest = true }: Bulk
   return (
     <ChipDropdown
       aria-label='Set shown permissions to'
-      placeholder='Set shown to…'
+      placeholder='Set shown to...'
       value=''
       onChange={(next) => onChange(next as PermissionGroupAccessState)}
       options={

@@ -308,6 +308,11 @@ export const selectorManifest = {
     unknownDetail: true,
   }),
   'pipedrive.pipelines': providerSelector([], { detail: true }),
+  'sharepoint.drives': providerSelector(['siteId'], {
+    readiness: { all: ['oauthCredential', 'siteId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'sharepoint.lists': providerSelector(['siteId'], {
     readiness: { all: ['oauthCredential', 'siteId'] },
     listMode: 'paginated',
@@ -373,12 +378,26 @@ export const selectorManifest = {
     listMode: 'paginated',
     detail: true,
   }),
+  'microsoft.onenote.notebooks': providerSelector([], { listMode: 'paginated', detail: true }),
+  'microsoft.onenote.sections': providerSelector(['notebookId'], {
+    readiness: { all: ['oauthCredential', 'notebookId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
+  'microsoft.onenote.pages': providerSelector(['sectionId'], {
+    readiness: { all: ['oauthCredential', 'sectionId'] },
+    listMode: 'paginated',
+    detail: true,
+  }),
   'microsoft.planner': providerSelector(['planId'], {
     readiness: { all: ['oauthCredential', 'planId'] },
     listMode: 'paginated',
     detail: true,
   }),
-  'onedrive.files': providerSelector(['mimeType'], { listMode: 'paginated', detail: true }),
+  'onedrive.files': providerSelector(['mimeType', 'driveId'], {
+    listMode: 'paginated',
+    detail: true,
+  }),
   'onedrive.folders': providerSelector(['driveId'], { listMode: 'paginated', detail: true }),
   'sharepoint.sites': providerSelector([], {
     listMode: 'paginated',

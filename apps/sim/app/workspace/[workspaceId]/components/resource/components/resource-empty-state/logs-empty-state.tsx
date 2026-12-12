@@ -69,8 +69,8 @@ export function LogsEmptyState() {
   return (
     <EmptyState
       graphic={<LogsGraphic />}
-      title='Logs'
-      description='Every workflow execution lands here, traced block by block.'
+      title='No logs yet'
+      description='Workflow runs appear here.'
       action={<EmptyStateDocsLink href={LOGS_DOCS_URL} />}
     />
   )

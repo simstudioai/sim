@@ -1,0 +1,217 @@
+'use client'
+
+import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Button, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { formatOffset } from '@/lib/meetings/offset'
+import {
+  lineKey,
+  type TranscriptRow,
+} from '@/app/o/[organizationId]/meetings/[meetingId]/transcript'
+import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
+import { JumpToLatest } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
+import { useAutoScroll } from '@/hooks/use-auto-scroll'
+
+const ROW_HEIGHT_ESTIMATE = 64
+const ROW_OVERSCAN = 8
+
+function dividerText(row: Exclude<TranscriptRow, { kind: 'speech' }>): string {
+  switch (row.kind) {
+    case 'resumed':
+      return 'Resumed'
+    case 'gap':
+      return `Not transcribed, ${formatOffset(row.line.startMs)} to ${formatOffset(row.line.endMs)}`
+    case 'full':
+      return `Transcript full, not kept after ${formatOffset(row.atMs)}`
+  }
+}
+
+interface TranscriptRowContentProps {
+  row: TranscriptRow
+  search: string
+  selected: boolean
+  onSelect: (seq: number) => void
+}
+
+function TranscriptRowContent({ row, search, selected, onSelect }: TranscriptRowContentProps) {
+  if (row.kind !== 'speech')
+    return (
+      <div className='flex items-center gap-3 px-4 py-3 text-[var(--text-muted)] text-caption'>
+        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+        {dividerText(row)}
+        <span aria-hidden className='flex-1 border-[var(--border)] border-t' />
+      </div>
+    )
+  const { line, speaker } = row
+  const time = formatOffset(line.startMs)
+  return (
+    <div
+      className={cn(
+        'flex gap-3 px-4 pb-1',
+        speaker ? 'pt-2' : 'pt-0',
+        selected && 'bg-[var(--surface-active)]'
+      )}
+    >
+      <Button
+        variant='ghost-secondary'
+        className='w-12 shrink-0 justify-start self-start p-0 text-caption tabular-nums leading-5 focus-visible:underline'
+        aria-label={`Go to ${time}`}
+        onClick={() => onSelect(line.seq)}
+      >
+        {time}
+      </Button>
+      <div className='min-w-0 flex-1'>
+        {speaker && <p className='text-[var(--text-muted)] text-caption leading-5'>{speaker}</p>}
+        <p className='break-words text-[var(--text-body)] text-sm leading-5'>
+          {search ? <SearchHighlight text={line.text} searchQuery={search} /> : line.text}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+interface TranscriptListProps {
+  rows: readonly TranscriptRow[]
+  search: string
+  /** The line to bring into view and mark. */
+  line: number | null
+  onLineSelect: (seq: number) => void
+  loadMoreRef: (sentinel: HTMLDivElement | null) => void
+  isLoadingMore: boolean
+  /** Keeps to the latest line, until the reader scrolls up to read another. */
+  follow?: boolean
+  /** What is being said after the last line. */
+  children?: ReactNode
+}
+
+export function TranscriptList({
+  rows,
+  search,
+  line,
+  onLineSelect,
+  loadMoreRef,
+  isLoadingMore,
+  follow = false,
+  children,
+}: TranscriptListProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const edges = useScrollEdges(scrollRef)
+  const { ref: autoScrollRef, follow: startFollowing, release, isAtLatest } = useAutoScroll(follow)
+  const setScroller = useCallback(
+    (element: HTMLDivElement | null) => {
+      scrollRef.current = element
+      autoScrollRef(element)
+    },
+    [autoScrollRef]
+  )
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_HEIGHT_ESTIMATE,
+    overscan: ROW_OVERSCAN,
+    getItemKey: (index) => rows[index].key,
+  })
+  const selectedKey = line === null ? null : lineKey(line)
+  const selectedIndex = useMemo(
+    () => rows.findIndex(({ key }) => key === selectedKey),
+    [rows, selectedKey]
+  )
+
+  const rowCount = useRef(rows.length)
+  rowCount.current = rows.length
+  const jumpToLatest = useCallback(() => {
+    if (rowCount.current > 0) virtualizer.scrollToIndex(rowCount.current - 1, { align: 'end' })
+    startFollowing()
+  }, [virtualizer, startFollowing])
+  /** The button goes once it is pressed, so focus from the keyboard moves on to the list. */
+  const jumpFrom = (fromKeyboard: boolean) => {
+    jumpToLatest()
+    if (fromKeyboard) scrollRef.current?.focus()
+  }
+
+  const centerSelected = useCallback(() => {
+    release()
+    virtualizer.scrollToIndex(selectedIndex, { align: 'center' })
+  }, [release, virtualizer, selectedIndex])
+
+  useEffect(() => {
+    if (selectedIndex >= 0) centerSelected()
+    else if (follow) jumpToLatest()
+  }, [selectedIndex, follow, centerSelected, jumpToLatest])
+
+  /** Choosing the line already chosen changes nothing to scroll for, so it is centered here. */
+  const selectLine = (seq: number) => {
+    if (seq === line && selectedIndex >= 0) centerSelected()
+    onLineSelect(seq)
+  }
+
+  /** Something appearing beside the list takes room from its end, which is where the reader is. */
+  useEffect(() => {
+    const scroller = scrollRef.current
+    if (!follow || !scroller) return
+    let atLatest = isAtLatest()
+    const onScroll = () => {
+      atLatest = isAtLatest()
+    }
+    const observer = new ResizeObserver(() => {
+      if (atLatest) jumpToLatest()
+    })
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    observer.observe(scroller)
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      observer.disconnect()
+    }
+  }, [follow, isAtLatest, jumpToLatest])
+
+  return (
+    <>
+      <div
+        ref={setScroller}
+        tabIndex={-1}
+        className={cn(
+          scrollFadeClass,
+          'min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none]'
+        )}
+        {...scrollFadeAttributes(edges)}
+      >
+        <div ref={contentRef}>
+          <div role='list' className='relative' style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((item) => (
+              <div
+                key={item.key}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
+                role='listitem'
+                aria-current={item.index === selectedIndex || undefined}
+                className='absolute inset-x-0 top-0'
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                <TranscriptRowContent
+                  row={rows[item.index]}
+                  search={search}
+                  selected={item.index === selectedIndex}
+                  onSelect={selectLine}
+                />
+              </div>
+            ))}
+          </div>
+          {children}
+          <div ref={loadMoreRef} className='flex min-h-px items-center justify-center'>
+            {isLoadingMore && <Loader className='my-3 size-[16px]' animate />}
+          </div>
+        </div>
+      </div>
+      <JumpToLatest
+        chatId={undefined}
+        scrollElementRef={scrollRef}
+        contentRef={contentRef}
+        enabled={follow}
+        isAtLatest={isAtLatest}
+        onJump={jumpFrom}
+      />
+    </>
+  )
+}

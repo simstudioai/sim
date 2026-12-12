@@ -1,15 +1,14 @@
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { env } from '@/lib/core/config/env'
-import {
-  getAllowedIntegrationsFromEnv,
-  getBlacklistedProvidersFromEnv,
-} from '@/lib/core/config/env-flags'
+import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { isOllamaReachable } from '@/lib/core/utils/urls'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
@@ -112,18 +111,12 @@ export async function loadAccessRequestRegistryCatalog(
     }
   }
 
-  const blacklistedProviders = new Set(getBlacklistedProvidersFromEnv())
   const providers: AccessRequestCatalogItem[] = []
   const models: AccessRequestModelItem[] = []
   for (const provider of !targetKind || targetKind === 'provider' || targetKind === 'model'
     ? Object.values(PROVIDER_DEFINITIONS)
     : []) {
-    if (
-      blacklistedProviders.has(provider.id.toLowerCase()) ||
-      !isProviderDeploymentAvailable(provider.id)
-    ) {
-      continue
-    }
+    if (isModelProviderHidden(provider.id) || !isProviderDeploymentAvailable(provider.id)) continue
     providers.push({ id: provider.id, label: provider.name })
     if (targetKind === 'provider') continue
     const availableModelIds = filterBlacklistedModels(
@@ -153,5 +146,6 @@ export async function loadAccessRequestRegistryCatalog(
     models,
     tools: [...tools.values()],
     knowledgeConnectors,
+    unavailableFeatures: await listUnavailableFeatures(context.organizationId),
   })
 }

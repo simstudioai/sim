@@ -1,18 +1,26 @@
 import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { resetEnvFlagsMock, resetEnvMock, setEnv, setEnvFlags } from '@sim/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   getDeploymentShape,
   resolveDeploymentShape,
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
+import { isKnownModelId } from '@/providers/models'
 
-afterEach(resetEnvFlagsMock)
+afterEach(() => {
+  resetEnvFlagsMock()
+  resetEnvMock()
+})
 
 /** Enum-valued fields the shape may carry, each with every value it may take. */
 const ENUM_FIELDS: Record<string, readonly string[]> = {
   registrationMode: REGISTRATION_MODES,
 }
+
+/** Fields that may carry a catalog model id, which every visitor may see in the pickers anyway. */
+const MODEL_ID_FIELDS = new Set(['defaultModel'])
 
 /** The only nested objects the shape may carry; every value inside one must be a boolean. */
 const BOOLEAN_MAP_FIELDS = new Set(['features'])
@@ -28,6 +36,12 @@ function nonPublicValues(shape: Record<string, unknown>): string[] {
     if (typeof value === 'boolean') continue
     if (key in ENUM_FIELDS) {
       if (!ENUM_FIELDS[key].includes(value as string)) findings.push(`${key}: ${String(value)}`)
+      continue
+    }
+    if (MODEL_ID_FIELDS.has(key)) {
+      if (typeof value !== 'string' || !isKnownModelId(value) || /[@\s]|:\/\//.test(value)) {
+        findings.push(`${key}: ${JSON.stringify(value)}`)
+      }
       continue
     }
     if (
@@ -60,6 +74,16 @@ describe('resolveDeploymentShape as a public surface', () => {
 
     expect(nonPublicValues({ ...resolveDeploymentShape() })).toEqual([])
   })
+
+  it.each([
+    'https://user:token@models.internal.example.com/v1',
+    'litellm/https://user:token@models.internal.example.com',
+    'bedrock/anthropic.claude-sonnet-5-5',
+  ])('keeps the server shape public whatever DEFAULT_MODEL holds: %s', (configured) => {
+    setEnv({ DEFAULT_MODEL: configured })
+
+    expect(nonPublicValues({ ...resolveServerDeploymentShape() })).toEqual([])
+  })
 })
 
 describe('getDeploymentShape on the server', () => {
@@ -67,5 +91,27 @@ describe('getDeploymentShape on the server', () => {
     seedDeploymentShape({ ...resolveDeploymentShape(), hosted: true })
 
     expect(getDeploymentShape().hosted).toBe(false)
+  })
+})
+
+describe('provider credentials the deployment supplies', () => {
+  it('carries the server answers for Bedrock, Azure and Cohere, on every surface that seeds a shape', () => {
+    setEnvFlags({
+      isBedrockDeploymentCredentialsEnabled: true,
+      isAzureConfigured: true,
+      isCohereConfigured: true,
+    })
+
+    for (const shape of [resolveDeploymentShape(), resolveServerDeploymentShape()]) {
+      expect(shape).toMatchObject({
+        bedrockDeploymentCredentials: true,
+        azureConfigured: true,
+        cohereConfigured: true,
+      })
+    }
+  })
+
+  it('reports Bedrock deployment credentials off by default', () => {
+    expect(resolveDeploymentShape().bedrockDeploymentCredentials).toBe(false)
   })
 })

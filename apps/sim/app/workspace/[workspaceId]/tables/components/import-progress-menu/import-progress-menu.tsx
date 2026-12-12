@@ -57,7 +57,7 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
     if (!row.jobId) return
     void downloadExportResult(row.workspaceId, row.jobId).catch((err) => {
       logger.error('Export download failed', { jobId: row.jobId, err })
-      toast.error('Download failed — the export may have expired')
+      toast.error('Failed to download. The export may have expired.')
     })
   }
 

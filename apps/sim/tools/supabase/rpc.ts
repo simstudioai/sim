@@ -1,7 +1,7 @@
 import { validateDatabaseIdentifier } from '@/lib/core/security/input-validation'
 import { SUPABASE_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { SupabaseRpcParams, SupabaseRpcResponse } from '@/tools/supabase/types'
-import { supabaseBaseUrl } from '@/tools/supabase/utils'
+import { supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const rpcTool: ToolConfig<SupabaseRpcParams, SupabaseRpcResponse> = {
@@ -35,7 +35,7 @@ export const rpcTool: ToolConfig<SupabaseRpcParams, SupabaseRpcResponse> = {
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -47,8 +47,7 @@ export const rpcTool: ToolConfig<SupabaseRpcParams, SupabaseRpcResponse> = {
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: (params) => {

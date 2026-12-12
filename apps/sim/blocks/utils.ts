@@ -1,15 +1,16 @@
 import type { ComponentType } from 'react'
-import { isTruthyEnv } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { SimAutoIcon } from '@/components/icons'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
-import { getEnv } from '@/lib/core/config/env'
 import { isOllamaConfigured } from '@/lib/core/config/env-flags'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { containsReference } from '@/lib/workflows/sanitization/references'
 import { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
-import { isTriggerModeSubBlock } from '@/lib/workflows/subblocks/visibility'
+import {
+  holdsOwnDeploymentSuppliedCredential,
+  isTriggerModeSubBlock,
+} from '@/lib/workflows/subblocks/visibility'
 import type {
   BlockConfig,
   BlockToolParamsContext,
@@ -18,6 +19,7 @@ import type {
 } from '@/blocks/types'
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -294,6 +296,14 @@ interface ModelOption {
   searchTerms?: readonly string[]
 }
 
+/** Whether a sub-block is a model field offering Sim's model catalog, as the model blocks' are. */
+export function isCatalogModelField(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
+  return (
+    subBlock.id === 'model' &&
+    (MODEL_OPTION_SOURCES.has(subBlock.options) || subBlock.options === getAgentModelOptions)
+  )
+}
+
 /** Whether a sub-block is a model field whose options offer Auto (Agent, Router, Evaluator). */
 export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>): boolean {
   return (
@@ -303,15 +313,33 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
 }
 
 /**
+ * The deployment's default model wherever the caller runs: resolved from the server's settings
+ * on the server, and read off the server-projected deployment shape in the browser, where those
+ * settings are absent.
+ */
+function getDeploymentDefaultModel(): string {
+  if (typeof window === 'undefined') return resolveDeploymentDefaultModel()
+  return getDeploymentShape().defaultModel ?? DEFAULT_BLOCK_MODEL
+}
+
+/**
  * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
- * where the field offers it, then the field's declared default. A caller takes the first one
- * the workspace's permission group allows, so a group that denies Auto still gets a model.
- * Self-hosted deployments have no Auto, so they keep the declared default.
+ * where the field offers it, then the field's declared default. A declared default that is
+ * the built-in one stands for the deployment's default (`DEFAULT_MODEL`). A caller takes the
+ * first one the workspace's permission group allows, so a group that denies Auto still gets
+ * a model. Self-hosted deployments have no Auto, so they keep the declared default.
  */
 export function getModelFieldDefaults(
   subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
 ): string[] {
-  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  const declared =
+    typeof subBlock.defaultValue === 'string'
+      ? [
+          subBlock.defaultValue === DEFAULT_BLOCK_MODEL
+            ? getDeploymentDefaultModel()
+            : subBlock.defaultValue,
+        ]
+      : []
   return getDeploymentShape().hosted && offersAutoModel(subBlock)
     ? [SIM_AUTO_MODEL_ID, ...declared]
     : declared
@@ -505,7 +533,7 @@ const SERIALIZATION_FALLBACK_PROVIDER: ProviderId = 'openai'
  * still hold a `<variable.x>` reference, it may be sim-auto, which has no provider until
  * the model router resolves it, and gateway providers (OpenRouter, vLLM, LiteLLM, Ollama, …)
  * are deliberately absent from that map even when the model id is perfectly valid. The
- * first two answer as {@link DEFAULT_BLOCK_MODEL}; anything else is left to
+ * first two answer as the deployment's default model; anything else is left to
  * `getProviderFromModel`, which defaults an unrecognised id to `ollama` rather than
  * failing with an error the user cannot act on.
  *
@@ -518,7 +546,7 @@ export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
     typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
       ? model
-      : DEFAULT_BLOCK_MODEL
+      : getDeploymentDefaultModel()
 
   try {
     return getProviderFromModel(candidate)
@@ -577,9 +605,23 @@ export function getModelCapabilityCondition(
 export function getApiKeyCondition() {
   return (values?: Record<string, unknown>) => {
     const model = typeof values?.model === 'string' ? values.model : ''
-    const shouldShow = shouldRequireApiKeyForModel(model)
+    const shouldShow = shouldRequireApiKeyForModel(model) || keepsOwnAzureCredentials(model, values)
     return buildModelVisibilityCondition(model, shouldShow)
   }
+}
+
+/**
+ * An Azure block that holds its own endpoint, version or key keeps its API Key field where the
+ * deployment supplies Azure, so the key it signs with is never swapped for the deployment's.
+ */
+function keepsOwnAzureCredentials(
+  model: string,
+  values: Record<string, unknown> | undefined
+): boolean {
+  if (!getDeploymentShape().azureConfigured) return false
+  const provider = findProviderFromModel(model.trim())
+  if (provider !== 'azure-openai' && provider !== 'azure-anthropic') return false
+  return holdsOwnDeploymentSuppliedCredential('azureConfigured', values)
 }
 
 /**
@@ -606,10 +648,10 @@ export function getApiKeyRequiredCondition() {
 /**
  * Visibility condition for the Cohere reranker API key field on the Knowledge block.
  * Hidden on hosted Sim (platform supplies the key via workspace BYOK or rotating env keys)
- * and on self-hosted deployments that have set `NEXT_PUBLIC_COHERE_CONFIGURED=true` to
- * indicate `COHERE_API_KEY` is pre-configured server-side. Otherwise shown (and required)
- * whenever reranking is enabled for a search operation, mirroring the agent block's
- * `getApiKeyCondition` pattern.
+ * and on self-hosted deployments whose server holds `COHERE_API_KEY` (or
+ * `COHERE_API_KEY_1/2/3`), which the deployment shape reports as `cohereConfigured`.
+ * Otherwise shown (and required) whenever reranking is enabled for a search operation,
+ * mirroring the agent block's `getApiKeyCondition` pattern.
  */
 export function getCohereRerankerApiKeyCondition() {
   return () => {
@@ -628,9 +670,9 @@ export function getCohereRerankerApiKeyCondition() {
 /**
  * Whether `model` can only run with credentials that live on the block beyond an
  * API key: a Vertex credential, Bedrock AWS keys, or an Azure endpoint,
- * unless the deployment supplies them server-side (the same env flags that hide
- * those fields). The fields render only while the block's own `model` is in
- * that provider family, so nothing outside the family can inherit them.
+ * unless the deployment supplies them server-side (the same deployment-shape
+ * facts that hide those fields). The fields render only while the block's own
+ * `model` is in that provider family, so nothing outside the family can inherit them.
  */
 export function requiresProviderFamilyCredentials(model: string): boolean {
   return providerRequiresFamilyCredentials(findProviderFromModel(model.trim()))
@@ -643,7 +685,7 @@ export function requiresProviderFamilyCredentials(model: string): boolean {
  */
 export function providerRequiresFamilyCredentials(provider: string | null | undefined): boolean {
   if (provider === 'vertex') return true
-  if (provider === 'bedrock') return !isTruthyEnv(getEnv('NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS'))
+  if (provider === 'bedrock') return getDeploymentShape().bedrockDeploymentCredentials !== true
   if (provider === 'azure-openai' || provider === 'azure-anthropic') {
     return !getDeploymentShape().azureConfigured
   }
@@ -759,7 +801,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Access Key ID',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -770,7 +812,7 @@ function getBedrockCredentialSubBlocks(savedCredential: boolean): SubBlockConfig
       placeholder: 'Enter your AWS Secret Access Key',
       connectionDroppable: false,
       required: true,
-      hideWhenEnvSet: 'NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS',
+      hideWhenDeploymentSupplies: 'bedrockDeploymentCredentials',
       condition: accessKeyCondition,
     },
     {
@@ -838,7 +880,7 @@ export function getProviderCredentialSubBlocks(
       password: true,
       placeholder: 'https://your-resource.services.ai.azure.com',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {
@@ -847,7 +889,7 @@ export function getProviderCredentialSubBlocks(
       type: 'short-input',
       placeholder: 'Enter API version',
       connectionDroppable: false,
-      hideWhenEnvSet: 'NEXT_PUBLIC_AZURE_CONFIGURED',
+      hideWhenDeploymentSupplies: 'azureConfigured',
       condition: getModelProviderCondition('azure-openai', 'azure-anthropic'),
     },
     {

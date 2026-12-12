@@ -3,10 +3,12 @@ import { subscription, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
+import { getUpgradeWorkspaceId } from '@/lib/billing/core/payer-context'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { getDisplayPlanName, isPaid } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { formatTrialEndDate, hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
+import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
@@ -171,4 +173,39 @@ export async function sendPlanEndedEmail(
   } catch (error) {
     logger.error('Failed to send plan ended email', { referenceId: ended.referenceId, error })
   }
+}
+
+/**
+ * Tells a payer whose free trial was canceled because the card is prepaid that nothing was charged
+ * and how to start the trial. Sent in place of the welcome email; throws when the email fails, so
+ * the webhook that sends it retries.
+ */
+export async function sendTrialNotStartedEmail(canceled: {
+  plan: string | null
+  referenceId: string
+}): Promise<void> {
+  const [recipient, workspaceId] = await Promise.all([
+    readRecipient(canceled.referenceId),
+    getUpgradeWorkspaceId({ type: 'user', id: canceled.referenceId }),
+  ])
+  if (!recipient) return
+
+  const { getTrialNotStartedSubject, renderTrialNotStartedEmail } = await import(
+    '@/components/emails'
+  )
+  const { sendEmail } = await import('@/lib/messaging/email/mailer')
+  const planName = getDisplayPlanName(canceled.plan)
+  const html = await renderTrialNotStartedEmail({
+    planName,
+    userName: recipient.name || undefined,
+    // The payer's own workspace shows the personal checkout; `/upgrade` opens the last-visited one.
+    upgradeLink: `${getBaseUrl()}${workspaceId ? buildUpgradeHref(workspaceId) : '/upgrade'}`,
+  })
+  const result = await sendEmail({
+    to: recipient.email,
+    subject: getTrialNotStartedSubject(planName),
+    html,
+    emailType: 'transactional',
+  })
+  if (!result.success) throw new Error('Trial not started email failed to send')
 }

@@ -244,9 +244,6 @@ export function CustomToolCodeField({
               {param.name}
             </ChipTag>
           ))}
-          <span className='text-[var(--text-muted)] text-caption'>
-            Start typing a parameter name for autocomplete.
-          </span>
         </div>
       )}
 

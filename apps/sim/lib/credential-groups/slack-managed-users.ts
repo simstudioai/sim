@@ -35,6 +35,7 @@ import {
   SLACK_MANAGED_USER_CONFIGURATION_CALLBACK_PATH,
   SLACK_SEARCH_USER_SCOPES,
 } from '@/lib/credential-groups/slack-managed-user-scopes'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
 import {
@@ -1090,7 +1091,7 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
         .select({ id: credentialGroupEnrollment.id })
         .from(credentialGroupEnrollment)
         .where(eq(credentialGroupEnrollment.credentialGroupId, group.id))
-      await tx
+      const invalidated = await tx
         .update(credential)
         .set({ managedOauthStatus: 'needs_reauth', updatedAt: now })
         .where(
@@ -1100,6 +1101,11 @@ export async function exchangeAndConfigureSlackManagedUsers(params: {
             eq(credential.credentialGroupOptionId, existingOption.id)
           )
         )
+        .returning({ id: credential.id })
+      await enqueueConnectionReconnectNotices(tx, {
+        kind: 'managed',
+        ids: invalidated.map((row) => row.id),
+      })
     }
     return {
       credentialGroupId: group.id,

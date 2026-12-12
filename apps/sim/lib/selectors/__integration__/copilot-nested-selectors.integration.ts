@@ -19,6 +19,7 @@ import { ensureWorkspaceAccountsGroup } from '@/lib/credential-groups/service'
 import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
+import '@/app/api/v2/selectors/list/route'
 
 const ORIGIN = 'http://localhost:3000'
 const userId = generateId()

@@ -122,7 +122,7 @@ export function useSearchIntegrationConnection({
     const timer = window.setTimeout(
       () => {
         popup.current?.close()
-        fail('Connection timed out. Try connecting again.')
+        fail('Connection timed out. Try again.')
       },
       Math.max(0, attempt.requestedAt + SEARCH_CONNECTION_ATTEMPT_MAX_AGE_MS - Date.now())
     )
@@ -200,7 +200,7 @@ export function useSearchIntegrationConnection({
       return true
     } catch (error) {
       tab?.close()
-      const message = getErrorMessage(error, 'Could not start the connection')
+      const message = getErrorMessage(error, 'Failed to connect. Try again.')
       const current = readSearchConnectionAttempt(key)
       if (next && current?.completionId === next.completionId && current.status === 'pending')
         writeSearchConnectionAttempt(key, { ...current, status: 'failed', error: message })

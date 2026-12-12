@@ -1,4 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process'
+import {
+  type DeploymentSetting,
+  deploymentSettingKeys,
+  isGeneratedSetting,
+} from '@sim/deployment-config/deployment-settings'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { getErrorMessage } from '@sim/utils/errors'
 import { KNOWLEDGE_EMBEDDINGS_SETUP } from '../capability-config'
 import { getCapabilitySetupFields, stageCapabilitySetupTransition } from '../capability-setup'
@@ -328,30 +334,55 @@ function existingReleaseValues(context: string): ReleaseValues | null {
   ) as ReleaseValues
 }
 
+const generatedAppSetting = (setting: DeploymentSetting) =>
+  isGeneratedSetting(setting) && setting.services.includes('app')
+
 /**
- * The previous release's secrets, or `null` when any are missing — a partial set
- * cannot be reused, since regenerating only some of them invalidates sessions
- * and stored credentials encrypted under the originals.
+ * Generated secrets the app refuses to start without. They are reused as a set, together with the
+ * database password: regenerating only some of them invalidates sessions and stored credentials
+ * encrypted under the originals.
  */
-function reusableSecrets(values: ReleaseValues | null): Record<string, string> | null {
+const REQUIRED_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && setting.required
+)
+
+/** Optional generated secrets: each is kept when the release has it and generated when not. */
+const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
+  (setting) => generatedAppSetting(setting) && !setting.required
+)
+
+const HEX_KEY_KEYS = new Set<string>(deploymentSettingKeys((setting) => setting.kind === 'hexKey'))
+
+/**
+ * The secrets the release is installed with: the existing release's where it has them, generated
+ * otherwise. Throws when a kept encryption key is not the 64 hex characters the chart accepts,
+ * since replacing it would leave the data encrypted under it unreadable.
+ */
+export function releaseSecrets(values: ReleaseValues | null): {
+  secrets: Record<string, string>
+  reused: boolean
+} {
   const env = values?.app?.env ?? {}
   const password = values?.postgresql?.auth?.password
-  if (
-    !env.BETTER_AUTH_SECRET ||
-    !env.ENCRYPTION_KEY ||
-    !env.INTERNAL_API_SECRET ||
-    !env.CRON_SECRET ||
-    !password
-  ) {
-    return null
+  const reused = Boolean(password) && REQUIRED_SECRET_KEYS.every((key) => env[key])
+  const secrets: Record<string, string> = {}
+  for (const key of REQUIRED_SECRET_KEYS) {
+    secrets[key] = reused ? env[key] : generateSecret()
   }
-  return {
-    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
-    ENCRYPTION_KEY: env.ENCRYPTION_KEY,
-    INTERNAL_API_SECRET: env.INTERNAL_API_SECRET,
-    CRON_SECRET: env.CRON_SECRET,
-    POSTGRES_PASSWORD: password,
+  for (const key of OPTIONAL_SECRET_KEYS) secrets[key] = env[key] || generateSecret()
+  secrets.POSTGRES_PASSWORD = reused && password ? password : generateSecret().slice(0, 24)
+
+  for (const [key, value] of Object.entries(secrets)) {
+    if (!HEX_KEY_KEYS.has(key) || value !== env[key] || isHexEncryptionKey(value)) continue
+    throw new SetupError(
+      `The existing ${RELEASE} release's ${key} is not 64 hex characters, so the chart would reject it.`,
+      [
+        `set app.env.${key} to its 64-hex-character form (openssl rand -hex 32 makes a new one, but data encrypted under the old key becomes unreadable)`,
+        `or start over with ${theme.command('npx sim-setup reset')}, which uninstalls the release`,
+      ]
+    )
   }
+  return { secrets, reused }
 }
 
 /**
@@ -375,19 +406,7 @@ export async function runK8sMode(detection: Detection): Promise<void> {
   const context = await ensureLocalContext(detection)
 
   const releaseValues = existingReleaseValues(context)
-  const reused = reusableSecrets(releaseValues)
-  const secrets = {
-    ...(reused ?? {
-      BETTER_AUTH_SECRET: generateSecret(),
-      ENCRYPTION_KEY: generateSecret(),
-      INTERNAL_API_SECRET: generateSecret(),
-      CRON_SECRET: generateSecret(),
-      POSTGRES_PASSWORD: generateSecret().slice(0, 24),
-    }),
-    // Outside the reuse set, so a release that predates it gains one without the others being
-    // regenerated. Plain-text API keys stored before it existed still validate.
-    API_ENCRYPTION_KEY: releaseValues?.app?.env?.API_ENCRYPTION_KEY || generateSecret(),
-  }
+  const { secrets, reused } = releaseSecrets(releaseValues)
   if (reused) p.log.step('Reusing secrets from the existing release')
 
   // Before the key is minted: a half-set override mints against one environment

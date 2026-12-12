@@ -24,6 +24,7 @@ import {
 } from '@/lib/credential-groups/provider-adapter'
 import { getCredentialGroupProviderAdapterByProviderId } from '@/lib/credential-groups/provider-registry'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import { isSalesforceOAuthProviderId } from '@/lib/oauth/salesforce'
 import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.server'
@@ -323,10 +324,15 @@ async function markManagedCredentialNeedsReauth(
   credentialId: string,
   updatedAt: Date
 ): Promise<void> {
-  await exec
+  const marked = await exec
     .update(credential)
     .set({ managedOauthStatus: 'needs_reauth', updatedAt })
     .where(and(eq(credential.id, credentialId), eq(credential.managedOauthStatus, 'active')))
+    .returning({ id: credential.id })
+  await enqueueConnectionReconnectNotices(exec, {
+    kind: 'managed',
+    ids: marked.map((row) => row.id),
+  })
 }
 
 /** Rechecks rejected tokens through refresh when possible; a concurrent reconnect wins the conditional write. */
@@ -346,26 +352,36 @@ export async function rejectManagedOAuthToken(input: {
     !current.encryptedOauthTokenSet
   )
     return false
-  const tokenSet = await decryptManagedOAuthTokenSet(current.encryptedOauthTokenSet)
+  const tokenVersion = current.encryptedOauthTokenSet
+  const tokenSet = await decryptManagedOAuthTokenSet(tokenVersion)
   if (tokenSet.accessToken !== input.rejectedAccessToken) return false
-  const updated = await db
-    .update(credential)
-    .set({
-      ...(tokenSet.refreshToken
-        ? { accessTokenExpiresAt: new Date(0) }
-        : { managedOauthStatus: 'needs_reauth' }),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(credential.id, current.id),
-        resourceScopeCondition(credential, resourceScopeFromOwner(input)),
-        eq(credential.providerId, input.expectedProviderId),
-        eq(credential.managedOauthStatus, 'active'),
-        eq(credential.encryptedOauthTokenSet, current.encryptedOauthTokenSet)
+  const updated = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(credential)
+      .set({
+        ...(tokenSet.refreshToken
+          ? { accessTokenExpiresAt: new Date(0) }
+          : { managedOauthStatus: 'needs_reauth' }),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(credential.id, current.id),
+          resourceScopeCondition(credential, resourceScopeFromOwner(input)),
+          eq(credential.providerId, input.expectedProviderId),
+          eq(credential.managedOauthStatus, 'active'),
+          eq(credential.encryptedOauthTokenSet, tokenVersion)
+        )
       )
-    )
-    .returning({ id: credential.id })
+      .returning({ id: credential.id })
+    if (!tokenSet.refreshToken) {
+      await enqueueConnectionReconnectNotices(tx, {
+        kind: 'managed',
+        ids: rows.map((row) => row.id),
+      })
+    }
+    return rows
+  })
   if (updated.length === 0) return false
   if (!tokenSet.refreshToken) return true
   try {
@@ -448,7 +464,7 @@ async function resolveManagedOAuthAccessToken(
       error instanceof ManagedOAuthCredentialError &&
       error.code === 'MANAGED_CREDENTIAL_NEEDS_REAUTH'
     ) {
-      await markManagedCredentialNeedsReauth(db, initial.id, new Date())
+      await db.transaction((tx) => markManagedCredentialNeedsReauth(tx, initial.id, new Date()))
     }
     throw error
   }

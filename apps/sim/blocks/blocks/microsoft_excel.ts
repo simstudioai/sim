@@ -1,5 +1,5 @@
 import { MicrosoftExcelIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { createVersionedToolSelector, isToolCall, mapperOperation } from '@/blocks/utils'
@@ -70,12 +70,32 @@ function optionalNumber(value: unknown): number | undefined {
  * Normalizes tool-call params (a stored tool row merged with model args keyed by the tool's own
  * param names) and canvas inputs that carry no operation, without the per-operation validation.
  */
-function normalizeExcelAgentParams(params: Record<string, unknown>, separateSheet: boolean) {
+function normalizeExcelAgentParams(
+  params: Record<string, unknown>,
+  separateSheet: boolean,
+  operation: string | undefined
+) {
   const result: Record<string, unknown> = { ...params }
-  for (const field of ['index', 'top', 'skip', 'position', 'fontSize', 'sortColumn']) {
+  const isAddColumn = operation === 'add_table_column'
+  const numberFields: [field: string, alias?: string][] = [
+    ['index', isAddColumn ? 'columnPosition' : undefined],
+    ['top'],
+    ['skip'],
+    ['position'],
+    ['fontSize'],
+    ['sortColumn'],
+    ['width', 'imageWidth'],
+    ['height', 'imageHeight'],
+  ]
+  for (const [field, alias] of numberFields) {
     const value = optionalString(params[field])
-    const number = value === undefined ? undefined : Number(value)
-    result[field] = number === undefined || Number.isFinite(number) ? number : params[field]
+    if (value === undefined) {
+      const aliasNumber = alias ? Number(optionalString(params[alias])) : Number.NaN
+      result[field] = Number.isFinite(aliasNumber) ? aliasNumber : undefined
+    } else {
+      const number = Number(value)
+      result[field] = Number.isFinite(number) ? number : params[field]
+    }
   }
   for (const field of [
     'fontBold',
@@ -95,11 +115,11 @@ function normalizeExcelAgentParams(params: Record<string, unknown>, separateShee
     'formulasR1C1',
     'numberFormat',
     'sortFields',
+    'filterValues',
   ])
     result[field] = optionalJson(params[field])
   for (const field of [
     'sessionId',
-    'name',
     'style',
     'visibility',
     'sortMethod',
@@ -108,8 +128,27 @@ function normalizeExcelAgentParams(params: Record<string, unknown>, separateShee
     'fontColor',
     'fontName',
     'fontUnderline',
+    'columnName',
+    'filterOn',
+    'criterion1',
+    'criterion2',
+    'chartType',
+    'chartName',
+    'seriesBy',
+    'fittingMode',
   ])
     result[field] = optionalString(params[field])
+  result.name =
+    optionalString(params.name) ??
+    (isAddColumn ? optionalString(params.newColumnName) : undefined) ??
+    (operation === 'get_named_range' ? optionalString(params.rangeName) : undefined)
+  result.operator = optionalString(params.operator) ?? optionalString(params.filterOperator)
+  const shiftAlias = { insert_range: params.insertShift, delete_range: params.deleteShift }
+  result.shift =
+    optionalString(params.shift) ??
+    (operation === 'insert_range' || operation === 'delete_range'
+      ? optionalString(shiftAlias[operation])
+      : undefined)
 
   const sheetName = optionalString(params.sheetName)
   const range = optionalString(params.cellRange) ?? optionalString(params.range)
@@ -117,6 +156,7 @@ function normalizeExcelAgentParams(params: Record<string, unknown>, separateShee
   result.sheetName = sheetName
   result.tableName = optionalString(params.sortTableName) ?? optionalString(params.tableName)
   result.worksheetName = sheetName ?? optionalString(params.worksheetName)
+  result.sourceData = optionalString(params.sourceData) ?? range
   result.hasHeaders =
     optionalBoolean(params.tableHasHeaders) ??
     optionalBoolean(params.sortHasHeaders) ??
@@ -143,6 +183,61 @@ const SPREADSHEET_FIELD = ['spreadsheetId', 'manualSpreadsheetId'] as const
 
 /** Canonical pair for the worksheet tab, on the `_v2` block only. */
 const SHEET_FIELD = ['sheetName', 'manualSheetName'] as const
+
+/** Operations that show the worksheet tab field on the `_v2` block. */
+const SHEET_OPERATIONS = [
+  'read',
+  'write',
+  'clear_range',
+  'format_range',
+  'create_table',
+  'sort_range',
+  'delete_worksheet',
+  'get_worksheet',
+  'update_worksheet',
+  'insert_range',
+  'delete_range',
+  'add_chart',
+  'get_chart_image',
+]
+
+/** Every sheet operation needs a tab, except Sort Range when it sorts a table instead. */
+function sheetNameRequired(values?: Record<string, unknown>) {
+  const sortsRange =
+    values && !optionalString(values.tableName) && !optionalString(values.sortTableName)
+  return {
+    field: 'operation',
+    value: [
+      ...SHEET_OPERATIONS.filter((operation) => operation !== 'sort_range'),
+      ...(sortsRange ? ['sort_range'] : []),
+    ],
+  }
+}
+
+/** Shows and requires the Values filter input. */
+const FILTER_VALUES_CONDITION = {
+  field: 'operation',
+  value: 'apply_table_filter',
+  and: { field: 'filterOn', value: 'Values' },
+}
+
+/** Shows and requires the first criterion for Custom and Top/Bottom filters. */
+const FILTER_CRITERION_CONDITION = {
+  field: 'operation',
+  value: 'apply_table_filter',
+  and: {
+    field: 'filterOn',
+    value: ['Custom', 'TopItems', 'TopPercent', 'BottomItems', 'BottomPercent'],
+  },
+}
+
+/** Operations besides read and write whose output is a full range object. */
+const RANGE_RESULT_OPERATIONS = ['get_named_range', 'insert_range', 'convert_table_to_range']
+
+const RANGE_OUTPUT_CONDITION = {
+  field: 'operation',
+  value: ['read', 'write', ...RANGE_RESULT_OPERATIONS],
+}
 
 export const MicrosoftExcelBlock: BlockConfig = {
   type: 'microsoft_excel',
@@ -230,7 +325,7 @@ export const MicrosoftExcelBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'microsoft-excel',
-      requiredScopes: getScopesForService('microsoft-excel'),
+      requiredScopes: getDefaultToolScopesForProvider('microsoft-excel'),
       placeholder: 'Select Microsoft account',
       required: true,
     },
@@ -707,7 +802,8 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       },
       params: (params, context) => {
         const operation = mapperOperation(params, context)
-        if (isToolCall(context) || !operation) return normalizeExcelAgentParams(params, false)
+        if (isToolCall(context) || !operation)
+          return normalizeExcelAgentParams(params, false, operation)
         const {
           oauthCredential,
           values,
@@ -958,6 +1054,53 @@ export const MicrosoftExcelV2Block: BlockConfig = {
         refresh_session: ['Refresh Session', { text: 'in', field: SPREADSHEET_FIELD, core: true }],
         close_session: ['Close Session', { text: 'in', field: SPREADSHEET_FIELD, core: true }],
         calculate: ['Calculate Workbook', { text: 'in', field: SPREADSHEET_FIELD, core: true }],
+        list_table_columns: [
+          'List Table Columns',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        add_table_column: [
+          'Add Table Column',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        apply_table_filter: [
+          'Filter Table Column',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        clear_table_filter: [
+          'Clear Table Filter',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        convert_table_to_range: [
+          'Convert Table to Range',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        list_named_items: [
+          'List Named Items',
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
+        get_named_range: [
+          { text: 'Read named range', field: 'rangeName', core: true },
+          { text: 'from', field: SPREADSHEET_FIELD, core: true },
+        ],
+        insert_range: [
+          { text: 'Insert cells at', field: 'cellRange', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+          { text: ', sheet', field: SHEET_FIELD },
+        ],
+        delete_range: [
+          { text: 'Delete cells', field: 'cellRange', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+          { text: ', sheet', field: SHEET_FIELD },
+        ],
+        add_chart: [
+          { text: 'Add a chart over', field: 'cellRange', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+          { text: ', sheet', field: SHEET_FIELD },
+        ],
+        get_chart_image: [
+          { text: 'Get image of chart', field: 'chartName', core: true },
+          { text: 'in', field: SPREADSHEET_FIELD, core: true },
+        ],
         read: [
           { text: 'Read', field: 'cellRange', core: true },
           { text: 'from', field: SPREADSHEET_FIELD, core: true },
@@ -1020,6 +1163,17 @@ export const MicrosoftExcelV2Block: BlockConfig = {
         { label: 'Get Table Row', id: 'get_table_row' },
         { label: 'Update Table Row', id: 'update_table_row' },
         { label: 'Delete Table Row', id: 'delete_table_row' },
+        { label: 'List Table Columns', id: 'list_table_columns' },
+        { label: 'Add Table Column', id: 'add_table_column' },
+        { label: 'Filter Table Column', id: 'apply_table_filter' },
+        { label: 'Clear Table Filter', id: 'clear_table_filter' },
+        { label: 'Convert Table to Range', id: 'convert_table_to_range' },
+        { label: 'List Named Items', id: 'list_named_items' },
+        { label: 'Read Named Range', id: 'get_named_range' },
+        { label: 'Insert Cells', id: 'insert_range' },
+        { label: 'Delete Cells', id: 'delete_range' },
+        { label: 'Add Chart', id: 'add_chart' },
+        { label: 'Get Chart Image', id: 'get_chart_image' },
         { label: 'Create Session', id: 'create_session' },
         { label: 'Refresh Session', id: 'refresh_session' },
         { label: 'Close Session', id: 'close_session' },
@@ -1034,7 +1188,7 @@ export const MicrosoftExcelV2Block: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'microsoft-excel',
-      requiredScopes: getScopesForService('microsoft-excel'),
+      requiredScopes: getDefaultToolScopesForProvider('microsoft-excel'),
       placeholder: 'Select Microsoft account',
       required: true,
     },
@@ -1127,36 +1281,8 @@ export const MicrosoftExcelV2Block: BlockConfig = {
       serviceId: 'microsoft-excel',
       selectorKey: 'microsoft.excel.sheets',
       placeholder: 'Select a sheet',
-      condition: {
-        field: 'operation',
-        value: [
-          'read',
-          'write',
-          'clear_range',
-          'format_range',
-          'create_table',
-          'sort_range',
-          'delete_worksheet',
-          'get_worksheet',
-          'update_worksheet',
-        ],
-      },
-      required: (values) => ({
-        field: 'operation',
-        value: [
-          'read',
-          'write',
-          'clear_range',
-          'format_range',
-          'create_table',
-          'delete_worksheet',
-          'get_worksheet',
-          'update_worksheet',
-          ...(values && !optionalString(values.tableName) && !optionalString(values.sortTableName)
-            ? ['sort_range']
-            : []),
-        ],
-      }),
+      condition: { field: 'operation', value: SHEET_OPERATIONS },
+      required: sheetNameRequired,
       dependsOn: {
         all: ['credential'],
         any: ['spreadsheetId', 'manualSpreadsheetId', 'driveSelector'],
@@ -1169,36 +1295,8 @@ export const MicrosoftExcelV2Block: BlockConfig = {
       type: 'short-input',
       canonicalParamId: 'sheetName',
       placeholder: 'Name of the sheet/tab (e.g., Sheet1)',
-      condition: {
-        field: 'operation',
-        value: [
-          'read',
-          'write',
-          'clear_range',
-          'format_range',
-          'create_table',
-          'sort_range',
-          'delete_worksheet',
-          'get_worksheet',
-          'update_worksheet',
-        ],
-      },
-      required: (values) => ({
-        field: 'operation',
-        value: [
-          'read',
-          'write',
-          'clear_range',
-          'format_range',
-          'create_table',
-          'delete_worksheet',
-          'get_worksheet',
-          'update_worksheet',
-          ...(values && !optionalString(values.tableName) && !optionalString(values.sortTableName)
-            ? ['sort_range']
-            : []),
-        ],
-      }),
+      condition: { field: 'operation', value: SHEET_OPERATIONS },
+      required: sheetNameRequired,
       dependsOn: {
         all: ['credential'],
         any: ['credential', 'manualDriveId'],
@@ -1210,9 +1308,21 @@ export const MicrosoftExcelV2Block: BlockConfig = {
       title: 'Cell Range',
       type: 'short-input',
       placeholder: 'Cell range (e.g., A1:D10). Defaults to used range for read, A1 for write.',
+      description:
+        'For Insert Cells and Delete Cells, the cells to insert or delete (e.g., A2:D2, 3:5, or B:B). For Add Chart, the chart data range.',
       condition: {
         field: 'operation',
-        value: ['read', 'write', 'clear_range', 'format_range', 'create_table', 'sort_range'],
+        value: [
+          'read',
+          'write',
+          'clear_range',
+          'format_range',
+          'create_table',
+          'sort_range',
+          'insert_range',
+          'delete_range',
+          'add_chart',
+        ],
       },
       required: (values) => ({
         field: 'operation',
@@ -1220,6 +1330,9 @@ export const MicrosoftExcelV2Block: BlockConfig = {
           'clear_range',
           'format_range',
           'create_table',
+          'insert_range',
+          'delete_range',
+          'add_chart',
           ...(values && !optionalString(values.tableName) && !optionalString(values.sortTableName)
             ? ['sort_range']
             : []),
@@ -1255,12 +1368,15 @@ Return ONLY the range string - no sheet name, no explanations, no quotes.`,
     {
       id: 'values',
       description:
-        'For Write Data, provide values or an advanced formula, number format, or visibility change. For Add Table Rows, omit values to add a blank row. For Update Table Row, provide exactly one 2D array row in table column order, without headers or object keys; null leaves a cell unchanged.',
+        'For Write Data, provide values or an advanced formula, number format, or visibility change. For Add Table Rows, omit values to add a blank row. For Update Table Row, provide exactly one 2D array row in table column order, without headers or object keys; null leaves a cell unchanged. For Add Table Column, optionally provide one cell per row starting with the header (e.g., [["Status"], ["Open"]]).',
       title: 'Values',
       type: 'long-input',
       placeholder:
         'Enter values as JSON array of arrays (e.g., [["A1", "B1"], ["A2", "B2"]]) or an array of objects (e.g., [{"name":"John", "age":30}])',
-      condition: { field: 'operation', value: ['write', 'table_add', 'update_table_row'] },
+      condition: {
+        field: 'operation',
+        value: ['write', 'table_add', 'update_table_row', 'add_table_column'],
+      },
       required: (values) => ({
         field: 'operation',
         value: [
@@ -1555,6 +1671,11 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           'get_table_row',
           'update_table_row',
           'delete_table_row',
+          'list_table_columns',
+          'add_table_column',
+          'apply_table_filter',
+          'clear_table_filter',
+          'convert_table_to_range',
         ],
       },
       required: { field: 'operation', value: 'sort_range', not: true },
@@ -1625,7 +1746,7 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: 'Default: 100; maximum: 1000',
       condition: {
         field: 'operation',
-        value: ['list_worksheets', 'list_tables', 'list_table_rows'],
+        value: ['list_worksheets', 'list_tables', 'list_table_rows', 'list_table_columns'],
       },
       mode: 'advanced',
     },
@@ -1636,7 +1757,7 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: 'Default: 0; increase by page count',
       condition: {
         field: 'operation',
-        value: ['list_worksheets', 'list_tables', 'list_table_rows'],
+        value: ['list_worksheets', 'list_tables', 'list_table_rows', 'list_table_columns'],
       },
       mode: 'advanced',
     },
@@ -1679,6 +1800,17 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
           'create_table',
           'sort_range',
           'delete_worksheet',
+          'list_table_columns',
+          'add_table_column',
+          'apply_table_filter',
+          'clear_table_filter',
+          'convert_table_to_range',
+          'list_named_items',
+          'get_named_range',
+          'insert_range',
+          'delete_range',
+          'add_chart',
+          'get_chart_image',
         ],
       },
       required: { field: 'operation', value: ['refresh_session', 'close_session'] },
@@ -1769,6 +1901,188 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
         { label: 'Columns', id: 'Columns' },
       ],
     },
+    {
+      id: 'columnName',
+      title: 'Column ID or Name',
+      type: 'short-input',
+      placeholder: 'Status',
+      condition: { field: 'operation', value: ['apply_table_filter', 'clear_table_filter'] },
+      required: { field: 'operation', value: ['apply_table_filter', 'clear_table_filter'] },
+    },
+    {
+      id: 'newColumnName',
+      title: 'Column Name',
+      type: 'short-input',
+      placeholder: 'Leave empty for an automatic name',
+      condition: { field: 'operation', value: 'add_table_column' },
+    },
+    {
+      id: 'columnPosition',
+      title: 'Column Position',
+      type: 'short-input',
+      placeholder: 'Zero-based position; leave empty to add at the end',
+      condition: { field: 'operation', value: 'add_table_column' },
+      mode: 'advanced',
+    },
+    {
+      id: 'filterOn',
+      title: 'Filter By',
+      type: 'dropdown',
+      options: [
+        { label: 'Values', id: 'Values' },
+        { label: 'Custom condition', id: 'Custom' },
+        { label: 'Top items', id: 'TopItems' },
+        { label: 'Top percent', id: 'TopPercent' },
+        { label: 'Bottom items', id: 'BottomItems' },
+        { label: 'Bottom percent', id: 'BottomPercent' },
+      ],
+      value: () => 'Values',
+      condition: { field: 'operation', value: 'apply_table_filter' },
+    },
+    {
+      id: 'filterValues',
+      title: 'Values to Keep',
+      type: 'code',
+      language: 'json',
+      placeholder: '["East", "West"]',
+      condition: FILTER_VALUES_CONDITION,
+      required: FILTER_VALUES_CONDITION,
+    },
+    {
+      id: 'criterion1',
+      title: 'Condition',
+      type: 'short-input',
+      placeholder: 'Custom: >50 or =*east*; Top/Bottom: a count or percent such as 10',
+      condition: FILTER_CRITERION_CONDITION,
+      required: FILTER_CRITERION_CONDITION,
+    },
+    {
+      id: 'filterOperator',
+      title: 'Combine With',
+      type: 'dropdown',
+      options: [
+        { label: 'And', id: 'And' },
+        { label: 'Or', id: 'Or' },
+      ],
+      value: () => 'And',
+      condition: {
+        field: 'operation',
+        value: 'apply_table_filter',
+        and: { field: 'filterOn', value: 'Custom' },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'criterion2',
+      title: 'Second Condition',
+      type: 'short-input',
+      placeholder: '<100',
+      condition: {
+        field: 'operation',
+        value: 'apply_table_filter',
+        and: { field: 'filterOn', value: 'Custom' },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'rangeName',
+      title: 'Range Name',
+      type: 'short-input',
+      placeholder: 'Name from List Named Items (e.g., SalesTotals)',
+      condition: { field: 'operation', value: 'get_named_range' },
+      required: { field: 'operation', value: 'get_named_range' },
+    },
+    {
+      id: 'insertShift',
+      title: 'Shift Existing Cells',
+      type: 'dropdown',
+      options: [
+        { label: 'Down', id: 'Down' },
+        { label: 'Right', id: 'Right' },
+      ],
+      value: () => 'Down',
+      condition: { field: 'operation', value: 'insert_range' },
+    },
+    {
+      id: 'deleteShift',
+      title: 'Shift Remaining Cells',
+      type: 'dropdown',
+      options: [
+        { label: 'Up', id: 'Up' },
+        { label: 'Left', id: 'Left' },
+      ],
+      value: () => 'Up',
+      condition: { field: 'operation', value: 'delete_range' },
+    },
+    {
+      id: 'chartType',
+      title: 'Chart Type',
+      type: 'dropdown',
+      options: [
+        { label: 'Clustered column', id: 'ColumnClustered' },
+        { label: 'Stacked column', id: 'ColumnStacked' },
+        { label: 'Clustered bar', id: 'BarClustered' },
+        { label: 'Stacked bar', id: 'BarStacked' },
+        { label: 'Line', id: 'Line' },
+        { label: 'Line with markers', id: 'LineMarkers' },
+        { label: 'Pie', id: 'Pie' },
+        { label: 'Doughnut', id: 'Doughnut' },
+        { label: 'Area', id: 'Area' },
+        { label: 'Scatter', id: 'XYScatter' },
+      ],
+      value: () => 'ColumnClustered',
+      condition: { field: 'operation', value: 'add_chart' },
+    },
+    {
+      id: 'seriesBy',
+      title: 'Series By',
+      type: 'dropdown',
+      options: [
+        { label: 'Auto', id: 'Auto' },
+        { label: 'Columns', id: 'Columns' },
+        { label: 'Rows', id: 'Rows' },
+      ],
+      value: () => 'Auto',
+      condition: { field: 'operation', value: 'add_chart' },
+      mode: 'advanced',
+    },
+    {
+      id: 'chartName',
+      title: 'Chart Name',
+      type: 'short-input',
+      placeholder: 'Chart 1',
+      condition: { field: 'operation', value: 'get_chart_image' },
+      required: { field: 'operation', value: 'get_chart_image' },
+    },
+    {
+      id: 'imageWidth',
+      title: 'Image Width',
+      type: 'short-input',
+      placeholder: 'Pixels; leave empty for the chart size',
+      condition: { field: 'operation', value: 'get_chart_image' },
+      mode: 'advanced',
+    },
+    {
+      id: 'imageHeight',
+      title: 'Image Height',
+      type: 'short-input',
+      placeholder: 'Pixels; leave empty for the chart size',
+      condition: { field: 'operation', value: 'get_chart_image' },
+      mode: 'advanced',
+    },
+    {
+      id: 'fittingMode',
+      title: 'Fitting Mode',
+      type: 'dropdown',
+      options: [
+        { label: 'Fit', id: 'Fit' },
+        { label: 'Fit and center', id: 'FitAndCenter' },
+        { label: 'Fill', id: 'Fill' },
+      ],
+      value: () => 'Fit',
+      condition: { field: 'operation', value: 'get_chart_image' },
+      mode: 'advanced',
+    },
   ],
   tools: {
     access: [
@@ -1796,6 +2110,17 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       'microsoft_excel_create_table',
       'microsoft_excel_delete_worksheet',
       'microsoft_excel_sort_range',
+      'microsoft_excel_list_table_columns',
+      'microsoft_excel_add_table_column',
+      'microsoft_excel_apply_table_filter',
+      'microsoft_excel_clear_table_filter',
+      'microsoft_excel_convert_table_to_range',
+      'microsoft_excel_list_named_items',
+      'microsoft_excel_get_named_range',
+      'microsoft_excel_insert_range',
+      'microsoft_excel_delete_range',
+      'microsoft_excel_add_chart',
+      'microsoft_excel_get_chart_image',
     ],
     config: {
       tool: (params) => {
@@ -1844,13 +2169,36 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
             return 'microsoft_excel_delete_worksheet'
           case 'sort_range':
             return 'microsoft_excel_sort_range'
+          case 'list_table_columns':
+            return 'microsoft_excel_list_table_columns'
+          case 'add_table_column':
+            return 'microsoft_excel_add_table_column'
+          case 'apply_table_filter':
+            return 'microsoft_excel_apply_table_filter'
+          case 'clear_table_filter':
+            return 'microsoft_excel_clear_table_filter'
+          case 'convert_table_to_range':
+            return 'microsoft_excel_convert_table_to_range'
+          case 'list_named_items':
+            return 'microsoft_excel_list_named_items'
+          case 'get_named_range':
+            return 'microsoft_excel_get_named_range'
+          case 'insert_range':
+            return 'microsoft_excel_insert_range'
+          case 'delete_range':
+            return 'microsoft_excel_delete_range'
+          case 'add_chart':
+            return 'microsoft_excel_add_chart'
+          case 'get_chart_image':
+            return 'microsoft_excel_get_chart_image'
           default:
             return versionedReadWriteSelector(params)
         }
       },
       params: (params, context) => {
         const operation = mapperOperation(params, context)
-        if (isToolCall(context) || !operation) return normalizeExcelAgentParams(params, true)
+        if (isToolCall(context) || !operation)
+          return normalizeExcelAgentParams(params, true, operation)
         const {
           oauthCredential,
           values,
@@ -2017,6 +2365,71 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
               matchCase: optionalBoolean(sortMatchCase) ?? optionalBoolean(params.matchCase),
             }
           }
+          case 'list_table_columns':
+            return {
+              ...base,
+              tableName: optionalString(params.tableName),
+              top: optionalNumber(params.top),
+              skip: optionalNumber(params.skip),
+            }
+          case 'add_table_column':
+            return {
+              ...base,
+              tableName: optionalString(params.tableName),
+              name: optionalString(params.newColumnName),
+              index: optionalNumber(params.columnPosition),
+              values: optionalJson(values),
+            }
+          case 'apply_table_filter':
+            return {
+              ...base,
+              tableName: optionalString(params.tableName),
+              columnName: optionalString(params.columnName),
+              filterOn: optionalString(params.filterOn) ?? 'Values',
+              filterValues: optionalJson(params.filterValues),
+              criterion1: optionalString(params.criterion1),
+              criterion2: optionalString(params.criterion2),
+              operator: optionalString(params.filterOperator),
+            }
+          case 'clear_table_filter':
+            return {
+              ...base,
+              tableName: optionalString(params.tableName),
+              columnName: optionalString(params.columnName),
+            }
+          case 'convert_table_to_range':
+            return { ...base, tableName: optionalString(params.tableName) }
+          case 'list_named_items':
+            return base
+          case 'get_named_range':
+            return { ...base, name: optionalString(params.rangeName) }
+          case 'insert_range':
+          case 'delete_range':
+            return {
+              ...base,
+              sheetName: effectiveSheetName,
+              range: trimmedRange,
+              shift: optionalString(
+                operation === 'insert_range' ? params.insertShift : params.deleteShift
+              ),
+            }
+          case 'add_chart':
+            return {
+              ...base,
+              sheetName: effectiveSheetName,
+              chartType: optionalString(params.chartType),
+              sourceData: trimmedRange,
+              seriesBy: optionalString(params.seriesBy),
+            }
+          case 'get_chart_image':
+            return {
+              ...base,
+              sheetName: effectiveSheetName,
+              chartName: optionalString(params.chartName),
+              width: optionalNumber(params.imageWidth),
+              height: optionalNumber(params.imageHeight),
+              fittingMode: optionalString(params.fittingMode),
+            }
           case 'read':
           case 'write': {
             if (!effectiveSheetName) {
@@ -2089,82 +2502,99 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     sortAscending: { type: 'string', description: 'Sort order (ascending/descending)' },
     sortHasHeaders: { type: 'string', description: 'Whether the range has a header row' },
     sortMatchCase: { type: 'string', description: 'Whether casing affects ordering' },
+    columnName: { type: 'string', description: 'Table column ID or name' },
+    newColumnName: { type: 'string', description: 'Name for the new table column' },
+    columnPosition: { type: 'string', description: 'Zero-based position for the new column' },
+    filterOn: { type: 'string', description: 'Filter kind (Values, Custom, Top/Bottom)' },
+    filterValues: { type: 'json', description: 'Cell values a Values filter keeps' },
+    criterion1: { type: 'string', description: 'Custom comparison or Top/Bottom count' },
+    criterion2: { type: 'string', description: 'Second custom comparison' },
+    filterOperator: { type: 'string', description: 'How two custom conditions combine' },
+    rangeName: { type: 'string', description: 'Workbook name of a range' },
+    insertShift: { type: 'string', description: 'Direction to shift cells on insert' },
+    deleteShift: { type: 'string', description: 'Direction to shift cells on delete' },
+    chartType: { type: 'string', description: 'Excel chart type' },
+    seriesBy: { type: 'string', description: 'How chart data forms series' },
+    chartName: { type: 'string', description: 'Chart name' },
+    imageWidth: { type: 'string', description: 'Chart image width in pixels' },
+    imageHeight: { type: 'string', description: 'Chart image height in pixels' },
+    fittingMode: { type: 'string', description: 'How the chart is scaled into the image' },
   },
   outputs: {
     addressLocal: {
       type: 'string',
       description: 'Range property: addressLocal',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     cellCount: {
       type: 'number',
       description: 'Range property: cellCount',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     columnCount: {
       type: 'number',
       description: 'Range property: columnCount',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     columnHidden: {
       type: 'boolean',
       description: 'Range property: columnHidden',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     columnIndex: {
       type: 'number',
       description: 'Range property: columnIndex',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     formulas: {
       type: 'json',
       description: 'Two-dimensional cell matrix: formulas',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     formulasLocal: {
       type: 'json',
       description: 'Two-dimensional cell matrix: formulasLocal',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     formulasR1C1: {
       type: 'json',
       description: 'Two-dimensional cell matrix: formulasR1C1',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     hidden: {
       type: 'boolean',
       description: 'Range property: hidden',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     numberFormat: {
       type: 'json',
       description: 'Two-dimensional cell matrix: numberFormat',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     rowCount: {
       type: 'number',
       description: 'Range property: rowCount',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     rowHidden: {
       type: 'boolean',
       description: 'Range property: rowHidden',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     rowIndex: {
       type: 'number',
       description: 'Range property: rowIndex',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     text: {
       type: 'json',
       description: 'Two-dimensional cell matrix: text',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     valueTypes: {
       type: 'json',
       description: 'Two-dimensional cell matrix: valueTypes',
-      condition: { field: 'operation', value: ['read', 'write'] },
+      condition: RANGE_OUTPUT_CONDITION,
     },
     worksheet: {
       type: 'json',
@@ -2192,15 +2622,25 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     },
     range: {
       type: 'string',
-      description: 'Range that was read, cleared, or formatted',
-      condition: { field: 'operation', value: ['read', 'clear_range', 'format_range'] },
+      description: 'Range address that was read, cleared, formatted, inserted, or converted',
+      condition: {
+        field: 'operation',
+        value: ['read', 'clear_range', 'format_range', ...RANGE_RESULT_OPERATIONS],
+      },
     },
     values: {
       type: 'json',
       description: 'Cell values as a two-dimensional array',
       condition: {
         field: 'operation',
-        value: ['read', 'write', 'table_add', 'get_table_row', 'update_table_row'],
+        value: [
+          'read',
+          'write',
+          'table_add',
+          'get_table_row',
+          'update_table_row',
+          ...RANGE_RESULT_OPERATIONS,
+        ],
       },
     },
     updatedRange: {
@@ -2225,8 +2665,8 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     },
     cleared: {
       type: 'boolean',
-      description: 'Whether the range was cleared',
-      condition: { field: 'operation', value: 'clear_range' },
+      description: 'Whether the range or column filter was cleared',
+      condition: { field: 'operation', value: ['clear_range', 'clear_table_filter'] },
     },
     applyTo: {
       type: 'string',
@@ -2255,10 +2695,10 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
     },
     deleted: {
       type: 'boolean',
-      description: 'Whether the worksheet, table, or row was deleted',
+      description: 'Whether the worksheet, table, row, or cells were deleted',
       condition: {
         field: 'operation',
-        value: ['delete_worksheet', 'delete_table', 'delete_table_row'],
+        value: ['delete_worksheet', 'delete_table', 'delete_table_row', 'delete_range'],
       },
     },
     worksheetName: {
@@ -2275,6 +2715,36 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       type: 'string',
       description: 'The range or table name that was sorted',
       condition: { field: 'operation', value: 'sort_range' },
+    },
+    columns: {
+      type: 'json',
+      description: 'Table column page [{id, name, index, values}]',
+      condition: { field: 'operation', value: 'list_table_columns' },
+    },
+    column: {
+      type: 'json',
+      description: 'Added table column ({id, name, index, values})',
+      condition: { field: 'operation', value: 'add_table_column' },
+    },
+    applied: {
+      type: 'boolean',
+      description: 'Whether the column filter was applied',
+      condition: { field: 'operation', value: 'apply_table_filter' },
+    },
+    names: {
+      type: 'json',
+      description: 'Named items [{name, type, value, visible, comment, scope}]',
+      condition: { field: 'operation', value: 'list_named_items' },
+    },
+    chart: {
+      type: 'json',
+      description: 'Created chart ({id, name, height, width, left, top})',
+      condition: { field: 'operation', value: 'add_chart' },
+    },
+    file: {
+      type: 'file',
+      description: 'Chart image (PNG)',
+      condition: { field: 'operation', value: 'get_chart_image' },
     },
     metadata: { type: 'json', description: 'Spreadsheet metadata including ID and URL' },
   },

@@ -13,6 +13,7 @@ import { parseRequest } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { softDeleteMothershipChat } from '@/lib/mothership/chat/deletion'
 import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import {
   getAccessibleCopilotChatAuth,
   getAccessibleCopilotChatWithMessages,
@@ -254,7 +255,7 @@ export const DELETE = withRouteHandler(
       const { chatId } = parsed.data.params
 
       const chat = await getAccessibleCopilotChatAuth(chatId, userId, { principal })
-      if (!chat || chat.type !== 'mothership') {
+      if (!chat || !isConversation(chat.type)) {
         return NextResponse.json({ success: true })
       }
 

@@ -4,6 +4,8 @@ import {
   isOrganizationCapabilityWithheld,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
+import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 /**
  * Whether the group governing `userId` withholds `capability`, for an action
@@ -34,4 +36,21 @@ export async function isCapabilityWithheldForUser(
   const membership = await getUserOrganization(userId)
   if (!membership?.organizationId) return false
   return isOrganizationCapabilityWithheld(membership.organizationId, capability)
+}
+
+/**
+ * Whether the organization's default group refuses the OAuth app `clientId` for
+ * `userId`, for an authorization or a token that names no workspace. Each
+ * request is rechecked against the group that governs what it reaches.
+ */
+export async function isOAuthClientWithheldForUser(
+  userId: string,
+  clientId: string
+): Promise<boolean> {
+  const membership = await getUserOrganization(userId)
+  if (!membership?.organizationId) return false
+  return isOAuthClientDenied(
+    await getUserPermissionConfigForOrganization(membership.organizationId),
+    clientId
+  )
 }

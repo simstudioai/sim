@@ -70,7 +70,7 @@ export function AccessControl({
     isFetching: groupsFetching,
     refetch: refetchGroups,
   } = usePermissionGroups(organizationId, !!organizationId && isOrganizationAdmin)
-  const permissionGroups = permissionGroupsData ?? []
+  const permissionGroups = permissionGroupsData?.groups ?? []
   const { data: organizationWorkspaces = [], isPending: workspacesLoading } =
     useOrganizationWorkspaces(organizationId, !!organizationId && isOrganizationAdmin)
 
@@ -224,6 +224,7 @@ export function AccessControl({
         <GroupDetail
           key={selectedGroup.id}
           group={selectedGroup}
+          unavailableFeatures={permissionGroupsData?.unavailableFeatures ?? []}
           organizationId={organizationId}
           workspaceId={workspaceId}
           workspaceOptions={workspaceOptions}
@@ -245,9 +246,7 @@ export function AccessControl({
           action={<ChipLink href={requestsHref}>Review requests</ChipLink>}
         >
           {permissionGroups.length === 0 ? (
-            <SettingsEmptyState variant='inline'>
-              No permission groups yet. Click "Create group" to get started.
-            </SettingsEmptyState>
+            <SettingsEmptyState variant='inline'>No permission groups yet</SettingsEmptyState>
           ) : filteredGroups.length === 0 ? (
             <SettingsEmptyState variant='inline'>
               No groups found matching "{searchTerm}"
@@ -325,9 +324,7 @@ export function AccessControl({
             type='custom'
             title='Workspaces'
             hint={
-              newGroupIsDefault
-                ? undefined
-                : "Applies to all members of the selected workspaces. Restrict to specific people later from the group's Members section."
+              newGroupIsDefault ? undefined : 'Applies to all members of the selected workspaces.'
             }
           >
             {(aria) => (

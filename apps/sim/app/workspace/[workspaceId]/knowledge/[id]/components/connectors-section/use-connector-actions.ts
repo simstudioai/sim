@@ -9,6 +9,7 @@ import {
   useTriggerSync,
   useUpdateConnector,
 } from '@/hooks/queries/kb/connectors'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 export interface ConnectorActionsOptions {
   connector: ConnectorData
@@ -29,6 +30,8 @@ export function useConnectorActions({
   onEdit,
   onRemoved,
 }: ConnectorActionsOptions) {
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canSync = isCapabilityAllowed('knowledge.connectors', connector.connectorType)
   const sync = useTriggerSync()
   const update = useUpdateConnector()
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -55,7 +58,7 @@ export function useConnectorActions({
   }
 
   function triggerSync() {
-    if (!canEdit || actionsDisabled || state.syncDisabled) return
+    if (!canEdit || !canSync || actionsDisabled || state.syncDisabled) return
     resetErrors()
     sync.mutate({ knowledgeBaseId, connectorId: connector.id })
   }
@@ -68,14 +71,18 @@ export function useConnectorActions({
 
   const actions: SettingsAction[] = canEdit
     ? [
-        {
-          id: 'sync',
-          text: state.syncLabel,
-          variant: primarySync ? 'primary' : undefined,
-          disabled: state.syncDisabled || actionsDisabled,
-          tooltip: state.syncTooltip,
-          onSelect: () => triggerSync(),
-        },
+        ...(canSync
+          ? [
+              {
+                id: 'sync',
+                text: state.syncLabel,
+                variant: primarySync ? ('primary' as const) : undefined,
+                disabled: state.syncDisabled || actionsDisabled,
+                tooltip: state.syncTooltip,
+                onSelect: () => triggerSync(),
+              },
+            ]
+          : []),
         ...(onEdit
           ? [{ id: 'settings', text: 'Settings', disabled: actionsDisabled, onSelect: onEdit }]
           : []),

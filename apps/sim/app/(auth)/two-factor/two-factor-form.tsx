@@ -126,7 +126,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           return
         }
         logger.warn('Could not start required two-factor setup', { error: setupError })
-        setError(describeTwoFactorError(setupError, 'Could not start setup. Try again.'))
+        setError(describeTwoFactorError(setupError, 'Failed to start setup. Try again.'))
       },
     })
   }
@@ -164,7 +164,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
             expire(verifyError)
             return
           }
-          setError(describeTwoFactorError(verifyError, 'Could not verify the code. Try again.'))
+          setError(describeTwoFactorError(verifyError, 'Failed to verify the code. Try again.'))
           setCode('')
           requestAnimationFrame(() => document.getElementById(CODE_INPUT_ID)?.focus())
         },
@@ -196,7 +196,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
       <AuthStack>
         <AuthHeader
           title='Set up two-factor authentication'
-          description='Your organization requires two-factor authentication. Set up an authenticator app to continue.'
+          description='Your organization requires two-factor authentication.'
         />
         {error && <AuthFormMessage type='error'>{error}</AuthFormMessage>}
         <AuthButton
@@ -204,7 +204,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           fullWidth
           onClick={handleStartSetup}
           loading={startSetup.isPending}
-          loadingLabel='Setting up…'
+          loadingLabel='Setting up...'
         >
           Set up authenticator app
         </AuthButton>
@@ -224,10 +224,10 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
         title={isSetup ? 'Scan the QR code' : 'Two-factor authentication'}
         description={
           isSetup
-            ? 'Scan this code with your authenticator app, then enter the 6‑digit code it shows.'
+            ? 'Use your authenticator app, then enter the 6‑digit code it shows.'
             : activeMethod === 'totp'
               ? 'Enter the 6‑digit code from your authenticator app.'
-              : 'Enter one of the backup codes you saved when you set up two-factor authentication.'
+              : 'Enter one of your saved backup codes.'
         }
       />
 
@@ -319,7 +319,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
 
         <AuthSubmitButton
           loading={busy}
-          loadingLabel={verify.isSuccess ? 'Signing in…' : 'Verifying…'}
+          loadingLabel={verify.isSuccess ? 'Signing in...' : 'Verifying...'}
           disabled={!isComplete}
         >
           {isSetup ? 'Verify and continue' : 'Verify'}

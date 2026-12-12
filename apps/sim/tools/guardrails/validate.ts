@@ -26,6 +26,8 @@ export interface GuardrailsValidateInput {
   bedrockAccessKeyId?: string
   bedrockSecretKey?: string
   bedrockRegion?: string
+  /** Saved AWS credential ID the Bedrock scoring call signs with instead of access keys. */
+  bedrockCredential?: string
   piiEntityTypes?: string[]
   piiMode?: string
   piiLanguage?: string
@@ -217,6 +219,7 @@ export const guardrailsValidateTool: InternalToolConfig<
       bedrockAccessKeyId: params.bedrockAccessKeyId,
       bedrockSecretKey: params.bedrockSecretKey,
       bedrockRegion: params.bedrockRegion,
+      bedrockCredential: params.bedrockCredential,
       piiEntityTypes: Array.isArray(params.piiEntityTypes) ? params.piiEntityTypes : undefined,
       piiMode: params.piiMode,
       piiLanguage: params.piiLanguage,

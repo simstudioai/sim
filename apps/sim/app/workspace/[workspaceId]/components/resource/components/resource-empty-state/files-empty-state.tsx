@@ -79,10 +79,8 @@ export function FilesEmptyState(props: FilesEmptyStateProps) {
   return (
     <EmptyState
       graphic={<FilesGraphic />}
-      title={content?.title ?? 'Files'}
-      description={
-        content?.description ?? 'Upload files to share them across your team and every agent.'
-      }
+      title={content?.title ?? 'No files yet'}
+      description={content?.description ?? 'Upload files to share with your team and agents.'}
       action={
         <>
           {'onUpload' in props ? (

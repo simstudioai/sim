@@ -631,7 +631,7 @@ export function SsoProviderSettings({
         <SettingsSection label='First sign-in'>
           <SettingRow
             label='On first SSO sign-in'
-            labelTooltip='An active SCIM connection can disable automatic membership in Provisioning rules. See Docs for offboarding behavior.'
+            labelTooltip='SCIM provisioning rules can turn off automatic membership.'
           >
             <p className='text-[var(--text-body)] text-small'>
               {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
@@ -960,8 +960,7 @@ export function SsoProviderSettings({
                               onChange={(e) => handleInputChange('jwksEndpoint', e.target.value)}
                             />
                             <p className='text-[var(--text-muted)] text-caption'>
-                              Sim reads these from the issuer's discovery document. Set them only if
-                              your provider does not publish one.
+                              Only needed if your provider doesn’t publish them.
                             </p>
                           </SettingRow>
                         </div>
@@ -1195,7 +1194,7 @@ export function SsoProviderSettings({
           <SettingsSection label='First sign-in'>
             <SettingRow
               label='On first SSO sign-in'
-              labelTooltip='An active SCIM connection can disable automatic membership in Provisioning rules. See Docs for offboarding behavior.'
+              labelTooltip='SCIM provisioning rules can turn off automatic membership.'
             >
               <ChipSwitch
                 value={formData.jitProvisioningEnabled ? 'automatic' : 'invite-only'}

@@ -42,7 +42,7 @@ export function useEditorSubblockLayout(
   const blockDataFromStore = useWorkflowStore(
     useCallback((state) => state.blocks?.[blockId]?.data, [blockId])
   )
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
 
   // Evaluate reactive conditions (hooks-based, must be called before useMemo)
   const hiddenByReactiveCondition = useReactiveConditions(
@@ -110,13 +110,13 @@ export function useEditorSubblockLayout(
       if (hiddenByReactiveCondition.has(block.id)) return false
 
       // Hide skill-input subblock when skills are disabled via permissions
-      if (block.type === 'skill-input' && permissionConfig.disableSkills) return false
+      if (block.type === 'skill-input' && !isCapabilityAllowed('skills.use')) return false
 
       // Check required feature if specified - declarative feature gating
       if (!isSubBlockFeatureEnabled(block)) return false
 
-      // Hide tool API key fields when hosted or when env var is set
-      if (isSubBlockHidden(block)) return false
+      // Hide tool API key fields when hosted, and credential fields the deployment supplies
+      if (isSubBlockHidden(block, { values: rawValues })) return false
 
       if (!isSubBlockVisibleForTriggerMode(block, displayTriggerMode, config)) {
         return false
@@ -153,6 +153,6 @@ export function useEditorSubblockLayout(
     isSnapshotView,
     blockDataFromStore,
     hiddenByReactiveCondition,
-    permissionConfig.disableSkills,
+    isCapabilityAllowed,
   ])
 }

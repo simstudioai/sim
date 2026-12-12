@@ -216,3 +216,81 @@ export interface MicrosoftTeamsReactionResponse extends ToolResponse {
     metadata: MicrosoftTeamsMetadata
   }
 }
+
+export interface MicrosoftTeamsCreateChatParams {
+  accessToken: string
+  chatType: 'oneOnOne' | 'group'
+  members: string
+  topic?: string
+}
+
+export interface MicrosoftTeamsCreateChatResponse extends ToolResponse {
+  output: {
+    chatId: string
+    chatType: string
+    topic: string | null
+    webUrl: string | null
+    createdTime: string | null
+  }
+}
+
+export interface MicrosoftTeamsAddChatMemberParams {
+  accessToken: string
+  chatId: string
+  userId: string
+  shareHistory?: boolean
+}
+
+export interface MicrosoftTeamsAddChatMemberResponse extends ToolResponse {
+  output: {
+    chatId: string
+    membershipId: string | null
+    userId: string
+  }
+}
+
+export interface MicrosoftTeamsCreateChannelParams {
+  accessToken: string
+  teamId: string
+  displayName: string
+  description?: string
+  membershipType?: 'standard' | 'private'
+}
+
+export interface MicrosoftTeamsUpdateChannelParams {
+  accessToken: string
+  teamId: string
+  channelId: string
+  displayName?: string
+  description?: string
+}
+
+export interface MicrosoftTeamsChannelResponse extends ToolResponse {
+  output: {
+    teamId: string
+    channelId: string
+    displayName?: string | null
+    description?: string | null
+    membershipType?: string | null
+    webUrl?: string | null
+    updated?: boolean
+  }
+}
+
+export interface MicrosoftTeamsListRepliesParams {
+  accessToken: string
+  teamId: string
+  channelId: string
+  messageId: string
+  top?: number | string
+  pageToken?: string
+}
+
+export interface MicrosoftTeamsListRepliesResponse extends ToolResponse {
+  output: {
+    replies: MicrosoftTeamsMessageSummary[]
+    replyCount: number
+    hasMore: boolean
+    nextPageToken: string | null
+  }
+}

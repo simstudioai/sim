@@ -13,7 +13,8 @@ import type {
   OutlookReadResponse,
 } from '@/tools/outlook/types'
 import { OUTLOOK_MESSAGE_OUTPUT_PROPERTIES } from '@/tools/outlook/types'
-import { cleanOutlookMessage } from '@/tools/outlook/utils'
+import { assertOutlookMessagesContinuation, cleanOutlookMessage } from '@/tools/outlook/utils'
+import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 import type { ToolConfig, ToolResponseContext } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -150,10 +151,22 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
       visibility: 'user-or-llm',
       description: 'Whether to download and include email attachments',
     },
+    pageToken: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'nextLink from a previous read to fetch the next page of emails',
+    },
   },
 
   request: {
     url: (params) => {
+      if (params.pageToken) {
+        return assertOutlookMessagesContinuation(params.pageToken, {
+          folder: params.folder,
+          search: false,
+        })
+      }
       // Set max results (default to 1 for simplicity, max 10) with no negative values
       const maxResults = params.maxResults
         ? Math.max(1, Math.min(Math.abs(Number(params.maxResults)), 10))
@@ -191,6 +204,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
 
     // Microsoft Graph API returns messages in a 'value' array
     const messages = data.value || []
+    const nextLink = getGraphNextPageUrl(data) ?? null
 
     if (messages.length === 0) {
       return {
@@ -198,6 +212,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
         output: {
           message: 'No mail found.',
           results: [],
+          nextLink,
         },
       }
     }
@@ -234,6 +249,7 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
         message: `Successfully read ${cleanedMessages.length} email(s).`,
         results: cleanedMessages,
         attachments: allAttachments,
+        nextLink,
       },
     }
   },
@@ -249,5 +265,11 @@ export const outlookReadTool: ToolConfig<OutlookReadParams, OutlookReadResponse>
       },
     },
     attachments: { type: 'file[]', description: 'All email attachments flattened from all emails' },
+    nextLink: {
+      type: 'string',
+      description: 'Pass as pageToken to fetch the next page; null on the last page',
+      optional: true,
+      nullable: true,
+    },
   },
 }

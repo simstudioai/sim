@@ -14,6 +14,7 @@ import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/a
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
 import { withChatEffortChoice } from '@/lib/mothership/chat/intent'
+import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import {
@@ -71,7 +72,8 @@ interface TurnChat {
 /**
  * Makes an admitted turn its chat's current conversation, inside the admission's transaction:
  * the chat's conversation mode follows the turn's, and a send's effort pick stays as the chat's
- * choice. A chat deleted or moved since its context was resolved is `not_found`.
+ * choice. A chat deleted or moved since its context was resolved is `not_found`, and so is a chat
+ * about a meeting for any turn but an Assistant one: it never leaves Assistant mode.
  */
 export async function moveChatToTurn(
   tx: DbTransaction,
@@ -97,7 +99,8 @@ export async function moveChatToTurn(
         chat.organizationId
           ? eq(copilotChats.organizationId, chat.organizationId)
           : isNull(copilotChats.organizationId),
-        isNull(copilotChats.deletedAt)
+        isNull(copilotChats.deletedAt),
+        turn.mode === 'assistant' ? undefined : notAboutMeeting()
       )
     )
     .returning({ model: copilotChats.model })

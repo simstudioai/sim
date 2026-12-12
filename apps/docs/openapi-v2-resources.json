@@ -7446,7 +7446,8 @@
                             "deniedPartialAccessProjectIssues": [],
                             "defaultAgentModel": null,
                             "deniedAccessRequests": [],
-                            "disableComputerUse": false
+                            "disableComputerUse": false,
+                            "allowedOAuthApps": null
                           },
                           "isDefault": false,
                           "membershipMode": "inherit",
@@ -7608,7 +7609,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7770,7 +7772,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -7940,7 +7943,8 @@
                           "deniedPartialAccessProjectIssues": [],
                           "defaultAgentModel": null,
                           "deniedAccessRequests": [],
-                          "disableComputerUse": false
+                          "disableComputerUse": false,
+                          "allowedOAuthApps": null
                         },
                         "isDefault": false,
                         "membershipMode": "inherit",
@@ -19629,6 +19633,7 @@
                       "microsoft-dataverse",
                       "microsoft-excel",
                       "microsoft-intune",
+                      "microsoft-onenote",
                       "microsoft-planner",
                       "microsoft-powerbi",
                       "microsoft-teams",
@@ -23467,63 +23472,63 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Withhold per-block trace spans from logs and from the API."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
-                "description": "Revoke the Knowledge Base module. Members cannot open, search, or query any knowledge base."
+                "description": "Prevent members from using knowledge bases."
               },
               "hideTablesTab": {
                 "type": "boolean",
-                "description": "Revoke the Tables module. Members cannot read or write any table."
+                "description": "Prevent members from using tables."
               },
               "hideCopilot": {
                 "type": "boolean",
-                "description": "Revoke Chat. Members cannot ask Sim to build or edit anything."
+                "description": "Prevent members from using Chat."
               },
               "hideIntegrationsTab": {
                 "type": "boolean",
-                "description": "Revoke integration connections. Members cannot view, add, or remove an OAuth connection."
+                "description": "Prevent members from viewing, adding, or removing integrations."
               },
               "hideSecretsTab": {
                 "type": "boolean",
-                "description": "Revoke secrets. Members cannot read, add, or change a workspace environment variable."
+                "description": "Prevent members from viewing, adding, or changing secrets."
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Revoke workspace API keys. Members cannot list, create, or revoke one."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
-                "description": "Revoke the Sim Mailer inbox. Members cannot read or send mail."
+                "description": "Prevent members from using Sim Mailer."
               },
               "hideFilesTab": {
                 "type": "boolean",
-                "description": "Revoke the Files module. Members cannot list, upload, or download workspace files."
+                "description": "Prevent members from viewing, uploading, or downloading files."
               },
               "disableMcpTools": {
                 "type": "boolean",
-                "description": "Block agents from calling MCP tools."
+                "description": "Prevent agents from calling MCP tools."
               },
               "disableCustomTools": {
                 "type": "boolean",
-                "description": "Block agents from calling user-defined custom tools."
+                "description": "Prevent agents from calling custom tools."
               },
               "disableSkills": {
                 "type": "boolean",
-                "description": "Block agents from loading skills."
+                "description": "Prevent agents from loading skills."
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent inviting anyone to a workspace or to the organization."
+                "description": "Prevent members from inviting people."
               },
               "disablePublicApi": {
                 "type": "boolean",
-                "description": "Revoke public API access. Calls to a deployed workflow are refused."
+                "description": "Prevent public API calls to deployed workflows."
               },
               "disablePublicFileSharing": {
                 "type": "boolean",
-                "description": "Revoke public file sharing. Members cannot create a share link."
+                "description": "Prevent members from sharing files publicly."
               },
               "allowedFileShareAuthTypes": {
                 "anyOf": [
@@ -23542,15 +23547,15 @@
               },
               "hideDeployApi": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as an API endpoint."
+                "description": "Prevent members from deploying workflows as APIs."
               },
               "hideDeployMcp": {
                 "type": "boolean",
-                "description": "Prevent exposing a workflow as an MCP server."
+                "description": "Prevent members from deploying workflows as MCP servers."
               },
               "hideDeployChatbot": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as a chat."
+                "description": "Prevent members from deploying workflows as chats."
               },
               "allowedChatDeployAuthTypes": {
                 "anyOf": [
@@ -23569,23 +23574,23 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
-                "description": "Prevent downloading execution logs as a CSV."
+                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Prevent members from seeing cost and token usage."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
-                "description": "Prevent creating knowledge bases, leaving existing ones queryable."
+                "description": "Prevent members from creating knowledge bases."
               },
               "disableKnowledgeBaseFileUpload": {
                 "type": "boolean",
-                "description": "Prevent uploading local documents, leaving sanctioned connectors as the only source."
+                "description": "Prevent members from uploading documents to knowledge bases."
               },
               "allowedKnowledgeConnectors": {
                 "anyOf": [
@@ -23603,51 +23608,51 @@
               },
               "disableTableCreation": {
                 "type": "boolean",
-                "description": "Prevent creating tables, leaving existing ones usable."
+                "description": "Prevent members from creating tables."
               },
               "disableTableExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole table as CSV or JSON."
+                "description": "Prevent members from exporting tables."
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent downloading folders as an archive."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
-                "description": "Prevent connecting personal credentials, leaving only workspace-shared ones."
+                "description": "Prevent members from connecting personal credentials."
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent members from creating workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Prevent members from seeing other members' names and emails."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent members from signing in to the Sim CLI or using an existing sign-in."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent making a workflow reachable from an inbound webhook."
+                "description": "Prevent members from exposing workflows through inbound webhooks."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
-                "description": "Prevent silencing a tool confirmation, so every call is confirmed again."
+                "description": "Prevent members from skipping tool confirmations."
               },
               "hideSandboxesTab": {
                 "type": "boolean",
-                "description": "Revoke the Sandboxes module. Members cannot view, create, or change a workspace sandbox."
+                "description": "Prevent members from viewing, creating, or changing sandboxes."
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole knowledge base as an archive."
+                "description": "Prevent members from exporting knowledge bases."
               },
               "deniedPartialAccessProjectIssues": {
                 "default": [],
@@ -23684,7 +23689,48 @@
               },
               "disableComputerUse": {
                 "type": "boolean",
-                "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+                "description": "Prevent Chat from operating apps on members' Macs."
+              },
+              "allowedOAuthApps": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "required": [
@@ -23733,7 +23779,8 @@
               "deniedPartialAccessProjectIssues",
               "defaultAgentModel",
               "deniedAccessRequests",
-              "disableComputerUse"
+              "disableComputerUse",
+              "allowedOAuthApps"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -23867,7 +23914,8 @@
                   "deniedPartialAccessProjectIssues": [],
                   "defaultAgentModel": null,
                   "deniedAccessRequests": [],
-                  "disableComputerUse": false
+                  "disableComputerUse": false,
+                  "allowedOAuthApps": null
                 },
                 "isDefault": false,
                 "membershipMode": "inherit",
@@ -23946,7 +23994,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24019,63 +24068,63 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Withhold per-block trace spans from logs and from the API."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
-                "description": "Revoke the Knowledge Base module. Members cannot open, search, or query any knowledge base."
+                "description": "Prevent members from using knowledge bases."
               },
               "hideTablesTab": {
                 "type": "boolean",
-                "description": "Revoke the Tables module. Members cannot read or write any table."
+                "description": "Prevent members from using tables."
               },
               "hideCopilot": {
                 "type": "boolean",
-                "description": "Revoke Chat. Members cannot ask Sim to build or edit anything."
+                "description": "Prevent members from using Chat."
               },
               "hideIntegrationsTab": {
                 "type": "boolean",
-                "description": "Revoke integration connections. Members cannot view, add, or remove an OAuth connection."
+                "description": "Prevent members from viewing, adding, or removing integrations."
               },
               "hideSecretsTab": {
                 "type": "boolean",
-                "description": "Revoke secrets. Members cannot read, add, or change a workspace environment variable."
+                "description": "Prevent members from viewing, adding, or changing secrets."
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Revoke workspace API keys. Members cannot list, create, or revoke one."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
-                "description": "Revoke the Sim Mailer inbox. Members cannot read or send mail."
+                "description": "Prevent members from using Sim Mailer."
               },
               "hideFilesTab": {
                 "type": "boolean",
-                "description": "Revoke the Files module. Members cannot list, upload, or download workspace files."
+                "description": "Prevent members from viewing, uploading, or downloading files."
               },
               "disableMcpTools": {
                 "type": "boolean",
-                "description": "Block agents from calling MCP tools."
+                "description": "Prevent agents from calling MCP tools."
               },
               "disableCustomTools": {
                 "type": "boolean",
-                "description": "Block agents from calling user-defined custom tools."
+                "description": "Prevent agents from calling custom tools."
               },
               "disableSkills": {
                 "type": "boolean",
-                "description": "Block agents from loading skills."
+                "description": "Prevent agents from loading skills."
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent inviting anyone to a workspace or to the organization."
+                "description": "Prevent members from inviting people."
               },
               "disablePublicApi": {
                 "type": "boolean",
-                "description": "Revoke public API access. Calls to a deployed workflow are refused."
+                "description": "Prevent public API calls to deployed workflows."
               },
               "disablePublicFileSharing": {
                 "type": "boolean",
-                "description": "Revoke public file sharing. Members cannot create a share link."
+                "description": "Prevent members from sharing files publicly."
               },
               "allowedFileShareAuthTypes": {
                 "anyOf": [
@@ -24094,15 +24143,15 @@
               },
               "hideDeployApi": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as an API endpoint."
+                "description": "Prevent members from deploying workflows as APIs."
               },
               "hideDeployMcp": {
                 "type": "boolean",
-                "description": "Prevent exposing a workflow as an MCP server."
+                "description": "Prevent members from deploying workflows as MCP servers."
               },
               "hideDeployChatbot": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as a chat."
+                "description": "Prevent members from deploying workflows as chats."
               },
               "allowedChatDeployAuthTypes": {
                 "anyOf": [
@@ -24121,23 +24170,23 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
-                "description": "Prevent downloading execution logs as a CSV."
+                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Prevent members from seeing cost and token usage."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
-                "description": "Prevent creating knowledge bases, leaving existing ones queryable."
+                "description": "Prevent members from creating knowledge bases."
               },
               "disableKnowledgeBaseFileUpload": {
                 "type": "boolean",
-                "description": "Prevent uploading local documents, leaving sanctioned connectors as the only source."
+                "description": "Prevent members from uploading documents to knowledge bases."
               },
               "allowedKnowledgeConnectors": {
                 "anyOf": [
@@ -24155,51 +24204,51 @@
               },
               "disableTableCreation": {
                 "type": "boolean",
-                "description": "Prevent creating tables, leaving existing ones usable."
+                "description": "Prevent members from creating tables."
               },
               "disableTableExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole table as CSV or JSON."
+                "description": "Prevent members from exporting tables."
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent downloading folders as an archive."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
-                "description": "Prevent connecting personal credentials, leaving only workspace-shared ones."
+                "description": "Prevent members from connecting personal credentials."
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent members from creating workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Prevent members from seeing other members' names and emails."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent members from signing in to the Sim CLI or using an existing sign-in."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent making a workflow reachable from an inbound webhook."
+                "description": "Prevent members from exposing workflows through inbound webhooks."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
-                "description": "Prevent silencing a tool confirmation, so every call is confirmed again."
+                "description": "Prevent members from skipping tool confirmations."
               },
               "hideSandboxesTab": {
                 "type": "boolean",
-                "description": "Revoke the Sandboxes module. Members cannot view, create, or change a workspace sandbox."
+                "description": "Prevent members from viewing, creating, or changing sandboxes."
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole knowledge base as an archive."
+                "description": "Prevent members from exporting knowledge bases."
               },
               "deniedPartialAccessProjectIssues": {
                 "type": "array",
@@ -24233,7 +24282,48 @@
               },
               "disableComputerUse": {
                 "type": "boolean",
-                "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+                "description": "Prevent Chat from operating apps on members' Macs."
+              },
+              "allowedOAuthApps": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -24329,7 +24419,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24406,7 +24497,8 @@
                 "deniedPartialAccessProjectIssues": [],
                 "defaultAgentModel": null,
                 "deniedAccessRequests": [],
-                "disableComputerUse": false
+                "disableComputerUse": false,
+                "allowedOAuthApps": null
               },
               "isDefault": false,
               "membershipMode": "inherit",
@@ -24486,63 +24578,63 @@
               },
               "hideTraceSpans": {
                 "type": "boolean",
-                "description": "Withhold per-block trace spans from logs and from the API."
+                "description": "Prevent members from seeing run inputs, outputs, and trace spans."
               },
               "hideKnowledgeBaseTab": {
                 "type": "boolean",
-                "description": "Revoke the Knowledge Base module. Members cannot open, search, or query any knowledge base."
+                "description": "Prevent members from using knowledge bases."
               },
               "hideTablesTab": {
                 "type": "boolean",
-                "description": "Revoke the Tables module. Members cannot read or write any table."
+                "description": "Prevent members from using tables."
               },
               "hideCopilot": {
                 "type": "boolean",
-                "description": "Revoke Chat. Members cannot ask Sim to build or edit anything."
+                "description": "Prevent members from using Chat."
               },
               "hideIntegrationsTab": {
                 "type": "boolean",
-                "description": "Revoke integration connections. Members cannot view, add, or remove an OAuth connection."
+                "description": "Prevent members from viewing, adding, or removing integrations."
               },
               "hideSecretsTab": {
                 "type": "boolean",
-                "description": "Revoke secrets. Members cannot read, add, or change a workspace environment variable."
+                "description": "Prevent members from viewing, adding, or changing secrets."
               },
               "hideApiKeysTab": {
                 "type": "boolean",
-                "description": "Revoke workspace API keys. Members cannot list, create, or revoke one."
+                "description": "Prevent members from viewing, creating, or revoking workspace API keys."
               },
               "hideInboxTab": {
                 "type": "boolean",
-                "description": "Revoke the Sim Mailer inbox. Members cannot read or send mail."
+                "description": "Prevent members from using Sim Mailer."
               },
               "hideFilesTab": {
                 "type": "boolean",
-                "description": "Revoke the Files module. Members cannot list, upload, or download workspace files."
+                "description": "Prevent members from viewing, uploading, or downloading files."
               },
               "disableMcpTools": {
                 "type": "boolean",
-                "description": "Block agents from calling MCP tools."
+                "description": "Prevent agents from calling MCP tools."
               },
               "disableCustomTools": {
                 "type": "boolean",
-                "description": "Block agents from calling user-defined custom tools."
+                "description": "Prevent agents from calling custom tools."
               },
               "disableSkills": {
                 "type": "boolean",
-                "description": "Block agents from loading skills."
+                "description": "Prevent agents from loading skills."
               },
               "disableInvitations": {
                 "type": "boolean",
-                "description": "Prevent inviting anyone to a workspace or to the organization."
+                "description": "Prevent members from inviting people."
               },
               "disablePublicApi": {
                 "type": "boolean",
-                "description": "Revoke public API access. Calls to a deployed workflow are refused."
+                "description": "Prevent public API calls to deployed workflows."
               },
               "disablePublicFileSharing": {
                 "type": "boolean",
-                "description": "Revoke public file sharing. Members cannot create a share link."
+                "description": "Prevent members from sharing files publicly."
               },
               "allowedFileShareAuthTypes": {
                 "anyOf": [
@@ -24561,15 +24653,15 @@
               },
               "hideDeployApi": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as an API endpoint."
+                "description": "Prevent members from deploying workflows as APIs."
               },
               "hideDeployMcp": {
                 "type": "boolean",
-                "description": "Prevent exposing a workflow as an MCP server."
+                "description": "Prevent members from deploying workflows as MCP servers."
               },
               "hideDeployChatbot": {
                 "type": "boolean",
-                "description": "Prevent deploying a workflow as a chat."
+                "description": "Prevent members from deploying workflows as chats."
               },
               "allowedChatDeployAuthTypes": {
                 "anyOf": [
@@ -24588,23 +24680,23 @@
               },
               "disablePersonalApiKeys": {
                 "type": "boolean",
-                "description": "Prevent members from using a personal API key against this workspace."
+                "description": "Prevent members from using personal API keys in this group's workspaces."
               },
               "disableLogExport": {
                 "type": "boolean",
-                "description": "Prevent downloading execution logs as a CSV."
+                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
-                "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                "description": "Prevent members from seeing cost and token usage."
               },
               "disableKnowledgeBaseCreation": {
                 "type": "boolean",
-                "description": "Prevent creating knowledge bases, leaving existing ones queryable."
+                "description": "Prevent members from creating knowledge bases."
               },
               "disableKnowledgeBaseFileUpload": {
                 "type": "boolean",
-                "description": "Prevent uploading local documents, leaving sanctioned connectors as the only source."
+                "description": "Prevent members from uploading documents to knowledge bases."
               },
               "allowedKnowledgeConnectors": {
                 "anyOf": [
@@ -24622,51 +24714,51 @@
               },
               "disableTableCreation": {
                 "type": "boolean",
-                "description": "Prevent creating tables, leaving existing ones usable."
+                "description": "Prevent members from creating tables."
               },
               "disableTableExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole table as CSV or JSON."
+                "description": "Prevent members from exporting tables."
               },
               "disableBulkFileDownload": {
                 "type": "boolean",
-                "description": "Prevent downloading folders as an archive."
+                "description": "Prevent members from downloading folders as archives."
               },
               "disablePersonalCredentials": {
                 "type": "boolean",
-                "description": "Prevent connecting personal credentials, leaving only workspace-shared ones."
+                "description": "Prevent members from connecting personal credentials."
               },
               "disableWorkspaceCreation": {
                 "type": "boolean",
-                "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                "description": "Prevent members from creating workspaces."
               },
               "hideOrgMemberDirectory": {
                 "type": "boolean",
-                "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                "description": "Prevent members from seeing other members' names and emails."
               },
               "disableCliAccess": {
                 "type": "boolean",
-                "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                "description": "Prevent members from signing in to the Sim CLI or using an existing sign-in."
               },
               "disableWebhookTriggers": {
                 "type": "boolean",
-                "description": "Prevent making a workflow reachable from an inbound webhook."
+                "description": "Prevent members from exposing workflows through inbound webhooks."
               },
               "disableToolAutoApproval": {
                 "type": "boolean",
-                "description": "Prevent silencing a tool confirmation, so every call is confirmed again."
+                "description": "Prevent members from skipping tool confirmations."
               },
               "hideSandboxesTab": {
                 "type": "boolean",
-                "description": "Revoke the Sandboxes module. Members cannot view, create, or change a workspace sandbox."
+                "description": "Prevent members from viewing, creating, or changing sandboxes."
               },
               "disableOAuthAppAccess": {
                 "type": "boolean",
-                "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                "description": "Prevent OAuth apps from accessing this group's workspaces."
               },
               "disableKnowledgeBaseExport": {
                 "type": "boolean",
-                "description": "Prevent downloading a whole knowledge base as an archive."
+                "description": "Prevent members from exporting knowledge bases."
               },
               "deniedPartialAccessProjectIssues": {
                 "type": "array",
@@ -24700,7 +24792,48 @@
               },
               "disableComputerUse": {
                 "type": "boolean",
-                "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+                "description": "Prevent Chat from operating apps on members' Macs."
+              },
+              "allowedOAuthApps": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "claude",
+                            "chatgpt",
+                            "gemini",
+                            "perplexity",
+                            "mistral",
+                            "devin",
+                            "notion",
+                            "antigravity",
+                            "replit",
+                            "lovable",
+                            "dust",
+                            "v0",
+                            "make",
+                            "command-line",
+                            "cursor",
+                            "vscode",
+                            "grok"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^https:\\/\\/[^/?#\\s]+$"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -28210,63 +28343,63 @@
                   },
                   "hideTraceSpans": {
                     "type": "boolean",
-                    "description": "Withhold per-block trace spans from logs and from the API."
+                    "description": "Prevent members from seeing run inputs, outputs, and trace spans."
                   },
                   "hideKnowledgeBaseTab": {
                     "type": "boolean",
-                    "description": "Revoke the Knowledge Base module. Members cannot open, search, or query any knowledge base."
+                    "description": "Prevent members from using knowledge bases."
                   },
                   "hideTablesTab": {
                     "type": "boolean",
-                    "description": "Revoke the Tables module. Members cannot read or write any table."
+                    "description": "Prevent members from using tables."
                   },
                   "hideCopilot": {
                     "type": "boolean",
-                    "description": "Revoke Chat. Members cannot ask Sim to build or edit anything."
+                    "description": "Prevent members from using Chat."
                   },
                   "hideIntegrationsTab": {
                     "type": "boolean",
-                    "description": "Revoke integration connections. Members cannot view, add, or remove an OAuth connection."
+                    "description": "Prevent members from viewing, adding, or removing integrations."
                   },
                   "hideSecretsTab": {
                     "type": "boolean",
-                    "description": "Revoke secrets. Members cannot read, add, or change a workspace environment variable."
+                    "description": "Prevent members from viewing, adding, or changing secrets."
                   },
                   "hideApiKeysTab": {
                     "type": "boolean",
-                    "description": "Revoke workspace API keys. Members cannot list, create, or revoke one."
+                    "description": "Prevent members from viewing, creating, or revoking workspace API keys."
                   },
                   "hideInboxTab": {
                     "type": "boolean",
-                    "description": "Revoke the Sim Mailer inbox. Members cannot read or send mail."
+                    "description": "Prevent members from using Sim Mailer."
                   },
                   "hideFilesTab": {
                     "type": "boolean",
-                    "description": "Revoke the Files module. Members cannot list, upload, or download workspace files."
+                    "description": "Prevent members from viewing, uploading, or downloading files."
                   },
                   "disableMcpTools": {
                     "type": "boolean",
-                    "description": "Block agents from calling MCP tools."
+                    "description": "Prevent agents from calling MCP tools."
                   },
                   "disableCustomTools": {
                     "type": "boolean",
-                    "description": "Block agents from calling user-defined custom tools."
+                    "description": "Prevent agents from calling custom tools."
                   },
                   "disableSkills": {
                     "type": "boolean",
-                    "description": "Block agents from loading skills."
+                    "description": "Prevent agents from loading skills."
                   },
                   "disableInvitations": {
                     "type": "boolean",
-                    "description": "Prevent inviting anyone to a workspace or to the organization."
+                    "description": "Prevent members from inviting people."
                   },
                   "disablePublicApi": {
                     "type": "boolean",
-                    "description": "Revoke public API access. Calls to a deployed workflow are refused."
+                    "description": "Prevent public API calls to deployed workflows."
                   },
                   "disablePublicFileSharing": {
                     "type": "boolean",
-                    "description": "Revoke public file sharing. Members cannot create a share link."
+                    "description": "Prevent members from sharing files publicly."
                   },
                   "allowedFileShareAuthTypes": {
                     "anyOf": [
@@ -28285,15 +28418,15 @@
                   },
                   "hideDeployApi": {
                     "type": "boolean",
-                    "description": "Prevent deploying a workflow as an API endpoint."
+                    "description": "Prevent members from deploying workflows as APIs."
                   },
                   "hideDeployMcp": {
                     "type": "boolean",
-                    "description": "Prevent exposing a workflow as an MCP server."
+                    "description": "Prevent members from deploying workflows as MCP servers."
                   },
                   "hideDeployChatbot": {
                     "type": "boolean",
-                    "description": "Prevent deploying a workflow as a chat."
+                    "description": "Prevent members from deploying workflows as chats."
                   },
                   "allowedChatDeployAuthTypes": {
                     "anyOf": [
@@ -28312,23 +28445,23 @@
                   },
                   "disablePersonalApiKeys": {
                     "type": "boolean",
-                    "description": "Prevent members from using a personal API key against this workspace."
+                    "description": "Prevent members from using personal API keys in this group's workspaces."
                   },
                   "disableLogExport": {
                     "type": "boolean",
-                    "description": "Prevent downloading execution logs as a CSV."
+                    "description": "Prevent members from exporting logs."
                   },
                   "hideCostInfo": {
                     "type": "boolean",
-                    "description": "Withhold execution cost. Logs and member exports omit cost and token spend; organization-level data drains, configurable by org admins only, are not projected."
+                    "description": "Prevent members from seeing cost and token usage."
                   },
                   "disableKnowledgeBaseCreation": {
                     "type": "boolean",
-                    "description": "Prevent creating knowledge bases, leaving existing ones queryable."
+                    "description": "Prevent members from creating knowledge bases."
                   },
                   "disableKnowledgeBaseFileUpload": {
                     "type": "boolean",
-                    "description": "Prevent uploading local documents, leaving sanctioned connectors as the only source."
+                    "description": "Prevent members from uploading documents to knowledge bases."
                   },
                   "allowedKnowledgeConnectors": {
                     "anyOf": [
@@ -28346,51 +28479,51 @@
                   },
                   "disableTableCreation": {
                     "type": "boolean",
-                    "description": "Prevent creating tables, leaving existing ones usable."
+                    "description": "Prevent members from creating tables."
                   },
                   "disableTableExport": {
                     "type": "boolean",
-                    "description": "Prevent downloading a whole table as CSV or JSON."
+                    "description": "Prevent members from exporting tables."
                   },
                   "disableBulkFileDownload": {
                     "type": "boolean",
-                    "description": "Prevent downloading folders as an archive."
+                    "description": "Prevent members from downloading folders as archives."
                   },
                   "disablePersonalCredentials": {
                     "type": "boolean",
-                    "description": "Prevent connecting personal credentials, leaving only workspace-shared ones."
+                    "description": "Prevent members from connecting personal credentials."
                   },
                   "disableWorkspaceCreation": {
                     "type": "boolean",
-                    "description": "Prevent creating new workspaces, which no existing group would govern. Read from the organization's default group, because creating a workspace names none."
+                    "description": "Prevent members from creating workspaces."
                   },
                   "hideOrgMemberDirectory": {
                     "type": "boolean",
-                    "description": "Withhold the member directory. Members cannot see the names or email addresses of other members. Read from the organization's default group, because the directory belongs to the organization and names no workspace."
+                    "description": "Prevent members from seeing other members' names and emails."
                   },
                   "disableCliAccess": {
                     "type": "boolean",
-                    "description": "Prevent approving a CLI login or using Sim CLI OAuth tokens for the public API. A login naming one of this group's workspaces is refused; an account-level login names none, so it is read from the organization's default group."
+                    "description": "Prevent members from signing in to the Sim CLI or using an existing sign-in."
                   },
                   "disableWebhookTriggers": {
                     "type": "boolean",
-                    "description": "Prevent making a workflow reachable from an inbound webhook."
+                    "description": "Prevent members from exposing workflows through inbound webhooks."
                   },
                   "disableToolAutoApproval": {
                     "type": "boolean",
-                    "description": "Prevent silencing a tool confirmation, so every call is confirmed again."
+                    "description": "Prevent members from skipping tool confirmations."
                   },
                   "hideSandboxesTab": {
                     "type": "boolean",
-                    "description": "Revoke the Sandboxes module. Members cannot view, create, or change a workspace sandbox."
+                    "description": "Prevent members from viewing, creating, or changing sandboxes."
                   },
                   "disableOAuthAppAccess": {
                     "type": "boolean",
-                    "description": "Prevent OAuth apps from accessing this group's workspaces. The organization's default group also governs authorizing apps and refreshing their access."
+                    "description": "Prevent OAuth apps from accessing this group's workspaces."
                   },
                   "disableKnowledgeBaseExport": {
                     "type": "boolean",
-                    "description": "Prevent downloading a whole knowledge base as an archive."
+                    "description": "Prevent members from exporting knowledge bases."
                   },
                   "deniedPartialAccessProjectIssues": {
                     "default": [],
@@ -28427,7 +28560,48 @@
                   },
                   "disableComputerUse": {
                     "type": "boolean",
-                    "description": "Revoke computer use. Chat cannot operate apps on a member's Mac, even when the device allows it."
+                    "description": "Prevent Chat from operating apps on members' Macs."
+                  },
+                  "allowedOAuthApps": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "claude",
+                                "chatgpt",
+                                "gemini",
+                                "perplexity",
+                                "mistral",
+                                "devin",
+                                "notion",
+                                "antigravity",
+                                "replit",
+                                "lovable",
+                                "dust",
+                                "v0",
+                                "make",
+                                "command-line",
+                                "cursor",
+                                "vscode",
+                                "grok"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^https:\\/\\/[^/?#\\s]+$"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "OAuth apps are limited to those whose every callback matches an app or HTTPS origin in this list. Null permits every value; an empty list permits none."
                   }
                 },
                 "required": [
@@ -28476,7 +28650,8 @@
                   "deniedPartialAccessProjectIssues",
                   "defaultAgentModel",
                   "deniedAccessRequests",
-                  "disableComputerUse"
+                  "disableComputerUse",
+                  "allowedOAuthApps"
                 ],
                 "additionalProperties": false
               },
@@ -30966,7 +31141,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 44,
+            "maxItems": 46,
             "type": "array",
             "items": {
               "type": "object",
@@ -31017,7 +31192,8 @@
                     "disableOAuthAppAccess",
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
-                    "disableComputerUse"
+                    "disableComputerUse",
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -31530,7 +31706,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 44,
+            "maxItems": 46,
             "type": "array",
             "items": {
               "type": "object",
@@ -31581,7 +31757,8 @@
                     "disableOAuthAppAccess",
                     "disableKnowledgeBaseExport",
                     "deniedPartialAccessProjectIssues",
-                    "disableComputerUse"
+                    "disableComputerUse",
+                    "allowedOAuthApps"
                   ],
                   "description": "Permission restriction changed by approval."
                 },

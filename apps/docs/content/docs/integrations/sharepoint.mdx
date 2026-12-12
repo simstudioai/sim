@@ -528,4 +528,494 @@ Delete a file (or folder) from a SharePoint document library
 
 </ReferenceDetails>
 
+### List SharePoint Document Libraries
+
+List the document libraries (drives) of a SharePoint site
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | No | The ID of the SharePoint site. Defaults to the root site. Example: contoso.sharepoint.com,guid1,guid2 |
+| `nextPageUrl` | string | No | Full @odata.nextLink URL from a previous Microsoft Graph page response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `drives` | array | Document libraries of the site |
+|   ↳ `id` | string | The document library \(drive\) ID |
+|   ↳ `name` | string | The library name |
+|   ↳ `description` | string | The library description |
+|   ↳ `driveType` | string | Drive type \(documentLibrary\) |
+|   ↳ `webUrl` | string | The URL of the library |
+|   ↳ `createdDateTime` | string | When the library was created |
+|   ↳ `lastModifiedDateTime` | string | When the library was last modified |
+| `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
+
+</ReferenceDetails>
+
+### List SharePoint Folder
+
+List the files and folders in a SharePoint document library folder (the library root by default)
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `folderId` | string | No | The ID of the folder to list. Leave empty to list the library root |
+| `top` | number | No | Maximum number of items per page \(1-999\) |
+| `nextPageUrl` | string | No | Full @odata.nextLink URL from a previous Microsoft Graph page response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Files and folders in the folder |
+|   ↳ `id` | string | The unique ID of the drive item |
+|   ↳ `name` | string | The name of the file or folder |
+|   ↳ `webUrl` | string | The URL to access the item |
+|   ↳ `size` | number | The size of the item in bytes |
+|   ↳ `createdDateTime` | string | When the item was created |
+|   ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|   ↳ `file` | object | Present if the item is a file \(contains mimeType\) |
+|   ↳ `folder` | object | Present if the item is a folder \(contains childCount\) |
+|   ↳ `parentReference` | object | Reference to the parent folder/drive |
+|   ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|   ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
+| `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
+
+</ReferenceDetails>
+
+### Search SharePoint Library
+
+Search one SharePoint document library for files and folders by name, metadata and content
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\) to search. Example: b!abc123def456 |
+| `searchText` | string | Yes | Text to search for. Example: quarterly report |
+| `top` | number | No | Maximum number of items per page \(1-999\) |
+| `nextPageUrl` | string | No | Full @odata.nextLink URL from a previous Microsoft Graph page response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Matching files and folders |
+|   ↳ `id` | string | The unique ID of the drive item |
+|   ↳ `name` | string | The name of the file or folder |
+|   ↳ `webUrl` | string | The URL to access the item |
+|   ↳ `size` | number | The size of the item in bytes |
+|   ↳ `createdDateTime` | string | When the item was created |
+|   ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|   ↳ `file` | object | Present if the item is a file \(contains mimeType\) |
+|   ↳ `folder` | object | Present if the item is a folder \(contains childCount\) |
+|   ↳ `parentReference` | object | Reference to the parent folder/drive |
+|   ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|   ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
+| `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
+
+</ReferenceDetails>
+
+### Search SharePoint
+
+Search across every SharePoint site the account can access for files, list items, lists, sites or libraries
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `searchText` | string | Yes | Keyword Query Language \(KQL\) search text. Example: budget filetype:xlsx |
+| `entityTypes` | string | No | Comma-separated types to search: driveItem, listItem, list, site, drive. Defaults to driveItem |
+| `from` | number | No | Zero-based offset of the first result, for paging. Defaults to 0 |
+| `size` | number | No | Number of results to return \(1-500\). Defaults to 25 |
+| `region` | string | No | Data location to search, such as NAM or EUR. Required by Microsoft Graph only for app-only \(service account\) connections |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hits` | array | Search results in rank order |
+|   ↳ `hitId` | string | ID of the matched resource |
+|   ↳ `rank` | number | Rank of the result |
+|   ↳ `summary` | string | Snippet with matched terms highlighted |
+|   ↳ `resource` | object | The matched driveItem, listItem, list, site or drive |
+| `total` | number | Estimated total number of matches |
+| `moreResultsAvailable` | boolean | Whether more results exist past this page \(request again with a larger from\) |
+
+</ReferenceDetails>
+
+### Get SharePoint Library Changes
+
+List files and folders added, changed or deleted in a SharePoint document library since a previous run
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `deltaLink` | string | No | The deltaLink \(or nextPageUrl\) from a previous run. Leave empty to start from the current state |
+| `startFromLatest` | boolean | No | When no deltaLink is given, skip existing items and return only a deltaLink to track changes from now on |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Changed items. A deleted item carries a "deleted" facet; an item can appear more than once |
+| `nextPageUrl` | string | More changes are waiting: pass this as deltaLink to read the next page |
+| `deltaLink` | string | All changes were read: save this and pass it as deltaLink on the next run |
+
+</ReferenceDetails>
+
+### Get SharePoint List Changes
+
+List items added, changed or deleted in a SharePoint list since a previous run
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | No | The ID of the SharePoint site. Defaults to the root site |
+| `listId` | string | Yes | The ID of the list |
+| `deltaLink` | string | No | The deltaLink \(or nextPageUrl\) from a previous run. Leave empty to start from the current state |
+| `startFromLatest` | boolean | No | When no deltaLink is given, skip existing items and return only a deltaLink to track changes from now on |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `items` | array | Changed items. A deleted item carries a "deleted" facet; an item can appear more than once |
+| `nextPageUrl` | string | More changes are waiting: pass this as deltaLink to read the next page |
+| `deltaLink` | string | All changes were read: save this and pass it as deltaLink on the next run |
+
+</ReferenceDetails>
+
+### Create SharePoint Sharing Link
+
+Create a view or edit sharing link for a file or folder in a SharePoint library
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder to share |
+| `linkType` | string | No | Link type: "view" \(read-only, default\) or "edit" |
+| `linkScope` | string | No | Who can use the link: "anonymous" \(anyone\), "organization" \(people in the tenant\) or "users" \(only people given access, for example with Grant Access\). Omit to use the organization default |
+| `expirationDateTime` | string | No | When the link expires, in ISO 8601 format. Example: 2026-12-31T23:59:59Z |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `permission` | object | The sharing permission; link.webUrl is the URL to share |
+|   ↳ `id` | string | The permission ID |
+|   ↳ `roles` | array | Roles granted \(read, write, owner\) |
+|   ↳ `link` | object | Sharing link details when the permission is a link |
+|     ↳ `type` | string | Link type \(view or edit\) |
+|     ↳ `scope` | string | Link scope \(anonymous, organization or users\) |
+|     ↳ `webUrl` | string | The sharing URL |
+|   ↳ `grantedToV2` | object | The user, group or site group the permission is granted to |
+|   ↳ `grantedToIdentitiesV2` | array | Identities a sharing link permission is granted to |
+|   ↳ `inheritedFrom` | object | Ancestor item the permission is inherited from \(inherited permissions cannot be removed here\) |
+|   ↳ `invitation` | object | Invitation details, if any |
+|   ↳ `expirationDateTime` | string | When the permission expires |
+|   ↳ `hasPassword` | boolean | Whether the sharing link is password protected |
+
+</ReferenceDetails>
+
+### Grant SharePoint Access
+
+Give people read or write access to a file or folder in a SharePoint library
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder |
+| `recipients` | string | Yes | Comma-separated email addresses. Example: ana@contoso.com, ben@contoso.com |
+| `roles` | string | No | Access to grant: "read" \(default\) or "write" |
+| `requireSignIn` | boolean | No | Whether recipients must sign in to open the item. Defaults to true |
+| `sendInvitation` | boolean | No | Whether to email the recipients an invitation. Defaults to true |
+| `message` | string | No | Message included in the invitation email \(up to 2,000 characters\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `permissions` | array | Permissions created for the recipients |
+|   ↳ `id` | string | The permission ID |
+|   ↳ `roles` | array | Roles granted \(read, write, owner\) |
+|   ↳ `link` | object | Sharing link details when the permission is a link |
+|     ↳ `type` | string | Link type \(view or edit\) |
+|     ↳ `scope` | string | Link scope \(anonymous, organization or users\) |
+|     ↳ `webUrl` | string | The sharing URL |
+|   ↳ `grantedToV2` | object | The user, group or site group the permission is granted to |
+|   ↳ `grantedToIdentitiesV2` | array | Identities a sharing link permission is granted to |
+|   ↳ `inheritedFrom` | object | Ancestor item the permission is inherited from \(inherited permissions cannot be removed here\) |
+|   ↳ `invitation` | object | Invitation details, if any |
+|   ↳ `expirationDateTime` | string | When the permission expires |
+|   ↳ `hasPassword` | boolean | Whether the sharing link is password protected |
+| `errors` | array | Recipients whose invitation email failed \(email, code, message\); their access was still granted |
+
+</ReferenceDetails>
+
+### List SharePoint Permissions
+
+List who has access to a file or folder in a SharePoint library. Non-owners see only the permissions that apply to them
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder |
+| `nextPageUrl` | string | No | Full @odata.nextLink URL from a previous Microsoft Graph page response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `permissions` | array | Permissions on the item |
+|   ↳ `id` | string | The permission ID |
+|   ↳ `roles` | array | Roles granted \(read, write, owner\) |
+|   ↳ `link` | object | Sharing link details when the permission is a link |
+|     ↳ `type` | string | Link type \(view or edit\) |
+|     ↳ `scope` | string | Link scope \(anonymous, organization or users\) |
+|     ↳ `webUrl` | string | The sharing URL |
+|   ↳ `grantedToV2` | object | The user, group or site group the permission is granted to |
+|   ↳ `grantedToIdentitiesV2` | array | Identities a sharing link permission is granted to |
+|   ↳ `inheritedFrom` | object | Ancestor item the permission is inherited from \(inherited permissions cannot be removed here\) |
+|   ↳ `invitation` | object | Invitation details, if any |
+|   ↳ `expirationDateTime` | string | When the permission expires |
+|   ↳ `hasPassword` | boolean | Whether the sharing link is password protected |
+| `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
+
+</ReferenceDetails>
+
+### Remove SharePoint Permission
+
+Remove a sharing permission or link from a file or folder. Inherited permissions cannot be removed
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder |
+| `permissionId` | string | Yes | The ID of the permission to remove \(from List Permissions\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the permission was removed |
+| `permissionId` | string | The ID of the removed permission |
+
+</ReferenceDetails>
+
+### Check Out SharePoint File
+
+Check out a file in a SharePoint library so others cannot edit it until it is checked in
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file to check out |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `itemId` | string | The ID of the file |
+| `checkedOut` | boolean | Whether the file is now checked out |
+
+</ReferenceDetails>
+
+### Check In SharePoint File
+
+Check in a checked-out file in a SharePoint library so others can see and edit it
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file to check in |
+| `comment` | string | No | Check-in comment saved with the new version |
+| `publish` | boolean | No | Check in as a published \(major\) version. Defaults to false |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `itemId` | string | The ID of the file |
+| `checkedOut` | boolean | Whether the file is still checked out \(false\) |
+
+</ReferenceDetails>
+
+### List SharePoint File Versions
+
+List the previous versions of a file in a SharePoint library
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file |
+| `nextPageUrl` | string | No | Full @odata.nextLink URL from a previous Microsoft Graph page response |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `versions` | array | Versions of the file, newest first |
+|   ↳ `id` | string | The version ID \(for example 3.0\) |
+|   ↳ `lastModifiedDateTime` | string | When the version was saved |
+|   ↳ `size` | number | Size of the version in bytes |
+|   ↳ `lastModifiedBy` | object | Identity set of who saved the version |
+| `nextPageUrl` | string | Full Microsoft Graph @odata.nextLink URL for the next page of results |
+
+</ReferenceDetails>
+
+### Restore SharePoint File Version
+
+Restore a previous version of a file in a SharePoint library as the current version
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file |
+| `versionId` | string | Yes | The ID of the version to restore \(from List Versions\). Example: 2.0 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `restored` | boolean | Whether the version was restored |
+| `itemId` | string | The ID of the file |
+| `versionId` | string | The ID of the restored version |
+
+</ReferenceDetails>
+
+### Copy SharePoint File or Folder
+
+Copy a file or folder to a folder in the same or another SharePoint document library. The copy finishes in the background
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the source document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder to copy |
+| `destinationDriveId` | string | No | The ID of the destination library. Defaults to the source library |
+| `destinationFolderId` | string | Yes | The ID of the destination folder |
+| `newName` | string | No | Optional new name for the copy. Example: report-copy.docx |
+| `conflictBehavior` | string | No | What to do if the name is taken: "fail" \(default\), "replace" \(files only\) or "rename" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sourceItemId` | string | The ID of the item being copied |
+| `monitorUrl` | string | URL that reports the progress of the background copy |
+
+</ReferenceDetails>
+
+### Move or Rename SharePoint File or Folder
+
+Move a file or folder to another folder in the same SharePoint document library, rename it, or both
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `driveId` | string | Yes | The ID of the document library \(drive\). Example: b!abc123def456 |
+| `driveItemId` | string | Yes | The ID of the file or folder to move |
+| `destinationFolderId` | string | No | The ID of the destination folder in the same library. Leave empty to only rename |
+| `newName` | string | No | Optional new name. Example: final-report.docx |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `driveItem` | object | The moved or renamed item |
+|   ↳ `id` | string | The unique ID of the drive item |
+|   ↳ `name` | string | The name of the file or folder |
+|   ↳ `webUrl` | string | The URL to access the item |
+|   ↳ `size` | number | The size of the item in bytes |
+|   ↳ `createdDateTime` | string | When the item was created |
+|   ↳ `lastModifiedDateTime` | string | When the item was last modified |
+|   ↳ `file` | object | Present if the item is a file \(contains mimeType\) |
+|   ↳ `folder` | object | Present if the item is a folder \(contains childCount\) |
+|   ↳ `parentReference` | object | Reference to the parent folder/drive |
+|   ↳ `createdBy` | object | Identity set of the creator \(e.g. user.displayName, user.email\) |
+|   ↳ `lastModifiedBy` | object | Identity set of the last modifier \(e.g. user.displayName, user.email\) |
+
+</ReferenceDetails>
+
+### Add SharePoint List Column
+
+Add a column to a SharePoint list
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `siteId` | string | No | The ID of the SharePoint site. Defaults to the root site |
+| `listId` | string | Yes | The ID of the list |
+| `columnDefinition` | json | Yes | Microsoft Graph columnDefinition. Example: \{"name":"Status","text":\{\}\} or \{"name":"Amount","number":\{"decimalPlaces":"two"\}\} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `column` | object | The created column \(id, name, displayName and its type facet\) |
+
+</ReferenceDetails>
+
 

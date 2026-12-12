@@ -73,7 +73,7 @@ Decide before installing: switching later means migrating the data. An inline pa
 
 ## 4. Generate secrets
 
-For a new installation only. For an existing release, reuse its values (`helm get values sim -n simstudio` for inline mode).
+For a new installation only; an existing release reuses its values (`helm get values sim -n simstudio` in inline mode). See [Secrets](/platform/self-hosting/security#secrets).
 
 ```bash
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
@@ -84,7 +84,7 @@ CRON_SECRET=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 ```
 
-Store them durably before installing; the encryption keys cannot be recovered. See [Secrets](/platform/self-hosting/security#secrets). The chart refuses to render without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, and, while `cronjobs.enabled` is true (the default), `CRON_SECRET`.
+Store them durably before installing. The chart refuses to render without `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `INTERNAL_API_SECRET`, and, while `cronjobs.enabled` is true (the default), `CRON_SECRET`. For values set in `app.env`, it also refuses an `ENCRYPTION_KEY` or `API_ENCRYPTION_KEY` that is not exactly 64 hex characters and, with realtime enabled, an `INTERNAL_API_SECRET` shorter than 32 characters.
 
 ## 5. Write your values [#key-configuration]
 
@@ -111,11 +111,12 @@ postgresql:
     size: 50Gi
 ```
 
-- With External Secrets, move `NEXT_PUBLIC_APP_URL` from `app.env` to `app.envDefaults` and `realtime.envDefaults`: the chart refuses an `app.env` key that `externalSecrets.remoteRefs.app` does not map. See the [External Secrets example](#secret-store-examples).
-- Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS`. In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
+- With External Secrets, `NEXT_PUBLIC_APP_URL` goes in `app.envDefaults` and `realtime.envDefaults` instead; see the [External Secrets example](#secret-store-examples).
+- Realtime admits `NEXT_PUBLIC_APP_URL` and any `TRUSTED_ORIGINS` (and, outside production, `http://localhost:3000` and `3001`). In existing-Secret mode, set `NEXT_PUBLIC_APP_URL` in the Secret or `app.env`; a realtime image older than the chart also needs `BETTER_AUTH_URL` there.
 - Realtime is served on the app host under `/socket.io`. For a separate realtime host, set `ingress.realtime.host`; the chart points the app at it with `NEXT_PUBLIC_SOCKET_URL` (in existing-Secret mode, set that yourself). Cover both hosts with the certificate.
 - The `null` removes the chart's default ingress-nginx annotation. Configure your controller's own HTTPS redirect, body size, WebSocket, timeout, and streaming settings; see [Networking](/platform/self-hosting/networking).
 - Add [object storage](/platform/self-hosting/object-storage), [email](/platform/self-hosting/email), and model provider keys through the same secret strategy. The chart refuses more than one app replica without object storage.
+- The chart bundles Redis. To use your own, see [Redis](/platform/self-hosting/redis#configuration).
 
 Create the namespace and the TLS Secret, or let your certificate manager populate `sim-tls`:
 
@@ -139,7 +140,7 @@ helm install sim oci://ghcr.io/simstudioai/charts/sim \
   --set postgresql.auth.password="$POSTGRES_PASSWORD"
 ```
 
-With an existing Secret or External Secrets, drop the `--set` lines; with External Secrets, `NEXT_PUBLIC_APP_URL` must be in `app.envDefaults` and `realtime.envDefaults`, not `app.env` (step 5). Render first with `helm template` and the same arguments to review what will be applied.
+With an existing Secret or External Secrets, drop the `--set` lines. Render first with `helm template` and the same arguments to review what will be applied.
 
 For a trial without ingress, install with `app.env.NEXT_PUBLIC_APP_URL=http://localhost:3000` and `ingress.enabled=false` in place of the public values, then forward both services and open [http://localhost:3000](http://localhost:3000):
 
@@ -150,14 +151,7 @@ kubectl port-forward -n simstudio deployment/sim-realtime 3002:3002
 
 ## Verify the release
 
-```bash
-kubectl get pods -n simstudio
-kubectl logs -l app.kubernetes.io/component=app -n simstudio --tail=100
-kubectl get cronjobs -n simstudio
-curl -fsS https://sim.yourdomain.com/api/health
-```
-
-Run `helm test sim -n simstudio --logs --timeout 10m`, then [Verify your install](/platform/self-hosting/verify).
+Run the commands and `helm test` in [Infrastructure checks](/platform/self-hosting/verify#infrastructure-checks), then the rest of [Verify your install](/platform/self-hosting/verify).
 
 ## Secret store examples [#secret-store-examples]
 
@@ -176,7 +170,7 @@ postgresql:
       name: sim-postgresql-secret
 ```
 
-**External Secrets Operator.** Create the store and remote keys first. Non-secret values go in `envDefaults`, including `NEXT_PUBLIC_APP_URL` from step 5: the chart refuses any `app.env` key not mapped in `remoteRefs.app`:
+**External Secrets Operator.** Create the store and remote keys first. Non-secret values, including `NEXT_PUBLIC_APP_URL`, go in `envDefaults`:
 
 ```yaml
 app:
@@ -205,7 +199,7 @@ The chart repository has complete `values-existing-secret.yaml` and `values-exte
 
 ## Cloud example values
 
-`values-aws.yaml` (EKS), `values-azure.yaml` (AKS), and `values-gcp.yaml` (GKE) are starting points, not complete configurations. Fetch the one matching your chart and review every provider field before merging it into your values:
+`values-aws.yaml` (EKS), `values-azure.yaml` (AKS), and `values-gcp.yaml` (GKE) are starting points, not complete configurations. `values-aws-bedrock.yaml` layers on the AWS one to put every model call on Bedrock. Fetch the one matching your chart and review every provider field before merging it into your values:
 
 ```bash
 curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws.yaml"

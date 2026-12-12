@@ -1,4 +1,5 @@
 import { REGISTRATION_MODES } from '@sim/deployment-config/registration'
+import { isTruthyEnv } from '@sim/utils/coerce'
 import {
   IMMUTABLE_DAYTONA_SNAPSHOT_REF_ERROR,
   IMMUTABLE_E2B_TEMPLATE_REF_ERROR,
@@ -240,7 +241,8 @@ export const env = createEnv({
     EMAIL_DOMAIN:                          z.string().min(1).optional(),           // Domain for sending emails (fallback when FROM_EMAIL_ADDRESS not set)
     AZURE_ACS_CONNECTION_STRING:           z.string().optional(),                  // Azure Communication Services connection string
     AWS_SES_REGION:                        z.string().min(1).optional(),           // AWS region for SES (credentials resolved via default SDK provider chain)
-    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock agent blocks that name none (AWS_REGION in GovCloud, else us-east-1)
+    AWS_BEDROCK_REGION:                    z.string().min(1).optional(),           // Default AWS region for Bedrock calls that name none, knowledge-base embeddings included (AWS_REGION in GovCloud, else us-east-1)
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS:    z.boolean().optional(),                 // Let Bedrock calls without AWS keys or a saved AWS credential sign with this deployment's AWS credentials (IAM role, IRSA, task role), knowledge-base embeddings included. Ignored on hosted Sim. Read through env-flags, which also honors the deprecated NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS
     SMTP_HOST:                             z.string().min(1).optional(),           // SMTP server hostname
     SMTP_PORT:                             z.coerce.number().int().min(1).max(65535).optional(),
     SMTP_USER:                             z.string().min(1).optional(),           // SMTP username
@@ -301,6 +303,8 @@ export const env = createEnv({
     EXA_API_KEY:                           z.string().min(1).optional(),           // Exa AI API key for enhanced online search
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")
     BLACKLISTED_MODELS:                    z.string().optional(),                  // Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
+    ALLOWED_MODEL_PROVIDERS:               z.string().optional(),                  // Comma-separated provider IDs to allow (e.g., "bedrock"); Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation); providers Sim adds later stay off until listed. Combines with BLACKLISTED_PROVIDERS for models. Empty = all allowed
+    DEFAULT_MODEL:                         z.string().optional(),                  // Model new Agent, Router and Evaluator blocks start on and an empty model field runs (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Must be a catalog model id not hidden by BLACKLISTED_* or ALLOWED_MODEL_PROVIDERS; anything else falls back to claude-sonnet-5-5
     ALLOWED_MCP_DOMAINS:                   z.string().optional(),                  // Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
     MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: z.string().optional(),         // Present a Client ID Metadata Document to MCP OAuth servers instead of dynamic registration. Default: true on Sim Cloud, false self-hosted; needs a publicly reachable HTTPS NEXT_PUBLIC_APP_URL. Coerced via envBoolean
     ALLOWED_INTEGRATIONS:                  z.string().optional(),                  // Comma-separated block types to allow (e.g., "slack,github,agent"). Empty = all allowed.
@@ -314,7 +318,7 @@ export const env = createEnv({
     AZURE_ANTHROPIC_API_KEY:               z.string().min(1).optional(),           // Azure Anthropic API key
     AZURE_ANTHROPIC_API_VERSION:           z.string().min(1).optional(),           // Azure Anthropic API version (e.g. 2023-06-01)
     KB_OPENAI_MODEL_NAME:                  z.string().optional(),                  // Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set).
-    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids, or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
+    KB_EMBEDDING_MODEL:                    z.string().optional(),                  // Embedding model used for all new knowledge bases. Must be one of the supported model ids (amazon.titan-embed-text-v2:0 runs on Bedrock with the deployment's AWS credentials, which needs BEDROCK_USE_DEPLOYMENT_CREDENTIALS), or `ollama/<model>` for a model on OLLAMA_URL; defaults to text-embedding-3-small.
     KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.
@@ -489,9 +493,13 @@ export const env = createEnv({
     KB_CONFIG_BACKFILL_CONCURRENCY_LIMIT:  z.number().optional().default(20),      // Per-tenant concurrent document-processing runs in the connector-backfill lane
     KB_CONFIG_EMBEDDING_CONCURRENCY:       z.number().optional().default(8),       // Concurrent embedding API requests within one embed call
     KB_CONFIG_PROJECTION_CONCURRENCY:      z.number().optional().default(8),       // Most documents one knowledge projector pass projects at once, each on its own connection
-    /** Deployment operating budgets shared by every caller using the same provider credential. */
-    KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: z.number().positive().optional().default(600),
-    KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE:   z.number().positive().optional().default(600000),
+    /**
+     * Embedding budgets shared by every caller using the same provider credential. Unset, each
+     * provider gets its own default (`EMBEDDING_ADMISSION_DEFAULTS` in provider-admission.ts);
+     * set, the value applies to every provider.
+     */
+    KB_CONFIG_EMBEDDING_REQUESTS_PER_MINUTE: z.number().positive().optional(),
+    KB_CONFIG_EMBEDDING_TOKENS_PER_MINUTE:   z.number().positive().optional(),
     KB_CONFIG_OCR_REQUESTS_PER_MINUTE:       z.number().positive().optional().default(60),
     KB_CONFIG_VISION_REQUESTS_PER_MINUTE:    z.number().positive().optional().default(300),
     /** Mistral operating budgets, shared across indexing workers and interactive OCR. */
@@ -507,8 +515,6 @@ export const env = createEnv({
     KB_CONFIG_DOCUMENT_CONCURRENCY:        z.number().optional().default(4),       // Concurrent documents in the in-process (non-Trigger) path
     KB_CONFIG_BATCH_SIZE:                  z.number().optional().default(2000),    // Chunks to process per embedding batch
     KB_CONFIG_DOCUMENT_BATCH_SIZE:         z.number().optional().default(10),      // Documents per batch in the in-process (non-Trigger) path
-    KB_CONFIG_DELAY_BETWEEN_BATCHES:       z.number().optional().default(0),       // Delay between batches in ms (0 for max speed)
-    KB_CONFIG_DELAY_BETWEEN_DOCUMENTS:     z.number().optional().default(50),      // Delay between documents in ms
 
     // Real-time Communication
     SOCKET_SERVER_URL:                     z.string().url().optional(),            // WebSocket server URL for real-time features
@@ -628,6 +634,7 @@ export const env = createEnv({
     WORKFLOW_TESTS:                        z.boolean().optional(),                 // Fallback for the `workflow-tests` feature flag off AppConfig
     CHANGELOG:                             z.boolean().optional(),                 // Fallback for the `changelog` feature flag off AppConfig
     SIM_LINKS:                             z.boolean().optional(),                 // Fallback for the `sim-links` feature flag off AppConfig
+    MEETINGS:                              z.boolean().optional(),                 // Fallback for the `meetings` feature flag off AppConfig
     PEOPLE:                                z.boolean().optional(),                 // Fallback for the `people` feature flag off AppConfig
     SPONSORED_SUBSCRIPTIONS:               z.boolean().optional(),                 // Fallback for the `sponsored-subscriptions` feature flag off AppConfig
     ORGANIZATION_ACTIVITY_ROLLUP_READS:    z.boolean().optional(),                 // Fallback for the `organization-activity-rollup-reads` feature flag off AppConfig
@@ -772,9 +779,9 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_ENABLED:           z.boolean().optional(),                 // Enable PostHog analytics (client-side)
     NEXT_PUBLIC_POSTHOG_KEY:               z.string().optional(),                  // PostHog project API key
 
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Hide Bedrock credential fields when deployment uses AWS default credential chain (IAM roles, instance profiles, ECS task roles, IRSA)
-    NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Hide Azure credential fields when endpoint/key/version are pre-configured server-side
-    NEXT_PUBLIC_COHERE_CONFIGURED:         z.string().optional(),              // Hide Cohere API key field on Knowledge block when COHERE_API_KEY is pre-configured server-side
+    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: z.string().optional(),              // Deprecated alias for BEDROCK_USE_DEPLOYMENT_CREDENTIALS, read on the server only; still honored, with a warning
+    NEXT_PUBLIC_AZURE_CONFIGURED:          z.string().optional(),              // Deprecated: the server now derives this from AZURE_OPENAI_* / AZURE_ANTHROPIC_* endpoint and key; still honored, with a warning
+    NEXT_PUBLIC_COHERE_CONFIGURED:         z.string().optional(),              // Deprecated: the server now derives this from COHERE_API_KEY (or COHERE_API_KEY_1/2/3); still honored, with a warning
 
     // Feature Flags
     NEXT_PUBLIC_CHAT_DISABLED:             z.boolean().optional(),                   // Hide the Chat module (Chat is shown when unset)
@@ -804,17 +811,13 @@ export const env = createEnv({
   },
 })
 
-// Utility to check if a value is explicitly false (defaults to false only if explicitly set)
-export const isFalsy = (value: string | boolean | number | undefined) =>
-  typeof value === 'string' ? value.toLowerCase() === 'false' || value === '0' : value === false
-
 export { getEnv }
 
 /**
  * Coerce an env-derived value to a finite number ≥ `min`, falling back to the
  * provided default when the value is unset, empty, non-finite, or below `min`.
- * `min` defaults to `0` so configs like `KB_CONFIG_DELAY_BETWEEN_BATCHES=0`
- * (meaning "no delay / max throughput") are honored. Pass `min: 1` for configs
+ * `min` defaults to `0` so a config where zero is meaningful (no delay, no
+ * extra capacity) is honored. Pass `min: 1` for configs
  * where zero is invalid (e.g. Redis TTLs, capacity limits).
  *
  * `createEnv` is configured with `skipValidation: true`, so values declared as
@@ -859,6 +862,5 @@ export function envNumber(
 export function envBoolean(value: boolean | string | undefined | null): boolean | undefined {
   if (typeof value === 'boolean') return value
   if (value === undefined || value === null || value === '') return undefined
-  const normalized = String(value).trim().toLowerCase()
-  return normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on'
+  return isTruthyEnv(value)
 }

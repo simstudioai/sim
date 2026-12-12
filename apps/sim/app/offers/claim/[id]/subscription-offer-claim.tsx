@@ -23,13 +23,12 @@ import {
 } from '@/hooks/queries/subscription-offers'
 
 const SETUP_DESCRIPTIONS = {
-  pending: 'Your organization is created. The plan is usually ready within a few minutes.',
-  retrying: 'Setup is taking longer than usual and is retrying on its own.',
+  pending: 'This usually takes a few minutes.',
+  retrying: 'Setup is taking longer than usual.',
   ready: null,
 } as const
 /** A claimed offer whose setup cannot be read. */
-const NO_SETUP_DESCRIPTION =
-  'Your organization is created. The plan and your workspaces will be ready in a few minutes.'
+const NO_SETUP_DESCRIPTION = 'Your plan and workspaces will be ready in a few minutes.'
 
 interface SubscriptionOfferClaimProps {
   registrationDisabled: boolean
@@ -45,7 +44,7 @@ const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   revoked: 'This offer has been revoked.',
   expired: 'This offer has expired.',
   'workspace-invitation-limit': 'Bring fewer workspaces to send this offer’s teammate invitations.',
-  unavailable: 'This offer can’t be accepted yet. It stays open, so try again later.',
+  unavailable: 'This offer can’t be accepted yet. Try again later.',
 }
 
 /** Refusals that end the offer for this account; any other is fixable on the form. */
@@ -245,7 +244,7 @@ export default function SubscriptionOfferClaim({
           description={
             registrationDisabled
               ? 'Sign in with the email this offer was sent to.'
-              : 'Create your Sim account with the email this offer was sent to, or sign in.'
+              : 'Create an account or sign in with the email this offer was sent to.'
           }
           icon='userPlus'
           actions={[
@@ -261,7 +260,7 @@ export default function SubscriptionOfferClaim({
               label: 'I already have an account',
               onClick: () => router.push(authLink('/login', callbackUrl)),
             },
-            { label: 'Return to Home', onClick: () => router.push('/') },
+            { label: 'Return home', onClick: () => router.push('/') },
           ]}
         />
       </InviteLayout>
@@ -285,7 +284,7 @@ export default function SubscriptionOfferClaim({
   const acceptErrorMessage = acceptErrorCode
     ? (apiErrorField(acceptOffer.error, 'message') ??
       ACCEPT_ERROR_MESSAGES[acceptErrorCode] ??
-      'The offer could not be claimed. Please try again.')
+      'Failed to claim the offer. Try again.')
     : null
   const error =
     (acceptErrorCode && acceptErrorMessage && TERMINAL_ACCEPT_ERRORS.has(acceptErrorCode)
@@ -326,7 +325,7 @@ export default function SubscriptionOfferClaim({
                   },
                 ]
               : [{ label: 'Try again', onClick: () => window.location.reload() }]),
-            { label: 'Return to Home', onClick: () => router.push('/') },
+            { label: 'Return home', onClick: () => router.push('/') },
           ]}
         />
       </InviteLayout>
@@ -342,7 +341,7 @@ export default function SubscriptionOfferClaim({
           title={details.status === 'expired' ? 'Offer expired' : 'Offer revoked'}
           description='Ask the Sim team to send a new offer.'
           icon='error'
-          actions={[{ label: 'Return to Home', onClick: () => router.push('/') }]}
+          actions={[{ label: 'Return home', onClick: () => router.push('/') }]}
         />
       </InviteLayout>
     )
@@ -355,7 +354,7 @@ export default function SubscriptionOfferClaim({
           <InviteStatusCard
             type='error'
             title={`${planName} setup failed`}
-            description={`Your organization is created. Contact ${SIM_SUPPORT_EMAIL} to finish setting up its plan. This page updates once it's done.`}
+            description={`Your organization is created. Contact ${SIM_SUPPORT_EMAIL} to finish setting up its plan.`}
             icon='error'
             actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
           />

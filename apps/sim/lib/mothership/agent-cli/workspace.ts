@@ -110,6 +110,7 @@ async function executeBoundAgentCliRequest(
             : {}),
           ...(context.chatId !== undefined ? { chatId: context.chatId } : {}),
           resolvedSecretTraceRegistry: context.resolvedSecretTraceRegistry,
+          billingAttribution: context.billingAttribution,
           signal: context.signal,
         },
         invocation.flags

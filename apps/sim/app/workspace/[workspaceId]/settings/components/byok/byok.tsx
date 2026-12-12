@@ -72,6 +72,10 @@ import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/compo
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/ee/access-requests/components/request-more-access'
+import {
   useBYOKKeys,
   useDeleteBYOKKey,
   useDeleteOrganizationBYOKKey,
@@ -80,6 +84,8 @@ import {
   useUpsertBYOKKey,
   useUpsertOrganizationBYOKKey,
 } from '@/hooks/queries/byok-keys'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { isPiSupportedProvider } from '@/providers/pi-providers'
 
 const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
   {
@@ -401,13 +407,20 @@ const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
 ]
 
 /**
+ * The section a group's model provider allowlist narrows as a whole: a vendor the allowlist cannot
+ * name, such as Cohere or Fal.ai, is not one the admin approved. Organization keys are the way to
+ * add one anyway.
+ */
+const MODELS_LABEL = 'Models'
+
+/**
  * Provider groupings rendered as labeled sections. Every provider id in
  * {@link PROVIDERS} belongs to exactly one section; rows keep their
  * {@link PROVIDERS} order within each group.
  */
 const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   {
-    label: 'Models',
+    label: MODELS_LABEL,
     ids: [
       'openai',
       'anthropic',
@@ -468,12 +481,17 @@ const PROVIDER_SECTIONS: BYOKProviderSection[] = [
   },
 ]
 
+const MODEL_VENDOR_IDS = new Set(
+  PROVIDER_SECTIONS.filter(({ label }) => label === MODELS_LABEL).flatMap(({ ids }) => ids)
+)
+
 export function BYOK() {
   const params = useParams()
   const workspaceId = (params?.workspaceId as string) || ''
   const hostContext = useWorkspaceHostContext()
   const workspacePermissions = useUserPermissionsContext()
   const { hosted } = useDeploymentShape()
+  const { isModelProviderAllowed, isLoading: isPermissionLoading } = usePermissionConfig()
   const canManageWorkspace = canMutateWorkspaceSettingsSection('byok', workspacePermissions)
   const hostOrganizationId = hostContext.hostOrganizationId
   const canSelectOrganization = Boolean(
@@ -503,7 +521,9 @@ export function BYOK() {
 
   const activeQueryData = isOrganizationScope ? organizationKeys.data : workspaceKeys.data
   const activeKeys = activeQueryData?.keys
-  const isLoading = isOrganizationScope ? organizationKeys.isLoading : workspaceKeys.isLoading
+  const isLoading = isOrganizationScope
+    ? organizationKeys.isLoading
+    : workspaceKeys.isLoading || isPermissionLoading
   const keysError = isOrganizationScope ? organizationKeys.error : workspaceKeys.error
   const isSaving = isOrganizationScope
     ? upsertOrganizationKey.isPending
@@ -545,35 +565,68 @@ export function BYOK() {
   }, [activeKeys])
 
   const providers = useMemo(() => {
-    if (isOrganizationScope || inheritedStatus.isError) return PROVIDERS
+    // Organization keys serve every workspace, so no one workspace's group narrows them.
+    if (isOrganizationScope) return PROVIDERS
+
+    // A withheld provider that still has a key stays listed, so the key can be removed.
+    const offered = PROVIDERS.filter(
+      ({ id }) => !MODEL_VENDOR_IDS.has(id) || isModelProviderAllowed(id) || keysByProvider.has(id)
+    )
+    if (inheritedStatus.isError) return offered
 
     const inheritedProviderIds = new Set(inheritedStatus.data?.inheritedProviderIds ?? [])
-    if (inheritedProviderIds.size === 0) return PROVIDERS
+    if (inheritedProviderIds.size === 0) return offered
 
-    return PROVIDERS.map((provider) =>
+    return offered.map((provider) =>
       inheritedProviderIds.has(provider.id)
         ? { ...provider, badge: <ChipTag variant='gray'>Inherited from organization</ChipTag> }
         : provider
     )
-  }, [inheritedStatus.data?.inheritedProviderIds, inheritedStatus.isError, isOrganizationScope])
+  }, [
+    inheritedStatus.data?.inheritedProviderIds,
+    inheritedStatus.isError,
+    isModelProviderAllowed,
+    isOrganizationScope,
+    keysByProvider,
+  ])
+
+  const requestScope = { kind: 'workspace', workspaceId } as const
+  const canRequestProvider = useCanRequestMore(requestScope, 'provider', !isOrganizationScope)
+  const sections = canRequestProvider
+    ? PROVIDER_SECTIONS.map((section) =>
+        section.label === MODELS_LABEL
+          ? {
+              ...section,
+              footer: (
+                <RequestMoreAccess
+                  scope={requestScope}
+                  kind='provider'
+                  prompt='Need another model provider?'
+                />
+              ),
+            }
+          : section
+      )
+    : PROVIDER_SECTIONS
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false
-      ? 'Organization keys apply to all current and future workspaces unless a workspace adds its own key. An active organization plan is required to add or update them; existing keys can still be deleted.'
-      : 'Organization keys apply to all current and future workspaces unless a workspace adds its own key.'
+      ? 'Not in use without an active organization plan. Adding or updating keys needs a plan; existing keys can still be deleted.'
+      : 'Used by every workspace without its own key.'
     : inheritedStatus.isError
       ? 'Inherited key status unavailable. Refresh to try again.'
       : undefined
 
   const keyUsageDescription = isOrganizationScope
-    ? 'This key is available to executions in every current and future workspace attached to this organization unless the workspace has its own key for this provider. Create PR, Update PR, and Plan may pass it into the untrusted Pi sandbox; Pi search still requires an explicit block key. Your key is encrypted and stored securely.'
+    ? (providerId: string) =>
+        isPiSupportedProvider(providerId)
+          ? 'Pi coding agents can read this key in workspaces without their own.'
+          : undefined
     : undefined
 
   const lastKeyDeleteMessage = isOrganizationScope
-    ? 'Workspaces without their own key will use their next available configured key source.'
-    : hostOrganizationId
-      ? 'This workspace will inherit an organization key when available, or use its next available configured key source.'
-      : 'This workspace will use its next available configured key source.'
+    ? 'Workspaces using this key will switch to another key if one is available.'
+    : 'This workspace will switch to another key if one is available.'
 
   return (
     <SettingsPanel
@@ -607,7 +660,7 @@ export function BYOK() {
           key={`${workspaceId}:${effectiveScope}:${hostOrganizationId ?? 'none'}`}
           multiKey
           providers={providers}
-          sections={PROVIDER_SECTIONS}
+          sections={sections}
           keysByProvider={keysByProvider}
           maxKeysForProvider={maxByokKeysForProvider}
           isLoading={isLoading}
@@ -615,7 +668,6 @@ export function BYOK() {
           isDeleting={isDeleting}
           capabilities={capabilities}
           description={description}
-          scopeLabel={isOrganizationScope ? 'this organization' : 'this workspace'}
           keyUsageDescription={keyUsageDescription}
           lastKeyDeleteMessage={lastKeyDeleteMessage}
           searchTerm={searchTerm}

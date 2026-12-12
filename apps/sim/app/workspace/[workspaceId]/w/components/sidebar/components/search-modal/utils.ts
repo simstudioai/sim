@@ -120,6 +120,8 @@ type ActionContext = 'global' | PageActionContext
  */
 export interface ActionItem {
   id: string
+  /** `false` leaves the action out, as its page does. */
+  allowed?: boolean
   name: string
   /** Extra terms folded into the search value (e.g. "new add"). */
   keywords?: string

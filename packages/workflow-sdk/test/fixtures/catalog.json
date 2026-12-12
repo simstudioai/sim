@@ -141,6 +141,10 @@
               "label": "qwen3.7-plus"
             },
             {
+              "id": "gpt-6.3-astra",
+              "label": "gpt-6.3-astra"
+            },
+            {
               "id": "gpt-6.2-astra",
               "label": "gpt-6.2-astra"
             },
@@ -677,6 +681,18 @@
               "label": "nvidia/nemotron-3-ultra-550b-a55b"
             },
             {
+              "id": "muse-ember-1.1",
+              "label": "muse-ember-1.1"
+            },
+            {
+              "id": "muse-ember-1.0",
+              "label": "muse-ember-1.0"
+            },
+            {
+              "id": "muse-wonder-1.0",
+              "label": "muse-wonder-1.0"
+            },
+            {
               "id": "muse-spark-1.3",
               "label": "muse-spark-1.3"
             },
@@ -1163,6 +1179,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -1297,6 +1314,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -1456,6 +1476,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -1590,6 +1611,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -1742,6 +1766,7 @@
             "qwen3.8-flash": true,
             "qwen3.8-27b": true,
             "qwen3.7-plus": true,
+            "gpt-6.3-astra": true,
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
@@ -1876,6 +1901,9 @@
             "sakana-namazu-v1.0": true,
             "nvidia/nemotron-3.5-lightning-30b-a3b": true,
             "nvidia/nemotron-3-ultra-550b-a55b": true,
+            "muse-ember-1.1": true,
+            "muse-ember-1.0": true,
+            "muse-wonder-1.0": true,
             "muse-spark-1.3": true,
             "muse-spark-1.1": true,
             "kimi-k3.1-pro": true,
@@ -2033,6 +2061,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -2167,6 +2196,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -2319,6 +2351,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -2453,6 +2486,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -2604,6 +2640,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -2738,6 +2775,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -2891,6 +2931,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -3025,6 +3066,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -3176,6 +3220,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -3310,6 +3355,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -3476,6 +3524,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -3610,6 +3659,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -3722,6 +3774,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -3856,6 +3909,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -3961,6 +4017,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -4095,6 +4152,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -4201,6 +4261,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -4335,6 +4396,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -4441,6 +4505,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -4575,6 +4640,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -4727,6 +4795,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -4861,6 +4930,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -5013,6 +5085,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -5147,6 +5220,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -5341,6 +5417,7 @@
             "qwen3.8-flash": true,
             "qwen3.8-27b": true,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": true,
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
@@ -5475,6 +5552,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": true,
+            "muse-ember-1.0": true,
+            "muse-wonder-1.0": true,
             "muse-spark-1.3": true,
             "muse-spark-1.1": true,
             "kimi-k3.1-pro": true,
@@ -5635,6 +5715,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
@@ -5769,6 +5850,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -5929,6 +6013,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": true,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -6063,6 +6148,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -6127,25 +6215,25 @@
             "ministral-3b-2512": false,
             "codestral-latest": false,
             "codestral-2508": false,
-            "bedrock/anthropic.claude-fable-5-2": false,
-            "bedrock/anthropic.claude-haiku-5-5": false,
+            "bedrock/anthropic.claude-fable-5-2": true,
+            "bedrock/anthropic.claude-haiku-5-5": true,
             "bedrock/openai.gpt-6.1-sol": false,
-            "bedrock/anthropic.claude-sonnet-5-5": false,
-            "bedrock/anthropic.claude-opus-5-5": false,
+            "bedrock/anthropic.claude-sonnet-5-5": true,
+            "bedrock/anthropic.claude-opus-5-5": true,
             "bedrock/openai.gpt-6-astra": false,
-            "bedrock/anthropic.claude-fable-5-1": false,
-            "bedrock/anthropic.claude-opus-5": false,
+            "bedrock/anthropic.claude-fable-5-1": true,
+            "bedrock/anthropic.claude-opus-5": true,
             "bedrock/openai.gpt-5.6-sol": false,
             "bedrock/openai.gpt-5.6-terra": false,
             "bedrock/openai.gpt-5.6-luna": false,
-            "bedrock/anthropic.claude-sonnet-5": false,
-            "bedrock/anthropic.claude-fable-5": false,
-            "bedrock/anthropic.claude-opus-4-8": false,
-            "bedrock/anthropic.claude-opus-4-7": false,
-            "bedrock/anthropic.claude-sonnet-4-6": false,
+            "bedrock/anthropic.claude-sonnet-5": true,
+            "bedrock/anthropic.claude-fable-5": true,
+            "bedrock/anthropic.claude-opus-4-8": true,
+            "bedrock/anthropic.claude-opus-4-7": true,
+            "bedrock/anthropic.claude-sonnet-4-6": true,
             "bedrock/minimax.minimax-m2.5": false,
             "bedrock/zai.glm-5": false,
-            "bedrock/anthropic.claude-opus-4-6-v1": false,
+            "bedrock/anthropic.claude-opus-4-6-v1": true,
             "bedrock/moonshotai.kimi-k2.5": false,
             "bedrock/amazon.nova-2-lite-v1:0": false,
             "bedrock/mistral.mistral-large-3-675b-instruct": false,
@@ -6153,9 +6241,9 @@
             "bedrock/mistral.ministral-3-8b-instruct": false,
             "bedrock/mistral.ministral-3-3b-instruct": false,
             "bedrock/deepseek.v3.2": false,
-            "bedrock/anthropic.claude-opus-4-5-20251101-v1:0": false,
-            "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0": false,
-            "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0": false,
+            "bedrock/anthropic.claude-opus-4-5-20251101-v1:0": true,
+            "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0": true,
+            "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0": true,
             "bedrock/anthropic.claude-opus-4-1-20250805-v1:0": false,
             "bedrock/openai.gpt-oss-120b-1:0": false,
             "bedrock/openai.gpt-oss-20b-1:0": false,
@@ -6229,7 +6317,21 @@
               "azure-anthropic/claude-sonnet-4-6",
               "azure-anthropic/claude-sonnet-4-5",
               "azure-anthropic/claude-opus-4-1",
-              "azure-anthropic/claude-haiku-4-5"
+              "azure-anthropic/claude-haiku-4-5",
+              "bedrock/anthropic.claude-fable-5-2",
+              "bedrock/anthropic.claude-opus-5-5",
+              "bedrock/anthropic.claude-sonnet-5-5",
+              "bedrock/anthropic.claude-haiku-5-5",
+              "bedrock/anthropic.claude-fable-5-1",
+              "bedrock/anthropic.claude-opus-5",
+              "bedrock/anthropic.claude-sonnet-5",
+              "bedrock/anthropic.claude-fable-5",
+              "bedrock/anthropic.claude-opus-4-8",
+              "bedrock/anthropic.claude-opus-4-7",
+              "bedrock/anthropic.claude-sonnet-4-6",
+              "bedrock/anthropic.claude-opus-4-6-v1",
+              "bedrock/anthropic.claude-opus-4-5-20251101-v1:0",
+              "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
             ]
           },
           "defaultValue": false,
@@ -6652,8 +6754,11 @@
               "nvidia/nemotron-3-nano-30b-a3b",
               "nvidia/nemotron-3-super-120b-a12b",
               "nvidia/nemotron-3-ultra-550b-a55b",
+              "muse-wonder-1.0",
               "muse-spark-1.3",
-              "muse-spark-1.1"
+              "muse-spark-1.1",
+              "muse-ember-1.1",
+              "muse-ember-1.0"
             ]
           },
           "defaultValue": 0.3,
@@ -7453,6 +7558,42 @@
             {
               "id": "untrash_thread_gmail",
               "label": "Untrash Thread"
+            },
+            {
+              "id": "modify_thread_gmail",
+              "label": "Modify Thread Labels"
+            },
+            {
+              "id": "batch_modify_gmail",
+              "label": "Batch Modify Labels"
+            },
+            {
+              "id": "get_attachment_gmail",
+              "label": "Get Attachment"
+            },
+            {
+              "id": "send_draft_gmail",
+              "label": "Send Draft"
+            },
+            {
+              "id": "list_history_gmail",
+              "label": "List History"
+            },
+            {
+              "id": "get_profile_gmail",
+              "label": "Get Profile"
+            },
+            {
+              "id": "list_filters_gmail",
+              "label": "List Filters"
+            },
+            {
+              "id": "get_vacation_gmail",
+              "label": "Get Vacation Settings"
+            },
+            {
+              "id": "list_send_as_gmail",
+              "label": "List Send-As Aliases"
             }
           ]
         },
@@ -7509,7 +7650,8 @@
             "value": [
               "edit_draft_gmail",
               "get_draft_gmail",
-              "delete_draft_gmail"
+              "delete_draft_gmail",
+              "send_draft_gmail"
             ]
           },
           "required": true
@@ -7849,7 +7991,8 @@
               "read_gmail",
               "search_gmail",
               "list_drafts_gmail",
-              "list_threads_gmail"
+              "list_threads_gmail",
+              "list_history_gmail"
             ]
           }
         },
@@ -8232,7 +8375,8 @@
             "value": [
               "get_thread_gmail",
               "trash_thread_gmail",
-              "untrash_thread_gmail"
+              "untrash_thread_gmail",
+              "modify_thread_gmail"
             ]
           },
           "required": true
@@ -8297,6 +8441,203 @@
           "condition": {
             "field": "operation",
             "value": "list_threads_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "searchLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Label IDs",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "search_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "includeSpamTrash",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Include Spam and Trash",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "search_gmail",
+              "list_threads_gmail"
+            ]
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "batchMessageIds",
+          "type": "long-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "neverDecoded": true,
+          "title": "Message IDs",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "modifyAddLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Labels to Add",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "batch_modify_gmail",
+              "modify_thread_gmail"
+            ]
+          },
+          "required": false
+        },
+        {
+          "id": "modifyRemoveLabelIds",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Labels to Remove",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "batch_modify_gmail",
+              "modify_thread_gmail"
+            ]
+          },
+          "required": false
+        },
+        {
+          "id": "attachmentMessageId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Message ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "attachmentId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Attachment ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "attachmentFileName",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "File Name",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "attachmentMimeType",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "MIME Type",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "startHistoryId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Start History ID",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": true
+        },
+        {
+          "id": "historyTypes",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "History Types",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "historyLabelId",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Label ID",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          },
+          "required": false
+        },
+        {
+          "id": "historyPageToken",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Page Token",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
           },
           "required": false
         },
@@ -8446,14 +8787,23 @@
           "gmail_list_threads_v2",
           "gmail_get_thread_v2",
           "gmail_trash_thread_v2",
-          "gmail_untrash_thread_v2"
+          "gmail_untrash_thread_v2",
+          "gmail_modify_thread_v2",
+          "gmail_batch_modify_v2",
+          "gmail_get_attachment_v2",
+          "gmail_send_draft_v2",
+          "gmail_list_history_v2",
+          "gmail_get_profile_v2",
+          "gmail_list_filters_v2",
+          "gmail_get_vacation_v2",
+          "gmail_list_send_as_v2"
         ],
         "selector": "operation"
       },
       "outputs": {
         "id": {
           "type": "string",
-          "description": "Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft)"
+          "description": "Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft, sent message ID for Send Draft)"
         },
         "threadId": {
           "type": "string",
@@ -8523,7 +8873,8 @@
             "value": [
               "search_gmail",
               "list_drafts_gmail",
-              "list_threads_gmail"
+              "list_threads_gmail",
+              "list_history_gmail"
             ]
           }
         },
@@ -8620,18 +8971,26 @@
         },
         "messages": {
           "type": "json",
-          "description": "Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body}]",
+          "description": "Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body, attachments[{attachmentId, filename, mimeType, size}]}]; Modify Thread Labels returns [{id, threadId, labelIds}]",
           "condition": {
             "field": "operation",
-            "value": "get_thread_gmail"
+            "value": [
+              "get_thread_gmail",
+              "modify_thread_gmail"
+            ]
           }
         },
         "historyId": {
           "type": "string",
-          "description": "ID of the last history record that modified the thread",
+          "description": "History ID: of the thread for thread operations, of the mailbox for Get Profile and List History",
           "condition": {
             "field": "operation",
-            "value": "get_thread_gmail"
+            "value": [
+              "get_thread_gmail",
+              "modify_thread_gmail",
+              "get_profile_gmail",
+              "list_history_gmail"
+            ]
           }
         },
         "trashed": {
@@ -8668,14 +9027,183 @@
         },
         "messageId": {
           "type": "string",
-          "description": "Gmail message ID for the draft",
+          "description": "Gmail message ID for the draft, or the message the attachment came from",
           "condition": {
             "field": "operation",
             "value": [
               "draft_gmail",
               "edit_draft_gmail",
-              "get_draft_gmail"
+              "get_draft_gmail",
+              "get_attachment_gmail"
             ]
+          }
+        },
+        "file": {
+          "type": "file",
+          "description": "Downloaded attachment",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "attachmentId": {
+          "type": "string",
+          "description": "Attachment ID",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "size": {
+          "type": "number",
+          "description": "Attachment size in bytes",
+          "condition": {
+            "field": "operation",
+            "value": "get_attachment_gmail"
+          }
+        },
+        "messageIds": {
+          "type": "array",
+          "description": "IDs of the messages that were relabeled",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "addedLabelIds": {
+          "type": "array",
+          "description": "Label IDs added to every message",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "removedLabelIds": {
+          "type": "array",
+          "description": "Label IDs removed from every message",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "modifiedCount": {
+          "type": "number",
+          "description": "Number of messages relabeled",
+          "condition": {
+            "field": "operation",
+            "value": "batch_modify_gmail"
+          }
+        },
+        "history": {
+          "type": "json",
+          "description": "History records [{id, messages, messagesAdded[{message}], messagesDeleted[{message}], labelsAdded[{message, labelIds}], labelsRemoved[{message, labelIds}]}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_history_gmail"
+          }
+        },
+        "emailAddress": {
+          "type": "string",
+          "description": "The account's email address",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "messagesTotal": {
+          "type": "number",
+          "description": "Total messages in the mailbox",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "threadsTotal": {
+          "type": "number",
+          "description": "Total threads in the mailbox",
+          "condition": {
+            "field": "operation",
+            "value": "get_profile_gmail"
+          }
+        },
+        "filters": {
+          "type": "json",
+          "description": "Filters [{id, criteria: {from, to, subject, query, negatedQuery, hasAttachment, excludeChats, size, sizeComparison}, action: {addLabelIds, removeLabelIds, forward}}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_filters_gmail"
+          }
+        },
+        "enableAutoReply": {
+          "type": "boolean",
+          "description": "Whether the vacation auto-reply is on",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseSubject": {
+          "type": "string",
+          "description": "Vacation auto-reply subject",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseBodyPlainText": {
+          "type": "string",
+          "description": "Vacation auto-reply plain-text body",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "responseBodyHtml": {
+          "type": "string",
+          "description": "Vacation auto-reply HTML body",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "restrictToContacts": {
+          "type": "boolean",
+          "description": "Whether auto-replies go only to contacts",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "restrictToDomain": {
+          "type": "boolean",
+          "description": "Whether auto-replies go only to the account's domain",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Vacation start time in epoch milliseconds",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Vacation end time in epoch milliseconds",
+          "condition": {
+            "field": "operation",
+            "value": "get_vacation_gmail"
+          }
+        },
+        "sendAs": {
+          "type": "json",
+          "description": "Send-as addresses [{sendAsEmail, displayName, replyToAddress, signature, isPrimary, isDefault, treatAsAlias, verificationStatus}]",
+          "condition": {
+            "field": "operation",
+            "value": "list_send_as_gmail"
           }
         },
         "email_id": {
@@ -8918,6 +9446,73 @@
             "id",
             "untrashed"
           ]
+        },
+        "modify_thread_gmail": {
+          "names": [
+            "id",
+            "messages",
+            "historyId"
+          ]
+        },
+        "batch_modify_gmail": {
+          "names": [
+            "messageIds",
+            "addedLabelIds",
+            "removedLabelIds",
+            "modifiedCount"
+          ]
+        },
+        "get_attachment_gmail": {
+          "names": [
+            "messageId",
+            "file",
+            "attachmentId",
+            "size"
+          ]
+        },
+        "send_draft_gmail": {
+          "names": [
+            "id",
+            "threadId",
+            "labelIds"
+          ]
+        },
+        "list_history_gmail": {
+          "names": [
+            "nextPageToken",
+            "historyId",
+            "history"
+          ]
+        },
+        "get_profile_gmail": {
+          "names": [
+            "historyId",
+            "emailAddress",
+            "messagesTotal",
+            "threadsTotal"
+          ]
+        },
+        "list_filters_gmail": {
+          "names": [
+            "filters"
+          ]
+        },
+        "get_vacation_gmail": {
+          "names": [
+            "enableAutoReply",
+            "responseSubject",
+            "responseBodyPlainText",
+            "responseBodyHtml",
+            "restrictToContacts",
+            "restrictToDomain",
+            "startTime",
+            "endTime"
+          ]
+        },
+        "list_send_as_gmail": {
+          "names": [
+            "sendAs"
+          ]
         }
       },
       "effect": "write",
@@ -8928,7 +9523,13 @@
         "list_drafts_gmail": "read",
         "get_draft_gmail": "read",
         "list_threads_gmail": "read",
-        "get_thread_gmail": "read"
+        "get_thread_gmail": "read",
+        "get_attachment_gmail": "read",
+        "list_history_gmail": "read",
+        "get_profile_gmail": "read",
+        "list_filters_gmail": "read",
+        "get_vacation_gmail": "read",
+        "list_send_as_gmail": "read"
       },
       "triggerAllowed": true,
       "triggers": {
@@ -9017,6 +9618,46 @@
             {
               "id": "delete_spreadsheet",
               "label": "Delete Spreadsheet"
+            },
+            {
+              "id": "add_sheet",
+              "label": "Add Sheet"
+            },
+            {
+              "id": "update_sheet_properties",
+              "label": "Update Sheet Properties"
+            },
+            {
+              "id": "insert_dimension",
+              "label": "Insert Rows or Columns"
+            },
+            {
+              "id": "delete_columns",
+              "label": "Delete Columns"
+            },
+            {
+              "id": "find_replace",
+              "label": "Find and Replace"
+            },
+            {
+              "id": "sort_range",
+              "label": "Sort Range"
+            },
+            {
+              "id": "format_cells",
+              "label": "Format Cells"
+            },
+            {
+              "id": "delete_duplicates",
+              "label": "Remove Duplicates"
+            },
+            {
+              "id": "trim_whitespace",
+              "label": "Trim Whitespace"
+            },
+            {
+              "id": "set_data_validation",
+              "label": "Set Data Validation"
             }
           ]
         },
@@ -9607,10 +10248,58 @@
             "field": "operation",
             "value": [
               "delete_rows",
-              "delete_sheet"
+              "delete_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           },
-          "required": true
+          "required": {
+            "field": "operation",
+            "value": [
+              "delete_rows",
+              "delete_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
+            ]
+          }
+        },
+        {
+          "id": "dimension",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Insert",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          },
+          "valueDefault": {
+            "constant": "ROWS"
+          },
+          "options": [
+            {
+              "id": "ROWS",
+              "label": "Rows"
+            },
+            {
+              "id": "COLUMNS",
+              "label": "Columns"
+            }
+          ]
         },
         {
           "id": "startIndex",
@@ -9618,11 +10307,15 @@
           "valueKind": "string",
           "storage": "native",
           "acceptsNumber": true,
-          "title": "Start Row Index",
+          "title": "Start Index",
           "surface": "action",
           "condition": {
             "field": "operation",
-            "value": "delete_rows"
+            "value": [
+              "delete_rows",
+              "insert_dimension",
+              "delete_columns"
+            ]
           },
           "required": true
         },
@@ -9632,13 +10325,731 @@
           "valueKind": "string",
           "storage": "native",
           "acceptsNumber": true,
-          "title": "End Row Index",
+          "title": "End Index",
           "surface": "action",
           "condition": {
             "field": "operation",
-            "value": "delete_rows"
+            "value": [
+              "delete_rows",
+              "insert_dimension",
+              "delete_columns"
+            ]
           },
           "required": true
+        },
+        {
+          "id": "inheritFromBefore",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Copy Formatting From Before",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "sheetTitle",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Sheet Name",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "add_sheet",
+              "update_sheet_properties"
+            ]
+          },
+          "required": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        {
+          "id": "sheetIndex",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Tab Position",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "add_sheet",
+              "update_sheet_properties"
+            ]
+          }
+        },
+        {
+          "id": "frozenRowCount",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Frozen Rows",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "frozenColumnCount",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Frozen Columns",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "tabColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Tab Color",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          }
+        },
+        {
+          "id": "hidden",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Visibility",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "update_sheet_properties"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "Hide sheet"
+            },
+            {
+              "id": "false",
+              "label": "Show sheet"
+            }
+          ]
+        },
+        {
+          "id": "find",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Find",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "required": true
+        },
+        {
+          "id": "replacement",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Replace With",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        {
+          "id": "range",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Range",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
+            ]
+          },
+          "required": {
+            "field": "operation",
+            "value": "set_data_validation"
+          }
+        },
+        {
+          "id": "matchCase",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Match Case",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "matchEntireCell",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Match Entire Cell",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "searchByRegex",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Use Regular Expression",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "includeFormulas",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Search Formulas",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "sortColumn",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Sort By Column",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          },
+          "required": true
+        },
+        {
+          "id": "sortOrder",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Sort Order",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          },
+          "valueDefault": {
+            "constant": "ASCENDING"
+          },
+          "options": [
+            {
+              "id": "ASCENDING",
+              "label": "Ascending (A→Z)"
+            },
+            {
+              "id": "DESCENDING",
+              "label": "Descending (Z→A)"
+            }
+          ]
+        },
+        {
+          "id": "bold",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Bold",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "italic",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Italic",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "underline",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Underline",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "strikethrough",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Strikethrough",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "true",
+              "label": "On"
+            },
+            {
+              "id": "false",
+              "label": "Off"
+            }
+          ]
+        },
+        {
+          "id": "backgroundColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Background Color",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "textColor",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Text Color",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "fontSize",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Font Size",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "fontFamily",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Font",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          }
+        },
+        {
+          "id": "horizontalAlignment",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Horizontal Alignment",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "LEFT",
+              "label": "Left"
+            },
+            {
+              "id": "CENTER",
+              "label": "Center"
+            },
+            {
+              "id": "RIGHT",
+              "label": "Right"
+            }
+          ]
+        },
+        {
+          "id": "verticalAlignment",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Vertical Alignment",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "TOP",
+              "label": "Top"
+            },
+            {
+              "id": "MIDDLE",
+              "label": "Middle"
+            },
+            {
+              "id": "BOTTOM",
+              "label": "Bottom"
+            }
+          ]
+        },
+        {
+          "id": "wrapStrategy",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Text Wrapping",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "OVERFLOW_CELL",
+              "label": "Overflow"
+            },
+            {
+              "id": "WRAP",
+              "label": "Wrap"
+            },
+            {
+              "id": "CLIP",
+              "label": "Clip"
+            }
+          ]
+        },
+        {
+          "id": "numberFormatType",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Number Format",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells"
+          },
+          "valueDefault": {
+            "constant": "keep"
+          },
+          "options": [
+            {
+              "id": "keep",
+              "label": "Keep as is"
+            },
+            {
+              "id": "TEXT",
+              "label": "Text"
+            },
+            {
+              "id": "NUMBER",
+              "label": "Number"
+            },
+            {
+              "id": "PERCENT",
+              "label": "Percent"
+            },
+            {
+              "id": "CURRENCY",
+              "label": "Currency"
+            },
+            {
+              "id": "DATE",
+              "label": "Date"
+            },
+            {
+              "id": "TIME",
+              "label": "Time"
+            },
+            {
+              "id": "DATE_TIME",
+              "label": "Date and Time"
+            },
+            {
+              "id": "SCIENTIFIC",
+              "label": "Scientific"
+            }
+          ]
+        },
+        {
+          "id": "numberFormatPattern",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Number Format Pattern",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "format_cells",
+            "and": {
+              "field": "numberFormatType",
+              "value": "keep",
+              "not": true
+            }
+          }
+        },
+        {
+          "id": "comparisonColumns",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Compare Columns",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "delete_duplicates"
+          }
+        },
+        {
+          "id": "validationType",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Validation",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation"
+          },
+          "valueDefault": {
+            "constant": "list"
+          },
+          "options": [
+            {
+              "id": "list",
+              "label": "Dropdown list"
+            },
+            {
+              "id": "checkbox",
+              "label": "Checkbox"
+            },
+            {
+              "id": "clear",
+              "label": "Clear validation"
+            }
+          ]
+        },
+        {
+          "id": "listValues",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Dropdown Options",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "list"
+            }
+          },
+          "required": true
+        },
+        {
+          "id": "strict",
+          "type": "switch",
+          "valueKind": "boolean",
+          "storage": "native",
+          "title": "Reject Invalid Input",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "clear",
+              "not": true
+            }
+          },
+          "valueShape": "boolean"
+        },
+        {
+          "id": "inputMessage",
+          "type": "short-input",
+          "valueKind": "string",
+          "storage": "native",
+          "acceptsNumber": true,
+          "title": "Help Text",
+          "mode": "advanced",
+          "surface": "action",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation",
+            "and": {
+              "field": "validationType",
+              "value": "clear",
+              "not": true
+            }
+          }
         },
         {
           "id": "triggerCredentials",
@@ -9815,7 +11226,17 @@
           "google_sheets_copy_sheet_v2",
           "google_sheets_delete_rows_v2",
           "google_sheets_delete_sheet_v2",
-          "google_sheets_delete_spreadsheet_v2"
+          "google_sheets_delete_spreadsheet_v2",
+          "google_sheets_add_sheet_v2",
+          "google_sheets_update_sheet_properties_v2",
+          "google_sheets_insert_dimension_v2",
+          "google_sheets_delete_columns_v2",
+          "google_sheets_find_replace_v2",
+          "google_sheets_sort_range_v2",
+          "google_sheets_format_cells_v2",
+          "google_sheets_delete_duplicates_v2",
+          "google_sheets_trim_whitespace_v2",
+          "google_sheets_set_data_validation_v2"
         ],
         "selector": "operation"
       },
@@ -9842,6 +11263,14 @@
         "values": {
           "type": "json",
           "description": "Cell values as 2D array",
+          "condition": {
+            "field": "operation",
+            "value": "read"
+          }
+        },
+        "mayBeTruncated": {
+          "type": "boolean",
+          "description": "Present when no cell range was given: true when the data reaches row 1000 or column Z of the default A1:Z1000 range, so the sheet may hold more",
           "condition": {
             "field": "operation",
             "value": "read"
@@ -9952,19 +11381,30 @@
               "batch_clear",
               "delete_rows",
               "delete_sheet",
-              "delete_spreadsheet"
+              "delete_spreadsheet",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         },
         "title": {
           "type": "string",
-          "description": "Spreadsheet title (or copied sheet title for copy_sheet)",
+          "description": "Spreadsheet title (or the sheet title for copy_sheet and add_sheet)",
           "condition": {
             "field": "operation",
             "value": [
               "get_info",
               "create",
-              "copy_sheet"
+              "copy_sheet",
+              "add_sheet"
             ]
           }
         },
@@ -10064,21 +11504,170 @@
         },
         "sheetId": {
           "type": "number",
-          "description": "ID of the copied sheet in the destination, or the sheet the rows were deleted from",
+          "description": "ID of the copied or added sheet, or of the sheet the operation acted on",
           "condition": {
             "field": "operation",
             "value": [
               "copy_sheet",
-              "delete_rows"
+              "delete_rows",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         },
         "index": {
           "type": "number",
-          "description": "Position/index of the copied sheet",
+          "description": "Position/index of the copied or added sheet",
           "condition": {
             "field": "operation",
-            "value": "copy_sheet"
+            "value": [
+              "copy_sheet",
+              "add_sheet"
+            ]
+          }
+        },
+        "rowCount": {
+          "type": "number",
+          "description": "Rows in the added sheet",
+          "condition": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        "columnCount": {
+          "type": "number",
+          "description": "Columns in the added sheet",
+          "condition": {
+            "field": "operation",
+            "value": "add_sheet"
+          }
+        },
+        "updatedFields": {
+          "type": "json",
+          "description": "The sheet properties or cell format fields that were changed",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "update_sheet_properties",
+              "format_cells"
+            ]
+          }
+        },
+        "dimension": {
+          "type": "string",
+          "description": "ROWS or COLUMNS",
+          "condition": {
+            "field": "operation",
+            "value": "insert_dimension"
+          }
+        },
+        "startIndex": {
+          "type": "number",
+          "description": "Start index of the inserted or deleted range (inclusive)",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "insert_dimension",
+              "delete_columns"
+            ]
+          }
+        },
+        "endIndex": {
+          "type": "number",
+          "description": "End index of the inserted or deleted range (exclusive)",
+          "condition": {
+            "field": "operation",
+            "value": [
+              "insert_dimension",
+              "delete_columns"
+            ]
+          }
+        },
+        "occurrencesChanged": {
+          "type": "number",
+          "description": "Number of occurrences replaced",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "valuesChanged": {
+          "type": "number",
+          "description": "Number of non-formula cells changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "formulasChanged": {
+          "type": "number",
+          "description": "Number of formula cells changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "rowsChanged": {
+          "type": "number",
+          "description": "Number of rows changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "sheetsChanged": {
+          "type": "number",
+          "description": "Number of sheets changed",
+          "condition": {
+            "field": "operation",
+            "value": "find_replace"
+          }
+        },
+        "sortColumn": {
+          "type": "string",
+          "description": "Column the rows were sorted by",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          }
+        },
+        "sortOrder": {
+          "type": "string",
+          "description": "ASCENDING or DESCENDING",
+          "condition": {
+            "field": "operation",
+            "value": "sort_range"
+          }
+        },
+        "duplicatesRemovedCount": {
+          "type": "number",
+          "description": "Number of duplicate rows removed",
+          "condition": {
+            "field": "operation",
+            "value": "delete_duplicates"
+          }
+        },
+        "cellsChangedCount": {
+          "type": "number",
+          "description": "Number of cells whose whitespace was trimmed",
+          "condition": {
+            "field": "operation",
+            "value": "trim_whitespace"
+          }
+        },
+        "validationType": {
+          "type": "string",
+          "description": "list, checkbox or clear",
+          "condition": {
+            "field": "operation",
+            "value": "set_data_validation"
           }
         },
         "sheetType": {
@@ -10144,7 +11733,17 @@
               "batch_update",
               "batch_clear",
               "delete_rows",
-              "delete_sheet"
+              "delete_sheet",
+              "add_sheet",
+              "update_sheet_properties",
+              "insert_dimension",
+              "delete_columns",
+              "find_replace",
+              "sort_range",
+              "format_cells",
+              "delete_duplicates",
+              "trim_whitespace",
+              "set_data_validation"
             ]
           }
         }
@@ -10161,6 +11760,7 @@
             "sheetName",
             "range",
             "values",
+            "mayBeTruncated",
             "majorDimension",
             "metadata"
           ],
@@ -10287,6 +11887,103 @@
           "names": [
             "spreadsheetId",
             "deleted"
+          ]
+        },
+        "add_sheet": {
+          "names": [
+            "spreadsheetId",
+            "title",
+            "sheetId",
+            "index",
+            "rowCount",
+            "columnCount",
+            "metadata"
+          ],
+          "nullable": [
+            "title",
+            "sheetId",
+            "index",
+            "rowCount",
+            "columnCount"
+          ]
+        },
+        "update_sheet_properties": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "updatedFields",
+            "metadata"
+          ]
+        },
+        "insert_dimension": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "dimension",
+            "startIndex",
+            "endIndex",
+            "metadata"
+          ]
+        },
+        "delete_columns": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "startIndex",
+            "endIndex",
+            "metadata"
+          ]
+        },
+        "find_replace": {
+          "names": [
+            "spreadsheetId",
+            "occurrencesChanged",
+            "valuesChanged",
+            "formulasChanged",
+            "rowsChanged",
+            "sheetsChanged",
+            "metadata"
+          ]
+        },
+        "sort_range": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "sortColumn",
+            "sortOrder",
+            "metadata"
+          ]
+        },
+        "format_cells": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "updatedFields",
+            "metadata"
+          ]
+        },
+        "delete_duplicates": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "duplicatesRemovedCount",
+            "metadata"
+          ]
+        },
+        "trim_whitespace": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "cellsChangedCount",
+            "metadata"
+          ]
+        },
+        "set_data_validation": {
+          "names": [
+            "spreadsheetId",
+            "sheetId",
+            "validationType",
+            "metadata"
           ]
         }
       },
@@ -11356,6 +13053,10 @@
               "label": "qwen3.7-plus"
             },
             {
+              "id": "gpt-6.3-astra",
+              "label": "gpt-6.3-astra"
+            },
+            {
               "id": "gpt-6.2-astra",
               "label": "gpt-6.2-astra"
             },
@@ -11892,6 +13593,18 @@
               "label": "nvidia/nemotron-3-ultra-550b-a55b"
             },
             {
+              "id": "muse-ember-1.1",
+              "label": "muse-ember-1.1"
+            },
+            {
+              "id": "muse-ember-1.0",
+              "label": "muse-ember-1.0"
+            },
+            {
+              "id": "muse-wonder-1.0",
+              "label": "muse-wonder-1.0"
+            },
+            {
               "id": "muse-spark-1.3",
               "label": "muse-spark-1.3"
             },
@@ -12375,6 +14088,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -12509,6 +14223,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -12665,6 +14382,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -12799,6 +14517,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -12948,6 +14669,7 @@
             "qwen3.8-flash": true,
             "qwen3.8-27b": true,
             "qwen3.7-plus": true,
+            "gpt-6.3-astra": true,
             "gpt-6.2-astra": true,
             "gpt-6.2-sol": true,
             "gpt-6.1-terra": true,
@@ -13082,6 +14804,9 @@
             "sakana-namazu-v1.0": true,
             "nvidia/nemotron-3.5-lightning-30b-a3b": true,
             "nvidia/nemotron-3-ultra-550b-a55b": true,
+            "muse-ember-1.1": true,
+            "muse-ember-1.0": true,
+            "muse-wonder-1.0": true,
             "muse-spark-1.3": true,
             "muse-spark-1.1": true,
             "kimi-k3.1-pro": true,
@@ -13236,6 +14961,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -13370,6 +15096,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -13519,6 +15248,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -13653,6 +15383,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -13801,6 +15534,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -13935,6 +15669,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -14085,6 +15822,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -14219,6 +15957,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -14367,6 +16108,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -14501,6 +16243,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -14664,6 +16409,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -14798,6 +16544,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -14907,6 +16656,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -15041,6 +16791,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -15143,6 +16896,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -15277,6 +17031,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -15380,6 +17137,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -15514,6 +17272,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -15617,6 +17378,7 @@
             "qwen3.8-flash": false,
             "qwen3.8-27b": false,
             "qwen3.7-plus": false,
+            "gpt-6.3-astra": false,
             "gpt-6.2-astra": false,
             "gpt-6.2-sol": false,
             "gpt-6.1-terra": false,
@@ -15751,6 +17513,9 @@
             "sakana-namazu-v1.0": false,
             "nvidia/nemotron-3.5-lightning-30b-a3b": false,
             "nvidia/nemotron-3-ultra-550b-a55b": false,
+            "muse-ember-1.1": false,
+            "muse-ember-1.0": false,
+            "muse-wonder-1.0": false,
             "muse-spark-1.3": false,
             "muse-spark-1.1": false,
             "kimi-k3.1-pro": false,
@@ -34280,6 +36045,10 @@
       "type": "gmail_v2",
       "operation": "archive_gmail"
     },
+    "gmail.batchModifyLabels": {
+      "type": "gmail_v2",
+      "operation": "batch_modify_gmail"
+    },
     "gmail.createLabel": {
       "type": "gmail_v2",
       "operation": "create_label_gmail"
@@ -34304,21 +36073,45 @@
       "type": "gmail_v2",
       "operation": "edit_draft_gmail"
     },
+    "gmail.getAttachment": {
+      "type": "gmail_v2",
+      "operation": "get_attachment_gmail"
+    },
     "gmail.getDraft": {
       "type": "gmail_v2",
       "operation": "get_draft_gmail"
+    },
+    "gmail.getProfile": {
+      "type": "gmail_v2",
+      "operation": "get_profile_gmail"
     },
     "gmail.getThread": {
       "type": "gmail_v2",
       "operation": "get_thread_gmail"
     },
+    "gmail.getVacationSettings": {
+      "type": "gmail_v2",
+      "operation": "get_vacation_gmail"
+    },
     "gmail.listDrafts": {
       "type": "gmail_v2",
       "operation": "list_drafts_gmail"
     },
+    "gmail.listFilters": {
+      "type": "gmail_v2",
+      "operation": "list_filters_gmail"
+    },
+    "gmail.listHistory": {
+      "type": "gmail_v2",
+      "operation": "list_history_gmail"
+    },
     "gmail.listLabels": {
       "type": "gmail_v2",
       "operation": "list_labels_gmail"
+    },
+    "gmail.listSendAsAliases": {
+      "type": "gmail_v2",
+      "operation": "list_send_as_gmail"
     },
     "gmail.listThreads": {
       "type": "gmail_v2",
@@ -34331,6 +36124,10 @@
     "gmail.markAsUnread": {
       "type": "gmail_v2",
       "operation": "mark_unread_gmail"
+    },
+    "gmail.modifyThreadLabels": {
+      "type": "gmail_v2",
+      "operation": "modify_thread_gmail"
     },
     "gmail.moveEmail": {
       "type": "gmail_v2",
@@ -34347,6 +36144,10 @@
     "gmail.searchEmail": {
       "type": "gmail_v2",
       "operation": "search_gmail"
+    },
+    "gmail.sendDraft": {
+      "type": "gmail_v2",
+      "operation": "send_draft_gmail"
     },
     "gmail.sendEmail": {
       "type": "gmail_v2",
@@ -34367,6 +36168,10 @@
     "gmail.updateLabel": {
       "type": "gmail_v2",
       "operation": "update_label_gmail"
+    },
+    "googleSheets.addSheet": {
+      "type": "google_sheets_v2",
+      "operation": "add_sheet"
     },
     "googleSheets.appendData": {
       "type": "google_sheets_v2",
@@ -34396,6 +36201,10 @@
       "type": "google_sheets_v2",
       "operation": "create"
     },
+    "googleSheets.deleteColumns": {
+      "type": "google_sheets_v2",
+      "operation": "delete_columns"
+    },
     "googleSheets.deleteRows": {
       "type": "google_sheets_v2",
       "operation": "delete_rows"
@@ -34408,17 +36217,49 @@
       "type": "google_sheets_v2",
       "operation": "delete_spreadsheet"
     },
+    "googleSheets.findAndReplace": {
+      "type": "google_sheets_v2",
+      "operation": "find_replace"
+    },
+    "googleSheets.formatCells": {
+      "type": "google_sheets_v2",
+      "operation": "format_cells"
+    },
     "googleSheets.getSpreadsheetInfo": {
       "type": "google_sheets_v2",
       "operation": "get_info"
+    },
+    "googleSheets.insertRowsOrColumns": {
+      "type": "google_sheets_v2",
+      "operation": "insert_dimension"
     },
     "googleSheets.readData": {
       "type": "google_sheets_v2",
       "operation": "read"
     },
+    "googleSheets.removeDuplicates": {
+      "type": "google_sheets_v2",
+      "operation": "delete_duplicates"
+    },
+    "googleSheets.setDataValidation": {
+      "type": "google_sheets_v2",
+      "operation": "set_data_validation"
+    },
+    "googleSheets.sortRange": {
+      "type": "google_sheets_v2",
+      "operation": "sort_range"
+    },
+    "googleSheets.trimWhitespace": {
+      "type": "google_sheets_v2",
+      "operation": "trim_whitespace"
+    },
     "googleSheets.updateData": {
       "type": "google_sheets_v2",
       "operation": "update"
+    },
+    "googleSheets.updateSheetProperties": {
+      "type": "google_sheets_v2",
+      "operation": "update_sheet_properties"
     },
     "googleSheets.writeData": {
       "type": "google_sheets_v2",

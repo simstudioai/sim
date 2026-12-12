@@ -1,4 +1,5 @@
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { readGoogleCalendarFailure } from '@/tools/google_calendar/errors'
 import {
   CALENDAR_API_BASE,
   type CalendarAttendee,
@@ -32,11 +33,11 @@ async function inviteAttendees(
 ): Promise<InviteResult> {
   const existingEvent: GoogleCalendarApiEventResponse = await response.json()
 
-  if (!existingEvent.start || !existingEvent.end || !existingEvent.summary) {
-    throw new Error('Existing event is missing required fields (start, end, or summary)')
+  if (!existingEvent.start || !existingEvent.end) {
+    throw new Error('Existing event is missing required fields (start or end)')
   }
 
-  const newAttendeeList = normalizeAttendees(params?.attendees).map((attendee) => attendee.email)
+  const newAttendeeList = normalizeAttendees(params?.attendees)
   const existingAttendees: CalendarAttendee[] = existingEvent.attendees ?? []
   const shouldReplace =
     params?.replaceExisting === true || String(params?.replaceExisting) === 'true'
@@ -46,16 +47,19 @@ async function inviteAttendees(
   )
   const newAttendeesAdded = shouldReplace
     ? newAttendeeList.length
-    : newAttendeeList.filter((email) => !existingEmails.has(email.toLowerCase())).length
+    : newAttendeeList.filter(({ email }) => !existingEmails.has(email.toLowerCase())).length
 
   let finalAttendees: CalendarAttendee[]
   if (shouldReplace) {
-    finalAttendees = newAttendeeList.map((email) => ({ email, responseStatus: 'needsAction' }))
+    finalAttendees = newAttendeeList.map((attendee) => ({
+      ...attendee,
+      responseStatus: 'needsAction',
+    }))
   } else {
     finalAttendees = [...existingAttendees]
-    for (const email of newAttendeeList) {
-      if (!existingEmails.has(email.toLowerCase())) {
-        finalAttendees.push({ email, responseStatus: 'needsAction' })
+    for (const attendee of newAttendeeList) {
+      if (!existingEmails.has(attendee.email.toLowerCase())) {
+        finalAttendees.push({ ...attendee, responseStatus: 'needsAction' })
       }
     }
   }
@@ -91,8 +95,9 @@ async function inviteAttendees(
   })
 
   if (!putResponse.ok) {
-    const errorData = await putResponse.json().catch(() => null)
-    throw new Error(errorData?.error?.message || 'Failed to invite attendees to calendar event')
+    throw new Error(
+      await readGoogleCalendarFailure(putResponse, 'Failed to invite attendees to calendar event')
+    )
   }
 
   const data: GoogleCalendarApiEventResponse = await putResponse.json()
@@ -176,11 +181,11 @@ export const inviteTool: ToolConfig<GoogleCalendarInviteParams, GoogleCalendarIn
 
     let baseMessage: string
     if (shouldReplace) {
-      baseMessage = `Successfully updated event "${data.summary}" with ${totalAttendees} attendee${totalAttendees !== 1 ? 's' : ''}`
+      baseMessage = `Successfully updated event "${data.summary ?? '(no title)'}" with ${totalAttendees} attendee${totalAttendees !== 1 ? 's' : ''}`
     } else if (newAttendeesAdded > 0) {
-      baseMessage = `Successfully added ${newAttendeesAdded} new attendee${newAttendeesAdded !== 1 ? 's' : ''} to event "${data.summary}" (total: ${totalAttendees})`
+      baseMessage = `Successfully added ${newAttendeesAdded} new attendee${newAttendeesAdded !== 1 ? 's' : ''} to event "${data.summary ?? '(no title)'}" (total: ${totalAttendees})`
     } else {
-      baseMessage = `No new attendees added to event "${data.summary}" - all specified attendees were already invited (total: ${totalAttendees})`
+      baseMessage = `No new attendees added to event "${data.summary ?? '(no title)'}" - all specified attendees were already invited (total: ${totalAttendees})`
     }
 
     const emailNote =

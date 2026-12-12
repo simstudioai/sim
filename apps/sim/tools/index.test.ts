@@ -1268,6 +1268,73 @@ describe('executeTool Function', () => {
     })
   })
 
+  describe('a connection missing a scope the tool needs', () => {
+    const toolId = 'test_optional_scope'
+    const run = async (missingScopes: string[] | undefined, status: number, inProcess = false) => {
+      mockResolveExecutorCredentialToken.mockResolvedValue({
+        accessToken: 'oauth-token',
+        credentialType: 'oauth',
+        ...(missingScopes ? { missingScopes } : {}),
+      })
+      mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '93.184.216.34' })
+      mockSecureFetchWithPinnedIP.mockResolvedValue(
+        toSecureFetchResponse(Response.json({ error: { message: 'Access is denied' } }, { status }))
+      )
+      mockExecuteInternalToolOperation.mockResolvedValue(
+        Response.json({ error: { message: 'Access is denied' } }, { status })
+      )
+      ;(tools as Record<string, unknown>)[toolId] = {
+        id: toolId,
+        name: 'Optional scope fixture',
+        description: 'A tool needing a scope older connections lack',
+        version: '1.0.0',
+        errorExtractor: 'nested-error-object',
+        oauth: { required: true, provider: 'outlook', requiredScopes: ['MailboxSettings.Read'] },
+        params: {},
+        ...(inProcess
+          ? { operation: { input: () => ({}) } }
+          : { request: { url: 'https://graph.example.com/', method: 'GET', headers: () => ({}) } }),
+        transformResponse: async () => ({ success: true, output: {} }),
+      }
+      try {
+        return await executeTool(
+          toolId,
+          { credential: 'cred-1' },
+          {
+            executionContext: createToolExecutionContext({
+              userId: 'user-1',
+              workspaceId: 'workspace-456',
+              workflowId: 'workflow-1',
+              executionId: 'execution-1',
+            }),
+          }
+        )
+      } finally {
+        Reflect.deleteProperty(tools, toolId)
+      }
+    }
+
+    it.each([401, 403])(
+      'asks for a reconnect when the provider refuses it with %i',
+      async (status) => {
+        const result = await run(['MailboxSettings.Read'], status)
+        expect(result.success).toBe(false)
+        expect(result.error).toContain('Reconnect Outlook')
+        expect(result.error).toContain('Access is denied')
+        expect(result.output).toMatchObject({ status })
+      }
+    )
+
+    it('asks for a reconnect when an in-process operation is refused', async () => {
+      expect((await run(['MailboxSettings.Read'], 403, true)).error).toContain('Reconnect Outlook')
+    })
+
+    it('keeps the provider error when no scope is missing or the refusal is something else', async () => {
+      expect((await run(undefined, 403)).error).toContain('Access is denied')
+      expect((await run(['MailboxSettings.Read'], 404)).error).toContain('Access is denied')
+    })
+  })
+
   it('executes registered internal tools in process through the shared provider operation', async () => {
     mockExecuteInternalToolOperation.mockResolvedValueOnce(
       Response.json({

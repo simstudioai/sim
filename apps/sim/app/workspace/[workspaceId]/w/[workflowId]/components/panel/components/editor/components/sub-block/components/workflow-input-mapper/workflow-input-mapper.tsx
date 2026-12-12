@@ -91,7 +91,7 @@ export function WorkflowInputMapper({
   if (inputFields.length === 0) {
     return (
       <div className='rounded-md border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] p-4 text-center text-[var(--text-muted)] text-sm'>
-        This workflow has no custom input fields
+        This workflow has no inputs
       </div>
     )
   }

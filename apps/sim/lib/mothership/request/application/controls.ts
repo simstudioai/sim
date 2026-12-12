@@ -99,8 +99,7 @@ async function resolveAbortContext({
    * An owner may stop a run already admitted for them even after their account is blocked. A
    * blocked account cannot admit a run, so a Stop recorded ahead of admission keeps the ban check.
    */
-  if (run?.chatId)
-    return resolveAdmittedRunContext(principal, input, run, { allowBlockedOwner: true })
+  if (run?.chatId) return resolveAdmittedRunContext(principal, input, run, { allowWithheld: true })
   if (input.chatId) {
     const chat = await resolveOwnedChatContext(principal, input.chatId)
     if (input.workspaceId && input.workspaceId !== chat.workspaceId) {
@@ -158,7 +157,7 @@ export const abortRun = defineAuthorizedChatUseCase({
       principal,
       { ...input, workspaceId, organizationId },
       run,
-      { allowBlockedOwner: true }
+      { allowWithheld: true }
     )
     /** Read alongside the signals, which need none of it. */
     const work = readStoppedRunWork(streamId, userId)

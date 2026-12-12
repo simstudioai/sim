@@ -65,20 +65,20 @@ export function LiveMemberIntegrations({
   const status = inventory.error ? (
     <SettingsQueryErrorState
       error={inventory.error}
-      fallback='Could not load your connections'
+      fallback='Failed to load your connections'
       isRetrying={inventory.isFetching}
       onRetry={() => void inventory.refetch()}
       variant='inline'
     />
   ) : !inventory.data ? (
-    <SettingsEmptyState variant='inline'>Loading your connections</SettingsEmptyState>
+    <SettingsEmptyState variant='inline'>Loading your connections...</SettingsEmptyState>
   ) : null
   const errors = (
     <>
       {policies.error && (
         <SettingsQueryErrorState
           error={policies.error}
-          fallback='Could not load Search connections'
+          fallback='Failed to load Search connections'
           isRetrying={policies.isFetching}
           onRetry={() => void policies.refetch()}
           variant='inline'
@@ -87,7 +87,7 @@ export function LiveMemberIntegrations({
       {secrets.error && (
         <SettingsQueryErrorState
           error={secrets.error}
-          fallback='Could not load secret connections'
+          fallback='Failed to load secret connections'
           isRetrying={secrets.isFetching}
           onRetry={() => void secrets.refetch()}
           variant='inline'
@@ -129,14 +129,14 @@ export function LiveMemberIntegrations({
               ) : (
                 <SettingsEmptyState variant='inline'>
                   {secrets.isPending
-                    ? 'Loading connection'
+                    ? 'Loading connection...'
                     : 'This integration is no longer available.'}
                 </SettingsEmptyState>
               )
             ) : (
               <SettingsEmptyState variant='inline'>
                 {policies.isPending
-                  ? 'Loading connection'
+                  ? 'Loading connection...'
                   : 'This integration is no longer available.'}
               </SettingsEmptyState>
             )}
@@ -197,7 +197,7 @@ export function LiveMemberIntegrations({
           ))}
           {!visible.length && !showSecrets && policies.isSuccess && secrets.isSuccess && (
             <SettingsEmptyState variant='inline'>
-              {query ? 'No matching integrations' : 'No integrations available'}
+              {query ? 'No integrations found' : 'No integrations available'}
             </SettingsEmptyState>
           )}
         </div>

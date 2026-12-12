@@ -277,6 +277,7 @@ import {
   MicrosoftExcelV2Block,
   MicrosoftExcelV2BlockMeta,
 } from '@/blocks/blocks/microsoft_excel'
+import { MicrosoftOneNoteBlock, MicrosoftOneNoteBlockMeta } from '@/blocks/blocks/microsoft_onenote'
 import { MicrosoftPlannerBlock, MicrosoftPlannerBlockMeta } from '@/blocks/blocks/microsoft_planner'
 import { MicrosoftTeamsBlock, MicrosoftTeamsBlockMeta } from '@/blocks/blocks/microsoft_teams'
 import { MicrosoftWordBlock, MicrosoftWordBlockMeta } from '@/blocks/blocks/microsoft_word'
@@ -770,6 +771,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   microsoft_dynamics_365: MicrosoftDynamics365Block,
   microsoft_excel: MicrosoftExcelBlock,
   microsoft_excel_v2: MicrosoftExcelV2Block,
+  microsoft_onenote: MicrosoftOneNoteBlock,
   microsoft_planner: MicrosoftPlannerBlock,
   microsoft_teams: MicrosoftTeamsBlock,
   microsoft_word: MicrosoftWordBlock,
@@ -1188,6 +1190,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   microsoft_dynamics_365: MicrosoftDynamics365BlockMeta,
   microsoft_excel: MicrosoftExcelBlockMeta,
   microsoft_excel_v2: MicrosoftExcelV2BlockMeta,
+  microsoft_onenote: MicrosoftOneNoteBlockMeta,
   microsoft_planner: MicrosoftPlannerBlockMeta,
   microsoft_teams: MicrosoftTeamsBlockMeta,
   microsoft_word: MicrosoftWordBlockMeta,

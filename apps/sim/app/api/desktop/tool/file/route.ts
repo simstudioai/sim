@@ -18,6 +18,7 @@ import {
   readBrowserUploadFile,
   saveBrowserDownload,
 } from '@/lib/browser-agent/application/browser-file-transfer'
+import { foreignSessionMutationResponse, isForeignSessionMutation } from '@/lib/core/security/csrf'
 import { PayloadSizeLimitError, readStreamToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { workspaceFileVfsPath } from '@/lib/uploads/contexts/workspace'
@@ -56,7 +57,11 @@ function notFoundOffAppHost(): NextResponse {
 }
 
 export const POST: typeof readUploadFile = (request, context) =>
-  isOffAppHost(request) ? Promise.resolve(notFoundOffAppHost()) : readUploadFile(request, context)
+  isOffAppHost(request)
+    ? Promise.resolve(notFoundOffAppHost())
+    : isForeignSessionMutation(request)
+      ? Promise.resolve(foreignSessionMutationResponse())
+      : readUploadFile(request, context)
 
 /**
  * PUT /api/desktop/tool/file?toolCallId=…&name=…
@@ -68,6 +73,8 @@ export const POST: typeof readUploadFile = (request, context) =>
  */
 export const PUT = withRouteHandler(async (request: NextRequest) => {
   if (isOffAppHost(request)) return notFoundOffAppHost()
+  /** Off the proxy, so its origin check runs here. */
+  if (isForeignSessionMutation(request)) return foreignSessionMutationResponse()
   let principal
   try {
     principal = await internalSessionAuth.authenticate()

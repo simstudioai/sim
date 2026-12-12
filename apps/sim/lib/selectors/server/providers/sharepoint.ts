@@ -21,7 +21,10 @@ import {
 import type { SafeSelectorOption } from '@/lib/selectors/types'
 import { getGraphNextPageUrl } from '@/tools/sharepoint/utils'
 
-type SharePointSelectorKey = Extract<ServerSelectorKey, 'sharepoint.lists' | 'sharepoint.sites'>
+type SharePointSelectorKey = Extract<
+  ServerSelectorKey,
+  'sharepoint.drives' | 'sharepoint.lists' | 'sharepoint.sites'
+>
 
 const sharepointCredential = {
   kind: 'stored',
@@ -78,9 +81,9 @@ function requireSiteId(value: string | undefined): string {
   return validation.sanitized
 }
 
-function requireListId(value: string): string {
+function requireGraphResourceId(value: string): string {
   const trimmed = value.trim()
-  const validation = validateMicrosoftGraphId(trimmed, 'listId')
+  const validation = validateMicrosoftGraphId(trimmed, 'id')
   if (!validation.isValid || trimmed.length > 512) {
     throw new SelectorContextUnavailableError()
   }
@@ -96,21 +99,36 @@ async function getGraphDetail<T>(args: ExecuteServerSelectorArgs, url: string): 
   })
 }
 
-async function getList(
+/** Reads one site resource for a selector detail, labeled by its first non-empty name field. */
+async function getSiteResourceOption(
   args: ExecuteServerSelectorArgs,
-  listId: string
+  collection: 'drives' | 'lists',
+  resourceId: string,
+  nameField: 'name' | 'displayName'
 ): Promise<SafeSelectorOption> {
   const siteId = requireSiteId(args.context.siteId)
-  const requestedId = requireListId(listId)
-  const list = await getGraphDetail<{ id?: string; displayName?: string | null }>(
+  const requestedId = requireGraphResourceId(resourceId)
+  const resource = await getGraphDetail<Record<string, unknown>>(
     args,
-    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/lists/${encodeURIComponent(requestedId)}?$select=id,displayName,list`
+    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/${collection}/${encodeURIComponent(requestedId)}?$select=id,${nameField}`
   )
-  const providerId = typeof list.id === 'string' ? list.id.trim() : ''
-  const displayName = typeof list.displayName === 'string' ? list.displayName.trim() : ''
-  const label = displayName || providerId
+  const providerId = typeof resource.id === 'string' ? resource.id.trim() : ''
+  const name = resource[nameField]
+  const label = (typeof name === 'string' ? name.trim() : '') || providerId
   if (!providerId || !label) throw new SelectorOptionsUnavailableError()
   return { id: requestedId, label }
+}
+
+async function listDrives(args: ExecuteServerSelectorArgs) {
+  const siteId = requireSiteId(args.context.siteId)
+  const page = await fetchGraphPage<{ id: string; name: string }>(
+    args,
+    `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(siteId)}/drives?$select=id,name&$top=999`
+  )
+  return {
+    items: page.items.map((drive) => ({ id: drive.id, label: drive.name || drive.id })),
+    nextCursor: page.nextCursor,
+  }
 }
 
 async function getSite(
@@ -169,12 +187,27 @@ async function listSites(args: ExecuteServerSelectorArgs) {
 }
 
 export const sharepointSelectorAttachments = {
+  'sharepoint.drives': {
+    credential: sharepointCredential,
+    destination: 'fixed',
+    execute: async (args) => {
+      if (args.request.kind === 'detail') {
+        return detailSelectorResult(
+          await getSiteResourceOption(args, 'drives', args.request.id, 'name')
+        )
+      }
+      const page = await listDrives(args)
+      return listSelectorResult(page.items, page.nextCursor)
+    },
+  },
   'sharepoint.lists': {
     credential: sharepointCredential,
     destination: 'fixed',
     execute: async (args) => {
       if (args.request.kind === 'detail') {
-        return detailSelectorResult(await getList(args, args.request.id))
+        return detailSelectorResult(
+          await getSiteResourceOption(args, 'lists', args.request.id, 'displayName')
+        )
       }
       const page = await listLists(args)
       return listSelectorResult(page.items, page.nextCursor)

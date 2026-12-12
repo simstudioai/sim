@@ -2,6 +2,7 @@
 
 import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
 import {
+  Badge,
   ChevronDown,
   ChipInput,
   chipVariants,
@@ -104,7 +105,7 @@ function IntegrationItem({
       title={name}
       description={
         unavailable
-          ? 'Unavailable in this deployment. Contact your administrator.'
+          ? 'Unavailable in this deployment. Contact your admin.'
           : description || undefined
       }
       badge={
@@ -145,6 +146,8 @@ interface ConnectedItemProps {
   icon: ComponentType<{ className?: string }>
   /** ISO time the saved token stops working, when its vendor stated one. */
   expiresAt?: string
+  /** The provider revoked the connection; only its owner reconnecting restores it. */
+  needsReconnect?: boolean
 }
 
 function ConnectedItem({
@@ -154,6 +157,7 @@ function ConnectedItem({
   description,
   icon: Icon,
   expiresAt,
+  needsReconnect,
 }: ConnectedItemProps) {
   const expiryLabel = useSavedTokenExpiryLabel(expiresAt)
   return (
@@ -163,7 +167,11 @@ function ConnectedItem({
       title={name}
       description={description}
       badge={
-        expiryLabel ? (
+        needsReconnect ? (
+          <Badge variant='amber' size='sm' dot>
+            Reconnect needed
+          </Badge>
+        ) : expiryLabel ? (
           <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
             {expiryLabel}
           </span>
@@ -458,6 +466,7 @@ function IntegrationsContent() {
                     description={item.description}
                     icon={item.icon}
                     expiresAt={item.credential.expiresAt}
+                    needsReconnect={item.credential.needsReconnect}
                   />
                 ))}
               </IntegrationSection>
@@ -467,7 +476,7 @@ function IntegrationsContent() {
               <SettingsQueryErrorState
                 variant='inline'
                 error={availabilityError}
-                fallback='Unable to load integrations'
+                fallback='Failed to load integrations'
                 isRetrying={isAvailabilityFetching}
                 onRetry={() => void refetchAvailability()}
               />
@@ -502,11 +511,7 @@ function IntegrationsContent() {
             ))}
 
             {showNoResults && (
-              <SettingsEmptyState variant='inline'>
-                {urlSearchTerm.trim()
-                  ? `No integrations found matching “${urlSearchTerm}”`
-                  : 'No integrations in this category'}
-              </SettingsEmptyState>
+              <SettingsEmptyState variant='inline'>No integrations found</SettingsEmptyState>
             )}
           </div>
         </div>

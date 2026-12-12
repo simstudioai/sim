@@ -17,12 +17,13 @@ export const deleteTableRowTool: ToolConfig<ExcelRowParams, ExcelDeleteResponse>
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: { ...EXCEL_WORKBOOK_PARAMS, tableName: EXCEL_TABLE_PARAM, index: EXCEL_INDEX_PARAM },
   request: {
     url: (params) => `${excelTableUrl(params)}/rows/${excelInteger(params.index, 'index')}`,
     method: 'DELETE',
     headers: excelHeaders,
+    retry: { enabled: false },
   },
   transformResponse: async (response) => {
     await assertExcelSuccess(response)

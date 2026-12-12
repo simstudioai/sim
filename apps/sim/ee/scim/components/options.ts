@@ -21,8 +21,7 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description:
-      'Prevent manual organization changes for provisioned members, and manual access changes on workspaces their directory groups are mapped to.',
+    description: 'Prevent manual changes to members and access your identity provider manages.',
   },
   {
     key: 'disableJit',

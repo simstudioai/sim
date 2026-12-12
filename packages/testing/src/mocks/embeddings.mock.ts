@@ -119,6 +119,7 @@ export const embeddingsMock = {
     mistral: 'mistral-embed',
   },
   DEFAULT_OPENROUTER_EMBEDDING_MODEL: 'openrouter/openai/text-embedding-3-small',
+  DEFAULT_BEDROCK_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
   BYOK_EMBEDDING_CREDENTIAL_REJECTION_MESSAGE:
     'The configured embedding API key was rejected. Update the key and retry this document.',
   EMBEDDING_QUOTA_EXHAUSTED_MESSAGE:

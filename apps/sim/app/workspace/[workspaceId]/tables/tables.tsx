@@ -121,7 +121,7 @@ const COLUMNS: ResourceColumn[] = [
   { id: 'rows', header: 'Rows' },
   { id: 'created', header: 'Created' },
   { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last Updated' },
+  { id: 'updated', header: 'Last updated' },
 ]
 
 const SEARCH_COLUMNS: ResourceColumn[] = [...COLUMNS, FOLDER_LOCATION_COLUMN]
@@ -153,12 +153,9 @@ function TablesContent() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { config: permissionConfig } = usePermissionConfig()
-  useEffect(() => {
-    if (permissionConfig.hideTablesTab) {
-      router.replace(`/workspace/${workspaceId}`)
-    }
-  }, [permissionConfig.hideTablesTab, router, workspaceId])
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canCreateTable = isCapabilityAllowed('tables.create')
+  const canExportTable = isCapabilityAllowed('tables.export')
 
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
@@ -689,7 +686,7 @@ function TablesContent() {
         { id: 'rows', label: 'Rows' },
         { id: 'created', label: 'Created' },
         { id: 'owner', label: 'Owner' },
-        { id: 'updated', label: 'Last Updated' },
+        { id: 'updated', label: 'Last updated' },
       ],
       active: activeSort,
       onSort: setListSort,
@@ -732,7 +729,7 @@ function TablesContent() {
   const filterContent = useMemo(
     () => (
       <ResourceFilterPanel>
-        <ResourceFilterSection label='Row Count'>
+        <ResourceFilterSection label='Row count'>
           <ChipCombobox
             options={[
               { value: 'empty', label: 'Empty' },
@@ -1291,27 +1288,36 @@ function TablesContent() {
 
   const headerActions: ResourceAction[] = useMemo(
     () => [
-      {
-        text: uploadButtonLabel,
-        icon: Upload,
-        onSelect: () => csvInputRef.current?.click(),
-        disabled: uploading || !canEdit,
-      },
+      ...(canCreateTable
+        ? [
+            {
+              text: uploadButtonLabel,
+              icon: Upload,
+              onSelect: () => csvInputRef.current?.click(),
+              disabled: uploading || !canEdit,
+            },
+          ]
+        : []),
       {
         text: 'New folder',
         icon: FolderPlus,
         onSelect: handleCreateFolder,
         disabled: !canEdit || createFolder.isPending,
       },
-      {
-        text: 'New table',
-        icon: Plus,
-        onSelect: handleCreateTable,
-        disabled: uploading || !canEdit || createTable.isPending,
-        variant: 'primary',
-      },
+      ...(canCreateTable
+        ? [
+            {
+              text: 'New table',
+              icon: Plus,
+              onSelect: handleCreateTable,
+              disabled: uploading || !canEdit || createTable.isPending,
+              variant: 'primary' as const,
+            },
+          ]
+        : []),
     ],
     [
+      canCreateTable,
       uploadButtonLabel,
       uploading,
       canEdit,
@@ -1349,6 +1355,17 @@ function TablesContent() {
   )
   const filterConfig = useMemo(() => ({ content: filterContent }), [filterContent])
 
+  const handleExportTableFromMenu = async () => {
+    if (!activeTable) return
+    try {
+      const status = await exportTable(workspaceId, activeTable.id)
+      if (status === 'processing') toast.success('Export started')
+    } catch (err) {
+      logger.error('Failed to export table:', err)
+      toast.error('Failed to export table')
+    }
+  }
+
   if (!isListPreferenceReady) return <TablesLoading />
 
   return (
@@ -1374,7 +1391,7 @@ function TablesContent() {
           emptyState={
             listState === 'empty' ? (
               <TablesEmptyState
-                onCreate={handleCreateTable}
+                onCreate={canCreateTable ? handleCreateTable : undefined}
                 createDisabled={uploading || !canEdit || createTable.isPending}
               />
             ) : listState === 'no-results' ? (
@@ -1407,9 +1424,9 @@ function TablesContent() {
         isOpen={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onCreateTable={handleCreateTable}
+        onCreateTable={canCreateTable ? handleCreateTable : undefined}
         onCreateFolder={handleCreateFolder}
-        onUploadCsv={handleListUploadCsv}
+        onUploadCsv={canCreateTable ? handleListUploadCsv : undefined}
         disableCreate={!canEdit || createTable.isPending}
         disableCreateFolder={!canEdit || createFolder.isPending}
         disableUpload={uploading || !canEdit}
@@ -1427,16 +1444,7 @@ function TablesContent() {
           if (activeTable) listRename.startRename(activeTable.id, activeTable.name)
         }}
         onImportCsv={() => setIsImportDialogOpen(true)}
-        onExportCsv={async () => {
-          if (!activeTable) return
-          try {
-            const status = await exportTable(workspaceId, activeTable.id)
-            if (status === 'processing') toast.success('Export started')
-          } catch (err) {
-            logger.error('Failed to export table:', err)
-            toast.error('Failed to export table')
-          }
-        }}
+        onExportCsv={canExportTable ? handleExportTableFromMenu : undefined}
         onTogglePin={handleTogglePin}
         pinned={activeTable ? pinnedTableIds.has(activeTable.id) : false}
         onMove={canEdit ? handleMoveTableFromMenu : undefined}
@@ -1488,15 +1496,15 @@ function TablesContent() {
           setIsDeleteDialogOpen(open)
           if (!open) setActiveTable(null)
         }}
-        srTitle='Delete Table'
-        title='Delete Table'
+        srTitle='Delete table'
+        title='Delete table'
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: activeTable?.name ?? 'this table', bold: true },
           '? ',
           { text: `All ${activeTable?.rowCount ?? 0} rows will be removed.`, error: true },
-          ' You can restore it from Recently Deleted in Settings.',
+          ' You can restore it from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1512,14 +1520,14 @@ function TablesContent() {
           setIsDeleteFolderDialogOpen(open)
           if (!open) setActiveFolder(null)
         }}
-        srTitle='Delete Folder'
-        title='Delete Folder'
+        srTitle='Delete folder'
+        title='Delete folder'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: activeFolder?.name ?? 'this folder', bold: true },
           '? ',
           { text: 'Every table and subfolder inside it will be deleted too.', error: true },
-          ' You can restore those tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',
@@ -1532,10 +1540,10 @@ function TablesContent() {
       <ChipConfirmModal
         open={isBulkDeleteDialogOpen}
         onOpenChange={setIsBulkDeleteDialogOpen}
-        srTitle='Delete Selected'
-        title='Delete Selected'
+        srTitle='Delete selected'
+        title='Delete selected'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: bulkDeleteLabel, bold: true },
           '? ',
           {
@@ -1545,7 +1553,7 @@ function TablesContent() {
                 : 'All of their rows will be removed.',
             error: true,
           },
-          ' You can restore those tables from Recently Deleted in Settings.',
+          ' You can restore the tables from Recently deleted in Settings.',
         ]}
         confirm={{
           label: 'Delete',

@@ -1,13 +1,15 @@
 import { ClipboardList } from '@sim/emcn/icons'
 import { GmailIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   createVersionedToolSelector,
   isToolCall,
   mapperOperation,
   normalizeFileInput,
+  parseOptionalBooleanInput,
   SERVICE_ACCOUNT_SUBBLOCKS,
   toolCallArg,
 } from '@/blocks/utils'
@@ -56,6 +58,22 @@ const FOLDER_FIELD = ['folder', 'manualFolder'] as const
 const DESTINATION_LABEL_FIELD = ['destinationLabel', 'manualDestinationLabel'] as const
 const SOURCE_LABEL_FIELD = ['sourceLabel', 'manualSourceLabel'] as const
 const MANAGE_LABEL_FIELD = ['labelSelector', 'manualLabelId'] as const
+
+const GMAIL_OPERATION_OPTIONS = [
+  { label: 'Send Email', id: 'send_gmail' },
+  { label: 'Read Email', id: 'read_gmail' },
+  { label: 'Draft Email', id: 'draft_gmail' },
+  { label: 'Edit Draft', id: 'edit_draft_gmail' },
+  { label: 'Search Email', id: 'search_gmail' },
+  { label: 'Move Email', id: 'move_gmail' },
+  { label: 'Mark as Read', id: 'mark_read_gmail' },
+  { label: 'Mark as Unread', id: 'mark_unread_gmail' },
+  { label: 'Archive Email', id: 'archive_gmail' },
+  { label: 'Unarchive Email', id: 'unarchive_gmail' },
+  { label: 'Delete Email', id: 'delete_gmail' },
+  { label: 'Add Label', id: 'add_label_gmail' },
+  { label: 'Remove Label', id: 'remove_label_gmail' },
+]
 
 export const GmailBlock: BlockConfig = {
   type: 'gmail',
@@ -148,21 +166,7 @@ export const GmailBlock: BlockConfig = {
       id: 'operation',
       title: 'Operation',
       type: 'dropdown',
-      options: [
-        { label: 'Send Email', id: 'send_gmail' },
-        { label: 'Read Email', id: 'read_gmail' },
-        { label: 'Draft Email', id: 'draft_gmail' },
-        { label: 'Edit Draft', id: 'edit_draft_gmail' },
-        { label: 'Search Email', id: 'search_gmail' },
-        { label: 'Move Email', id: 'move_gmail' },
-        { label: 'Mark as Read', id: 'mark_read_gmail' },
-        { label: 'Mark as Unread', id: 'mark_unread_gmail' },
-        { label: 'Archive Email', id: 'archive_gmail' },
-        { label: 'Unarchive Email', id: 'unarchive_gmail' },
-        { label: 'Delete Email', id: 'delete_gmail' },
-        { label: 'Add Label', id: 'add_label_gmail' },
-        { label: 'Remove Label', id: 'remove_label_gmail' },
-      ],
+      options: [...GMAIL_OPERATION_OPTIONS],
       value: () => 'send_gmail',
     },
     // Gmail Credentials
@@ -689,10 +693,28 @@ Return ONLY the search query - no explanations, no extra text.`,
 
 const LABEL_WRITE_OPERATIONS = ['create_label_gmail', 'update_label_gmail']
 const LABEL_TARGET_OPERATIONS = ['update_label_gmail', 'delete_label_gmail']
-const THREAD_TARGET_OPERATIONS = ['get_thread_gmail', 'trash_thread_gmail', 'untrash_thread_gmail']
+const THREAD_TARGET_OPERATIONS = [
+  'get_thread_gmail',
+  'trash_thread_gmail',
+  'untrash_thread_gmail',
+  'modify_thread_gmail',
+]
 const LIST_OPERATIONS = ['list_drafts_gmail', 'list_threads_gmail']
 const PAGINATED_OPERATIONS = ['search_gmail', ...LIST_OPERATIONS]
+const HISTORY_PAGINATED_OPERATIONS = [...PAGINATED_OPERATIONS, 'list_history_gmail']
+const SPAM_TRASH_OPERATIONS = ['search_gmail', 'list_threads_gmail']
+const LABEL_MODIFY_OPERATIONS = ['batch_modify_gmail', 'modify_thread_gmail']
 const LABEL_TARGET_FIELD = ['labelTarget', 'manualLabelTarget'] as const
+
+/** The block's label-ID field, else the model's `labelIds` arg, trimmed; `undefined` when blank. */
+function labelIdsParam(
+  context: BlockToolParamsContext | undefined,
+  blockValue: unknown,
+  toolValue: unknown
+): string | undefined {
+  const labelIds = blockFieldOrToolArg(context, blockValue, toolValue)
+  return labelIds ? String(labelIds).trim() : undefined
+}
 
 /** Operations only the V2 block exposes; their tools exist only in a `_v2` version. */
 const GMAIL_V2_OPERATION_TOOLS: Record<string, string> = {
@@ -707,6 +729,15 @@ const GMAIL_V2_OPERATION_TOOLS: Record<string, string> = {
   get_thread_gmail: 'gmail_get_thread_v2',
   trash_thread_gmail: 'gmail_trash_thread_v2',
   untrash_thread_gmail: 'gmail_untrash_thread_v2',
+  modify_thread_gmail: 'gmail_modify_thread_v2',
+  batch_modify_gmail: 'gmail_batch_modify_v2',
+  get_attachment_gmail: 'gmail_get_attachment_v2',
+  send_draft_gmail: 'gmail_send_draft_v2',
+  list_history_gmail: 'gmail_list_history_v2',
+  get_profile_gmail: 'gmail_get_profile_v2',
+  list_filters_gmail: 'gmail_list_filters_v2',
+  get_vacation_gmail: 'gmail_get_vacation_v2',
+  list_send_as_gmail: 'gmail_list_send_as_v2',
 }
 
 function selectGmailV2ToolId(params: Record<string, unknown>): string {
@@ -729,7 +760,25 @@ const GMAIL_V2_OPERATION_OPTIONS = [
   { label: 'Get Thread', id: 'get_thread_gmail' },
   { label: 'Trash Thread', id: 'trash_thread_gmail' },
   { label: 'Untrash Thread', id: 'untrash_thread_gmail' },
+  { label: 'Modify Thread Labels', id: 'modify_thread_gmail' },
+  { label: 'Batch Modify Labels', id: 'batch_modify_gmail' },
+  { label: 'Get Attachment', id: 'get_attachment_gmail' },
+  { label: 'Send Draft', id: 'send_draft_gmail' },
+  { label: 'List History', id: 'list_history_gmail' },
+  { label: 'Get Profile', id: 'get_profile_gmail' },
+  { label: 'List Filters', id: 'list_filters_gmail' },
+  { label: 'Get Vacation Settings', id: 'get_vacation_gmail' },
+  { label: 'List Send-As Aliases', id: 'list_send_as_gmail' },
 ]
+
+const LABEL_IDS_WAND_CONFIG = {
+  enabled: true,
+  prompt: `Generate a comma-separated list of Gmail label IDs based on the user's request.
+System labels are uppercase (INBOX, SENT, DRAFT, SPAM, TRASH, STARRED, IMPORTANT, UNREAD); custom labels look like Label_123.
+
+Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
+  placeholder: 'Describe which labels to use...',
+}
 
 const GMAIL_V2_SUBBLOCKS: BlockConfig['subBlocks'] = [
   {
@@ -853,21 +902,125 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
       placeholder: 'Describe which labels to filter by...',
     },
   },
+  {
+    id: 'searchLabelIds',
+    title: 'Label IDs',
+    type: 'short-input',
+    placeholder: 'Comma-separated label IDs every result must carry (e.g., INBOX,Label_123)',
+    condition: { field: 'operation', value: 'search_gmail' },
+    mode: 'advanced',
+    required: false,
+    wandConfig: LABEL_IDS_WAND_CONFIG,
+  },
+  {
+    id: 'includeSpamTrash',
+    title: 'Include Spam and Trash',
+    type: 'switch',
+    condition: { field: 'operation', value: SPAM_TRASH_OPERATIONS },
+    mode: 'advanced',
+  },
+  {
+    id: 'batchMessageIds',
+    title: 'Message IDs',
+    type: 'long-input',
+    placeholder: 'Comma-separated message IDs (max 1000)',
+    condition: { field: 'operation', value: 'batch_modify_gmail' },
+    required: true,
+  },
+  {
+    id: 'modifyAddLabelIds',
+    title: 'Labels to Add',
+    type: 'short-input',
+    placeholder: 'Comma-separated label IDs to add (e.g., STARRED,Label_123)',
+    condition: { field: 'operation', value: LABEL_MODIFY_OPERATIONS },
+    required: false,
+    wandConfig: LABEL_IDS_WAND_CONFIG,
+  },
+  {
+    id: 'modifyRemoveLabelIds',
+    title: 'Labels to Remove',
+    type: 'short-input',
+    placeholder: 'Comma-separated label IDs to remove (e.g., INBOX,UNREAD)',
+    condition: { field: 'operation', value: LABEL_MODIFY_OPERATIONS },
+    required: false,
+    wandConfig: LABEL_IDS_WAND_CONFIG,
+  },
+  {
+    id: 'attachmentMessageId',
+    title: 'Message ID',
+    type: 'short-input',
+    placeholder: 'ID of the message that carries the attachment',
+    condition: { field: 'operation', value: 'get_attachment_gmail' },
+    required: true,
+  },
+  {
+    id: 'attachmentId',
+    title: 'Attachment ID',
+    type: 'short-input',
+    placeholder: 'messages[].attachments[].attachmentId from Get Thread',
+    condition: { field: 'operation', value: 'get_attachment_gmail' },
+    required: true,
+  },
+  {
+    id: 'attachmentFileName',
+    title: 'File Name',
+    type: 'short-input',
+    placeholder: 'Name for the downloaded file (e.g., invoice.pdf)',
+    condition: { field: 'operation', value: 'get_attachment_gmail' },
+    required: false,
+  },
+  {
+    id: 'attachmentMimeType',
+    title: 'MIME Type',
+    type: 'short-input',
+    placeholder: 'e.g., application/pdf (default: application/octet-stream)',
+    condition: { field: 'operation', value: 'get_attachment_gmail' },
+    mode: 'advanced',
+    required: false,
+  },
+  {
+    id: 'startHistoryId',
+    title: 'Start History ID',
+    type: 'short-input',
+    placeholder: 'historyId from Get Profile or a previous List History',
+    condition: { field: 'operation', value: 'list_history_gmail' },
+    required: true,
+  },
+  {
+    id: 'historyTypes',
+    title: 'History Types',
+    type: 'short-input',
+    placeholder: 'Comma-separated: messageAdded, messageDeleted, labelAdded, labelRemoved',
+    condition: { field: 'operation', value: 'list_history_gmail' },
+    mode: 'advanced',
+    required: false,
+  },
+  {
+    id: 'historyLabelId',
+    title: 'Label ID',
+    type: 'short-input',
+    placeholder: 'Only changes to messages with this label (e.g., INBOX)',
+    condition: { field: 'operation', value: 'list_history_gmail' },
+    mode: 'advanced',
+    required: false,
+  },
+  {
+    id: 'historyPageToken',
+    title: 'Page Token',
+    type: 'short-input',
+    placeholder: 'nextPageToken from a previous List History',
+    condition: { field: 'operation', value: 'list_history_gmail' },
+    mode: 'advanced',
+    required: false,
+  },
 ]
 
+/** Every V2 field after the operation selector, which the block declares itself. */
 function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
   return GmailBlock.subBlocks.flatMap((subBlock) => {
     switch (subBlock.id) {
       case 'operation':
-        return [
-          {
-            ...subBlock,
-            options: [
-              ...(Array.isArray(subBlock.options) ? subBlock.options : []),
-              ...GMAIL_V2_OPERATION_OPTIONS,
-            ],
-          },
-        ]
+        return []
       case 'draftId':
         return [
           {
@@ -875,7 +1028,12 @@ function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
             placeholder: 'ID of the draft (from List Drafts)',
             condition: {
               field: 'operation',
-              value: ['edit_draft_gmail', 'get_draft_gmail', 'delete_draft_gmail'],
+              value: [
+                'edit_draft_gmail',
+                'get_draft_gmail',
+                'delete_draft_gmail',
+                'send_draft_gmail',
+              ],
             },
           },
         ]
@@ -885,7 +1043,10 @@ function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
             ...subBlock,
             placeholder:
               'Maximum number of results (read: default 1, max 10; search and lists: default 100, max 500)',
-            condition: { field: 'operation', value: ['read_gmail', ...PAGINATED_OPERATIONS] },
+            condition: {
+              field: 'operation',
+              value: ['read_gmail', ...HISTORY_PAGINATED_OPERATIONS],
+            },
           },
         ]
       case 'pageToken':
@@ -934,10 +1095,41 @@ export const GmailV2Block: BlockConfig = {
         untrash_thread_gmail: [
           { text: 'Restore thread', field: 'targetThreadId', core: true, after: 'from trash' },
         ],
+        modify_thread_gmail: [
+          { text: 'Relabel thread', field: 'targetThreadId', core: true },
+          { text: ', adding', field: 'modifyAddLabelIds' },
+          { text: ', removing', field: 'modifyRemoveLabelIds' },
+        ],
+        batch_modify_gmail: [
+          { text: 'Relabel messages', field: 'batchMessageIds', core: true },
+          { text: ', adding', field: 'modifyAddLabelIds' },
+          { text: ', removing', field: 'modifyRemoveLabelIds' },
+        ],
+        get_attachment_gmail: [
+          { text: 'Download attachment', field: 'attachmentId', core: true },
+          { text: 'from message', field: 'attachmentMessageId', core: true },
+        ],
+        send_draft_gmail: [{ text: 'Send draft', field: 'draftId', core: true }],
+        list_history_gmail: [
+          { text: 'List mailbox changes since', field: 'startHistoryId', core: true },
+        ],
+        get_profile_gmail: ['Get account profile'],
+        list_filters_gmail: ['List filters'],
+        get_vacation_gmail: ['Get vacation settings'],
+        list_send_as_gmail: ['List send-as addresses'],
       },
     },
   },
-  subBlocks: buildGmailV2SubBlocks(),
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [...GMAIL_OPERATION_OPTIONS, ...GMAIL_V2_OPERATION_OPTIONS],
+      value: () => 'send_gmail',
+    },
+    ...buildGmailV2SubBlocks(),
+  ],
   tools: {
     ...GmailBlock.tools,
     access: [
@@ -965,6 +1157,15 @@ export const GmailV2Block: BlockConfig = {
       'gmail_get_thread_v2',
       'gmail_trash_thread_v2',
       'gmail_untrash_thread_v2',
+      'gmail_modify_thread_v2',
+      'gmail_batch_modify_v2',
+      'gmail_get_attachment_v2',
+      'gmail_send_draft_v2',
+      'gmail_list_history_v2',
+      'gmail_get_profile_v2',
+      'gmail_list_filters_v2',
+      'gmail_get_vacation_v2',
+      'gmail_list_send_as_v2',
     ],
     config: {
       ...GmailBlock.tools?.config,
@@ -976,6 +1177,8 @@ export const GmailV2Block: BlockConfig = {
       params: (params, context) => {
         const operation = mapperOperation(params, context)
         const mapped = GmailBlock.tools?.config?.params?.(params, context) ?? params
+        // The v1 mapper strips these from `mapped`, so the model's raw args come from `params`.
+        const { addLabelIds: toolAddLabelIds, removeLabelIds: toolRemoveLabelIds } = params
         const {
           labelName,
           targetThreadId,
@@ -984,6 +1187,16 @@ export const GmailV2Block: BlockConfig = {
           threadLabelIds,
           messageListVisibility,
           labelListVisibility,
+          searchLabelIds,
+          includeSpamTrash,
+          batchMessageIds,
+          modifyAddLabelIds,
+          modifyRemoveLabelIds,
+          attachmentMessageId,
+          attachmentFileName,
+          attachmentMimeType,
+          historyLabelId,
+          historyPageToken,
           ...rest
         } = mapped
         if (LABEL_WRITE_OPERATIONS.includes(operation)) {
@@ -997,8 +1210,33 @@ export const GmailV2Block: BlockConfig = {
         }
         if (LIST_OPERATIONS.includes(operation)) {
           rest.query = listQuery || toolCallArg(context, rest.query) || undefined
-          const labelIds = threadLabelIds || toolCallArg(context, rest.labelIds)
-          rest.labelIds = labelIds ? String(labelIds).trim() : undefined
+          rest.labelIds = labelIdsParam(context, threadLabelIds, rest.labelIds)
+        }
+        if (operation === 'search_gmail') {
+          rest.labelIds = labelIdsParam(context, searchLabelIds, rest.labelIds)
+        }
+        if (SPAM_TRASH_OPERATIONS.includes(operation)) {
+          rest.includeSpamTrash = parseOptionalBooleanInput(includeSpamTrash)
+        }
+        if (LABEL_MODIFY_OPERATIONS.includes(operation)) {
+          rest.addLabelIds = blockFieldOrToolArg(context, modifyAddLabelIds, toolAddLabelIds)
+          rest.removeLabelIds = blockFieldOrToolArg(
+            context,
+            modifyRemoveLabelIds,
+            toolRemoveLabelIds
+          )
+        }
+        if (operation === 'batch_modify_gmail') {
+          rest.messageIds = blockFieldOrToolArg(context, batchMessageIds, rest.messageIds)
+        }
+        if (operation === 'get_attachment_gmail') {
+          rest.messageId = blockFieldOrToolArg(context, attachmentMessageId, rest.messageId)
+          rest.fileName = blockFieldOrToolArg(context, attachmentFileName, rest.fileName)
+          rest.mimeType = blockFieldOrToolArg(context, attachmentMimeType, rest.mimeType)
+        }
+        if (operation === 'list_history_gmail') {
+          rest.labelId = blockFieldOrToolArg(context, historyLabelId, rest.labelId)
+          rest.pageToken = blockFieldOrToolArg(context, historyPageToken, rest.pageToken)
         }
         return rest
       },
@@ -1020,13 +1258,39 @@ export const GmailV2Block: BlockConfig = {
     threadFormat: { type: 'string', description: 'Thread format (full, metadata, or minimal)' },
     listQuery: { type: 'string', description: 'Search filter for listing drafts or threads' },
     threadLabelIds: { type: 'string', description: 'Comma-separated label IDs to filter threads' },
+    searchLabelIds: {
+      type: 'string',
+      description: 'Comma-separated label IDs every search result must carry',
+    },
+    includeSpamTrash: {
+      type: 'boolean',
+      description: 'Include SPAM and TRASH in search or thread list results',
+    },
+    batchMessageIds: {
+      type: 'string',
+      description: 'Comma-separated message IDs for Batch Modify Labels (max 1000)',
+    },
+    modifyAddLabelIds: { type: 'string', description: 'Comma-separated label IDs to add' },
+    modifyRemoveLabelIds: { type: 'string', description: 'Comma-separated label IDs to remove' },
+    attachmentMessageId: { type: 'string', description: 'Message ID that carries the attachment' },
+    attachmentId: { type: 'string', description: 'Attachment ID to download' },
+    attachmentFileName: { type: 'string', description: 'File name for the downloaded attachment' },
+    attachmentMimeType: { type: 'string', description: 'MIME type for the downloaded attachment' },
+    startHistoryId: { type: 'string', description: 'History ID to list mailbox changes after' },
+    historyTypes: {
+      type: 'string',
+      description:
+        'Comma-separated history types (messageAdded, messageDeleted, labelAdded, labelRemoved)',
+    },
+    historyLabelId: { type: 'string', description: 'Label ID to filter history by' },
+    historyPageToken: { type: 'string', description: 'Page token from a previous List History' },
   },
   outputs: {
     // V2 tool outputs (API-aligned)
     id: {
       type: 'string',
       description:
-        'Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft)',
+        'Gmail message ID (thread ID for thread operations, label ID for label operations, draft ID for Get Draft, sent message ID for Send Draft)',
     },
     threadId: { type: 'string', description: 'Gmail thread ID' },
     labelIds: { type: 'array', description: 'Email label IDs' },
@@ -1056,7 +1320,7 @@ export const GmailV2Block: BlockConfig = {
     nextPageToken: {
       type: 'string',
       description: 'Token for the next page of results',
-      condition: { field: 'operation', value: PAGINATED_OPERATIONS },
+      condition: { field: 'operation', value: HISTORY_PAGINATED_OPERATIONS },
     },
     resultSizeEstimate: {
       type: 'number',
@@ -1106,13 +1370,22 @@ export const GmailV2Block: BlockConfig = {
     messages: {
       type: 'json',
       description:
-        'Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body}]',
-      condition: { field: 'operation', value: 'get_thread_gmail' },
+        'Thread messages [{id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body, attachments[{attachmentId, filename, mimeType, size}]}]; Modify Thread Labels returns [{id, threadId, labelIds}]',
+      condition: { field: 'operation', value: ['get_thread_gmail', 'modify_thread_gmail'] },
     },
     historyId: {
       type: 'string',
-      description: 'ID of the last history record that modified the thread',
-      condition: { field: 'operation', value: 'get_thread_gmail' },
+      description:
+        'History ID: of the thread for thread operations, of the mailbox for Get Profile and List History',
+      condition: {
+        field: 'operation',
+        value: [
+          'get_thread_gmail',
+          'modify_thread_gmail',
+          'get_profile_gmail',
+          'list_history_gmail',
+        ],
+      },
     },
     trashed: {
       type: 'boolean',
@@ -1137,11 +1410,119 @@ export const GmailV2Block: BlockConfig = {
     },
     messageId: {
       type: 'string',
-      description: 'Gmail message ID for the draft',
+      description: 'Gmail message ID for the draft, or the message the attachment came from',
       condition: {
         field: 'operation',
-        value: ['draft_gmail', 'edit_draft_gmail', 'get_draft_gmail'],
+        value: ['draft_gmail', 'edit_draft_gmail', 'get_draft_gmail', 'get_attachment_gmail'],
       },
+    },
+    file: {
+      type: 'file',
+      description: 'Downloaded attachment',
+      condition: { field: 'operation', value: 'get_attachment_gmail' },
+    },
+    attachmentId: {
+      type: 'string',
+      description: 'Attachment ID',
+      condition: { field: 'operation', value: 'get_attachment_gmail' },
+    },
+    size: {
+      type: 'number',
+      description: 'Attachment size in bytes',
+      condition: { field: 'operation', value: 'get_attachment_gmail' },
+    },
+    messageIds: {
+      type: 'array',
+      description: 'IDs of the messages that were relabeled',
+      condition: { field: 'operation', value: 'batch_modify_gmail' },
+    },
+    addedLabelIds: {
+      type: 'array',
+      description: 'Label IDs added to every message',
+      condition: { field: 'operation', value: 'batch_modify_gmail' },
+    },
+    removedLabelIds: {
+      type: 'array',
+      description: 'Label IDs removed from every message',
+      condition: { field: 'operation', value: 'batch_modify_gmail' },
+    },
+    modifiedCount: {
+      type: 'number',
+      description: 'Number of messages relabeled',
+      condition: { field: 'operation', value: 'batch_modify_gmail' },
+    },
+    history: {
+      type: 'json',
+      description:
+        'History records [{id, messages, messagesAdded[{message}], messagesDeleted[{message}], labelsAdded[{message, labelIds}], labelsRemoved[{message, labelIds}]}]',
+      condition: { field: 'operation', value: 'list_history_gmail' },
+    },
+    emailAddress: {
+      type: 'string',
+      description: "The account's email address",
+      condition: { field: 'operation', value: 'get_profile_gmail' },
+    },
+    messagesTotal: {
+      type: 'number',
+      description: 'Total messages in the mailbox',
+      condition: { field: 'operation', value: 'get_profile_gmail' },
+    },
+    threadsTotal: {
+      type: 'number',
+      description: 'Total threads in the mailbox',
+      condition: { field: 'operation', value: 'get_profile_gmail' },
+    },
+    filters: {
+      type: 'json',
+      description:
+        'Filters [{id, criteria: {from, to, subject, query, negatedQuery, hasAttachment, excludeChats, size, sizeComparison}, action: {addLabelIds, removeLabelIds, forward}}]',
+      condition: { field: 'operation', value: 'list_filters_gmail' },
+    },
+    enableAutoReply: {
+      type: 'boolean',
+      description: 'Whether the vacation auto-reply is on',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    responseSubject: {
+      type: 'string',
+      description: 'Vacation auto-reply subject',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    responseBodyPlainText: {
+      type: 'string',
+      description: 'Vacation auto-reply plain-text body',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    responseBodyHtml: {
+      type: 'string',
+      description: 'Vacation auto-reply HTML body',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    restrictToContacts: {
+      type: 'boolean',
+      description: 'Whether auto-replies go only to contacts',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    restrictToDomain: {
+      type: 'boolean',
+      description: "Whether auto-replies go only to the account's domain",
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    startTime: {
+      type: 'string',
+      description: 'Vacation start time in epoch milliseconds',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    endTime: {
+      type: 'string',
+      description: 'Vacation end time in epoch milliseconds',
+      condition: { field: 'operation', value: 'get_vacation_gmail' },
+    },
+    sendAs: {
+      type: 'json',
+      description:
+        'Send-as addresses [{sendAsEmail, displayName, replyToAddress, signature, isPrimary, isDefault, treatAsAlias, verificationStatus}]',
+      condition: { field: 'operation', value: 'list_send_as_gmail' },
     },
 
     // Trigger outputs (unchanged)

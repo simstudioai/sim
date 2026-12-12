@@ -114,3 +114,15 @@ export interface MicrosoftWordExportPdfResponse extends ToolResponse {
     }
   }
 }
+
+export interface MicrosoftWordDownloadResponse extends ToolResponse {
+  output: {
+    file: {
+      name: string
+      mimeType: string
+      data: string
+      size: number
+    }
+    metadata: MicrosoftWordDocumentMetadata
+  }
+}

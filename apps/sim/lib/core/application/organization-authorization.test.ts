@@ -59,6 +59,22 @@ beforeEach(() => {
 })
 
 describe('organization operation authorization', () => {
+  it.each([
+    { allowedOAuthApps: ['https://partner.example'], allowed: true },
+    { allowedOAuthApps: ['claude'], allowed: false },
+  ])(
+    'judges an OAuth token by its app against $allowedOAuthApps',
+    async ({ allowedOAuthApps, allowed }) => {
+      mocks.config.mockResolvedValue({ ...DEFAULT_PERMISSION_GROUP_CONFIG, allowedOAuthApps })
+      mocks.membership
+        .mockResolvedValueOnce([{ role: 'member' }])
+        .mockResolvedValueOnce([{ redirectUris: ['https://partner.example/cb'] }])
+      const result = authorizeOrganizationOperation(oauth, operation, { organizationId: 'org' })
+      if (allowed) await expect(result).resolves.toBeDefined()
+      else await expect(result).rejects.toMatchObject({ capability: 'oauth_apps.client' })
+    }
+  )
+
   it('rechecks a transaction member role on its own executor and locks it', async () => {
     const query = {
       from: vi.fn(),
@@ -156,14 +172,14 @@ describe('organization operation authorization', () => {
       expect(mocks.membership).not.toHaveBeenCalled()
     }
   )
-  it('applies the organization personal-key policy to OAuth clients too', async () => {
+  it('leaves OAuth clients to OAuth App Access when only personal API keys are withheld', async () => {
     mocks.config.mockResolvedValue({
       ...DEFAULT_PERMISSION_GROUP_CONFIG,
       disablePersonalApiKeys: true,
     })
     await expect(
       authorizeOrganizationOperation(oauth, operation, { organizationId: 'org' })
-    ).rejects.toThrow()
+    ).resolves.toMatchObject({ userId: 'member' })
   })
   it('applies the CLI restriction to CLI tokens without refusing unrelated OAuth clients', async () => {
     mocks.config.mockResolvedValue({ ...DEFAULT_PERMISSION_GROUP_CONFIG, disableCliAccess: true })

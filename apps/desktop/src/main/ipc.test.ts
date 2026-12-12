@@ -320,10 +320,12 @@ describe('registerIpcHandlers', () => {
       appOrigin: () => APP,
       getExecutorDevice: () => null,
       platform: 'darwin',
+      osVersion: '15.0',
       allowHttpLocalhost: () => false,
       accountDataAvailable: () => true,
       isLocalPageUrl,
       retryLoad: vi.fn(),
+      expectSignOut: vi.fn(),
       beginOAuthConnect: vi.fn(async () => true),
       prepareSourceConnect: vi.fn(() => 's'.repeat(32)),
       cancelSourceConnect: vi.fn(() => true),
@@ -342,6 +344,7 @@ describe('registerIpcHandlers', () => {
         setBrowserSearchSuggestionsEnabled: vi.fn(),
         setFullFileAccess: vi.fn(),
         setPreventSleepWhileRunning: vi.fn(),
+        setMeetingShortcut: vi.fn(() => DEFAULT_DESKTOP_PREFERENCES),
         setQuickChatShortcut: vi.fn(),
         setAppearancePreference: vi.fn(),
         setBrowserDefaultZoom: vi.fn(),
@@ -403,6 +406,30 @@ describe('registerIpcHandlers', () => {
 
     const { invoke, on } = collectHandlers()
     expect(invoke.has(channel) || on.has(channel)).toBe(false)
+  })
+
+  it.each([
+    ['14.1', 'absent'],
+    ['14.2', 'present'],
+  ])('records meetings on macOS %s (%s), only for a click in Sim itself', async (version) => {
+    const record = vi.fn(async () => ({ ok: true }))
+    vi.mocked(ipcMain.handle).mockClear()
+    const meetings = { record } as unknown as IpcDeps['meetings']
+    registerIpcHandlers({ ...deps, osVersion: version, meetings })
+
+    const start = collectHandlers().invoke.get('meetings:start')
+    if (version === '14.1') {
+      expect(start).toBeUndefined()
+      return
+    }
+    const input = { organizationId: 'org-1' }
+    const refused = { ok: false, reason: 'failed' }
+    for (const event of [evilEvent, localPageEvent, inactiveAppEvent]) {
+      expect(await start?.(event, input)).toEqual(refused)
+    }
+    expect(await start?.(activeAppEvent, { organizationId: '../admin' })).toEqual(refused)
+    expect(record).not.toHaveBeenCalled()
+    expect(await start?.(activeAppEvent, input)).toEqual({ ok: true })
   })
 
   it('keeps password reveal on Windows while copy and import are withheld', () => {

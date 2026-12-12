@@ -1,6 +1,7 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   assertExcelSuccess,
+  EXCEL_RETRY_CONFIG,
   EXCEL_WORKBOOK_PARAMS,
   excelHeaders,
 } from '@/tools/microsoft_excel/shared'
@@ -28,7 +29,7 @@ export const deleteWorksheetTool: ToolConfig<
   description: 'Delete a worksheet (sheet) from a Microsoft Excel workbook',
   version: '1.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
 
   oauth: {
     required: true,
@@ -79,6 +80,7 @@ export const deleteWorksheetTool: ToolConfig<
     },
     method: 'DELETE',
     headers: excelHeaders,
+    retry: EXCEL_RETRY_CONFIG,
   },
 
   transformResponse: async (

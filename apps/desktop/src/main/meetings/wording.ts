@@ -1,0 +1,47 @@
+import {
+  type DesktopMeetingRecording,
+  describeRecording,
+  type MeetingRemedy,
+} from '@sim/desktop-bridge'
+import type { PillCommand, PillView } from '@/shared/meeting-pill'
+
+/** What people are told before a recording; change it here only. */
+export const CONSENT = {
+  title: 'Record this meeting?',
+  reminder:
+    'This meeting will be transcribed. Let everyone in the meeting know before you continue.',
+  organization: (name: string) => `It will be kept in ${name}.`,
+  notice:
+    "Heads up: I'm using Sim to transcribe this meeting for my notes. No audio is saved. Let me know if you'd rather I didn't.",
+} as const
+
+function remedyAction(remedy: MeetingRemedy): { command: PillCommand; label: string } {
+  switch (remedy.type) {
+    case 'sign-in':
+      return { command: 'sign-in', label: 'Sign in' }
+    case 'keep-recording':
+      return { command: 'keep-recording', label: 'Keep recording' }
+    case 'retry':
+      return { command: remedy.track === 'me' ? 'retry-me' : 'retry-others', label: 'Retry' }
+  }
+}
+
+function message(recording: DesktopMeetingRecording): PillView['message'] {
+  const told = describeRecording(recording)
+  if (told) {
+    const { text, remedy } = told
+    return remedy ? { text, action: remedyAction(remedy) } : { text }
+  }
+  return recording.phase === 'saving' ? { text: 'Saving transcript' } : null
+}
+
+/** The pill for a meeting. */
+export function pillView(recording: DesktopMeetingRecording, hasAnswer: boolean): PillView {
+  return {
+    phase: recording.phase,
+    elapsedMs: recording.elapsedMs,
+    canResume: recording.resumableUntil !== null,
+    message: message(recording),
+    hasAnswer,
+  }
+}

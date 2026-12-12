@@ -94,8 +94,8 @@ describe('createWorkspace capability-gate placement', () => {
   })
 
   /**
-   * A cached session cookie can outlive the user row by a few minutes. The
-   * insert then fails on a `workspace` -> `user` foreign key, which the caller
+   * The user row can be deleted while a request it authenticated is in flight.
+   * The insert then fails on a `workspace` -> `user` foreign key, which the caller
    * must be able to tell apart from a fault so it answers 401, not 500.
    */
   it('reports a missing owner as a typed error instead of a fault', async () => {

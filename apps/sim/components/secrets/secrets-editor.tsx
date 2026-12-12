@@ -921,7 +921,7 @@ export function SecretsEditor({
           onPaste={(e) => handlePaste(e, originalIndex)}
           unmasked={isConflicted}
           readOnly={isConflicted}
-          placeholder={isConflicted ? 'Workspace override active' : 'Enter value'}
+          placeholder={isConflicted ? 'Overridden by workspace' : 'Enter value'}
           name={`env_variable_value_${envVar.id || originalIndex}_${autofillSalt}`}
           className={cn(isConflicted && 'cursor-not-allowed opacity-50')}
         />
@@ -950,8 +950,7 @@ export function SecretsEditor({
               'mt-[-4px] text-[var(--text-error)] text-caption leading-tight'
             )}
           >
-            Workspace variable with the same name overrides this. Rename your personal key to use
-            it.
+            A workspace secret with the same name overrides this. Rename yours to use it.
           </div>
         )}
       </div>
@@ -1013,7 +1012,7 @@ export function SecretsEditor({
           saveTooltip: hasConflicts
             ? 'Resolve all conflicts before saving'
             : hasInvalidKeys
-              ? 'Fix invalid variable names before saving'
+              ? 'Fix invalid secret names before saving'
               : hasIncompleteRows
                 ? 'Enter both a name and value for each secret'
                 : undefined,
@@ -1088,9 +1087,7 @@ export function SecretsEditor({
               (envVars.length > 0 ||
                 Object.keys(workspaceVars).length > 0 ||
                 newWorkspaceRows.length > 0) && (
-                <SettingsEmptyState variant='inline'>
-                  No secrets found matching &ldquo;{searchTerm}&rdquo;
-                </SettingsEmptyState>
+                <SettingsEmptyState variant='inline'>No secrets found</SettingsEmptyState>
               )}
           </div>
         )}

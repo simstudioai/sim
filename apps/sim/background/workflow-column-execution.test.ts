@@ -2,6 +2,10 @@ import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { tableEventsMock, tableEventsMockFns } from '@sim/testing/mocks/table-events.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTimeoutAbortController, getExecutionDeadlineAt } from '@/lib/core/execution-limits'
+import {
+  EXECUTION_MEMORY_LIMIT_ERROR,
+  runWithExecutionMemoryGuard,
+} from '@/lib/core/execution-limits/memory'
 import { abortManualExecution } from '@/lib/execution/manual-cancellation'
 import {
   assertWorkflowGroupMatchesLatestDeployment,
@@ -150,6 +154,7 @@ describe('table workflow rate-limit pacing terminal state', () => {
         workflowId: 'workflow-1',
         timedOut: true,
         timeoutMs: 5_000,
+        stopReason: undefined,
       })
     ).toEqual({
       status: 'error',
@@ -159,6 +164,32 @@ describe('table workflow rate-limit pacing terminal state', () => {
       error: 'Execution timed out after 5 seconds',
       runningBlockIds: [],
     })
+  })
+})
+
+describe('table workflow memory-limit terminal state', () => {
+  it('records a memory-guard stop as the memory error, not a cancellation', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const GIB = 1024 ** 3
+    const reason = await runWithExecutionMemoryGuard(
+      GIB,
+      undefined,
+      async (signal) => {
+        vi.advanceTimersByTime(5_000)
+        return signal.reason
+      },
+      () => ({ rssBytes: 2 * GIB, heapUsedBytes: 0, heapLimitBytes: GIB })
+    )
+    vi.useRealTimers()
+
+    expect(
+      buildTableAbortState({
+        executionId: 'execution-1',
+        workflowId: 'workflow-1',
+        timedOut: false,
+        stopReason: reason,
+      }).error
+    ).toBe(EXECUTION_MEMORY_LIMIT_ERROR)
   })
 })
 

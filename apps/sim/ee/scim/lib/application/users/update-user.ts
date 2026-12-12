@@ -4,15 +4,13 @@ import type { ScimUserAttributes } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import type { ScimPatchOperation } from '@/lib/api/contracts/scim'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { StoppedRun } from '@/lib/mothership/async-runs/repository'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
-import {
-  invalidateAfterSessionRevocation,
-  revokeUserSessionsTx,
-} from '@/lib/organizations/members/revocation'
+import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import type { ScimAuditEntry } from '@/ee/scim/lib/application/audit'
 import {
@@ -92,10 +90,7 @@ async function applyUserUpdate(
      * the old one. Sessions go first: issuance references its session, so no
      * grant can be minted behind the sweep.
      */
-    await revokeUserSessionsTx(tx, {
-      userId: current.userId,
-      organizationId: context.organizationId,
-    })
+    await revokeUserSessionsTx(tx, { userId: current.userId })
     await revokeUserOAuthGrants(current.userId, tx)
   } else if (nextName !== current.name) {
     await syncAccountIdentityTx(tx, { userId: current.userId, name: nextName })
@@ -249,10 +244,10 @@ function auditEntries(result: UpdateScimUserResult): ScimAuditEntry[] | undefine
   return entries
 }
 
-function invalidateIfAccessChanged(result: UpdateScimUserResult, organizationId: string): void {
+function invalidateIfAccessChanged(result: UpdateScimUserResult): void {
   if (!result.outcome) return
   if (result.outcome.emailChanged || result.outcome.deactivated || result.outcome.reactivated) {
-    invalidateAfterSessionRevocation({ userId: result.userId, organizationId })
+    invalidateMembershipCache(result.userId)
   }
 }
 
@@ -292,8 +287,7 @@ export const replaceScimUser = defineAuthorizedScimUseCase({
     })
   },
   projectAudit: ({ result }) => auditEntries(result),
-  afterSuccess: async ({ result, context }) =>
-    invalidateIfAccessChanged(result, context.organizationId),
+  afterSuccess: async ({ result }) => invalidateIfAccessChanged(result),
 })
 
 export interface PatchScimUserInput {
@@ -323,6 +317,5 @@ export const patchScimUser = defineAuthorizedScimUseCase({
     })
   },
   projectAudit: ({ result }) => auditEntries(result),
-  afterSuccess: async ({ result, context }) =>
-    invalidateIfAccessChanged(result, context.organizationId),
+  afterSuccess: async ({ result }) => invalidateIfAccessChanged(result),
 })

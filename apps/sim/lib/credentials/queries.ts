@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { credential, credentialMember, member, workspace } from '@sim/db/schema'
+import { account, credential, credentialMember, member, workspace } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm'
 import type { V2CredentialSortBy } from '@/lib/api/contracts/v2/credentials'
 import {
@@ -46,6 +46,11 @@ export interface VisibleWorkspaceCredential {
   providerTenantId?: string | null
   /** When the saved token stops working, for a service account or personal token that states it. */
   accessTokenExpiresAt?: Date | null
+  /**
+   * When the provider revoked the OAuth account's refresh token. Set until its owner reconnects
+   * or a later refresh succeeds.
+   */
+  refreshRevokedAt?: Date | null
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -214,6 +219,7 @@ export async function listVisibleWorkspaceCredentials(params: {
       envOwnerUserId: credential.envOwnerUserId,
       providerTenantId: credential.providerTenantId,
       accessTokenExpiresAt: credential.accessTokenExpiresAt,
+      refreshRevokedAt: account.refreshRevokedAt,
       createdBy: credential.createdBy,
       createdAt: credential.createdAt,
       updatedAt: credential.updatedAt,
@@ -222,6 +228,7 @@ export async function listVisibleWorkspaceCredentials(params: {
     })
     .from(credential)
     .leftJoin(credentialMember, credentialMembershipJoin(userId))
+    .leftJoin(account, eq(account.id, credential.accountId))
     .where(
       and(
         ...whereClauses,

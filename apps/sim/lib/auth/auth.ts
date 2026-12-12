@@ -5,8 +5,7 @@ import { db } from '@sim/db'
 import * as schema from '@sim/db/schema'
 import { createLogger, setRequestAuth } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
-import { parseOriginList } from '@sim/utils/url'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { type BetterAuthOptions, betterAuth, type User } from 'better-auth'
 import {
   APIError,
@@ -61,6 +60,7 @@ import {
 } from '@/lib/auth/lifecycle-audit'
 import { hashOAuthToken, revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import {
+  consentRequestClientIds,
   consentRequestNamesClient,
   OAUTH_ACCESS_TOKEN_PREFIX,
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -72,10 +72,11 @@ import {
   SIM_CLI_CLIENT_ID,
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
-import { getMemberOrganizationId, getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
+import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
+import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
 import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
@@ -99,6 +100,7 @@ import {
   releaseCheckoutAdmission,
   resolveCheckoutReferenceId,
 } from '@/lib/billing/checkout-admission'
+import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { invalidateReportingUsagePrefixes } from '@/lib/billing/core/reporting-usage-epoch'
 import {
   getOrganizationIdForSubscriptionReference,
@@ -116,8 +118,12 @@ import {
 import {
   activateSubscription,
   logUnresolvedStripePlan,
+  sendCheckoutEmailAfterRetry,
 } from '@/lib/billing/subscriptions/activation'
-import { enforceOneTrialPerCardForCheckout, getProTrialCheckoutParams } from '@/lib/billing/trial'
+import {
+  enforceTrialCardEligibilityForCheckout,
+  getProTrialCheckoutParams,
+} from '@/lib/billing/trial'
 import { syncSeatsFromStripeQuantity } from '@/lib/billing/validation/seat-management'
 import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
@@ -147,6 +153,7 @@ import {
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
+import { getTrustedOrigins } from '@/lib/core/security/trusted-origins'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import { trustedProxies } from '@/lib/core/utils/request'
 import { getBaseUrl, isLocalhostUrl } from '@/lib/core/utils/urls'
@@ -191,7 +198,10 @@ import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
-import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
+import {
+  isCapabilityWithheldForUser,
+  isOAuthClientWithheldForUser,
+} from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
@@ -205,7 +215,7 @@ function buildSsoAdmissionErrorUrl(code: string, callbackLocation?: string | nul
   return `${getBaseUrl()}/sso?${params.toString()}`
 }
 
-const additionalTrustedOrigins = parseOriginList(env.TRUSTED_ORIGINS, (value) =>
+const trustedOrigins = getTrustedOrigins((value) =>
   logger.warn('Ignoring invalid entry in TRUSTED_ORIGINS', { value })
 )
 
@@ -310,11 +320,7 @@ export const auth = betterAuth({
   // defaults to a nonexistent `/error` (a 404 dead-end), which strands the
   // desktop sign-in/connect handoffs since their loopback is never pinged.
   onAPIError: { errorURL: `${getBaseUrl()}/oauth-error` },
-  trustedOrigins: [
-    getBaseUrl(),
-    ...(env.NEXT_PUBLIC_SOCKET_URL ? [env.NEXT_PUBLIC_SOCKET_URL] : []),
-    ...additionalTrustedOrigins,
-  ].filter(Boolean),
+  trustedOrigins,
   database: (options: BetterAuthOptions) => createSimAuthAdapter(options),
   /**
    * The two-factor plugin's endpoints Sim does not use. Reading back the authenticator URI needs
@@ -324,27 +330,12 @@ export const auth = betterAuth({
    */
   disabledPaths: ['/two-factor/get-totp-uri', '/two-factor/send-otp', '/two-factor/verify-otp'],
   session: {
-    cookieCache: {
-      enabled: true,
-      // Better Auth's default, and deliberately short: the cached session is a
-      // signed cookie that `getSession` returns WITHOUT re-reading the database,
-      // so this is the window in which a revoked, expired, or signed-out session
-      // still authenticates. Anything longer is an un-revocable credential — at
-      // 24h a sign-out on one device left every other surface looking signed in
-      // for a day while every database-backed check (socket handshakes, the
-      // desktop handoff) failed against a row that no longer existed. The
-      // `version` below only covers org-wide invalidation, so this TTL remains
-      // the only bound on per-device sign-out latency.
-      maxAge: 5 * 60, // 5 minutes in seconds
-      /**
-       * Embeds the member org's security-policy version. Bumping the version
-       * (policy change, org-wide revocation) invalidates every cached session
-       * cookie in the org on its next request, forcing a DB session read —
-       * revocation latency becomes the policy cache TTL, not the full `maxAge`.
-       */
-      version: async (session) =>
-        getSessionCookieCacheVersion(session as { userId?: string | null }, getAuthDatabase()),
-    },
+    /**
+     * Off, so every session read checks the session row. A cached session is a signed cookie that
+     * Better Auth trusts without reading the database, which let a signed-out, revoked or reset
+     * session keep authorizing requests until the cache expired.
+     */
+    cookieCache: { enabled: false },
     expiresIn: 30 * 24 * 60 * 60, // 30 days (how long a session can last overall)
     updateAge: 24 * 60 * 60, // 24 hours (how often to refresh the expiry)
     freshAge: 0,
@@ -1015,7 +1006,7 @@ export const auth = betterAuth({
     },
     /**
      * Re-sweeps sessions after `onPasswordReset`, catching one created while it ran (e.g. a social
-     * sign-in). Cookie-cached sessions survive until `cookieCache.maxAge`.
+     * sign-in).
      */
     revokeSessionsOnPasswordReset: true,
     /**
@@ -1026,6 +1017,7 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user: resetUser }, request) => {
       await db.delete(schema.session).where(eq(schema.session.userId, resetUser.id))
       await revokeUserOAuthGrants(resetUser.id)
+      await clearFailedSignIns(resetUser.email)
       await recordPasswordResetAudit({ kind: 'completed', userId: resetUser.id, request })
     },
   },
@@ -1071,7 +1063,7 @@ export const auth = betterAuth({
         }
 
         /**
-         * permission-group-enforced: oauth_apps.use, cli.use — account-level
+         * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — account-level
          * authorization uses the default group; token issuance rechecks it later.
          * Explicit denial remains available even when access has been withheld.
          */
@@ -1099,6 +1091,19 @@ export const auth = betterAuth({
                 error: 'access_denied',
                 error_description: capabilityRefusal('cli.use'),
               })
+            }
+            const clientIds =
+              ctx.path === '/oauth2/authorize'
+                ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
+                : consentRequestClientIds(ctx.body?.oauth_query)
+            for (const clientId of clientIds) {
+              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+                throw new APIError('FORBIDDEN', {
+                  message: capabilityRefusal('oauth_apps.client'),
+                  error: 'access_denied',
+                  error_description: capabilityRefusal('oauth_apps.client'),
+                })
+              }
             }
           }
         }
@@ -1168,6 +1173,14 @@ export const auth = betterAuth({
                 ? 'Sign-ups from this email are not allowed.'
                 : 'Access restricted. Please contact your administrator.',
             })
+          }
+
+          if (
+            ctx.path === '/sign-in/email' &&
+            requestEmail &&
+            typeof ctx.body.password === 'string'
+          ) {
+            await assertSignInNotLocked(requestEmail)
           }
 
           if (
@@ -1254,6 +1267,10 @@ export const auth = betterAuth({
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-in/email' && ctx.context.newSession) {
+        await clearFailedSignIns(ctx.context.newSession.user.email)
+      }
+
       if (
         ctx.path === '/change-password' &&
         ctx.body?.revokeOtherSessions === true &&
@@ -1628,7 +1645,8 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async ({ user, plan, subscription }) => {
+              getCheckoutSessionParams: async ({ user, plan, subscription }, _request, ctx) => {
+                const checkoutMetadata: unknown = ctx.body?.metadata
                 return {
                   params: {
                     allow_promotion_codes: true,
@@ -1636,6 +1654,7 @@ export const auth = betterAuth({
                       userId: user.id,
                       referenceId: subscription.referenceId,
                       planName: plan.name,
+                      skipTrial: toRecord(checkoutMetadata)[SKIP_PRO_TRIAL_METADATA_KEY] === 'true',
                     })),
                   },
                 }
@@ -1825,7 +1844,15 @@ export const auth = betterAuth({
                     break
                   }
                   case 'checkout.session.completed': {
-                    await enforceOneTrialPerCardForCheckout(event.data.object)
+                    const trial = await enforceTrialCardEligibilityForCheckout(event.data.object)
+                    if (trial) {
+                      await sendCheckoutEmailAfterRetry(
+                        event.id,
+                        trial.subscription,
+                        trial.stripeSubscription,
+                        trial.verdict
+                      )
+                    }
                     await handleEnterpriseAutoPaySetup(event.data.object)
                     break
                   }
@@ -1913,11 +1940,10 @@ type ResolvedSession = Awaited<ReturnType<typeof auth.api.getSession>>
  * Sign-in already refuses such a session, so this catches the ones that predate the requirement or
  * the membership: someone who joined, or whose organization turned the requirement on, while
  * signed in. Every one of their sessions and OAuth grants ends together, through the same
- * revocation as removal and suspension, so cached session cookies re-read the database at once and
- * an MCP client authorized from a session does not outlive it; the app's stale-session recovery
+ * revocation as removal and suspension, so an MCP client authorized from a session does not
+ * outlive it; the app's stale-session recovery
  * then sends them to sign in, where they are asked to enroll. Every server read of the current session
- * goes through this — `getSession` and the desktop pages that read the session directly to bypass
- * the cookie cache.
+ * goes through this — `getSession` and the desktop pages that read the session directly.
  *
  * A requirement that cannot be read leaves the session as it is. This is a sweep behind the
  * controls that fail closed — sign-in refuses an unenrolled member, and turning the requirement on
@@ -1939,7 +1965,6 @@ export async function enforceTwoFactorRequirement(
   const organizationId = await getMemberOrganizationId(session.user.id)
   try {
     if (!(await isTwoFactorRequiredForOrganization(organizationId))) return session
-    /** The cookie cache may predate an enrollment; only a fresh read can condemn the session. */
     if (!needsTwoFactorSetup(await getTwoFactorState(session.user.id))) return session
   } catch (error) {
     logger.error('Could not check the organization two-factor requirement', {

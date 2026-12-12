@@ -2,14 +2,15 @@ import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import {
-  assertFolderInWorkspace,
-  assertFolderMutable,
-  assertWorkflowMutable,
+  assertFolderMutableInTree,
+  assertWorkflowMutableInTree,
   FolderLockedError,
   FolderNotFoundError,
+  loadFolderLockTree,
   WorkflowLockedError,
 } from '@sim/platform-authz/workflow'
-import { eq, inArray } from 'drizzle-orm'
+import { getPostgresErrorCode } from '@sim/utils/errors'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { reorderWorkflowsContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
@@ -41,38 +42,84 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
 
     const workflowIds = updates.map((u) => u.id)
     const existingWorkflows = await db
-      .select({ id: workflow.id, workspaceId: workflow.workspaceId })
+      .select({
+        id: workflow.id,
+        workspaceId: workflow.workspaceId,
+        locked: workflow.locked,
+        folderId: workflow.folderId,
+        archivedAt: workflow.archivedAt,
+      })
       .from(workflow)
       .where(inArray(workflow.id, workflowIds))
 
-    const validIds = new Set(
-      existingWorkflows.filter((w) => w.workspaceId === workspaceId).map((w) => w.id)
+    const workflowsById = new Map(
+      existingWorkflows.filter((w) => w.workspaceId === workspaceId).map((w) => [w.id, w])
     )
 
-    const validUpdates = updates.filter((u) => validIds.has(u.id))
+    const validUpdates = updates.filter((u) => workflowsById.has(u.id))
 
     if (validUpdates.length === 0) {
       return NextResponse.json({ error: 'No valid workflows to update' }, { status: 400 })
     }
 
-    for (const update of validUpdates) {
-      await assertWorkflowMutable(update.id)
-      if (update.folderId !== undefined) {
-        await assertFolderInWorkspace(update.folderId, workspaceId)
-        await assertFolderMutable(update.folderId)
-      }
-    }
-
     await db.transaction(async (tx) => {
+      const folders = await loadFolderLockTree(workspaceId, tx)
       for (const update of validUpdates) {
-        const updateData: Record<string, unknown> = {
-          sortOrder: update.sortOrder,
-          updatedAt: new Date(),
-        }
+        const current = workflowsById.get(update.id)
+        if (current) assertWorkflowMutableInTree(current, folders)
         if (update.folderId !== undefined) {
-          updateData.folderId = update.folderId
+          if (update.folderId && !folders.has(update.folderId)) throw new FolderNotFoundError()
+          assertFolderMutableInTree(update.folderId, folders)
         }
-        await tx.update(workflow).set(updateData).where(eq(workflow.id, update.id))
+      }
+
+      // One row per workflow, merged in request order: a repeated id keeps its last sort order and
+      // its last given folder.
+      const merged = new Map<string, { sortOrder: number; folderId: string | null | undefined }>()
+      for (const update of validUpdates) {
+        merged.set(update.id, {
+          sortOrder: update.sortOrder,
+          folderId:
+            update.folderId !== undefined ? update.folderId : merged.get(update.id)?.folderId,
+        })
+      }
+      const rows = JSON.stringify(
+        Array.from(merged, ([id, update]) => ({
+          id,
+          sort_order: update.sortOrder,
+          moves: update.folderId !== undefined,
+          folder_id: update.folderId ?? null,
+        }))
+      )
+      const now = new Date()
+      // A savepoint around the single statement: it applies the batch in plan order, which can
+      // hit the active-name unique index where request order would not (a workflow leaving a
+      // folder before a same-named one arrives). On that conflict, replay one update per workflow in
+      // request order.
+      try {
+        await tx.transaction((savepoint) =>
+          savepoint.execute(sql`
+            UPDATE ${workflow}
+            SET sort_order = target.sort_order,
+              folder_id = CASE WHEN target.moves THEN target.folder_id ELSE ${workflow.folderId} END,
+              updated_at = ${sql.param(now, workflow.updatedAt)}
+            FROM jsonb_to_recordset(${rows}::jsonb)
+              AS target(id text, sort_order integer, moves boolean, folder_id text)
+            WHERE ${workflow.id} = target.id
+          `)
+        )
+      } catch (error) {
+        if (getPostgresErrorCode(error) !== '23505') throw error
+        for (const [id, update] of merged) {
+          await tx
+            .update(workflow)
+            .set({
+              sortOrder: update.sortOrder,
+              updatedAt: now,
+              ...(update.folderId !== undefined ? { folderId: update.folderId } : {}),
+            })
+            .where(eq(workflow.id, id))
+        }
       }
     })
 
@@ -88,6 +135,15 @@ export const PUT = withRouteHandler(async (req: NextRequest) => {
       error instanceof FolderNotFoundError
     ) {
       return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+
+    // Moving a workflow into a folder that already holds an active workflow with its name hits
+    // the active-name unique index even in request order: a conflict the user can fix.
+    if (getPostgresErrorCode(error) === '23505') {
+      return NextResponse.json(
+        { error: 'A workflow with this name already exists in this folder' },
+        { status: 409 }
+      )
     }
 
     logger.error('Error reordering workflows', error)

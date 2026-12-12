@@ -202,6 +202,7 @@ describe('createSessionLifecycleCoordinator', () => {
       events: { filePath: '/tmp/events.log', record: vi.fn() },
       stopLocalActions: vi.fn(),
       clearHandoffState,
+      deleteUnsent: vi.fn(async () => {}),
       clearBrowserProfile: vi.fn(async () => {}),
       getWindows: () => [first, second],
     })
@@ -252,6 +253,7 @@ describe('createSessionLifecycleCoordinator', () => {
         events: { filePath: '/tmp/events.log', record: vi.fn() },
         stopLocalActions,
         clearHandoffState,
+        deleteUnsent: vi.fn(async () => {}),
         clearBrowserProfile: vi.fn(async () => {}),
         getWindows: () => [win],
       })
@@ -278,6 +280,98 @@ describe('createSessionLifecycleCoordinator', () => {
     }
   )
 
+  it.each([
+    ['the session ends by itself', ['cookie'], 0],
+    ['the person signs out from the menu', ['menu'], 1],
+    ['the person signs out in the page', ['navigation'], 1],
+    ['a page signing out loses its session first', ['cookie', 'navigation'], 1],
+    ['a page said it was about to, and goes somewhere else', ['page', 'cookie'], 1],
+    ['a page said so long ago, and nothing came of it', ['page', 'an hour', 'cookie'], 0],
+  ])('deletes what is unsent only when signing out: %s', async (_what, signals, deletions) => {
+    const cookiesOn = vi.fn()
+    const win = new BrowserWindow()
+    let releaseClear = () => {}
+    const deleteUnsent = vi.fn(async () => {})
+    const coordinator = createSessionLifecycleCoordinator({
+      appSession: {
+        cookies: { on: cookiesOn },
+        clearStorageData: vi.fn(async () => {}),
+        clearCache: vi.fn(async () => {}),
+        fetch: vi.fn(async () => Response.json(null)),
+      } as unknown as Session,
+      origin: () => APP,
+      events: { filePath: '/tmp/events.log', record: vi.fn() },
+      stopLocalActions: vi.fn(),
+      clearHandoffState: vi.fn(async () => {}),
+      deleteUnsent,
+      clearBrowserProfile: () =>
+        new Promise((resolve) => {
+          releaseClear = resolve
+        }),
+      getWindows: () => [win],
+    })
+    coordinator.attachWindow(win)
+    const navigation = vi
+      .mocked(win.webContents.on)
+      .mock.calls.find(([event]) => String(event) === 'did-navigate-in-page')?.[1] as unknown as (
+      event: unknown,
+      url: string
+    ) => void
+    for (const signal of signals) {
+      if (signal === 'cookie') {
+        cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
+      } else if (signal === 'page') {
+        coordinator.expectSignOut()
+        continue
+      } else if (signal === 'an hour') {
+        const now = performance.now()
+        vi.spyOn(performance, 'now').mockImplementation(() => now + 3_600_000)
+        continue
+      } else if (signal === 'menu') {
+        void coordinator.signOut()
+      } else {
+        navigation({}, `${APP}/login?fromLogout=true`)
+      }
+      await vi.waitFor(() => expect(coordinator.isTeardownActive()).toBe(true))
+    }
+    await vi.waitFor(() => {
+      releaseClear()
+      expect(coordinator.isTeardownActive()).toBe(false)
+    })
+    expect(deleteUnsent).toHaveBeenCalledTimes(deletions)
+  })
+
+  it('does not call it a clean sign-out when what was unsent survives it', async () => {
+    const cookiesOn = vi.fn()
+    let releaseClear = () => {}
+    const coordinator = createSessionLifecycleCoordinator({
+      appSession: {
+        cookies: { on: cookiesOn },
+        clearStorageData: vi.fn(async () => {}),
+        clearCache: vi.fn(async () => {}),
+        fetch: vi.fn(async () => Response.json(null)),
+      } as unknown as Session,
+      origin: () => APP,
+      events: { filePath: '/tmp/events.log', record: vi.fn() },
+      stopLocalActions: vi.fn(),
+      clearHandoffState: vi.fn(async () => {}),
+      deleteUnsent: vi.fn(async () => {
+        throw new Error('disk')
+      }),
+      clearBrowserProfile: () =>
+        new Promise((resolve) => {
+          releaseClear = resolve
+        }),
+      getWindows: () => [],
+    })
+    cookiesOn.mock.calls[0][1]({}, { name: 'better-auth.session_token' }, 'expired', true)
+    await vi.waitFor(() => expect(coordinator.isTeardownActive()).toBe(true))
+    const signedOut = coordinator.signOut()
+    releaseClear()
+    await expect(signedOut).resolves.toBe(false)
+    await expect(coordinator.awaitTeardown()).resolves.toBe(false)
+  })
+
   it('shares one awaitable teardown and does not open login when clearing fails', async () => {
     let releaseBrowserClear: (() => void) | undefined
     const browserClear = new Promise<void>((resolve) => {
@@ -296,6 +390,7 @@ describe('createSessionLifecycleCoordinator', () => {
       events: { filePath: '/tmp/events.log', record: vi.fn() },
       stopLocalActions: vi.fn(),
       clearHandoffState: vi.fn(async () => {}),
+      deleteUnsent: vi.fn(async () => {}),
       clearBrowserProfile: vi.fn(() => browserClear),
       getWindows: () => [win],
     })

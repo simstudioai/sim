@@ -28,7 +28,9 @@ export const intuneGetDeviceTool: ToolConfig<IntuneGetDeviceParams, IntuneGetDev
   },
   request: {
     url: (params) =>
-      buildIntuneResourceUrl(buildIntuneResourcePath('managedDevices', params.managedDeviceId)),
+      buildIntuneResourceUrl(
+        buildIntuneResourcePath('deviceManagement/managedDevices', params.managedDeviceId)
+      ),
     method: 'GET',
     headers: intuneHeaders,
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),

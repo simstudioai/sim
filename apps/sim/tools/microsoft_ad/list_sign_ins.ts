@@ -14,7 +14,7 @@ export const listSignInsTool: ToolConfig<
   id: 'microsoft_ad_list_sign_ins',
   name: 'List Microsoft Entra ID Sign-Ins',
   description:
-    'List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license. Apply a date filter to keep large queries from timing out.',
+    'List sign-in events from the Microsoft Entra ID sign-in logs, newest first. Requires a Microsoft Entra ID P1 or P2 license, and the signed-in user needs Reports Reader, Security Reader, Security Operator, Security Administrator or Global Reader. Apply a date filter to keep large queries from timing out.',
   version: '1.0.0',
   effect: 'read',
   errorExtractor: 'nested-error-object',

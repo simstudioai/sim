@@ -8,7 +8,7 @@ export default function ChatError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Failed to load chat'
-      description='Something went wrong while loading this chat. Please try again.'
+      description='Try again or refresh the page.'
       loggerName='ChatError'
     />
   )

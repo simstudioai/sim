@@ -108,6 +108,12 @@ npx sim-setup add llm
 npx sim-setup start
 ```
 
+Choose **AWS Bedrock only** there to send every model call to Bedrock. It sets the
+default model, knowledge-base embeddings, and the provider allowlist, so every other
+model provider is hidden. Existing knowledge bases that use another
+provider's embeddings stop working. The deployment needs an AWS role or keys with
+Bedrock access.
+
 For Docker Compose installations, `add` updates `.env` but does not recreate the
 application container. Run `npx sim-setup start` afterward to apply the changed
 environment. `restart` only restarts containers with their current configuration.
@@ -132,6 +138,13 @@ specific installation.
 remove containers and bring the same installation back later. `reset` is a
 destructive fresh start and asks for confirmation before deleting data.
 
+`update`, `down`, and `reset` ask before acting. Pass `--yes` to confirm up
+front; without an interactive terminal (CI, a pipe, `ssh` without `-t`) they
+refuse to run unless you do. The setup wizard and `add` always need a terminal.
+
+`status` exits with code 1 when no installation is found or the app or realtime
+is not healthy, so scripts can rely on it.
+
 ### Check configuration
 
 `config` reports which effective configuration sources, capabilities, and OAuth
@@ -142,7 +155,10 @@ npx sim-setup config
 ```
 
 `doctor` validates environment files, required values, cross-service
-consistency, and live dependencies:
+consistency, and live dependencies. When the app is running and `CRON_SECRET`
+is set, the database, migrations, Redis, and realtime results come from the
+app's own self-check; otherwise doctor probes them from the host. It exits with
+code 1 when any check fails:
 
 ```bash
 npx sim-setup doctor

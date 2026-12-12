@@ -1,5 +1,6 @@
 import type { GmailMessage } from '@/tools/gmail/types'
 import {
+  extractAttachmentInfo,
   extractExtendedHeaders,
   extractMessageBody,
   GMAIL_API_BASE,
@@ -37,6 +38,12 @@ interface GmailGetThreadResponse {
       references?: string | null
       internalDate?: string | null
       body?: string
+      attachments?: Array<{
+        attachmentId: string
+        filename: string
+        mimeType: string
+        size: number
+      }>
     }>
   }
 }
@@ -71,7 +78,7 @@ export const gmailGetThreadV2Tool: ToolConfig<GmailGetThreadParams, GmailGetThre
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Format to return the messages in (full, metadata, or minimal). Defaults to full.',
+        'Format to return the messages in (full, metadata, or minimal). Defaults to full. Use metadata when only headers and snippets are needed: full costs 3x the Gmail quota (120 vs 40 units) and is the only format that returns bodies.',
     },
   },
 
@@ -116,6 +123,7 @@ export const gmailGetThreadV2Tool: ToolConfig<GmailGetThreadParams, GmailGetThre
         body: body || null,
         ...extractExtendedHeaders(headers),
         internalDate: message.internalDate ?? null,
+        attachments: payload ? extractAttachmentInfo(payload) : [],
       }
     })
 
@@ -137,7 +145,7 @@ export const gmailGetThreadV2Tool: ToolConfig<GmailGetThreadParams, GmailGetThre
     messages: {
       type: 'json',
       description:
-        'Array of messages in the thread with id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, and body',
+        'Array of messages in the thread with id, threadId, labelIds, snippet, from, to, cc, bcc, replyTo, subject, date, rfcMessageId, inReplyTo, references, internalDate, body, and attachments [{attachmentId, filename, mimeType, size}] (attachments needs the full format)',
     },
   },
 }

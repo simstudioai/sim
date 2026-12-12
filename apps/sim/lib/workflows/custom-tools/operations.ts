@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { customTools } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateShortId } from '@sim/utils/id'
-import { and, desc, eq, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -374,6 +374,38 @@ export async function getAvailableCustomTool(params: {
     )
     .limit(1)
   return legacyTool[0] || null
+}
+
+/**
+ * {@link getAvailableCustomTool} with `lookup: 'id'` for many ids, in at most two statements: each
+ * id's workspace tool, else the user's legacy tool with that id. Ids that match neither are absent.
+ */
+export async function getAvailableCustomToolsByIds(params: {
+  ids: readonly string[]
+  userId?: string
+  workspaceId: string
+}) {
+  const ids = [...new Set(params.ids)]
+  if (ids.length === 0) return []
+  const workspaceTools = await db
+    .select()
+    .from(customTools)
+    .where(and(eq(customTools.workspaceId, params.workspaceId), inArray(customTools.id, ids)))
+  const found = new Set(workspaceTools.map((tool) => tool.id))
+  const missing = ids.filter((id) => !found.has(id))
+  if (missing.length === 0 || !params.userId) return workspaceTools
+
+  const legacyTools = await db
+    .select()
+    .from(customTools)
+    .where(
+      and(
+        isNull(customTools.workspaceId),
+        eq(customTools.userId, params.userId),
+        inArray(customTools.id, missing)
+      )
+    )
+  return [...workspaceTools, ...legacyTools]
 }
 
 export async function getCustomToolById(params: {

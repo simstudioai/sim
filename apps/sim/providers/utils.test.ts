@@ -1,4 +1,4 @@
-import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { omit } from '@sim/utils/object'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -1371,6 +1371,22 @@ describe('Provider Management', () => {
     it('should be case insensitive', () => {
       expect(getProviderFromModel('GPT-4O')).toBe('openai')
       expect(getProviderFromModel('CLAUDE-SONNET-4-0')).toBe('anthropic')
+    })
+
+    it('refuses and stops listing every provider ALLOWED_MODEL_PROVIDERS leaves out', () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+      try {
+        expect(() => getProviderFromModel('claude-sonnet-4-0')).toThrow(
+          'Provider "anthropic" is not available'
+        )
+        expect(() => getProviderFromModel('some-local-model')).toThrow(
+          'Provider "ollama" is not available'
+        )
+        expect(getProviderFromModel('bedrock/anthropic.claude-sonnet-5-5')).toBe('bedrock')
+        expect(new Set(Object.values(getBaseModelProviders()))).toEqual(new Set(['bedrock']))
+      } finally {
+        envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReset().mockReturnValue(null)
+      }
     })
   })
 })

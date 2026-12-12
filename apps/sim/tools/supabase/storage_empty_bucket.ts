@@ -4,7 +4,7 @@ import {
   type SupabaseStorageEmptyBucketParams,
   type SupabaseStorageEmptyBucketResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const storageEmptyBucketTool: ToolConfig<
@@ -36,7 +36,7 @@ export const storageEmptyBucketTool: ToolConfig<
       type: 'string',
       required: true,
       visibility: 'user-only',
-      description: 'Your Supabase service role secret key',
+      description: 'Your Supabase secret key (sb_secret_...) or legacy service_role key',
     },
   },
 
@@ -47,8 +47,7 @@ export const storageEmptyBucketTool: ToolConfig<
     },
     method: 'POST',
     headers: (params) => ({
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }),
     body: () => ({}),

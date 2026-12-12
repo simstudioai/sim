@@ -3,6 +3,12 @@ import { getSessionCookie } from 'better-auth/cookies'
 import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
+import {
+  dropSessionCookie,
+  foreignSessionMutationResponse,
+  getRequestHost,
+  isForeignSessionMutation,
+} from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
 import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
@@ -99,6 +105,19 @@ function isEmbedPath(pathname: string): boolean {
   const identifier = segments[3]
   if (!identifier || EMBED_RESERVED_SEGMENTS.has(identifier)) return false
   return true
+}
+
+/**
+ * Public endpoints that other sites' pages may post to: chat embeds, webhook triggers, and SAML
+ * responses from an identity provider. None needs the Sim session, except a chat that requires
+ * single sign-on, which answers such a post as signed out.
+ */
+function acceptsForeignPosts(pathname: string): boolean {
+  return (
+    isEmbedPath(pathname) ||
+    pathname.startsWith('/api/webhooks/trigger/') ||
+    pathname.startsWith('/api/auth/sso/saml2/')
+  )
 }
 
 interface CorsRule {
@@ -359,7 +378,20 @@ export function proxy(request: NextRequest) {
     if (request.method === 'OPTIONS') {
       return buildPreflightResponse(policy)
     }
-    const response = NextResponse.next()
+    const isForeign = isForeignSessionMutation(request)
+    if (isForeign && !acceptsForeignPosts(url.pathname)) {
+      logger.warn('Refused a session request from an unapproved origin', {
+        method: request.method,
+        path: url.pathname,
+        origin: request.headers.get('origin'),
+        fetchSite: request.headers.get('sec-fetch-site'),
+      })
+      const refused = foreignSessionMutationResponse()
+      applyCorsHeaders(refused, policy)
+      return refused
+    }
+    if (isForeign) dropSessionCookie(request)
+    const response = NextResponse.next(isForeign ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }
@@ -458,10 +490,7 @@ export function proxy(request: NextRequest) {
  * website answers it).
  */
 function applyIndexingPolicy(request: NextRequest, response: NextResponse): NextResponse {
-  const host =
-    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    request.headers.get('host') ||
-    request.nextUrl.host
+  const host = getRequestHost(request)
 
   const { pathname } = request.nextUrl
   if (isNonCanonicalSimHost(host) || isNoindexPath(pathname) || isAuthSurfacePath(pathname)) {

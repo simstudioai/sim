@@ -2,9 +2,9 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { litellmProviderModelsQuerySchema } from '@/lib/api/contracts/providers'
 import { validationErrorResponse } from '@/lib/api/server'
 import { authenticateOptionalInternalSession } from '@/lib/api/server/routes'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { listLitellmModels } from '@/lib/provider-models/application/list-models'
-import { isProviderBlacklisted } from '@/providers/utils'
 
 /**
  * Lists the LiteLLM models the caller can use: the workspace's stored endpoint for a signed-in
@@ -12,7 +12,7 @@ import { isProviderBlacklisted } from '@/providers/utils'
  * or unreachable.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
-  if (isProviderBlacklisted('litellm')) return NextResponse.json({ models: [] })
+  if (isModelProviderHidden('litellm')) return NextResponse.json({ models: [] })
 
   const queryValidation = litellmProviderModelsQuerySchema.safeParse({
     workspaceId: request.nextUrl.searchParams.get('workspaceId') ?? undefined,

@@ -20,6 +20,7 @@ import {
   PlanEndedEmail,
   PlanWelcomeEmail,
   TrialEndingEmail,
+  TrialNotStartedEmail,
   UsageLimitReachedEmail,
   UsageThresholdEmail,
 } from '@/components/emails/billing'
@@ -31,7 +32,9 @@ import {
   WorkspaceInvitationEmail,
 } from '@/components/emails/invitations'
 import {
+  ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
+  MeetingSharedEmail,
   PermissionAccessRequestEmail,
   ScheduleDisabledEmail,
   type SubprocessorChange,
@@ -39,6 +42,7 @@ import {
   TriggerDisabledEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
+import type { TrialRefusal } from '@/lib/billing/trial'
 import type { UpgradeReason } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { WebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
@@ -177,6 +181,14 @@ export async function renderPermissionAccessRequestEmail(params: {
   return await render(PermissionAccessRequestEmail(params))
 }
 
+export async function renderMeetingSharedEmail(params: {
+  ownerName: string
+  meetingTitle: string
+  meetingLink: string
+}): Promise<string> {
+  return await render(MeetingSharedEmail(params))
+}
+
 export async function renderScheduleDisabledEmail(params: {
   recipientName?: string
   resourceName?: string
@@ -185,6 +197,16 @@ export async function renderScheduleDisabledEmail(params: {
   manageLink?: string
 }): Promise<string> {
   return await render(ScheduleDisabledEmail(params))
+}
+
+/** Renders the email telling an owner that a connected account stopped working. */
+export async function renderConnectionNeedsReconnectEmail(params: {
+  recipientName?: string
+  providerName: string
+  connectionName?: string
+  reconnectLink: string
+}): Promise<string> {
+  return await render(ConnectionNeedsReconnectEmail(params))
 }
 
 export async function renderTriggerDisabledEmail(params: {
@@ -253,6 +275,7 @@ export async function renderPlanWelcomeEmail(params: {
   userName?: string
   loginLink?: string
   trial?: { endsOn: string; credits: string }
+  trialRefusal?: TrialRefusal
 }): Promise<string> {
   return await render(PlanWelcomeEmail(params))
 }
@@ -273,6 +296,14 @@ export async function renderPlanEndedEmail(params: {
   upgradeLink: string
 }): Promise<string> {
   return await render(PlanEndedEmail(params))
+}
+
+export async function renderTrialNotStartedEmail(params: {
+  planName: string
+  userName?: string
+  upgradeLink: string
+}): Promise<string> {
+  return await render(TrialNotStartedEmail(params))
 }
 
 export async function renderWelcomeEmail(userName?: string): Promise<string> {

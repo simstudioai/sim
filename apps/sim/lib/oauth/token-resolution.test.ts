@@ -125,6 +125,42 @@ describe('resolveCredentialAccessToken for plain credentials', () => {
     )
   })
 
+  it.each([
+    ['a scope only newer connections hold', 'openid Mail.Read', ['MailboxSettings.Read']],
+    ['nothing once it is granted', 'openid,Mail.Read,MailboxSettings.Read', undefined],
+    ['nothing when the grant is unknown', null, undefined],
+  ])('reports %s as missing', async (_case, scope, missingScopes) => {
+    mockAuthorizeCredentialUseForAuth.mockResolvedValue({
+      ok: true,
+      requesterUserId: 'user-1',
+      credentialOwnerUserId: 'owner-1',
+      workspaceId: 'ws-1',
+      resolvedCredentialId: 'account-1',
+    })
+    mockGetCredential.mockResolvedValue({ providerId: 'outlook', scope })
+    mockRefreshTokenIfNeeded.mockResolvedValue({ accessToken: 'fresh', refreshed: true })
+    mockGetToolMetadata.mockReturnValue({
+      id: 'outlook_list_rules',
+      effect: 'read',
+      params: {},
+      oauth: {
+        required: true,
+        provider: 'outlook',
+        requiredScopes: ['Mail.Read', 'MailboxSettings.Read'],
+      },
+    })
+
+    const result = await resolveCredentialAccessToken({
+      requestId: 'req-1',
+      userId: 'user-1',
+      credentialId: 'cred-1',
+      toolId: 'outlook_list_rules',
+    })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.token.missingScopes).toEqual(missingScopes)
+  })
+
   it('projects the realm and environment bound to the QuickBooks account identity', async () => {
     mockAuthorizeCredentialUseForAuth.mockResolvedValue({
       ok: true,
@@ -747,6 +783,7 @@ describe('Microsoft app credential binding', () => {
     'onedrive',
     'microsoft-excel',
     'microsoft-word',
+    'microsoft-onenote',
     'microsoft-planner',
     'microsoft-teams',
   ] as const)(

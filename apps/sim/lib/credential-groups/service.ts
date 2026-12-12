@@ -43,6 +43,7 @@ import {
   createOrganizationAccountsGroup,
   createWorkspaceAccountsGroup,
 } from '@/lib/credential-groups/workspace-accounts'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 
@@ -460,7 +461,7 @@ async function invalidateOptionGrants(
     .select({ id: credentialGroupEnrollment.id })
     .from(credentialGroupEnrollment)
     .where(eq(credentialGroupEnrollment.credentialGroupId, groupId))
-  await executor
+  const invalidated = await executor
     .update(credential)
     .set({ managedOauthStatus: 'needs_reauth', updatedAt: new Date() })
     .where(
@@ -470,6 +471,11 @@ async function invalidateOptionGrants(
         inArray(credential.credentialGroupOptionId, optionIds)
       )
     )
+    .returning({ id: credential.id })
+  await enqueueConnectionReconnectNotices(executor, {
+    kind: 'managed',
+    ids: invalidated.map((row) => row.id),
+  })
 }
 
 /**

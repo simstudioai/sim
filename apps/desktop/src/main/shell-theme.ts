@@ -13,7 +13,8 @@ function isShellPage(url: string): boolean {
   return (
     isLocalPageUrl(url) ||
     url === localPageUrl('dialog.html') ||
-    url === localPageUrl('credential-picker.html')
+    url === localPageUrl('credential-picker.html') ||
+    url === localPageUrl('meeting-pill.html')
   )
 }
 

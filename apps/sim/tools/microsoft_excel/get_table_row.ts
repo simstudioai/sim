@@ -1,6 +1,7 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   EXCEL_INDEX_PARAM,
+  EXCEL_RETRY_CONFIG,
   EXCEL_TABLE_PARAM,
   EXCEL_VALUES_OUTPUT,
   EXCEL_WORKBOOK_PARAMS,
@@ -19,12 +20,13 @@ export const getTableRowTool: ToolConfig<ExcelRowParams, ExcelRowResponse> = {
   version: '1.0.0',
   effect: 'read',
   oauth: { required: true, provider: 'microsoft-excel' },
-  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_EXCEL_ERRORS,
   params: { ...EXCEL_WORKBOOK_PARAMS, tableName: EXCEL_TABLE_PARAM, index: EXCEL_INDEX_PARAM },
   request: {
     url: (params) => `${excelTableUrl(params)}/rows/${excelInteger(params.index, 'index')}`,
     method: 'GET',
     headers: excelHeaders,
+    retry: EXCEL_RETRY_CONFIG,
   },
   transformResponse: async (response) => ({
     success: true,

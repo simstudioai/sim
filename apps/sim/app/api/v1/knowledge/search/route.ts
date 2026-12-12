@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { v1KnowledgeSearchContract } from '@/lib/api/contracts/v1/knowledge'
 import { parseRequest } from '@/lib/api/server'
@@ -22,7 +23,10 @@ import {
   type KnowledgeRetrievalResult,
   retrieveKnowledgeSearch,
 } from '@/lib/knowledge/search/queries'
-import { getDocumentTagDefinitions } from '@/lib/knowledge/tags/service'
+import {
+  getDocumentTagDefinitions,
+  getDocumentTagDefinitionsByKnowledgeBaseIds,
+} from '@/lib/knowledge/tags/service'
 import { buildUndefinedTagsError, validateTagValue } from '@/lib/knowledge/tags/utils'
 import type { StructuredFilter } from '@/lib/knowledge/types'
 import { checkKnowledgeBaseAccess, type KnowledgeBaseAccessResult } from '@/app/api/knowledge/utils'
@@ -36,6 +40,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
+
+const logger = createLogger('V1KnowledgeSearchAPI')
 
 /** POST /api/v1/knowledge/search — Vector search across knowledge bases. */
 export const POST = withRouteHandler(async (request: NextRequest) => {
@@ -292,24 +298,26 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       })
     }
 
-    const tagDefsResults = await Promise.all(
-      accessibleKbIds.map(async (kbId) => {
-        try {
-          const tagDefs = tagDefsCache.get(kbId) ?? (await getDocumentTagDefinitions(kbId))
-          const map: Record<string, string> = {}
-          tagDefs.forEach((def) => {
-            map[def.tagSlot] = def.displayName
-          })
-          return { kbId, map }
-        } catch {
-          return { kbId, map: {} as Record<string, string> }
-        }
-      })
-    )
+    // One read for every base the tag-filter step did not already load. A failed read leaves the
+    // results labelled by tag slot instead of failing a search that already ran.
+    const uncachedKbIds = accessibleKbIds.filter((kbId) => !tagDefsCache.has(kbId))
+    if (uncachedKbIds.length > 0) {
+      try {
+        const loaded = await getDocumentTagDefinitionsByKnowledgeBaseIds(uncachedKbIds)
+        for (const [kbId, tagDefs] of loaded) tagDefsCache.set(kbId, tagDefs)
+      } catch (error) {
+        logger.error('Tag definitions read failed; labelling results by tag slot', {
+          error,
+          knowledgeBaseIds: uncachedKbIds,
+        })
+      }
+    }
     const tagDefinitionsMap: Record<string, Record<string, string>> = {}
-    tagDefsResults.forEach(({ kbId, map }) => {
+    for (const kbId of accessibleKbIds) {
+      const map: Record<string, string> = {}
+      for (const def of tagDefsCache.get(kbId) ?? []) map[def.tagSlot] = def.displayName
       tagDefinitionsMap[kbId] = map
-    })
+    }
 
     /** v1 cannot express an incomplete search, so a leg that ran out of time fails the request. */
     if (retrieved.retrieval.status === 'partial') throw new SearchDeadlineError()

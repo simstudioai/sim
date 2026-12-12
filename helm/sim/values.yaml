@@ -51,13 +51,13 @@ app:
   # Each entry must include its own labelSelector.
   topologySpreadConstraints: []
 
-  # Pod security context
+  # Pod and container security contexts. The chart adds the restricted defaults (runAsNonRoot,
+  # seccomp RuntimeDefault, allowPrivilegeEscalation: false, drop ALL capabilities) to every
+  # pod; keys set here override them.
   podSecurityContext:
     fsGroup: 1001
 
-  # Container security context
   securityContext:
-    runAsNonRoot: true
     runAsUser: 1001
 
   # Secret management configuration
@@ -116,7 +116,7 @@ app:
     # or "0" wherever the app reads its env: here (inline or existingSecret mode), as a key in the
     # pre-created Secret, mapped in externalSecrets.remoteRefs.app (External Secrets mode), or in
     # app.envDefaults / extraEnvVars. The init container resolves it the same way as the app.
-    INTERNAL_API_SECRET: ""  # REQUIRED - set via --set flag or external secret manager, used for internal service-to-service authentication
+    INTERNAL_API_SECRET: ""  # REQUIRED - at least 32 characters when realtime is enabled; set via --set flag or external secret manager, used for internal service-to-service authentication
 
     # Optional: Scheduled Jobs Authentication
     # Generate using: openssl rand -hex 32
@@ -125,7 +125,7 @@ app:
 
     # Optional: API Key Encryption (RECOMMENDED for production)
     # Generate with: openssl rand -hex 32 (produces the required 64-hex-char / 32-byte value).
-    API_ENCRYPTION_KEY: ""  # OPTIONAL - encrypts API keys at rest; if unset, keys are stored in plain text
+    API_ENCRYPTION_KEY: ""  # OPTIONAL - exactly 64 hex characters; encrypts API keys at rest; if unset, keys are stored in plain text
     REDIS_URL: ""           # REQUIRED when redis.enabled=false - external Redis connection string (redis:// or rediss://). Sim requires Redis; leave empty to use the bundled one (see the `redis:` section). When set, it overrides the bundled Redis and suppresses its Deployment. A REDIS_URL from a pre-created Secret or External Secrets also wins, without needing to be repeated here.
 
     # Email & Communication
@@ -227,6 +227,8 @@ app:
     # LLM Provider/Model Restrictions (leave empty if not restricting)
     BLACKLISTED_PROVIDERS: ""                            # Comma-separated provider IDs to hide from UI (e.g., "openai,anthropic,google")
     BLACKLISTED_MODELS: ""                               # Comma-separated model names/prefixes to hide (e.g., "gpt-4,claude-*")
+    ALLOWED_MODEL_PROVIDERS: ""                          # Comma-separated provider IDs to allow (e.g., "bedrock"); Sim sends model data to no other provider (models, embeddings, OCR, reranking, media reads and generation, AI field generation). Empty = all allowed.
+    DEFAULT_MODEL: ""                                    # Model new Agent, Router and Evaluator blocks start on (e.g., "bedrock/anthropic.claude-sonnet-5-5"). Empty = claude-sonnet-5-5
     ALLOWED_MCP_DOMAINS: ""                              # Comma-separated domains for MCP servers (e.g., "internal.company.com,mcp.example.org"). Empty = all allowed.
     MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED: ""       # Set to "true" to identify Sim to MCP OAuth servers with a client ID metadata document instead of dynamic registration. Needs an HTTPS app URL reachable from the internet
 
@@ -264,24 +266,22 @@ app:
     CREDENTIAL_GROUPS: ""                                 # Enable Credential Groups on self-hosted ("true" to enable)
     SANDBOXES_ENABLED: ""                                 # Entitle custom sandboxes; also needs a remote sandbox provider ("true" to enable)
 
-    # AWS Bedrock Credential Mode
-    # Set to "true" when the deployment uses AWS default credential chain (IAM roles, instance
-    # profiles, ECS task roles, IRSA, etc.) instead of explicit access key/secret per workflow.
-    # When enabled, the AWS Access Key ID and Secret fields are hidden in the Agent block UI.
-    NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS: ""           # Set to "true" to hide Bedrock credential fields
-    AWS_BEDROCK_REGION: ""                                # Region for Agent blocks on Bedrock that name none (default AWS_REGION in GovCloud, else "us-east-1")
+    # AWS Bedrock deployment credentials
+    # Set to "true" to let Bedrock calls that bring no AWS access keys or saved AWS credential sign
+    # with the deployment's own AWS credentials (IRSA, instance profile, ECS task role, etc.): blocks,
+    # model fallbacks, Copilot, the API, the Embeddings block, and Titan knowledge-base embeddings.
+    # Empty AWS key fields are then hidden in the editor; a block that holds its own keys keeps
+    # them and signs as itself.
+    # Empty refuses such calls. Ignored on Sim Cloud.
+    # Replaces NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS, which still works for now but is deprecated.
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: ""                # Set to "true" to lend the deployment's AWS credentials to Bedrock calls
+    AWS_BEDROCK_REGION: ""                                # Region for Bedrock calls that name none (default AWS_REGION in GovCloud, else "us-east-1")
 
-    # Azure Provider Credential Mode
-    # Set to "true" when AZURE_OPENAI_ENDPOINT/API_KEY (and/or AZURE_ANTHROPIC_*) are configured
-    # server-side. When enabled, the Azure endpoint, API key, and API version fields are hidden
-    # in the Agent block UI — users just pick an Azure model and run.
-    NEXT_PUBLIC_AZURE_CONFIGURED: ""                      # Set to "true" to hide Azure credential fields
-
-    # Cohere Reranker (Knowledge block)
-    # Set COHERE_API_KEY (or COHERE_API_KEY_1/2/3 for rotation) and NEXT_PUBLIC_COHERE_CONFIGURED=true
-    # to pre-configure the Cohere reranker server-side. When configured, the Cohere API Key field is
-    # hidden in the Knowledge block UI.
-    NEXT_PUBLIC_COHERE_CONFIGURED: ""                     # Set to "true" to hide the Cohere API Key field on the Knowledge block
+    # Azure and Cohere need no extra flag: with the AZURE_OPENAI_* and AZURE_ANTHROPIC_* endpoint and key
+    # pairs both set, the Agent block hides its empty Azure fields, and with COHERE_API_KEY (or
+    # COHERE_API_KEY_1/2/3) set, the Knowledge block hides its Cohere API Key field.
+    # NEXT_PUBLIC_AZURE_CONFIGURED (still honored, e.g. with one Azure family) and
+    # NEXT_PUBLIC_COHERE_CONFIGURED are deprecated.
 
     # Optional file storage override. One of: local, s3, azure, gcs.
     # Empty preserves legacy Azure → S3 → GCS → local precedence.
@@ -293,7 +293,7 @@ app:
     AWS_ACCESS_KEY_ID: ""                                 # AWS access key ID
     AWS_SECRET_ACCESS_KEY: ""                             # AWS secret access key
     S3_BUCKET_NAME: ""                                    # S3 bucket for every file type except execution files
-    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required, no fallback)
+    S3_EXECUTION_FILES_BUCKET_NAME: ""                    # S3 bucket for workflow execution files (required: unset, it is the bucket sim-execution-files, which you do not own)
     # Optional per-type buckets: S3_{KB,CHAT,COPILOT,PROFILE_PICTURES,OG_IMAGES,WORKSPACE_LOGOS}_BUCKET_NAME
     S3_ENDPOINT: ""                                       # Custom endpoint for S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2). Leave empty for AWS S3
     S3_FORCE_PATH_STYLE: ""                               # Set to "true" for path-style addressing (MinIO/Ceph RGW). Leave empty for AWS S3 and R2
@@ -401,14 +401,14 @@ app:
     port: 3000
     targetPort: 3000
 
-  # Health checks
+  # Health checks. Probes use the container's named port `http`, which follows service.targetPort.
   # startupProbe shields a slow Next.js cold start (large bundle, 4Gi memory limits) from
   # liveness restarts. Once it succeeds, liveness + readiness take over. Total cold-start
   # budget: failureThreshold * periodSeconds = 60 * 5s = 300s (5 minutes).
   startupProbe:
     httpGet:
       path: /
-      port: 3000
+      port: http
     initialDelaySeconds: 10
     periodSeconds: 5
     timeoutSeconds: 3
@@ -418,7 +418,7 @@ app:
   livenessProbe:
     httpGet:
       path: /
-      port: 3000
+      port: http
     initialDelaySeconds: 30
     periodSeconds: 30
     timeoutSeconds: 5
@@ -428,7 +428,7 @@ app:
   readinessProbe:
     httpGet:
       path: /
-      port: 3000
+      port: http
     initialDelaySeconds: 5
     periodSeconds: 10
     timeoutSeconds: 3
@@ -476,19 +476,16 @@ realtime:
 
   # Container security context
   securityContext:
-    runAsNonRoot: true
     runAsUser: 1001
 
   # Environment variables — Secret-bound. See `envDefaults` below for chart-shipped defaults.
+  # App and realtime share one Secret, so app.env secrets (BETTER_AUTH_SECRET, INTERNAL_API_SECRET)
+  # already reach realtime; a non-empty app.env value wins over the same key set here.
   env:
     # Application URLs — must mirror the public origin used by the main app.
     # NEXT_PUBLIC_APP_URL defaults to http://localhost:3000 via envDefaults (override here or in
     # app.env for production).
     NEXT_PUBLIC_APP_URL: ""
-
-    # Authentication secret (REQUIRED for production)
-    # Must match the BETTER_AUTH_SECRET value from the main app configuration
-    BETTER_AUTH_SECRET: ""  # REQUIRED - set via --set flag or external secret manager
 
     # Realtime admits NEXT_PUBLIC_APP_URL and app.env.TRUSTED_ORIGINS; nothing to set here.
 
@@ -510,7 +507,7 @@ realtime:
   startupProbe:
     httpGet:
       path: /health
-      port: 3002
+      port: http
     initialDelaySeconds: 5
     periodSeconds: 5
     timeoutSeconds: 3
@@ -520,7 +517,7 @@ realtime:
   livenessProbe:
     httpGet:
       path: /health
-      port: 3002
+      port: http
     initialDelaySeconds: 30
     periodSeconds: 30
     timeoutSeconds: 5
@@ -530,7 +527,7 @@ realtime:
   readinessProbe:
     httpGet:
       path: /health
-      port: 3002
+      port: http
     initialDelaySeconds: 5
     periodSeconds: 10
     timeoutSeconds: 3
@@ -573,19 +570,12 @@ redis:
   nodeSelector: {}
 
   podSecurityContext:
-    runAsNonRoot: true
     runAsUser: 999
     runAsGroup: 999
     fsGroup: 999
-    seccompProfile:
-      type: RuntimeDefault
 
   securityContext:
-    allowPrivilegeEscalation: false
     readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
 
 # Database migrations configuration (runs as an init container on the app pods)
 migrations:
@@ -608,13 +598,8 @@ migrations:
       memory: "512Mi"
       cpu: "100m"
 
-  # Pod security context
-  podSecurityContext:
-    fsGroup: 1001
-
   # Container security context
   securityContext:
-    runAsNonRoot: true
     runAsUser: 1001
 
 # PostgreSQL database configuration
@@ -655,7 +640,6 @@ postgresql:
   # Pod security context
   # PostgreSQL image's `postgres` user is uid/gid 999.
   podSecurityContext:
-    runAsNonRoot: true
     runAsUser: 999
     runAsGroup: 999
     fsGroup: 999
@@ -664,7 +648,6 @@ postgresql:
   # readOnlyRootFilesystem is intentionally false — Postgres writes to /var/lib/postgresql/data
   # (mounted from PVC) and needs to manage its own data directory.
   securityContext:
-    runAsNonRoot: true
     runAsUser: 999
     runAsGroup: 999
 
@@ -782,7 +765,6 @@ ollama:
   # GPU configuration
   gpu:
     enabled: false
-    count: 1
     # The NVIDIA device plugin DaemonSet deployed alongside Ollama when GPU is
     # enabled. Configurable so a disconnected install can point it at a mirror:
     # it is the one image an air-gapped cluster would otherwise have to patch
@@ -827,7 +809,6 @@ ollama:
   # as a non-root user (1001) and rely on fsGroup to make the mounted PVC writable.
   # Override OLLAMA_MODELS env (or remount /root/.ollama) if your image expects root.
   podSecurityContext:
-    runAsNonRoot: true
     runAsUser: 1001
     runAsGroup: 1001
     fsGroup: 1001
@@ -835,7 +816,6 @@ ollama:
   # Container security context
   # readOnlyRootFilesystem is intentionally false — Ollama writes model blobs to its data dir.
   securityContext:
-    runAsNonRoot: true
     runAsUser: 1001
     runAsGroup: 1001
 
@@ -844,7 +824,6 @@ ollama:
     NVIDIA_DRIVER_CAPABILITIES: "all"
     OLLAMA_LOAD_TIMEOUT: "-1"
     OLLAMA_KEEP_ALIVE: "-1"
-    OLLAMA_DEBUG: "1"
     # The default OLLAMA model dir is /root/.ollama, which a non-root user can't write.
     # Point it at a path under the writable PVC mount instead.
     HOME: "/tmp"
@@ -868,7 +847,7 @@ ollama:
   startupProbe:
     httpGet:
       path: /
-      port: 11434
+      port: http
     initialDelaySeconds: 10
     periodSeconds: 10
     timeoutSeconds: 5
@@ -877,7 +856,7 @@ ollama:
   livenessProbe:
     httpGet:
       path: /
-      port: 11434
+      port: http
     initialDelaySeconds: 60
     periodSeconds: 10
     timeoutSeconds: 5
@@ -886,7 +865,7 @@ ollama:
   readinessProbe:
     httpGet:
       path: /
-      port: 11434
+      port: http
     initialDelaySeconds: 30
     periodSeconds: 10
     timeoutSeconds: 5
@@ -957,7 +936,7 @@ pii:
   startupProbe:
     httpGet:
       path: /health
-      port: 5001
+      port: http
     periodSeconds: 10
     timeoutSeconds: 5
     failureThreshold: 30
@@ -965,7 +944,7 @@ pii:
   livenessProbe:
     httpGet:
       path: /health
-      port: 5001
+      port: http
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 3
@@ -973,7 +952,7 @@ pii:
   readinessProbe:
     httpGet:
       path: /health
-      port: 5001
+      port: http
     periodSeconds: 10
     timeoutSeconds: 5
     failureThreshold: 3
@@ -1113,7 +1092,7 @@ autoscaling:
 
 # Pod disruption budget
 # Note: PDBs only protect against voluntary disruptions (node drains, autoscaler).
-# They do NOT affect rolling updates — use deployment.strategy.rollingUpdate for that.
+# They do NOT affect rolling updates, which use the Deployment's default RollingUpdate strategy.
 #
 # Tri-state activation:
 #   enabled: true   → force PDB on (any replicaCount)
@@ -1443,7 +1422,9 @@ cronjobs:
   # Enable/disable all cron jobs
   enabled: true
 
-  # Individual job configurations
+  # Individual job configurations. Each job defaults to concurrencyPolicy: Forbid,
+  # successfulJobsHistoryLimit: 3 and failedJobsHistoryLimit: 1; a job can set its own
+  # (a history limit of 0 counts as unset).
   jobs:
     scheduleExecution:
       enabled: true
@@ -1451,9 +1432,6 @@ cronjobs:
       description: "Runs scheduled workflows"
       schedule: "*/1 * * * *"
       path: "/api/schedules/execute"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     gmailWebhookPoll:
       enabled: true
@@ -1461,9 +1439,6 @@ cronjobs:
       description: "Polls Gmail for the Gmail trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/gmail"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     outlookWebhookPoll:
       enabled: true
@@ -1471,9 +1446,6 @@ cronjobs:
       description: "Polls Outlook for the Outlook trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/outlook"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     rssWebhookPoll:
       enabled: true
@@ -1481,9 +1453,6 @@ cronjobs:
       description: "Polls feeds for the RSS trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/rss"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     imapWebhookPoll:
       enabled: true
@@ -1491,9 +1460,6 @@ cronjobs:
       description: "Polls mailboxes for the IMAP trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/imap"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     googleSheetsWebhookPoll:
       enabled: true
@@ -1501,9 +1467,6 @@ cronjobs:
       description: "Polls Google Sheets for the Sheets trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-sheets"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     googleDriveWebhookPoll:
       enabled: true
@@ -1511,9 +1474,6 @@ cronjobs:
       description: "Polls Google Drive for the Drive trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-drive"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     googleCalendarWebhookPoll:
       enabled: true
@@ -1521,9 +1481,6 @@ cronjobs:
       description: "Polls Google Calendar for the Calendar trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/google-calendar"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     hubspotWebhookPoll:
       enabled: true
@@ -1531,9 +1488,13 @@ cronjobs:
       description: "Polls HubSpot for the HubSpot trigger"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/poll/hubspot"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
+
+    microsoftAdWebhookPoll:
+      enabled: true
+      name: microsoft-ad-webhook-poll
+      description: "Polls Microsoft Entra ID for the Azure AD trigger"
+      schedule: "*/1 * * * *"
+      path: "/api/webhooks/poll/microsoft-ad"
 
     renewSubscriptions:
       enabled: true
@@ -1541,9 +1502,6 @@ cronjobs:
       description: "Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days"
       schedule: "0 */12 * * *"
       path: "/api/cron/renew-subscriptions"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     billingCycleClose:
       enabled: true
@@ -1551,9 +1509,6 @@ cronjobs:
       description: "Billing only: collects final overage and resets per-period usage trackers"
       schedule: "0 */6 * * *"
       path: "/api/cron/billing-cycle-close"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     reconcileBillingSeats:
       enabled: true
@@ -1561,9 +1516,6 @@ cronjobs:
       description: "Billing only: reconciles subscription seats; safe to disable without billing"
       schedule: "0 * * * *"
       path: "/api/cron/reconcile-billing-seats"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Releases AgentMail inbox + webhook for workspaces whose Sim Mailer plan
     # lapsed (canceled/downgraded off Max/Enterprise). Tolerates past_due, so a
@@ -1574,9 +1526,6 @@ cronjobs:
       description: "Releases Sim Mailer inboxes for workspaces whose plan lapsed"
       schedule: "0 3 * * *"
       path: "/api/cron/reconcile-inbox-entitlement"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     workspaceEventsPoll:
       enabled: true
@@ -1584,9 +1533,6 @@ cronjobs:
       description: "Fires workspace event triggers"
       schedule: "*/15 * * * *"
       path: "/api/workspace-events/poll"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     timePauseResumePoll:
       enabled: true
@@ -1594,9 +1540,6 @@ cronjobs:
       description: "Resumes workflows paused on a timer"
       schedule: "*/1 * * * *"
       path: "/api/resume/poll"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     connectorSync:
       enabled: true
@@ -1604,9 +1547,6 @@ cronjobs:
       description: "Syncs knowledge base connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/sync"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     connectorMemberSync:
       enabled: true
@@ -1614,9 +1554,6 @@ cronjobs:
       description: "Syncs per-member content and access for indexed connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/member-sync"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     connectorDirectorySync:
       enabled: true
@@ -1624,9 +1561,6 @@ cronjobs:
       description: "Refreshes stored groups for indexed administrator-mode connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/directory-sync"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     runDataDrains:
       enabled: true
@@ -1636,9 +1570,6 @@ cronjobs:
       # a slower schedule makes those drains run at the slower rate.
       schedule: "*/15 * * * *"
       path: "/api/cron/run-data-drains"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     peopleDirectorySync:
       enabled: true
@@ -1648,9 +1579,6 @@ cronjobs:
       path: "/api/cron/people-directory-sync"
       requestTimeoutSeconds: 300
       activeDeadlineSeconds: 360
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Re-applies directory group mappings so drift between what a mapping says a
     # member should have and what SCIM granted them cannot persist. Idempotent,
@@ -1661,20 +1589,13 @@ cronjobs:
       description: "Re-applies SCIM directory group mappings"
       schedule: "17 * * * *"
       path: "/api/cron/scim-reconcile"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
-    # Deletes table rows whose TTL column contains an expired Unix timestamp.
     cleanupTableRowTtl:
       enabled: true
       name: cleanup-table-row-ttl
       description: "Deletes table rows whose TTL column has expired"
       schedule: "*/15 * * * *"
       path: "/api/cron/cleanup-table-row-ttl"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Deletes OAuth token rows after the retention tail, including historical
     # rows after the provider is disabled.
@@ -1684,9 +1605,6 @@ cronjobs:
       description: "Deletes OAuth access and refresh tokens after their retention tail"
       schedule: "0 * * * *"
       path: "/api/cron/cleanup-oauth-tokens"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
     # request log past the daily cap's window, and session links a day past expiry.
@@ -1696,9 +1614,6 @@ cronjobs:
       description: "Deletes Credential Group connection-request logs and expired connect links"
       schedule: "20 * * * *"
       path: "/api/cron/cleanup-credential-group-links"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Deletes organization adoption history past its retention (daily member activity and
     # Search MCP call metadata after 400 days).
@@ -1708,20 +1623,13 @@ cronjobs:
       description: "Deletes organization activity history past its 400-day retention"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
-    # Deletes workspace source blobs staged for an apply that never came (a day after last use).
     cleanupSourceStaging:
       enabled: true
       name: cleanup-source-staging
       description: "Deletes files staged for a workspace source apply a day after last use"
       schedule: "30 * * * *"
       path: "/api/cron/cleanup-source-staging"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Deletes prebuilt sandbox images that no workspace sandbox references and that
     # have gone unused past the retention window, from the provider and locally.
@@ -1732,9 +1640,6 @@ cronjobs:
       description: "Deletes unused prebuilt sandbox images past their retention window"
       schedule: "30 4 * * *"
       path: "/api/cron/cleanup-sandbox-images"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Kills chat workbenches the sandbox provider paused once they went idle. The
     # provider keeps paused sandboxes indefinitely, so this bounds how long a
@@ -1747,9 +1652,26 @@ cronjobs:
       description: "Stops idle chat workbenches and removes finished Kubernetes sandbox pods"
       schedule: "*/5 * * * *"
       path: "/api/cron/cleanup-session-sandboxes"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
+
+    # Ends recordings whose Mac has gone silent, so a crash or a closed laptop still produces
+    # meeting notes.
+    meetingsWatchdog:
+      enabled: true
+      name: meetings-watchdog
+      description: "Ends meeting recordings whose Mac has gone silent for ten minutes"
+      schedule: "*/1 * * * *"
+      path: "/api/cron/meetings-watchdog"
+
+    # Applies meeting transcript retention and purges deleted meetings. Runs on its own, apart
+    # from the product-data retention jobs, which are off by default.
+    cleanupMeetings:
+      enabled: true
+      name: cleanup-meetings
+      description: "Deletes expired meeting transcripts and purges deleted meetings"
+      schedule: "15 4 * * *"
+      path: "/api/cron/cleanup-meetings"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     # Processes the transactional outbox (deployment side-effects retry / dead-letter)
     # and reaps stale workspace-fork background-work rows. Both are safety nets behind
@@ -1762,9 +1684,6 @@ cronjobs:
       path: "/api/webhooks/outbox/process"
       requestTimeoutSeconds: 810
       activeDeadlineSeconds: 900
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     workspaceFileSearchDispatch:
       enabled: true
@@ -1772,9 +1691,6 @@ cronjobs:
       description: "Dispatches indexing work for workspace file search"
       schedule: "*/1 * * * *"
       path: "/api/cron/workspace-file-search-dispatch"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Converges knowledge search projections for documents whose source, ACL, or
     # chunks changed. Writers request passes as they commit; this is the backstop.
@@ -1784,32 +1700,20 @@ cronjobs:
       description: "Brings knowledge base search up to date with document, permission, and chunk changes"
       schedule: "*/1 * * * *"
       path: "/api/cron/knowledge-projection"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
-    # Maintains the hourly workflow activity rollup behind organization activity. Starts no pass
-    # until the activity-rollup-maintenance flag is on.
     activityRollup:
       enabled: true
       name: activity-rollup
       description: "Maintains the hourly workflow activity rollup; idle unless ACTIVITY_ROLLUP_MAINTENANCE is on"
       schedule: "*/2 * * * *"
       path: "/api/cron/activity-rollup"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
-    # Folds the table row-change log into each table's stored row count and version.
     foldTableRowChanges:
       enabled: true
       name: fold-table-row-changes
       description: "Folds the table row-change log into each table's row count and version"
       schedule: "*/1 * * * *"
       path: "/api/cron/fold-table-row-changes"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Fails runs whose worker died without writing a terminal state (workflow
     # executions, async jobs, table jobs and dispatches) and prunes old terminal
@@ -1820,9 +1724,6 @@ cronjobs:
       description: "Fails runs whose worker died without finishing, and prunes old run bookkeeping"
       schedule: "*/30 * * * *"
       path: "/api/cron/cleanup-stale-executions"
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
     # Deletes idempotency records older than seven days, the longest dedupe
     # window any caller uses. Runs inline in the request for up to five minutes.
@@ -1834,9 +1735,6 @@ cronjobs:
       path: "/api/webhooks/cleanup/idempotency"
       requestTimeoutSeconds: 300
       activeDeadlineSeconds: 360
-      concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 3
-      failedJobsHistoryLimit: 1
 
   # Global CronJob settings
   image:
@@ -1860,10 +1758,10 @@ cronjobs:
   podSecurityContext:
     fsGroup: 1001
 
-  # Container security context
+  # Container security context. The jobs only run curl, so the root filesystem stays read-only.
   securityContext:
-    runAsNonRoot: true
     runAsUser: 1001
+    readOnlyRootFilesystem: true
 
 # Observability and telemetry configuration
 telemetry:
@@ -1987,7 +1885,6 @@ copilot:
 
     # Container security context
     securityContext:
-      runAsNonRoot: true
       runAsUser: 1001
 
     # Environment variables that go through the chart-managed Secret (or ExternalSecret
@@ -2016,7 +1913,6 @@ copilot:
       ANTHROPIC_API_KEY_1: ""
       # Optional: only for stored customer API keys; keep it stable with database backups.
       AGENT_API_DB_ENCRYPTION_KEY: ""
-      OTEL_EXPORTER_OTLP_ENDPOINT: ""
 
     # Operational tunables shipped with the chart. Rendered as inline `env:` on the
     # copilot container — NOT written into the chart-managed Secret and NOT required to
@@ -2026,6 +1922,7 @@ copilot:
     envDefaults:
       PORT: "8080"
       NODE_ENV: "production"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""                     # OTLP collector URL; not a secret, so it lives here
 
     # Optional: additional static environment variables
     extraEnv: []
@@ -2055,7 +1952,7 @@ copilot:
     startupProbe:
       httpGet:
         path: /healthz
-        port: 8080
+        port: http
       initialDelaySeconds: 5
       periodSeconds: 5
       timeoutSeconds: 3
@@ -2064,7 +1961,7 @@ copilot:
     readinessProbe:
       httpGet:
         path: /healthz
-        port: 8080
+        port: http
       initialDelaySeconds: 5
       periodSeconds: 10
       timeoutSeconds: 3
@@ -2073,7 +1970,7 @@ copilot:
     livenessProbe:
       httpGet:
         path: /healthz
-        port: 8080
+        port: http
       initialDelaySeconds: 30
       periodSeconds: 30
       timeoutSeconds: 5
@@ -2118,7 +2015,6 @@ copilot:
     # Pod security context
     # PostgreSQL image's `postgres` user is uid/gid 999.
     podSecurityContext:
-      runAsNonRoot: true
       runAsUser: 999
       runAsGroup: 999
       fsGroup: 999
@@ -2126,7 +2022,6 @@ copilot:
     # Container security context
     # readOnlyRootFilesystem is intentionally false — Postgres writes to /var/lib/postgresql/data.
     securityContext:
-      runAsNonRoot: true
       runAsUser: 999
       runAsGroup: 999
 
@@ -2208,7 +2103,6 @@ copilot:
 
     # Container security context
     securityContext:
-      runAsNonRoot: true
       runAsUser: 1001
 
     # Job configuration

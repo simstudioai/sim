@@ -24,4 +24,5 @@ export const CLEARED_REFRESH_REVOCATION = {
   refreshRevokedAt: null,
   refreshRevokedCode: null,
   refreshRevokedTokenHash: null,
+  refreshRevokedNotifiedHash: null,
 } as const

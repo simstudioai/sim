@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
 import type { DbTransaction } from '@/lib/db/types'
 import { loadSlackAppConfiguration } from '@/lib/slack-search/app-configuration'
 
@@ -66,11 +67,25 @@ export const revokeSlackSearchAccess: OperationUseCase<
         or(isNull(credential.grantedAt), lte(credential.grantedAt, occurredAt)),
         ...(uninstall ? [] : [inArray(credential.providerSubjectId, revokedUsers)])
       )
-    const revokeMemberGrants = (tx: DbTransaction, organizationId?: string) =>
-      tx
+    const revokeMemberGrants = async (tx: DbTransaction, organizationId?: string) => {
+      const revoked = await tx
         .update(credential)
         .set({ managedOauthStatus: 'needs_reauth', updatedAt: new Date() })
         .where(memberGrants(organizationId))
+        .returning({
+          id: credential.id,
+          organizationId: credential.organizationId,
+          providerSubjectId: credential.providerSubjectId,
+        })
+      // An uninstall leaves nothing to reconnect to, so only lost grants are announced.
+      if (!uninstall) {
+        await enqueueConnectionReconnectNotices(tx, {
+          kind: 'managed',
+          ids: revoked.map((row) => row.id),
+        })
+      }
+      return revoked
+    }
     await db.transaction(async (tx) => {
       const [installation] = await tx
         .select()
@@ -100,16 +115,11 @@ export const revokeSlackSearchAccess: OperationUseCase<
             (input.event.tokens.bot ?? []).includes(installation.botUserId)))
       let revokedMemberIds: string[] = []
       if (uninstall || revokedUsers.length) {
-        const revokeCredentials = revokeMemberGrants(
+        const revokedCredentials = await revokeMemberGrants(
           tx,
           sharedApp ? undefined : installation.organizationId
         )
-        if (revokeBot) await revokeCredentials
-        else {
-          const revokedCredentials = await revokeCredentials.returning({
-            organizationId: credential.organizationId,
-            providerSubjectId: credential.providerSubjectId,
-          })
+        if (!revokeBot) {
           /** Only this installation's members have turns on its bot. */
           revokedMemberIds = revokedCredentials.flatMap(({ organizationId, providerSubjectId }) =>
             providerSubjectId && organizationId === installation.organizationId

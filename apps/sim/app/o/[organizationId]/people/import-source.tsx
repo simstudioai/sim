@@ -10,18 +10,10 @@ import type { useScimConnection } from '@/ee/scim/hooks/scim'
 import { serializeSsoSettings } from '@/ee/sso/search-params'
 
 export const IMPORT_SOURCES = {
-  okta: { name: 'Okta', description: 'Read profiles from your Okta directory', icon: OktaIcon },
-  entra: {
-    name: 'Microsoft Entra ID',
-    description: 'Read profiles from Microsoft Graph',
-    icon: MicrosoftIcon,
-  },
-  directory: {
-    name: 'SCIM provisioning',
-    description: 'Use directory data already provisioned to Sim',
-    icon: ShieldCheck,
-  },
-  file: { name: 'Spreadsheet', description: 'Upload a CSV or Excel file', icon: Table },
+  okta: { name: 'Okta', icon: OktaIcon },
+  entra: { name: 'Microsoft Entra ID', icon: MicrosoftIcon },
+  directory: { name: 'SCIM provisioning', icon: ShieldCheck },
+  file: { name: 'Spreadsheet', icon: Table },
 } as const
 
 export type ImportSource = keyof typeof IMPORT_SOURCES
@@ -35,21 +27,19 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
   return (
     <>
       <ChipModalDescription>
-        Choose a source for a one-time update to members’ job titles, departments, and reporting
-        lines.
+        This one-time import updates members’ job titles, departments, and reporting lines.
       </ChipModalDescription>
       <ChipModalField type='custom' title='Source'>
         {() => (
           <div className={RESOURCE_LIST_STACK}>
             {(['okta', 'entra', 'directory', 'file'] as const).map((source) => {
               if (source === 'directory' && !canProvision) return null
-              const { name, description, icon: Icon } = IMPORT_SOURCES[source]
+              const { name, icon: Icon } = IMPORT_SOURCES[source]
               return (
                 <SettingsResourceRow
                   key={source}
                   icon={<Icon aria-hidden />}
                   title={name}
-                  description={description}
                   clickLabel={name}
                   onClick={() => onChoose(source)}
                   navigable
@@ -144,14 +134,14 @@ export function ProvisioningSource({
     <>
       <ChipModalDescription>
         {connection.isLoading
-          ? 'Checking your provisioning connection…'
+          ? 'Checking your provisioning connection...'
           : connection.isError
-            ? 'Could not load your provisioning connection.'
+            ? 'Failed to load your provisioning connection.'
             : !active
               ? 'Enable SCIM provisioning and assign accounts in your provider to import their profiles.'
               : directory.userCount === 0
-                ? 'Your connection is active. Assign accounts to Sim in your identity provider, then refresh here.'
-                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}. Preview the profile fields and reporting lines sent by your provider.`}
+                ? 'Assign accounts to Sim in your identity provider, then refresh.'
+                : `Your connection has ${directory.userCount} provisioned ${directory.userCount === 1 ? 'account' : 'accounts'}.`}
       </ChipModalDescription>
       <div className='flex flex-wrap gap-1 px-2'>
         {canOpenSettings && !connection.isLoading && !connection.error && (

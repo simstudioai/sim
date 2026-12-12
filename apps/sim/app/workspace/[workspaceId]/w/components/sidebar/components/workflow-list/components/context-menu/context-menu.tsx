@@ -435,7 +435,7 @@ export function ContextMenu({
             }}
           >
             <X />
-            Close Others
+            Close others
           </DropdownMenuItem>
         )}
         {onCloseTabsToRight && (
@@ -447,7 +447,7 @@ export function ContextMenu({
             }}
           >
             <X />
-            Close Tabs to the Right
+            Close tabs to the right
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

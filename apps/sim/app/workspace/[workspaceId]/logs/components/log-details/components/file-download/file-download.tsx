@@ -4,6 +4,7 @@ import { Button } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { extractWorkspaceIdFromExecutionKey, getViewerUrl } from '@/lib/uploads/utils/file'
 
 const logger = createLogger('FileCards')
@@ -49,12 +50,12 @@ function FileCard({ file, isExecutionFile = false, workspaceId }: FileCardProps)
       logger.info(`Initiating download for file: ${file.name}`)
 
       if (file.key.startsWith('url/')) {
-        if (file.url) {
-          window.open(file.url, '_blank')
-          logger.info(`Opened URL-type file directly: ${file.url}`)
-          return
+        /** The URL comes from the run's input, so anyone who can trigger the run chose it. */
+        if (!file.url || !isSafeHttpUrl(file.url)) {
+          throw new Error('URL-type files need an http(s) URL')
         }
-        throw new Error('URL is required for URL-type files')
+        window.open(file.url, '_blank', 'noopener,noreferrer')
+        return
       }
 
       let resolvedWorkspaceId = workspaceId

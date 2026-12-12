@@ -91,7 +91,7 @@ interface PaginationInput {
   offset: number
 }
 
-const MAX_ADMIN_MEMBER_WORKSPACE_SELECTION = 1_000
+const MAX_ADMIN_MEMBER_WORKSPACE_SELECTION = 1_000 as const
 
 export interface AdminMutationActor {
   id: string | null
@@ -211,6 +211,10 @@ export function toDashboardProvisioning(view: EnterpriseProvisioningView) {
   }
 }
 
+function isBillingInterval(value: string | null | undefined): value is 'month' | 'year' {
+  return value === 'month' || value === 'year'
+}
+
 function buildDashboardOrganizationSummary({
   org,
   memberCount,
@@ -226,6 +230,7 @@ function buildDashboardOrganizationSummary({
   const teamEconomics = getTeamOrganizationEconomics(latestSubscription ?? undefined, memberCount)
   const invoiceAmountCents = metadataNumber(metadata, 'invoiceAmountCents')
   const monthlyPrice = metadataNumber(metadata, 'monthlyPrice')
+  const subscriptionInterval = latestSubscription?.billingInterval
   const usageLimitDollars = Math.max(0, Number(org.orgUsageLimit ?? 0))
   const planAllowanceDollars = teamEconomics?.planAllowanceDollars ?? null
   const reportingPeriod = usagePeriod
@@ -271,13 +276,11 @@ function buildDashboardOrganizationSummary({
           ? invoiceAmountCents / 100
           : (monthlyPrice ?? null)
         : (teamEconomics?.monthlyInvoiceAmountUsd ?? null),
-    billingInterval:
-      latestSubscription?.billingInterval === 'year' ||
-      latestSubscription?.billingInterval === 'month'
-        ? latestSubscription.billingInterval
-        : teamEconomics
-          ? 'month'
-          : null,
+    billingInterval: isBillingInterval(subscriptionInterval)
+      ? subscriptionInterval
+      : teamEconomics
+        ? ('month' as const)
+        : null,
     reportingPeriod: {
       anchorDate: reportingPeriod.anchorDate,
       interval: reportingPeriod.interval,
@@ -1806,7 +1809,7 @@ export async function getDashboardMemberTransferPreflight(
   return {
     user: { id: target.id, name: target.name, email: target.email },
     currentOrganization:
-      target.organizationId && target.organizationName
+      target.organizationId && target.organizationName && target.role
         ? { id: target.organizationId, name: target.organizationName, role: target.role }
         : null,
     personalWorkspaces: personalWorkspaces.map((row) => ({

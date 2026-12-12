@@ -368,7 +368,7 @@ function SourceSettingsForm({
       {connector.connectorType === 'gitlab' && (
         <SettingsResourceRow
           title='Organization-managed GitLab'
-          description='Admin tokens check current permissions. Other tokens use the CSV mappings below.'
+          description='Tokens without admin access need the CSV mappings below.'
         />
       )}
       <div className='-mx-2 flex flex-col gap-4'>

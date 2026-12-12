@@ -80,6 +80,8 @@ export function DocumentContextMenu({
   const hasDestructiveSection = !!onDelete
   const hasActionsAboveDestructive = hasNavigationSection || hasEditSection || hasStateSection
 
+  if (!hasDocument && !onAddDocument) return null
+
   return (
     <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
       <DropdownMenuTrigger asChild>

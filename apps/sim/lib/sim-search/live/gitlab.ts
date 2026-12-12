@@ -16,7 +16,7 @@ import {
   string,
 } from '@/lib/sim-search/live/http'
 import { collectNativePages } from '@/lib/sim-search/live/pages'
-import { significantTerms, termCoverage } from '@/lib/sim-search/live/text-match'
+import { significantTerms, termCoverage, withoutStopwords } from '@/lib/sim-search/live/text-match'
 import {
   type LiveContributionRole,
   liveContributor,
@@ -27,6 +27,24 @@ import {
 } from '@/lib/sim-search/live/types'
 import { verifiedGitLabEmail } from '@/connectors/gitlab/permissions'
 import { encodeGitLabResourceId } from '@/tools/gitlab/utils'
+
+/**
+ * Collections every GitLab search backend matches word by word, requiring each one, so a
+ * question's stopwords would be required words. Basic search matches code, wiki and commits
+ * against the whole query as one string, where dropping a word would break an exact phrase.
+ */
+const GITLAB_WORD_MATCHED_KINDS: ReadonlySet<string> = new Set<GitLabSearchKind>([
+  'issues',
+  'merge_requests',
+])
+
+/**
+ * The text GitLab searches for, without stopwords where every word is required. Dropping them in
+ * this one pass avoids a retry, which a slow group search has no deadline left for. This applies
+ * to native queries too: the kind fan-out passes every query on as a native one.
+ */
+const gitLabSearchText = (input: NativeSearchInput, kind: string) =>
+  GITLAB_WORD_MATCHED_KINDS.has(kind) ? withoutStopwords(nativeText(input)) : nativeText(input)
 
 /** Collections a search without a kind covers; commits must be asked for, as on GitHub. */
 const GITLAB_DEFAULT_KINDS = ['issues', 'code', 'merge_requests'] as const
@@ -234,7 +252,7 @@ async function listGitLabPersonItems(
       ? ['author_id', 'assignee_id', 'reviewer_id']
       : ['author_id', 'assignee_id']
   const dates = nativeDateBounds(input)
-  const text = nativeText(input)
+  const text = gitLabSearchText(input, kind)
   const direction = dateSortDirection(input.filters) ?? 'desc'
   const { rows, page: continuation } = await mergedListings(
     client,
@@ -658,6 +676,7 @@ export async function searchGitLab(
       'GitLab group search reached its result window. Narrow the query or target a project.'
     )
   const dates = nativeDateBounds(input)
+  const text = gitLabSearchText(input, kind)
   const listing = Boolean(
     project &&
       ['issues', 'merge_requests'].includes(kind) &&
@@ -677,7 +696,7 @@ export async function searchGitLab(
           scope: listing ? 'all' : scope,
           ...(ref && !listing && GITLAB_REF_SCOPES.has(scope) ? { ref } : {}),
           ...(groupId !== undefined ? { include_archived: 'true' } : {}),
-          ...(nativeText(input) ? { search: nativeText(input) } : {}),
+          ...(text ? { search: text } : {}),
           ...(listing && dates.start ? { updated_after: dates.start } : {}),
           ...(listing && dates.end ? { updated_before: dates.end } : {}),
           ...(listing

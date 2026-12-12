@@ -12,8 +12,8 @@ import {
 import type OpenAI from 'openai'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
-import { env } from '@/lib/core/config/env'
-import { getBlacklistedProvidersFromEnv, isHosted } from '@/lib/core/config/env-flags'
+import { isHosted } from '@/lib/core/config/env-flags'
+import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import {
   normalizeRecord,
   normalizeStringRecord,
@@ -27,6 +27,7 @@ import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
+import { isModelBlacklisted } from '@/providers/model-blacklist'
 import {
   findProviderFromModel,
   getComputerUseModels,
@@ -260,7 +261,7 @@ function filterBlacklistedModelsFromProviderMap(
 ): Record<string, ProviderId> {
   const filtered: Record<string, ProviderId> = {}
   for (const [model, providerId] of Object.entries(providerMap)) {
-    if (isProviderBlacklisted(providerId)) {
+    if (isModelProviderHidden(providerId)) {
       continue
     }
     if (!isModelBlacklisted(model)) {
@@ -273,10 +274,10 @@ function filterBlacklistedModelsFromProviderMap(
 /**
  * The provider that serves `model`, defaulting an unrecognised id to Ollama.
  *
- * Throws for a blacklisted provider or model, and for sim-auto: the pseudo-model has no
- * provider of its own until the model router (`lib/model-router`) swaps in a concrete one at
- * execution time, so answering Ollama for it would send `sim-auto` to a server that has
- * never heard of it.
+ * Throws for a provider the deployment hides (`isModelProviderHidden`), a blacklisted model, and
+ * sim-auto: the pseudo-model has no provider of its own until the model router
+ * (`lib/model-router`) swaps in a concrete one at execution time, so answering Ollama for it
+ * would send `sim-auto` to a server that has never heard of it.
  */
 export function getProviderFromModel(model: string): ProviderId {
   if (isAutoModel(model)) {
@@ -292,7 +293,7 @@ export function getProviderFromModel(model: string): ProviderId {
     providerId = 'ollama'
   }
 
-  if (isProviderBlacklisted(providerId)) {
+  if (isModelProviderHidden(providerId)) {
     throw new Error(`Provider "${providerId}" is not available`)
   }
 
@@ -305,41 +306,6 @@ export function getProviderFromModel(model: string): ProviderId {
 
 export function getAllProviderIds(): ProviderId[] {
   return Object.keys(providers) as ProviderId[]
-}
-
-export function isProviderBlacklisted(providerId: string): boolean {
-  return getBlacklistedProvidersFromEnv().includes(providerId.toLowerCase())
-}
-
-/**
- * Get the list of blacklisted models from env var.
- * BLACKLISTED_MODELS supports:
- * - Exact model names: "gpt-4,claude-3-opus"
- * - Prefix patterns with *: "claude-*,gpt-4-*" (matches models starting with that prefix)
- */
-function getBlacklistedModels(): { models: string[]; prefixes: string[] } {
-  if (!env.BLACKLISTED_MODELS) return { models: [], prefixes: [] }
-
-  const entries = env.BLACKLISTED_MODELS.split(',').map((m) => m.trim().toLowerCase())
-  const models = entries.filter((e) => !e.endsWith('*'))
-  const prefixes = entries.filter((e) => e.endsWith('*')).map((e) => e.slice(0, -1))
-
-  return { models, prefixes }
-}
-
-function isModelBlacklisted(model: string): boolean {
-  const lowerModel = model.toLowerCase()
-  const blacklist = getBlacklistedModels()
-
-  if (blacklist.models.includes(lowerModel)) {
-    return true
-  }
-
-  if (blacklist.prefixes.some((prefix) => lowerModel.startsWith(prefix))) {
-    return true
-  }
-
-  return false
 }
 
 export function filterBlacklistedModels(models: string[]): string[] {

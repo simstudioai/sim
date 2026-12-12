@@ -22,6 +22,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 export class OrganizationMembershipNotFoundError extends OrchestrationError {
@@ -106,13 +107,18 @@ export async function requireOrganizationSubjectMembership(
       : options.executor
         ? await getUserPermissionConfigForOrganization(organizationId, options.executor)
         : await getUserPermissionConfigForOrganization(organizationId)
-  if (userCredential && capabilityDeniedBy('personal_api_key.use', config))
+  if (
+    userCredential?.kind === 'personal_api_key' &&
+    capabilityDeniedBy('personal_api_key.use', config)
+  )
     refuseCapability('personal_api_key.use')
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
     if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
     if (userCredential.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
       refuseCapability('cli.use')
+    /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
+    await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
   return { organizationId, userId, role: parsedRole.data }

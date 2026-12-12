@@ -59,6 +59,7 @@ interface OrganizationSidebarProps {
   benchmarkEnabled?: boolean
   simLinksEnabled?: boolean
   peopleEnabled?: boolean
+  meetingsEnabled?: boolean
 }
 
 function OrganizationChats({ organizationId, ...props }: OrganizationChatsProps) {
@@ -79,6 +80,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   benchmarkEnabled = false,
   simLinksEnabled = false,
   peopleEnabled = false,
+  meetingsEnabled = false,
 }: OrganizationSidebarProps) {
   const { isCollapsed: railCollapsed, isPeeking, onToggle: toggleCollapsed } = useSidebarChrome()
   /** The peek card always renders the expanded layout, whatever the rail's state. */
@@ -106,6 +108,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
     benchmarkEnabled,
     simLinksEnabled,
     peopleEnabled,
+    meetingsEnabled,
   })
   const settingsPath = organizationRoutes(organization.id).settings
   const isSettings = pathname === settingsPath || pathname?.startsWith(`${settingsPath}/`)

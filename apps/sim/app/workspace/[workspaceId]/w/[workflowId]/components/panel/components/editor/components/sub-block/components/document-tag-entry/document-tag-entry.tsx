@@ -211,7 +211,7 @@ export function DocumentTagEntry({
     const tagCount = tags.filter((t) => t.tagName?.trim()).length
     return (
       <div className='space-y-1'>
-        <Label className='text-muted-foreground text-xs'>Document Tags</Label>
+        <Label className='text-muted-foreground text-xs'>Document tags</Label>
         <div className='text-muted-foreground text-sm'>
           {tagCount > 0 ? `${tagCount} tag(s) configured` : 'No tags'}
         </div>
@@ -223,11 +223,9 @@ export function DocumentTagEntry({
     return (
       <div className='flex h-32 items-center justify-center rounded-sm border border-[var(--border-1)] border-dashed bg-[var(--surface-3)] dark:bg-[var(--code-bg)]'>
         <div className='text-center'>
-          <p className='text-[var(--text-secondary)] text-sm'>
-            No tags defined for this knowledge base
-          </p>
+          <p className='text-[var(--text-secondary)] text-sm'>No tags yet</p>
           <p className='mt-1 text-[var(--text-muted)] text-xs'>
-            Define tags at the knowledge base level first
+            Add tags to the knowledge base first
           </p>
         </div>
       </div>
@@ -271,7 +269,7 @@ export function DocumentTagEntry({
           className='h-auto p-0'
         >
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add Tag</span>
+          <span className='sr-only'>Add tag</span>
         </Button>
         <Button
           variant='ghost'
@@ -280,7 +278,7 @@ export function DocumentTagEntry({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Tag</span>
+          <span className='sr-only'>Delete tag</span>
         </Button>
       </div>
     </div>

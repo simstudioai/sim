@@ -81,7 +81,7 @@ function resolveHint(
 }
 
 /** Adds the standard status marker without discarding an option's explanatory hint. */
-function markCurrentlyUsed(hint: string | undefined, current: boolean): string | undefined {
+export function markCurrentlyUsed(hint: string | undefined, current: boolean): string | undefined {
   if (!current) return hint
   return hint ? `${hint} · Currently used` : 'Currently used'
 }
@@ -492,6 +492,19 @@ async function promptSelectedCapabilitySetup(
   }
   await renderPrompts(selected.prompts, state)
   return buildCapabilitySetupTransition(setup, selected.id, state.values, currentValues)
+}
+
+/** Prompts for one provider a larger choice already settled on, without asking which. */
+export async function promptCapabilityProviderSetup(
+  setup: CapabilitySetupDefinition,
+  providerId: string,
+  currentValues: ReadonlyMap<string, string>
+): Promise<EnvCapabilitySetupTransition> {
+  const selected = getCapabilitySetupOptions(setup).find(
+    (option) => option.providerId === providerId
+  )
+  if (!selected) throw new Error(`Capability ${setup.definition.id} has no provider ${providerId}`)
+  return promptSelectedCapabilitySetup(setup, selected, currentValues)
 }
 
 /** Renders a CLI-owned capability setup and returns its validated environment transition. */

@@ -175,7 +175,7 @@ Get content from a file in Google Drive with complete metadata (exports Google W
 | --------- | ---- | -------- | ----------- |
 | `fileId` | string | Yes | The ID of the file to get content from |
 | `mimeType` | string | No | The MIME type to export Google Workspace files to \(optional\) |
-| `includeRevisions` | boolean | No | Whether to include revision history in the metadata \(default: true, returns first 100 revisions\) |
+| `includeRevisions` | boolean | No | Whether to include revision history in the metadata \(default: true, returns up to 5,000 revisions\) |
 
 #### Output
 
@@ -235,7 +235,7 @@ Get content from a file in Google Drive with complete metadata (exports Google W
 |   ↳ `isAppAuthorized` | boolean | Whether created by requesting app |
 |   ↳ `contentRestrictions` | json | Content restrictions |
 |   ↳ `linkShareMetadata` | json | Link share metadata |
-|   ↳ `revisions` | json | File revision history \(first 100 revisions only\) |
+|   ↳ `revisions` | json | File revision history \(up to 5,000 revisions\) |
 
 </ReferenceDetails>
 
@@ -388,7 +388,7 @@ Download a file from Google Drive with complete metadata (exports Google Workspa
 | `fileId` | string | Yes | The ID of the file to download |
 | `mimeType` | string | No | The MIME type to export Google Workspace files to \(optional\) |
 | `fileName` | string | No | Optional filename override |
-| `includeRevisions` | boolean | No | Whether to include revision history in the metadata \(default: true, returns first 100 revisions\) |
+| `includeRevisions` | boolean | No | Whether to include revision history in the metadata \(default: true, returns up to 5,000 revisions\) |
 
 #### Output
 
@@ -448,7 +448,7 @@ Download a file from Google Drive with complete metadata (exports Google Workspa
 |   ↳ `isAppAuthorized` | boolean | Whether created by requesting app |
 |   ↳ `contentRestrictions` | json | Content restrictions |
 |   ↳ `linkShareMetadata` | json | Link share metadata |
-|   ↳ `revisions` | json | File revision history \(first 100 revisions only\) |
+|   ↳ `revisions` | json | File revision history \(up to 5,000 revisions\) |
 
 </ReferenceDetails>
 
@@ -986,6 +986,232 @@ Get information about the user and their Google Drive (storage quota, capabiliti
 | `importFormats` | json | Map of MIME types that can be imported and their target formats |
 | `exportFormats` | json | Map of Google Workspace MIME types and their exportable formats |
 | `maxUploadSize` | string | Maximum upload size in bytes |
+
+</ReferenceDetails>
+
+### Reply to Google Drive Comment
+
+Reply to a comment on a file in Google Drive
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file the comment belongs to |
+| `commentId` | string | Yes | The ID of the comment to reply to |
+| `content` | string | Yes | The plain text content of the reply |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reply` | json | The created reply |
+
+</ReferenceDetails>
+
+### Resolve Google Drive Comment
+
+Resolve a comment on a file in Google Drive, optionally with a closing reply
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file the comment belongs to |
+| `commentId` | string | Yes | The ID of the comment to resolve |
+| `content` | string | No | Optional plain text reply posted with the resolution |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `reply` | json | The reply that resolved the comment |
+
+</ReferenceDetails>
+
+### Update Google Drive Permission
+
+Change a permission's role or expiration on a file in Google Drive
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file the permission is on |
+| `permissionId` | string | Yes | The ID of the permission to update \(use List Permissions to find\) |
+| `role` | string | No | New role: owner, organizer, fileOrganizer, writer, commenter, or reader. owner transfers ownership directly, which works only within a Google Workspace domain; Google rejects it for consumer \(non-Workspace\) accounts, which need its pending-owner flow instead |
+| `expirationTime` | string | No | RFC 3339 time when the permission expires. Only for user and group permissions; must be in the future and at most one year out |
+| `removeExpiration` | boolean | No | Whether to remove the expiration date from the permission |
+| `transferOwnership` | boolean | No | Confirms an ownership transfer. Sent as true whenever role is owner, which Google requires. Consumer \(non-Workspace\) accounts are rejected: they need Google's pending-owner flow |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `permission` | json | The updated permission |
+|   ↳ `id` | string | Permission ID |
+|   ↳ `type` | string | Grantee type \(user, group, domain, anyone\) |
+|   ↳ `role` | string | Permission role |
+|   ↳ `emailAddress` | string | Email of the grantee |
+|   ↳ `displayName` | string | Display name of the grantee |
+|   ↳ `domain` | string | Domain of the grantee |
+|   ↳ `expirationTime` | string | Expiration time |
+|   ↳ `deleted` | boolean | Whether grantee is deleted |
+|   ↳ `allowFileDiscovery` | boolean | Whether the file is discoverable through search \(domain and anyone only\) |
+|   ↳ `pendingOwner` | boolean | Whether the grantee is a pending owner of the file |
+
+</ReferenceDetails>
+
+### List Google Drive Access Requests
+
+List pending requests for access to a file in Google Drive. Only users who can approve requests may list them
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file to list access requests for |
+| `pageSize` | number | No | Maximum number of access requests to return |
+| `pageToken` | string | No | The page token to use for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `accessProposals` | array | Pending access requests on the file |
+|   ↳ `proposalId` | string | Access request ID |
+|   ↳ `fileId` | string | The file the request is for |
+|   ↳ `requesterEmailAddress` | string | Email of the requesting user |
+|   ↳ `recipientEmailAddress` | string | Email of the user who would receive access if approved |
+|   ↳ `rolesAndViews` | json | Requested roles \(writer, commenter, reader\), each with an optional view |
+|   ↳ `requestMessage` | string | Message the requester added |
+|   ↳ `createTime` | string | When the request was made |
+| `nextPageToken` | string | Page token for the next page of access requests; absent when the end of the list has been reached |
+
+</ReferenceDetails>
+
+### Resolve Google Drive Access Request
+
+Approve or deny a pending request for access to a file in Google Drive
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file the access request is for |
+| `proposalId` | string | Yes | The ID of the access request \(use List Access Requests to find\) |
+| `action` | string | Yes | ACCEPT to grant access or DENY to reject the request |
+| `roles` | string | No | Comma-separated roles to grant \(writer, commenter, reader\). Required when action is ACCEPT; ignored for DENY |
+| `view` | string | No | View to grant access to; only "published" is supported |
+| `sendNotification` | boolean | No | Whether to email the requester about the decision |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `resolved` | boolean | Whether the access request was resolved |
+| `fileId` | string | The ID of the file |
+| `proposalId` | string | The ID of the resolved access request |
+| `action` | string | The decision applied \(ACCEPT or DENY\) |
+
+</ReferenceDetails>
+
+### List Google Drive File Labels
+
+List the labels applied to a file in Google Drive, with their field values
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file to list labels for |
+| `maxResults` | number | No | Maximum number of labels to return per page \(default 100\) |
+| `pageToken` | string | No | The page token to use for pagination |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `labels` | array | Labels applied to the file |
+| `nextPageToken` | string | Page token for the next page of labels; absent when the end of the list has been reached |
+
+</ReferenceDetails>
+
+### Modify Google Drive File Labels
+
+Apply, update, or remove labels and their field values on a file in Google Drive, all at once
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `fileId` | string | Yes | The ID of the file to modify labels on |
+| `labelModifications` | json | Yes | Array of label modifications: \[\{"labelId": "...", "removeLabel": false, "fieldModifications": \[\{"fieldId": "...", "setTextValues": \["..."\]\}\]\}\]. Field modifications use one of setTextValues, setSelectionValues, setIntegerValues, setDateValues, setUserValues, or unsetValues |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `modifiedLabels` | array | Labels that were added or changed |
+
+</ReferenceDetails>
+
+### List Google Shared Drives
+
+List the shared drives the user is a member of, or the domain's shared drives
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | No | Shared drive search query \(e.g., name contains 'Finance'\) |
+| `pageSize` | number | No | Maximum number of shared drives to return \(1-100, default 10\) |
+| `pageToken` | string | No | The page token to use for pagination |
+| `useDomainAdminAccess` | boolean | No | List every shared drive in the domain as a domain administrator instead of only the user's |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `drives` | array | List of shared drives |
+| `nextPageToken` | string | Page token for the next page of shared drives; absent when the end of the list has been reached |
+
+</ReferenceDetails>
+
+### Create Google Shared Drive
+
+Create a new shared drive
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Name of the shared drive |
+| `requestId` | string | No | Request ID for the creation. Re-running with the same request ID returns 409 instead of creating a duplicate drive. When left blank, a new one is generated per run, so repeated runs create separate drives |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `drive` | json | The created shared drive |
 
 </ReferenceDetails>
 

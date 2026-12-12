@@ -1,29 +1,31 @@
 #!/usr/bin/env node
 import { getErrorMessage } from '@sim/utils/errors'
-import { parseSetupArguments, SetupArgumentError } from './arguments'
+import { parseSetupArguments, SETUP_FEATURE_USAGE, SetupArgumentError } from './arguments'
 import { SetupError } from './errors'
 import { exitWith, restoreTerminal } from './terminal'
 import { theme } from './theme'
 import { SETUP_VERSION } from './version'
 
-const SETUP_FEATURES =
-  'email | storage | sandbox | jobs | knowledge | knowledge-embeddings | chat | llm | integration <slug>'
-
 const USAGE = `Usage:
   sim-setup [--quick] [--dir <path>] [--mode compose|dev|k8s] [--url <public url>]
   sim-setup config                         show configured capabilities and integrations
-  sim-setup add <feature>                  configure ${SETUP_FEATURES}
-  sim-setup desktop [--url <url>]          install the macOS desktop app against this deployment
+  sim-setup add <feature>                  configure ${SETUP_FEATURE_USAGE}
+  sim-setup desktop [--url <url>] [--no-open]  install the macOS desktop app against this deployment
   sim-setup doctor [--fix] [--json]        check your setup
   sim-setup start | stop | restart         bring your install up / down / cycle
   sim-setup update [--yes]                 pull/rebuild and apply Compose images
   sim-setup status                         show what's installed and healthy
   sim-setup logs                           follow logs
-  sim-setup down                           remove containers (data kept)
-  sim-setup reset                          archive .env + wipe managed data
+  sim-setup down [--yes]                   remove containers (data kept)
+  sim-setup reset [--yes]                  archive .env + wipe managed data
 
+--dir <path> works with every command and names the installation directory.
 --url sets the public origin a Compose install is served at (default http://localhost:3000).
+--yes confirms up front; without a terminal, update, down and reset need it.
 Note: dev and k8s modes require a Sim source checkout.`
+
+/** Only the wizard resumes from where it failed; other commands just run again. */
+let resumable = false
 
 async function main(): Promise<void> {
   const invocation = parseSetupArguments(process.argv.slice(2))
@@ -63,12 +65,13 @@ async function main(): Promise<void> {
 
   if (invocation.kind === 'lifecycle') {
     const { runLifecycle } = await import('./lifecycle')
-    await runLifecycle(invocation.command, { yes: invocation.yes })
+    process.exitCode = await runLifecycle(invocation.command, { yes: invocation.yes })
     return
   }
 
   if (invocation.kind === 'wizard') {
     const { runWizard } = await import('./wizard')
+    resumable = Boolean(process.stdin.isTTY)
     await runWizard({ quick: invocation.quick, mode: invocation.mode, url: invocation.url })
     return
   }
@@ -85,9 +88,11 @@ function renderFailure(error: unknown): void {
       console.error(`   ${theme.muted('•')} ${hint}`)
     }
   }
-  console.error(
-    `\n  ${theme.muted('Your progress is saved — re-run')} ${theme.command('npx sim-setup')} ${theme.muted('to pick up where you left off.')}`
-  )
+  if (resumable) {
+    console.error(
+      `\n  ${theme.muted('Your progress is saved — re-run')} ${theme.command('npx sim-setup')} ${theme.muted('to pick up where you left off.')}`
+    )
+  }
 }
 
 main()

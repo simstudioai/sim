@@ -514,6 +514,111 @@ type UniqueCheckExecutor = Pick<typeof db, 'select' | 'execute'>
 const UNIQUE_PROBE_GROUP_SIZE = 25
 
 /**
+ * Every row of the table holding any of `values` in `column`, in one statement: the probes are
+ * grouped and joined with UNION ALL so each value stays an index probe. Each match carries only
+ * its `column` cell (SQL `NULL` when absent), never the whole row's data.
+ */
+async function selectUniqueValueMatches(
+  ex: UniqueCheckExecutor,
+  tableId: string,
+  column: ColumnDefinition,
+  values: JsonValue[]
+) {
+  const columnId = getColumnId(column)
+  if (!NAME_PATTERN.test(columnId)) {
+    throw new Error(`Invalid column id: ${columnId}`)
+  }
+  const valueConditions = values.map((value) =>
+    uniqueValuePredicate(USER_TABLE_ROWS_SQL_NAME, columnId, value, column)
+  )
+  // A cast comparison is a filter over the table's rows whatever its shape, so it stays one
+  // pass rather than one per group.
+  const groups = equalityCast(column)
+    ? [valueConditions]
+    : chunkArray(valueConditions, UNIQUE_PROBE_GROUP_SIZE)
+  return ex.execute<{ id: string; cell: JsonValue; position: number }>(
+    sql.join(
+      groups.map((group) =>
+        ex
+          .select({
+            id: userTableRows.id,
+            cell: sql<JsonValue>`${userTableRows.data} -> ${columnId}::text`.as('cell'),
+            position: userTableRows.position,
+          })
+          .from(userTableRows)
+          .where(and(eq(userTableRows.tableId, tableId), or(...group)))
+      ),
+      sql` UNION ALL `
+    )
+  )
+}
+
+/**
+ * The batch-update form of {@link checkUniqueConstraintsDb}: one lookup per unique column for
+ * every value the batch writes to it, instead of one per row and column. A row in
+ * `writersByColumn` for a column is not a conflict on it: the caller compared the batch's own
+ * final values already. Returns the first conflict in `checks` order, worded as the single check
+ * words it, or `null`.
+ */
+export async function findBatchUpdateUniqueConflict(
+  tableId: string,
+  checks: ReadonlyArray<{ rowId: string; mergedData: RowData; columns: ColumnDefinition[] }>,
+  writersByColumn: ReadonlyMap<string, ReadonlySet<string>>,
+  executor: UniqueCheckExecutor
+): Promise<{ rowId: string; message: string } | null> {
+  const valuesByColumn = new Map<
+    string,
+    { column: ColumnDefinition; values: Map<string, JsonValue> }
+  >()
+  for (const { mergedData, columns } of checks) {
+    for (const column of columns) {
+      const columnId = getColumnId(column)
+      const value = cellOf(mergedData, columnId)
+      if (value === null || value === undefined) continue
+      const entry = valuesByColumn.get(columnId) ?? { column, values: new Map() }
+      entry.values.set(uniqueValueKey(value, column), value)
+      valuesByColumn.set(columnId, entry)
+    }
+  }
+  if (valuesByColumn.size === 0) return null
+
+  const holdersByColumn = new Map<string, Map<string, { position: number }>>()
+  await withSeqscanOffOn(executor, async () => {
+    for (const [columnId, { column, values }] of valuesByColumn) {
+      const writers = writersByColumn.get(columnId)
+      const holders = new Map<string, { position: number }>()
+      const matches = await selectUniqueValueMatches(executor, tableId, column, [
+        ...values.values(),
+      ])
+      for (const row of matches) {
+        if (writers?.has(row.id)) continue
+        const stored = row.cell
+        if (stored === null || stored === undefined) continue
+        const key = uniqueValueKey(stored, column)
+        if (!holders.has(key)) holders.set(key, row)
+      }
+      holdersByColumn.set(columnId, holders)
+    }
+  })
+
+  for (const { rowId, mergedData, columns } of checks) {
+    for (const column of columns) {
+      const columnId = getColumnId(column)
+      const value = cellOf(mergedData, columnId)
+      if (value === null || value === undefined) continue
+      const holder = holdersByColumn.get(columnId)?.get(uniqueValueKey(value, column))
+      if (holder) {
+        return {
+          rowId,
+          message: `Column "${column.name}" must be unique. Value "${value}" already exists in row ${holder.position + 1}`,
+        }
+      }
+    }
+  }
+  return null
+}
+
+/**
  * Checks unique constraints for a batch of rows using targeted database queries.
  * Validates both against existing database rows and within the batch itself.
  *
@@ -543,41 +648,22 @@ export async function checkBatchUniqueConstraintsDb(
     for (const [columnId, { values, column }] of valuesByColumn) {
       if (values.size === 0) continue
 
-      if (!NAME_PATTERN.test(columnId)) {
-        throw new Error(`Invalid column id: ${columnId}`)
-      }
-
-      const valueConditions = Array.from(values, (normalizedValue) => {
-        // Reconstruct the original typed value from its normalized key. Both
-        // directions go through JSON unconditionally: keying the write on the
-        // value's RUNTIME type while keying the read on the column's DECLARED
-        // type made them disagree for any non-`string` type that stores a
-        // string — a unique `date` column normalized to a bare `2024-01-01`
-        // and then threw `SyntaxError` trying to parse it back.
-        const originalValue: JsonValue = JSON.parse(normalizedValue)
-        return uniqueValuePredicate(USER_TABLE_ROWS_SQL_NAME, columnId, originalValue, column)
-      })
-
-      // A cast comparison is a filter over the table's rows whatever its shape, so it stays one
-      // pass rather than one per group.
-      const groups = equalityCast(column)
-        ? [valueConditions]
-        : chunkArray(valueConditions, UNIQUE_PROBE_GROUP_SIZE)
-      const conflictingRows = await ex.execute<{ data: RowData; position: number }>(
-        sql.join(
-          groups.map((group) =>
-            ex
-              .select({ data: userTableRows.data, position: userTableRows.position })
-              .from(userTableRows)
-              .where(and(eq(userTableRows.tableId, tableId), or(...group)))
-          ),
-          sql` UNION ALL `
-        )
+      // Reconstruct the original typed value from its normalized key. Both
+      // directions go through JSON unconditionally: keying the write on the
+      // value's RUNTIME type while keying the read on the column's DECLARED
+      // type made them disagree for any non-`string` type that stores a
+      // string — a unique `date` column normalized to a bare `2024-01-01`
+      // and then threw `SyntaxError` trying to parse it back.
+      const conflictingRows = await selectUniqueValueMatches(
+        ex,
+        tableId,
+        column,
+        Array.from(values, (normalizedValue): JsonValue => JSON.parse(normalizedValue))
       )
 
       // Map conflicts back to batch rows
       for (const conflict of conflictingRows) {
-        const conflictValue = cellOf(conflict.data, columnId)
+        const conflictValue = conflict.cell
         if (conflictValue === null || conflictValue === undefined) continue
         // Keyed like the batch, since stored jsonb comes back with its keys reordered.
         const normalizedConflictValue = uniqueValueKey(conflictValue, column)

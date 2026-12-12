@@ -14,7 +14,7 @@ import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 import { validateModelProvider } from '@/ee/access-control/utils/permission-check'
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import { PROVIDER_DEFINITIONS, SIM_AUTO_MODEL_ID } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
@@ -86,15 +86,18 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
 /**
  * Concrete models hosted sim-auto falls back to, in order, when the router cannot
  * pick a pool model or a run cannot use any pool model (a free payer with only
- * their own provider keys). Each one accepts text, images and files, so it can
- * stand in for any media kind; the first one this run can use wins, and the
- * caller's fallback model is the last resort.
+ * their own provider keys): the deployment's default model, then the OpenAI and
+ * Google defaults. Each one accepts text, images and files, so it can stand in
+ * for any media kind; the first one this run can use wins, and the caller's
+ * fallback model is the last resort.
  */
-const FALLBACK_CHAIN: readonly string[] = [
-  DEFAULT_BLOCK_MODEL,
-  PROVIDER_DEFINITIONS.openai.defaultModel,
-  PROVIDER_DEFINITIONS.google.defaultModel,
-]
+function fallbackChain(): string[] {
+  return [
+    resolveDeploymentDefaultModel(),
+    PROVIDER_DEFINITIONS.openai.defaultModel,
+    PROVIDER_DEFINITIONS.google.defaultModel,
+  ]
+}
 
 /**
  * Hidden identity preamble prepended to the system prompt of every sim-auto
@@ -260,12 +263,12 @@ async function pickModelForTier(
   return null
 }
 
-/** The first servable model of {@link FALLBACK_CHAIN}, or the caller's fallback model. */
+/** The first servable model of {@link fallbackChain}, or the caller's fallback model. */
 async function pickFallbackModel(
   fallbackModel: string,
   canServe: (model: string) => Promise<boolean>
 ): Promise<string> {
-  for (const model of FALLBACK_CHAIN) {
+  for (const model of fallbackChain()) {
     if (await canServe(model)) return model
   }
   return fallbackModel
@@ -274,7 +277,7 @@ async function pickFallbackModel(
 /**
  * One servable model on a provider other than `primary`'s: the rest of the
  * media kind's column (the chosen tier upward, then downward), then
- * {@link FALLBACK_CHAIN}. A pool tier often keeps every candidate on one
+ * {@link fallbackChain}. A pool tier often keeps every candidate on one
  * provider, so the backup deliberately leaves it.
  */
 async function pickBackupModel(
@@ -297,7 +300,7 @@ async function pickBackupModel(
           (t) => POOL[mediaKind][t.id]
         )
   const seen = new Set<string>()
-  for (const model of [...columnOrder, ...FALLBACK_CHAIN]) {
+  for (const model of [...columnOrder, ...fallbackChain()]) {
     if (seen.has(model)) continue
     seen.add(model)
     let provider: string
@@ -358,8 +361,8 @@ async function callModelRouter(
  * Resolves the sim-auto pseudo-model to a concrete model for one block execution. Like any
  * model check it throws when the workspace's permission group denies sim-auto itself or its
  * permission config cannot be loaded. Otherwise it never fails the workflow: any error,
- * timeout, or column with nothing this run can serve falls back down {@link FALLBACK_CHAIN}
- * to `fallbackModel` (the block's standard default). A self-hosted deployment has no router,
+ * timeout, or column with nothing this run can serve falls back down {@link fallbackChain}
+ * to `fallbackModel` (the deployment's default model). A self-hosted deployment has no router,
  * no Fireworks pool and no saved provider keys: its only key is the one the block's API Key
  * field asks for, which is the default model's provider, so it runs `fallbackModel`. Callers must
  * supply the same already-projected model-facing signals they pass to their provider

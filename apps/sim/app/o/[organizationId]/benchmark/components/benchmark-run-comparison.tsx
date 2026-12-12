@@ -32,9 +32,7 @@ function RunSnapshot({
             {Math.round((run.correct / run.total) * 100)}% · {run.correct} of {run.total} recovered
           </p>
           <p className='mt-1 text-[var(--text-muted)] text-small'>
-            {run.artifacts.recoveryMode === 'references'
-              ? 'Spec with reference resolution'
-              : 'Spec only'}
+            {run.artifacts.recoveryMode === 'references' ? 'Spec with references' : 'Spec only'}
           </p>
           <p className='text-[var(--text-body)] text-small'>
             Planner: {benchmarkModelLabel(run.modelRuns.plan?.config)}
@@ -126,9 +124,7 @@ export function BenchmarkRunComparison({
         </p>
       )}
       {(run.reviewedCount > 0 || (baseline?.reviewedCount ?? 0) > 0) && (
-        <p className='text-[var(--text-muted)] text-small'>
-          Scores include human reviews. Original AI scores are shown with each run.
-        </p>
+        <p className='text-[var(--text-muted)] text-small'>Scores include human reviews.</p>
       )}
       <div className={cn('grid gap-6', baseline && 'lg:grid-cols-2')}>
         <RunSnapshot run={run} title='Selected run' organizationId={organizationId} />

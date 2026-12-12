@@ -59,10 +59,7 @@ export default function WorkflowsPage() {
             // This is the landing route now, so a failed list fetch would
             // otherwise spin forever with nothing but a log line.
             <div className='flex flex-col items-center gap-3 text-center text-[var(--text-secondary)]'>
-              <div>
-                <p className='text-small'>Couldn't load workflows</p>
-                <p className='mt-1 text-caption'>Check your connection and try again.</p>
-              </div>
+              <p className='text-small'>Failed to load workflows</p>
               <Chip variant='primary' onClick={() => router.refresh()}>
                 Retry
               </Chip>
@@ -71,11 +68,9 @@ export default function WorkflowsPage() {
             <div className='flex flex-col items-center gap-3 text-center text-[var(--text-secondary)]'>
               <div>
                 <p className='text-small'>No workflows yet</p>
-                <p className='mt-1 text-caption'>
-                  {canCreate
-                    ? 'Create one to start building.'
-                    : 'Ask a workspace admin to create one.'}
-                </p>
+                {!canCreate && (
+                  <p className='mt-1 text-caption'>Ask a workspace admin to create one.</p>
+                )}
               </div>
               {/* The create mutation navigates optimistically, so offering it
                   without write access would strand a read-only member on a
@@ -86,7 +81,7 @@ export default function WorkflowsPage() {
                   onClick={handleCreateWorkflow}
                   disabled={isCreatingWorkflow}
                 >
-                  {isCreatingWorkflow ? 'Creating…' : 'Create workflow'}
+                  {isCreatingWorkflow ? 'Creating...' : 'Create workflow'}
                 </Chip>
               )}
             </div>

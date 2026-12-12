@@ -197,6 +197,102 @@ export async function assertFolderMutable(
   }
 }
 
+/** A workflow folder's parent and its own lock flag. */
+interface FolderLockNode {
+  parentId: string | null
+  locked: boolean
+}
+
+/**
+ * A workspace's active workflow folders keyed by id: the rows {@link getFolderLockStatus} reads
+ * one level at a time, loaded once so a batch resolves every folder's lock in memory.
+ */
+export type FolderLockTree = ReadonlyMap<string, FolderLockNode>
+
+/** Builds a {@link FolderLockTree} from active workflow-folder rows a caller already read. */
+export function buildFolderLockTree(
+  folders: ReadonlyArray<{ id: string } & FolderLockNode>
+): FolderLockTree {
+  return new Map(
+    folders.map((folder) => [folder.id, { parentId: folder.parentId, locked: folder.locked }])
+  )
+}
+
+/** Reads a workspace's {@link FolderLockTree} in one statement. */
+export async function loadFolderLockTree(
+  workspaceId: string,
+  executor: Pick<typeof db, 'select'> = db
+): Promise<FolderLockTree> {
+  const folders = await executor
+    .select({ id: folderTable.id, parentId: folderTable.parentId, locked: folderTable.locked })
+    .from(folderTable)
+    .where(
+      and(
+        eq(folderTable.workspaceId, workspaceId),
+        isNull(folderTable.deletedAt),
+        eq(folderTable.resourceType, 'workflow')
+      )
+    )
+  return buildFolderLockTree(folders)
+}
+
+/** The walk {@link getFolderLockStatus} makes, against a {@link FolderLockTree}. */
+function getFolderLockStatusInTree(folderId: string | null, tree: FolderLockTree): LockStatus {
+  let currentFolderId = folderId
+  let isDirect = true
+  const visited = new Set<string>()
+
+  while (currentFolderId && !visited.has(currentFolderId)) {
+    visited.add(currentFolderId)
+    const folder = tree.get(currentFolderId)
+    if (!folder) break
+    if (folder.locked) {
+      return {
+        locked: true,
+        directLocked: isDirect,
+        inheritedLocked: !isDirect,
+        lockedBy: 'folder',
+        lockedFolderId: currentFolderId,
+      }
+    }
+    currentFolderId = folder.parentId
+    isDirect = false
+  }
+
+  return {
+    locked: false,
+    directLocked: false,
+    inheritedLocked: false,
+    lockedBy: null,
+    lockedFolderId: null,
+  }
+}
+
+/** {@link assertFolderMutable} against a {@link FolderLockTree}: the same errors, no query. */
+export function assertFolderMutableInTree(folderId: string | null, tree: FolderLockTree): void {
+  const status = getFolderLockStatusInTree(folderId, tree)
+  if (status.locked) {
+    throw new FolderLockedError(
+      status.inheritedLocked ? 'Folder is locked by an ancestor folder' : 'Folder is locked'
+    )
+  }
+}
+
+/**
+ * {@link assertWorkflowMutable} for a workflow row the caller already read, against a
+ * {@link FolderLockTree}. An archived workflow is not locked, as there.
+ */
+export function assertWorkflowMutableInTree(
+  current: { locked: boolean; folderId: string | null; archivedAt: Date | null },
+  tree: FolderLockTree
+): void {
+  if (current.archivedAt) return
+  if (current.locked) throw new WorkflowLockedError('Workflow is locked')
+  if (getFolderLockStatusInTree(current.folderId, tree).locked) {
+    throw new WorkflowLockedError('Workflow is locked by its containing folder')
+  }
+}
+
 export class FolderNotFoundError extends Error {
   readonly status = 400
 

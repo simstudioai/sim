@@ -25,7 +25,13 @@ const LOCAL_PAGE_SCHEME = 'sim-shell'
 const LOCAL_PAGE_HOST = 'pages'
 export const LOCAL_PAGE_ORIGIN = `${LOCAL_PAGE_SCHEME}://${LOCAL_PAGE_HOST}`
 
-export type LocalPage = 'offline.html' | 'server.html' | 'dialog.html' | 'credential-picker.html'
+export type LocalPage =
+  | 'offline.html'
+  | 'server.html'
+  | 'dialog.html'
+  | 'credential-picker.html'
+  | 'recorder.html'
+  | 'meeting-pill.html'
 
 const LOCAL_PAGES: ReadonlySet<string> = new Set<LocalPage>(['offline.html', 'server.html'])
 
@@ -49,6 +55,12 @@ const SERVABLE_FILES: ReadonlySet<string> = new Set([
   'credential-picker.html',
   'credential-picker.js',
   'credential-picker.css',
+  'recorder.html',
+  'recorder.js',
+  'recorder-worklet.js',
+  'meeting-pill.html',
+  'meeting-pill.js',
+  'meeting-pill.css',
 ])
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {

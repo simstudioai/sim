@@ -2,6 +2,12 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
+  GraphUploadSessionError,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
+import {
+  MAX_SHAREPOINT_DOWNLOAD_BYTES,
   SharePointClient,
   SharePointGraphError,
   type SharePointUploadedItem,
@@ -12,16 +18,29 @@ import type {
 } from '@/lib/internal/sharepoint/schema'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type { InternalToolOperationResult } from '@/lib/internal/tool-operations/types'
-import { processFilesToUserFiles } from '@/lib/uploads/utils/file'
+import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
+import { downloadFileStream, headObject } from '@/lib/uploads/core/storage-service'
+import { MAX_WORKSPACE_FILE_SIZE, type StorageContext } from '@/lib/uploads/shared/types'
+import {
+  formatFileSize,
+  needsRenderedArtifact,
+  processFilesToUserFiles,
+  resolveTrustedFileContext,
+} from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
+import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
+import type { UserFile } from '@/executor/types'
 import type { SharepointSkippedFile, SharepointUploadError } from '@/tools/sharepoint/types'
 import { graphPathSegment } from '@/tools/sharepoint/utils'
 import { assertNoDotPathSegments } from '@/tools/url-path'
 
 const logger = createLogger('SharePointOperations')
-const MAX_SHAREPOINT_UPLOAD_BYTES = 250 * 1024 * 1024
+/** Graph's limit for a single-request (simple) upload. Larger files go through an upload session. */
+const MAX_SIMPLE_UPLOAD_BYTES = 250 * 1024 * 1024
+/** Nothing larger can be stored in Sim, so nothing larger can be streamed out of it. */
+const MAX_SESSION_UPLOAD_BYTES = MAX_WORKSPACE_FILE_SIZE
 
 export interface SharePointOperationContext {
   userId: string
@@ -62,6 +81,12 @@ export async function executeSharePointDownloadFile(
         400
       )
     }
+    if (typeof metadata.size === 'number' && metadata.size > MAX_SHAREPOINT_DOWNLOAD_BYTES) {
+      return failureResponse(
+        `File "${metadata.name}" is ${formatFileSize(metadata.size)}; Download File supports files up to ${formatFileSize(MAX_SHAREPOINT_DOWNLOAD_BYTES)}. Use Create Sharing Link to share larger files instead.`,
+        413
+      )
+    }
     const mimeType = metadata.file?.mimeType || 'application/octet-stream'
     const buffer = await client.download(input.driveId, input.itemId)
     context.signal?.throwIfAborted()
@@ -74,6 +99,12 @@ export async function executeSharePointDownloadFile(
     if (error instanceof SharePointGraphError) {
       return failureResponse(error.message, error.status)
     }
+    if (isPayloadSizeLimitError(error)) {
+      return failureResponse(
+        `Download File supports files up to ${formatFileSize(MAX_SHAREPOINT_DOWNLOAD_BYTES)}`,
+        413
+      )
+    }
     logger.error('Error downloading SharePoint file', {
       error: getErrorMessage(error),
       requestId: context.requestId,
@@ -82,10 +113,7 @@ export async function executeSharePointDownloadFile(
   }
 }
 
-function buildUploadUrl(
-  input: SharePointUploadFileInput,
-  fileName: string
-): { url: string; replaceUrl: string } {
+function buildUploadUrl(input: SharePointUploadFileInput, fileName: string): UploadUrls {
   const folderPath = input.folderPath?.trim() || ''
   const normalizedPath = folderPath.startsWith('/') ? folderPath : `/${folderPath}`
   const cleanPath = normalizedPath.endsWith('/') ? normalizedPath.slice(0, -1) : normalizedPath
@@ -103,11 +131,107 @@ function buildUploadUrl(
     .join('/')
   const driveId = input.driveId?.trim()
   const siteId = input.siteId.trim() || 'root'
-  const url = driveId
-    ? `https://graph.microsoft.com/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}:/content`
-    : `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}:/content`
+  const itemPath = driveId
+    ? `https://graph.microsoft.com/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}`
+    : `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}`
+  const url = `${itemPath}:/content`
   assertNoDotPathSegments(url)
-  return { url, replaceUrl: `${url}?@microsoft.graph.conflictBehavior=replace` }
+  return {
+    url,
+    replaceUrl: `${url}?@microsoft.graph.conflictBehavior=replace`,
+    sessionUrl: `${itemPath}:/createUploadSession`,
+  }
+}
+
+interface UploadUrls {
+  url: string
+  replaceUrl: string
+  sessionUrl: string
+}
+
+interface StorageLocation {
+  key: string
+  context: StorageContext
+}
+
+/** The storage location of a file's own bytes, as the buffered download reads them. */
+function storageLocation(userFile: UserFile): StorageLocation {
+  if (!userFile.key) throw new Error('File has no key - cannot upload')
+  return {
+    key: userFile.key,
+    context: isExecutionFile(userFile)
+      ? 'execution'
+      : resolveTrustedFileContext(userFile.key, userFile.context),
+  }
+}
+
+/** Streams a stored file's bytes. Iteration that stops early destroys the underlying stream. */
+async function* storedFileBytes(location: StorageLocation): AsyncGenerator<Buffer> {
+  yield* await downloadFileStream(location)
+}
+
+/**
+ * Whether the bytes to upload may be rendered from a stored generation source (a generated
+ * document or a Sim page). Those bytes exist only in memory, so they cannot be streamed.
+ */
+function rendersInMemory(userFile: UserFile): boolean {
+  return (
+    needsRenderedArtifact(userFile.type, userFile.name) ||
+    userFile.type === SIM_PAGE_CONTENT_TYPE ||
+    userFile.name.toLowerCase().endsWith('.html')
+  )
+}
+
+type LargeUploadOutcome =
+  | { kind: 'uploaded'; item: SharePointUploadedItem }
+  | { kind: 'skipped'; skipped: SharepointSkippedFile }
+  | { kind: 'failed'; error: SharepointUploadError }
+
+/** Uploads a file over the simple-upload limit by streaming it through an upload session. */
+async function uploadLargeFile(
+  client: SharePointClient,
+  sessionUrl: string,
+  userFile: UserFile,
+  fileName: string,
+  signal?: AbortSignal
+): Promise<LargeUploadOutcome> {
+  try {
+    const location = storageLocation(userFile)
+    // Provider metadata is authoritative; the declared size is only a fallback.
+    const size = (await headObject(location.key, location.context))?.size ?? userFile.size
+    if (size > MAX_SESSION_UPLOAD_BYTES) {
+      return {
+        kind: 'skipped',
+        skipped: {
+          name: fileName,
+          size,
+          limit: MAX_SESSION_UPLOAD_BYTES,
+          reason: 'File exceeds the 5 GB limit for files stored in Sim',
+        },
+      }
+    }
+    const item: unknown = await uploadToGraphSession({
+      uploadUrl: await client.createUploadSession(sessionUrl),
+      content: storedFileBytes(location),
+      totalBytes: size,
+      fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
+      signal,
+    })
+    return { kind: 'uploaded', item: uploadedFile(item as SharePointUploadedItem) }
+  } catch (error) {
+    signal?.throwIfAborted()
+    return {
+      kind: 'failed',
+      error: {
+        name: fileName,
+        status:
+          error instanceof SharePointGraphError || error instanceof GraphUploadSessionError
+            ? error.status
+            : 500,
+        error: getErrorMessage(error, `Failed to upload file: ${fileName}`),
+      },
+    }
+  }
 }
 
 export async function executeSharePointUploadFile(
@@ -145,7 +269,7 @@ export async function executeSharePointUploadFile(
       if (denied) return denied
 
       const fileName = input.fileName || userFile.name
-      let uploadUrls: { url: string; replaceUrl: string }
+      let uploadUrls: UploadUrls
       try {
         uploadUrls = buildUploadUrl(input, fileName)
       } catch (error) {
@@ -156,21 +280,31 @@ export async function executeSharePointUploadFile(
         })
         continue
       }
-      const { url, replaceUrl } = uploadUrls
-      const skipOversized = (size: number) => {
-        skippedFiles.push({
-          name: fileName,
-          size,
-          limit: MAX_SHAREPOINT_UPLOAD_BYTES,
-          reason: 'File exceeds the 250 MB Microsoft Graph small upload limit',
-        })
+      const { url, replaceUrl, sessionUrl } = uploadUrls
+      const recordLargeUpload = async () => {
+        const outcome = await uploadLargeFile(
+          client,
+          sessionUrl,
+          userFile,
+          fileName,
+          context.signal
+        )
+        if (outcome.kind === 'uploaded') uploadedFiles.push(outcome.item)
+        else if (outcome.kind === 'skipped') skippedFiles.push(outcome.skipped)
+        else errors.push(outcome.error)
+      }
+      const streamable = !rendersInMemory(userFile)
+
+      if (streamable && userFile.size > MAX_SIMPLE_UPLOAD_BYTES) {
+        await recordLargeUpload()
+        continue
       }
 
       let buffer: Buffer
       let downloadedContentType = ''
       try {
         const result = await downloadServableFileFromStorage(userFile, context.requestId, logger, {
-          maxBytes: MAX_SHAREPOINT_UPLOAD_BYTES,
+          maxBytes: MAX_SIMPLE_UPLOAD_BYTES,
           signal: context.signal,
         })
         buffer = result.buffer
@@ -180,7 +314,16 @@ export async function executeSharePointUploadFile(
         const notReady = docNotReadyResponse(error)
         if (notReady) return notReady
         if (isPayloadSizeLimitError(error)) {
-          skipOversized(error.observedBytes ?? userFile.size)
+          if (streamable) {
+            await recordLargeUpload()
+          } else {
+            skippedFiles.push({
+              name: fileName,
+              size: error.observedBytes ?? userFile.size,
+              limit: MAX_SIMPLE_UPLOAD_BYTES,
+              reason: 'Rendered document exceeds the 250 MB upload limit',
+            })
+          }
           continue
         }
         throw error

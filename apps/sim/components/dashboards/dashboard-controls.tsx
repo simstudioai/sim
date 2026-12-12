@@ -120,7 +120,7 @@ export function DashboardControls({
                 </Chip>
               ))}
               <Chip fullWidth onClick={() => setCustom(true)}>
-                Custom range…
+                Custom range...
               </Chip>
             </div>
           )}

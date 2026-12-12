@@ -69,7 +69,8 @@ export const COPILOT_USAGE_SOURCES: UsageLogSource[] = [
  * and their value is the token counts in `metadata`, so usage reporting can show
  * volume that the billing ledger has no reason to know about.
  *
- * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter.
+ * These are the only categories exempt from {@link recordUsage}'s `cost > 0` filter, beside an
+ * entry its payer's plan includes.
  * Every billing aggregate over usage_log is `SUM(cost)`, so zero-cost rows leave
  * every existing total unchanged.
  */
@@ -113,6 +114,11 @@ interface UsageEntry {
   source: UsageLogSource
   description: string
   cost: number
+  /**
+   * Covered by the payer's plan: recorded in its own category at cost 0, which no total counts.
+   * Only such an entry, or an unbilled one, is kept at cost 0.
+   */
+  includedInPlan?: boolean
   eventKey?: string
   sourceReference?: string
   metadata?: UsageLogMetadata
@@ -503,7 +509,7 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
   // safety argument is that every billing aggregate is `SUM(cost)` and these rows
   // contribute nothing; a nonzero one would quietly move real money.
   const validEntries = entries.filter((e) =>
-    isUnbilledUsageCategory(e.category) ? e.cost === 0 : e.cost > 0
+    isUnbilledUsageCategory(e.category) || e.includedInPlan ? e.cost === 0 : e.cost > 0
   )
 
   if (validEntries.length === 0) {
@@ -738,6 +744,18 @@ export class CumulativeUsagePeriodClosedError extends Error {
       `Cumulative usage event "${eventKey}" targets a billing period that has already been settled`
     )
     this.name = 'CumulativeUsagePeriodClosedError'
+  }
+}
+
+/**
+ * A cumulative charge that would roll its request into one billing period more than
+ * {@link MAX_CUMULATIVE_PERIOD_ROWS} allows. No retry can record it, so the callback is refused
+ * for reconciliation rather than retried.
+ */
+export class CumulativeUsagePeriodLimitError extends Error {
+  constructor(readonly eventKey: string) {
+    super(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+    this.name = 'CumulativeUsagePeriodLimitError'
   }
 }
 
@@ -991,7 +1009,7 @@ export async function recordCumulativeUsage(
           ? { start: currentPeriod.start, end: currentPeriod.end }
           : null
       if (rolledPeriod && latest && chain.length >= MAX_CUMULATIVE_PERIOD_ROWS) {
-        throw new Error(`Cumulative usage event "${eventKey}" spans too many billing periods`)
+        throw new CumulativeUsagePeriodLimitError(eventKey)
       }
       // A marker at or past the target period's end means that period is already settled — a
       // terminal settlement marks it whatever the subscription's bounds — so nothing would

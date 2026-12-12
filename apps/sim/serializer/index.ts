@@ -69,7 +69,7 @@ function shouldSerializeSubBlock(
   // would let a non-UI writer (copilot, YAML import) set an invisible secret
   // scope that the executor's env inlining does not honor.
   if (isToolInputOnlySubBlock(subBlockConfig)) return false
-  if (isSubBlockHidden(subBlockConfig)) return false
+  if (isSubBlockHidden(subBlockConfig, { values })) return false
 
   // `trigger-advanced` is a trigger-mode field too - the advanced twin of a
   // `trigger` selector - so it must be excluded from tool-mode serialization for

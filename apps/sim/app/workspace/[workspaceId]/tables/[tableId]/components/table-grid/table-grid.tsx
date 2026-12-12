@@ -2985,7 +2985,7 @@ export function TableGrid({
           await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
         })().catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells — please try again')
+          toast.error('Failed to clear cells. Try again.')
         })
         return
       }
@@ -3251,7 +3251,7 @@ export function TableGrid({
             await chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current)
           })().catch((error) => {
             logger.error('Failed to clear column values', { error })
-            toast.error('Failed to clear column values — please try again')
+            toast.error('Failed to clear column values. Try again.')
           })
           return
         }
@@ -3275,7 +3275,7 @@ export function TableGrid({
         }
         void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
           logger.error('Failed to clear selected cells', { error })
-          toast.error('Failed to clear cells — please try again')
+          toast.error('Failed to clear cells. Try again.')
         })
         if (undoCells.length > 0) {
           pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3329,7 +3329,7 @@ export function TableGrid({
       afterCopy?: (copiedRows: TableRowType[]) => Promise<void> | void
     }) => {
       if (typeof ClipboardItem === 'undefined' || !navigator.clipboard) {
-        toast.error('Clipboard access is unavailable in this context')
+        toast.error('Clipboard access is unavailable')
         return
       }
       const isCopy = opts.verb === 'Copied'
@@ -3338,7 +3338,7 @@ export function TableGrid({
       // duration:0 keeps the in-progress toast up through long page loads; it is
       // dismissed explicitly on every settle path below.
       const loadingToastId = toast({
-        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}…`,
+        message: `${isCopy ? 'Copying' : 'Cutting'} ${estimate.toLocaleString()} ${estimate === 1 ? 'row' : 'rows'}...`,
         duration: 0,
       })
       let rowCount = 0
@@ -3373,7 +3373,7 @@ export function TableGrid({
           // a DOMException (e.g. lost transient activation) serializes to `{}`.
           logger.error(`Failed to ${verbLower} rows`, { error: getErrorMessage(error) })
           dismissToastRef.current(loadingToastId)
-          toast.error(`Failed to ${verbLower} — please try again`)
+          toast.error(`Failed to ${verbLower}. Try again.`)
           return
         }
         // The clipboard now holds the data; a clear failure must not be reported
@@ -3383,13 +3383,13 @@ export function TableGrid({
         } catch (error) {
           logger.error('Failed to clear cut cells', { error })
           dismissToastRef.current(loadingToastId)
-          toast.error('Copied to clipboard, but clearing the cells failed — please try again')
+          toast.error('Copied to clipboard, but clearing the cells failed. Try again.')
           return
         }
         dismissToastRef.current(loadingToastId)
         if (truncated) {
           toast({
-            message: `${opts.verb} first ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows — export to CSV for the rest`,
+            message: `${opts.verb} first ${TABLE_LIMITS.MAX_COPY_ROWS.toLocaleString()} rows. Export to CSV for the rest.`,
           })
         } else {
           toast.success(
@@ -3638,7 +3638,7 @@ export function TableGrid({
       e.clipboardData?.setData('text/plain', lines.join('\n'))
       void chunkBatchUpdates(batchUpdates, batchUpdateAsyncRef.current).catch((error) => {
         logger.error('Failed to cut selected cells', { error })
-        toast.error('Failed to cut — please try again')
+        toast.error('Failed to cut. Try again.')
       })
       if (undoCells.length > 0) {
         pushUndoRef.current({ type: 'clear-cells', cells: undoCells })
@@ -3662,14 +3662,14 @@ export function TableGrid({
         maxPastedBytes: PASTE_LIMITS.STRUCTURED_BYTES,
       })
       if (!admission.accepted) {
-        toast.warning('Paste is too large for the table editor', {
-          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)} at once, or use CSV import for larger datasets.`,
+        toast.warning('Paste is too large', {
+          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.STRUCTURED_BYTES)} at once, or import a CSV for more.`,
         })
         return
       }
       if (exceedsTablePasteRowLimit(text, TABLE_LIMITS.MAX_BATCH_INSERT_SIZE)) {
         toast.warning('Paste has too many rows', {
-          description: `Paste up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows at once, or use CSV import for larger datasets.`,
+          description: `Paste up to ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE.toLocaleString()} rows at once, or import a CSV for more.`,
         })
         return
       }

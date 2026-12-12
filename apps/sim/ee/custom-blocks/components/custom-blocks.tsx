@@ -88,9 +88,7 @@ export function CustomBlocks() {
 
   if (!canManage) {
     return (
-      <SettingsEmptyState>
-        Custom blocks require an Enterprise plan. Contact your admin to enable them.
-      </SettingsEmptyState>
+      <SettingsEmptyState>Custom blocks aren’t enabled for your organization.</SettingsEmptyState>
     )
   }
 
@@ -130,11 +128,7 @@ export function CustomBlocks() {
     >
       <SettingsSection label={`Blocks (${blocks.length})`}>
         {blocks.length === 0 ? (
-          <SettingsEmptyState variant='inline'>
-            {canCreate
-              ? 'No custom blocks yet. Click "Create block" to publish a workflow as a block.'
-              : 'No custom blocks yet.'}
-          </SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>No custom blocks yet</SettingsEmptyState>
         ) : filtered.length === 0 ? (
           <SettingsEmptyState variant='inline'>
             No blocks found matching "{searchTerm}"

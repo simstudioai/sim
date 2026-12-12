@@ -2979,7 +2979,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'read-sheet-data',
       description: 'Read rows from a Google Sheet, optionally filtering by a column value.',
       content:
-        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read the used range.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
+        '# Read Sheet Data\n\nPull data out of a spreadsheet tab.\n\n## Steps\n1. Select the spreadsheet and the Sheet (tab) to read.\n2. Optionally set a Cell Range (e.g., A1:D100); leave blank to read A1:Z1000, and check mayBeTruncated to see whether the data reached its edge.\n3. To narrow rows, set Filter Column (a header name), Filter Value, and Match Type (contains, exact, gt, etc.).\n4. Run the Read Data operation and treat the first row as headers if present.\n\n## Output\nReturn the rows (as a 2D array or labeled objects keyed by header), the range read, and a filter summary if a filter was applied. Note the row count.',
     },
     {
       name: 'append-rows-to-sheet',
@@ -4786,6 +4786,42 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Sort a range or table by a column and clear stale cells so the sheet stays tidy.',
       content:
         '# Sort and Clean Range\n\nKeep a worksheet ordered and free of leftover data.\n\n## Steps\n1. Use Sort Range with the target range or table name and the column index to sort on.\n2. Choose ascending or descending order.\n3. Use Clear Range on any obsolete cells, choosing to clear contents, formats, or both.\n\n## Output\nConfirmation of the sort and which cells were cleared.',
+    },
+  ],
+  microsoft_onenote: [
+    {
+      name: 'prepare-meeting-page',
+      description:
+        'Create a OneNote page for an upcoming meeting with its title, time, attendees, and an agenda, ready for notes.',
+      content:
+        '# Prepare Meeting Page\n\nCreate a OneNote page before a meeting so notes have a home.\n\n## Steps\n1. Get the meeting title, start time, and attendees from the calendar event.\n2. Pick the section for meeting notes (List Notebooks, then List Sections, if it is not known).\n3. Create Page in that section, titled "<meeting title> - <date>", with the time and attendees, an Agenda heading with any agenda items, and an empty Notes heading.\n\n## Output\nThe new page title and its OneNote link (webUrl).',
+    },
+    {
+      name: 'save-meeting-summary',
+      description:
+        'Write a meeting summary with decisions and action items to a new OneNote page in a chosen section.',
+      content:
+        '# Save Meeting Summary\n\n## Steps\n1. Summarize the transcript or notes into Decisions, Action Items (with owners and dates), and Open Questions.\n2. Format them as HTML headings and lists.\n3. Create Page in the requested section with the meeting name and date as the title.\n\n## Output\nThe page link (webUrl) and the action items listed.',
+    },
+    {
+      name: 'append-to-onenote-page',
+      description:
+        'Add new content to the end of an existing OneNote page without changing what is already there.',
+      content:
+        '# Append to OneNote Page\n\n## Steps\n1. Find the page: List Pages in its section and match the title, or use the page ID you were given.\n2. Update Page with changes [{"target": "body", "action": "append", "content": "<p>...</p>"}].\n3. To add under a specific heading or list, first Get Page Content with includeIds, then target that element\'s generated ID.\n\n## Output\nConfirm the page that was updated.',
+    },
+    {
+      name: 'answer-from-notebook',
+      description: 'Answer a question from the pages of a OneNote notebook, citing the pages used.',
+      content:
+        '# Answer From Notebook\n\n## Steps\n1. List Sections in the notebook and pick the sections likely to hold the answer.\n2. List Pages in each of those sections (one section at a time) and pick relevant titles.\n3. Get Page Content for the most relevant pages, reading as few as needed.\n4. Answer from what the pages say only.\n\n## Output\nThe answer, followed by the titles and links of the pages it came from. Say so if the notebook does not contain the answer.',
+    },
+    {
+      name: 'extract-onenote-action-items',
+      description:
+        'Pull action items and owners out of recent OneNote meeting pages for follow-up.',
+      content:
+        '# Extract OneNote Action Items\n\n## Steps\n1. List Pages in the meeting-notes section; pages come newest first.\n2. Get Page Content for pages changed in the requested period.\n3. Collect each action item with its owner, due date, and the page it came from.\n\n## Output\nA list of action items grouped by owner, each linking its source page.',
     },
   ],
   microsoft_planner: [
@@ -7898,14 +7934,14 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description:
         'Read rows from a Supabase table with PostgREST filters, ordering, and pagination.',
       content:
-        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, service role secret, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
+        '# Query Supabase Table Rows\n\nFetch records from a Supabase table using PostgREST filters so downstream steps work with exactly the rows they need.\n\n## Steps\n1. Use the Get Many Rows operation with the project ID, secret key, and target table.\n2. Set Select Columns to the fields you need (for example id,name,email) instead of returning every column.\n3. Add a PostgREST Filter such as status=eq.active or created_at=gte.2024-01-01 to narrow the result set.\n4. Set Order By (for example created_at DESC) plus Limit and Offset for predictable pagination.\n5. For a single record use Get a Row with a filter like id=eq.123.\n\n## Output\nReturn the matched rows as structured JSON. Note how many rows came back and surface the key fields each consumer needs.',
     },
     {
       name: 'upsert-record',
       description:
         'Insert a new Supabase row or update it if it already exists in one idempotent call.',
       content:
-        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, service role secret, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
+        '# Upsert a Supabase Record\n\nWrite a record without first checking whether it exists, so repeated runs stay idempotent.\n\n## Steps\n1. Choose the Upsert a Row operation with the project ID, secret key, and table.\n2. Provide the Data as a JSON object whose keys match the table columns, including the conflict key (such as id or email).\n3. Supabase inserts the row when the conflict key is new and updates the existing row otherwise.\n4. For a guaranteed new row use Create a Row instead; for a known existing row use Update a Row with a filter like id=eq.123.\n\n## Output\nConfirm whether the row was inserted or updated and report the resulting record fields back to the caller.',
     },
     {
       name: 'semantic-vector-search',
@@ -7924,7 +7960,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'invoke-edge-function',
       description: 'Call a deployed Supabase Edge Function over HTTP and use its JSON response.',
       content:
-        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, service role secret, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
+        '# Invoke a Supabase Edge Function\n\nRun server-side logic deployed as a Supabase Edge Function and feed its result into the workflow.\n\n## Steps\n1. Use the Invoke Edge Function operation with the project ID, secret key, and the function name (for example hello-world).\n2. Choose the HTTP Method (defaults to POST) and provide a JSON Request Body the function expects.\n3. Add optional custom Headers as a JSON object when the function reads specific headers.\n4. This is different from Call RPC Function, which runs a PostgreSQL function inside the database rather than deployed function code.\n\n## Output\nReturn the function response body as JSON so downstream steps can branch on or transform the result.',
     },
   ],
   tailscale: [

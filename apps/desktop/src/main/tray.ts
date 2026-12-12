@@ -337,6 +337,8 @@ export interface TrayDeps {
   lastRoute: () => string | undefined
   openMainWindow: (route?: string) => void
   openQuickChat: () => void
+  /** What there is to show and do about a meeting, where this Mac can record one. */
+  meeting?: { trayItems: () => MenuItemConstructorOptions[]; trayTitle: () => string }
   /** Injectable for platform-specific tray tests. */
   platform?: NodeJS.Platform
 }
@@ -363,7 +365,8 @@ function buildTrayMenuTemplate(
   deps: TrayDeps,
   recentChats: RecentChat[]
 ): MenuItemConstructorOptions[] {
-  const template: MenuItemConstructorOptions[] = []
+  const template: MenuItemConstructorOptions[] = deps.meeting?.trayItems() ?? []
+  if (template.length > 0) template.push({ type: 'separator' })
   if (recentChats.length > 0) {
     template.push({ label: 'Recent Chats', enabled: false })
     for (const chat of recentChats.slice(0, RECENT_CHATS_INLINE)) {
@@ -396,6 +399,8 @@ export interface TrayHandle {
    * are the previous user's data and must not outlive their session.
    */
   clearRecentChats(): void
+  /** Redraws what the menu and icon say about a meeting. */
+  refreshMeeting(): void
   destroy(): void
 }
 
@@ -466,7 +471,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
 
   let refreshPromise: Promise<boolean> | null = null
   let cacheGeneration = 0
-  tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, [])))
+  let cachedChats: RecentChat[] = []
 
   const fetchRecentChats = async (): Promise<RecentChat[]> => {
     const ses = session.fromPartition(deps.partition())
@@ -486,10 +491,16 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     return parseRecentChats(await response.json())
   }
 
+  const redraw = () => {
+    if (tray.isDestroyed()) return
+    tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, cachedChats)))
+    if (deps.meeting) tray.setTitle(deps.meeting.trayTitle())
+  }
+  redraw()
+
   const replaceCachedChats = (chats: RecentChat[]) => {
-    if (!tray.isDestroyed()) {
-      tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(deps, chats)))
-    }
+    cachedChats = chats
+    redraw()
   }
 
   /** Update the cached menu for the next open while sharing one in-flight request. */
@@ -540,6 +551,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
       cacheGeneration += 1
       replaceCachedChats([])
     },
+    refreshMeeting: redraw,
     destroy() {
       clearInterval(refreshTimer)
       if (!tray.isDestroyed()) {

@@ -61,7 +61,7 @@ const SWITCH_NOTICE: Record<ConnectorAccessMode, string> = {
   members:
     'Teammates are invited to connect their accounts. Documents become available after their next sync. Item limits are removed.',
   admin:
-    'Documents become available after the next sync updates their source permissions. Item limits are removed.',
+    'Documents become available after the next sync updates their permissions. Item limits are removed.',
 }
 
 export interface ConnectorSettingsFieldsProps {
@@ -273,7 +273,7 @@ export function ConnectorSettingsFields({
           <GitLabPermissionTabs form={gitlabPermissions} disabled={isSaving || !canAdmin} />
           <ChipModalField
             type='input'
-            title='Personal Access Token'
+            title='Personal access token'
             value={gitlabPermissions.apiKey}
             onChange={gitlabPermissions.setApiKey}
             inputType='password'
@@ -283,11 +283,11 @@ export function ConnectorSettingsFields({
         </>
       )}
       {availability.error && (
-        <ChipModalField type='custom' title='Connection availability'>
+        <ChipModalField type='custom' title='Connection options'>
           <SettingsQueryErrorState
             error={availability.error}
             isRetrying={availability.isFetching}
-            fallback='Could not load connection availability'
+            fallback='Failed to load connection options'
             onRetry={() => void availability.refetch()}
             variant='inline'
           />
@@ -323,7 +323,7 @@ export function ConnectorSettingsFields({
                 disabled={!accessComplete || !contentCredentialId || isSaving || !canAdmin}
               >
                 {isSwitchingAccess
-                  ? 'Updating…'
+                  ? 'Updating...'
                   : canReenableMemberSync
                     ? 'Re-enable sync'
                     : 'Change connection'}
@@ -373,7 +373,7 @@ export function ConnectorSettingsFields({
                       onClick={onApplyAccess}
                       disabled={!accessComplete || isSaving}
                     >
-                      {isSwitchingAccess ? 'Re-enabling…' : 'Re-enable per-member sync'}
+                      {isSwitchingAccess ? 'Re-enabling...' : 'Re-enable per-member sync'}
                     </Chip>
                   </div>
                   <p className='text-[var(--text-muted)] text-caption leading-snug'>
@@ -389,9 +389,9 @@ export function ConnectorSettingsFields({
                       disabled={!accessComplete || isSaving}
                     >
                       {isSwitchingAccess
-                        ? 'Switching…'
+                        ? 'Switching...'
                         : isContentCredentialChange
-                          ? 'Change indexing account'
+                          ? 'Change sync account'
                           : 'Apply connection method'}
                     </Chip>
                     <Chip onClick={onResetAccess} disabled={isSaving}>
@@ -418,7 +418,7 @@ export function ConnectorSettingsFields({
               ? requiresServiceAccount
                 ? 'Service account'
                 : 'Account'
-              : 'Indexing account'
+              : 'Sync account'
           }
           hint={
             !requiresServiceAccount && !credentialsLoading && credentialOptions.length === 0
@@ -539,7 +539,7 @@ export function ConnectorSettingsFields({
       {!isSearchIndex && (!gitlabPermissions || showMoreOptions) && (
         <ChipModalField
           type='custom'
-          title='Sync Frequency'
+          title='Sync frequency'
           hint={
             gitlabPermissions?.mode === 'csv'
               ? undefined

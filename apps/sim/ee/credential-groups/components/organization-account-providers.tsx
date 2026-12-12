@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import {
+  Badge,
   Chip,
   ChipConfirmModal,
   ChipModal,
@@ -75,6 +76,8 @@ interface OrganizationAccountProvidersProps {
   group: NonNullable<OrganizationAccountsSettings['credentialGroup']>
   availableProviders: CredentialGroupProvider[]
   availableMcpConnectors?: readonly ManagedMcpConnectorId[]
+  /** People's connections needing a reconnect, keyed by integration row id. */
+  needsReconnectCounts?: Readonly<Record<string, number>>
 }
 
 export function OrganizationAccountProviders({
@@ -82,6 +85,7 @@ export function OrganizationAccountProviders({
   group,
   availableProviders,
   availableMcpConnectors,
+  needsReconnectCounts,
 }: OrganizationAccountProvidersProps) {
   const [searchTerm, setSearchParam] = useQueryState(credentialGroupProviderSearchParam.key, {
     ...credentialGroupProviderSearchParam.parser,
@@ -246,45 +250,55 @@ export function OrganizationAccountProviders({
         }
       >
         <div className={RESOURCE_LIST_STACK}>
-          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => (
-            <SettingsResourceRow
-              key={id}
-              iconVariant='custom'
-              icon={
-                <CredentialGroupProviderTile
-                  provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
-                  icon={Icon}
-                />
-              }
-              title={name}
-              trailing={
-                <div className='flex items-center gap-2'>
-                  {configure && (
-                    <Chip disabled={pending} onClick={configure}>
-                      Configure
-                    </Chip>
-                  )}
-                  <RowActionsMenu
-                    label={`${name} actions`}
-                    actions={[
-                      ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
-                      {
-                        label: 'Remove',
-                        destructive: true,
-                        disabled: pending,
-                        onSelect: () => {
-                          update.reset()
-                          addMcp.reset()
-                          removeMcp.reset()
-                          setRemoving(choice)
-                        },
-                      },
-                    ]}
+          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
+            const reconnectCount = needsReconnectCounts?.[id] ?? 0
+            return (
+              <SettingsResourceRow
+                key={id}
+                iconVariant='custom'
+                icon={
+                  <CredentialGroupProviderTile
+                    provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
+                    icon={Icon}
                   />
-                </div>
-              }
-            />
-          ))}
+                }
+                title={name}
+                badge={
+                  reconnectCount > 0 ? (
+                    <Badge variant='amber' size='sm' dot>
+                      {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
+                    </Badge>
+                  ) : undefined
+                }
+                trailing={
+                  <div className='flex items-center gap-2'>
+                    {configure && (
+                      <Chip disabled={pending} onClick={configure}>
+                        Configure
+                      </Chip>
+                    )}
+                    <RowActionsMenu
+                      label={`${name} actions`}
+                      actions={[
+                        ...(copyLink ? [{ label: 'Copy connect link', onSelect: copyLink }] : []),
+                        {
+                          label: 'Remove',
+                          destructive: true,
+                          disabled: pending,
+                          onSelect: () => {
+                            update.reset()
+                            addMcp.reset()
+                            removeMcp.reset()
+                            setRemoving(choice)
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
+                }
+              />
+            )
+          })}
           {!visibleRows.length && (
             <SettingsEmptyState variant='inline'>
               {normalizedSearch
@@ -337,7 +351,7 @@ export function OrganizationAccountProviders({
             if (!open && !update.isPending) setReapplyOpen(false)
           }}
           title='Re-apply app configuration'
-          text='Apply the current app configuration to every integration. Accounts whose app configuration changed will need to reconnect.'
+          text='This updates every integration. Some accounts may need to reconnect.'
           confirm={{
             label: 'Re-apply',
             pendingLabel: 'Re-applying…',

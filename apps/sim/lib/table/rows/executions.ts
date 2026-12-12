@@ -7,6 +7,7 @@
 
 import { db } from '@sim/db'
 import { tableRowExecutions, userTableRows } from '@sim/db/schema'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import { getColumnId } from '@/lib/table/column-keys'
@@ -270,6 +271,115 @@ export function applyExecutionsPatch(
   return next
 }
 
+function executionInsertValues(
+  tableId: string,
+  rowId: string,
+  groupId: string,
+  value: RowExecutionMetadata,
+  updatedAt: Date
+) {
+  return {
+    tableId,
+    rowId,
+    groupId,
+    status: value.status,
+    executionId: value.executionId,
+    jobId: value.jobId,
+    workflowId: value.workflowId,
+    error: value.error,
+    runningBlockIds: value.runningBlockIds ?? [],
+    blockErrors: value.blockErrors ?? {},
+    cancelledAt: value.cancelledAt ? new Date(value.cancelledAt) : null,
+    /**
+     * Written verbatim rather than made sticky like `enrichmentDetails`: only
+     * an unclaimed pre-stamp is ever read for it, and a re-stamp by a
+     * different dispatch must not inherit the previous run's subject.
+     */
+    capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
+    enrichmentDetails: value.enrichmentDetails ?? null,
+    updatedAt,
+  } as const
+}
+
+/** Cells one batched executions statement writes; keeps its bind parameters far under the limit. */
+const EXECUTIONS_WRITE_CHUNK_SIZE = 1_000
+
+/**
+ * {@link writeExecutionsPatch} without a guard, for many rows: one delete and one upsert per
+ * {@link EXECUTIONS_WRITE_CHUNK_SIZE} cells however many rows there are. Patches that touch the
+ * same cell fold to what consecutive single writes leave: a clear deletes the stored entry even
+ * when a later write recreates it, and `enrichmentDetails` stays sticky across writes.
+ */
+export async function writeExecutionsPatches(
+  trx: DbOrTx,
+  tableId: string,
+  patches: ReadonlyArray<{
+    rowId: string
+    patch: Record<string, RowExecutionMetadata | null> | undefined
+  }>
+): Promise<void> {
+  const folded = new Map<
+    string,
+    { rowId: string; groupId: string; cleared: boolean; value: RowExecutionMetadata | null }
+  >()
+  for (const { rowId, patch } of patches) {
+    for (const [groupId, value] of Object.entries(patch ?? {})) {
+      const key = `${rowId}\u0000${groupId}`
+      const previous = folded.get(key)
+      folded.set(key, {
+        rowId,
+        groupId,
+        cleared: value === null || previous?.cleared === true,
+        value:
+          value === null
+            ? null
+            : {
+                ...value,
+                enrichmentDetails:
+                  value.enrichmentDetails ?? previous?.value?.enrichmentDetails ?? null,
+              },
+      })
+    }
+  }
+  const cleared: Array<{ row_id: string; group_id: string }> = []
+  const written: Array<ReturnType<typeof executionInsertValues>> = []
+  const now = new Date()
+  for (const { rowId, groupId, cleared: wasCleared, value } of folded.values()) {
+    if (wasCleared) cleared.push({ row_id: rowId, group_id: groupId })
+    if (value !== null) written.push(executionInsertValues(tableId, rowId, groupId, value, now))
+  }
+
+  for (const chunk of chunkArray(cleared, EXECUTIONS_WRITE_CHUNK_SIZE)) {
+    await trx.delete(tableRowExecutions).where(
+      sql`(${tableRowExecutions.rowId}, ${tableRowExecutions.groupId}) IN (
+        SELECT row_id, group_id FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb)
+          AS cleared(row_id text, group_id text)
+      )`
+    )
+  }
+  for (const chunk of chunkArray(written, EXECUTIONS_WRITE_CHUNK_SIZE)) {
+    await trx
+      .insert(tableRowExecutions)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: [tableRowExecutions.rowId, tableRowExecutions.groupId],
+        set: {
+          status: sql`excluded.status`,
+          executionId: sql`excluded.execution_id`,
+          jobId: sql`excluded.job_id`,
+          workflowId: sql`excluded.workflow_id`,
+          error: sql`excluded.error`,
+          runningBlockIds: sql`excluded.running_block_ids`,
+          blockErrors: sql`excluded.block_errors`,
+          cancelledAt: sql`excluded.cancelled_at`,
+          capabilityGovernedUserId: sql`excluded.capability_governed_user_id`,
+          enrichmentDetails: sql`coalesce(excluded.enrichment_details, ${tableRowExecutions.enrichmentDetails})`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      })
+  }
+}
+
 /**
  * Writes a per-group execution patch for one row against the `tableRowExecutions`
  * sidecar. Non-null values upsert into the table; nulls delete the entry. When
@@ -316,27 +426,7 @@ export async function writeExecutionsPatch(
       if (isGuarded && deleted.length === 0) return 'guard-rejected'
       continue
     }
-    const insertValues = {
-      tableId,
-      rowId,
-      groupId: gid,
-      status: value.status,
-      executionId: value.executionId,
-      jobId: value.jobId,
-      workflowId: value.workflowId,
-      error: value.error,
-      runningBlockIds: value.runningBlockIds ?? [],
-      blockErrors: value.blockErrors ?? {},
-      cancelledAt: value.cancelledAt ? new Date(value.cancelledAt) : null,
-      /**
-       * Written verbatim rather than made sticky like `enrichmentDetails`: only
-       * an unclaimed pre-stamp is ever read for it, and a re-stamp by a
-       * different dispatch must not inherit the previous run's subject.
-       */
-      capabilityGovernedUserId: value.capabilityGovernedUserId ?? null,
-      enrichmentDetails: value.enrichmentDetails ?? null,
-      updatedAt: new Date(),
-    } as const
+    const insertValues = executionInsertValues(tableId, rowId, gid, value, new Date())
 
     if (isGuarded) {
       // Gate by guard semantics. The original JSONB guard had two AND'd

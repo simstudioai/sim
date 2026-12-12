@@ -7,13 +7,9 @@ import { isSameOrigin } from '@/lib/core/utils/validation'
  * state-changing routes.
  *
  * `Sec-Fetch-Site` is browser-set and a forbidden header, so page JavaScript
- * cannot forge it. A cross-site browser request (the CSRF threat) always reports
- * `cross-site`. We deliberately accept `same-origin`, `same-site`, and `none`:
- * the app is served across sibling subdomains (e.g. `www.<domain>` calling
- * `<domain>`), so a legitimate `same-site` fetch must NOT be blocked — rejecting
- * it 403s real "Run" requests on those origins. An absent header (older clients)
- * is also allowed; the conventional CSRF posture is to reject only a provable
- * cross-site request.
+ * cannot forge it. A cross-site browser request always reports `cross-site`.
+ * A `same-site` sibling subdomain is refused earlier, by the proxy's origin
+ * check (`isForeignSessionMutation`), unless it is an approved origin.
  *
  * This is CSRF protection only. It does not defend against a non-browser client
  * that forges headers directly (no header check can); that surface is covered by

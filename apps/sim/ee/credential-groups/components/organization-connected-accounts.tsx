@@ -30,7 +30,7 @@ export function OrganizationConnectedAccounts({
     return (
       <SettingsQueryErrorState
         error={error}
-        fallback='Could not load Credential Groups'
+        fallback='Failed to load Credential Groups'
         isRetrying={accounts.isFetching || ensure.isPending}
         onRetry={() => {
           ensure.reset()
@@ -39,7 +39,7 @@ export function OrganizationConnectedAccounts({
       />
     )
   if (!accounts.data)
-    return <SettingsEmptyState variant='inline'>Loading Credential Groups…</SettingsEmptyState>
+    return <SettingsEmptyState variant='inline'>Loading Credential Groups...</SettingsEmptyState>
   if (!accounts.data.canManage)
     return <SettingsEmptyState>An organization admin manages Credential Groups.</SettingsEmptyState>
   const group = accounts.data.credentialGroup
@@ -47,7 +47,7 @@ export function OrganizationConnectedAccounts({
     return (
       <div className='flex flex-col gap-4'>
         <p className='text-[var(--text-muted)] text-small'>
-          Set up one shared account pool for your organization. Workspaces have no access until you
+          Share connected accounts across your organization. Workspaces have no access until you
           allow them.
         </p>
         <div>
@@ -81,6 +81,7 @@ export function OrganizationConnectedAccounts({
           group={group}
           availableProviders={accounts.data.availableProviders}
           availableMcpConnectors={accounts.data.availableMcpConnectors}
+          needsReconnectCounts={accounts.data.needsReconnectCounts}
         />
       )}
       {tab === 'people' && <OrganizationAccountPeople organizationId={organizationId} />}

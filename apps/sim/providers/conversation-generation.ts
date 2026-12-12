@@ -21,9 +21,11 @@ import {
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
 import { getConversationModelLimits } from '@/providers/conversation-model'
+import { priceModelUsage, resolveModelCostPolicy } from '@/providers/cost-policy'
 import { assertRunWithinUsageLimit, RunUsageLimitError } from '@/providers/run-usage-limit'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
 import type { Message, ProviderRequest } from '@/providers/types'
+import { supportsPromptCaching } from '@/providers/utils'
 
 interface GenerationItem {
   value: unknown
@@ -271,6 +273,54 @@ function outputTokens(request: ProviderRequest, payload: Record<string, unknown>
   return getConversationModelLimits(request.model).outputTokens
 }
 
+/** The highest cache-write premium over the input rate: Anthropic's one-hour write. */
+const MAX_CACHE_WRITE_RATE = 2
+
+/** The provider payload field holding the generation's message list. */
+function generationItemsKey(protocol: ConversationProtocol): string {
+  return protocol === 'responses' ? 'input' : protocol === 'gemini' ? 'contents' : 'messages'
+}
+
+/**
+ * The most a generation can bill: its whole payload as input, attachment bodies sent by reference
+ * included, and its full output allowance, each capped at the model's own limit.
+ */
+function worstCaseGenerationCost(
+  request: ProviderRequest,
+  protocol: ConversationProtocol,
+  payload: unknown
+): number {
+  const policy = resolveModelCostPolicy(request.model, request.isBYOK)
+  if (!policy.billable) return 0
+  const record = toRecord(payload)
+  const items = record[generationItemsKey(protocol)]
+  const attachmentTokens = Array.isArray(items)
+    ? conversationAttachmentTokenSurcharge(
+        items,
+        protocol,
+        request.model,
+        conversationAttachmentTokensByReference(
+          (request.messages ?? []).flatMap((message) => message.files ?? [])
+        )
+      )
+    : 0
+  const limits = getConversationModelLimits(request.model)
+  const input = Math.min(
+    tokenCount(payload, request.model) + attachmentTokens,
+    limits.contextWindow
+  )
+  const output = Math.min(outputTokens(request, record), limits.outputTokens)
+  // A cache write bills its input at a premium, so a caching model's input is priced as one.
+  const usage = supportsPromptCaching(request.model)
+    ? {
+        input: 0,
+        output,
+        cacheWrites: [{ tokens: input, inputRateMultiplier: MAX_CACHE_WRITE_RATE }],
+      }
+    : { input, output }
+  return priceModelUsage(request.model, usage, policy).total
+}
+
 function nativeSummaryMessage(summary: Message, protocol: ConversationProtocol): unknown {
   const text = summary.content ?? ''
   if (protocol === 'gemini') return { role: 'user', parts: [{ text }] }
@@ -291,12 +341,19 @@ export async function prepareConversationGeneration<T>(
   payload: T
 ): Promise<T> {
   const runtime = getConversationRequestContext(request)
+  /** Checked once the payload is final, so the call holds the messages it actually sends. */
+  const assertCallWithinUsageLimit = () =>
+    assertRunWithinUsageLimit(runtime, () => worstCaseGenerationCost(request, protocol, payload))
+  if (!runtime?.agentConversation) {
+    await assertCallWithinUsageLimit()
+    return payload
+  }
+  // A run already past its limit stops before its history is prepared or compacted.
   await assertRunWithinUsageLimit(runtime)
-  if (!runtime?.agentConversation) return payload
   request.abortSignal?.throwIfAborted()
   if (!isRecordLike(payload))
     throw contextError('Agent generation has an invalid provider payload.')
-  const key = protocol === 'responses' ? 'input' : protocol === 'gemini' ? 'contents' : 'messages'
+  const key = generationItemsKey(protocol)
   const items = payload[key]
   if (!Array.isArray(items)) throw contextError('Agent generation has no provider message list.')
 
@@ -410,8 +467,6 @@ export async function prepareConversationGeneration<T>(
       if (isAbortError(error) || request.abortSignal?.aborted) throw error
       logger.warn('Agent context compaction unavailable; retaining bounded history')
     }
-    // Summary calls spend too, and the compactor keeps going when one is stopped.
-    await assertRunWithinUsageLimit(runtime)
   }
   let selectedLength = 0
   for (const group of selected) {
@@ -419,5 +474,7 @@ export async function prepareConversationGeneration<T>(
   }
   items.length = selectedLength
   request.abortSignal?.throwIfAborted()
+  // Summary calls spend too, and the compactor keeps going when one is stopped.
+  await assertCallWithinUsageLimit()
   return payload
 }

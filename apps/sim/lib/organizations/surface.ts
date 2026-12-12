@@ -10,10 +10,11 @@ import {
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
-import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
+import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
@@ -41,6 +42,11 @@ interface OrganizationSurfaceViewer {
   canConnectSearchIntegrations: boolean
   canUsePersonalApiKeys: boolean
   canUseSearchMcp: boolean
+  canConnectPersonalCredentials: boolean
+  /** The organization policy's `allowedOAuthApps`: `null` allows any app. */
+  allowedOAuthApps: string[] | null
+  /** The organization policy's `allowedKnowledgeConnectors`: `null` allows any connector. */
+  allowedKnowledgeConnectors: string[] | null
 }
 
 /**
@@ -54,6 +60,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   organization: OrganizationSurfaceOrganization
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
+  meetingsAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
 }
@@ -89,11 +96,12 @@ async function resolveOrganizationSurfaceContext(
     .limit(1)
   if (!row) return null
 
-  const deployment = getDeploymentShape()
+  const deployment = resolveServerDeploymentShape()
   const [
     config,
     [{ memberCount }],
     connectedAccountsAvailable,
+    meetingsAvailable,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
@@ -104,6 +112,7 @@ async function resolveOrganizationSurfaceContext(
       .from(member)
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
+    isMeetingsEnabled(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     deployment.hosted && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
@@ -138,10 +147,14 @@ async function resolveOrganizationSurfaceContext(
         !capabilityDeniedBy('personal_api_key.use', config) &&
         !capabilityDeniedBy('api_keys.manage', config),
       canUseSearchMcp:
-        !capabilityDeniedBy('personal_api_key.use', config) &&
-        !capabilityDeniedBy('oauth_apps.use', config),
+        !capabilityDeniedBy('oauth_apps.use', config) &&
+        !capabilityDeniedBy('knowledge.use', config),
+      canConnectPersonalCredentials: !capabilityDeniedBy('credentials.personal', config),
+      allowedOAuthApps: config?.allowedOAuthApps ?? null,
+      allowedKnowledgeConnectors: config?.allowedKnowledgeConnectors ?? null,
     },
     connectedAccountsAvailable,
+    meetingsAvailable,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,

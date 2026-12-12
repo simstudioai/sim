@@ -29,7 +29,7 @@ Sim requests these scopes when someone connects a Power BI account. For a self-h
 
 ## Use the block [#usage-instructions]
 
-Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, and read refresh history. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, report exports, dashboards, and triggers are outside this version.
+Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are outside this version. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.
 
 ## Actions
 
@@ -101,6 +101,37 @@ Get report metadata from a Power BI workspace.
 | `report` | object | Report metadata; unavailable fields are null |
 |   ↳ `id` | string | Report ID |
 |   ↳ `name` | string | Report name |
+
+</ReferenceDetails>
+
+### Power BI Export Report
+
+Export a report to a file and return it in execution files: Power BI reports as PDF, PowerPoint, or PNG; paginated reports as PDF, PowerPoint, XLSX, DOCX, CSV, XML, MHTML, IMAGE (TIFF), or ACCESSIBLEPDF. Paginated report parameters and identities are not supported, so a paginated report that requires them fails. Waits for the export and its download, up to the timeout; the file can be at most 100 MB. The workspace must be on Premium, Embedded, or Fabric capacity: shared (Pro) capacity is not supported, and Premium Per User supports only paginated reports, one export per five minutes. PNG needs the tenant setting "Export reports as image files", and a multi-page PNG export arrives as a .zip of pages.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Power BI workspace ID |
+| `reportId` | string | Yes | Power BI report ID |
+| `format` | string | Yes | PDF or PPTX for any report; PNG for Power BI reports only; XLSX, DOCX, CSV, XML, MHTML, IMAGE \(TIFF\), or ACCESSIBLEPDF for paginated reports only |
+| `pageNames` | array | No | Page names \(the ReportSection IDs, not display names\) to export; omit to export every visible page |
+| `reportLevelFilter` | string | No | Report-level filter in URL filter syntax, e.g. Store/Territory eq 'NC' |
+| `locale` | string | No | Locale to render the report in, e.g. en-us |
+| `includeHiddenPages` | boolean | No | Whether to include hidden pages when no page names are given |
+| `fileName` | string | No | Name for the exported file; defaults to the report name |
+| `timeoutSeconds` | number | No | How long to wait for the export and its download, from 30 to 3300 seconds; defaults to 600 |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `file` | file | The exported report, stored in execution files |
+| `exportId` | string | Power BI export job ID |
+| `reportName` | string | Report name, when supplied |
+| `format` | string | Export format that was requested |
 
 </ReferenceDetails>
 

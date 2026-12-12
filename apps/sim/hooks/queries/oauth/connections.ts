@@ -165,7 +165,7 @@ export function useConnectOAuthService() {
           draftId ? { draftId } : undefined
         )
         if (!opened) {
-          throw new Error('Could not open your browser to connect this account.')
+          throw new Error('Failed to open your browser. Try again.')
         }
         return { success: true }
       }

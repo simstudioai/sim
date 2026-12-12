@@ -668,7 +668,7 @@ function ServerDetailView({
           srTitle='Remove Workflow'
           title='Remove Workflow'
           text={[
-            'Are you sure you want to remove ',
+            'Remove ',
             { text: toolToDelete?.toolName ?? 'this workflow', bold: true },
             ' from this server? The workflow will remain deployed and can be added back later.',
           ]}
@@ -992,9 +992,9 @@ export function WorkflowMcpServers() {
       srTitle='Delete MCP Server'
       title='Delete MCP Server'
       text={[
-        'Are you sure you want to delete ',
+        'Delete ',
         { text: serverToDelete?.name ?? 'this server', bold: true },
-        '? This action cannot be undone.',
+        '? This cannot be undone.',
       ]}
       confirm={{ label: 'Delete', onClick: handleDeleteServer }}
     />
@@ -1049,9 +1049,7 @@ export function WorkflowMcpServers() {
               {getErrorMessage(error, 'Failed to load MCP servers')}
             </SettingsEmptyState>
           ) : isLoading ? null : !hasServers ? (
-            <SettingsEmptyState>
-              {canAdmin ? 'Click "Add server" above to get started' : 'No MCP servers configured'}
-            </SettingsEmptyState>
+            <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
           ) : (
             <div className={RESOURCE_LIST_STACK}>
               {filteredServers.map((server) => {

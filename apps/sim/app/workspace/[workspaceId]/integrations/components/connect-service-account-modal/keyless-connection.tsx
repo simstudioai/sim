@@ -217,7 +217,7 @@ export function KeylessTrustFields({
         <ChipModalError>
           {isApiClientError(setup.error) && setup.error.message
             ? setup.error.message
-            : 'Could not start a keyless connection.'}
+            : 'Failed to start a keyless connection. Try again.'}
         </ChipModalError>
       )}
       {setup.trust && (
@@ -253,7 +253,7 @@ export function KeylessTrustFields({
           hint={
             setup.isReconnect && !setup.trust
               ? 'If you change the audience, add the new value to your trust configuration before saving.'
-              : `Optional; blank uses the default. A custom value limits trust to tokens issued for it. ${audienceHint}`
+              : `Leave blank to use the default. ${audienceHint}`
           }
         />
       )}
@@ -337,7 +337,7 @@ export function useSavedConnectionSubmit({
         codeMessage ??
           (isApiClientError(submitError) && submitError.message
             ? submitError.message
-            : 'Could not verify the credential. Check the details and try again.')
+            : 'Failed to verify the credential. Check the details and try again.')
       )
     }
   }

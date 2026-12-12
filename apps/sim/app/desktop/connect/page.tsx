@@ -89,8 +89,8 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
     return <InvalidRequest />
   }
 
-  // Force a DB-backed session read (bypass the cookie cache) so a revoked
-  // browser session goes to login instead of starting a doomed link flow.
+  // A database read even if the session cookie cache is turned back on, so a
+  // revoked browser session goes to sign-in instead of a doomed link flow.
   const hdrs = await headers()
   const session = await enforceTwoFactorRequirement(
     await auth.api.getSession({
@@ -121,7 +121,7 @@ export default async function DesktopConnectPage({ searchParams }: DesktopConnec
     return (
       <DesktopHandoffShell
         title='Wrong account in this browser'
-        description={`This browser is signed in as ${session.user.email}, but the connection was started from a Sim desktop app signed in as a different account. Switch accounts here to continue.`}
+        description={`This browser is signed in as ${session.user.email}, but the Sim desktop app is signed in to a different account. Switch accounts to continue.`}
       >
         <SwitchAccount
           returnTo={buildDesktopConnectPath(providerId, state, port, {

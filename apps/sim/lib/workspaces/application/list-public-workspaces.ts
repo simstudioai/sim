@@ -8,6 +8,8 @@ import {
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
 import {
@@ -85,13 +87,16 @@ export const listPublicWorkspaces: OperationUseCase<
       candidates,
       WORKSPACE_CAPABILITY_CONCURRENCY,
       async ({ workspace }) => {
-        const personalCredentialsWithheld = await isWorkspaceCapabilityWithheld(
-          principal.userId,
-          workspace.id,
-          'personal_api_key.use',
-          workspace.organizationId
+        if (
+          principal.kind === 'personal_api_key' &&
+          (await isWorkspaceCapabilityWithheld(
+            principal.userId,
+            workspace.id,
+            'personal_api_key.use',
+            workspace.organizationId
+          ))
         )
-        if (personalCredentialsWithheld) return null
+          return null
 
         /** permission-group-enforced: oauth_apps.use — omit restricted workspaces before pagination. */
         if (
@@ -101,6 +106,21 @@ export const listPublicWorkspaces: OperationUseCase<
             workspace.id,
             'oauth_apps.use',
             workspace.organizationId
+          ))
+        ) {
+          return null
+        }
+
+        /** permission-group-enforced: oauth_apps.client — omit workspaces whose group doesn't allow this app. */
+        if (
+          principal.kind === 'oauth_access_token' &&
+          (await isOAuthClientDenied(
+            await resolvePermissionGroupConfig(
+              principal.userId,
+              workspace.id,
+              workspace.organizationId
+            ),
+            principal.clientId
           ))
         ) {
           return null

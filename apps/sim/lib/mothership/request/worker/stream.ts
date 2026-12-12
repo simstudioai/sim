@@ -1,7 +1,7 @@
 import { type Context, SpanStatusCode } from '@opentelemetry/api'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { toRecordOrNull } from '@sim/utils/object'
+import { toArray, toRecordOrNull } from '@sim/utils/object'
 import { WORKER_STREAM_IDLE_TIMEOUT_MS } from '@/lib/mothership/constants'
 import { MothershipStreamV1EventType } from '@/lib/mothership/generated/mothership-stream-v1'
 import { CopilotSseCloseReason } from '@/lib/mothership/observability/trace-attribute-values'
@@ -66,6 +66,7 @@ export class CopilotBackendError extends Error {
 const BACKEND_UNAVAILABLE_MESSAGE =
   'The agent service is temporarily unavailable. Please try again.'
 const BACKEND_REJECTED_MESSAGE = 'The agent service could not process this request.'
+const BACKEND_OUTDATED_MESSAGE = 'This needs a newer version of Mothership.'
 
 /**
  * The request never reached a worker: the connection failed before any response
@@ -118,6 +119,9 @@ function backendErrorMessage(status: number, body: string): string {
   }
   // The worker puts its reason in `error`, or a code there and the reason in `message`.
   const record = toRecordOrNull(parsed)
+  // A field this Sim sends and the worker does not know: the worker is the older of the two.
+  if (toArray(record?.issues).some((issue) => String(issue).includes('Unrecognized key')))
+    return BACKEND_OUTDATED_MESSAGE
   const reason = record && 'message' in record ? record.message : record?.error
   return userFacingRejection(reason) ?? BACKEND_REJECTED_MESSAGE
 }

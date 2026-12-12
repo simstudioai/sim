@@ -138,9 +138,7 @@ export function OrganizationAccountProviderCatalog({
               ))}
               {!providers.length && (
                 <SettingsEmptyState variant='inline'>
-                  {query
-                    ? 'No matching integrations.'
-                    : 'All available integrations have been added.'}
+                  {query ? 'No integrations found' : 'All available integrations have been added'}
                 </SettingsEmptyState>
               )}
             </div>

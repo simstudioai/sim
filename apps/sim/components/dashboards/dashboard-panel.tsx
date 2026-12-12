@@ -141,7 +141,7 @@ export function DashboardPanel({
     <section aria-label={title} aria-busy={query.isFetching} className='relative h-full min-w-0'>
       {query.isFetching && !query.isPending && !query.isError && (
         <span role='status' className='sr-only'>
-          Updating…
+          Updating...
         </span>
       )}
       {'stat' in block ? (
@@ -182,9 +182,7 @@ export function DashboardPanel({
         </h2>
       )}
       {source.range && (
-        <p className='mt-1 mb-2 text-[var(--text-muted)] text-xs'>
-          Last {source.range} · panel override
-        </p>
+        <p className='mt-1 mb-2 text-[var(--text-muted)] text-xs'>Last {source.range}</p>
       )}
       <div
         className={cn(
@@ -213,7 +211,7 @@ export function DashboardPanel({
               role='status'
               className='grid h-full place-items-center text-[var(--text-muted)] text-caption'
             >
-              Loading data…
+              Loading data...
             </div>
           )
         ) : (
@@ -263,8 +261,7 @@ export function DashboardPanel({
         <div className='mt-2 min-h-4'>
           {data?.truncated && !query.isError && (
             <p className='text-[var(--text-muted)] text-xs'>
-              Showing the first {data.rows.length} {source.aggregate ? 'groups' : 'rows'} in the
-              selected sort order.
+              Showing the first {data.rows.length} {source.aggregate ? 'groups' : 'rows'}
             </p>
           )}
         </div>

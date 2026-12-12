@@ -25,7 +25,7 @@ export class MockConnectorSyncDeletionGuardError extends Error {
  * Controllable mock functions for `@/lib/knowledge/documents/service`.
  *
  * Defaults: `mockGetProcessingConfig` returns the real env-default config
- * (`{ maxConcurrentDocuments: 4, batchSize: 10, delayBetweenBatches: 200, delayBetweenDocuments: 100 }`).
+ * (`{ maxConcurrentDocuments: 4, batchSize: 10 }`).
  * Everything else is a bare `vi.fn()`.
  *
  * @example
@@ -39,8 +39,6 @@ export const knowledgeDocumentsServiceMockFns = {
   mockGetProcessingConfig: vi.fn(() => ({
     maxConcurrentDocuments: 4,
     batchSize: 10,
-    delayBetweenBatches: 200,
-    delayBetweenDocuments: 100,
   })),
   mockProcessDocumentsWithQueue: vi.fn(),
   mockProcessDocumentAsync: vi.fn(),

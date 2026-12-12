@@ -1,3 +1,4 @@
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   findProviderFromModel,
@@ -36,10 +37,8 @@ export function createModelAccessGate(config: ModelGateConfig | null | undefined
     if (denied.has(normalizedModel) || denied.has(normalizedModel.replace(/^ollama\//, ''))) {
       return false
     }
-    if (allowedProviders === null) return true
     const providerId = findProviderFromModel(model)
-    if (!providerId) return true
-    return allowedProviders.includes(providerId)
+    return !providerId || !allowlistDenies(allowedProviders, providerId)
   }
 }
 

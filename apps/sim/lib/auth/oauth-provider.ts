@@ -144,6 +144,11 @@ export function oauthScopeSatisfies(granted: readonly string[], required: OAuthA
  * which errs toward running the gate rather than skipping it.
  */
 export function consentRequestNamesClient(oauthQuery: unknown, clientId: string): boolean {
-  if (typeof oauthQuery !== 'string') return false
-  return new URLSearchParams(oauthQuery).getAll('client_id').includes(clientId)
+  return consentRequestClientIds(oauthQuery).includes(clientId)
+}
+
+/** Every client a consent request names, so a gate can judge each one. */
+export function consentRequestClientIds(oauthQuery: unknown): string[] {
+  if (typeof oauthQuery !== 'string') return []
+  return new URLSearchParams(oauthQuery).getAll('client_id')
 }

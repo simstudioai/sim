@@ -7,6 +7,7 @@ import { useQueryState, useQueryStates } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import { getSearchConnectionLabels } from '@/lib/sim-search/connection-labels'
 import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
 import { searchSetupAccessParam, searchSetupParam } from '@/lib/sim-search/params'
@@ -127,6 +128,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     (option?.provider !== 'slack' || option.configurationStatus !== 'ready')
   const pending =
     overview.isPending || overview.isError || !availability.isIntegrationAvailabilityReady
+  const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
   const startSource = () =>
     void setSetup({
       addConnector: searchSetupParam.parser.parse(connectorType),
@@ -134,7 +136,8 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     })
   const actions: SettingsAction[] = approved
     ? [
-        ...(needsSlackSetup || access.admin || (connectorType === 'github' && access.members)
+        ...(needsSlackSetup ||
+        (connectorAllowed && (access.admin || (connectorType === 'github' && access.members)))
           ? [
               {
                 text: needsSlackSetup
@@ -260,6 +263,8 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       <SearchSourceSetup
         scope={scope}
         canAdmin={viewer.isAdmin}
+        allowedConnectors={viewer.allowedKnowledgeConnectors}
+        canConnectAccount={viewer.canConnectPersonalCredentials}
         memberAccessAvailable={searchAccess.memberScoped}
         mirroredAccessAvailable={searchAccess.sourceMirrored}
       />

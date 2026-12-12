@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => import('@/test/electron-mock'))
 vi.unmock('@/main/dialogs')
 
-import { session } from 'electron'
+import { dialog, session } from 'electron'
 import { showShellDialog } from '@/main/dialogs'
 import { BrowserWindow } from '@/test/electron-mock'
 
@@ -49,6 +49,27 @@ describe('showShellDialog', () => {
     expect(win.destroy).not.toHaveBeenCalled()
     respond(win, 0)
     await expect(result).resolves.toMatchObject({ response: 0 })
+  })
+
+  it('does not ask again, after a button that keeps it open, once it is no longer wanted', async () => {
+    const controller = new AbortController()
+    const asked = vi.mocked(dialog.showMessageBox).mockImplementation(async () => {
+      controller.abort()
+      return { response: 1, checkboxChecked: false }
+    })
+    const result = showShellDialog({
+      message: 'Record?',
+      buttons: ['Continue', 'Copy', 'Cancel'],
+      cancelId: 2,
+      staysOpen: { button: 1, pressedLabel: 'Copied', onPress: () => {} },
+      signal: controller.signal,
+    })
+    const fail = latestWindow().webContents.on.mock.calls.find(
+      ([event]) => event === 'render-process-gone'
+    )?.[1]
+    fail?.()
+    await expect(result).resolves.toMatchObject({ response: 2 })
+    expect(asked).toHaveBeenCalledOnce()
   })
 
   it('settles once and refuses a late response after cancellation', async () => {

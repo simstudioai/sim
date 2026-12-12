@@ -347,7 +347,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
           : undefined
 
       if (clientConfiguration?.fields.some((field) => !oauthClientFields[field.id]?.trim())) {
-        setSubmitError('Complete every OAuth app configuration field.')
+        setSubmitError('Fill in every required field.')
         return
       }
 
@@ -479,7 +479,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      const message = getErrorMessage(err, 'Failed to start OAuth connection')
+      const message = getErrorMessage(err, 'Failed to connect')
       setSubmitError(message)
       logger.error('Failed to connect OAuth service', err)
     }

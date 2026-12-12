@@ -903,18 +903,23 @@ export function WorkflowBlockView({
                 <Tooltip.Trigger asChild>
                   <Badge
                     variant='amber'
-                    className='cursor-pointer'
+                    className={onReactivateWebhook && 'cursor-pointer'}
                     dot
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onReactivateWebhook?.()
-                    }}
+                    onClick={
+                      onReactivateWebhook &&
+                      ((e) => {
+                        e.stopPropagation()
+                        onReactivateWebhook()
+                      })
+                    }
                   >
                     disabled
                   </Badge>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
-                  <span className='text-sm'>Click to reactivate</span>
+                  <span className='text-sm'>
+                    {onReactivateWebhook ? 'Click to reactivate' : 'This webhook is disabled'}
+                  </span>
                 </Tooltip.Content>
               </Tooltip.Root>
             )}

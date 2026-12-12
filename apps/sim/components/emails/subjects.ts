@@ -16,6 +16,7 @@ export type EmailSubjectType =
   | 'subscription-offer'
   | 'batch-invitation'
   | 'workspace-added'
+  | 'meeting-shared'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
   | 'enterprise-subscription'
@@ -29,6 +30,7 @@ export type EmailSubjectType =
   | 'free-tier-exhausted'
   | 'schedule-disabled'
   | 'trigger-disabled'
+  | 'connection-needs-reconnect'
   | 'deprecated-model'
   | 'subprocessor-change'
   | 'onboarding-followup'
@@ -69,6 +71,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've been invited to join a team and workspaces on Sim`
     case 'workspace-added':
       return `You've been added to a workspace on Sim`
+    case 'meeting-shared':
+      return `A meeting was shared with you on Sim`
     case 'permission-access-request-created':
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':
@@ -95,6 +99,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `A schedule was turned off on Sim`
     case 'trigger-disabled':
       return `A trigger was turned off on Sim`
+    case 'connection-needs-reconnect':
+      return `A connected account stopped working on Sim`
     case 'deprecated-model':
       return `A workflow uses a retired model on Sim`
     case 'subprocessor-change':
@@ -133,6 +139,10 @@ export function getTrialEndingSubject(planDisplayName: string, endsOn: string): 
 
 export function getPlanEndedSubject(planDisplayName: string): string {
   return `Your ${planDisplayName} plan has ended on Sim`
+}
+
+export function getTrialNotStartedSubject(planDisplayName: string): string {
+  return `Your ${planDisplayName} free trial didn't start`
 }
 
 /** Echoes the sender's own subject line so the reply threads correctly. */

@@ -21,9 +21,9 @@ const ACCOUNT_STATUS_COPY = {
   verify_email:
     'Verify your Sim email address, then return here. Search requires the same verified email as your Slack account.',
   membership_required:
-    'Complete your organization’s existing invitation or SSO sign-in, then return here. If you haven’t been invited, ask your organization administrator for access.',
+    'Accept your organization’s invitation or sign in with SSO, then return here. If you haven’t been invited, ask an organization admin for access.',
   identity_conflict:
-    'Your Slack and Sim identities don’t match the organization’s account records. Ask your administrator to check the connection.',
+    'Your Slack and Sim accounts don’t match. Ask an organization admin to check the connection.',
 } as const
 
 export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingProps) {
@@ -32,15 +32,17 @@ export function SlackSearchOnboarding({ token, userId }: SlackSearchOnboardingPr
   const callbackUrl = slackSearchOnboardingPath(token)
   const refresh = (
     <Chip disabled={status.isFetching} onClick={() => void status.refetch()}>
-      {status.isFetching ? 'Checking…' : 'Check again'}
+      {status.isFetching ? 'Checking...' : 'Check again'}
     </Chip>
   )
   if (status.isPending)
-    return <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection…</p>
+    return (
+      <p className='au:text-[var(--auth-secondary)] au:text-body'>Checking your connection...</p>
+    )
   if (status.isError)
     return (
       <div className='au:flex au:flex-col au:gap-4'>
-        <h1 className='au:text-2xl'>Couldn’t open this question</h1>
+        <h1 className='au:text-2xl'>Failed to open this question</h1>
         <p className='au:text-[var(--auth-error)] au:text-body'>{status.error.message}</p>
         {refresh}
       </div>

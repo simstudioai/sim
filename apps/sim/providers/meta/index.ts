@@ -52,7 +52,7 @@ const META_BASE_URL = 'https://api.meta.ai/v1'
 export const metaProvider: ProviderConfig = {
   id: 'meta',
   name: 'Meta',
-  description: "Meta's Muse Spark models via the Meta Model API (OpenAI-compatible)",
+  description: "Meta's Muse models via the Meta Model API (OpenAI-compatible)",
   version: '1.0.0',
   models: getProviderModels('meta'),
   defaultModel: getProviderDefaultModel('meta'),

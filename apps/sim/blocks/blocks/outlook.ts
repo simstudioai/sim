@@ -1,5 +1,5 @@
 import { OutlookIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
@@ -21,7 +21,7 @@ export const OutlookBlock: BlockConfig = {
   description: 'Send, read, search, reply, organize, and manage Outlook email and calendar',
   authMode: AuthMode.OAuth,
   longDescription:
-    'Send, draft, read, search, reply, forward, move, copy, and delete email; manage mail folders and attachments; and set categories and flags on messages. Can also list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.',
+    'Send, draft, read, search, reply, forward, move, copy, and delete email; send drafts and create reply drafts; manage mail folders and attachments; and set categories and flags on messages. Manage automatic replies, inbox rules, categories, and contacts. Can also list calendars and list, create, update, delete, and respond to calendar events. Can be used in trigger mode to trigger a workflow when a new email is received.',
   docsLink: 'https://docs.sim.ai/integrations/outlook',
   category: 'tools',
   integrationType: IntegrationType.Email,
@@ -125,6 +125,38 @@ export const OutlookBlock: BlockConfig = {
           { text: ', starting', field: 'calStartDateTime' },
         ],
         delete_event_calendar: [{ text: 'Delete calendar event', field: 'calEventId', core: true }],
+        list_calendars_outlook: ['List calendars'],
+        send_draft_outlook: [{ text: 'Send draft', field: 'actionMessageId', core: true }],
+        create_reply_draft_outlook: [
+          { text: 'Draft a reply to message', field: 'actionMessageId', core: true },
+          { text: ', with', field: 'comment' },
+        ],
+        get_auto_replies_outlook: ['Read automatic reply settings'],
+        set_auto_replies_outlook: [
+          { text: 'Set automatic replies to', field: 'autoReplyStatus', core: true },
+          { text: ', from', field: 'autoReplyStart' },
+          { text: 'until', field: 'autoReplyEnd' },
+        ],
+        list_rules_outlook: ['List inbox rules'],
+        create_rule_outlook: [{ text: 'Create inbox rule', field: 'ruleName', core: true }],
+        update_rule_outlook: [
+          { text: 'Update inbox rule', field: 'ruleId', core: true },
+          { text: ', renaming it to', field: 'ruleName' },
+        ],
+        delete_rule_outlook: [{ text: 'Delete inbox rule', field: 'ruleId', core: true }],
+        list_categories_outlook: ['List categories'],
+        create_category_outlook: [
+          { text: 'Create category', field: 'categoryName', core: true },
+          { text: 'colored', field: 'categoryColor' },
+        ],
+        list_contacts_outlook: [
+          'List contacts',
+          { text: ', up to', field: 'maxResults', after: 'results' },
+        ],
+        create_contact_outlook: [
+          { text: 'Create contact', field: 'contactGivenName', core: true },
+          { text: 'at', field: 'contactCompany' },
+        ],
         respond_calendar: [
           { text: 'Set the invite response for event', field: 'calEventId', core: true },
           { text: 'to', field: 'calResponseType' },
@@ -151,10 +183,23 @@ export const OutlookBlock: BlockConfig = {
         { label: 'Mark as Unread', id: 'mark_unread_outlook' },
         { label: 'Set Categories & Flag', id: 'update_message_outlook' },
         { label: 'Delete Email', id: 'delete_outlook' },
+        { label: 'Send Draft', id: 'send_draft_outlook' },
+        { label: 'Create Reply Draft', id: 'create_reply_draft_outlook' },
         { label: 'List Folders', id: 'list_folders_outlook' },
         { label: 'Create Folder', id: 'create_folder_outlook' },
         { label: 'List Attachments', id: 'list_attachments_outlook' },
         { label: 'Get Attachment', id: 'get_attachment_outlook' },
+        { label: 'Get Automatic Replies', id: 'get_auto_replies_outlook' },
+        { label: 'Set Automatic Replies', id: 'set_auto_replies_outlook' },
+        { label: 'List Inbox Rules', id: 'list_rules_outlook' },
+        { label: 'Create Inbox Rule', id: 'create_rule_outlook' },
+        { label: 'Update Inbox Rule', id: 'update_rule_outlook' },
+        { label: 'Delete Inbox Rule', id: 'delete_rule_outlook' },
+        { label: 'List Categories', id: 'list_categories_outlook' },
+        { label: 'Create Category', id: 'create_category_outlook' },
+        { label: 'List Contacts', id: 'list_contacts_outlook' },
+        { label: 'Create Contact', id: 'create_contact_outlook' },
+        { label: 'List Calendars', id: 'list_calendars_outlook' },
         { label: 'List Calendar Events', id: 'list_events_calendar' },
         { label: 'Get Calendar Event', id: 'get_event_calendar' },
         { label: 'Create Event', id: 'create_event_calendar' },
@@ -171,7 +216,7 @@ export const OutlookBlock: BlockConfig = {
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       serviceId: 'outlook',
-      requiredScopes: getScopesForService('outlook'),
+      requiredScopes: getDefaultToolScopesForProvider('outlook'),
       placeholder: 'Select Microsoft account',
       required: true,
     },
@@ -211,7 +256,12 @@ export const OutlookBlock: BlockConfig = {
       placeholder: 'Message to include when forwarding or replying',
       condition: {
         field: 'operation',
-        value: ['forward_outlook', 'reply_outlook', 'reply_all_outlook'],
+        value: [
+          'forward_outlook',
+          'reply_outlook',
+          'reply_all_outlook',
+          'create_reply_draft_outlook',
+        ],
       },
       required: false,
     },
@@ -343,7 +393,7 @@ export const OutlookBlock: BlockConfig = {
       canonicalParamId: 'folder',
       serviceId: 'outlook',
       selectorKey: 'outlook.folders',
-      requiredScopes: getScopesForService('outlook'),
+      requiredScopes: getDefaultToolScopesForProvider('outlook'),
       placeholder: 'Select Outlook folder',
       dependsOn: ['credential'],
       mode: 'basic',
@@ -366,8 +416,24 @@ export const OutlookBlock: BlockConfig = {
       placeholder: 'Number of results to retrieve',
       condition: {
         field: 'operation',
-        value: ['read_outlook', 'search_outlook', 'list_folders_outlook'],
+        value: ['read_outlook', 'search_outlook', 'list_folders_outlook', 'list_contacts_outlook'],
       },
+    },
+    {
+      id: 'mailPageToken',
+      title: 'Page Token',
+      type: 'short-input',
+      placeholder: 'nextLink from a previous response',
+      condition: {
+        field: 'operation',
+        value: [
+          'read_outlook',
+          'search_outlook',
+          'list_contacts_outlook',
+          'list_calendars_outlook',
+        ],
+      },
+      mode: 'advanced',
     },
     {
       id: 'includeAttachments',
@@ -390,7 +456,7 @@ export const OutlookBlock: BlockConfig = {
       canonicalParamId: 'destinationId',
       serviceId: 'outlook',
       selectorKey: 'outlook.folders',
-      requiredScopes: getScopesForService('outlook'),
+      requiredScopes: getDefaultToolScopesForProvider('outlook'),
       placeholder: 'Select destination folder',
       dependsOn: ['credential'],
       mode: 'basic',
@@ -424,6 +490,8 @@ export const OutlookBlock: BlockConfig = {
           'update_message_outlook',
           'list_attachments_outlook',
           'get_attachment_outlook',
+          'send_draft_outlook',
+          'create_reply_draft_outlook',
         ],
       },
       required: true,
@@ -443,7 +511,7 @@ export const OutlookBlock: BlockConfig = {
       canonicalParamId: 'copyDestinationId',
       serviceId: 'outlook',
       selectorKey: 'outlook.folders',
-      requiredScopes: getScopesForService('outlook'),
+      requiredScopes: getDefaultToolScopesForProvider('outlook'),
       placeholder: 'Select destination folder',
       dependsOn: ['credential'],
       mode: 'basic',
@@ -541,7 +609,7 @@ export const OutlookBlock: BlockConfig = {
       canonicalParamId: 'calendarId',
       serviceId: 'outlook',
       selectorKey: 'outlook.calendars',
-      requiredScopes: getScopesForService('outlook'),
+      requiredScopes: getDefaultToolScopesForProvider('outlook'),
       placeholder: 'Select calendar (defaults to your default calendar)',
       dependsOn: ['credential'],
       mode: 'basic',
@@ -868,6 +936,219 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
       mode: 'advanced',
       required: false,
     },
+    {
+      id: 'replyAllDraft',
+      title: 'Reply All',
+      type: 'switch',
+      condition: { field: 'operation', value: 'create_reply_draft_outlook' },
+    },
+    {
+      id: 'autoReplyStatus',
+      title: 'Automatic Replies',
+      type: 'dropdown',
+      options: [
+        { label: 'Off', id: 'disabled' },
+        { label: 'On', id: 'alwaysEnabled' },
+        { label: 'Scheduled', id: 'scheduled' },
+      ],
+      value: () => 'alwaysEnabled',
+      condition: { field: 'operation', value: 'set_auto_replies_outlook' },
+      required: true,
+    },
+    {
+      id: 'autoReplyInternalMessage',
+      title: 'Reply to People Inside My Organization',
+      type: 'long-input',
+      placeholder: 'I am out of the office until ...',
+      condition: { field: 'operation', value: 'set_auto_replies_outlook' },
+    },
+    {
+      id: 'autoReplyExternalMessage',
+      title: 'Reply to People Outside My Organization',
+      type: 'long-input',
+      placeholder: 'Leave blank to keep the current external reply',
+      condition: { field: 'operation', value: 'set_auto_replies_outlook' },
+    },
+    {
+      id: 'autoReplyAudience',
+      title: 'External Senders',
+      type: 'dropdown',
+      options: [
+        { label: 'Unchanged', id: '' },
+        { label: 'Nobody', id: 'none' },
+        { label: 'My contacts only', id: 'contactsOnly' },
+        { label: 'Everyone', id: 'all' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'set_auto_replies_outlook' },
+      mode: 'advanced',
+    },
+    {
+      id: 'autoReplyStart',
+      title: 'Start',
+      type: 'short-input',
+      placeholder: '2026-12-24T09:00:00',
+      condition: {
+        field: 'operation',
+        value: 'set_auto_replies_outlook',
+        and: { field: 'autoReplyStatus', value: 'scheduled' },
+      },
+      required: true,
+    },
+    {
+      id: 'autoReplyEnd',
+      title: 'End',
+      type: 'short-input',
+      placeholder: '2027-01-02T09:00:00',
+      condition: {
+        field: 'operation',
+        value: 'set_auto_replies_outlook',
+        and: { field: 'autoReplyStatus', value: 'scheduled' },
+      },
+      required: true,
+    },
+    {
+      id: 'autoReplyTimeZone',
+      title: 'Time Zone',
+      type: 'short-input',
+      placeholder: 'UTC (e.g., Pacific Standard Time)',
+      condition: {
+        field: 'operation',
+        value: 'set_auto_replies_outlook',
+        and: { field: 'autoReplyStatus', value: 'scheduled' },
+      },
+      mode: 'advanced',
+    },
+    {
+      id: 'ruleId',
+      title: 'Rule ID',
+      type: 'short-input',
+      placeholder: 'ID of the inbox rule (from List Inbox Rules)',
+      condition: { field: 'operation', value: ['update_rule_outlook', 'delete_rule_outlook'] },
+      required: true,
+    },
+    {
+      id: 'ruleName',
+      title: 'Rule Name',
+      type: 'short-input',
+      placeholder: 'Name of the rule',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+      required: { field: 'operation', value: 'create_rule_outlook' },
+    },
+    {
+      id: 'ruleSequence',
+      title: 'Order',
+      type: 'short-input',
+      placeholder: 'Order among your rules (1 runs first)',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+      required: { field: 'operation', value: 'create_rule_outlook' },
+    },
+    {
+      id: 'ruleConditions',
+      title: 'Conditions',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"senderContains": ["billing@"], "subjectContains": ["invoice"]}',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+    },
+    {
+      id: 'ruleActions',
+      title: 'Actions',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"moveToFolder": "<folder ID>", "markAsRead": true}',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+      required: { field: 'operation', value: 'create_rule_outlook' },
+    },
+    {
+      id: 'ruleExceptions',
+      title: 'Exceptions',
+      type: 'code',
+      language: 'json',
+      placeholder: '{"importance": "high"}',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'ruleEnabled',
+      title: 'Enabled',
+      type: 'dropdown',
+      options: [
+        { label: 'Unchanged', id: '' },
+        { label: 'Yes', id: 'true' },
+        { label: 'No', id: 'false' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: ['create_rule_outlook', 'update_rule_outlook'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'categoryName',
+      title: 'Category Name',
+      type: 'short-input',
+      placeholder: 'Name of the category',
+      condition: { field: 'operation', value: 'create_category_outlook' },
+      required: true,
+    },
+    {
+      id: 'categoryColor',
+      title: 'Color',
+      type: 'short-input',
+      placeholder: 'preset0 to preset24, or none',
+      condition: { field: 'operation', value: 'create_category_outlook' },
+    },
+    {
+      id: 'contactGivenName',
+      title: 'First Name',
+      type: 'short-input',
+      placeholder: 'First name',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+    },
+    {
+      id: 'contactSurname',
+      title: 'Last Name',
+      type: 'short-input',
+      placeholder: 'Last name',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+    },
+    {
+      id: 'contactEmails',
+      title: 'Email Addresses',
+      type: 'short-input',
+      placeholder: 'Comma-separated email addresses',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+    },
+    {
+      id: 'contactBusinessPhones',
+      title: 'Business Phones',
+      type: 'short-input',
+      placeholder: 'Comma-separated phone numbers',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+      mode: 'advanced',
+    },
+    {
+      id: 'contactMobilePhone',
+      title: 'Mobile Phone',
+      type: 'short-input',
+      placeholder: 'Mobile phone number',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+      mode: 'advanced',
+    },
+    {
+      id: 'contactCompany',
+      title: 'Company',
+      type: 'short-input',
+      placeholder: 'Company name',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+    },
+    {
+      id: 'contactJobTitle',
+      title: 'Job Title',
+      type: 'short-input',
+      placeholder: 'Job title',
+      condition: { field: 'operation', value: 'create_contact_outlook' },
+      mode: 'advanced',
+    },
     ...getTrigger('outlook_poller').subBlocks,
   ],
   tools: {
@@ -895,6 +1176,19 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
       'outlook_calendar_update_event',
       'outlook_calendar_delete_event',
       'outlook_calendar_respond',
+      'outlook_list_calendars',
+      'outlook_send_draft',
+      'outlook_create_reply_draft',
+      'outlook_get_auto_replies',
+      'outlook_set_auto_replies',
+      'outlook_list_rules',
+      'outlook_create_rule',
+      'outlook_update_rule',
+      'outlook_delete_rule',
+      'outlook_list_categories',
+      'outlook_create_category',
+      'outlook_list_contacts',
+      'outlook_create_contact',
     ],
     config: {
       tool: (params) => {
@@ -945,6 +1239,32 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
             return 'outlook_calendar_delete_event'
           case 'respond_calendar':
             return 'outlook_calendar_respond'
+          case 'list_calendars_outlook':
+            return 'outlook_list_calendars'
+          case 'send_draft_outlook':
+            return 'outlook_send_draft'
+          case 'create_reply_draft_outlook':
+            return 'outlook_create_reply_draft'
+          case 'get_auto_replies_outlook':
+            return 'outlook_get_auto_replies'
+          case 'set_auto_replies_outlook':
+            return 'outlook_set_auto_replies'
+          case 'list_rules_outlook':
+            return 'outlook_list_rules'
+          case 'create_rule_outlook':
+            return 'outlook_create_rule'
+          case 'update_rule_outlook':
+            return 'outlook_update_rule'
+          case 'delete_rule_outlook':
+            return 'outlook_delete_rule'
+          case 'list_categories_outlook':
+            return 'outlook_list_categories'
+          case 'create_category_outlook':
+            return 'outlook_create_category'
+          case 'list_contacts_outlook':
+            return 'outlook_list_contacts'
+          case 'create_contact_outlook':
+            return 'outlook_create_contact'
           default:
             throw new Error(`Invalid Outlook operation: ${params.operation}`)
         }
@@ -988,6 +1308,31 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
           mailImportance,
           replyCc,
           replyBcc,
+          mailPageToken,
+          replyAllDraft,
+          autoReplyStatus,
+          autoReplyInternalMessage,
+          autoReplyExternalMessage,
+          autoReplyAudience,
+          autoReplyStart,
+          autoReplyEnd,
+          autoReplyTimeZone,
+          ruleId,
+          ruleName,
+          ruleSequence,
+          ruleConditions,
+          ruleActions,
+          ruleExceptions,
+          ruleEnabled,
+          categoryName,
+          categoryColor,
+          contactGivenName,
+          contactSurname,
+          contactEmails,
+          contactBusinessPhones,
+          contactMobilePhone,
+          contactCompany,
+          contactJobTitle,
           ...rest
         } = params
 
@@ -1067,6 +1412,8 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
             'update_message_outlook',
             'list_attachments_outlook',
             'get_attachment_outlook',
+            'send_draft_outlook',
+            'create_reply_draft_outlook',
           ].includes(operation)
         ) {
           if (actionMessageId) {
@@ -1142,6 +1489,66 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
           if (calTimeZone) rest.timeZone = String(calTimeZone).trim()
           if (isSet(calIsAllDay)) rest.isAllDay = toBool(calIsAllDay)
           if (isSet(calIsOnlineMeeting)) rest.isOnlineMeeting = toBool(calIsOnlineMeeting)
+        }
+
+        if (
+          [
+            'read_outlook',
+            'search_outlook',
+            'list_contacts_outlook',
+            'list_calendars_outlook',
+          ].includes(operation)
+        ) {
+          const pageToken = fieldOrToolArg(mailPageToken, rest.pageToken)
+          rest.pageToken = isSet(pageToken) ? String(pageToken).trim() : undefined
+        }
+
+        if (operation === 'create_reply_draft_outlook') {
+          rest.replyAll = toBool(fieldOrToolArg(replyAllDraft, rest.replyAll))
+        }
+
+        if (operation === 'set_auto_replies_outlook') {
+          rest.status = fieldOrToolArg(autoReplyStatus, rest.status)
+          rest.internalReplyMessage = fieldOrToolArg(
+            autoReplyInternalMessage,
+            rest.internalReplyMessage
+          )
+          rest.externalReplyMessage = fieldOrToolArg(
+            autoReplyExternalMessage,
+            rest.externalReplyMessage
+          )
+          rest.externalAudience = fieldOrToolArg(autoReplyAudience, rest.externalAudience)
+          rest.scheduledStartDateTime = fieldOrToolArg(autoReplyStart, rest.scheduledStartDateTime)
+          rest.scheduledEndDateTime = fieldOrToolArg(autoReplyEnd, rest.scheduledEndDateTime)
+          rest.timeZone = fieldOrToolArg(autoReplyTimeZone, rest.timeZone)
+        }
+
+        if (['update_rule_outlook', 'delete_rule_outlook'].includes(operation)) {
+          rest.ruleId = fieldOrToolArg(ruleId, rest.ruleId)
+        }
+
+        if (['create_rule_outlook', 'update_rule_outlook'].includes(operation)) {
+          rest.displayName = fieldOrToolArg(ruleName, rest.displayName)
+          rest.sequence = fieldOrToolArg(ruleSequence, rest.sequence)
+          rest.conditions = fieldOrToolArg(ruleConditions, rest.conditions)
+          rest.actions = fieldOrToolArg(ruleActions, rest.actions)
+          rest.exceptions = fieldOrToolArg(ruleExceptions, rest.exceptions)
+          rest.isEnabled = fieldOrToolArg(ruleEnabled, rest.isEnabled)
+        }
+
+        if (operation === 'create_category_outlook') {
+          rest.displayName = fieldOrToolArg(categoryName, rest.displayName)
+          rest.color = fieldOrToolArg(categoryColor, rest.color)
+        }
+
+        if (operation === 'create_contact_outlook') {
+          rest.givenName = fieldOrToolArg(contactGivenName, rest.givenName)
+          rest.surname = fieldOrToolArg(contactSurname, rest.surname)
+          rest.emailAddresses = fieldOrToolArg(contactEmails, rest.emailAddresses)
+          rest.businessPhones = fieldOrToolArg(contactBusinessPhones, rest.businessPhones)
+          rest.mobilePhone = fieldOrToolArg(contactMobilePhone, rest.mobilePhone)
+          rest.companyName = fieldOrToolArg(contactCompany, rest.companyName)
+          rest.jobTitle = fieldOrToolArg(contactJobTitle, rest.jobTitle)
         }
 
         if (operation === 'respond_calendar') {
@@ -1230,13 +1637,62 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
       type: 'string',
       description: 'Whether to notify the organizer ("true" or "false"; defaults to "true")',
     },
+    mailPageToken: {
+      type: 'string',
+      description: 'nextLink URL for paging Read, Search, List Contacts, or List Calendars results',
+    },
+    replyAllDraft: { type: 'boolean', description: 'Create a reply-all draft instead of a reply' },
+    autoReplyStatus: {
+      type: 'string',
+      description: 'Automatic replies: disabled, alwaysEnabled, or scheduled',
+    },
+    autoReplyInternalMessage: {
+      type: 'string',
+      description: 'Automatic reply sent inside the organization',
+    },
+    autoReplyExternalMessage: {
+      type: 'string',
+      description: 'Automatic reply sent outside the organization',
+    },
+    autoReplyAudience: {
+      type: 'string',
+      description: 'External senders who get the reply: none, contactsOnly, or all',
+    },
+    autoReplyStart: { type: 'string', description: 'Start of the scheduled automatic replies' },
+    autoReplyEnd: { type: 'string', description: 'End of the scheduled automatic replies' },
+    autoReplyTimeZone: { type: 'string', description: 'Time zone of the scheduled window' },
+    ruleId: { type: 'string', description: 'Inbox rule ID' },
+    ruleName: { type: 'string', description: 'Inbox rule name' },
+    ruleSequence: { type: 'number', description: 'Order the inbox rule runs in' },
+    ruleConditions: { type: 'json', description: 'Inbox rule conditions (messageRulePredicates)' },
+    ruleActions: { type: 'json', description: 'Inbox rule actions (messageRuleActions)' },
+    ruleExceptions: { type: 'json', description: 'Inbox rule exceptions (messageRulePredicates)' },
+    ruleEnabled: {
+      type: 'string',
+      description: 'Whether the inbox rule is enabled ("true" or "false")',
+    },
+    categoryName: { type: 'string', description: 'Name of the category to create' },
+    categoryColor: {
+      type: 'string',
+      description: 'Category color preset (preset0–preset24 or none)',
+    },
+    contactGivenName: { type: 'string', description: 'Contact first name' },
+    contactSurname: { type: 'string', description: 'Contact last name' },
+    contactEmails: { type: 'string', description: 'Contact email addresses (comma-separated)' },
+    contactBusinessPhones: {
+      type: 'string',
+      description: 'Contact business phone numbers (comma-separated)',
+    },
+    contactMobilePhone: { type: 'string', description: 'Contact mobile phone number' },
+    contactCompany: { type: 'string', description: 'Contact company name' },
+    contactJobTitle: { type: 'string', description: 'Contact job title' },
   },
   outputs: {
     message: { type: 'string', description: 'Response message' },
     results: {
       type: 'json',
       description:
-        'Operation results. Read and Search return messages: {id, subject, bodyPreview, body, sender, from, toRecipients, ccRecipients, bccRecipients, replyTo, receivedDateTime, sentDateTime, hasAttachments, isRead, importance, internetMessageId, conversationId, parentFolderId, categories, flag, isDraft, webLink}. Calendar operations return the event(s): {id, subject, start, end, isAllDay, location, organizer, attendees, onlineMeeting, webLink, bodyPreview}',
+        'Operation results. Read and Search return messages: {id, subject, bodyPreview, body, sender, from, toRecipients, ccRecipients, bccRecipients, replyTo, receivedDateTime, sentDateTime, hasAttachments, isRead, importance, internetMessageId, conversationId, parentFolderId, categories, flag, isDraft, webLink}. Calendar operations return the event(s): {id, subject, start, end, isAllDay, location, organizer, attendees, onlineMeeting, webLink, bodyPreview}. List Calendars returns {id, name, color, isDefaultCalendar, canEdit, owner}. Automatic reply operations return {status, externalAudience, internalReplyMessage, externalReplyMessage, scheduledStartDateTime, scheduledEndDateTime}. Inbox rule operations return {id, displayName, sequence, isEnabled, hasError, isReadOnly, conditions, actions, exceptions}. Category operations return {id, displayName, color}. Contact operations return {id, displayName, givenName, surname, emailAddresses, businessPhones, mobilePhone, companyName, jobTitle}',
     },
     status: { type: 'string', description: 'Email send status (sent)' },
     timestamp: { type: 'string', description: 'Operation timestamp' },
@@ -1263,7 +1719,11 @@ Return ONLY the comma-separated email list - no explanations, no extra text.`,
     folders: { type: 'json', description: 'Array of mail folder objects' },
     categories: { type: 'json', description: 'Categories assigned to the message' },
     flagStatus: { type: 'string', description: 'Follow-up flag status of the message' },
-    nextLink: { type: 'string', description: 'URL for the next page of calendar events, if any' },
+    nextLink: {
+      type: 'string',
+      description:
+        'URL for the next page of Read, Search, List Contacts, List Calendars, or calendar event results; pass it as the Page Token',
+    },
     email: { type: 'json', description: 'Email data from trigger' },
     rawEmail: { type: 'json', description: 'Complete raw email data from Microsoft Graph API' },
   },

@@ -162,7 +162,7 @@ async function clickAction(label: string): Promise<void> {
 
 async function acceptCurrentInvitation(): Promise<void> {
   await renderInvite()
-  await clickAction('Accept Invitation')
+  await clickAction('Accept invitation')
 }
 
 beforeEach(() => {
@@ -248,9 +248,9 @@ describe('Invite', () => {
       })
       await renderInvite()
 
-      expect(container.textContent).toContain('Wrong Account')
+      expect(container.textContent).toContain('Wrong account')
       expect(container.textContent).not.toContain('We could not load how this invitation affects')
-      expect(actionLabels()).not.toContain('Accept Invitation')
+      expect(actionLabels()).not.toContain('Accept invitation')
       expect(actionLabels()).not.toContain('Refresh invitation')
       expect(mockRequestJson).not.toHaveBeenCalledWith(
         expect.objectContaining({ method: 'POST' }),
@@ -272,8 +272,8 @@ describe('Invite', () => {
     })
     await renderInvite()
 
-    expect(container.textContent).not.toContain('Wrong Account')
-    expect(actionLabels()).toContain('Accept Invitation')
+    expect(container.textContent).not.toContain('Wrong account')
+    expect(actionLabels()).toContain('Accept invitation')
   })
 
   it('clears the previous account cache before navigating to the invitation sign-in', async () => {
@@ -291,7 +291,7 @@ describe('Invite', () => {
       })
     )
     await renderInvite()
-    expect(container.textContent).toContain('Wrong Account')
+    expect(container.textContent).toContain('Wrong account')
     await clickAction('Sign in with a different account')
     expect(mockSignOut).toHaveBeenCalledOnce()
     expect(mockClearUserData).toHaveBeenCalledOnce()
@@ -308,10 +308,10 @@ describe('Invite', () => {
     await renderInvite()
     expect(container.textContent).toContain('We could not load how this invitation affects')
     const accept = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'Accept Invitation'
+      (button) => button.textContent === 'Accept invitation'
     )
     expect(accept?.disabled).toBe(true)
-    await clickAction('Accept Invitation')
+    await clickAction('Accept invitation')
     expect(mockRequestJson).not.toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST' }),
       expect.anything()

@@ -64,6 +64,8 @@ export const workspaceCredentialSchema = z.object({
   instanceUrl: z.string().url().optional(),
   /** ISO time the saved token stops working, when its vendor stated one; absent when it never expires or is unknown. */
   expiresAt: z.string().optional(),
+  /** On list responses: an OAuth connection stopped working and only reconnecting restores it. */
+  needsReconnect: z.boolean().optional(),
   createdBy: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

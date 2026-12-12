@@ -5,8 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import {
   evaluateWorkspaceInvitePolicy,
-  getInvitePlanCategoryForOrganization,
-  getInvitePlanCategoryForUser,
+  getInvitePlanCategories,
   getWorkspaceCreationPolicy,
   resolveInviteFlags,
   WORKSPACE_MODE,
@@ -74,16 +73,8 @@ async function buildWorkspacesWithInviteFlags(
         .map(({ workspace: ws }) => ws.organizationId as string)
     ),
   ]
-  const planCategoryByBilledUser = new Map<string, PlanCategory>()
-  const planCategoryByOrg = new Map<string, PlanCategory>()
-  await Promise.all([
-    ...nonOrgBilledUserIds.map(async (billedUserId) => {
-      planCategoryByBilledUser.set(billedUserId, await getInvitePlanCategoryForUser(billedUserId))
-    }),
-    ...orgIds.map(async (orgId) => {
-      planCategoryByOrg.set(orgId, await getInvitePlanCategoryForOrganization(orgId))
-    }),
-  ])
+  const { byBilledUser: planCategoryByBilledUser, byOrganization: planCategoryByOrg } =
+    await getInvitePlanCategories({ billedUserIds: nonOrgBilledUserIds, organizationIds: orgIds })
 
   return userWorkspaces.map(({ workspace: workspaceDetails, permissionType, viaOrgAdmin }) => {
     const billedPlanCategory: PlanCategory =

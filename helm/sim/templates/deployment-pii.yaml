@@ -7,12 +7,12 @@ metadata:
   name: {{ include "sim.fullname" . }}-pii
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.pii.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "pii") | nindent 4 }}
 spec:
   replicas: {{ .Values.pii.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sim.pii.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 6 }}
   template:
     metadata:
       annotations:
@@ -20,7 +20,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       labels:
-        {{- include "sim.pii.selectorLabels" . | nindent 8 }}
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

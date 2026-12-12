@@ -41,6 +41,7 @@ import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
 import {
   ALL_TAG_SLOTS,
   type AllTagSlot,
@@ -318,7 +319,9 @@ export function KnowledgeBase({
 
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed, hasAllowedKnowledgeConnector } = usePermissionConfig()
+  const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
+  const canExport = isCapabilityAllowed('knowledge.export')
 
   const { mutate: updateDocumentMutation, mutateAsync: updateDocumentAsync } = useUpdateDocument()
   const { mutate: deleteDocumentMutation } = useDeleteDocument()
@@ -400,6 +403,34 @@ export function KnowledgeBase({
     onSort: onSortColumn,
     onClear: onClearSort,
   } = useUrlSort(kbDocumentSortParams, documentFiltersUrlKeys)
+
+  /**
+   * A selection belongs to the rows it was made from, so changing what the
+   * list shows drops it. The raw and debounced search both count: a selection
+   * made in between would be of rows about to be replaced.
+   */
+  const listView = JSON.stringify([
+    id,
+    searchQuery.trim(),
+    debouncedSearchQuery.trim(),
+    enabledFilter,
+    activeTagFilters,
+    currentPage,
+    sortColumn,
+    sortDirection,
+  ])
+  const [selectionView, setSelectionView] = useState(listView)
+  if (selectionView !== listView) {
+    setSelectionView(listView)
+    setSelectedDocuments(new Set())
+    setIsSelectAllMode(false)
+    setShowBulkDeleteModal(false)
+  }
+  const bulkFilter: BulkDocumentFilter = {
+    enabledFilter,
+    search: debouncedSearchQuery.trim(),
+    tagFilters: activeTagFilters,
+  }
 
   const setEnabledFilter = useCallback(
     (value: 'all' | 'enabled' | 'disabled') => {
@@ -712,15 +743,12 @@ export function KnowledgeBase({
    * Handles selecting/deselecting all documents
    */
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedDocuments(new Set(documents.map((doc) => doc.id)))
-    } else {
-      setSelectedDocuments(new Set())
-      setIsSelectAllMode(false)
-    }
+    setIsSelectAllMode(false)
+    setSelectedDocuments(new Set(checked ? documents.map((doc) => doc.id) : []))
   }
 
-  const isAllSelected = documents.length > 0 && selectedDocuments.size === documents.length
+  const isAllSelected =
+    documents.length > 0 && documents.every((doc) => selectedDocuments.has(doc.id))
 
   /**
    * Handles clicking on a document row to navigate to detail view
@@ -772,8 +800,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'enable',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -819,8 +846,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'disable',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -858,7 +884,7 @@ export function KnowledgeBase({
   }
 
   const handleBulkDelete = () => {
-    if (selectedDocuments.size === 0) return
+    if (selectedDocumentCount === 0) return
     setShowBulkDeleteModal(true)
   }
 
@@ -868,8 +894,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'delete',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -887,7 +912,10 @@ export function KnowledgeBase({
 
     const documentsToDelete = documents.filter((doc) => selectedDocuments.has(doc.id))
 
-    if (documentsToDelete.length === 0) return
+    if (documentsToDelete.length === 0) {
+      setShowBulkDeleteModal(false)
+      return
+    }
 
     bulkDocumentMutation(
       {
@@ -918,7 +946,7 @@ export function KnowledgeBase({
       ? 0
       : pagination.total
     : selectedDocumentsList.filter((doc) => !doc.enabled).length
-  const selectedDocumentCount = isSelectAllMode ? pagination.total : selectedDocuments.size
+  const selectedDocumentCount = isSelectAllMode ? pagination.total : selectedDocumentsList.length
 
   const handleDocumentContextMenu = useCallback(
     (e: React.MouseEvent, docId: string) => {
@@ -1014,10 +1042,10 @@ export function KnowledgeBase({
 
   const headerActions: ResourceAction[] = useMemo(
     () => [
-      ...(permissionConfig.disableKnowledgeBaseExport
-        ? []
-        : [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]),
-      ...(userPermissions.canEdit || userPermissions.isLoading
+      ...(canExport
+        ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
+        : []),
+      ...(hasAllowedKnowledgeConnector && (userPermissions.canEdit || userPermissions.isLoading)
         ? [
             {
               text: 'New connector',
@@ -1027,17 +1055,23 @@ export function KnowledgeBase({
             },
           ]
         : []),
-      {
-        text: 'New documents',
-        icon: Plus,
-        onSelect: handleAddDocuments,
-        disabled: userPermissions.canEdit !== true,
-        variant: 'primary',
-      },
+      ...(canUploadDocuments
+        ? [
+            {
+              text: 'New documents',
+              icon: Plus,
+              onSelect: handleAddDocuments,
+              disabled: userPermissions.canEdit !== true,
+              variant: 'primary' as const,
+            },
+          ]
+        : []),
     ],
     [
       id,
-      permissionConfig.disableKnowledgeBaseExport,
+      canExport,
+      canUploadDocuments,
+      hasAllowedKnowledgeConnector,
       userPermissions.canEdit,
       userPermissions.isLoading,
       setShowAddConnectorModal,
@@ -1079,8 +1113,6 @@ export function KnowledgeBase({
               <Chip
                 onClick={() => {
                   setEnabledFilter('all')
-                  setSelectedDocuments(new Set())
-                  setIsSelectAllMode(false)
                 }}
               >
                 Clear
@@ -1093,8 +1125,6 @@ export function KnowledgeBase({
             onChange={(value) => {
               if (value !== 'all' && value !== 'enabled' && value !== 'disabled') return
               setEnabledFilter(value)
-              setSelectedDocuments(new Set())
-              setIsSelectAllMode(false)
             }}
             align='start'
             fullWidth
@@ -1106,8 +1136,6 @@ export function KnowledgeBase({
           onChange={(entries) => {
             setTagFilterEntries(entries)
             setCurrentPage(1)
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
           }}
         />
       </AutoWidthPanel>
@@ -1164,8 +1192,6 @@ export function KnowledgeBase({
               label: `Status: ${enabledFilter === 'enabled' ? 'Enabled' : 'Disabled'}`,
               onRemove: () => {
                 setEnabledFilter('all')
-                setSelectedDocuments(new Set())
-                setIsSelectAllMode(false)
               },
             },
           ]
@@ -1178,8 +1204,6 @@ export function KnowledgeBase({
             const updated = tagFilterEntries.filter((e) => e.id !== f.id)
             setTagFilterEntries(updated)
             setCurrentPage(1)
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
           },
         })
         return acc
@@ -1212,7 +1236,7 @@ export function KnowledgeBase({
     onSelectRow: handleSelectDocument,
     onSelectAll: handleSelectAll,
     isAllSelected,
-    disabled: !userPermissions.canEdit,
+    disabled: !userPermissions.canEdit || isPlaceholderDocuments,
   }
 
   const documentRows: ResourceRow[] = useMemo(
@@ -1332,7 +1356,7 @@ export function KnowledgeBase({
           emptyState={
             showEmptyState ? (
               <DocumentsEmptyState
-                onAddDocuments={handleAddDocuments}
+                onAddDocuments={canUploadDocuments ? handleAddDocuments : undefined}
                 addDisabled={userPermissions.canEdit !== true}
               />
             ) : undefined
@@ -1350,7 +1374,7 @@ export function KnowledgeBase({
               className={
                 totalPages > 1 ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined
               }
-              selectedCount={selectedDocuments.size}
+              selectedCount={selectedDocumentsList.length}
               onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
               onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
               onDelete={handleBulkDelete}
@@ -1360,7 +1384,7 @@ export function KnowledgeBase({
               totalCount={pagination.total}
               isAllPageSelected={isAllSelected}
               isAllSelected={isSelectAllMode}
-              onSelectAll={() => setIsSelectAllMode(true)}
+              onSelectAll={isPlaceholderDocuments ? undefined : () => setIsSelectAllMode(true)}
               onClearSelectAll={() => {
                 setIsSelectAllMode(false)
                 setSelectedDocuments(new Set())
@@ -1375,21 +1399,21 @@ export function KnowledgeBase({
       <ChipConfirmModal
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
-        srTitle='Delete Knowledge Base'
-        title='Delete Knowledge Base'
+        srTitle='Delete knowledge base'
+        title='Delete knowledge base'
         defaultAction='dismiss'
         text={[
-          'Are you sure you want to delete ',
+          'Delete ',
           { text: knowledgeBaseName, bold: true },
           '? ',
           {
-            text: `The knowledge base and all ${pagination.total} document${pagination.total === 1 ? '' : 's'} within it will be removed.`,
+            text: 'All of its documents will be removed.',
             error: true,
           },
-          ' You can restore it from Recently Deleted in Settings.',
+          ' You can restore it from Recently deleted in Settings.',
         ]}
         confirm={{
-          label: 'Delete Knowledge Base',
+          label: 'Delete knowledge base',
           onClick: handleDeleteKnowledgeBase,
           pending: isDeleting,
           pendingLabel: 'Deleting...',
@@ -1402,12 +1426,12 @@ export function KnowledgeBase({
           setShowDeleteDocumentModal(open)
           if (!open) setDocumentToDelete(null)
         }}
-        srTitle='Delete Document'
-        title='Delete Document'
+        srTitle='Delete document'
+        title='Delete document'
         text={(() => {
           const docToDelete = documents.find((doc) => doc.id === documentToDelete)
           const base: ChipConfirmTextSegment[] = [
-            'Are you sure you want to delete ',
+            'Delete ',
             { text: docToDelete?.filename ?? 'this document', bold: true },
             '? ',
           ]
@@ -1415,18 +1439,14 @@ export function KnowledgeBase({
             ? [
                 ...base,
                 {
-                  text: 'This document is synced from a connector. Deleting it will permanently exclude it from future syncs. To temporarily hide it from search, disable it instead.',
+                  text: 'It will be excluded from future syncs. To only hide it from search, disable it instead.',
                   error: true,
                 },
               ]
-            : [
-                ...base,
-                { text: 'This will permanently delete the document.', error: true },
-                ' This action cannot be undone.',
-              ]
+            : [...base, { text: 'This cannot be undone.', error: true }]
         })()}
         confirm={{
-          label: 'Delete Document',
+          label: 'Delete document',
           onClick: confirmDeleteDocument,
         }}
       />
@@ -1434,18 +1454,20 @@ export function KnowledgeBase({
       <ChipConfirmModal
         open={showBulkDeleteModal}
         onOpenChange={setShowBulkDeleteModal}
-        srTitle='Delete Documents'
-        title='Delete Documents'
+        srTitle='Delete documents'
+        title='Delete documents'
         text={[
-          `Are you sure you want to delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
+          `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}? `,
           {
-            text: `This will permanently delete the selected document${selectedDocumentCount === 1 ? '' : 's'}.`,
+            text:
+              isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
+                ? 'Synced documents will be excluded from future syncs. Other documents cannot be recovered.'
+                : 'This cannot be undone.',
             error: true,
           },
-          ' This action cannot be undone.',
         ]}
         confirm={{
-          label: `Delete ${selectedDocumentCount} Document${selectedDocumentCount === 1 ? '' : 's'}`,
+          label: `Delete ${selectedDocumentCount} document${selectedDocumentCount === 1 ? '' : 's'}`,
           onClick: confirmBulkDelete,
           pending: isBulkOperating,
           pendingLabel: 'Deleting...',
@@ -1458,7 +1480,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && knowledgeBase && (
+      {showAddConnectorModal && hasAllowedKnowledgeConnector && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}
@@ -1493,10 +1515,10 @@ export function KnowledgeBase({
       <ChipModal
         open={showConnectorsModal}
         onOpenChange={setShowConnectorsModal}
-        srTitle='Connected Sources'
+        srTitle='Connected sources'
       >
         <ChipModalHeader onClose={() => setShowConnectorsModal(false)}>
-          Connected Sources
+          Connected sources
         </ChipModalHeader>
         <ChipModalBody>
           <ConnectorsSection
@@ -1574,7 +1596,7 @@ export function KnowledgeBase({
               : () => handleDeleteDocument(contextMenuDocument.id)
             : undefined
         }
-        onAddDocument={handleAddDocuments}
+        onAddDocument={canUploadDocuments ? handleAddDocuments : undefined}
         disableRename={!userPermissions.canEdit}
         disableToggleEnabled={
           !userPermissions.canEdit ||

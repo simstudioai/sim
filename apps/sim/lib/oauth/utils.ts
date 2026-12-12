@@ -393,11 +393,15 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'Mail.Read': 'Read your email',
   'Mail.Send': 'Send emails',
   'Calendars.ReadWrite': 'Read and manage Outlook calendar events',
+  'MailboxSettings.Read': 'Read your automatic replies, inbox rules, and categories',
+  'MailboxSettings.ReadWrite': 'Manage your automatic replies, inbox rules, and categories',
+  'Contacts.ReadWrite': 'Read and manage your Outlook contacts',
   'Files.Read': 'Read OneDrive files',
   'Files.ReadWrite': 'Read and write OneDrive files',
   'Files.Read.All': 'Read all files you can access, including SharePoint libraries',
   'Files.ReadWrite.All': 'Read and write files you have access to, including SharePoint libraries',
   'Tasks.ReadWrite': 'Read and manage Planner tasks',
+  'Notes.ReadWrite': 'Read, create, edit, and delete your OneNote notebooks, sections, and pages',
   'Sites.Read.All': 'Read documents and list items in all SharePoint sites',
   'Sites.ReadWrite.All':
     'Create, edit, and delete documents and list items in all SharePoint sites',
@@ -422,6 +426,10 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'DeviceManagementManagedDevices.PrivilegedOperations.All':
     'Perform remote Intune device actions, including syncing, rebooting, locking, and retiring devices',
   'Policy.Read.All': 'Read conditional access and other policies',
+  'User-PasswordProfile.ReadWrite.All': 'Set user passwords',
+  'User.DeleteRestore.All': 'Delete and restore users',
+  'IdentityRiskyUser.Read.All': 'Read risky users',
+  'IdentityRiskyUser.ReadWrite.All': 'Dismiss and confirm user risk',
 
   // Reddit scopes
   identity: 'View your Reddit username and signup date',
@@ -643,6 +651,9 @@ const PROVIDER_SCOPE_DESCRIPTIONS: Readonly<Record<string, Readonly<Record<strin
     'Files.Read.All': 'Read Word documents you can access, including SharePoint libraries',
     'Files.ReadWrite.All':
       'Read, create, and edit Word documents you have access to, including SharePoint libraries',
+  },
+  'microsoft-teams': {
+    'Files.ReadWrite': 'Upload files you attach to Teams messages to your OneDrive',
   },
   bitbucket: {
     account: 'View your Bitbucket account and workspace memberships',
@@ -942,6 +953,21 @@ export function getMissingRequiredScopes(
   }
 
   return missing
+}
+
+/**
+ * The scopes a tool needs that a connection to its provider may lack and still be valid: those it
+ * declares beyond the provider's `defaultToolScopes`. Empty for a provider that declares none.
+ */
+export function getAdditionalToolScopes(
+  oauth: { provider: string; requiredScopes?: string[] } | undefined
+): string[] {
+  if (!oauth?.requiredScopes) return []
+  const service =
+    getServiceConfigByServiceId(oauth.provider) ?? getServiceConfigByProviderId(oauth.provider)
+  const defaultScopes = service?.defaultToolScopes
+  if (!defaultScopes) return []
+  return oauth.requiredScopes.filter((scope) => !defaultScopes.includes(scope))
 }
 
 /**

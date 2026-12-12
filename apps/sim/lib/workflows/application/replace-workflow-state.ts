@@ -11,6 +11,7 @@ import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
+import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
@@ -37,6 +38,7 @@ import {
   validateToolBindingAuthoring,
 } from '@/lib/workflows/tool-input/authoring'
 import { getBlock } from '@/blocks/registry'
+import { isCatalogModelField } from '@/blocks/utils'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 
 const logger = createLogger('ReplaceWorkflowState')
@@ -170,6 +172,17 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
           'Cannot validate tool edits without the saved workflow state'
         )
       }
+      /**
+       * The saved state, read once and only for a model field with an allowlist set: a model the
+       * workflow already holds stays writable after `ALLOWED_MODEL_PROVIDERS` hides it, so a
+       * whole-state replace of a saved workflow is not refused for a block it leaves as it was.
+       */
+      let saved = previous
+      const savedValueOf = async (blockId: string, blockType: string, fieldId: string) => {
+        saved ??= (await loadWorkflowFromNormalizedTables(context.workflowId)) ?? undefined
+        const savedBlock = saved?.blocks[blockId]
+        return savedBlock?.type === blockType ? savedBlock.subBlocks[fieldId]?.value : undefined
+      }
       for (const [blockId, block] of Object.entries(blocks)) {
         const config = getBlock(block.type)
         if (!config) continue
@@ -196,7 +209,11 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
             stored.value,
             field.id,
             block.type,
-            blockId
+            blockId,
+            getAllowedModelProvidersFromEnv() !== null &&
+              (isCatalogModelField(field) || field.type === 'model-fallback-list')
+              ? await savedValueOf(blockId, block.type, fieldId)
+              : undefined
           )
           if (!result.valid) {
             throw new OrchestrationError(

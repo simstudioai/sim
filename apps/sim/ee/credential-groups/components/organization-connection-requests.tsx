@@ -78,7 +78,7 @@ export function OrganizationConnectionRequests({
       <SettingsSection label={SECTION_LABEL}>
         <SettingsQueryErrorState
           error={state.error}
-          fallback='Could not load connection requests'
+          fallback='Failed to load connection requests'
           isRetrying={state.isFetching}
           onRetry={() => void state.refetch()}
           variant='inline'
@@ -112,7 +112,7 @@ export function OrganizationConnectionRequests({
         return
       }
       // The open modal shows other errors itself; only the header switch needs a toast.
-      if (!editing) toast.error(getErrorMessage(error, 'Could not update connection requests'))
+      if (!editing) toast.error(getErrorMessage(error, 'Failed to update connection requests'))
     }
   }
 
@@ -123,7 +123,7 @@ export function OrganizationConnectionRequests({
         description={
           policy
             ? policy.enabled && !inEffect
-              ? `${summarize(policy)} · No selected workspace has any of these integrations on Access`
+              ? `${summarize(policy)} · No selected workspace has access to any of these integrations`
               : summarize(policy)
             : undefined
         }
@@ -318,7 +318,7 @@ function ConnectionRequestPolicyModal({
           value={dailyLimit}
           onChange={setDailyLimit}
           inputMode='numeric'
-          hint='Distinct people asked in the last 24 hours'
+          hint='Different people asked in the last 24 hours'
           error={
             dailyLimit && !limitValid
               ? `Enter a number from 1 to ${CONNECTION_REQUEST_DAILY_LIMIT_MAX}`

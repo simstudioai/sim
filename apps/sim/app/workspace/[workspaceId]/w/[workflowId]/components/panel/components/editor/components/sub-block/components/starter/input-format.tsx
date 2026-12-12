@@ -413,7 +413,7 @@ function FieldFormat({
       >
         <Button variant='ghost' onClick={addField} disabled={isReadOnly} className='h-auto p-0'>
           <Plus className='size-[14px]' />
-          <span className='sr-only'>Add {title}</span>
+          <span className='sr-only'>Add {title.toLowerCase()}</span>
         </Button>
         <Button
           variant='ghost'
@@ -422,7 +422,7 @@ function FieldFormat({
           className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
         >
           <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete Field</span>
+          <span className='sr-only'>Delete field</span>
         </Button>
       </div>
     </div>

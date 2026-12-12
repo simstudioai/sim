@@ -27,6 +27,7 @@ import {
 } from '@/lib/cleanup/chat-backend-cleanup-event'
 import type { LazyOutboxHandlerGroup } from '@/lib/core/outbox/service'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
+import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
 import { SLACK_SEARCH_TURN_EVENT } from '@/lib/knowledge/application/slack-search/turn-event'
@@ -47,6 +48,8 @@ import {
 } from '@/lib/knowledge/documents/processing-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
+import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
@@ -214,6 +217,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [CONNECTION_RECONNECT_NOTICE_EVENT],
+    load: async () => {
+      const { connectionReconnectNoticeOutboxHandlers } = await import(
+        '@/lib/credentials/reconnect-notices'
+      )
+      return connectionReconnectNoticeOutboxHandlers
+    },
+  },
+  {
     events: [DIRECT_GRANT_EMAIL_EVENT_TYPE],
     load: async () => {
       const { directGrantOutboxHandlers } = await import('@/lib/invitations/direct-grant')
@@ -257,6 +269,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/cleanup/chat-backend-cleanup-outbox'
       )
       return chatBackendCleanupOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_USAGE_EVENT],
+    load: async () => {
+      const { meetingUsageOutboxHandlers } = await import('@/lib/meetings/billing')
+      return meetingUsageOutboxHandlers
     },
   },
   {
@@ -345,6 +364,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/workspaces/operations/outbox'
       )
       return workspaceOperationOutboxHandlers
+    },
+  },
+  {
+    events: [MEETING_SUMMARY_EVENT],
+    load: async () => {
+      const { meetingSummaryOutboxHandlers } = await import('@/lib/meetings/summary/outbox')
+      return meetingSummaryOutboxHandlers
     },
   },
   {

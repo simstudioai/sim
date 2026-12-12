@@ -1,5 +1,7 @@
 import { useCallback } from 'react'
 import { createLogger } from '@sim/logger'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useReactivateWebhook, useWebhookQuery } from '@/hooks/queries/webhooks'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -20,8 +22,8 @@ export interface UseWebhookInfoReturn {
   isDisabled: boolean
   /** The webhook ID if it exists in the database */
   webhookId: string | undefined
-  /** Function to reactivate a disabled webhook */
-  reactivateWebhook: (webhookId: string) => Promise<void>
+  /** Reactivates a disabled webhook; absent when the viewer's permission group withholds it */
+  reactivateWebhook: ((webhookId: string) => Promise<void>) | undefined
 }
 
 /**
@@ -29,9 +31,14 @@ export interface UseWebhookInfoReturn {
  *
  * @param blockId - The ID of the block
  * @param workflowId - The current workflow ID
+ * @param workspaceId - The workspace whose permission group governs reactivation
  * @returns Webhook configuration status and details
  */
-export function useWebhookInfo(blockId: string, workflowId: string): UseWebhookInfoReturn {
+export function useWebhookInfo(
+  blockId: string,
+  workflowId: string,
+  workspaceId: string
+): UseWebhookInfoReturn {
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
 
   const isWebhookConfigured = useSubBlockStore(
@@ -72,6 +79,9 @@ export function useWebhookInfo(blockId: string, workflowId: string): UseWebhookI
   const isDisabled = isWebhookConfigured && webhook?.isActive === false
   const webhookId = isWebhookConfigured ? webhook?.id : undefined
 
+  const { data: permissions } = useUserPermissionConfig(isDisabled ? workspaceId : undefined)
+  const canReactivate = !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
+
   const reactivateMutation = useReactivateWebhook()
   const reactivateWebhook = useCallback(
     async (id: string) => {
@@ -90,6 +100,6 @@ export function useWebhookInfo(blockId: string, workflowId: string): UseWebhookI
     webhookPath,
     isDisabled,
     webhookId,
-    reactivateWebhook,
+    reactivateWebhook: canReactivate ? reactivateWebhook : undefined,
   }
 }

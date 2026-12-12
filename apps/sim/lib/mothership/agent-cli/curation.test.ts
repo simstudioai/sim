@@ -1,3 +1,4 @@
+import { resetEnvMock, setEnv } from '@sim/testing'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { permissionGroupsResolveMockFns } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -216,6 +217,37 @@ describe('curateBlockDetail', () => {
     it('drops to the declared default for a group that denies Auto', async () => {
       permissionConfig.current = { deniedModels: ['sim-auto'] }
       expect(await defaultFor()).toBe('claude-sonnet-5-5')
+    })
+
+    it("publishes the deployment's DEFAULT_MODEL where the built-in default would start", async () => {
+      setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+      try {
+        const selfHosted = agentWithAutoDefault()
+        selfHosted.inputSchema[0].defaultValue = 'claude-sonnet-5-5'
+        const result = await curateBlockDetail(ok(JSON.stringify(selfHosted)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
+          'bedrock/anthropic.claude-sonnet-5-5'
+        )
+
+        permissionConfig.current = { deniedModels: ['sim-auto'] }
+        expect(await defaultFor()).toBe('bedrock/anthropic.claude-sonnet-5-5')
+      } finally {
+        resetEnvMock()
+      }
+    })
+
+    it('drops a denied block-specific default to the built-in one, not DEFAULT_MODEL', async () => {
+      setEnv({ DEFAULT_MODEL: 'bedrock/anthropic.claude-sonnet-5-5' })
+      permissionConfig.current = { deniedModels: ['claude-sonnet-4-6'] }
+      try {
+        const pi = agentWithAutoDefault()
+        pi.id = 'pi'
+        pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
+        const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe('claude-sonnet-5-5')
+      } finally {
+        resetEnvMock()
+      }
     })
   })
 

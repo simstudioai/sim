@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { auth } from '@/lib/auth'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
+import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
@@ -17,10 +18,7 @@ import {
   isInstanceOrganizationMode,
 } from '@/lib/organizations/instance-org'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
-import {
-  invalidateAfterSessionRevocation,
-  revokeUserSessionsTx,
-} from '@/lib/organizations/members/revocation'
+import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteUserAccount } from '@/lib/users/account-deletion'
@@ -190,7 +188,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
             name: accountName(attributes),
           })
           if (emailChanged) {
-            await revokeUserSessionsTx(tx, { userId, organizationId: context.organizationId })
+            await revokeUserSessionsTx(tx, { userId })
             await revokeUserOAuthGrants(userId, tx)
           }
           /** A relinked account may still carry the suspension a lost deprovisioning left behind. */
@@ -298,10 +296,7 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
   afterSuccess: async ({ result, context }) => {
     /** A member provisioned already inactive had their sessions revoked inside the transaction. */
     if (!result.resource.active || result.emailChanged) {
-      invalidateAfterSessionRevocation({
-        userId: result.userId,
-        organizationId: context.organizationId,
-      })
+      invalidateMembershipCache(result.userId)
     }
     try {
       await applySessionPolicyToNewMember(result.userId, context.organizationId)

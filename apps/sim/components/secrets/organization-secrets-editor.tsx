@@ -40,13 +40,13 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
         {secrets.error ? (
           <SettingsQueryErrorState
             error={secrets.error}
-            fallback='Could not load secrets'
+            fallback='Failed to load secrets'
             isRetrying={secrets.isFetching}
             onRetry={() => void secrets.refetch()}
             variant='inline'
           />
         ) : (
-          <SettingsEmptyState variant='inline'>Loading secrets…</SettingsEmptyState>
+          <SettingsEmptyState variant='inline'>Loading secrets...</SettingsEmptyState>
         )}
       </SettingsPanel>
     )

@@ -1,11 +1,17 @@
-import { createExecutionContext, inputValidationMock, inputValidationMockFns } from '@sim/testing'
+import {
+  createExecutionContext,
+  createMockResponse,
+  inputValidationMock,
+  inputValidationMockFns,
+} from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/input-validation.server', () => inputValidationMock)
 
 import { executeMicrosoftWordTool } from '@/lib/internal/microsoft-word/execute-tool'
+import { isInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import type { InternalToolOperationCall } from '@/lib/internal/tool-operations/types'
-import { buildDocxFromContent } from '@/lib/microsoft-word/document.server'
+import { buildDocxFromContent, DOCX_MIME_TYPE } from '@/lib/microsoft-word/document.server'
 
 const { mockValidateUrlWithDNS, mockSecureFetchWithPinnedIP } = inputValidationMockFns
 
@@ -74,7 +80,7 @@ beforeEach(() => {
   })
 })
 
-async function executeTool(toolId: string, input: unknown): Promise<Response> {
+function runTool(toolId: string, input: unknown) {
   const request: InternalToolOperationCall = {
     toolId,
     input,
@@ -82,9 +88,27 @@ async function executeTool(toolId: string, input: unknown): Promise<Response> {
     context: createExecutionContext({ workflowId: 'workflow-1' }),
     requestId: 'request-1',
   }
-  const result = await executeMicrosoftWordTool(request)
+  return executeMicrosoftWordTool(request)
+}
+
+async function executeTool(toolId: string, input: unknown): Promise<Response> {
+  const result = await runTool(toolId, input)
   if (!(result instanceof Response)) throw new Error('Expected a JSON response')
   return result
+}
+
+const documentInput = { accessToken: 'token-123', documentId: 'doc-abc' }
+
+/** A Graph `driveItem` metadata response for a `.docx` of the given byte size. */
+function sizedItemResponse(size: number) {
+  return createMockResponse({
+    json: { id: 'doc-abc', name: 'report.docx', size, file: { mimeType: DOCX_MIME_TYPE } },
+  })
+}
+
+/** A failed Graph request carrying a Graph error body. */
+function graphErrorResponse(status: number, message: string) {
+  return createMockResponse({ status, json: { error: { code: 'error', message } } })
 }
 
 function executeAppend(input: typeof baseBody): Promise<Response> {
@@ -183,5 +207,71 @@ describe('Microsoft Word append operation', () => {
     expect(mockSecureFetchWithPinnedIP.mock.calls.some((call) => call[2]?.method === 'PUT')).toBe(
       false
     )
+  })
+})
+
+describe('Microsoft Word export PDF operation', () => {
+  it('names the 2 MB conversion limit when a larger document fails to convert', async () => {
+    mockSecureFetchWithPinnedIP
+      .mockResolvedValueOnce(sizedItemResponse(3 * 1024 * 1024))
+      .mockResolvedValueOnce(graphErrorResponse(406, 'Conversion failed'))
+
+    const response = await executeTool('microsoft_word_export_pdf', documentInput)
+
+    expect(response.status).toBe(406)
+    const data = (await response.json()) as { error: string }
+    expect(data.error).toMatch(/"report\.docx" is 3 MB/)
+    expect(data.error).toMatch(/2 MB limit/)
+    expect(data.error).toMatch(/Conversion failed/)
+  })
+
+  it.each([
+    { case: 'a document within the limit', size: 1024 * 1024, status: 406 },
+    { case: 'an expired token on a larger document', size: 3 * 1024 * 1024, status: 401 },
+  ])('passes a failure on $case through unchanged', async ({ size, status }) => {
+    mockSecureFetchWithPinnedIP
+      .mockResolvedValueOnce(sizedItemResponse(size))
+      .mockResolvedValueOnce(graphErrorResponse(status, 'Graph said no'))
+
+    const response = await executeTool('microsoft_word_export_pdf', documentInput)
+
+    expect(response.status).toBe(status)
+    const data = (await response.json()) as { error: string }
+    expect(data.error).toMatch(/Graph said no/)
+    expect(data.error).not.toMatch(/2 MB/)
+  })
+
+  it('still converts a document over 2 MB when Graph accepts it', async () => {
+    mockSecureFetchWithPinnedIP
+      .mockResolvedValueOnce(sizedItemResponse(3 * 1024 * 1024))
+      .mockResolvedValueOnce(await docxResponse())
+
+    const result = await runTool('microsoft_word_export_pdf', documentInput)
+
+    expect(isInternalToolFileResult(result)).toBe(true)
+    if (!isInternalToolFileResult(result)) return
+    expect(result.files[0]?.name).toBe('report.pdf')
+    expect(result.files[0]?.mimeType).toBe('application/pdf')
+  })
+})
+
+describe('Microsoft Word download operation', () => {
+  it('returns the original .docx bytes as a file', async () => {
+    const docx = await docxResponse()
+    const expectedBytes = Buffer.from(await docx.arrayBuffer())
+    mockSecureFetchWithPinnedIP
+      .mockResolvedValueOnce(sizedItemResponse(expectedBytes.length))
+      .mockResolvedValueOnce(docx)
+
+    const result = await runTool('microsoft_word_download', documentInput)
+
+    expect(isInternalToolFileResult(result)).toBe(true)
+    if (!isInternalToolFileResult(result)) return
+    expect(result.files[0]?.name).toBe('report.docx')
+    expect(result.files[0]?.mimeType).toBe(DOCX_MIME_TYPE)
+    expect(Buffer.compare(result.files[0]?.buffer ?? Buffer.alloc(0), expectedBytes)).toBe(0)
+    const contentCall = mockSecureFetchWithPinnedIP.mock.calls[1]
+    expect(contentCall?.[0]).toMatch(/\/items\/doc-abc\/content$/)
+    expect(contentCall?.[2]?.stripAuthOnRedirect).toBe(true)
   })
 })

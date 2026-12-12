@@ -287,3 +287,137 @@ describe('root path routing', () => {
     expect(root('?home', SESSION_COOKIE).headers.get('location')).toBeNull()
   })
 })
+
+describe('cookie-authenticated API mutations from other origins', () => {
+  afterEach(() => setEnv({ TRUSTED_ORIGINS: undefined, BROWSER_EXTENSION_IDS: undefined }))
+
+  const SESSION_COOKIE = 'better-auth.session_token=session-token.signature'
+  const mutate = (headers: Record<string, string>, method = 'POST') =>
+    proxy(
+      new NextRequest('https://app.sim.test/api/workspaces', {
+        method,
+        headers: { 'content-type': 'text/plain', ...headers },
+        body: method === 'DELETE' ? undefined : '{"name":"Forged"}',
+      })
+    )
+
+  it.each([
+    ['a sibling subdomain', { 'sec-fetch-site': 'same-site', origin: 'https://evil.sim.test' }],
+    ['another site', { 'sec-fetch-site': 'cross-site', origin: 'https://attacker.example' }],
+    ['a sandboxed frame', { 'sec-fetch-site': 'cross-site', origin: 'null' }],
+    ['a sibling subdomain without Origin', { 'sec-fetch-site': 'same-site' }],
+    ['an older browser sending only Origin', { origin: 'https://evil.sim.test' }],
+  ])('refuses a session mutation from %s', async (_, headers) => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const response = await mutate({ cookie: SESSION_COOKIE, ...headers }, method)
+      expect(response.status).toBe(403)
+    }
+  })
+
+  it.each([
+    ['the app itself', { 'sec-fetch-site': 'same-origin', origin: 'https://app.sim.test' }],
+    ['the address bar or desktop main process', { 'sec-fetch-site': 'none' }],
+    ['a client that is not a browser page', {}],
+    [
+      'the app served on its own host behind a proxy',
+      {
+        'sec-fetch-site': 'same-site',
+        origin: 'http://alias.sim.test',
+        'x-forwarded-host': 'alias.sim.test',
+        'x-forwarded-proto': 'http',
+      },
+    ],
+  ])('lets a session mutation from %s through', async (_, headers) => {
+    const response = await mutate({ cookie: SESSION_COOKIE, ...headers })
+    expect(response.status).toBe(200)
+  })
+
+  it('lets an origin in TRUSTED_ORIGINS through', async () => {
+    setEnv({ TRUSTED_ORIGINS: 'https://www.sim.test, https://other.sim.test' })
+    const response = await mutate({
+      cookie: SESSION_COOKIE,
+      'sec-fetch-site': 'same-site',
+      origin: 'https://other.sim.test',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  it("lets the deployment's own browser extension through", async () => {
+    setEnv({ BROWSER_EXTENSION_IDS: 'abcdefghijklmnopabcdefghijklmnop' })
+    const response = await mutate({
+      cookie: SESSION_COOKIE,
+      'sec-fetch-site': 'cross-site',
+      origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  it('leaves requests without a session cookie to their own authentication', async () => {
+    const response = await mutate({
+      'sec-fetch-site': 'cross-site',
+      origin: 'https://customer.example',
+      authorization: 'Bearer token',
+    })
+    expect(response.status).toBe(200)
+  })
+
+  const post = (path: string, cookie: string, site = 'same-site') =>
+    proxy(
+      new NextRequest(`https://app.sim.test${path}`, {
+        method: 'POST',
+        headers: { cookie, 'sec-fetch-site': site, origin: 'https://portal.sim.test' },
+      })
+    )
+
+  it.each([
+    ['a public chat', '/api/chat/support'],
+    ['a SAML sign-in callback', '/api/auth/sso/saml2/callback/okta'],
+    ['a webhook trigger', '/api/webhooks/trigger/inbound'],
+  ])('lets another page post to %s, without the session', (_, path) => {
+    const response = post(path, `chat_auth_1=kept; ${SESSION_COOKIE}; __Secure-${SESSION_COOKIE}`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('x-middleware-override-headers')?.split(',')).toContain('cookie')
+    expect(response.headers.get('x-middleware-request-cookie')).toBe('chat_auth_1=kept')
+  })
+
+  it("keeps the session on the app's own chat page", () => {
+    const response = post('/api/chat/support', SESSION_COOKIE, 'same-origin')
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it.each(['/api/chat/manage/1', '/api/auth/sign-out', '/api/webhooks'])(
+    'still refuses another page posting to %s',
+    (path) => {
+      expect(post(path, SESSION_COOKIE).status).toBe(403)
+    }
+  )
+
+  it.each([
+    ['an API key', { 'x-api-key': 'sk-sim-key' }],
+    ['a bearer token', { authorization: 'Bearer token' }],
+  ])(
+    'leaves a request authenticated by %s to that credential, cookie or not',
+    async (_, headers) => {
+      const response = await mutate({
+        cookie: SESSION_COOKIE,
+        'sec-fetch-site': 'cross-site',
+        origin: 'https://customer.example',
+        ...headers,
+      })
+      expect(response.status).toBe(200)
+    }
+  )
+
+  it('leaves reads alone', async () => {
+    const response = await proxy(
+      new NextRequest('https://app.sim.test/api/workspaces', {
+        headers: {
+          cookie: SESSION_COOKIE,
+          'sec-fetch-site': 'same-site',
+          origin: 'https://evil.sim.test',
+        },
+      })
+    )
+    expect(response.status).toBe(200)
+  })
+})

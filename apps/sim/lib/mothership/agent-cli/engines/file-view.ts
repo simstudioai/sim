@@ -126,7 +126,7 @@ export const fileViewCommand: AgentCliEngine = {
           { ...attachment, path: reference, source: 'upload' },
           { ...flags, render: true },
           {},
-          runtime.signal
+          runtime
         )
       }
       const { metadata, ...result } = await readFileVisual(reference, runtime, flags)

@@ -325,9 +325,7 @@ export const MothershipView = memo(
             )}
             {!active && (
               <div className='flex h-full items-center justify-center text-[var(--text-muted)] text-sm'>
-                {workspaceId
-                  ? 'Click "+" above to add a resource'
-                  : 'Open a resource from the conversation'}
+                {workspaceId ? 'No resource open' : 'Open a resource from the chat'}
               </div>
             )}
           </div>
@@ -367,7 +365,7 @@ function ScopedResourceContent({
       return <TerminalSession scopeId={props.desktopScopeId} visible={props.visible ?? true} />
     return (
       <div role='status' className='p-4 text-[var(--text-muted)] text-sm'>
-        This resource has no workspace address.
+        This resource is unavailable.
       </div>
     )
   }

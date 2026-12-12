@@ -84,10 +84,10 @@ export function McpOperationPolicyEditor({
       )}
       <p className='text-[var(--text-tertiary)] text-caption'>
         {policy.mode === 'all'
-          ? 'All tools available to the authorized connection can run.'
+          ? 'All tools available to this connection can run.'
           : policy.mode === 'allow'
-            ? 'Only these exact tool names can run on the resolved connection. An empty list grants no access.'
-            : 'These exact tool names cannot run on the resolved connection.'}
+            ? 'Only these tools can run. An empty list allows none.'
+            : 'These tools cannot run.'}
       </p>
     </div>
   )

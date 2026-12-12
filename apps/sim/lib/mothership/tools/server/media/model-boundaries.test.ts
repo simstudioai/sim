@@ -1,3 +1,4 @@
+import { envFlagsMockFns, resetEnvFlagsMock } from '@sim/testing'
 import { workspaceFileSecretProvenanceMock } from '@sim/testing/mocks/workspace-file-secret-provenance.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { observeServiceCosts } from '@/lib/mothership/billing/service-observer'
@@ -95,6 +96,26 @@ describe('Mothership media model boundaries', () => {
         model: 'music-model',
       })
     )
+  })
+
+  it('sends nothing to fal when ALLOWED_MODEL_PROVIDERS leaves it out', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    try {
+      const context = contextWithSecrets([])
+      for (const result of [
+        await generateVideoServerTool.execute({ prompt: 'video' }, context),
+        await generateAudioServerTool.execute({ prompt: 'audio', type: 'music' }, context),
+      ]) {
+        expect(result).toMatchObject({
+          success: false,
+          message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS does not include falai'),
+        })
+      }
+      expect(mockGenerateFalVideo).not.toHaveBeenCalled()
+      expect(mockGenerateFalAudio).not.toHaveBeenCalled()
+    } finally {
+      resetEnvFlagsMock()
+    }
   })
 
   it('meters image, video and audio at their provider boundary before file persistence', async () => {

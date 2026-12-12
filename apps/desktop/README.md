@@ -34,6 +34,7 @@ src/main/           # main process (bundled to dist/main.cjs)
   terminal/         # the agent terminal: PTY sessions, tmux, shell integration
   browser-credentials/ # saved passwords, OS-auth gated, safeStorage at rest
   browser-sites/    # imported site directory, safeStorage at rest
+  meetings/         # the meeting recorder (below)
   browser-import/   # one-shot import of profiles, cookies and passwords
 src/preload/        # isolated renderer bridges
   index.ts          # hosted-app contextBridge IPC bridge (dist/preload.cjs)
@@ -184,6 +185,19 @@ Generated HTML remains inside its `allow-scripts` sandbox. The driver can inspec
 interact with inline frames through isolated Chromium worlds, including out-of-process
 frames; it does not grant those pages access to the parent app. These shell changes
 require a desktop update, not just a hosted web deployment.
+
+### Meeting recorder
+
+On macOS 14.2 and later the shell records meetings (`src/main/meetings/`). The main process owns the recording, so no page can interrupt one by reloading or closing; pages start, control and follow it through `simDesktop.meetings`.
+
+- `recorder.ts` is the state machine. It makes every Sim request itself, with the app session, and follows what Sim answers.
+- `outbox.ts` keeps unsent lines per account, encrypted with `safeStorage`, until Sim has them: text only, deleted at sign-out, when another account signs in, and after seven days. A session that ends by itself leaves them for the person's return. `uploader.ts` empties it, sending a meeting's Stop last.
+- `capture-window.ts` hosts a hidden window (`src/renderer/recorder/`) that hears the microphone and the call and streams both to speech-to-text. It has a session of its own, the only one allowed to capture this Mac's sound; the app's and the built-in browser's permissions are unchanged.
+- `feature.ts` puts the rest around it: the recording pill, the consent reminder, tray items, notifications, shortcuts and call detection. All of it stays hidden until Sim says this person may record (`access.ts`).
+- `window.ts` hosts the meeting's floating window, the web app's `/o/<organization>/meetings/<meeting>/live`. Its preload gives that page `window.simMeetingWindow` (see `SimMeetingWindowApi`) and nothing else; where the page does not exist, the meeting's own page opens in a full window instead.
+- `native/audio-use.mm` lists the processes using a microphone or playing sound, from Core Audio. It hears nothing and needs no permission. `call-watcher.ts` decides what is a call; if the module cannot load, nothing else is affected.
+
+`bun run capture-test` finds out how call-audio capture behaves on a Mac. It packages a small app under its own bundle id, because macOS gives audio permissions to whichever process is responsible for the request: an unpackaged run from a terminal would test the terminal's.
 
 ### Local filesystem access
 
