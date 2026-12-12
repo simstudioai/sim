@@ -191,7 +191,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'https://www.googleapis.com/auth/admin.directory.user':
     'Create, update, suspend, and delete Google Workspace users',
   'https://www.googleapis.com/auth/admin.directory.user.security':
-    'Sign users out, revoke app access, and manage 2-Step Verification and backup codes',
+    'Sign users out, revoke app access, turn off 2-Step Verification, and invalidate backup codes',
   'https://www.googleapis.com/auth/admin.directory.orgunit':
     'Manage Google Workspace organizational units',
   'https://www.googleapis.com/auth/apps.licensing': 'Assign and remove Google product licenses',

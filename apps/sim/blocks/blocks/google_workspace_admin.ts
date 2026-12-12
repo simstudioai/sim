@@ -22,8 +22,6 @@ const USER_KEY_OPERATIONS = [
   'google_workspace_admin_list_user_tokens',
   'google_workspace_admin_revoke_user_token',
   'google_workspace_admin_turn_off_2sv',
-  'google_workspace_admin_list_backup_codes',
-  'google_workspace_admin_generate_backup_codes',
   'google_workspace_admin_invalidate_backup_codes',
 ]
 
@@ -68,7 +66,7 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
   description: 'Manage Google Workspace users, sign-in security, licenses, and data transfers',
   authMode: AuthMode.OAuth,
   longDescription:
-    "Create, update, suspend, delete, and restore Google Workspace users, reset passwords, sign users out, revoke app access, turn off 2-Step Verification, manage backup codes and org units, assign and remove licenses, and transfer a user's data to someone else. Connects with a Google admin account or a service account with domain-wide delegation; each operation asks only for the scope it needs.",
+    "Create, update, suspend, delete, and restore Google Workspace users, reset passwords, sign users out, revoke app access, turn off 2-Step Verification, invalidate backup codes, manage org units, assign and remove licenses, and transfer a user's data to someone else. Connects with a Google admin account or a service account with domain-wide delegation; each operation asks only for the scope it needs.",
   docsLink: 'https://docs.sim.ai/integrations/google_workspace_admin',
   category: 'tools',
   integrationType: IntegrationType.Security,
@@ -109,12 +107,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
         ],
         google_workspace_admin_turn_off_2sv: [
           { text: 'Turn off 2-Step Verification for', field: 'userKey', core: true },
-        ],
-        google_workspace_admin_list_backup_codes: [
-          { text: 'List backup codes of', field: 'userKey', core: true },
-        ],
-        google_workspace_admin_generate_backup_codes: [
-          { text: 'Generate backup codes for', field: 'userKey', core: true },
         ],
         google_workspace_admin_invalidate_backup_codes: [
           { text: 'Invalidate backup codes of', field: 'userKey', core: true },
@@ -186,8 +178,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
         { label: 'List App Access', id: 'google_workspace_admin_list_user_tokens' },
         { label: 'Revoke App Access', id: 'google_workspace_admin_revoke_user_token' },
         { label: 'Turn Off 2-Step Verification', id: 'google_workspace_admin_turn_off_2sv' },
-        { label: 'List Backup Codes', id: 'google_workspace_admin_list_backup_codes' },
-        { label: 'Generate Backup Codes', id: 'google_workspace_admin_generate_backup_codes' },
         {
           label: 'Invalidate Backup Codes',
           id: 'google_workspace_admin_invalidate_backup_codes',
@@ -649,8 +639,6 @@ Return ONLY the query string.`,
       'google_workspace_admin_list_user_tokens',
       'google_workspace_admin_revoke_user_token',
       'google_workspace_admin_turn_off_2sv',
-      'google_workspace_admin_list_backup_codes',
-      'google_workspace_admin_generate_backup_codes',
       'google_workspace_admin_invalidate_backup_codes',
       'google_workspace_admin_list_org_units',
       'google_workspace_admin_get_org_unit',
@@ -755,10 +743,6 @@ Return ONLY the query string.`,
     tokens: {
       type: 'json',
       description: 'Apps with access, for List App Access ([{clientId, displayText, scopes}])',
-    },
-    verificationCodes: {
-      type: 'json',
-      description: 'Unused backup codes, for List Backup Codes. Each one signs the user in once',
     },
     orgUnit: {
       type: 'json',

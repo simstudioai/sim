@@ -1169,6 +1169,8 @@ const GOOGLE_SLIDES_TOOL_IDS = ['google_slides_export_presentation'] as const
 
 const GOOGLE_VAULT_TOOL_IDS = ['google_vault_download_export_file'] as const
 
+const GOOGLE_WORKSPACE_ADMIN_TOOL_IDS = ['google_workspace_admin_update_user'] as const
+
 const GOOGLE_DRIVE_TOOL_IDS = [
   'google_drive_download',
   'google_drive_export',
@@ -1865,6 +1867,10 @@ registerFamily(handlerLoaders, GOOGLE_SLIDES_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, GOOGLE_VAULT_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-vault/execute-tool')).executeGoogleVaultTool
+})
+registerFamily(handlerLoaders, GOOGLE_WORKSPACE_ADMIN_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/google-workspace-admin/execute-tool'))
+    .executeGoogleWorkspaceAdminTool
 })
 registerFamily(handlerLoaders, GOOGLE_DRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-drive/execute-tool')).executeGoogleDriveTool

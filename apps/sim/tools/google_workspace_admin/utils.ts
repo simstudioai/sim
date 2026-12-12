@@ -101,33 +101,92 @@ export interface GoogleWorkspaceUserProfileParams {
   customSchemas?: Record<string, unknown> | string
 }
 
+/** Whether any param needs the user's current `relations` or `organizations` to merge into. */
+export function needsExistingProfileLists(params: GoogleWorkspaceUserProfileParams): boolean {
+  return Boolean(
+    params.managerEmail?.trim() || params.department?.trim() || params.jobTitle?.trim()
+  )
+}
+
 /**
- * Builds the User fields for the shared profile params. Google replaces a whole array on
- * update, so a manager replaces the user's `relations` list and a department or job title
- * replaces their `organizations` list; the param descriptions say so.
+ * Builds the User fields for the shared profile params. Google replaces a whole list on update,
+ * so `existing` (the user as Google returns it) supplies the entries to keep: a manager replaces
+ * only the first `manager` relation, and a department or job title changes only the primary
+ * organization. Every other entry is sent back unchanged. On create there is nothing to keep.
  */
 export function buildUserProfileFields(
-  params: GoogleWorkspaceUserProfileParams
+  params: GoogleWorkspaceUserProfileParams,
+  existing?: unknown
 ): Record<string, unknown> {
   const fields: Record<string, unknown> = {}
+  const current = toRecord(existing)
   const managerEmail = params.managerEmail?.trim()
   if (managerEmail) {
-    fields.relations = [{ type: 'manager', value: managerEmail }]
+    const relations = [...toArray(current.relations)]
+    const manager = { type: 'manager', value: managerEmail }
+    const index = relations.findIndex((relation) => toRecord(relation).type === 'manager')
+    if (index === -1) relations.push(manager)
+    else relations[index] = manager
+    fields.relations = relations
   }
   const department = params.department?.trim()
   const jobTitle = params.jobTitle?.trim()
   if (department || jobTitle) {
-    fields.organizations = [
-      {
-        primary: true,
-        ...(department ? { department } : {}),
-        ...(jobTitle ? { title: jobTitle } : {}),
-      },
-    ]
+    const organizations = [...toArray(current.organizations)]
+    const changes = {
+      ...(department ? { department } : {}),
+      ...(jobTitle ? { title: jobTitle } : {}),
+    }
+    const index = organizations.findIndex((org) => toRecord(org).primary === true)
+    if (index === -1) organizations.push({ primary: true, ...changes })
+    else organizations[index] = { ...toRecord(organizations[index]), ...changes }
+    fields.organizations = organizations
   }
   const customSchemas = parseJsonObject(params.customSchemas, 'customSchemas')
   if (customSchemas) fields.customSchemas = customSchemas
   return fields
+}
+
+/** The params Update User reads, as the operation receives them. */
+export interface GoogleWorkspaceUpdateUserFields extends GoogleWorkspaceUserProfileParams {
+  primaryEmail?: string
+  givenName?: string
+  familyName?: string
+  orgUnitPath?: string
+  recoveryEmail?: string
+  recoveryPhone?: string
+}
+
+/**
+ * The PATCH body for Update User. `existing` is the user before the change, needed only when
+ * {@link needsExistingProfileLists} says a list must be merged. Throws when nothing would change.
+ */
+export function buildUpdateUserBody(
+  params: GoogleWorkspaceUpdateUserFields,
+  existing?: unknown
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  const primaryEmail = params.primaryEmail?.trim()
+  const givenName = params.givenName?.trim()
+  const familyName = params.familyName?.trim()
+  const orgUnitPath = params.orgUnitPath?.trim()
+  const recoveryEmail = params.recoveryEmail?.trim()
+  const recoveryPhone = params.recoveryPhone?.trim()
+  if (primaryEmail) body.primaryEmail = primaryEmail
+  if (givenName || familyName) {
+    body.name = {
+      ...(givenName ? { givenName } : {}),
+      ...(familyName ? { familyName } : {}),
+    }
+  }
+  if (orgUnitPath) body.orgUnitPath = orgUnitPath
+  if (recoveryEmail) body.recoveryEmail = recoveryEmail
+  if (recoveryPhone) body.recoveryPhone = recoveryPhone
+  Object.assign(body, buildUserProfileFields(params, existing))
+  if (Object.keys(body).length === 0) {
+    throw new Error('Set at least one field to update')
+  }
+  return body
 }
 
 /** The User fields the user tools return, as documented on the Directory API User resource. */

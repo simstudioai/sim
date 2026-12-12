@@ -4594,8 +4594,6 @@ const toolIds: string[] = JSON.parse(
 ,\
 "google_workspace_admin_delete_user"\
 ,\
-"google_workspace_admin_generate_backup_codes"\
-,\
 "google_workspace_admin_get_data_transfer"\
 ,\
 "google_workspace_admin_get_license"\
@@ -4605,8 +4603,6 @@ const toolIds: string[] = JSON.parse(
 "google_workspace_admin_get_user"\
 ,\
 "google_workspace_admin_invalidate_backup_codes"\
-,\
-"google_workspace_admin_list_backup_codes"\
 ,\
 "google_workspace_admin_list_data_transfers"\
 ,\

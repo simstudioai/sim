@@ -4,24 +4,17 @@ import {
   USER_OUTPUT,
   USER_PROFILE_PARAMS,
 } from '@/tools/google_workspace_admin/types'
-import {
-  adminHeaders,
-  buildUserProfileFields,
-  GOOGLE_WORKSPACE_ADMIN_SCOPES,
-  mapUser,
-  readJson,
-  userPath,
-} from '@/tools/google_workspace_admin/utils'
-import type { ToolConfig } from '@/tools/types'
+import { GOOGLE_WORKSPACE_ADMIN_SCOPES } from '@/tools/google_workspace_admin/utils'
+import type { InternalToolConfig } from '@/tools/types'
 
-export const updateUserTool: ToolConfig<
+export const updateUserTool: InternalToolConfig<
   GoogleWorkspaceAdminUpdateUserParams,
   GoogleWorkspaceAdminUserResponse
 > = {
   id: 'google_workspace_admin_update_user',
   name: 'Google Workspace Update User',
   description:
-    "Change a Google Workspace user's name, primary email, org unit, recovery details, manager, department, job title, or custom fields. Fields left blank are unchanged",
+    "Change a Google Workspace user's name, primary email, org unit, recovery details, manager, department, job title, or custom fields. Fields left blank are unchanged, and the user's other relations and organizations are kept",
   version: '1.0.0',
   effect: 'write',
 
@@ -83,38 +76,21 @@ export const updateUserTool: ToolConfig<
     ...USER_PROFILE_PARAMS,
   },
 
-  request: {
-    url: (params) => userPath(params.userKey),
-    method: 'PATCH',
-    headers: adminHeaders,
-    body: (params) => {
-      const body: Record<string, unknown> = {}
-      const primaryEmail = params.primaryEmail?.trim()
-      const givenName = params.givenName?.trim()
-      const familyName = params.familyName?.trim()
-      const orgUnitPath = params.orgUnitPath?.trim()
-      const recoveryEmail = params.recoveryEmail?.trim()
-      const recoveryPhone = params.recoveryPhone?.trim()
-      if (primaryEmail) body.primaryEmail = primaryEmail
-      if (givenName || familyName) {
-        body.name = {
-          ...(givenName ? { givenName } : {}),
-          ...(familyName ? { familyName } : {}),
-        }
-      }
-      if (orgUnitPath) body.orgUnitPath = orgUnitPath
-      if (recoveryEmail) body.recoveryEmail = recoveryEmail
-      if (recoveryPhone) body.recoveryPhone = recoveryPhone
-      Object.assign(body, buildUserProfileFields(params))
-      if (Object.keys(body).length === 0) {
-        throw new Error('Set at least one field to update')
-      }
-      return body
-    },
-  },
-
-  transformResponse: async (response) => {
-    return { success: true, output: { user: mapUser(await readJson(response)) } }
+  operation: {
+    input: (params) => ({
+      accessToken: params.accessToken,
+      userKey: params.userKey,
+      primaryEmail: params.primaryEmail,
+      givenName: params.givenName,
+      familyName: params.familyName,
+      orgUnitPath: params.orgUnitPath,
+      recoveryEmail: params.recoveryEmail,
+      recoveryPhone: params.recoveryPhone,
+      managerEmail: params.managerEmail,
+      department: params.department,
+      jobTitle: params.jobTitle,
+      customSchemas: params.customSchemas,
+    }),
   },
 
   outputs: {

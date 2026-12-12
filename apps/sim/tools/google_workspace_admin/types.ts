@@ -162,10 +162,6 @@ export interface GoogleWorkspaceAdminListTokensResponse extends ToolResponse {
   }
 }
 
-export interface GoogleWorkspaceAdminListBackupCodesResponse extends ToolResponse {
-  output: { verificationCodes: string[] }
-}
-
 export interface GoogleWorkspaceAdminOrgUnitResponse extends ToolResponse {
   output: { orgUnit: GoogleWorkspaceOrgUnit }
 }
@@ -407,29 +403,29 @@ export const MESSAGE_OUTPUT: OutputProperty = {
 
 /**
  * Params create and update share for the manager, department, job title, and custom
- * schema fields. Google replaces a whole list on update, so each description says which
- * list it replaces.
+ * schema fields.
  */
 export const USER_PROFILE_PARAMS: ToolConfig['params'] = {
   managerEmail: {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
-    description: "Manager's email address. On update this replaces the user's whole relations list",
+    description:
+      "Manager's email address. On update this replaces the user's manager relation and keeps their other relations",
   },
   department: {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
     description:
-      "Department. On update, department and job title replace the user's whole organizations list, so set both",
+      "Department. On update this changes the user's primary organization and keeps its other fields and the other organizations",
   },
   jobTitle: {
     type: 'string',
     required: false,
     visibility: 'user-or-llm',
     description:
-      "Job title. On update, department and job title replace the user's whole organizations list, so set both",
+      "Job title. On update this changes the user's primary organization and keeps its other fields and the other organizations",
   },
   customSchemas: {
     type: 'json',
