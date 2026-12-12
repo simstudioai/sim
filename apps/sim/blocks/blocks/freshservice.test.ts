@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { FreshserviceBlock } from '@/blocks/blocks/freshservice'
 import {
+  freshserviceUpdateArticleTool,
+  freshserviceUpdateAssetTool,
+  freshserviceUpdateChangeTool,
+  freshserviceUpdateProblemTool,
+  freshserviceUpdateReleaseTool,
   freshserviceUpdateRequestedItemTool,
+  freshserviceUpdateRequesterTool,
   freshserviceUpdateTaskTool,
   freshserviceUpdateTicketTool,
 } from '@/tools/freshservice'
@@ -61,6 +67,54 @@ describe('Freshservice updates from an untouched form', () => {
     })
     expect(body).toEqual({ quantity: 2 })
   })
+})
+
+describe('Freshservice record updates from an untouched form', () => {
+  it.each([
+    [
+      'update_problem',
+      freshserviceUpdateProblemTool,
+      { problemId: '1' },
+      'subject',
+      { subject: 'New' },
+    ],
+    [
+      'update_change',
+      freshserviceUpdateChangeTool,
+      { changeId: '1' },
+      'subject',
+      { subject: 'New' },
+    ],
+    [
+      'update_release',
+      freshserviceUpdateReleaseTool,
+      { releaseId: '1' },
+      'subject',
+      { subject: 'New' },
+    ],
+    ['update_asset', freshserviceUpdateAssetTool, { assetId: '1' }, 'name', { name: 'New' }],
+    [
+      'update_requester',
+      freshserviceUpdateRequesterTool,
+      { personId: '1' },
+      'jobTitle',
+      { job_title: 'New' },
+    ],
+    [
+      'update_article',
+      freshserviceUpdateArticleTool,
+      { articleId: '1' },
+      'articleTitle',
+      { title: 'New' },
+    ],
+  ] as const)(
+    '%s sends only the field the user filled in',
+    (operation, tool, ids, field, expected) => {
+      const params = mapped({ ...untouchedValues(operation), ...ids, [field]: 'New' })
+      const body = tool.request?.body?.({ ...AUTH, ...params } as never)
+      expect(body).toEqual(expected)
+    }
+  )
 })
 
 describe('Freshservice tool calls', () => {

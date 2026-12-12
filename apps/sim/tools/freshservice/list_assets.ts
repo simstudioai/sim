@@ -19,6 +19,11 @@ import {
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
 
+/** Freshservice cannot sort searched or filtered assets. */
+function sortable(params: FreshserviceListAssetsParams): boolean {
+  return !params.search?.trim() && !params.filter?.trim()
+}
+
 export const freshserviceListAssetsTool: ToolConfig<
   FreshserviceListAssetsParams,
   FreshserviceAssetsPageResponse
@@ -97,8 +102,8 @@ export const freshserviceListAssetsTool: ToolConfig<
         filter: params.filter?.trim() ? freshserviceQuery(params.filter) : undefined,
         include: params.includeTypeFields ? 'type_fields' : undefined,
         trashed: params.trashed || undefined,
-        order_by: params.orderBy,
-        order_type: params.orderType,
+        order_by: sortable(params) ? params.orderBy : undefined,
+        order_type: sortable(params) ? params.orderType : undefined,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         ...freshserviceQueryPage(params, Boolean(params.search?.trim() || params.filter?.trim())),
       }),

@@ -10,9 +10,11 @@ import {
   FRESHSERVICE_OAUTH,
   FRESHSERVICE_READ,
   freshserviceNextPage,
+  freshserviceNextPageByCount,
+  freshserviceNextPageOf,
   freshserviceNumber,
-  freshservicePage,
   freshserviceQuery,
+  freshserviceQueryPage,
   freshserviceUrl,
   mapFreshservice,
 } from '@/tools/freshservice/utils'
@@ -90,10 +92,10 @@ export const freshserviceListChangesTool: ToolConfig<
         order_by: params.orderBy,
         order_type: params.orderType,
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
-        ...freshservicePage(params),
+        ...freshserviceQueryPage(params, Boolean(params.query?.trim())),
       }),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const data = toRecord(await response.json())
     return {
       success: true,
@@ -101,7 +103,12 @@ export const freshserviceListChangesTool: ToolConfig<
         changes: toArray(data.changes).map((entry) =>
           mapFreshservice(entry, FRESHSERVICE_CHANGE_PROPERTIES)
         ),
-        nextPage: freshserviceNextPage(response),
+        nextPage:
+          freshserviceNextPage(response) ??
+          (params?.query?.trim()
+            ? (freshserviceNextPageOf(data.total, params.page) ??
+              freshserviceNextPageByCount(toArray(data.changes).length, params.page))
+            : null),
       },
     }
   },

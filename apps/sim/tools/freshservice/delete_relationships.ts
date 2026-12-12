@@ -12,6 +12,13 @@ import {
 } from '@/tools/freshservice/utils'
 import type { ToolConfig } from '@/tools/types'
 
+/** A delete with no IDs must never be sent. */
+function requiredIds(value: string): string {
+  const ids = freshserviceIds(value, 'relationshipIds') ?? []
+  if (ids.length === 0) throw new Error('relationshipIds must list at least one ID')
+  return ids.join(',')
+}
+
 export const freshserviceDeleteRelationshipsTool: ToolConfig<
   FreshserviceDeleteRelationshipsParams,
   FreshserviceRelationshipIdsResponse
@@ -36,7 +43,7 @@ export const freshserviceDeleteRelationshipsTool: ToolConfig<
     ...FRESHSERVICE_WRITE,
     url: (params) =>
       freshserviceUrl(params.domain, '/relationships', {
-        ids: freshserviceIds(params.relationshipIds, 'relationshipIds')?.join(','),
+        ids: requiredIds(params.relationshipIds),
       }),
     method: 'DELETE',
   },

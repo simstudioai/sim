@@ -39,7 +39,12 @@ export const freshserviceCreateRelationshipsTool: ToolConfig<
     ...FRESHSERVICE_WRITE,
     url: (params) => freshserviceUrl(params.domain, '/relationships/bulk-create'),
     method: 'POST',
-    body: (params) => ({ relationships: freshserviceArray(params.relationships, 'relationships') }),
+    body: (params) => {
+      const relationships = freshserviceArray(params.relationships, 'relationships') ?? []
+      if (relationships.length === 0)
+        throw new Error('relationships must list at least one relationship')
+      return { relationships }
+    },
   },
   transformResponse: async (response) => {
     const data = toRecord(await response.json())

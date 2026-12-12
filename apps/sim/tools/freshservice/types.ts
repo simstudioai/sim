@@ -587,6 +587,8 @@ export interface FreshserviceAddRecordNoteParams extends FreshserviceAuthParams 
 }
 
 export interface FreshserviceListRecordNotesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
   recordType: string
   recordId: string
 }
@@ -656,14 +658,21 @@ export interface FreshserviceListAssetTypeFieldsParams extends FreshserviceAuthP
 }
 
 export interface FreshserviceListAssetRequestsParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
   assetId: string
 }
 
 export interface FreshserviceListAssetRelationshipsParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
   assetId: string
 }
 
-export interface FreshserviceListRelationshipTypesParams extends FreshserviceAuthParams {}
+export interface FreshserviceListRelationshipTypesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
 
 export interface FreshserviceCreateRelationshipsParams extends FreshserviceAuthParams {
   relationships: unknown[] | string
@@ -780,7 +789,10 @@ export interface FreshserviceListLocationsParams extends FreshserviceAuthParams 
   perPage?: number
 }
 
-export interface FreshserviceListWorkspacesParams extends FreshserviceAuthParams {}
+export interface FreshserviceListWorkspacesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
 
 export interface FreshserviceSearchArticlesParams extends FreshserviceAuthParams {
   searchTerm: string
@@ -794,6 +806,8 @@ export interface FreshserviceGetArticleParams extends FreshserviceAuthParams {
 }
 
 export interface FreshserviceListSolutionCategoriesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
   workspaceId?: number
 }
 
@@ -848,6 +862,8 @@ export interface FreshserviceGetLifecycleRequestParams extends FreshserviceAuthP
 }
 
 export interface FreshserviceListLifecycleRequestsParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
   requestType?: string
 }
 
@@ -907,12 +923,6 @@ export interface FreshserviceNoteResponse extends ToolResponse {
   }
 }
 
-export interface FreshserviceNotesResponse extends ToolResponse {
-  output: {
-    notes: FreshserviceRecord[]
-  }
-}
-
 export interface FreshserviceAssetsPageResponse extends ToolResponse {
   output: {
     assets: FreshserviceRecord[]
@@ -942,24 +952,6 @@ export interface FreshserviceAssetTypesPageResponse extends ToolResponse {
 export interface FreshserviceSectionsResponse extends ToolResponse {
   output: {
     sections: FreshserviceRecord[]
-  }
-}
-
-export interface FreshserviceRequestsResponse extends ToolResponse {
-  output: {
-    requests: FreshserviceRecord[]
-  }
-}
-
-export interface FreshserviceRelationshipsResponse extends ToolResponse {
-  output: {
-    relationships: FreshserviceRecord[]
-  }
-}
-
-export interface FreshserviceRelationshipTypesResponse extends ToolResponse {
-  output: {
-    relationshipTypes: FreshserviceRecord[]
   }
 }
 
@@ -1057,12 +1049,6 @@ export interface FreshserviceLocationsPageResponse extends ToolResponse {
   }
 }
 
-export interface FreshserviceWorkspacesResponse extends ToolResponse {
-  output: {
-    workspaces: FreshserviceRecord[]
-  }
-}
-
 export interface FreshserviceArticlesPageResponse extends ToolResponse {
   output: {
     articles: FreshserviceRecord[]
@@ -1073,12 +1059,6 @@ export interface FreshserviceArticlesPageResponse extends ToolResponse {
 export interface FreshserviceArticleResponse extends ToolResponse {
   output: {
     article: FreshserviceRecord
-  }
-}
-
-export interface FreshserviceCategoriesResponse extends ToolResponse {
-  output: {
-    categories: FreshserviceRecord[]
   }
 }
 
@@ -1095,14 +1075,57 @@ export interface FreshserviceLifecycleRequestResponse extends ToolResponse {
   }
 }
 
-export interface FreshserviceLifecycleRequestsResponse extends ToolResponse {
-  output: {
-    requests: FreshserviceRecord[]
-  }
-}
-
 export interface FreshserviceLifecycleTicketsResponse extends ToolResponse {
   output: {
     tickets: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceNotesPageResponse extends ToolResponse {
+  output: {
+    notes: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceLifecycleRequestsPageResponse extends ToolResponse {
+  output: {
+    requests: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceWorkspacesPageResponse extends ToolResponse {
+  output: {
+    workspaces: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRelationshipsPageResponse extends ToolResponse {
+  output: {
+    relationships: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRequestsPageResponse extends ToolResponse {
+  output: {
+    requests: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceCategoriesPageResponse extends ToolResponse {
+  output: {
+    categories: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRelationshipTypesPageResponse extends ToolResponse {
+  output: {
+    relationshipTypes: FreshserviceRecord[]
+    nextPage: number | null
   }
 }
