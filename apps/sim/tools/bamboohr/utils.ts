@@ -174,3 +174,58 @@ export function mapBambooHREmployee(value: unknown): BambooHREmployee {
     restrictedFields: toArray(employee._restrictedFields).map(String),
   }
 }
+
+/**
+ * Directory fields returned when none are named: identity and work contact details, which the
+ * directory publishes to every employee it is shared with. BambooHR does not document its directory
+ * field ids, so the missingFields output names any of these a company does not publish.
+ */
+export const BAMBOOHR_DIRECTORY_DEFAULT_FIELDS = [
+  'displayName',
+  'firstName',
+  'lastName',
+  'jobTitle',
+  'department',
+  'division',
+  'location',
+  'workEmail',
+  'supervisor',
+]
+
+/**
+ * Table columns returned when none are named. Other tables return only `date`, since their
+ * columns can hold pay, identity documents, or health data.
+ */
+const TABLE_DEFAULT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  jobInfo: ['date', 'location', 'department', 'division', 'jobTitle', 'reportsTo'],
+  employmentStatus: ['date', 'employmentStatus'],
+}
+
+/** Keeps only the named fields of a record, after the identifiers in `keep`. */
+export function pickBambooHRFields(
+  record: Record<string, unknown>,
+  fields: readonly string[],
+  keep: readonly string[] = []
+): Record<string, unknown> {
+  return Object.fromEntries(
+    [...keep, ...fields]
+      .filter((field) => Object.hasOwn(record, field))
+      .map((field) => [field, record[field]])
+  )
+}
+
+/** The fields to return: those named, or the default when none are. */
+export function bambooHRRequestedFields(value: unknown, fallback: readonly string[]): string[] {
+  const named = parseBambooHRNames(value)
+  return named.length > 0 ? named : [...fallback]
+}
+
+/** Projects table rows onto the columns asked for, keeping the row and employee IDs. */
+export function pickTableRow(params: { table?: string; fields?: string } | undefined) {
+  const table = params?.table?.trim() ?? ''
+  const fields = bambooHRRequestedFields(
+    params?.fields,
+    Object.hasOwn(TABLE_DEFAULT_FIELDS, table) ? TABLE_DEFAULT_FIELDS[table] : ['date']
+  )
+  return (row: unknown) => pickBambooHRFields(toRecord(row), fields, ['id', 'employeeId'])
+}

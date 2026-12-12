@@ -10,6 +10,8 @@ import {
   bambooHRId,
   bambooHRUrl,
   mapBambooHRPagination,
+  parseBambooHRNames,
+  pickBambooHRFields,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -18,13 +20,20 @@ export const bamboohrGetReportTool: ToolConfig<BambooHRGetReportParams, BambooHR
     id: 'bamboohr_get_report',
     name: 'BambooHR Get Report',
     description:
-      'Run a saved BambooHR report and get its rows. Every field saved in the report is returned and appears in run logs.',
+      'Run a saved BambooHR report and get its rows, with every field saved in the report or only those you name.',
     version: '1.0.0',
     effect: 'read',
     oauth: BAMBOOHR_OAUTH,
 
     params: {
       ...BAMBOOHR_AUTH_PARAMS,
+      fields: {
+        type: 'string',
+        required: false,
+        visibility: 'user-or-llm',
+        description:
+          'Report fields to return, comma-separated, named as in the fields output. Defaults to every field saved in the report. Values appear in run logs',
+      },
       reportId: {
         type: 'string',
         required: true,
@@ -56,8 +65,9 @@ export const bamboohrGetReportTool: ToolConfig<BambooHRGetReportParams, BambooHR
       retry: BAMBOOHR_READ_RETRY,
     },
 
-    transformResponse: async (response) => {
+    transformResponse: async (response, params) => {
       const { fields, data, pagination } = toRecord(await response.json())
+      const requested = parseBambooHRNames(params?.fields)
       return {
         success: true,
         output: {
@@ -67,7 +77,9 @@ export const bamboohrGetReportTool: ToolConfig<BambooHRGetReportParams, BambooHR
               name: toStringOrNull(name),
               label: toStringOrNull(label),
             })),
-          rows: toArray(data).map(toRecord),
+          rows: toArray(data)
+            .map(toRecord)
+            .map((row) => (requested.length > 0 ? pickBambooHRFields(row, requested) : row)),
           pagination: mapBambooHRPagination(pagination),
         },
       }

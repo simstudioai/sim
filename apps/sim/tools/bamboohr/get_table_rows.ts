@@ -1,4 +1,4 @@
-import { toArray, toRecord } from '@sim/utils/object'
+import { toArray } from '@sim/utils/object'
 import type { BambooHRGetTableRowsParams, BambooHRRowsResponse } from '@/tools/bamboohr/types'
 import {
   BAMBOOHR_AUTH_PARAMS,
@@ -7,6 +7,7 @@ import {
   bambooHRHeaders,
   bambooHRId,
   bambooHRUrl,
+  pickTableRow,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -25,6 +26,13 @@ export const bamboohrGetTableRowsTool: ToolConfig<
 
   params: {
     ...BAMBOOHR_AUTH_PARAMS,
+    fields: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data',
+    },
     employeeId: {
       type: 'string',
       required: true,
@@ -51,9 +59,9 @@ export const bamboohrGetTableRowsTool: ToolConfig<
     retry: BAMBOOHR_READ_RETRY,
   },
 
-  transformResponse: async (response) => ({
+  transformResponse: async (response, params) => ({
     success: true,
-    output: { rows: toArray(await response.json()).map(toRecord) },
+    output: { rows: toArray(await response.json()).map(pickTableRow(params)) },
   }),
 
   outputs: {

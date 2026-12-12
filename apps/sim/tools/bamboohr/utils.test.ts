@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { bamboohrGetTableRowsTool, bamboohrUpdateEmployeeTool } from '@/tools/bamboohr'
+import {
+  bamboohrGetDirectoryTool,
+  bamboohrGetReportTool,
+  bamboohrGetTableRowsTool,
+  bamboohrUpdateEmployeeTool,
+} from '@/tools/bamboohr'
 import { mapBambooHREmployee } from '@/tools/bamboohr/utils'
 
 const AUTH = { accessToken: 'token', domain: 'acme' }
@@ -31,4 +36,33 @@ it('drops the signed photo URL and reports the fields access hides', () => {
   })
   expect(JSON.stringify(employee)).not.toContain('photos.test')
   expect(employee).toMatchObject({ fields: { workEmail: null }, restrictedFields: ['workEmail'] })
+})
+
+describe('BambooHR record fields', () => {
+  it('returns only the fields asked for, or the default, from directory, report and table reads', async () => {
+    const respond = (body: unknown) => new Response(JSON.stringify(body))
+    const directory = await bamboohrGetDirectoryTool.transformResponse?.(
+      respond({
+        fields: [{ id: 'firstName' }, { id: 'homePhone' }],
+        employees: [{ id: '1', firstName: 'Ana', homePhone: '555', photoUrl: 'https://p.test' }],
+      }),
+      { ...AUTH }
+    )
+    expect(directory?.output).toMatchObject({ employees: [{ id: '1', firstName: 'Ana' }] })
+    expect(directory?.output.missingFields).toContain('workEmail')
+
+    const row = { id: '7', employeeId: '1', date: '2026-01-01', rate: '90000 USD' }
+    const table = await bamboohrGetTableRowsTool.transformResponse?.(respond([row]), {
+      ...AUTH,
+      employeeId: '1',
+      table: 'compensation',
+    })
+    expect(table?.output.rows).toEqual([{ id: '7', employeeId: '1', date: '2026-01-01' }])
+
+    const report = await bamboohrGetReportTool.transformResponse?.(
+      respond({ fields: [], data: [{ firstName: 'Ana', ssn: '1' }], pagination: {} }),
+      { ...AUTH, reportId: '3', fields: 'firstName' }
+    )
+    expect(report?.output.rows).toEqual([{ firstName: 'Ana' }])
+  })
 })

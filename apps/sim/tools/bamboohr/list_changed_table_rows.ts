@@ -10,6 +10,7 @@ import {
   BAMBOOHR_READ_RETRY,
   bambooHRHeaders,
   bambooHRUrl,
+  pickTableRow,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
@@ -28,6 +29,13 @@ export const bamboohrListChangedTableRowsTool: ToolConfig<
 
   params: {
     ...BAMBOOHR_AUTH_PARAMS,
+    fields: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data',
+    },
     table: {
       type: 'string',
       required: true,
@@ -55,7 +63,7 @@ export const bamboohrListChangedTableRowsTool: ToolConfig<
     retry: BAMBOOHR_READ_RETRY,
   },
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { employees } = toRecord(await response.json())
     return {
       success: true,
@@ -65,7 +73,7 @@ export const bamboohrListChangedTableRowsTool: ToolConfig<
           return {
             employeeId,
             lastChanged: toStringOrNull(lastChanged),
-            rows: toArray(rows).map(toRecord),
+            rows: toArray(rows).map(pickTableRow(params)),
           }
         }),
       },

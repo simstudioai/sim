@@ -1,15 +1,18 @@
 import { toStringOrNull } from '@sim/utils/coerce'
-import { omit, toArray, toRecord } from '@sim/utils/object'
+import { toArray, toRecord } from '@sim/utils/object'
 import type {
   BambooHRGetDirectoryParams,
   BambooHRGetDirectoryResponse,
 } from '@/tools/bamboohr/types'
 import {
   BAMBOOHR_AUTH_PARAMS,
+  BAMBOOHR_DIRECTORY_DEFAULT_FIELDS,
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
   bambooHRHeaders,
+  bambooHRRequestedFields,
   bambooHRUrl,
+  pickBambooHRFields,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -20,13 +23,20 @@ export const bamboohrGetDirectoryTool: ToolConfig<
   id: 'bamboohr_get_directory',
   name: 'BambooHR Get Directory',
   description:
-    'Get the published BambooHR company directory: names, job titles, departments, work contact details, and usually managers. It leaves out inactive and hidden employees, so use List Employees for a full roster.',
+    'Get chosen fields of the published BambooHR company directory, such as names, job titles, departments, work contact details, and managers. It leaves out inactive and hidden employees, so use List Employees for a full roster.',
   version: '1.0.0',
   effect: 'read',
   oauth: BAMBOOHR_OAUTH,
 
   params: {
     ...BAMBOOHR_AUTH_PARAMS,
+    fields: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        'Directory fields to return, comma-separated, from the ids in the fields output. Defaults to displayName, firstName, lastName, jobTitle, department, division, location, workEmail, and supervisor',
+    },
     includeFuture: {
       type: 'boolean',
       required: false,
@@ -45,20 +55,28 @@ export const bamboohrGetDirectoryTool: ToolConfig<
     retry: BAMBOOHR_READ_RETRY,
   },
 
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const { fields, employees } = toRecord(await response.json())
+    const requested = bambooHRRequestedFields(
+      params?.fields,
+      BAMBOOHR_DIRECTORY_DEFAULT_FIELDS
+    ).filter((field) => field !== 'photoUrl')
+    const published = toArray(fields)
+      .map(toRecord)
+      .filter(({ id }) => id !== 'photoUrl')
+      .map(({ id, name, type }) => ({
+        id: toStringOrNull(id),
+        name: toStringOrNull(name),
+        type: toStringOrNull(type),
+      }))
     return {
       success: true,
       output: {
-        fields: toArray(fields)
-          .map(toRecord)
-          .filter(({ id }) => id !== 'photoUrl')
-          .map(({ id, name, type }) => ({
-            id: toStringOrNull(id),
-            name: toStringOrNull(name),
-            type: toStringOrNull(type),
-          })),
-        employees: toArray(employees).map((employee) => omit(toRecord(employee), ['photoUrl'])),
+        fields: published,
+        missingFields: requested.filter((field) => !published.some(({ id }) => id === field)),
+        employees: toArray(employees).map((employee) =>
+          pickBambooHRFields(toRecord(employee), requested, ['id'])
+        ),
       },
     }
   },
@@ -76,9 +94,14 @@ export const bamboohrGetDirectoryTool: ToolConfig<
         },
       },
     },
+    missingFields: {
+      type: 'array',
+      description: 'Requested fields this company does not publish in its directory',
+      items: { type: 'string' },
+    },
     employees: {
       type: 'array',
-      description: 'Employees, keyed by the field ids above',
+      description: 'Employees: their id and the requested fields, keyed by field id',
       items: { type: 'object', open: true },
     },
   },

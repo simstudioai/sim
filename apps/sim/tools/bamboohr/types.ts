@@ -81,6 +81,7 @@ export interface BambooHRListChangedEmployeesResponse extends ToolResponse {
 export interface BambooHRGetTableRowsParams extends BambooHRAuthParams {
   employeeId: string
   table: string
+  fields?: string
 }
 
 export interface BambooHRRowsResponse extends ToolResponse {
@@ -101,6 +102,7 @@ export interface BambooHRTableWriteResponse extends ToolResponse {
 
 export interface BambooHRListChangedTableRowsParams extends BambooHRChangedParams {
   table: string
+  fields?: string
 }
 
 export interface BambooHRListChangedTableRowsResponse extends ToolResponse {
@@ -115,11 +117,13 @@ export interface BambooHRListChangedTableRowsResponse extends ToolResponse {
 
 export interface BambooHRGetDirectoryParams extends BambooHRAuthParams {
   includeFuture?: boolean
+  fields?: string
 }
 
 export interface BambooHRGetDirectoryResponse extends ToolResponse {
   output: {
     fields: { id: string | null; name: string | null; type: string | null }[]
+    missingFields: string[]
     employees: Record<string, unknown>[]
   }
 }
@@ -175,6 +179,7 @@ export interface BambooHRListReportsResponse extends ToolResponse {
 
 export interface BambooHRGetReportParams extends BambooHRPageParams {
   reportId: string
+  fields?: string
 }
 
 export interface BambooHRGetReportResponse extends ToolResponse {

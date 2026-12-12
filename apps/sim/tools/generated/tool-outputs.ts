@@ -842,7 +842,7 @@ const toolOutputs: Record<string, unknown> = JSON.parse(
 ,\
 "bamboohr_create_table_row":{"employeeId":{"type":"string","description":"Internal employee ID"},"table":{"type":"string","description":"Table name"}}\
 ,\
-"bamboohr_get_directory":{"fields":{"type":"array","description":"Fields this company publishes","items":{"type":"object","properties":{"id":{"type":"string","description":"Field key on each employee","nullable":true},"name":{"type":"string","description":"Field label","nullable":true},"type":{"type":"string","description":"Field type","nullable":true}}}},"employees":{"type":"array","description":"Employees, keyed by the field ids above","items":{"type":"object","open":true}}}\
+"bamboohr_get_directory":{"fields":{"type":"array","description":"Fields this company publishes","items":{"type":"object","properties":{"id":{"type":"string","description":"Field key on each employee","nullable":true},"name":{"type":"string","description":"Field label","nullable":true},"type":{"type":"string","description":"Field type","nullable":true}}}},"missingFields":{"type":"array","description":"Requested fields this company does not publish in its directory","items":{"type":"string"}},"employees":{"type":"array","description":"Employees: their id and the requested fields, keyed by field id","items":{"type":"object","open":true}}}\
 ,\
 "bamboohr_get_employee":{"employeeId":{"type":"string","description":"Internal employee ID","nullable":true},"employee":{"type":"json","description":"The fields you asked for, by name"},"missingFields":{"type":"array","description":"Fields BambooHR did not return, because they do not exist or your access hides them","items":{"type":"string"}}}\
 ,\

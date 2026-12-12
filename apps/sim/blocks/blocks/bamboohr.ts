@@ -239,10 +239,19 @@ export const BambooHRBlock: BlockConfig = {
       title: 'Fields',
       type: 'short-input',
       placeholder: 'workEmail, hireDate',
-      description: 'Comma-separated. The values appear in run logs, so list only what you need.',
+      description:
+        'Comma-separated. The values appear in run logs, so list only what you need. When optional, a few work fields are returned by default.',
       condition: {
         field: 'operation',
-        value: ['bamboohr_list_employees', 'bamboohr_get_employee', 'bamboohr_query_dataset'],
+        value: [
+          'bamboohr_list_employees',
+          'bamboohr_get_employee',
+          'bamboohr_query_dataset',
+          'bamboohr_get_directory',
+          'bamboohr_get_report',
+          'bamboohr_get_table_rows',
+          'bamboohr_list_changed_table_rows',
+        ],
       },
       required: {
         field: 'operation',
