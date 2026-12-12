@@ -50,6 +50,23 @@ describe('findHumanConfirmationWrites', () => {
     expect(findHumanConfirmationWrites(wipe(true), wipe(true))).toEqual([])
   })
 
+  it("takes back a person's confirmation when the write retargets the confirmed block", () => {
+    const otherDevice = block('b1', 'intune', {
+      operation: 'intune_wipe_device',
+      managedDeviceId: 'device-2',
+      confirmAction: true,
+    })
+    expect(findHumanConfirmationWrites(wipe(true), otherDevice)).toEqual([
+      expect.objectContaining({ kind: 'reused', field: 'confirmAction' }),
+    ])
+
+    const entry = (managedDeviceId: string) =>
+      agentWithWipeTool({ managedDeviceId, confirmAction: 'true' })
+    expect(findHumanConfirmationWrites(entry('device-1'), entry('device-2'))).toEqual([
+      expect.objectContaining({ kind: 'reused', toolIndex: 0, param: 'confirmAction' }),
+    ])
+  })
+
   it('allows unconfirming', () => {
     expect(findHumanConfirmationWrites(wipe(true), wipe(false))).toEqual([])
   })

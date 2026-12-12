@@ -313,11 +313,17 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           workspaceId: context.workspaceId,
         }
       )
+      /** A confirmation Copilot gave is refused; one it reused on a changed block is cleared. */
+      const confirmationWarnings: string[] = []
       if (isCopilot) {
         const { blocks } = asGraph(modifiedGraph)
         const writes = findHumanConfirmationWrites(asGraph(baseGraph).blocks ?? {}, blocks)
         clearHumanConfirmationWrites(blocks, writes)
         for (const write of writes) {
+          if (write.kind === 'reused') {
+            confirmationWarnings.push(humanConfirmationWriteError(write))
+            continue
+          }
           validationErrors.push({
             blockId: write.blockId,
             blockType: write.blockType,
@@ -443,6 +449,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
             ...validation.warnings,
             ...prepared.warnings,
             ...removedEdgeWarnings,
+            ...confirmationWarnings,
             ...(Object.keys(mintedBlockIds).length > 0 ? [DRY_RUN_PREVIEW_BLOCK_IDS_WARNING] : []),
             ...lintWarnings,
           ],
@@ -506,6 +513,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           ...validation.warnings,
           ...persisted.warnings,
           ...removedEdgeWarnings,
+          ...confirmationWarnings,
           ...lintWarnings,
         ],
         needsRedeployment: await checkNeedsRedeployment(context.workflowId),

@@ -440,8 +440,9 @@ export async function gateSourceDiff(args: GateSourceDiffArgs): Promise<SourceGa
         if (isEqual(subBlockValue(entry.baseBlock, field), subBlockValue(block, field))) continue
         invalidField(field, serverManagedFieldError(field, block.type))
       }
+      // A reused confirmation is cleared by the caller (`gateSourceGraph`), not refused.
       for (const write of findHumanConfirmationWrites(base.blocks, target.blocks, [block.id])) {
-        invalidField(write.field, humanConfirmationWriteError(write))
+        if (write.kind === 'given') invalidField(write.field, humanConfirmationWriteError(write))
       }
       for (const field of toolInputFields) {
         if (!entry.changedFields.includes(field)) continue

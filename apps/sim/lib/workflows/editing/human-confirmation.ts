@@ -1,4 +1,4 @@
-import { isPlainRecord } from '@sim/utils/object'
+import { isPlainRecord, omit } from '@sim/utils/object'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { isEqual } from 'es-toolkit'
 import { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
@@ -12,13 +12,16 @@ import {
 } from '@/tools/human-confirmation'
 
 /**
- * Copilot may keep a confirmation a person gave in the editor, but never give one: a write that
- * leaves a destructive operation confirmed where the stored graph did not have that same
- * confirmation, for that same block and operation, is Copilot's own and is refused.
+ * Copilot may leave a confirmation a person gave in the editor alone, but never give one or reuse
+ * one: a write that leaves a destructive operation confirmed where the stored graph did not have
+ * that same confirmation for that same block and tool is Copilot's own (`given`), and a write that
+ * changes anything else on a block (or tool entry) a person confirmed would point that
+ * confirmation at something the person never saw (`reused`), such as another device.
  */
 
-/** A confirmation a write gives, on a block field or on one entry of a `tool-input` list. */
+/** A confirmation a write gives or reuses, on a block field or on one entry of a `tool-input` list. */
 interface HumanConfirmationWrite {
+  kind: 'given' | 'reused'
   blockId: string
   blockType: string
   /** The subblock written: the confirmation itself, or the `tool-input` list holding it. */
@@ -118,11 +121,21 @@ export function findHumanConfirmationWrites(
         toolId ?? subBlockValue(block, OPERATION_SUBBLOCK_ID) ?? null
       )
 
-    for (const field of confirmationKeys(block.type, toolId)) {
+    const keys = confirmationKeys(block.type, toolId)
+    const othersChanged = () =>
+      [...new Set([...Object.keys(before?.subBlocks ?? {}), ...Object.keys(block.subBlocks ?? {})])]
+        .filter((field) => !keys.has(field))
+        .some((field) => !isEqual(subBlockValue(before, field), subBlockValue(block, field)))
+    for (const field of keys) {
       const value = subBlockValue(block, field)
       if (isDeclinedConfirmation(value)) continue
-      if (sameTool && isEqual(subBlockValue(before, field), value)) continue
-      writes.push({ blockId, blockType: block.type, field, param: field, value })
+      const kind =
+        !sameTool || !isEqual(subBlockValue(before, field), value)
+          ? 'given'
+          : othersChanged()
+            ? 'reused'
+            : undefined
+      if (kind) writes.push({ kind, blockId, blockType: block.type, field, param: field, value })
     }
 
     for (const subBlock of getBlock(block.type)?.subBlocks ?? []) {
@@ -138,13 +151,22 @@ export function findHumanConfirmationWrites(
         for (const param of confirmationKeys(identity.type, identity.toolId)) {
           const value = params[param]
           if (isDeclinedConfirmation(value)) continue
-          const kept = previous.some(
+          const kept = previous.filter(
             (old) =>
               old.identity.type === identity.type &&
               isEqual(old.identity.tool, identity.tool) &&
               isEqual(old.params[param], value)
           )
-          if (!kept) writes.push({ blockId, blockType: block.type, field, toolIndex, param, value })
+          const fixedArgs = omit(params, [param])
+          const kind =
+            kept.length === 0
+              ? 'given'
+              : kept.some((old) => isEqual(omit(old.params, [param]), fixedArgs))
+                ? undefined
+                : 'reused'
+          if (kind) {
+            writes.push({ kind, blockId, blockType: block.type, field, toolIndex, param, value })
+          }
         }
       })
     }
@@ -152,11 +174,13 @@ export function findHumanConfirmationWrites(
   return writes
 }
 
-/** The refusal for one write, naming the field the person has to set in the editor. */
+/** Why a write's confirmation is refused or cleared, naming the field the person has to set. */
 export function humanConfirmationWriteError(write: HumanConfirmationWrite): string {
   const where =
     write.toolIndex === undefined ? '' : ` (tool ${write.toolIndex + 1} in "${write.field}")`
-  return humanConfirmationMessage(`Block type "${write.blockType}"${where}`, [write.param])
+  const subject = `Block type "${write.blockType}"${where}`
+  if (write.kind === 'given') return humanConfirmationMessage(subject, [write.param])
+  return `${subject}: "${write.param}" was cleared because Copilot changed what a person had confirmed. Ask the user to confirm it again in the workflow editor.`
 }
 
 /** Takes each write's confirmation back out of `blocks`, leaving the operation unconfirmed. */

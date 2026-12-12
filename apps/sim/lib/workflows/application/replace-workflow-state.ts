@@ -22,6 +22,7 @@ import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/pri
 import { normalizeWorkflowVariables } from '@/lib/workflows/application/workflow-variables'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import {
+  clearHumanConfirmationWrites,
   findHumanConfirmationWrites,
   humanConfirmationWriteError,
 } from '@/lib/workflows/editing/human-confirmation'
@@ -230,17 +231,25 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
         }
       }
 
-      // Judged against no graph first, so a write that confirms nothing never loads the saved one.
+      /**
+       * A confirmation Copilot gave refuses the write; one it reused on a block it changed is
+       * cleared and reported. Judged against no graph first, so a write that confirms nothing never
+       * loads the saved one.
+       */
+      const confirmationWarnings: string[] = []
       if (isCopilot && findHumanConfirmationWrites({}, blocks).length > 0) {
         saved ??= (await loadWorkflowFromNormalizedTables(context.workflowId)) ?? undefined
-        const [write] = findHumanConfirmationWrites(saved?.blocks ?? {}, blocks)
-        if (write) {
-          const name = blocks[write.blockId]?.name || write.blockId
+        const writes = findHumanConfirmationWrites(saved?.blocks ?? {}, blocks)
+        const given = writes.find((write) => write.kind === 'given')
+        if (given) {
+          const name = blocks[given.blockId]?.name || given.blockId
           throw new OrchestrationError(
             'validation',
-            `Block ${name}: ${humanConfirmationWriteError(write)}`
+            `Block ${name}: ${humanConfirmationWriteError(given)}`
           )
         }
+        clearHumanConfirmationWrites(blocks, writes)
+        confirmationWarnings.push(...writes.map(humanConfirmationWriteError))
       }
 
       const subjectUserId = humanSubjectUserId(principal)
@@ -289,7 +298,7 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
           workspaceId: context.workspaceId,
           blocksCount: Object.keys(graph.blocks).length,
           edgesCount: graph.edges.length,
-          warnings: [...validation.warnings, ...prepared.warnings],
+          warnings: [...validation.warnings, ...prepared.warnings, ...confirmationWarnings],
           needsRedeployment: await checkNeedsRedeployment(context.workflowId),
           lint,
           dryRun: true,
@@ -340,7 +349,7 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
         workspaceId: context.workspaceId,
         blocksCount: Object.keys(persisted.state.blocks).length,
         edgesCount: persisted.state.edges.length,
-        warnings: [...validation.warnings, ...persisted.warnings],
+        warnings: [...validation.warnings, ...persisted.warnings, ...confirmationWarnings],
         needsRedeployment: await checkNeedsRedeployment(context.workflowId),
         lint,
         dryRun: false,
