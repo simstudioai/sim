@@ -5,21 +5,11 @@ import type {
   OktaCreateGroupRuleResponse,
   OktaGroupRule,
 } from '@/tools/okta/types'
-import { mapOktaGroupRule, oktaHeaders, throwOktaError } from '@/tools/okta/utils'
+import { mapOktaGroupRule, oktaHeaders, parseIdList, throwOktaError } from '@/tools/okta/utils'
 import { OKTA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('OktaCreateGroupRule')
-
-/**
- * Splits a comma or newline separated ID list into trimmed, non-empty entries.
- * An agent may send the list as a JSON array instead, which is taken as is.
- */
-function parseIdList(value: unknown): string[] {
-  if (!value) return []
-  const entries = Array.isArray(value) ? value.map(String) : String(value).split(/[\n,]/)
-  return entries.map((id) => id.trim()).filter((id) => id.length > 0)
-}
 
 export const oktaCreateGroupRuleTool: ToolConfig<
   OktaCreateGroupRuleParams,

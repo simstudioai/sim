@@ -42,6 +42,7 @@ import { microsoftTeamsHandler } from '@/lib/webhooks/providers/microsoft-teams'
 import { monacoHandler } from '@/lib/webhooks/providers/monaco'
 import { mondayHandler } from '@/lib/webhooks/providers/monday'
 import { notionHandler } from '@/lib/webhooks/providers/notion'
+import { oktaHandler } from '@/lib/webhooks/providers/okta'
 import { otterHandler } from '@/lib/webhooks/providers/otter'
 import { outlookHandler } from '@/lib/webhooks/providers/outlook'
 import { pagerdutyHandler } from '@/lib/webhooks/providers/pagerduty'
@@ -121,6 +122,7 @@ const PROVIDER_HANDLERS: Record<string, WebhookProviderHandler> = {
   sentry: sentryHandler,
   'microsoft-teams': microsoftTeamsHandler,
   notion: notionHandler,
+  okta: oktaHandler,
   otter: otterHandler,
   outlook: outlookHandler,
   pagerduty: pagerdutyHandler,

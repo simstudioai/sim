@@ -7698,6 +7698,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "okta_enroll_factor"\
 ,\
+"okta_expire_password"\
+,\
 "okta_get_app"\
 ,\
 "okta_get_factor"\
@@ -7731,6 +7733,8 @@ const toolIds: string[] = JSON.parse(
 "okta_list_user_roles"\
 ,\
 "okta_list_users"\
+,\
+"okta_reactivate_user"\
 ,\
 "okta_remove_group_from_app"\
 ,\

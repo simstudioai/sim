@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "integrations": [
     {
       "type": "onepassword",
@@ -20186,12 +20186,20 @@
           "description": "Unsuspend a previously suspended user in your Okta organization. Returns the user to ACTIVE status."
         },
         {
+          "name": "Reactivate User",
+          "description": "Restart the activation flow for a user who never finished activating. Only works on users with PROVISIONED or RECOVERY status. Returns an activation link when the email is not sent."
+        },
+        {
           "name": "Unlock User",
           "description": "Unlock a LOCKED_OUT user, or an ACTIVE user blocked from unknown devices, so they can sign in with their current password. Works only for Okta-sourced users, not directory-sourced accounts such as Active Directory."
         },
         {
           "name": "Reset Password",
           "description": "Generate a one-time token to reset a user password. Can email the reset link to the user or return it directly. Transitions the user to RECOVERY status."
+        },
+        {
+          "name": "Expire Password",
+          "description": "Expire a user password so they must change it at their next sign-in. Can also replace it with a temporary password, which is returned, and sign the user out of every session."
         },
         {
           "name": "Delete User",
@@ -20338,7 +20346,7 @@
           "description": "Query the Okta System Log for sign-ins, admin changes, and security events. Supports a time window, SCIM filter expressions, keyword search, and cursor pagination for audit and investigation workflows."
         }
       ],
-      "operationCount": 46,
+      "operationCount": 48,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -20346,7 +20354,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2026-12-12"
     },
     {
       "type": "onedrive",

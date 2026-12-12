@@ -145,3 +145,39 @@ export function mapOktaGroupRule(rule: OktaGroupRule) {
     excludedGroupIds: rule.conditions?.people?.groups?.exclude ?? [],
   }
 }
+
+/**
+ * Splits a comma or newline separated ID list into trimmed, non-empty entries.
+ * An agent may send the list as a JSON array instead, which is taken as is.
+ */
+export function parseIdList(value: unknown): string[] {
+  if (!value) return []
+  const entries = Array.isArray(value) ? value.map(String) : String(value).split(/[\n,]/)
+  return entries.map((id) => id.trim()).filter((id) => id.length > 0)
+}
+
+/**
+ * Reads the extra profile attributes a caller wants to set, as a plain object.
+ *
+ * The block's JSON editor hands over a string and an agent hands over an
+ * object, so both are accepted. Anything else (an array, a number, malformed
+ * JSON) is refused rather than sent, because Okta would answer with a
+ * validation error that points at the wrong field. Values inside the object are
+ * kept exactly as given: an explicit `null` is how Okta clears an attribute.
+ */
+export function parseOktaProfileAttributes(value: unknown): Record<string, unknown> {
+  if (value === undefined || value === null) return {}
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    if (!value.trim()) return {}
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error('Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}')
+    }
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Profile Attributes must be a JSON object, such as {"costCenter": "CC-42"}')
+  }
+  return parsed as Record<string, unknown>
+}

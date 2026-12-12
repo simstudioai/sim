@@ -44,6 +44,7 @@ export const TRIGGER_PROVIDERS: readonly string[] = [
   'microsoft-ad',
   'microsoft-teams',
   'notion',
+  'okta',
   'otter',
   'outlook',
   'pagerduty',

@@ -488,6 +488,16 @@ import {
   notionWebhookTrigger,
 } from '@/triggers/notion'
 import {
+  oktaUserActivatedTrigger,
+  oktaUserAddedToGroupTrigger,
+  oktaUserCreatedTrigger,
+  oktaUserDeactivatedTrigger,
+  oktaUserProfileUpdatedTrigger,
+  oktaUserRemovedFromGroupTrigger,
+  oktaUserSuspendedTrigger,
+  oktaWebhookTrigger,
+} from '@/triggers/okta'
+import {
   otterConversationCompletedTrigger,
   otterConversationSharedTrigger,
   otterWebhookTrigger,
@@ -1055,6 +1065,14 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   notion_database_deleted: notionDatabaseDeletedTrigger,
   notion_comment_created: notionCommentCreatedTrigger,
   notion_webhook: notionWebhookTrigger,
+  okta_user_created: oktaUserCreatedTrigger,
+  okta_user_activated: oktaUserActivatedTrigger,
+  okta_user_deactivated: oktaUserDeactivatedTrigger,
+  okta_user_suspended: oktaUserSuspendedTrigger,
+  okta_user_profile_updated: oktaUserProfileUpdatedTrigger,
+  okta_user_added_to_group: oktaUserAddedToGroupTrigger,
+  okta_user_removed_from_group: oktaUserRemovedFromGroupTrigger,
+  okta_webhook: oktaWebhookTrigger,
   otter_conversation_completed: otterConversationCompletedTrigger,
   otter_conversation_shared: otterConversationSharedTrigger,
   otter_webhook: otterWebhookTrigger,
