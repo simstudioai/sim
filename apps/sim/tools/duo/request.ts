@@ -9,7 +9,7 @@ type DuoMethod = 'GET' | 'POST' | 'DELETE'
 /** One Duo call: ids in `path` are already encoded, and blank values are left out of the request. */
 export interface DuoCall {
   path: string
-  query?: Record<string, string | number | null | undefined>
+  query?: Record<string, string | number | readonly string[] | null | undefined>
   body?: Record<string, unknown>
 }
 
@@ -42,9 +42,12 @@ function encodeRfc3986(value: string): string {
 
 function duoQueryString(query: DuoCall['query'] = {}): string {
   return Object.entries(query)
+    .flatMap(([key, value]) =>
+      Array.isArray(value) ? value.map((item) => [key, item]) : [[key, value]]
+    )
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => [encodeRfc3986(key), encodeRfc3986(String(value))])
-    .sort(([a], [b]) => compareStrings(a, b))
+    .sort(([a, x], [b, y]) => compareStrings(a, b) || compareStrings(x, y))
     .map(([key, value]) => `${key}=${value}`)
     .join('&')
 }
@@ -97,11 +100,13 @@ export function prepareDuoRequest(auth: DuoAuthParams, method: DuoMethod, call: 
 
 /**
  * A tool's `request` for one signed Duo call. `build` must be deterministic: the URL, headers, and
- * body each rebuild the call, and the signature covers all three. Only reads are retried.
+ * body each rebuild the call, and the signature covers all three. Only reads are retried, and not
+ * those whose limit is too tight for a retry to help.
  */
 export function duoRequest<P extends DuoAuthParams>(
   method: DuoMethod,
-  build: (params: P) => DuoCall
+  build: (params: P) => DuoCall,
+  options: { retry?: boolean } = {}
 ): ToolConfig<P>['request'] {
   return {
     url: (params) => prepareDuoRequest(params, method, build(params)).url,
@@ -111,7 +116,7 @@ export function duoRequest<P extends DuoAuthParams>(
       ? { body: (params: P) => prepareDuoRequest(params, method, build(params)).body }
       : {}),
     redirectPolicy: () => ({ mode: 'standard', sendCredentialsOnCrossOriginRedirect: false }),
-    ...(method === 'GET'
+    ...(method === 'GET' && options.retry !== false
       ? {
           retry: {
             enabled: true,

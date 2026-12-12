@@ -248,6 +248,173 @@ export interface DuoSetPhoneQuarantineParams extends DuoAuthParams {
   reason?: string
 }
 
+export interface DuoListHardwareTokensParams extends DuoAuthParams {
+  tokenType?: string
+  serial?: string
+  limit?: number
+  offset?: number
+}
+
+export interface DuoListUserHardwareTokensParams extends DuoAuthParams {
+  userId: string
+  limit?: number
+  offset?: number
+}
+
+export interface DuoGetHardwareTokenParams extends DuoAuthParams {
+  tokenId: string
+}
+
+export interface DuoCreateHardwareTokenParams extends DuoAuthParams {
+  tokenType: string
+  serial: string
+  hotpSecret?: string
+  counter?: number
+  privateIdSecret?: string
+  aesKeySecret?: string
+}
+
+export interface DuoDeleteHardwareTokenParams extends DuoAuthParams {
+  tokenId: string
+}
+
+export interface DuoResyncHardwareTokenParams extends DuoAuthParams {
+  tokenId: string
+  code1: string
+  code2: string
+  code3: string
+}
+
+export interface DuoAddHardwareTokenToUserParams extends DuoAuthParams {
+  userId: string
+  tokenId: string
+}
+
+export interface DuoRemoveHardwareTokenFromUserParams extends DuoAuthParams {
+  userId: string
+  tokenId: string
+}
+
+export interface DuoListWebauthnCredentialsParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoListUserWebauthnCredentialsParams extends DuoAuthParams {
+  userId: string
+}
+
+export interface DuoDeleteWebauthnCredentialParams extends DuoAuthParams {
+  webauthnKey: string
+}
+
+export interface DuoListUserDesktopAuthenticatorsParams extends DuoAuthParams {
+  userId: string
+  limit?: number
+  offset?: number
+}
+
+export interface DuoDeleteDesktopAuthenticatorParams extends DuoAuthParams {
+  dakey: string
+}
+
+export interface DuoListEndpointsParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoGetEndpointParams extends DuoAuthParams {
+  epkey: string
+}
+
+export interface DuoListRegisteredDevicesParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoBlockDevicesParams extends DuoAuthParams {
+  compkeys: unknown
+}
+
+export interface DuoUnblockDevicesParams extends DuoAuthParams {
+  compkeys: unknown
+}
+
+export interface DuoListIntegrationsParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoGetIntegrationParams extends DuoAuthParams {
+  integrationKey: string
+}
+
+export interface DuoListPoliciesParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoGetPolicyParams extends DuoAuthParams {
+  policyKey: string
+}
+
+export interface DuoGetEffectivePolicyParams extends DuoAuthParams {
+  userId: string
+  integrationKey: string
+}
+
+export interface DuoListAdminsParams extends DuoAuthParams {
+  limit?: number
+  offset?: number
+}
+
+export interface DuoGetAdminParams extends DuoAuthParams {
+  adminId: string
+}
+
+export type DuoGetAccountSummaryParams = DuoAuthParams
+
+export interface DuoGetAuthenticationLogsParams extends DuoAuthParams {
+  mintime: string
+  maxtime: string
+  limit?: number
+  nextOffset?: string
+  sort?: string
+  users?: unknown
+  applications?: unknown
+}
+
+export interface DuoGetActivityLogsParams extends DuoAuthParams {
+  mintime: string
+  maxtime: string
+  limit?: number
+  nextOffset?: string
+  sort?: string
+}
+
+export interface DuoGetTelephonyLogsParams extends DuoAuthParams {
+  mintime: string
+  maxtime: string
+  limit?: number
+  nextOffset?: string
+  sort?: string
+  logUsername?: string
+}
+
+export interface DuoStartIdentityVerificationParams extends DuoAuthParams {
+  userId: string
+}
+
+export interface DuoGetIdentityVerificationParams extends DuoAuthParams {
+  userId: string
+  inquiryId?: string
+}
+
+export interface DuoCancelIdentityVerificationParams extends DuoAuthParams {
+  userId: string
+  inquiryId: string
+}
+
 export interface DuoSendPushParams extends DuoAuthParams {
   username?: string
   userId?: string

@@ -108,6 +108,84 @@ export function duoPaging(params: { limit?: unknown; offset?: unknown }, maxLimi
   }
 }
 
+/** A time Duo's logs take, in Unix milliseconds, from milliseconds, seconds, or an ISO date. */
+function duoTimeMs(value: unknown, label: string): number {
+  const text = duoText(value, label)
+  const parsed = /^\d+$/.test(text) ? Number(text) : Date.parse(text)
+  if (!Number.isSafeInteger(parsed)) throw new Error(`${label} must be a date or a Unix time`)
+  return text.length <= 10 && /^\d+$/.test(text) ? parsed * 1000 : parsed
+}
+
+/** The window of a log query, which Duo requires to be non-empty. */
+export function duoLogWindow(params: { mintime?: unknown; maxtime?: unknown }) {
+  const mintime = duoTimeMs(params.mintime, 'Start time')
+  const maxtime = duoTimeMs(params.maxtime, 'End time')
+  if (mintime >= maxtime) throw new Error('Start time must be before end time')
+  return { mintime: String(mintime), maxtime: String(maxtime) }
+}
+
+/** A list that must name at least one value. */
+export function duoRequiredList(value: unknown, label: string): string[] {
+  const items = duoList(value, label)
+  if (!items) throw new Error(`${label} are required`)
+  return items
+}
+
+/** A token lookup: Duo needs both the type and the serial number, or neither. */
+export function duoTokenLookup(params: { tokenType?: unknown; serial?: unknown }) {
+  const type = duoOptionalText(params.tokenType)
+  const serial = duoOptionalText(params.serial)
+  if (Boolean(type) !== Boolean(serial)) {
+    throw new Error('Give both the token type and the serial number, or neither')
+  }
+  return { type, serial }
+}
+
+/** A list of values from an array, a JSON array string, or comma-separated text. */
+export function duoList(value: unknown, label: string): string[] | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  let list: unknown = value
+  if (typeof value === 'string') {
+    const text = value.trim()
+    try {
+      list = text.startsWith('[') ? JSON.parse(text) : text.split(',')
+    } catch {
+      throw new Error(`${label} must be a JSON array or a comma-separated list`)
+    }
+  }
+  if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
+    throw new Error(`${label} must be a JSON array or a comma-separated list`)
+  }
+  const items = list.map((item) => item.trim()).filter(Boolean)
+  return items.length > 0 ? items : undefined
+}
+
+/**
+ * A page of log events. Duo nests them with their paging state under `response`, and gives the
+ * next page's offset as `[ms, txid]` for authentication logs and as `"ms,txid"` elsewhere; both
+ * become the `"ms,txid"` the next request takes.
+ */
+export async function readDuoLogPage(source: DuoBody, key: 'authlogs' | 'items') {
+  const response = await readDuoRecord(source)
+  const events = response[key]
+  if (!Array.isArray(events) || !events.every(isRecordLike)) {
+    throw new Error('Duo returned an unexpected response')
+  }
+  const metadata = toRecord(response.metadata)
+  const offset = metadata.next_offset
+  const nextOffset = Array.isArray(offset)
+    ? offset.every((part) => typeof part === 'string' || typeof part === 'number') &&
+      offset.length > 0
+      ? offset.join(',')
+      : null
+    : toStringOrNull(offset)
+  return {
+    events: events as Record<string, unknown>[],
+    nextOffset: nextOffset || null,
+    totalObjects: toNumberOrNull(metadata.total_objects),
+  }
+}
+
 /** Drops blank values, so an empty field never clears what Duo has stored. */
 export function duoFields(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
@@ -514,4 +592,17 @@ export const DUO_CONFIRMATION_OUTPUTS = {
 export const DUO_OUTCOME_OUTPUTS = {
   verified: VERIFIED_OUTPUT,
   result: { type: 'string', description: 'Result from Duo' },
+} as const satisfies DuoProperties
+
+export const DUO_LOG_PAGE_OUTPUTS = {
+  nextOffset: {
+    type: 'string',
+    description: 'Pass as Next Offset to read the next page, or null on the last page',
+    optional: true,
+  },
+  totalObjects: {
+    type: 'number',
+    description: 'Total matching events, when Duo reports it',
+    optional: true,
+  },
 } as const satisfies DuoProperties

@@ -21,6 +21,9 @@ const TYPED: Record<string, Record<string, unknown>> = {
   duo_update_user: { notes: 'New' },
   duo_update_group: { description: 'New' },
   duo_update_phone: { extension: '7' },
+  duo_get_authentication_logs: { mintime: '1700000000000', maxtime: '1700000060000' },
+  duo_get_activity_logs: { mintime: '1700000000000', maxtime: '1700000060000' },
+  duo_get_telephony_logs: { mintime: '1700000000000', maxtime: '1700000060000' },
 }
 
 /** What each surface stores in the block's fields before anyone touches them. */
