@@ -333,11 +333,28 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
       id: 'role',
       title: 'Member Role',
       type: 'dropdown',
-      options: [
+      dependsOn: ['operation'],
+      /**
+       * Only a known Add Member defaults to Member. Everywhere else, including agent tool rows
+       * (whose values carry no operation), the empty choice leads, so Update Member Role never
+       * demotes an owner or manager to a seeded Member, and an agent's chosen role is not
+       * overridden. `dependsOn` clears the value on an operation switch so it reseeds.
+       */
+      options: (params) => [
+        ...(params && params.values.operation !== 'add_member'
+          ? [{ id: '', label: 'Select a role' }]
+          : []),
         { id: 'MEMBER', label: 'Member' },
         { id: 'MANAGER', label: 'Manager' },
         { id: 'OWNER', label: 'Owner' },
       ],
+      value: (params) =>
+        params?.operation === 'add_member'
+          ? 'MEMBER'
+          : params?.operation === 'update_member'
+            ? ''
+            : undefined,
+      required: { field: 'operation', value: 'update_member' },
       condition: { field: 'operation', value: ['add_member', 'update_member'] },
     },
     {
@@ -794,7 +811,7 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
               oauthCredential,
               groupKey: rest.groupKey,
               memberKey: rest.memberKey,
-              role: rest.role,
+              role: rest.role || undefined,
             }
           case 'has_member':
             return {
