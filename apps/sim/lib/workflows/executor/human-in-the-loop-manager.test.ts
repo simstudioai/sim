@@ -839,6 +839,11 @@ describe('PauseResumeManager.getPauseContextDetail', () => {
           snapshotReady: true,
           pauseKind: 'human',
           registeredAt: '2026-07-02T00:00:00.000Z',
+          displayScrubbed: true,
+          display: {
+            responseStructure: [{ name: 'ai_analysis', type: 'string', value: largeDisplayValue }],
+          },
+          inputFields: [{ name: 'approved', label: 'approved', type: 'boolean', required: false }],
           response: {
             data: {
               operation: 'human',

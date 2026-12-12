@@ -49,6 +49,7 @@ import {
 } from '@/lib/workflows/executor/execution-events'
 import { getWorkflowExecutionCopilotToolCallId } from '@/lib/workflows/executor/execution-state'
 import { namePausePoints } from '@/lib/workflows/executor/pause-block-names'
+import { reviewerPauseResponse } from '@/lib/workflows/executor/pause-reviewer-response'
 import {
   createPausedExecutionResumeMetadata,
   parsePausedExecutionResumeMetadata,
@@ -3842,6 +3843,10 @@ export class PauseResumeManager {
     }
   }
 
+  /**
+   * Pause points as readers see them: each `response` is rebuilt by
+   * {@link reviewerPauseResponse}, never the stored one a resume runs from.
+   */
   static mapPausePoints(
     pausePoints: unknown,
     queuePositions?: Map<string, number | null>,
@@ -3872,7 +3877,7 @@ export class PauseResumeManager {
         contextId: point.contextId,
         blockId,
         blockName: typeof point.blockName === 'string' ? point.blockName : undefined,
-        response: point.response,
+        response: reviewerPauseResponse(point),
         registeredAt: point.registeredAt,
         resumeStatus: point.resumeStatus || 'paused',
         automaticResumeWaitingReason:

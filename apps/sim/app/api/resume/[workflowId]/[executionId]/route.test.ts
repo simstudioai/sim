@@ -44,7 +44,6 @@ const detail = {
       queuePosition: 1,
     },
   ],
-  executionSnapshot: { snapshot: '{}', triggerIds: [] },
   queue: [
     {
       id: 'queue-1',
