@@ -91,7 +91,15 @@ export function parseBambooHRNames(value: unknown): string[] {
   let items: unknown = value
   if (typeof value === 'string') {
     const text = value.trim()
-    items = text.startsWith('[') ? JSON.parse(text) : text.split(',')
+    if (text.startsWith('[')) {
+      try {
+        items = JSON.parse(text)
+      } catch {
+        throw new Error('Fields must be a comma-separated list or a JSON array')
+      }
+    } else {
+      items = text.split(',')
+    }
   }
   return toArray(items)
     .map((item) => String(item).trim())

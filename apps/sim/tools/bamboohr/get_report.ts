@@ -68,15 +68,14 @@ export const bamboohrGetReportTool: ToolConfig<BambooHRGetReportParams, BambooHR
     transformResponse: async (response, params) => {
       const { fields, data, pagination } = toRecord(await response.json())
       const requested = parseBambooHRNames(params?.fields)
+      const columns = toArray(fields)
+        .map(toRecord)
+        .map(({ name, label }) => ({ name: toStringOrNull(name), label: toStringOrNull(label) }))
       return {
         success: true,
         output: {
-          fields: toArray(fields)
-            .map(toRecord)
-            .map(({ name, label }) => ({
-              name: toStringOrNull(name),
-              label: toStringOrNull(label),
-            })),
+          fields: columns,
+          missingFields: requested.filter((field) => !columns.some(({ name }) => name === field)),
           rows: toArray(data)
             .map(toRecord)
             .map((row) => (requested.length > 0 ? pickBambooHRFields(row, requested) : row)),
@@ -100,6 +99,11 @@ export const bamboohrGetReportTool: ToolConfig<BambooHRGetReportParams, BambooHR
             label: { type: 'string', description: 'Column label', nullable: true },
           },
         },
+      },
+      missingFields: {
+        type: 'array',
+        description: 'Requested fields the report does not have',
+        items: { type: 'string' },
       },
       rows: {
         type: 'array',
