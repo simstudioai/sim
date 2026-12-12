@@ -496,22 +496,6 @@ export async function createCredentialRecord(
       return { success: true, credential: existingCredential, created: false }
     }
 
-    /**
-     * A stored value with no credential row predates the credential ACL and belongs to
-     * workspace admins; the insert below would make any writer its secret admin.
-     */
-    if (
-      type === 'env_workspace' &&
-      scope.kind === 'workspace' &&
-      resolvedEnvKey &&
-      (await hasWorkspaceEnvValue({ workspaceId: scope.workspaceId, envKey: resolvedEnvKey }))
-    ) {
-      const access = workspaceAccess ?? (await checkWorkspaceAccess(scope.workspaceId, userId))
-      if (!access.canAdmin) {
-        return failure('Only a workspace admin can manage this secret', 'forbidden')
-      }
-    }
-
     const now = new Date()
     const credentialId =
       resolvedProviderId === SLACK_CUSTOM_BOT_PROVIDER_ID && params.id ? params.id : generateId()
@@ -543,6 +527,24 @@ export async function createCredentialRecord(
         )
       }
       if (!currentContext.canWrite) return failure('Write permission required', 'forbidden')
+
+      /**
+       * A stored value with no credential row predates the credential ACL and belongs to
+       * workspace admins; the insert below would make any writer its secret admin.
+       */
+      if (
+        type === 'env_workspace' &&
+        scope.kind === 'workspace' &&
+        resolvedEnvKey &&
+        !currentContext.canAdmin &&
+        (await hasWorkspaceEnvValue({
+          workspaceId: scope.workspaceId,
+          envKey: resolvedEnvKey,
+          executor: tx,
+        }))
+      ) {
+        return failure('Only a workspace admin can manage this secret', 'forbidden')
+      }
 
       /**
        * `service_account` has no DB-level unique index on (workspaceId,

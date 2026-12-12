@@ -62,6 +62,7 @@ async function getWorkspaceMembership(
 export interface CredentialCreationWorkspaceContext extends WorkspaceMembership {
   organizationId: string | null
   canWrite: boolean
+  canAdmin: boolean
 }
 
 /**
@@ -111,6 +112,7 @@ export async function getCredentialCreationWorkspaceContext(params: {
     organizationId: workspaceRow.organizationId,
     memberUserIds: [...memberUserIds],
     canWrite: permissionSatisfies(effectivePermission, 'write'),
+    canAdmin: permissionSatisfies(effectivePermission, 'admin'),
   }
 }
 
@@ -183,8 +185,11 @@ export async function getPersonalEnvKeyRawAccess(params: {
 }
 
 /** The workspace's env names, read from the authoritative `workspace_environment.variables` map. */
-async function getStoredWorkspaceEnvKeys(workspaceId: string): Promise<Set<string>> {
-  const [row] = await db
+async function getStoredWorkspaceEnvKeys(
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<Set<string>> {
+  const [row] = await executor
     .select({ variables: workspaceEnvironment.variables })
     .from(workspaceEnvironment)
     .where(eq(workspaceEnvironment.workspaceId, workspaceId))
@@ -198,8 +203,9 @@ async function getStoredWorkspaceEnvKeys(workspaceId: string): Promise<Set<strin
 export async function hasWorkspaceEnvValue(params: {
   workspaceId: string
   envKey: string
+  executor?: DbOrTx
 }): Promise<boolean> {
-  return (await getStoredWorkspaceEnvKeys(params.workspaceId)).has(params.envKey)
+  return (await getStoredWorkspaceEnvKeys(params.workspaceId, params.executor)).has(params.envKey)
 }
 
 /**
@@ -218,7 +224,7 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
   userId: string
 }): Promise<WorkspaceEnvKeyAdminAccess> {
   const { workspaceId, envKeys, userId } = params
-  const keys = Array.from(new Set(envKeys.filter(Boolean)))
+  const keys = Array.from(new Set(envKeys))
   if (keys.length === 0) return { adminKeys: new Set(), knownKeys: new Set() }
 
   const [rows, storedKeys] = await Promise.all([
