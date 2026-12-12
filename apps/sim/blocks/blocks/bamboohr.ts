@@ -315,7 +315,7 @@ export const BambooHRBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'workEmail, hireDate',
       description:
-        'Comma-separated. The values appear in run logs, so list only what you need. When optional, a few work fields are returned by default.',
+        'Comma-separated. The values appear in run logs, so list only what you need. Left blank, Get Report returns every column saved in the report, and the other reads return a few work fields.',
       condition: {
         field: 'operation',
         value: [

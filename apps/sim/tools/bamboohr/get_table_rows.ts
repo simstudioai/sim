@@ -31,7 +31,7 @@ export const bamboohrGetTableRowsTool: ToolConfig<
       required: false,
       visibility: 'user-or-llm',
       description:
-        'Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data',
+        'Columns to return, comma-separated, such as date, jobTitle. Defaults to the main columns of jobInfo and employmentStatus, and to date for other tables, whose columns can hold pay or identity data. Unknown columns are skipped; List Tables shows them',
     },
     employeeId: {
       type: 'string',

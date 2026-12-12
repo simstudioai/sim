@@ -185,6 +185,7 @@ export interface BambooHRGetReportParams extends BambooHRPageParams {
 export interface BambooHRGetReportResponse extends ToolResponse {
   output: {
     fields: { name: string | null; label: string | null }[]
+    missingFields: string[]
     rows: Record<string, unknown>[]
     pagination: BambooHRPagination
   }
