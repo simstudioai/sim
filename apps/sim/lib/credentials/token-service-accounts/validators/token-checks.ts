@@ -35,6 +35,11 @@ import { gongAuthorization } from '@/tools/gong/utils'
 import { GRANOLA_API_BASE, granolaHeaders } from '@/tools/granola/utils'
 import { DEFAULT_HEX_HOST, hexApiBase, normalizeHexHost } from '@/tools/hex/utils'
 import { buildJotformHeaders, buildJotformUrl, JOTFORM_REGION_HOSTS } from '@/tools/jotform/utils'
+import {
+  JUMPCLOUD_REGIONS,
+  jumpcloudHeaders,
+  normalizeJumpCloudOrgId,
+} from '@/tools/jumpcloud/utils'
 import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
@@ -1095,6 +1100,24 @@ export const validateRailwayServiceAccount = tokenCheckValidator({
     const [queried] = Object.values(toRecord(record.data))
     return Object.keys(toRecord(queried)).length > 0
   },
+})
+
+/**
+ * Listing one JumpCloud user answers 200 for a valid key in the chosen region and 401 for an
+ * unknown key or one from another region. A valid key whose role cannot read users gets JumpCloud's
+ * JSON 403 and still runs the tools its role allows. The organization ID, when given, must be a
+ * plain id and is sent as `x-org-id` exactly as the tools send it.
+ * https://docs.jumpcloud.com/api/1.0/index.html#operation/systemusers_list
+ */
+export const validateJumpCloudServiceAccount = tokenCheckValidator({
+  serviceLabel: 'JumpCloud',
+  ...vendorRegion(JUMPCLOUD_REGIONS),
+  workspaceId: ({ providerWorkspaceId }) => normalizeJumpCloudOrgId(providerWorkspaceId),
+  forbiddenMeansScoped: true,
+  request: ({ apiToken, domain, providerWorkspaceId }) => ({
+    url: `${JUMPCLOUD_REGIONS.apiBase(domain)}/systemusers?limit=1`,
+    headers: jumpcloudHeaders({ accessToken: apiToken.trim(), domain, providerWorkspaceId }),
+  }),
 })
 
 /**

@@ -161,6 +161,7 @@ import {
   JiraIcon,
   JiraServiceManagementIcon,
   JotformIcon,
+  JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
   KetchIcon,
@@ -2087,6 +2088,14 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: JotformIcon,
     hideFromToolbar: false,
+  },
+  jumpcloud: {
+    type: 'jumpcloud',
+    name: 'JumpCloud',
+    category: 'tools',
+    bgColor: '#FFFFFF',
+    icon: JumpCloudIcon,
+    preview: true,
   },
   jupyter: {
     type: 'jupyter',

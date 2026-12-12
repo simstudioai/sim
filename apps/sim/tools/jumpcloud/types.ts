@@ -1,0 +1,148 @@
+import type {
+  JumpCloudDevice,
+  JumpCloudUser,
+  mapJumpCloudGraphObject,
+  mapJumpCloudGroup,
+} from '@/tools/jumpcloud/utils'
+import type { ToolResponse } from '@/tools/types'
+
+export interface JumpCloudAuthParams {
+  accessToken: string
+  /** Region of the selected credential: us, eu, or in. Absent means us. */
+  domain?: string
+  /** Organization ID bound to the credential, for multi-tenant admins. */
+  providerWorkspaceId?: string
+}
+
+interface JumpCloudPageParams {
+  limit?: number
+  skip?: number
+}
+
+type JumpCloudGraphObject = ReturnType<typeof mapJumpCloudGraphObject>
+type JumpCloudGroup = ReturnType<typeof mapJumpCloudGroup>
+
+export interface JumpCloudUserIdParams extends JumpCloudAuthParams {
+  userId: string
+}
+
+export interface JumpCloudSearchUsersParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  searchTerm?: string
+  searchFields?: string
+  filter?: string
+}
+
+export interface JumpCloudSearchUsersResponse extends ToolResponse {
+  output: { users: JumpCloudUser[]; totalCount: number | null }
+}
+
+export interface JumpCloudUserResponse extends ToolResponse {
+  output: { user: JumpCloudUser }
+}
+
+export interface JumpCloudUserFields {
+  email?: string
+  firstname?: string
+  lastname?: string
+  displayname?: string
+  department?: string
+  jobTitle?: string
+  employeeIdentifier?: string
+  company?: string
+  location?: string
+  manager?: string
+  alternateEmail?: string
+}
+
+export interface JumpCloudCreateUserParams extends JumpCloudAuthParams, JumpCloudUserFields {
+  username: string
+  email: string
+  state?: string
+}
+
+export interface JumpCloudUpdateUserParams extends JumpCloudUserIdParams, JumpCloudUserFields {
+  username?: string
+  state?: string
+}
+
+export interface JumpCloudActivateUserParams extends JumpCloudUserIdParams {
+  sendEmail?: string
+  emailAddress?: string
+}
+
+export interface JumpCloudResetUserMfaParams extends JumpCloudUserIdParams {
+  exclusionDays?: number
+  exclusionUntil?: string
+}
+
+export interface JumpCloudUserActionResponse extends ToolResponse {
+  output: { userId: string; success: boolean }
+}
+
+export interface JumpCloudListUserGroupsParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  filter?: string
+}
+
+export interface JumpCloudListUserGroupsResponse extends ToolResponse {
+  output: { groups: JumpCloudGroup[]; count: number }
+}
+
+export interface JumpCloudGroupIdParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  groupId: string
+}
+
+export interface JumpCloudUserIdPageParams extends JumpCloudUserIdParams, JumpCloudPageParams {}
+
+export interface JumpCloudDeviceIdPageParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  deviceId: string
+}
+
+export interface JumpCloudGraphListResponse extends ToolResponse {
+  output: { items: JumpCloudGraphObject[]; count: number }
+}
+
+export interface JumpCloudGroupMemberParams extends JumpCloudAuthParams {
+  groupId: string
+  userId: string
+}
+
+export interface JumpCloudGroupMemberResponse extends ToolResponse {
+  output: { groupId: string; userId: string; success: boolean }
+}
+
+export interface JumpCloudSearchDevicesParams extends JumpCloudAuthParams, JumpCloudPageParams {
+  searchTerm?: string
+  searchFields?: string
+  filter?: string
+}
+
+export interface JumpCloudSearchDevicesResponse extends ToolResponse {
+  output: { devices: JumpCloudDevice[]; totalCount: number | null }
+}
+
+export interface JumpCloudGetDeviceParams extends JumpCloudAuthParams {
+  deviceId: string
+}
+
+export interface JumpCloudDeviceResponse extends ToolResponse {
+  output: { device: JumpCloudDevice }
+}
+
+export interface JumpCloudQueryEventsParams extends JumpCloudAuthParams {
+  services: string
+  startTime: string
+  endTime?: string
+  searchTerm?: string
+  sort?: string
+  limit?: number
+  searchAfter?: string
+}
+
+export interface JumpCloudQueryEventsResponse extends ToolResponse {
+  output: {
+    events: Record<string, unknown>[]
+    count: number
+    hasMore: boolean
+    searchAfter: unknown[] | null
+  }
+}

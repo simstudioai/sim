@@ -9931,6 +9931,26 @@ export function JotformIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Neutral placeholder (a person inside a rounded square) until the JumpCloud brand mark is added. */
+export function JumpCloudIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.8'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      xmlns='http://www.w3.org/2000/svg'
+    >
+      <rect x='3' y='3' width='18' height='18' rx='4' />
+      <circle cx='12' cy='10' r='3' />
+      <path d='M7 18c.8-2.4 2.7-3.6 5-3.6s4.2 1.2 5 3.6' />
+    </svg>
+  )
+}
+
 export function JupyterIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 44 51' xmlns='http://www.w3.org/2000/svg'>

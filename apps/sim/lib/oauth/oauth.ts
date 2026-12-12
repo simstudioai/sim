@@ -93,6 +93,7 @@ import {
   JamaIcon,
   JiraIcon,
   JotformIcon,
+  JumpCloudIcon,
   JupyterIcon,
   KalshiIcon,
   LangsmithIcon,
@@ -3846,6 +3847,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'okta',
+  },
+  jumpcloud: {
+    name: 'JumpCloud',
+    icon: JumpCloudIcon,
+    services: {
+      jumpcloud: {
+        name: 'JumpCloud',
+        description: 'Manage users, groups, and devices in JumpCloud.',
+        providerId: 'jumpcloud',
+        serviceAccountProviderId: 'jumpcloud-service-account',
+        icon: JumpCloudIcon,
+        baseProviderIcon: JumpCloudIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'jumpcloud',
   },
   infisical: {
     name: 'Infisical',

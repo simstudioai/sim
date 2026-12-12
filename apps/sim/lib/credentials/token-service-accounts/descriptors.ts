@@ -14,6 +14,7 @@
 
 import type { ClientCredentialAccountOption } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { DEFAULT_HEX_HOST, HEX_HOST_PATTERN } from '@/tools/hex/utils'
+import { JUMPCLOUD_REGIONS } from '@/tools/jumpcloud/utils'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
 import { NEW_RELIC_REGIONS } from '@/tools/new_relic/utils'
@@ -203,6 +204,7 @@ export const SERVICENOW_SERVICE_ACCOUNT_PROVIDER_ID = 'servicenow-service-accoun
 export const SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID = 'supabase-service-account' as const
 export const INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID = 'infisical-service-account' as const
 export const OKTA_SERVICE_ACCOUNT_PROVIDER_ID = 'okta-service-account' as const
+export const JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID = 'jumpcloud-service-account' as const
 export const DEVIN_SERVICE_ACCOUNT_PROVIDER_ID = 'devin-service-account' as const
 export const EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID = 'emailbison-service-account' as const
 export const UPSTASH_SERVICE_ACCOUNT_PROVIDER_ID = 'upstash-service-account' as const
@@ -350,6 +352,7 @@ export type TokenServiceAccountProviderId =
   | typeof SUPABASE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof OKTA_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof DEVIN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof EMAILBISON_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof UPSTASH_SERVICE_ACCOUNT_PROVIDER_ID
@@ -2535,6 +2538,44 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Create an API token in the Okta Admin Console under Security > API > Tokens. The token acts with the admin roles of the user who created it. Enter your Okta domain, such as dev-123456.okta.com; custom domains are not supported.',
     invalidCredentialsHelp:
       'Okta rejected this token. Check that it is active, was created in this Okta org, and that the domain is your Okta-hosted domain (okta.com, oktapreview.com, okta-emea.com, okta-gov.com, or trexcloud.com).',
+  },
+  [JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: JUMPCLOUD_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'JumpCloud',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'jca_...',
+        secret: true,
+        hintPattern: /^jc[as]_/,
+        hintMessage: 'JumpCloud admin API keys start with jca_ and service account keys with jcs_.',
+      },
+      {
+        id: 'domain',
+        label: 'Region',
+        placeholder: 'Select a region',
+        secret: false,
+        options: JUMPCLOUD_REGIONS.options,
+        defaultValue: JUMPCLOUD_REGIONS.defaultRegion,
+        hintMessage:
+          'us (default), eu, or in: the region your JumpCloud organization is hosted in.',
+      },
+      {
+        id: 'providerWorkspaceId',
+        label: 'Organization ID',
+        placeholder: 'Only for multi-tenant (MSP) admins',
+        secret: false,
+        optional: true,
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/jumpcloud',
+    helpText:
+      "Use an admin API key (jca_) or a service account API key (jcs_); requests act with that key's permissions. An Admin with Billing must turn on API access for the admin first. Choose the region your organization is hosted in. Multi-tenant admins also enter the organization ID to manage.",
+    invalidCredentialsHelp:
+      'JumpCloud rejected this key. Check that it has not expired or been revoked, that API access is turned on for the admin, that the region matches your organization, and that any organization ID is one the key can manage.',
   },
   [INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: INFISICAL_SERVICE_ACCOUNT_PROVIDER_ID,

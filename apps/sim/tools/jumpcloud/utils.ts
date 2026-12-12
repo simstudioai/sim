@@ -1,0 +1,544 @@
+import { isRecordLike, toArray, toRecord } from '@sim/utils/object'
+import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
+import type { JumpCloudAuthParams, JumpCloudUserFields } from '@/tools/jumpcloud/types'
+import { defineCredentialRegions } from '@/tools/shared/credential-regions'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
+
+/**
+ * JumpCloud's three hosting regions. The v1 and v2 directory APIs answer on the console host;
+ * Directory Insights answers on the matching `api` host. An API key only works in its own region.
+ * https://docs.jumpcloud.com/api/1.0/index.yaml (servers)
+ */
+export const JUMPCLOUD_REGIONS = defineCredentialRegions({
+  service: 'JumpCloud',
+  noun: 'region',
+  regions: {
+    us: { origin: 'https://console.jumpcloud.com', label: 'US (console.jumpcloud.com)' },
+    eu: { origin: 'https://console.eu.jumpcloud.com', label: 'EU (console.eu.jumpcloud.com)' },
+    in: { origin: 'https://console.in.jumpcloud.com', label: 'India (console.in.jumpcloud.com)' },
+  },
+  defaultRegion: 'us',
+  basePath: '/api',
+})
+
+/** Directory Insights host of each region, from the Insights OpenAPI `servers` list. */
+const JUMPCLOUD_INSIGHTS_ORIGINS: Record<string, string> = {
+  us: 'https://api.jumpcloud.com',
+  eu: 'https://api.eu.jumpcloud.com',
+  in: 'https://api.in.jumpcloud.com',
+}
+
+/** JumpCloud organization IDs are opaque alphanumeric ids; anything else could inject a header. */
+const JUMPCLOUD_ORG_ID = /^[A-Za-z0-9]{1,64}$/
+
+/** Returns the organization ID trimmed, or undefined when none is set; refuses anything else. */
+export function normalizeJumpCloudOrgId(value: string | undefined): string | undefined {
+  const orgId = value?.trim()
+  if (!orgId) return undefined
+  if (!JUMPCLOUD_ORG_ID.test(orgId)) throw new Error('Invalid JumpCloud organization ID')
+  return orgId
+}
+
+export const JUMPCLOUD_AUTH_PARAMS = {
+  accessToken: {
+    type: 'string',
+    required: true,
+    visibility: 'hidden',
+    description: 'JumpCloud API key resolved from the selected credential',
+  },
+  domain: JUMPCLOUD_REGIONS.param,
+  providerWorkspaceId: {
+    type: 'string',
+    required: false,
+    visibility: 'hidden',
+    description: 'JumpCloud organization ID bound to the selected credential, sent as x-org-id',
+  },
+} as const satisfies ToolConfig['params']
+
+export const JUMPCLOUD_OAUTH = {
+  required: true,
+  provider: 'jumpcloud',
+  credentialKind: 'service-account',
+  authoritativeParams: ['domain', 'providerWorkspaceId'],
+} as const
+
+export const JUMPCLOUD_REDIRECT_POLICY = {
+  mode: 'standard',
+  sendCredentialsOnCrossOriginRedirect: false,
+  sensitiveHeaders: ['x-api-key', 'x-org-id'],
+} as const satisfies HttpRedirectPolicy
+
+/** Retries only idempotent reads; JumpCloud may block an IP it sees hammering the API. */
+export const JUMPCLOUD_READ_RETRY = {
+  enabled: true,
+  maxRetries: 2,
+  initialDelayMs: 1000,
+  maxDelayMs: 10000,
+  retryIdempotentOnly: true,
+} as const
+
+/** Headers every JumpCloud request sends: the API key, and the organization when one is bound. */
+export function jumpcloudHeaders(params: JumpCloudAuthParams): Record<string, string> {
+  const headers: Record<string, string> = {
+    'x-api-key': params.accessToken,
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  }
+  const orgId = normalizeJumpCloudOrgId(params.providerWorkspaceId)
+  if (orgId) headers['x-org-id'] = orgId
+  return headers
+}
+
+type QueryValue = string | number | undefined
+
+function buildUrl(base: string, path: string, query: Record<string, QueryValue>): string {
+  const url = new URL(`${base}${path}`)
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
+  }
+  return url.toString()
+}
+
+/** A v1 directory API URL (`/api/...`) on the credential's region. Callers encode path ids. */
+export function jumpcloudV1Url(
+  params: JumpCloudAuthParams,
+  path: string,
+  query: Record<string, QueryValue> = {}
+): string {
+  return buildUrl(JUMPCLOUD_REGIONS.apiBase(params.domain || undefined), path, query)
+}
+
+/** A v2 directory API URL (`/api/v2/...`) on the credential's region. Callers encode path ids. */
+export function jumpcloudV2Url(
+  params: JumpCloudAuthParams,
+  path: string,
+  query: Record<string, QueryValue> = {}
+): string {
+  return buildUrl(`${JUMPCLOUD_REGIONS.apiBase(params.domain || undefined)}/v2`, path, query)
+}
+
+/** The Directory Insights events URL on the credential's region. */
+export function jumpcloudInsightsEventsUrl(params: JumpCloudAuthParams): string {
+  const region = params.domain || JUMPCLOUD_REGIONS.defaultRegion
+  if (!JUMPCLOUD_REGIONS.has(region)) throw new Error(`Unknown JumpCloud region: ${region}`)
+  return `${JUMPCLOUD_INSIGHTS_ORIGINS[region]}/insights/directory/v1/events`
+}
+
+/** Page size for directory lists: JumpCloud accepts 1 to 100 and defaults to 10 when omitted. */
+export function jumpcloudLimit(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const limit = Number(value)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('Limit must be an integer between 1 and 100')
+  }
+  return limit
+}
+
+/** Offset into a directory list; must be a non-negative integer. */
+export function jumpcloudSkip(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const skip = Number(value)
+  if (!Number.isInteger(skip) || skip < 0) throw new Error('Skip must be a non-negative integer')
+  return skip
+}
+
+/** Parses a JSON object or array passed as text or as a value. */
+export function parseJumpCloudJson(value: unknown, name: string): unknown {
+  if (value === undefined || value === null || value === '') return undefined
+  let parsed = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error(`${name} must be valid JSON`)
+    }
+  }
+  if (!isRecordLike(parsed) && !Array.isArray(parsed)) {
+    throw new Error(`${name} must be a JSON object or array`)
+  }
+  return parsed
+}
+
+/** Splits a comma-separated list (or takes an array), dropping empty entries. */
+export function jumpcloudList(value: unknown): string[] {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
+  return items.map((item) => String(item).trim()).filter(Boolean)
+}
+
+/**
+ * The body of a v1 `/search/*` request: an exact-match `filter` and/or a partial-text
+ * `searchFilter` over the named fields.
+ */
+export function jumpcloudSearchBody(
+  params: { filter?: unknown; searchTerm?: string; searchFields?: unknown },
+  defaultSearchFields: string[]
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+  const filter = parseJumpCloudJson(params.filter, 'Filter')
+  if (filter !== undefined) body.filter = filter
+  const searchTerm = typeof params.searchTerm === 'string' ? params.searchTerm.trim() : ''
+  if (searchTerm) {
+    const fields = jumpcloudList(params.searchFields)
+    body.searchFilter = {
+      searchTerm,
+      fields: fields.length > 0 ? fields : defaultSearchFields,
+    }
+  }
+  return body
+}
+
+const nullableString = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+const nullableBoolean = (value: unknown): boolean | null =>
+  typeof value === 'boolean' ? value : null
+
+/** A JumpCloud system user, keeping the fields IT teams read and leaving out keys and secrets. */
+export function mapJumpCloudUser(value: unknown) {
+  const user = toRecord(value)
+  return {
+    id: nullableString(user._id),
+    username: nullableString(user.username),
+    email: nullableString(user.email),
+    firstname: nullableString(user.firstname),
+    lastname: nullableString(user.lastname),
+    displayname: nullableString(user.displayname),
+    state: nullableString(user.state),
+    activated: nullableBoolean(user.activated),
+    suspended: nullableBoolean(user.suspended),
+    accountLocked: nullableBoolean(user.account_locked),
+    passwordExpired: nullableBoolean(user.password_expired),
+    passwordExpirationDate: nullableString(user.password_expiration_date),
+    mfaStatus: nullableString(toRecord(user.mfaEnrollment).overallStatus),
+    totpEnabled: nullableBoolean(user.totp_enabled),
+    department: nullableString(user.department),
+    jobTitle: nullableString(user.jobTitle),
+    employeeIdentifier: nullableString(user.employeeIdentifier),
+    company: nullableString(user.company),
+    location: nullableString(user.location),
+    manager: nullableString(user.manager),
+    created: nullableString(user.created),
+  }
+}
+
+export type JumpCloudUser = ReturnType<typeof mapJumpCloudUser>
+
+export const JUMPCLOUD_USER_PROPERTIES = {
+  id: { type: 'string', description: 'User ID', nullable: true },
+  username: { type: 'string', description: 'Username', nullable: true },
+  email: { type: 'string', description: 'Primary email address', nullable: true },
+  firstname: { type: 'string', description: 'First name', nullable: true },
+  lastname: { type: 'string', description: 'Last name', nullable: true },
+  displayname: { type: 'string', description: 'Display name', nullable: true },
+  state: {
+    type: 'string',
+    description: 'Account state: STAGED, ACTIVATED, or SUSPENDED',
+    nullable: true,
+  },
+  activated: { type: 'boolean', description: 'Whether the user is activated', nullable: true },
+  suspended: { type: 'boolean', description: 'Whether the user is suspended', nullable: true },
+  accountLocked: {
+    type: 'boolean',
+    description: 'Whether the account is locked after failed logins',
+    nullable: true,
+  },
+  passwordExpired: {
+    type: 'boolean',
+    description: 'Whether the password has expired',
+    nullable: true,
+  },
+  passwordExpirationDate: {
+    type: 'string',
+    description: 'When the password expires',
+    nullable: true,
+  },
+  mfaStatus: {
+    type: 'string',
+    description: 'Overall MFA enrollment status, such as ENROLLED or NOT_ENROLLED',
+    nullable: true,
+  },
+  totpEnabled: { type: 'boolean', description: 'Whether TOTP MFA is enabled', nullable: true },
+  department: { type: 'string', description: 'Department', nullable: true },
+  jobTitle: { type: 'string', description: 'Job title', nullable: true },
+  employeeIdentifier: { type: 'string', description: 'Employee ID', nullable: true },
+  company: { type: 'string', description: 'Company', nullable: true },
+  location: { type: 'string', description: 'Location', nullable: true },
+  manager: { type: 'string', description: "Manager's user ID", nullable: true },
+  created: { type: 'string', description: 'When the user was created', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+/** A JumpCloud device (system). Disk encryption is reported as flags only, never the key. */
+export function mapJumpCloudDevice(value: unknown) {
+  const device = toRecord(value)
+  const fde = toRecord(device.fde)
+  return {
+    id: nullableString(device._id),
+    displayName: nullableString(device.displayName),
+    hostname: nullableString(device.hostname),
+    serialNumber: nullableString(device.serialNumber),
+    os: nullableString(device.os),
+    osFamily: nullableString(device.osFamily),
+    version: nullableString(device.version),
+    arch: nullableString(device.arch),
+    active: nullableBoolean(device.active),
+    lastContact: nullableString(device.lastContact),
+    agentVersion: nullableString(device.agentVersion),
+    primaryUserId: nullableString(toRecord(device.primarySystemUser).id),
+    fdeActive: nullableBoolean(fde.active),
+    fdeKeyPresent: nullableBoolean(fde.keyPresent),
+    mdmVendor: nullableString(toRecord(device.mdm).vendor),
+    created: nullableString(device.created),
+  }
+}
+
+export type JumpCloudDevice = ReturnType<typeof mapJumpCloudDevice>
+
+export const JUMPCLOUD_DEVICE_PROPERTIES = {
+  id: { type: 'string', description: 'Device (system) ID', nullable: true },
+  displayName: { type: 'string', description: 'Display name', nullable: true },
+  hostname: { type: 'string', description: 'Hostname', nullable: true },
+  serialNumber: { type: 'string', description: 'Serial number', nullable: true },
+  os: { type: 'string', description: 'Operating system', nullable: true },
+  osFamily: { type: 'string', description: 'OS family, such as windows or darwin', nullable: true },
+  version: { type: 'string', description: 'OS version', nullable: true },
+  arch: { type: 'string', description: 'CPU architecture', nullable: true },
+  active: {
+    type: 'boolean',
+    description: 'Whether the agent is connected right now',
+    nullable: true,
+  },
+  lastContact: {
+    type: 'string',
+    description: 'When the agent last checked in',
+    nullable: true,
+  },
+  agentVersion: { type: 'string', description: 'JumpCloud agent version', nullable: true },
+  primaryUserId: { type: 'string', description: "Primary user's ID", nullable: true },
+  fdeActive: {
+    type: 'boolean',
+    description: 'Whether full disk encryption is on',
+    nullable: true,
+  },
+  fdeKeyPresent: {
+    type: 'boolean',
+    description: 'Whether JumpCloud holds the recovery key',
+    nullable: true,
+  },
+  mdmVendor: {
+    type: 'string',
+    description: 'MDM vendor: internal, external, none, or unknown',
+    nullable: true,
+  },
+  created: { type: 'string', description: 'When the device was added', nullable: true },
+} as const satisfies Record<string, OutputProperty>
+
+/** A JumpCloud user group. */
+export function mapJumpCloudGroup(value: unknown) {
+  const group = toRecord(value)
+  return {
+    id: nullableString(group.id),
+    name: nullableString(group.name),
+    description: nullableString(group.description),
+    email: nullableString(group.email),
+    membershipMethod: nullableString(group.membershipMethod),
+  }
+}
+
+export const JUMPCLOUD_GROUP_PROPERTIES = {
+  id: { type: 'string', description: 'Group ID', nullable: true },
+  name: { type: 'string', description: 'Group name', nullable: true },
+  description: { type: 'string', description: 'Group description', nullable: true },
+  email: { type: 'string', description: 'Group email address', nullable: true },
+  membershipMethod: {
+    type: 'string',
+    description: 'NOTSET, STATIC, DYNAMIC_REVIEW_REQUIRED, or DYNAMIC_AUTOMATED',
+    nullable: true,
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/**
+ * One related object from a v2 graph traversal: its id and type, and every path through groups
+ * and associations that connects it (each path would have to be removed to cut the link).
+ */
+export function mapJumpCloudGraphObject(value: unknown) {
+  const item = toRecord(value)
+  return {
+    id: nullableString(item.id),
+    type: nullableString(item.type),
+    paths: toArray<unknown[]>(item.paths).map((path) =>
+      toArray(path).map((connection) => {
+        const to = toRecord(toRecord(connection).to)
+        return { id: nullableString(to.id), type: nullableString(to.type) }
+      })
+    ),
+  }
+}
+
+const JUMPCLOUD_GRAPH_OBJECT_PROPERTIES = {
+  id: { type: 'string', description: 'Related object ID', nullable: true },
+  type: { type: 'string', description: 'Related object type, such as user', nullable: true },
+  paths: {
+    type: 'array',
+    description:
+      'Each path from the requested object to this one, as the list of hops (id and type) it passes through. A single hop means a direct link.',
+    items: {
+      type: 'array',
+      description: 'One path: a list of hops, each with an id and type',
+    },
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Profile fields a user can be created or updated with, in JumpCloud's own names. */
+const JUMPCLOUD_PROFILE_FIELDS = [
+  'email',
+  'firstname',
+  'lastname',
+  'displayname',
+  'department',
+  'jobTitle',
+  'employeeIdentifier',
+  'company',
+  'location',
+  'manager',
+  'alternateEmail',
+] as const satisfies readonly (keyof JumpCloudUserFields)[]
+
+/** Tool params for the optional profile fields, shared by Create User and Update User. */
+export const JUMPCLOUD_PROFILE_PARAMS = {
+  firstname: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'First name',
+  },
+  lastname: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Last name',
+  },
+  displayname: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Display name',
+  },
+  department: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Department',
+  },
+  jobTitle: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Job title',
+  },
+  employeeIdentifier: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Employee ID; must be unique in the organization',
+  },
+  company: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Company',
+  },
+  location: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Location',
+  },
+  manager: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: "Manager's JumpCloud user ID",
+  },
+  alternateEmail: {
+    type: 'string',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Alternate email, used for the activation email when the user has no password',
+  },
+} as const satisfies ToolConfig['params']
+
+/** Copies the profile fields that were set, trimmed, so unset fields are left unchanged. */
+export function jumpcloudProfileBody(params: JumpCloudUserFields): Record<string, string> {
+  const body: Record<string, string> = {}
+  for (const field of JUMPCLOUD_PROFILE_FIELDS) {
+    const value = params[field]
+    if (typeof value === 'string' && value.trim()) body[field] = value.trim()
+  }
+  return body
+}
+
+export const JUMPCLOUD_USER_ID_PARAM = {
+  type: 'string',
+  required: true,
+  visibility: 'user-or-llm',
+  description: 'JumpCloud user ID, as returned by Search Users',
+} as const satisfies ToolConfig['params'][string]
+
+export const JUMPCLOUD_USER_ACTION_OUTPUTS = {
+  userId: { type: 'string', description: 'The user the action was applied to' },
+  success: { type: 'boolean', description: 'Whether JumpCloud accepted the action' },
+} as const satisfies Record<string, OutputProperty>
+
+export const JUMPCLOUD_PAGE_PARAMS = {
+  limit: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Results per page, 1 to 100. Defaults to 10',
+  },
+  skip: {
+    type: 'number',
+    required: false,
+    visibility: 'user-or-llm',
+    description: 'Number of results to skip, for paging',
+  },
+} as const satisfies ToolConfig['params']
+
+export const JUMPCLOUD_GRAPH_LIST_OUTPUTS = {
+  items: {
+    type: 'array',
+    description: 'Related objects on this page',
+    items: { type: 'json', properties: JUMPCLOUD_GRAPH_OBJECT_PROPERTIES },
+  },
+  count: {
+    type: 'number',
+    description: 'Results on this page; when it equals the limit, read the next page with skip',
+  },
+} as const satisfies Record<string, OutputProperty>
+
+/** Reads a v2 graph traversal page: a bare JSON array of related objects. */
+export async function readJumpCloudGraphList(response: Response) {
+  const items = toArray(await response.json()).map(mapJumpCloudGraphObject)
+  return { success: true, output: { items, count: items.length } }
+}
+
+export const JUMPCLOUD_GROUP_MEMBER_PARAMS = {
+  groupId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'User group ID, as returned by List User Groups',
+  },
+  userId: JUMPCLOUD_USER_ID_PARAM,
+} as const satisfies ToolConfig['params']
+
+export const JUMPCLOUD_GROUP_MEMBER_OUTPUTS = {
+  groupId: { type: 'string', description: 'The user group' },
+  userId: { type: 'string', description: 'The user' },
+  success: { type: 'boolean', description: 'Whether JumpCloud accepted the change' },
+} as const satisfies Record<string, OutputProperty>
+
+/** A required id sent in a request body, trimmed. */
+export function jumpcloudRequiredId(value: unknown, name: string): string {
+  const id = typeof value === 'string' ? value.trim() : ''
+  if (!id) throw new Error(`${name} is required`)
+  return id
+}

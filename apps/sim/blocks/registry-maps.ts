@@ -219,6 +219,7 @@ import {
   JiraServiceManagementBlockMeta,
 } from '@/blocks/blocks/jira_service_management'
 import { JotformBlock, JotformBlockMeta, JotformV2Block } from '@/blocks/blocks/jotform'
+import { JumpCloudBlock } from '@/blocks/blocks/jumpcloud'
 import {
   JupyterBlock,
   JupyterBlockMeta,
@@ -721,6 +722,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   jira_service_management: JiraServiceManagementBlock,
   jotform: JotformBlock,
   jotform_v2: JotformV2Block,
+  jumpcloud: JumpCloudBlock,
   jupyter: JupyterBlock,
   jupyter_v2: JupyterV2Block,
   jupyter_v3: JupyterV3Block,
