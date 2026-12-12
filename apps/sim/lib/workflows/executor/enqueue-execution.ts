@@ -8,7 +8,11 @@ import { isAsyncJobEnqueueError } from '@/lib/core/async-jobs/types'
 import { toTriggerMaxDurationSeconds } from '@/lib/core/execution-limits'
 import { captureRequestAttribution } from '@/lib/core/utils/request-attribution'
 import { WORKFLOW_EXECUTION_JOB_ID_PREFIX } from '@/lib/workflows/executor/execution-job-ids'
-import { executeWorkflowJob, type WorkflowExecutionPayload } from '@/background/workflow-execution'
+import {
+  executeWorkflowJob,
+  type QueuedRunFromBlock,
+  type WorkflowExecutionPayload,
+} from '@/background/workflow-execution'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 import type { CoreTriggerType } from '@/stores/logs/filters/types'
 
@@ -38,6 +42,8 @@ export interface EnqueueWorkflowExecutionParams {
   isPublicApiAccess?: boolean
   /** Deployment version the run executes instead of the active one. */
   pinnedDeploymentVersionId?: string
+  /** Restart from this block, reusing the saved outputs of the source run. */
+  runFromBlock?: QueuedRunFromBlock
 }
 
 /**
@@ -86,6 +92,7 @@ export async function enqueueWorkflowExecution(
     enforceCredentialAccess,
     isPublicApiAccess,
     pinnedDeploymentVersionId,
+    runFromBlock,
   } = params
   const asyncLogger = logger.withMetadata({
     requestId,
@@ -102,6 +109,8 @@ export async function enqueueWorkflowExecution(
     workflowId,
     ...(copilotToolCallId ? { copilotToolCallId } : {}),
     triggerType,
+    ...(triggerBlockId ? { triggerBlockId } : {}),
+    ...(runFromBlock ? { restartedFromRunId: runFromBlock.sourceExecutionId } : {}),
   }
 
   const payload: WorkflowExecutionPayload = {
@@ -125,6 +134,7 @@ export async function enqueueWorkflowExecution(
     executionTimeoutMs,
     trustedInitialResolvedSecretTraceProvenance,
     pinnedDeploymentVersionId,
+    ...(runFromBlock ? { runFromBlock } : {}),
   }
 
   let jobQueue: Awaited<ReturnType<typeof getJobQueue>>

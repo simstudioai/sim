@@ -30,10 +30,12 @@ import { formatDuration } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import type {
-  WorkflowLogDetail,
-  WorkflowLogRow,
-  WorkflowLogSummary,
+import {
+  MAX_RETRY_RUNS,
+  type RetryRunOutcome,
+  type WorkflowLogDetail,
+  type WorkflowLogRow,
+  type WorkflowLogSummary,
 } from '@/lib/api/contracts/logs'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
@@ -52,6 +54,7 @@ import {
   type WorkflowData,
 } from '@/lib/logs/search-suggestions'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { ResourceActionBar } from '@/app/workspace/[workspaceId]/components/resource/components/action-bar'
 import { LogsEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type { ResourceAction } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
@@ -68,6 +71,7 @@ import {
   Resource,
   type ResourceTableHandle,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
 import {
   SnapshotBoundary,
   SnapshotModalFallback,
@@ -98,13 +102,21 @@ import {
   useLogsSnapshot,
   useNewLogCount,
   useRetryExecution,
+  useRetryRuns,
 } from '@/hooks/queries/logs'
 import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
-import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
-import { Dashboard, LogDetails, LogRowContextMenu } from './components'
+import { CORE_TRIGGER_TYPES, TEST_TRIGGER } from '@/stores/logs/filters/types'
+import {
+  Dashboard,
+  describeRetryOutcome,
+  LogDetails,
+  LogRowContextMenu,
+  type RetryResultRow,
+  RetryResultsModal,
+} from './components'
 import {
   formatDate,
   getDisplayStatus,
@@ -236,6 +248,18 @@ function activeRunRefetchInterval(query: { state: { data?: WorkflowLogDetail } }
     ? ACTIVE_RUN_DETAIL_REFRESH_MS
     : false
 }
+
+/** A run Retry is offered on: a failed workflow run with an id to retry by. */
+function isRetryableLog(log: WorkflowLogRow): log is WorkflowLogRow & { executionId: string } {
+  return (
+    log.status === 'failed' &&
+    Boolean(log.executionId) &&
+    Boolean(log.workflow?.id || log.workflowId) &&
+    log.trigger !== 'mothership'
+  )
+}
+
+type RetryFrom = 'failed_step' | 'start'
 
 /**
  * Logs page component displaying workflow execution history.
@@ -406,6 +430,17 @@ export default function Logs() {
   const logs = useMemo(() => {
     return logsQuery.data?.pages?.flatMap((page) => page.logs) ?? []
   }, [logsQuery.data?.pages])
+
+  const logRowIds = useMemo(() => logs.map((log) => log.id), [logs])
+  /** Escape closes the open detail panel, so the selection shortcuts stand down while it is open. */
+  const {
+    selectedRowIds,
+    selectable,
+    clearSelection: clearLogSelection,
+  } = useResourceRowSelection({
+    visibleRowIds: logRowIds,
+    isKeyboardBlocked: () => isSidebarOpenRef.current,
+  })
 
   const selectedLogIndex = selectedLogId ? logs.findIndex((l) => l.id === selectedLogId) : -1
   const selectedLogFromList = selectedLogIndex >= 0 ? logs[selectedLogIndex] : null
@@ -606,13 +641,93 @@ export default function Logs() {
     }
   }, [contextMenuLog, userPermissions.canEdit])
 
-  const retryLog = useCallback(async (log: WorkflowLogRow | null) => {
-    const workflowId = log?.workflow?.id || log?.workflowId
-    const executionId = log?.executionId
-    if (!workflowId || !executionId) return
+  const retryRuns = useRetryRuns()
+  const [retryResults, setRetryResults] = useState<RetryResultRow[] | null>(null)
 
+  /**
+   * Retries runs and reports each one. A lone run is answered with a toast, which offers
+   * starting over when only that is possible; anything else opens the results modal unless
+   * every run started. Held in a ref, like the page's other render-scoped handlers, so a
+   * toast action can call it again.
+   */
+  const startRetriesRef = useRef<
+    (targets: WorkflowLogRow[], from: RetryFrom, inModal: boolean) => Promise<void>
+  >(async () => {})
+  startRetriesRef.current = async (targets, from, inModal) => {
+    /** Every target is sent, so each one the server will not retry comes back with its reason. */
+    const logByRunId = new Map(
+      targets.flatMap((log) => (log.executionId ? [[log.executionId, log] as const] : []))
+    )
+    if (logByRunId.size === 0) return
+
+    let runs: RetryRunOutcome[]
     try {
-      await retryExecution.mutateAsync({ workflowId, executionId })
+      const result = await retryRuns.mutateAsync({
+        workspaceId,
+        runIds: [...logByRunId.keys()],
+        from,
+      })
+      runs = result.runs
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to retry runs'))
+      return
+    }
+
+    const [only] = runs
+    if (!inModal && runs.length === 1 && only) {
+      const log = logByRunId.get(only.runId)
+      if (only.status === 'started') {
+        toast.success(describeRetryOutcome(only))
+      } else if (only.status === 'unconfirmed') {
+        toast.warning("Couldn't confirm the retry started", { description: only.message })
+      } else if (only.status === 'needs_start' && log) {
+        toast.warning("Can't retry from the failed step", {
+          description: only.message,
+          action: {
+            label: 'Retry from start',
+            onClick: () => void startRetriesRef.current([log], 'start', false),
+          },
+        })
+      } else {
+        toast.error("Couldn't retry the run", { description: describeRetryOutcome(only) })
+      }
+      return
+    }
+
+    if (runs.every((run) => run.status === 'started')) {
+      setRetryResults(null)
+      toast.success(
+        runs.length === 1 ? describeRetryOutcome(runs[0]) : `Retried ${runs.length} runs`
+      )
+      return
+    }
+    setRetryResults(
+      runs.map((outcome) => {
+        const log = logByRunId.get(outcome.runId)
+        const date = log ? formatDate(log.createdAt) : null
+        return {
+          outcome,
+          workflowName: log ? getLogWorkflowLabel(log) : 'Unknown',
+          startedAt: date ? `${date.compactDate} ${date.compactTime}` : '',
+        }
+      })
+    )
+  }
+
+  /**
+   * A run of the editor's draft, and a test run, keep the full rerun they always had; Logs
+   * retries deployed runs.
+   */
+  const retryLog = useCallback(async (log: WorkflowLogRow | null) => {
+    if (!log || !isRetryableLog(log)) return
+    if (log.deploymentVersionId && log.trigger !== TEST_TRIGGER) {
+      await startRetriesRef.current([log], 'failed_step', false)
+      return
+    }
+    const workflowId = log.workflow?.id || log.workflowId
+    if (!workflowId) return
+    try {
+      await retryExecution.mutateAsync({ workflowId, executionId: log.executionId })
       toast.success('Retry started')
     } catch {
       toast.error('Failed to retry run')
@@ -626,6 +741,25 @@ export default function Logs() {
   const handleRetrySidebarExecution = useCallback(() => {
     retryLog(selectedLog)
   }, [selectedLog, retryLog])
+
+  const handleRetrySelected = useCallback(() => {
+    const selected = logsRef.current.filter((log) => selectedRowIds.has(log.id))
+    if (!selected.some(isRetryableLog)) {
+      toast.error('Only failed runs can be retried')
+      return
+    }
+    clearLogSelection()
+    void startRetriesRef.current(selected, 'failed_step', true)
+  }, [selectedRowIds, clearLogSelection])
+
+  const handleRetryFromStart = useCallback((runIds: string[]) => {
+    const targets = logsRef.current.filter(
+      (log) => log.executionId !== null && runIds.includes(log.executionId)
+    )
+    void startRetriesRef.current(targets, 'start', true)
+  }, [])
+
+  const handleCloseRetryResults = useCallback(() => setRetryResults(null), [])
 
   const contextMenuWorkflowId = contextMenuLog?.workflow?.id || contextMenuLog?.workflowId
   const isFilteredByThisWorkflow = Boolean(
@@ -830,9 +964,23 @@ export default function Logs() {
       hasNext={selectedLogIndex >= 0 && selectedLogIndex < logs.length - 1}
       hasPrev={selectedLogIndex > 0}
       onRetryExecution={handleRetrySidebarExecution}
-      isRetryPending={retryExecution.isPending}
+      isRetryPending={retryExecution.isPending || retryRuns.isPending}
       onActiveTabChange={handleActiveTabChange}
     />
+  )
+
+  const tableOverlay = (
+    <>
+      {sidebarOverlay}
+      {userPermissions.canEdit && (
+        <ResourceActionBar
+          selectedCount={selectedRowIds.size}
+          onRetry={handleRetrySelected}
+          isLoading={retryRuns.isPending}
+          maxSelectable={MAX_RETRY_RUNS}
+        />
+      )}
+    </>
   )
 
   const { data: allWorkflows = {} } = useWorkflowMap(workspaceId)
@@ -1220,7 +1368,8 @@ export default function Logs() {
             onLoadMore={loadMoreLogs}
             hasMore={logsQuery.hasNextPage ?? false}
             isLoadingMore={logsQuery.isFetchingNextPage}
-            overlay={sidebarOverlay}
+            selectable={userPermissions.canEdit ? selectable : undefined}
+            overlay={tableOverlay}
           />
         )}
       </Resource>
@@ -1239,11 +1388,18 @@ export default function Logs() {
         canCancelExecution={userPermissions.canEdit}
         isCancelPending={cancelExecution.isPending}
         cancelPendingExecutionId={cancelExecution.variables?.executionId}
-        isRetryPending={retryExecution.isPending}
+        isRetryPending={retryExecution.isPending || retryRuns.isPending}
         onToggleWorkflowFilter={handleToggleWorkflowFilter}
         onClearAllFilters={handleClearAllFilters}
         isFilteredByThisWorkflow={isFilteredByThisWorkflow}
         hasActiveFilters={filtersActive}
+      />
+
+      <RetryResultsModal
+        results={retryResults}
+        onClose={handleCloseRetryResults}
+        onRetryFromStart={handleRetryFromStart}
+        isRetrying={retryRuns.isPending}
       />
 
       {previewLogId !== null && previewDetailQuery.data?.executionId && (

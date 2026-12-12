@@ -149,7 +149,10 @@ export interface ExecuteWorkflowServiceParams {
   draftState?: NormalizedWorkflowData
   /** Explicit trigger entry point selected and validated by the application use case. */
   triggerBlockId?: string
-  /** Trusted prior-run snapshot resolved by the application use case. */
+  /**
+   * Trusted prior-run snapshot resolved by the application use case. A queued run
+   * carries only the source run's id and reloads its snapshot in the worker.
+   */
   runFromBlock?: {
     startBlockId: string
     sourceSnapshot: SerializableExecutionState
@@ -368,8 +371,8 @@ export async function executeWorkflowService(
   if (useDraftState && deploymentVersionId) {
     throw new Error('Manual execution cannot be pinned to a deployment version')
   }
-  if (runFromBlock && !useDraftState) {
-    throw new Error('Run-from-block requires manual execution state')
+  if (runFromBlock?.variableInputs && !useDraftState) {
+    throw new Error('Mocked upstream outputs require manual execution state')
   }
   if (stopAfterBlockId && !useDraftState) {
     throw new Error('Stop-after-block requires manual execution state')
@@ -536,6 +539,15 @@ export async function executeWorkflowService(
         isPublicApiAccess,
         executionTimeoutMs: preprocessResult.executionTimeout.async,
         pinnedDeploymentVersionId: deploymentVersionId,
+        triggerBlockId,
+        ...(runFromBlock
+          ? {
+              runFromBlock: {
+                startBlockId: runFromBlock.startBlockId,
+                sourceExecutionId: runFromBlock.sourceExecutionId,
+              },
+            }
+          : {}),
       })
       executionIdClaimCommitted = enqueue.retainExecutionClaim
       if (enqueue.outcome === 'rejected') {

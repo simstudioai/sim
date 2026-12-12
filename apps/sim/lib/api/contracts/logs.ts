@@ -471,3 +471,88 @@ export const getExecutionSnapshotContract = defineRouteContract({
     schema: executionSnapshotDataSchema,
   },
 })
+
+/** Most runs one retry request may name. */
+export const MAX_RETRY_RUNS = 50
+
+const retryRunReasonSchema = z.enum([
+  'not_found',
+  'not_failed',
+  'test_run',
+  'table_run',
+  'child_run',
+  'draft_run',
+  'not_deployed',
+  'no_failed_step',
+  'no_saved_state',
+  'step_not_deployed',
+  'earlier_step_not_saved',
+  'outputs_changed',
+  'no_saved_input',
+  'input_changed',
+  'could_not_start',
+])
+
+const retryRunsBodySchema = z.object({
+  workspaceId: z.string().min(1, 'Workspace ID is required'),
+  runIds: z
+    .array(z.string().min(1, 'Run ID cannot be empty').max(200))
+    .min(1, 'Select at least one run to retry')
+    .max(MAX_RETRY_RUNS, `Retry at most ${MAX_RETRY_RUNS} runs at a time`),
+  /** `failed_step` restarts each run from the step that failed where it can; `start` runs each again from its trigger. */
+  from: z.enum(['failed_step', 'start']),
+})
+
+const retryRunStartSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('failed_step'),
+    blockId: z.string(),
+    blockName: z.string().nullable(),
+    /** Set when the failed step sits in a loop or parallel, which then runs again in full. */
+    container: z.enum(['loop', 'parallel']).nullable(),
+  }),
+  z.object({ kind: z.literal('start') }),
+])
+
+const retryRunOutcomeSchema = z.discriminatedUnion('status', [
+  z.object({
+    runId: z.string(),
+    status: z.literal('started'),
+    newRunId: z.string(),
+    from: retryRunStartSchema,
+  }),
+  /** The queue could not confirm it took the retry, which may be running as `newRunId`. */
+  z.object({
+    runId: z.string(),
+    status: z.literal('unconfirmed'),
+    newRunId: z.string(),
+    message: z.string(),
+  }),
+  /** Can't restart from the failed step, but can run again from the start if the caller asks. */
+  z.object({
+    runId: z.string(),
+    status: z.literal('needs_start'),
+    reason: retryRunReasonSchema,
+    message: z.string(),
+  }),
+  z.object({
+    runId: z.string(),
+    status: z.literal('not_retried'),
+    reason: retryRunReasonSchema,
+    message: z.string(),
+  }),
+])
+
+export type RetryRunsBody = z.input<typeof retryRunsBodySchema>
+export type RetryRunReason = z.output<typeof retryRunReasonSchema>
+export type RetryRunOutcome = z.output<typeof retryRunOutcomeSchema>
+
+export const retryRunsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/logs/retry',
+  body: retryRunsBodySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ runs: z.array(retryRunOutcomeSchema) }),
+  },
+})
