@@ -311,6 +311,7 @@ describe('POST /api/resume/[workflowId]/[executionId]/[contextId]', () => {
       userId: WORKSPACE_BILLING_OWNER_ID,
       resumedBy: { subjectUserId: null },
       allowedPauseKinds: ['human'],
+      allowDueTimePause: true,
     })
   })
 

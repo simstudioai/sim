@@ -213,8 +213,7 @@ describe('time-pause resume admission', () => {
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
       reason: 'Usage admission unavailable',
-      retryAt: expect.any(Date),
-      retryable: true,
+      failure: 'transient',
     })
     expect(setNextResumeAtMock).not.toHaveBeenCalled()
     expect(legacySizeRowsLimitMock).not.toHaveBeenCalled()
@@ -242,8 +241,29 @@ describe('time-pause resume admission', () => {
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
       reason: 'Usage limit requires intervention',
-      retryAt: null,
-      retryable: false,
+      failure: 'permanent',
+    })
+  })
+
+  it('keeps a wait held back by the usage limit retrying until the limit clears', async () => {
+    dueRowsLimitMock.mockResolvedValueOnce([makeDueRow(1)])
+    preprocessExecutionMock.mockResolvedValueOnce({
+      success: false,
+      error: {
+        message: 'Usage limit exceeded',
+        statusCode: 402,
+        code: 'USAGE_LIMIT_EXCEEDED',
+      },
+    })
+
+    await GET(makeRequest())
+
+    expect(enqueueOrStartResumeMock).not.toHaveBeenCalled()
+    expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
+      pausedExecutionId: 'paused-1',
+      contextId: 'context-1',
+      reason: 'Usage limit exceeded',
+      failure: 'usage_limited',
     })
   })
 
@@ -373,8 +393,7 @@ describe('time-pause resume admission', () => {
       pausedExecutionId: 'paused-1',
       contextId: 'context-1',
       reason: 'Snapshot JSON is invalid',
-      retryAt: null,
-      retryable: false,
+      failure: 'permanent',
     })
   })
 
@@ -410,8 +429,7 @@ describe('time-pause resume admission', () => {
         pausedExecutionId: 'paused-1',
         contextId: 'context-1',
         reason: expect.stringContaining('16 MiB automatic-resume safety limit'),
-        retryAt: null,
-        retryable: false,
+        failure: 'permanent',
       })
     )
   })

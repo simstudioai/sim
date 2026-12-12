@@ -263,6 +263,7 @@ export async function executeResumeWorkflow({
       userId,
       resumedBy,
       allowedPauseKinds: ['human'],
+      allowDueTimePause: true,
     })
     admittedResumeExecutionId = enqueueResult.resumeExecutionId
 

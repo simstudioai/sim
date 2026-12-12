@@ -161,12 +161,13 @@ export async function emitExecutionCompletedEvent(log: WorkflowExecutionLog): Pr
 }
 
 /**
- * Shared dispatch loop for workflow lifecycle events: matches subscriptions
+ * Shared dispatch loop for events raised outside a completed run (workflow
+ * lifecycle, a stranded paused run): matches subscriptions
  * on event type and workflow scope, never notifying the source workflow about
  * itself. Fire-and-forget: failures never affect the lifecycle operation.
  */
 async function emitWorkflowLifecycleEvent(params: {
-  eventType: 'workflow_deployed' | 'workflow_undeployed' | 'schedule_disabled'
+  eventType: 'workflow_deployed' | 'workflow_undeployed' | 'schedule_disabled' | 'execution_error'
   workflowId: string
   workspaceId: string
   payload: SimEventPayload
@@ -261,4 +262,52 @@ export async function emitScheduleDisabledEvent(params: {
     workspaceId: params.workspaceId,
     payload: buildScheduleDisabledEventPayload(params),
   })
+}
+
+/**
+ * Emits an execution_error event for a paused run that Sim stopped resuming on
+ * its own (a due wait it could not admit and will not retry), so the workspace's
+ * run-error subscribers learn it needs a person: an editor can resume it by hand.
+ * The run has no result yet, so `finalOutput` carries why it stopped.
+ *
+ * Fired once per stranding. Fire-and-forget: failures never affect the resume
+ * bookkeeping that raised it.
+ */
+export async function emitRunStrandedEvent(params: {
+  workflowId: string
+  executionId: string
+  /** The run's trigger: runs the Sim trigger started, and test runs, never emit. */
+  trigger: string | null
+  reason: string
+}): Promise<void> {
+  try {
+    if (params.trigger && EVENTLESS_EXECUTION_TRIGGERS.includes(params.trigger)) return
+
+    const workflowContext = await getActiveWorkflowContext(params.workflowId)
+    if (!workflowContext?.workspaceId) return
+
+    await emitWorkflowLifecycleEvent({
+      eventType: 'execution_error',
+      workflowId: params.workflowId,
+      workspaceId: workflowContext.workspaceId,
+      payload: buildExecutionEventPayload({
+        event: 'execution_error',
+        workflowName: workflowContext.workflow.name,
+        context: {
+          workflowId: params.workflowId,
+          executionId: params.executionId,
+          status: 'error',
+          durationMs: 0,
+          cost: 0,
+          finalOutput: { error: params.reason },
+        },
+      }),
+    })
+  } catch (error) {
+    logger.error('Failed to emit stranded run event', {
+      error,
+      workflowId: params.workflowId,
+      executionId: params.executionId,
+    })
+  }
 }
