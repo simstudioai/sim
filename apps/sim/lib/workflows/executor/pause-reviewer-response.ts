@@ -1,4 +1,4 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { PAUSE_RESUME } from '@/executor/constants'
 import type { PauseInputField, PausePoint } from '@/executor/types'
 
@@ -49,8 +49,7 @@ function unscrubbedPointInputFields(inputFormat: unknown[]): PauseInputField[] {
 export function reviewerPauseResponse(
   point: Pick<PausePoint, 'response' | 'displayScrubbed' | 'display' | 'inputFields'>
 ): { data: unknown } {
-  const storedData: unknown = isRecordLike(point.response) ? point.response.data : undefined
-  const stored = isRecordLike(storedData) ? storedData : {}
+  const stored = toRecord(toRecord(point.response).data)
   const operation = REVIEWER_PAUSE_OPERATIONS.has(stored.operation)
     ? (stored.operation as string)
     : undefined
