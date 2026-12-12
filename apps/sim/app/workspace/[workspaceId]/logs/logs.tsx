@@ -677,6 +677,8 @@ export default function Logs() {
       const log = logByRunId.get(only.runId)
       if (only.status === 'started') {
         toast.success(describeRetryOutcome(only))
+      } else if (only.status === 'unconfirmed') {
+        toast.warning("Couldn't confirm the retry started", { description: only.message })
       } else if (only.status === 'needs_start' && log) {
         toast.warning("Can't retry from the failed step", {
           description: only.message,

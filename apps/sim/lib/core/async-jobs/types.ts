@@ -63,6 +63,11 @@ export interface AsyncExecutionCorrelation {
   /** Server-validated binding for a browser-routed Copilot workflow tool execution. */
   copilotToolCallId?: string
   triggerType?: string
+  /**
+   * The block a queued workflow run starts from, when its enqueuer chose one. Kept on the
+   * run's log so a later retry can start the same way.
+   */
+  triggerBlockId?: string
   webhookId?: string
   scheduleId?: string
   path?: string

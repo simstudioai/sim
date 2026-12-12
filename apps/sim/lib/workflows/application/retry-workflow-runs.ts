@@ -28,6 +28,7 @@ import type { SerializableExecutionState } from '@/executor/execution/types'
 import {
   computeExecutionSets,
   findRerunStartBlockId,
+  resolveContainerToSentinelStart,
   validateRunFromBlock,
 } from '@/executor/utils/run-from-block'
 import { stripCloneSuffixes } from '@/executor/utils/subflow-node-id-codec'
@@ -64,6 +65,12 @@ interface LiveDeployment {
 }
 
 const COULD_NOT_START_MESSAGE = "The retry couldn't start. Try again."
+
+/**
+ * The queue could not confirm it took the job. A job may exist under the run id it was
+ * given, so the outcome keeps that id rather than inviting a second retry beside it.
+ */
+const ASYNC_ENQUEUE_AMBIGUOUS_CODE = 'ASYNC_ENQUEUE_AMBIGUOUS'
 
 /** Triggers whose runs a retry from Logs cannot stand in for. */
 const CHILD_RUN_TRIGGERS = new Set(['workflow', 'custom_block'])
@@ -173,12 +180,8 @@ function planFromFailedStep(
   }
   const blockName = blocks[blockId]?.name ?? null
   const blockNames = new Map(Object.values(blocks).map((block) => [block.id, block.name] as const))
-  const validation = validateRunFromBlock(
-    blockId,
-    deployment.dag,
-    new Set(state.executedBlocks),
-    blockNames
-  )
+  const executed = new Set(state.executedBlocks)
+  const validation = validateRunFromBlock(blockId, deployment.dag, executed, blockNames)
   if (!validation.valid) {
     const refused = validation.refusal
     if (refused?.kind === 'upstream_not_executed') {
@@ -194,7 +197,16 @@ function planFromFailedStep(
     )
   }
 
-  const { dirtySet } = computeExecutionSets(deployment.dag, blockId)
+  const { dirtySet, upstreamSet } = computeExecutionSets(deployment.dag, blockId)
+  const missingEntry = findUnsavedEntryBlock(deployment.dag, blockId, upstreamSet, executed)
+  if (missingEntry !== null) {
+    const entry = (missingEntry && blockNames.get(missingEntry)) || 'a trigger'
+    return refusal(
+      'earlier_step_not_saved',
+      `The deployed workflow now starts ${blockName ?? 'the failed step'} from ${entry}, which this run didn't use.`
+    )
+  }
+
   const reusesChangedOutput =
     changes === 'all'
       ? state.executedBlocks.some((id) => !runsAgain(id, blocks, dirtySet))
@@ -212,6 +224,35 @@ function planFromFailedStep(
       ? 'parallel'
       : null
   return { blockId, blockName, container, sourceSnapshot: state }
+}
+
+/**
+ * An entry block the restart would depend on without a saved output from this run, or null.
+ *
+ * Run-from-block checks the restart block's direct sources, but skips entry blocks, which
+ * a run starts from rather than reaches. Against the graph the run executed that is safe;
+ * against a later deployment it is not: a trigger added or swapped in since has no saved
+ * output, so blocks reading it would see empty values. So every entry block feeding the
+ * restart block directly must have run, and at least one entry block upstream of it must
+ * have. Returns the offending entry's id, or `''` when no upstream entry block ran.
+ */
+function findUnsavedEntryBlock(
+  dag: DAG,
+  blockId: string,
+  upstreamSet: ReadonlySet<string>,
+  executed: ReadonlySet<string>
+): string | null {
+  const isEntry = (id: string) => {
+    const node = dag.nodes.get(id)
+    return node !== undefined && !node.metadata.isSentinel && node.incomingEdges.size === 0
+  }
+  const restartNodeId = resolveContainerToSentinelStart(blockId, dag) ?? blockId
+  for (const sourceId of dag.nodes.get(restartNodeId)?.incomingEdges ?? []) {
+    if (isEntry(sourceId) && !executed.has(sourceId)) return sourceId
+  }
+  const entries = [...upstreamSet].filter(isEntry)
+  if (entries.length > 0 && !entries.some((id) => executed.has(id))) return ''
+  return null
 }
 
 /** Whether a saved block is run again by the restart, so its saved output is never reused. */
@@ -242,8 +283,11 @@ function resolveRetryTriggerType(
 
 /**
  * The block the original run started from, when it can still be found in the live
- * deployment. Otherwise undefined, and the run starts where a run of its trigger type
- * would: the executor picks the start block for that type.
+ * deployment: the block a queued run recorded starting from (a retry records the one it
+ * chose), else its webhook's or schedule's block, else the one entry block its saved
+ * state executed, which a restarted run keeps from its source. Otherwise undefined, and
+ * the run starts where a run of its trigger type would: the executor picks the start
+ * block for that type.
  */
 async function resolveTriggerBlockId(
   workflowId: string,
@@ -257,14 +301,18 @@ async function resolveTriggerBlockId(
     Object.hasOwn(blocks, blockId) &&
     !edges.some((edge) => edge.target === blockId)
 
+  const recorded =
+    typeof correlation?.triggerBlockId === 'string' ? correlation.triggerBlockId : undefined
+  if (isEntryBlock(recorded)) return recorded
+
   const correlated = await findCorrelatedTriggerBlockId(workflowId, {
     webhookId: typeof correlation?.webhookId === 'string' ? correlation.webhookId : undefined,
     scheduleId: typeof correlation?.scheduleId === 'string' ? correlation.scheduleId : undefined,
   })
   if (isEntryBlock(correlated)) return correlated
 
-  const firstRan = state?.blockLogs[0]?.blockId
-  return isEntryBlock(firstRan) ? firstRan : undefined
+  const executedEntries = (state?.executedBlocks ?? []).filter(isEntryBlock)
+  return executedEntries.length === 1 ? executedEntries[0] : undefined
 }
 
 /** Reasons a run is not one Logs can retry at all, before its execution data is read. */
@@ -406,6 +454,17 @@ export const retryWorkflowRuns = defineAuthorizedWorkflowUseCase({
           : {}),
       })
 
+      if (!started.ok && started.failure.code === ASYNC_ENQUEUE_AMBIGUOUS_CODE) {
+        const newRunId = started.failure.executionId
+        if (newRunId) {
+          return {
+            runId,
+            status: 'unconfirmed',
+            newRunId,
+            message: `The retry may already be running as run ${newRunId}. Check Logs for it before retrying again.`,
+          }
+        }
+      }
       if (!started.ok) {
         const { kind, message } = started.failure
         return notRetried(

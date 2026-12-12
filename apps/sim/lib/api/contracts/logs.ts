@@ -521,6 +521,13 @@ const retryRunOutcomeSchema = z.discriminatedUnion('status', [
     newRunId: z.string(),
     from: retryRunStartSchema,
   }),
+  /** The queue could not confirm it took the retry, which may be running as `newRunId`. */
+  z.object({
+    runId: z.string(),
+    status: z.literal('unconfirmed'),
+    newRunId: z.string(),
+    message: z.string(),
+  }),
   /** Can't restart from the failed step, but can run again from the start if the caller asks. */
   z.object({
     runId: z.string(),

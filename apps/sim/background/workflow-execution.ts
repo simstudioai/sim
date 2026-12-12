@@ -70,6 +70,7 @@ export function buildWorkflowCorrelation(
 ): AsyncExecutionCorrelation {
   const executionId = payload.executionId || generateId()
   const requestId = payload.requestId || payload.correlation?.requestId || executionId.slice(0, 8)
+  const triggerBlockId = payload.triggerBlockId || payload.correlation?.triggerBlockId
 
   return {
     executionId,
@@ -80,6 +81,7 @@ export function buildWorkflowCorrelation(
       ? { copilotToolCallId: payload.correlation.copilotToolCallId }
       : {}),
     triggerType: payload.triggerType || payload.correlation?.triggerType || 'api',
+    ...(triggerBlockId ? { triggerBlockId } : {}),
   }
 }
 

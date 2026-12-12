@@ -109,6 +109,7 @@ export async function enqueueWorkflowExecution(
     workflowId,
     ...(copilotToolCallId ? { copilotToolCallId } : {}),
     triggerType,
+    ...(triggerBlockId ? { triggerBlockId } : {}),
   }
 
   const payload: WorkflowExecutionPayload = {

@@ -51,11 +51,14 @@ function block(id: string, type: string, extra: Partial<BlockState> = {}): Block
   }
 }
 
-/** Start, then one request to a host that never resolves, so the run fails in `failingId`. */
-function deployedState(failingId: string): WorkflowState & { variables: Record<string, never> } {
+/** A start block, then one request to a host that never resolves, so the run fails in `failingId`. */
+function deployedState(
+  failingId: string,
+  startId = 'start'
+): WorkflowState & { variables: Record<string, never> } {
   return {
     blocks: {
-      start: block('start', 'start_trigger'),
+      [startId]: block(startId, 'start_trigger'),
       [failingId]: block(failingId, 'api', {
         subBlocks: {
           url: { id: 'url', type: 'short-input', value: 'http://retry-runs.invalid/' },
@@ -63,7 +66,7 @@ function deployedState(failingId: string): WorkflowState & { variables: Record<s
         },
       }),
     },
-    edges: [{ id: `start-${failingId}`, source: 'start', target: failingId }],
+    edges: [{ id: `${startId}-${failingId}`, source: startId, target: failingId }],
     loops: {},
     parallels: {},
     variables: {},
@@ -200,10 +203,34 @@ describe('retrying a failed deployed run', () => {
     expect(await settledStatus(outcome.newRunId)).toBe('failed')
     expect(await ranBlocks(outcome.newRunId)).toEqual(['fetch'])
     const [retried] = await db
-      .select({ deploymentVersionId: workflowExecutionLogs.deploymentVersionId })
+      .select({
+        deploymentVersionId: workflowExecutionLogs.deploymentVersionId,
+        triggerBlockId: sql<
+          string | null
+        >`${workflowExecutionLogs.executionData}->'correlation'->>'triggerBlockId'`,
+      })
       .from(workflowExecutionLogs)
       .where(eq(workflowExecutionLogs.executionId, outcome.newRunId))
-    expect(retried?.deploymentVersionId).toBe(live)
+    expect(retried).toEqual({ deploymentVersionId: live, triggerBlockId: 'start' })
+
+    const [again] = await retry([outcome.newRunId], 'failed_step')
+    expect(again).toMatchObject({
+      status: 'started',
+      from: { kind: 'failed_step', blockId: 'fetch' },
+    })
+    if (again.status === 'started') await settledStatus(again.newRunId)
+  })
+
+  it('offers only a start-over when the live deployment starts the failed block from a trigger the run did not use', async () => {
+    const runId = await failedDeployedRun(await deploy(deployedState('fetch')))
+    await deploy(deployedState('fetch', 'new-start'))
+
+    const [outcome] = await retry([runId], 'failed_step')
+    expect(outcome).toMatchObject({
+      runId,
+      status: 'needs_start',
+      reason: 'earlier_step_not_saved',
+    })
   })
 
   it('offers only a start-over when the failed block is gone from the live deployment', async () => {
