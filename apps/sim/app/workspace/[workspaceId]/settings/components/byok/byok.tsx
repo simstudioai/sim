@@ -71,7 +71,10 @@ import {
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import { RequestMoreAccess } from '@/ee/access-requests/components/request-more-access'
+import {
+  RequestMoreAccess,
+  useCanRequestMore,
+} from '@/ee/access-requests/components/request-more-access'
 import {
   useBYOKKeys,
   useDeleteBYOKKey,
@@ -587,15 +590,16 @@ export function BYOK() {
     keysByProvider,
   ])
 
-  const sections = isOrganizationScope
-    ? PROVIDER_SECTIONS
-    : PROVIDER_SECTIONS.map((section) =>
+  const requestScope = { kind: 'workspace', workspaceId } as const
+  const canRequestProvider = useCanRequestMore(requestScope, 'provider', !isOrganizationScope)
+  const sections = canRequestProvider
+    ? PROVIDER_SECTIONS.map((section) =>
         section.label === MODELS_LABEL
           ? {
               ...section,
               footer: (
                 <RequestMoreAccess
-                  scope={{ kind: 'workspace', workspaceId }}
+                  scope={requestScope}
                   kind='provider'
                   prompt='Need another model provider?'
                 />
@@ -603,6 +607,7 @@ export function BYOK() {
             }
           : section
       )
+    : PROVIDER_SECTIONS
 
   const description = isOrganizationScope
     ? organizationKeys.data?.entitled === false

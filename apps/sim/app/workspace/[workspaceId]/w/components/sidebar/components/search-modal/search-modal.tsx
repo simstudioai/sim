@@ -44,6 +44,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import { getFolderPathNames } from '@/lib/folders/tree'
 import { sendMothershipMessage } from '@/lib/mothership/events'
+import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import { captureEvent } from '@/lib/posthog/client'
 import { toSearchToken } from '@/lib/search/tokens'
 import { parseWorkspaceFileFolderDisplayPath } from '@/lib/workspace-files/folder-display-path'
@@ -136,6 +137,16 @@ export function SearchModal({ open, ...props }: SearchModalProps) {
 
   if (!mounted || !open) return null
   return <SearchModalContent {...props} />
+}
+
+/** The module a page belongs to. Withholding it blocks the page, so its commands go too. */
+const MODULE_BY_CONTEXT: Partial<Record<ActionItem['context'], StaticPermissionGroupCapability>> = {
+  tables: 'tables.use',
+  tableDetail: 'tables.use',
+  files: 'files.use',
+  fileDetail: 'files.use',
+  knowledge: 'knowledge.use',
+  knowledgeBase: 'knowledge.use',
 }
 
 function SearchModalContent({
@@ -670,7 +681,10 @@ function SearchModalContent({
             }
       )
     }
-    return list.filter(({ allowed }) => allowed !== false)
+    return list.filter(({ allowed, context }) => {
+      const module = MODULE_BY_CONTEXT[context]
+      return allowed !== false && (!module || isCapabilityAllowed(module))
+    })
   }, [
     workspaceId,
     isCapabilityAllowed,
