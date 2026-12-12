@@ -25,6 +25,18 @@ describe('savedOutputShowsMasking', () => {
     expect(savedOutputShowsMasking({ body: 'Write to <EMAIL_ADDRESS> today' })).toBe(true)
   })
 
+  it('reports an output stored outside the log, whose masking it cannot see', () => {
+    const storedElsewhere = {
+      __simLargeValueRef: true,
+      version: 1,
+      id: 'lv_abcdefghijkl',
+      kind: 'string',
+      size: 9_000_000,
+      preview: 'Dear customer',
+    }
+    expect(savedOutputShowsMasking({ body: storedElsewhere })).toBe(true)
+  })
+
   it('passes an output holding a file, which the log keeps whole', () => {
     expect(savedOutputShowsMasking({ file: { id: 'f', name: 'a.pdf', url: '/f', key: 'k' } })).toBe(
       false

@@ -1,5 +1,7 @@
 import { isRecordLike } from '@sim/utils/object'
 import { REDACTED_MARKER, TRUNCATED_MARKER } from '@/lib/core/security/redaction'
+import { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
+import { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 import {
   BINARY_CONTENT_REDACTED_MARKER,
   REDACTION_FAILED_MARKER,
@@ -56,6 +58,15 @@ function isMasked(text: string): boolean {
 }
 
 /**
+ * A value stored outside the log, of which the log holds only a reference and a short
+ * preview. Masking re-stores such a value whole, so marks past its preview are out of
+ * sight: it counts as changed.
+ */
+function isStoredElsewhere(record: Record<string, unknown>): boolean {
+  return isLargeValueRef(record) || isLargeArrayManifest(record)
+}
+
+/**
  * Whether a saved input was cut, redacted or masked on its way to the log. Every rewrite
  * the log applies to JSON input leaves one of these marks, and a file object is kept
  * without its storage key.
@@ -65,17 +76,19 @@ export function savedInputShowsChanges(value: unknown): boolean {
     value,
     (text) => isMasked(text) || INPUT_REPLACEMENT_MARKERS.has(text) || CUT_STRING_SUFFIX.test(text),
     (record) =>
-      typeof record.id === 'string' &&
-      typeof record.name === 'string' &&
-      typeof record.url === 'string',
+      isStoredElsewhere(record) ||
+      (typeof record.id === 'string' &&
+        typeof record.name === 'string' &&
+        typeof record.url === 'string'),
     0
   )
 }
 
 /**
- * Whether a saved block output was masked on its way to the log. Block outputs are saved
- * uncut, so only masking marks them; a file object in an output is kept whole.
+ * Whether a saved block output may have been masked on its way to the log. Block outputs
+ * are saved uncut, so only masking marks them, and a file object in an output is kept
+ * whole; a value stored outside the log cannot be read here, so it counts as masked.
  */
 export function savedOutputShowsMasking(value: unknown): boolean {
-  return showsMark(value, isMasked, () => false, 0)
+  return showsMark(value, isMasked, isStoredElsewhere, 0)
 }
