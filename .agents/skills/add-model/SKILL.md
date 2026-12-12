@@ -98,6 +98,18 @@ Open `apps/sim/providers/models.ts`, find `PROVIDER_DEFINITIONS[<provider>].mode
 
 Model id MUST be prefixed: `azure/`, `azure-anthropic/`, `vertex/`, `bedrock/`, `openrouter/`. Pricing usually mirrors the upstream provider but verify on the reseller's own pricing page.
 
+When `openai`, `anthropic`, or `google` already declares the model, list it on Azure, Vertex, or Bedrock as a mirror instead of a second copy (`ModelMirror` in `apps/sim/providers/model-mirrors.ts`):
+
+```ts
+{ mirrorOf: 'gpt-6-sol', id: 'azure/gpt-6-sol', pricing: { updatedAt: '<today YYYY-MM-DD>' } },
+```
+
+- `pricing` with only `updatedAt` means you checked that the reseller charges the same rates today. If any rate differs, write the full `pricing` object, tiers included: it replaces the upstream one.
+- `capabilities` lists only the keys that differ. Each replaces the upstream value whole; `undefined` removes it.
+- `contextWindow` and `releaseDate` are inherited unless set. `sunset`, `recommended`, `featured`, and `speedOptimized` are never inherited: set them when they hold on that reseller.
+- Write a full entry when the reseller shares little with the upstream model (as the OpenAI models on Bedrock do).
+- Editing an upstream entry also changes its mirrors (`rg "mirrorOf: '<id>'" apps/sim/providers/models.ts`). Check each reseller, and pin the old value on any that did not change.
+
 ### Insertion order
 
 Within a family, newest first (as the existing entries are ordered). Across families, biggest/flagship at top of list.
