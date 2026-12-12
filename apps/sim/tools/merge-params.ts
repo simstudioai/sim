@@ -117,3 +117,26 @@ export function mergeToolParameters(
 
   return result
 }
+
+/**
+ * Drops model-supplied arguments for params the tool declares off-limits to the
+ * model (`user-only`, `hidden`, or a person's confirmation).
+ *
+ * Deliberately keyed on the declared visibility rather than on "absent from
+ * `parameters.properties`": an MCP or custom tool may legitimately accept keys
+ * beyond its advertised properties (`additionalProperties`), and silently
+ * dropping those would truncate its arguments. Only a param the tool itself
+ * marked as not-for-the-model is removed.
+ */
+export function stripModelBlockedParams(
+  blockedParams: string[] | undefined,
+  llmArgs: Record<string, unknown>
+): Record<string, unknown> {
+  if (!blockedParams?.length) return llmArgs
+  const blocked = new Set(blockedParams)
+  const filtered: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(llmArgs)) {
+    if (!blocked.has(key)) filtered[key] = value
+  }
+  return filtered
+}

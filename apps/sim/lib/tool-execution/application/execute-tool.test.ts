@@ -1,5 +1,6 @@
 import type { PersonalApiKeyPrincipal, SessionPrincipal } from '@sim/auth/principal'
 import {
+  createDelegatedPrincipal,
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
@@ -159,6 +160,20 @@ const TOOL_METADATA: Record<string, Record<string, unknown>> = {
     name: 'Thinking',
     params: { thought: { type: 'string', required: true, visibility: 'llm-only' } },
   },
+  device_wipe: {
+    id: 'device_wipe',
+    name: 'Wipe Device',
+    effect: 'write',
+    params: {
+      deviceId: { type: 'string', required: true, visibility: 'user-or-llm' },
+      confirmAction: {
+        type: 'boolean',
+        required: true,
+        visibility: 'user-only',
+        requiresHumanConfirmation: true,
+      },
+    },
+  },
   zendesk_get_ticket: {
     id: 'zendesk_get_ticket',
     name: 'Zendesk Get Ticket',
@@ -246,6 +261,7 @@ const previewBlock = block({
   tools: { access: ['preview_call'] },
 })
 const zendeskBlock = block({ type: 'zendesk', tools: { access: ['zendesk_get_ticket'] } })
+const deviceBlock = block({ type: 'device', tools: { access: ['device_wipe'] } })
 const thinkingBlock = block({ type: 'thinking', tools: { access: ['thinking_tool'] } })
 const savedKeyBlock = block({ type: 'saved_key', tools: { access: ['saved_key_call'] } })
 const snowflakeBlock = block({ type: 'snowflake', tools: { access: ['snowflake_execute_sql'] } })
@@ -295,6 +311,7 @@ describe('executeToolForCaller', () => {
       previewBlock,
       confluenceBlock,
       zendeskBlock,
+      deviceBlock,
       thinkingBlock,
       snowflakeBlock,
       savedKeyBlock,
@@ -367,6 +384,29 @@ describe('executeToolForCaller', () => {
       workspaceId: WORKSPACE_ID,
       enforceCredentialAccess: true,
     })
+  })
+
+  it("refuses Copilot a tool that needs a person's confirmation, and lets a person run it", async () => {
+    const wipe = {
+      workspaceId: WORKSPACE_ID,
+      toolId: 'device_wipe',
+      input: { deviceId: 'device-1', confirmAction: true },
+    }
+    await expect(
+      executeToolForCaller.execute({
+        principal: createDelegatedPrincipal({
+          workspaceId: WORKSPACE_ID,
+          audience: 'sim:tool-execution',
+        }),
+        input: wipe,
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: expect.stringContaining('confirmAction'),
+    })
+    expect(mocks.executeRegistryTool).not.toHaveBeenCalled()
+
+    await expect(run(wipe)).resolves.toMatchObject({ status: 'succeeded' })
   })
 
   it('conceals a tool no visible block exposes as absent', async () => {

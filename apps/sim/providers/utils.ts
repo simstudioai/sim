@@ -60,7 +60,7 @@ import {
 } from '@/providers/tool-input-provenance'
 import { ToolCallParamsError } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
-import { isNonEmpty, mergeToolParameters } from '@/tools/merge-params'
+import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
 import { buildToolParamShapes, decodeToolParams } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
@@ -623,29 +623,6 @@ export function buildBlockToolParamsTransform(config: {
  * @param options Additional options including dependencies and selected operation
  * @returns The provider tool config or null if transform fails
  */
-/**
- * Drops model-supplied arguments for params the tool declares off-limits to the
- * model (`user-only` / `hidden`).
- *
- * Deliberately keyed on the declared visibility rather than on "absent from
- * `parameters.properties`": an MCP or custom tool may legitimately accept keys
- * beyond its advertised properties (`additionalProperties`), and silently
- * dropping those would truncate its arguments. Only a param the tool itself
- * marked as not-for-the-model is removed.
- */
-function stripModelBlockedParams(
-  blockedParams: string[] | undefined,
-  llmArgs: Record<string, any>
-): Record<string, any> {
-  if (!blockedParams?.length) return llmArgs
-  const blocked = new Set(blockedParams)
-  const filtered: Record<string, any> = {}
-  for (const [key, value] of Object.entries(llmArgs)) {
-    if (!blocked.has(key)) filtered[key] = value
-  }
-  return filtered
-}
-
 /** Reads a multi-select value that may still be JSON-encoded from `StoredTool.params`. */
 function readMountedSecretNames(raw: unknown): string[] {
   let value = raw

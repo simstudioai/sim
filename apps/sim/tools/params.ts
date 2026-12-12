@@ -76,7 +76,7 @@ export interface LLMToolSchemaResult {
   enrichedDescription?: string
   /**
    * Params the model is never allowed to supply, because the tool declares them
-   * `user-only` or `hidden`. Omitting them from {@link schema} is not enough on
+   * `user-only`, `hidden`, or `requiresHumanConfirmation`. Omitting them from {@link schema} is not enough on
    * its own — nothing stops a model from emitting an undeclared key, and the
    * merge downstream seeds from the model's args — so the names travel with the
    * schema for `prepareToolExecution` to strip.
@@ -291,7 +291,7 @@ export function createUserToolSchema(
   for (const [paramId, param] of Object.entries(toolConfig.params)) {
     if (!param) continue
     const visibility = param.visibility ?? 'user-or-llm'
-    if (visibility === 'hidden') {
+    if (visibility === 'hidden' || param.requiresHumanConfirmation) {
       continue
     }
 
@@ -379,7 +379,12 @@ export async function createLLMToolSchema(
   // param: the loop's `continue`s also skip params the user simply filled in,
   // and those are not off-limits to the model.
   const modelBlockedParams = Object.entries(toolConfig.params)
-    .filter(([, param]) => param.visibility === 'user-only' || param.visibility === 'hidden')
+    .filter(
+      ([, param]) =>
+        param.visibility === 'user-only' ||
+        param.visibility === 'hidden' ||
+        param.requiresHumanConfirmation
+    )
     .map(([paramId]) => paramId)
   // A hybrid tool (inline secrets or an optional saved credential) never takes its
   // credential selection, or the values the executor derives from it, from a model.
@@ -402,6 +407,7 @@ export async function createLLMToolSchema(
   }
 
   for (const [paramId, param] of Object.entries(toolConfig.params)) {
+    if (param.requiresHumanConfirmation) continue
     const enrichmentConfig = toolConfig.schemaEnrichment?.[paramId]
 
     const isWorkflowInputMapping =

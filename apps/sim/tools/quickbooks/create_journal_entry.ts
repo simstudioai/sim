@@ -55,6 +55,7 @@ export const quickbooksCreateJournalEntryTool: ToolConfig<
       type: 'boolean',
       required: true,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: 'Explicit confirmation that this journal entry should be posted',
     },
     transactionDate: {

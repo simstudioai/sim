@@ -21,6 +21,10 @@ import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { normalizeWorkflowVariables } from '@/lib/workflows/application/workflow-variables'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
+import {
+  findHumanConfirmationWrites,
+  humanConfirmationWriteError,
+} from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
 import { validateValueForSubBlockType } from '@/lib/workflows/editing/validation'
@@ -159,9 +163,9 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
 
       /** Use registry control types, never the caller's subblock type, just as operation edits do. */
       const blocks = structuredClone(sanitized.blocks) as Record<string, BlockState>
+      const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
       const enforceToolBindings =
-        principal.kind === 'delegated' &&
-        principal.serviceId === 'copilot' &&
+        isCopilot &&
         Object.values(blocks).some((block) => getToolBindingAuthoringSchema(block.type))
       const previous = enforceToolBindings
         ? await loadWorkflowFromNormalizedTables(context.workflowId)
@@ -223,6 +227,19 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
           }
           stored.value = result.value
           stored.type = field.type
+        }
+      }
+
+      // Judged against no graph first, so a write that confirms nothing never loads the saved one.
+      if (isCopilot && findHumanConfirmationWrites({}, blocks).length > 0) {
+        saved ??= (await loadWorkflowFromNormalizedTables(context.workflowId)) ?? undefined
+        const [write] = findHumanConfirmationWrites(saved?.blocks ?? {}, blocks)
+        if (write) {
+          const name = blocks[write.blockId]?.name || write.blockId
+          throw new OrchestrationError(
+            'validation',
+            `Block ${name}: ${humanConfirmationWriteError(write)}`
+          )
         }
       }
 

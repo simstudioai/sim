@@ -35,6 +35,11 @@ import {
   decideBlockEnablement,
 } from '@/lib/workflows/editing/block-enablement'
 import { applyOperationsToWorkflowState } from '@/lib/workflows/editing/engine'
+import {
+  clearHumanConfirmationWrites,
+  findHumanConfirmationWrites,
+  humanConfirmationWriteError,
+} from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { hasWorkflowLintIssues, summarizeWorkflowLintIssues } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -269,6 +274,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         getBlockVisibility({ userId: subjectUserId, orgId: context.workspaceOrganizationId }),
       ])
 
+      const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
       const { filteredOperations, errors: credentialErrors } = await preValidateCredentialInputs(
         input.operations,
         { userId: subjectUserId, workspaceId: context.workspaceId },
@@ -283,12 +289,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         removedEdges,
         mintedBlockIds,
       } = await withBlockVisibility(blockVisibility, async () =>
-        applyOperationsToWorkflowState(
-          baseGraph,
-          filteredOperations,
-          permissionConfig,
-          principal.kind === 'delegated' && principal.serviceId === 'copilot'
-        )
+        applyOperationsToWorkflowState(baseGraph, filteredOperations, permissionConfig, isCopilot)
       )
       validationErrors.push(...credentialErrors)
 
@@ -312,6 +313,20 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           workspaceId: context.workspaceId,
         }
       )
+      if (isCopilot) {
+        const { blocks } = asGraph(modifiedGraph)
+        const writes = findHumanConfirmationWrites(asGraph(baseGraph).blocks ?? {}, blocks)
+        clearHumanConfirmationWrites(blocks, writes)
+        for (const write of writes) {
+          validationErrors.push({
+            blockId: write.blockId,
+            blockType: write.blockType,
+            field: write.field,
+            value: write.value,
+            error: humanConfirmationWriteError(write),
+          })
+        }
+      }
       input.checkAborted?.()
       const applied = appliedOperations + enablement.applied
 
