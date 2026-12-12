@@ -12,6 +12,7 @@ import { SearchFilters } from '@/app/workspace/[workspaceId]/home/components/kno
 import {
   groupResultsByDocument,
   handleResultsKeyDown,
+  isQuestionLikeQuery,
   type SearchResultsProps,
   toSource,
 } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/utils'
@@ -42,6 +43,7 @@ export function KnowledgeSearchResults({
   nativeQueries,
   reuseFreshResult,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: KnowledgeSearchResultsProps) {
   const scope: ResourceScope = suppliedScope ?? { kind: 'workspace', workspaceId: workspaceId! }
@@ -58,6 +60,7 @@ export function KnowledgeSearchResults({
       nativeQueries={nativeQueries}
       reuseFreshResult={reuseFreshResult}
       onSummarize={onSummarize}
+      onAskAssistant={onAskAssistant}
       onSearchChange={onSearchChange}
     />
   )
@@ -72,6 +75,7 @@ function LiveSearchResults({
   nativeQueries,
   reuseFreshResult,
   onSummarize,
+  onAskAssistant,
   onSearchChange,
 }: SearchResultsProps) {
   const [hasShownFilters, setHasShownFilters] = useState(false)
@@ -110,6 +114,19 @@ function LiveSearchResults({
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
   const documents = groupResultsByDocument(data?.results ?? [])
+  const settled =
+    !awaitingRange && !isPending && !isFetching && !isError && data?.retrieval.status === 'complete'
+  const questionLike = isQuestionLikeQuery(query)
+  const askAssistant = (label: string) =>
+    onAskAssistant && (
+      <button
+        type='button'
+        onClick={() => onAskAssistant(query, filters)}
+        className='text-[var(--text-body)] underline underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)]'
+      >
+        {label}
+      </button>
+    )
   const accounts = data?.live?.accounts ?? []
   const sources = [
     ...new Set([
@@ -141,16 +158,24 @@ function LiveSearchResults({
         </div>
       )}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
-      {!awaitingRange &&
-        !isPending &&
-        !isFetching &&
-        !isError &&
-        data?.retrieval.status === 'complete' &&
-        documents.length === 0 && (
-          <p className='px-2 py-2 text-[var(--text-muted)] text-caption'>
+      {settled &&
+        documents.length === 0 &&
+        (onAskAssistant ? (
+          <p role='status' className='px-2 py-2 text-center text-[var(--text-muted)] text-caption'>
+            {questionLike ? (
+              <>
+                Search found no results. It matches keywords, so try fewer words or{' '}
+                {askAssistant('ask Assistant')}.
+              </>
+            ) : (
+              <>Search found no results. You can {askAssistant('ask Assistant')} instead.</>
+            )}
+          </p>
+        ) : (
+          <p role='status' className='px-2 py-2 text-[var(--text-muted)] text-caption'>
             Search found no results.
           </p>
-        )}
+        ))}
       {!isFetching && data?.live && accounts.length === 0 && (
         <div className='flex items-center gap-2 px-2 py-2'>
           <p role='status' className='text-[var(--text-muted)] text-caption'>
@@ -204,6 +229,11 @@ function LiveSearchResults({
           />
         ))}
       </div>
+      {settled && documents.length > 0 && questionLike && onAskAssistant && (
+        <p className='px-2 pt-3 pb-2 text-center text-[var(--text-muted)] text-caption'>
+          Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.
+        </p>
+      )}
     </div>
   )
 }
