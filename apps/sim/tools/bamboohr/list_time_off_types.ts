@@ -38,7 +38,7 @@ export const bamboohrListTimeOffTypesTool: ToolConfig<
   request: {
     url: (params) =>
       bambooHRUrl(params, '/api/v1/meta/time_off/types', {
-        mode: params.requestableOnly ? 'request' : undefined,
+        mode: params.requestableOnly === true ? 'request' : undefined,
       }),
     method: 'GET',
     headers: bambooHRHeaders,

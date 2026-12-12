@@ -1,4 +1,4 @@
-import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toArray, toRecord } from '@sim/utils/object'
 import type {
   BambooHRGetTimeOffBalancesParams,
@@ -12,6 +12,7 @@ import {
   bambooHRId,
   bambooHRIdOrNull,
   bambooHRUrl,
+  parseBambooHRNumber,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -65,8 +66,8 @@ export const bamboohrGetTimeOffBalancesTool: ToolConfig<
           timeOffTypeId: bambooHRIdOrNull(balance.timeOffType),
           name: toStringOrNull(balance.name),
           units: toStringOrNull(balance.units),
-          balance: toNumberOrNull(balance.balance),
-          usedYearToDate: toNumberOrNull(balance.usedYearToDate),
+          balance: parseBambooHRNumber(balance.balance),
+          usedYearToDate: parseBambooHRNumber(balance.usedYearToDate),
           policyType: toStringOrNull(balance.policyType),
           asOf: toStringOrNull(balance.end),
         })),

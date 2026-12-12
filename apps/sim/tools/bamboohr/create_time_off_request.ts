@@ -81,7 +81,20 @@ export const bamboohrCreateTimeOffRequestTool: ToolConfig<
     body: (params) => buildBambooHRTimeOffRequestBody(params),
   },
 
-  dryRunOutput: () => ({ request: { id: dryRunId('time_off_request') } }),
+  dryRunOutput: (params) => {
+    const body = buildBambooHRTimeOffRequestBody(params)
+    return {
+      request: {
+        id: dryRunId('time_off_request'),
+        employeeId: String(body.employeeId),
+        categoryId: String(body.categoryId),
+        startDate: body.startDate,
+        endDate: body.endDate,
+        ...(typeof body.amount === 'number' ? { amount: body.amount } : {}),
+        status: 'REQUESTED',
+      },
+    }
+  },
 
   transformResponse: async (response) => ({
     success: true,

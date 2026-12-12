@@ -71,7 +71,7 @@ export const bamboohrListWhosOutTool: ToolConfig<
         start: params.startDate.trim(),
         end: params.endDate.trim(),
         filter: params.filter?.trim(),
-        directReportsOnly: params.directReportsOnly ? true : undefined,
+        directReportsOnly: params.directReportsOnly === true ? true : undefined,
         includePersons: true,
         page: params.page,
         pageSize: params.pageSize,

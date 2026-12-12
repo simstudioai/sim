@@ -7,6 +7,7 @@ import {
   BAMBOOHR_OAUTH,
   BAMBOOHR_READ_RETRY,
   bambooHRFileName,
+  bambooHRId,
   bambooHRUrl,
 } from '@/tools/bamboohr/utils'
 import type { ToolConfig } from '@/tools/types'

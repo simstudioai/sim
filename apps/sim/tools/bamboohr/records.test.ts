@@ -4,6 +4,7 @@ import {
   bamboohrCreateTimeOffRequestTool,
   bamboohrGetApplicationTool,
   bamboohrGetEmployeeFileTool,
+  bamboohrGetTimeOffBalancesTool,
   bamboohrListTimeOffRequestsTool,
   bamboohrListWhosOutTool,
 } from '@/tools/bamboohr'
@@ -67,6 +68,14 @@ describe('BambooHR time off', () => {
   })
 })
 
+it('reads balances BambooHR sends as text', async () => {
+  const result = await bamboohrGetTimeOffBalancesTool.transformResponse?.(
+    respond([{ timeOffType: '3', balance: '12.50', usedYearToDate: '4.00' }]),
+    { ...AUTH, employeeId: '12' }
+  )
+  expect(result?.output.balances[0]).toMatchObject({ balance: 12.5, usedYearToDate: 4 })
+})
+
 describe('BambooHR files and hiring', () => {
   it('reads the new file ID from where BambooHR says it is', () => {
     expect(
@@ -88,6 +97,11 @@ describe('BambooHR files and hiring', () => {
       { ...AUTH, employeeId: '12', fileId: '345' }
     )
     expect(result?.output.file.name).toBe('offer letter.pdf')
+    const url = bamboohrGetEmployeeFileTool.request.url
+    if (typeof url !== 'function') throw new Error('Expected a URL builder')
+    expect(url({ ...AUTH, employeeId: '12', fileId: '345' })).toBe(
+      'https://acme.bamboohr.com/api/v1/employees/12/files/345'
+    )
   })
 
   it("leaves an applicant's phone, address, salary, and answers out unless asked for", async () => {

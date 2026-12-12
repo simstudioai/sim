@@ -45,6 +45,10 @@ export const bamboohrCancelTimeOffRequestTool: ToolConfig<
     headers: bambooHRHeaders,
   },
 
+  dryRunOutput: (params) => ({
+    request: { id: String(params.timeOffRequestId ?? '').trim() },
+  }),
+
   transformResponse: async (response) => ({
     success: true,
     output: { request: mapBambooHRTimeOffRequest(await response.json()) },

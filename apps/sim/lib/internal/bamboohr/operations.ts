@@ -70,7 +70,7 @@ export async function executeBambooHRUploadEmployeeFile(
   const form = new FormData()
   form.append('fileName', input.fileName?.trim() || userFile.name)
   form.append('category', category)
-  form.append('share', input.share ? 'yes' : 'no')
+  form.append('share', input.share === true ? 'yes' : 'no')
   form.append('file', new Blob([new Uint8Array(buffer)]), userFile.name)
 
   const response = await outboundFetch(url, {

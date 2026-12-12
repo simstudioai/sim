@@ -65,7 +65,7 @@ export const bamboohrGetApplicationTool: ToolConfig<
         application: {
           ...mapBambooHRApplication(application),
           resumeFileId: bambooHRIdOrNull(application.resumeFileId),
-          ...(params?.includeDetails
+          ...(params?.includeDetails === true
             ? {
                 details: {
                   phoneNumber: applicant.phoneNumber ?? null,

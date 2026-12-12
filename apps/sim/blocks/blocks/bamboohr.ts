@@ -111,8 +111,8 @@ export const BambooHRBlock: BlockConfig = {
         ],
         bamboohr_create_time_off_request: [
           { text: 'Request time off for employee', field: 'employeeId', core: true },
-          { text: 'from', field: 'startDate' },
-          { text: 'to', field: 'endDate' },
+          { text: 'from', field: 'startDate', core: true },
+          { text: 'to', field: 'endDate', core: true },
         ],
         bamboohr_approve_time_off_request: [
           { text: 'Approve time off request', field: 'timeOffRequestId', core: true },
@@ -735,6 +735,12 @@ export const BambooHRBlock: BlockConfig = {
               ? parseOptionalNumberInput(params.amount, 'Amount', { min: 0 })
               : undefined,
           includeFuture: parseOptionalBooleanInput(params.includeFuture),
+          includeNotes: parseOptionalBooleanInput(params.includeNotes),
+          includeDetails: parseOptionalBooleanInput(params.includeDetails),
+          bypass: parseOptionalBooleanInput(params.bypass),
+          directReportsOnly: parseOptionalBooleanInput(params.directReportsOnly),
+          requestableOnly: parseOptionalBooleanInput(params.requestableOnly),
+          share: parseOptionalBooleanInput(params.share),
           limit:
             operation === 'bamboohr_list_employees'
               ? parseOptionalNumberInput(params.limit, 'Limit', { ...integer, max: 2500 })
@@ -744,7 +750,13 @@ export const BambooHRBlock: BlockConfig = {
               ? parseOptionalNumberInput(params.page, 'Page', integer)
               : undefined,
           pageSize: isPaged
-            ? parseOptionalNumberInput(params.pageSize, 'Page Size', { ...integer, max: 1000 })
+            ? parseOptionalNumberInput(
+                params.pageSize,
+                'Page Size',
+                operation === 'bamboohr_list_whos_out'
+                  ? { integer: true, min: 10, max: 100 }
+                  : { ...integer, max: 1000 }
+              )
             : undefined,
         }
       },

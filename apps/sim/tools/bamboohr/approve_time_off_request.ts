@@ -57,9 +57,13 @@ export const bamboohrApproveTimeOffRequestTool: ToolConfig<
     headers: bambooHRJsonHeaders,
     body: (params) => ({
       ...(params.managerNote?.trim() ? { managerNote: params.managerNote.trim() } : {}),
-      ...(params.bypass ? { bypass: true } : {}),
+      ...(params.bypass === true ? { bypass: true } : {}),
     }),
   },
+
+  dryRunOutput: (params) => ({
+    request: { id: String(params.timeOffRequestId ?? '').trim() },
+  }),
 
   transformResponse: async (response) => ({
     success: true,

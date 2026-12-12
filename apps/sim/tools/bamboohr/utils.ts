@@ -371,3 +371,9 @@ export function bambooHRFileName(contentDisposition: string | null): string {
   } catch {}
   return decoded.split(/[\\/]/).pop()?.trim() || 'file'
 }
+
+/** A number BambooHR may send as a string, such as a balance of "8.00". */
+export function parseBambooHRNumber(value: unknown): number | null {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
+  return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null
+}
