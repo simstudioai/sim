@@ -1337,6 +1337,13 @@ describe('executeTool Function', () => {
   })
 
   it('executes registered internal tools in process through the shared provider operation', async () => {
+    const executionContext = createToolExecutionContext({
+      userId: 'user-1',
+      workspaceId: 'workspace-456',
+      workflowId: 'workflow-1',
+      executionId: 'execution-1',
+    })
+    executionContext.metadata.capabilityGovernedUserId = 'cell-author'
     mockExecuteInternalToolOperation.mockResolvedValueOnce(
       Response.json({
         account: '123456789012',
@@ -1355,13 +1362,7 @@ describe('executeTool Function', () => {
         secretAccessKey: 'secret-key',
       },
       {
-        executionContext: createToolExecutionContext({
-          userId: 'user-1',
-          workspaceId: 'workspace-456',
-          workflowId: 'workflow-1',
-          executionId: 'execution-1',
-          metadata: { duration: 0, capabilityGovernedUserId: 'cell-author' },
-        }),
+        executionContext,
       }
     )
 

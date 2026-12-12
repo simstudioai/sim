@@ -1,6 +1,7 @@
 import { member } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
+  createExecutorPrincipal,
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
   createWorkspaceApiKeyPrincipal,
@@ -17,6 +18,10 @@ import {
   billingUsageMonitorMock,
   billingUsageMonitorMockFns,
 } from '@sim/testing/mocks/billing-usage-monitor.mock'
+import {
+  executorPrincipalMock,
+  executorPrincipalMockFns,
+} from '@sim/testing/mocks/executor-principal.mock'
 import {
   knowledgeAvailabilityMock,
   knowledgeAvailabilityMockFns,
@@ -45,7 +50,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const hoisted = vi.hoisted(() => ({
   hasRerankerCredential: vi.fn(async () => true),
-  isModelVendorAllowed: vi.fn(async () => true),
+  isModelVendorAllowed: vi.fn(async (_vendor: string, _subject: { userId: string | null }) => true),
   getKnowledgeBase: vi.fn(),
   executeSearch: vi.fn(),
   retrieval: vi.fn(),
@@ -55,6 +60,8 @@ const hoisted = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/core/telemetry', () => telemetryMock)
+
+vi.mock('@/lib/internal/principals/executor', () => executorPrincipalMock)
 
 vi.mock('@/lib/knowledge/reranker', () => ({
   hasRerankerCredential: hoisted.hasRerankerCredential,
@@ -103,6 +110,7 @@ vi.mock('@/lib/knowledge/secret-provenance', () => ({
   importKnowledgeSearchResultSecretProvenance: hoisted.importProvenance,
 }))
 
+import { executeKnowledgeTool } from '@/lib/internal/knowledge/execute-tool'
 import { searchKnowledge } from '@/lib/knowledge/application/search'
 
 const mocks = {
@@ -618,26 +626,45 @@ describe('knowledge search application use case', () => {
     })
 
     it.each([
-      { declared: 'cell-author', judged: 'cell-author' },
-      { declared: null, judged: null },
-    ])('judges a run by its governed person $declared', async ({ declared, judged }) => {
-      await searchKnowledge.execute({
-        principal: createSessionPrincipal(),
-        input: {
-          workspaceId: 'workspace-1',
-          knowledgeBaseIds: ['knowledge-1'],
-          query: 'answer',
-          topK: 5,
-          rerankerEnabled: true,
-          rerankerModel: 'rerank-v4.0-pro',
-          governedUserId: declared,
-        },
-      })
-      expect(hoisted.isModelVendorAllowed).toHaveBeenLastCalledWith(
-        'cohere',
-        expect.objectContaining({ userId: judged })
-      )
-    })
+      { governedUserId: 'cell-author', reranks: false },
+      { governedUserId: null, reranks: true },
+    ])(
+      'decides a run by its governed person $governedUserId, not its principal',
+      async ({ governedUserId, reranks }) => {
+        executorPrincipalMockFns.mockCreateExecutorPrincipalFromExecutionContext.mockResolvedValue(
+          createExecutorPrincipal({
+            subjectUserId: 'run-actor',
+            workspaceId: 'workspace-1',
+            audience: 'sim:knowledge',
+          })
+        )
+        hoisted.isModelVendorAllowed.mockImplementation(
+          async (_vendor, { userId }) => userId !== 'cell-author'
+        )
+        mocks.rerank.mockResolvedValue({
+          results: [{ item: { id: 'embedding-1', text: 'answer' }, relevanceScore: 0.9 }],
+          isBYOK: false,
+        })
+
+        const response = await executeKnowledgeTool({
+          toolId: 'knowledge_search',
+          input: {
+            knowledgeBaseIds: ['knowledge-1'],
+            query: 'answer',
+            topK: 5,
+            rerankerEnabled: true,
+            rerankerModel: 'rerank-v4.0-pro',
+          },
+          headers: new Headers(),
+          context: { workflowId: 'workflow-1', workspaceId: 'workspace-1', governedUserId },
+          requestId: 'request-1',
+        })
+
+        const body = await response.json()
+        expect(body.data?.results, JSON.stringify(body)).toHaveLength(1)
+        expect(mocks.rerank).toHaveBeenCalledTimes(reranks ? 1 : 0)
+      }
+    )
 
     it('reports unavailable rather than silently falling back to vector ordering', async () => {
       mocks.rerank.mockRejectedValueOnce(new Error('No Cohere API key configured.'))
