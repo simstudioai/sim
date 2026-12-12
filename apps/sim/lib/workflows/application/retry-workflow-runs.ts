@@ -4,6 +4,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { MAX_RETRY_RUNS, type RetryRunOutcome, type RetryRunReason } from '@/lib/api/contracts/logs'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { savedInputShowsChanges } from '@/lib/logs/execution/saved-input-marks'
 import type { SavedRunChanges } from '@/lib/logs/execution/saved-run-changes'
 import { findFailedTraceBlock } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
@@ -97,8 +98,9 @@ function readExecutionState(data: Record<string, unknown>): SerializableExecutio
 }
 
 /**
- * What the log says masking or cutting changed. A log written before this was
- * recorded counts as changed throughout when the workspace masks logs now.
+ * What the log says masking or cutting changed. A log written before this was recorded
+ * counts as changed throughout when the workspace masks logs now; otherwise its input
+ * counts as changed when it shows a mark of being cut or redacted.
  */
 function readSavedRunChanges(
   data: Record<string, unknown>,
@@ -111,7 +113,8 @@ function readSavedRunChanges(
       : []
     return { inputChanged: recorded.inputChanged, changedBlockIds }
   }
-  return legacyMasked ? 'all' : { inputChanged: false, changedBlockIds: [] }
+  if (legacyMasked) return 'all'
+  return { inputChanged: savedInputShowsChanges(data.workflowInput), changedBlockIds: [] }
 }
 
 /**
