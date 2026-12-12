@@ -23,6 +23,10 @@ describe('a REST request can only reach the connected instance under /api/', () 
     '/api/now%2Ftable',
     '/api\\now',
     '/api/now#frag',
+    '/api/..;/login.do',
+    '/api/now/..;/..;/sys.scripts.do',
+    '/api/..%3b/x',
+    '/api/x;jsessionid=1',
     '/oauth_token.do',
     '/api',
     '@evil.example/api/now',
@@ -90,6 +94,12 @@ describe('paging read from list response headers', () => {
         '<https://acme.service-now.com/api/now/table/incident?sysparm_offset=200&sysparm_limit=100>;rel="last"'
       )
     ).toEqual({ totalCount: 250, nextOffset: null })
+  })
+
+  it('ignores a Link header it cannot parse', () => {
+    expect(
+      readListPaging(new Response(null, { headers: { Link: '<http://[bad>;rel="next"' } }))
+    ).toEqual({ totalCount: null, nextOffset: null })
   })
 
   it('accepts a path with its own query string', () => {

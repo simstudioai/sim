@@ -387,8 +387,9 @@ export function buildIdentifierQuery(
 
 /**
  * Checks a caller-supplied instance path such as `/api/now/table/incident?sysparm_limit=1` and
- * returns it. Only paths under `/api/` on the connected instance are allowed: no scheme, host, dot
- * segments, empty segments, backslashes, encoded separators or dots, fragments, or whitespace, so
+ * returns it. Only paths under `/api/` on the connected instance are allowed. The path itself may
+ * hold only letters, digits and `_.~/-`: no scheme, host, percent-encoding, `;` path parameters
+ * (which the servlet container drops before resolving `..`), dot segments or empty segments, so
  * the request and its credential can only reach the instance's REST APIs.
  * @throws when the path is anything else
  */
@@ -396,8 +397,8 @@ export function checkInstanceApiPath(raw: unknown): string {
   const value = typeof raw === 'string' ? raw.trim() : ''
   const [path, query] = splitOnce(value, '?')
   if (
-    !path.startsWith('/api/') ||
-    /[\s\\#]|%(?:2e|2f|5c)/i.test(value) ||
+    !/^\/api\/[A-Za-z0-9_.~/-]*$/.test(path) ||
+    /[\s\\#]/.test(value) ||
     path
       .slice(1)
       .split('/')
@@ -406,7 +407,7 @@ export function checkInstanceApiPath(raw: unknown): string {
       )
   ) {
     throw new Error(
-      'The path must be a ServiceNow REST path starting with /api/, such as /api/now/table/incident, with no "..", "//", backslash, fragment or encoded separator'
+      'The path must be a ServiceNow REST path starting with /api/, such as /api/now/table/incident: only letters, digits and _ . ~ / -, with no "..", "//", ";", percent-encoding or fragment'
     )
   }
   return query === undefined ? path : `${path}?${query}`
@@ -430,10 +431,13 @@ export function readListPaging(response: Response): {
   const total = response.headers?.get('X-Total-Count')?.trim()
   const next = /<([^>]*)>\s*;\s*rel="?next"?/i.exec(response.headers?.get('Link') ?? '')?.[1]
   let nextOffset: number | null = null
-  if (next) {
-    const offset = new URL(next, 'https://instance.invalid').searchParams.get('sysparm_offset')
-    if (offset && /^\d+$/.test(offset)) nextOffset = Number(offset)
-  }
+  let offset: string | null = null
+  try {
+    offset = next
+      ? new URL(next, 'https://instance.invalid').searchParams.get('sysparm_offset')
+      : null
+  } catch {}
+  if (offset && /^\d+$/.test(offset)) nextOffset = Number(offset)
   return { totalCount: total && /^\d+$/.test(total) ? Number(total) : null, nextOffset }
 }
 
@@ -449,4 +453,35 @@ export function parseJsonObjectParam(value: unknown, name: string): ServiceNowRe
   const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
   if (!isRecord(parsed)) throw new Error(`${name} must be a JSON object`)
   return parsed
+}
+
+/**
+ * Reads the record a Change Management API write answers with: its sys_id and the fields it
+ * ignored. The documented samples spell the ignored list both nested (`__meta.ignoredFields`) and
+ * as one flat key.
+ */
+export async function transformChangeRecordWrite(response: Response) {
+  const data = await parseServiceNowResponse(response)
+  const record = toRecordArray(data.result)[0] ?? null
+  const sysIdField = record ? readRecord(record, 'sys_id') : null
+  const meta = record ? readRecord(record, '__meta') : null
+  const rawIgnored = meta?.ignoredFields ?? record?.['__meta.ignoredFields']
+  return {
+    success: true as const,
+    output: {
+      sysId: sysIdField ? readString(sysIdField, 'value') : null,
+      record,
+      ignoredFields: Array.isArray(rawIgnored) ? rawIgnored.map(String) : [],
+    },
+  }
+}
+
+/** Field values the Change Management API takes as query parameters. */
+export function changeFieldQuery(values: unknown): URLSearchParams {
+  const searchParams = new URLSearchParams()
+  for (const [name, value] of Object.entries(parseJsonObjectParam(values, 'values') ?? {})) {
+    if (value === undefined || value === null) continue
+    searchParams.append(name, typeof value === 'object' ? JSON.stringify(value) : String(value))
+  }
+  return searchParams
 }

@@ -5,12 +5,9 @@ import type {
 } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
+  changeFieldQuery,
   normalizeInstanceUrl,
-  parseJsonObjectParam,
-  parseServiceNowResponse,
-  readRecord,
-  readString,
-  toRecordArray,
+  transformChangeRecordWrite,
   withQueryString,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
@@ -59,41 +56,16 @@ export const createChangeTaskTool: ToolConfig<
         throw new Error('A change request sys_id is required')
       }
 
-      const fields = parseJsonObjectParam(params.values, 'values') ?? {}
-
-      const searchParams = new URLSearchParams()
-      for (const [name, value] of Object.entries(fields)) {
-        if (value === undefined || value === null) continue
-        searchParams.append(name, typeof value === 'object' ? JSON.stringify(value) : String(value))
-      }
-
       return withQueryString(
         `${baseUrl}/api/sn_chg_rest/change/${safeUrlPathSegment(changeSysId, 'changeSysId')}/task`,
-        searchParams
+        changeFieldQuery(params.values)
       )
     },
     method: 'POST',
     headers: (params) => buildServiceNowHeaders(params),
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await parseServiceNowResponse(response)
-    const record = toRecordArray(data.result)[0] ?? null
-    const sysIdField = record ? readRecord(record, 'sys_id') : null
-    const meta = record ? readRecord(record, '__meta') : null
-    /** The documented sample for this endpoint spells the key flat, as `__meta.ignoredFields`. */
-    const rawIgnored = meta?.ignoredFields ?? record?.['__meta.ignoredFields']
-    const ignoredFields = Array.isArray(rawIgnored) ? rawIgnored.map(String) : []
-
-    return {
-      success: true,
-      output: {
-        sysId: sysIdField ? readString(sysIdField, 'value') : null,
-        record,
-        ignoredFields,
-      },
-    }
-  },
+  transformResponse: transformChangeRecordWrite,
 
   outputs: {
     sysId: { type: 'string', description: 'Sys_id of the new change task', nullable: true },

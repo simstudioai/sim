@@ -7,10 +7,7 @@ import {
   buildServiceNowHeaders,
   normalizeInstanceUrl,
   parseJsonObjectParam,
-  parseServiceNowResponse,
-  readRecord,
-  readString,
-  toRecordArray,
+  transformChangeRecordWrite,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -72,23 +69,7 @@ export const updateChangeTaskTool: ToolConfig<
     },
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await parseServiceNowResponse(response)
-    const record = toRecordArray(data.result)[0] ?? null
-    const sysIdField = record ? readRecord(record, 'sys_id') : null
-    const meta = record ? readRecord(record, '__meta') : null
-    const ignoredFields =
-      meta && Array.isArray(meta.ignoredFields) ? meta.ignoredFields.map(String) : []
-
-    return {
-      success: true,
-      output: {
-        sysId: sysIdField ? readString(sysIdField, 'value') : null,
-        record,
-        ignoredFields,
-      },
-    }
-  },
+  transformResponse: transformChangeRecordWrite,
 
   outputs: {
     sysId: { type: 'string', description: 'Sys_id of the updated change task', nullable: true },

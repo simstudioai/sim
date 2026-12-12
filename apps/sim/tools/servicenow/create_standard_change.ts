@@ -5,12 +5,10 @@ import type {
 } from '@/tools/servicenow/types'
 import {
   buildServiceNowHeaders,
+  changeFieldQuery,
   normalizeInstanceUrl,
-  parseJsonObjectParam,
-  parseServiceNowResponse,
-  readRecord,
-  readString,
-  toRecordArray,
+  transformChangeRecordWrite,
+  withQueryString,
 } from '@/tools/servicenow/utils'
 import { SERVICENOW_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -47,38 +45,23 @@ export const createStandardChangeTool: ToolConfig<
   },
 
   request: {
+    /** The Change Management API documents these field values as query parameters, with no body. */
     url: (params) => {
       const baseUrl = normalizeInstanceUrl(params.instanceUrl)
       const templateSysId = params.templateSysId?.trim()
       if (!templateSysId) {
         throw new Error('A standard change template sys_id is required')
       }
-      return `${baseUrl}/api/sn_chg_rest/change/standard/${safeUrlPathSegment(templateSysId, 'templateSysId')}`
+      return withQueryString(
+        `${baseUrl}/api/sn_chg_rest/change/standard/${safeUrlPathSegment(templateSysId, 'templateSysId')}`,
+        changeFieldQuery(params.values)
+      )
     },
     method: 'POST',
-    headers: (params) => buildServiceNowHeaders(params, { json: true }),
-    body: (params) => {
-      return parseJsonObjectParam(params.values, 'values') ?? {}
-    },
+    headers: (params) => buildServiceNowHeaders(params),
   },
 
-  transformResponse: async (response: Response) => {
-    const data = await parseServiceNowResponse(response)
-    const record = toRecordArray(data.result)[0] ?? null
-    const sysIdField = record ? readRecord(record, 'sys_id') : null
-    const meta = record ? readRecord(record, '__meta') : null
-    const ignoredFields =
-      meta && Array.isArray(meta.ignoredFields) ? meta.ignoredFields.map(String) : []
-
-    return {
-      success: true,
-      output: {
-        sysId: sysIdField ? readString(sysIdField, 'value') : null,
-        record,
-        ignoredFields,
-      },
-    }
-  },
+  transformResponse: transformChangeRecordWrite,
 
   outputs: {
     sysId: {

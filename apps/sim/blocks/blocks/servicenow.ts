@@ -199,7 +199,7 @@ const PARAM_SUBBLOCKS: Record<string, Record<string, string>> = {
     text: 'emailText',
     html: 'emailHtml',
     importance: 'emailImportance',
-    headers: 'requestHeaders',
+    headers: 'emailHeaders',
     tableName: 'emailTableName',
     tableRecordId: 'emailTableRecordId',
   },
@@ -743,7 +743,10 @@ Output: {"short_description": "Network outage", "description": "Network connecti
       title: 'Limit',
       type: 'short-input',
       placeholder: '10',
-      condition: { field: 'operation', value: ['servicenow_read_record', ...PAGINATED_OPS] },
+      condition: {
+        field: 'operation',
+        value: ['servicenow_read_record', ...PAGINATED_OPS, 'servicenow_list_catalogs'],
+      },
       description:
         'Maximum number of records to return. Left blank, no limit is sent and the instance applies its own default, which is 10,000 on the Table API operations',
       mode: 'advanced',
@@ -1919,7 +1922,7 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       type: 'code',
       condition: {
         field: 'operation',
-        value: ['servicenow_rest_request', 'servicenow_send_email'],
+        value: 'servicenow_rest_request',
       },
       language: 'json',
       placeholder: '{\n  "X-Custom": "value"\n}',
@@ -2246,6 +2249,19 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
       type: 'short-input',
       condition: { field: 'operation', value: 'servicenow_send_email' },
       placeholder: 'high',
+      mode: 'advanced',
+    },
+    {
+      id: 'emailHeaders',
+      title: 'Email Headers (JSON)',
+      type: 'code',
+      condition: {
+        field: 'operation',
+        value: 'servicenow_send_email',
+      },
+      language: 'json',
+      placeholder: '{\n  "X-Custom": "value"\n}',
+      description: 'Headers to put on the email message',
       mode: 'advanced',
     },
     {
@@ -2621,6 +2637,7 @@ Output: {"state": "2", "assigned_to": "john.doe", "work_notes": "Assigned and st
     restQuery: { type: 'json', description: 'Query parameters for a REST request' },
     restBody: { type: 'json', description: 'JSON body for a REST request' },
     requestHeaders: { type: 'json', description: 'Extra request headers' },
+    emailHeaders: { type: 'json', description: 'Email message headers' },
     batchRequests: { type: 'json', description: 'Requests for a batch' },
     stagingTableName: { type: 'string', description: 'Import set staging table' },
     importRow: { type: 'json', description: 'Row to import' },
