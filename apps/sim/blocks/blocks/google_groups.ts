@@ -1,5 +1,5 @@
 import { GoogleGroupsIcon } from '@/components/icons'
-import { getScopesForService } from '@/lib/oauth/utils'
+import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, SERVICE_ACCOUNT_SUBBLOCKS, toolCallArg } from '@/blocks/utils'
@@ -133,7 +133,7 @@ export const GoogleGroupsBlock: BlockConfig = {
       mode: 'basic',
       required: true,
       serviceId: 'google-groups',
-      requiredScopes: getScopesForService('google-groups'),
+      requiredScopes: getDefaultToolScopesForProvider('google-groups'),
       placeholder: 'Select Google Workspace account',
     },
     {

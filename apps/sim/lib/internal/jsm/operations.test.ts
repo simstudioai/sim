@@ -158,6 +158,18 @@ describe('JSM operations', () => {
     }
   )
 
+  it.each([
+    ['ALL_REQUESTS', 'service:/request?requestStatus=OPEN_REQUESTS'],
+    [
+      'OWNED_REQUESTS',
+      'service:/request?requestOwnership=OWNED_REQUESTS&requestStatus=OPEN_REQUESTS',
+    ],
+  ])('sends requestOwnership %s as %s', async (requestOwnership, expected) => {
+    mocks.client.json.mockResolvedValueOnce({ values: [], size: 0, isLastPage: true })
+    await executeJsmGetRequests({ ...BASE, requestOwnership, requestStatus: 'OPEN_REQUESTS' })
+    expect(mocks.client.json.mock.calls.at(-1)?.[0]).toBe(expected)
+  })
+
   it('does not split an order by inside an escaped quote', async () => {
     mocks.client.json.mockResolvedValueOnce({ values: [], total: 0, isLast: 'true' })
     await executeJsmSearchObjectsAql({

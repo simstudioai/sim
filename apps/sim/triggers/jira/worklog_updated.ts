@@ -24,10 +24,7 @@ export const jiraWorklogUpdatedTrigger: TriggerConfig = {
     triggerId: 'jira_worklog_updated',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('worklog_updated'),
-    extraFields: buildJiraExtraFields(
-      'jira_worklog_updated',
-      'Filter which worklog updates trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_worklog_updated', true),
   }),
 
   outputs: buildWorklogOutputs(),

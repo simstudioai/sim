@@ -65,6 +65,34 @@ function responseFilterCount(limit: number | undefined): number {
   return Math.min(999, Math.max(1, Math.trunc(limit)))
 }
 
+/**
+ * Reads `limit` rows starting at `offset`. Workday pages only by `Page` and `Count`, so an offset
+ * that is not a multiple of the page size starts mid-page: this reads that page and, unless it
+ * is the last one, the next (never more than two), and slices out the requested rows.
+ */
+async function readOffsetWindow<T>(
+  limit: number | undefined,
+  offset: number | undefined,
+  readPage: (page: number, count: number) => Promise<{ items: T[]; total: number | null }>
+): Promise<{ items: T[]; total: number | null }> {
+  const count = responseFilterCount(limit)
+  const start =
+    offset !== undefined && Number.isFinite(offset) && offset > 0 ? Math.trunc(offset) : 0
+  const page = Math.floor(start / count) + 1
+  const skip = start % count
+  const first = await readPage(page, count)
+  const firstIsLast =
+    first.items.length < count || (first.total !== null && page * count >= first.total)
+  if (skip === 0 || firstIsLast) {
+    return { items: first.items.slice(skip), total: first.total }
+  }
+  const next = await readPage(page + 1, count)
+  return {
+    items: [...first.items.slice(skip), ...next.items.slice(0, skip)],
+    total: first.total ?? next.total,
+  }
+}
+
 export async function executeWorkdayGetWorker(input: WorkdayGetWorkerBody, signal?: AbortSignal) {
   const client = await createClient(input, 'humanResources', signal)
   const [result] = await client.Get_WorkersAsync({
@@ -105,23 +133,28 @@ export async function executeWorkdayListWorkers(
   signal?: AbortSignal
 ) {
   const client = await createClient(input, 'humanResources', signal)
-  const limit = responseFilterCount(input.limit)
-  const offset = input.offset ?? 0
-  const page = offset > 0 ? Math.floor(offset / limit) + 1 : 1
-  const [result] = await client.Get_WorkersAsync({
-    Response_Filter: { Page: page, Count: limit },
-    Response_Group: {
-      Include_Reference: true,
-      Include_Personal_Information: true,
-      Include_Employment_Information: true,
-    },
-  })
-  signal?.throwIfAborted()
-  const workers = normalizeSoapArray(
-    result?.Response_Data?.Worker as WorkdayWorkerSoap | WorkdayWorkerSoap[] | undefined
-  ).map(workerSummary)
-  const total = parseSoapNumber(result?.Response_Results?.Total_Results) ?? workers.length
-  return { success: true as const, output: { workers, total } }
+  const { items: workers, total } = await readOffsetWindow(
+    input.limit,
+    input.offset,
+    async (page, count) => {
+      const [result] = await client.Get_WorkersAsync({
+        Response_Filter: { Page: page, Count: count },
+        Response_Group: {
+          Include_Reference: true,
+          Include_Personal_Information: true,
+          Include_Employment_Information: true,
+        },
+      })
+      signal?.throwIfAborted()
+      return {
+        items: normalizeSoapArray(
+          result?.Response_Data?.Worker as WorkdayWorkerSoap | WorkdayWorkerSoap[] | undefined
+        ).map(workerSummary),
+        total: parseSoapNumber(result?.Response_Results?.Total_Results),
+      }
+    }
+  )
+  return { success: true as const, output: { workers, total: total ?? workers.length } }
 }
 
 export async function executeWorkdayCreatePrehire(
@@ -277,27 +310,34 @@ export async function executeWorkdayGetOrganizations(
   signal?: AbortSignal
 ) {
   const client = await createClient(input, 'humanResources', signal)
-  const limit = responseFilterCount(input.limit)
-  const offset = input.offset ?? 0
-  const page = offset > 0 ? Math.floor(offset / limit) + 1 : 1
-  const [result] = await client.Get_OrganizationsAsync({
-    Request_Criteria: input.type
-      ? {
-          Organization_Type_Reference: {
-            ID: { attributes: { 'wd:type': 'Organization_Type_ID' }, $value: input.type },
-          },
-        }
-      : undefined,
-    Response_Filter: { Page: page, Count: limit },
-    Response_Group: { Include_Hierarchy_Data: true },
-  })
-  signal?.throwIfAborted()
-  const organizations = normalizeSoapArray(
-    result?.Response_Data?.Organization as
-      | WorkdayOrganizationSoap
-      | WorkdayOrganizationSoap[]
-      | undefined
-  ).map((organization) => {
+  const { items, total } = await readOffsetWindow(
+    input.limit,
+    input.offset,
+    async (page, count) => {
+      const [result] = await client.Get_OrganizationsAsync({
+        Request_Criteria: input.type
+          ? {
+              Organization_Type_Reference: {
+                ID: { attributes: { 'wd:type': 'Organization_Type_ID' }, $value: input.type },
+              },
+            }
+          : undefined,
+        Response_Filter: { Page: page, Count: count },
+        Response_Group: { Include_Hierarchy_Data: true },
+      })
+      signal?.throwIfAborted()
+      return {
+        items: normalizeSoapArray(
+          result?.Response_Data?.Organization as
+            | WorkdayOrganizationSoap
+            | WorkdayOrganizationSoap[]
+            | undefined
+        ),
+        total: parseSoapNumber(result?.Response_Results?.Total_Results),
+      }
+    }
+  )
+  const organizations = items.map((organization) => {
     const inactive = parseSoapBoolean(organization.Organization_Data?.Inactive)
     return {
       id: extractRefId(organization.Organization_Reference) ?? null,
@@ -310,8 +350,10 @@ export async function executeWorkdayGetOrganizations(
       isActive: inactive == null ? null : !inactive,
     }
   })
-  const total = parseSoapNumber(result?.Response_Results?.Total_Results) ?? organizations.length
-  return { success: true as const, output: { organizations, total } }
+  return {
+    success: true as const,
+    output: { organizations, total: total ?? organizations.length },
+  }
 }
 
 export async function executeWorkdayChangeJob(input: WorkdayChangeJobBody, signal?: AbortSignal) {

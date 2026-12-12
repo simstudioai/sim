@@ -109,6 +109,41 @@ describe('Workday operations', () => {
     })
   })
 
+  function workdayPages(totalRows: number) {
+    return async ({ Response_Filter }: { Response_Filter: { Page: number; Count: number } }) => {
+      const first = (Response_Filter.Page - 1) * Response_Filter.Count
+      const ids = Array.from(
+        { length: Math.max(0, Math.min(Response_Filter.Count, totalRows - first)) },
+        (_, index) => `worker-${first + index}`
+      )
+      return [
+        {
+          Response_Data: {
+            Worker: ids.map((id) => ({ Worker_Reference: { ID: { $value: id } } })),
+          },
+          Response_Results: { Total_Results: String(totalRows) },
+        },
+      ]
+    }
+  }
+
+  it.each([
+    { limit: 20, offset: 30, totalRows: 100, first: 30, last: 49, calls: 2 },
+    { limit: 20, offset: 90, totalRows: 100, first: 90, last: 99, calls: 1 },
+    { limit: 20, offset: 40, totalRows: 100, first: 40, last: 59, calls: 1 },
+  ])(
+    'returns rows $first-$last for limit $limit and offset $offset',
+    async ({ limit, offset, totalRows, first, last, calls }) => {
+      clientMocks.Get_WorkersAsync.mockImplementation(workdayPages(totalRows))
+      const result = await executeWorkdayListWorkers({ ...CREDENTIALS, limit, offset })
+      expect(result.output.workers.map((worker) => worker.id)).toEqual(
+        Array.from({ length: last - first + 1 }, (_, index) => `worker-${first + index}`)
+      )
+      expect(result.output.total).toBe(totalRows)
+      expect(clientMocks.Get_WorkersAsync).toHaveBeenCalledTimes(calls)
+    }
+  )
+
   function firstCallArgs(mock: typeof clientMocks.Get_WorkersAsync): Record<string, unknown> {
     const call = mock.mock.calls[0]
     if (!call) throw new Error('Expected the SOAP operation to be called')

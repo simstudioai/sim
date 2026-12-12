@@ -403,6 +403,22 @@ const JIRA_DEFAULT_TOOL_SCOPES = [
   'read:cmdb-attribute:jira',
 ]
 
+const GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/admin.directory.group',
+  'https://www.googleapis.com/auth/admin.directory.group.member',
+]
+
+/**
+ * The Groups Settings API scope, used only by Get and Update Settings. Optional, so a Groups
+ * account connected before Sim requested it stays valid, and a domain-wide-delegation service
+ * account asks for it only on those two operations.
+ *
+ * @see https://developers.google.com/workspace/admin/groups-settings/auth
+ */
+const GOOGLE_GROUPS_SETTINGS_SCOPES = ['https://www.googleapis.com/auth/apps.groups.settings']
+
 export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
   greenhouse: {
     name: 'Greenhouse',
@@ -673,12 +689,9 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
         providerId: 'google-groups',
         icon: GoogleGroupsIcon,
         baseProviderIcon: GoogleIcon,
-        scopes: [
-          'https://www.googleapis.com/auth/userinfo.email',
-          'https://www.googleapis.com/auth/userinfo.profile',
-          'https://www.googleapis.com/auth/admin.directory.group',
-          'https://www.googleapis.com/auth/admin.directory.group.member',
-        ],
+        scopes: [...GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES, ...GOOGLE_GROUPS_SETTINGS_SCOPES],
+        defaultToolScopes: GOOGLE_GROUPS_DEFAULT_TOOL_SCOPES,
+        optionalScopes: GOOGLE_GROUPS_SETTINGS_SCOPES,
         serviceAccountProviderId: 'google-service-account',
       },
       /**

@@ -21,6 +21,7 @@ export const updateSettingsTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'google-groups',
+    requiredScopes: ['https://www.googleapis.com/auth/apps.groups.settings'],
   },
 
   params: {

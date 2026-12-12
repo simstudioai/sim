@@ -12,7 +12,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [Google Groups](https://groups.google.com) to manage Google Workspace groups and membership through the Admin SDK Directory API. Create, read, update, or delete groups; manage aliases; add, remove, or update members with `OWNER`, `MANAGER`, or `MEMBER` roles; and check membership.
 
-Connect an account with the required Workspace administrative permissions. **Get Settings** and **Update Settings** also use the Groups Settings API, which requires [`https://www.googleapis.com/auth/apps.groups.settings`](https://developers.google.com/workspace/admin/groups-settings/auth). Sim's current Google Groups OAuth connection requests Directory API scopes only, so it does not provide the scope needed for those settings actions.
+Connect an account with the required Workspace administrative permissions. **Get Settings** and **Update Settings** also use the Groups Settings API, which requires [`https://www.googleapis.com/auth/apps.groups.settings`](https://developers.google.com/workspace/admin/groups-settings/auth). An account connected before Sim requested that scope keeps working for every other operation; reconnect it to use the settings operations. A service account with domain-wide delegation needs `apps.groups.settings` authorized only for those two operations.
 {/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]
@@ -30,6 +30,7 @@ Sim requests these scopes when someone connects a Google Groups account. For a s
 | `https://www.googleapis.com/auth/userinfo.profile` | View basic profile info |
 | `https://www.googleapis.com/auth/admin.directory.group` | Manage Google Workspace groups |
 | `https://www.googleapis.com/auth/admin.directory.group.member` | Manage Google Workspace group memberships |
+| `https://www.googleapis.com/auth/apps.groups.settings` | Manage Google Workspace group settings |
 
 ## Use the block [#usage-instructions]
 

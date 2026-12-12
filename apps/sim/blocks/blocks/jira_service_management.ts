@@ -82,11 +82,7 @@ export const JiraServiceManagementBlock: BlockConfig = {
   canvasPresentation: {
     defaultTitle: 'Jira Service Management',
     triggerSentences: {
-      default: [
-        'Run on',
-        { field: 'selectedTriggerId', core: true },
-        { text: ', matching', field: 'jqlFilter' },
-      ],
+      default: ['Run on', { field: 'selectedTriggerId', core: true }],
     },
     sentences: {
       byOperation: {
@@ -729,7 +725,7 @@ Return ONLY the comment text - no explanations.`,
       title: 'Request Ownership',
       type: 'dropdown',
       options: [
-        { label: 'All Requests', id: 'ALL_REQUESTS' },
+        { label: 'Mine, Participated, and My Organizations', id: 'ALL_REQUESTS' },
         { label: 'My Requests', id: 'OWNED_REQUESTS' },
         { label: 'Participated', id: 'PARTICIPATED_REQUESTS' },
         { label: 'Approver', id: 'APPROVER' },
