@@ -1018,6 +1018,38 @@ export function parseOptionalJsonInput<T = unknown>(value: unknown, label: strin
   return value as T
 }
 
+interface DropdownOption {
+  label: string
+  id: string
+}
+
+/**
+ * The option an optional dropdown on an update operation leads with. A dropdown seeds its first
+ * option into an untouched field, so without it every run would overwrite the provider's value.
+ */
+export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
+
+/**
+ * Options for an optional dropdown that create and update operations share. A known
+ * `seedingOperations` operation lists `options` alone, so it still seeds its first option. Every
+ * other context leads with "No change": update operations, and agent tool rows, whose values carry
+ * no operation. Called without values (Copilot validation, catalogs), "No change" goes last so the
+ * listed default stays first. Pair it with `dependsOn: ['operation']` so switching the operation
+ * clears the value and it reseeds.
+ */
+export function noChangeOptionsUnless(
+  seedingOperations: readonly string[],
+  options: readonly DropdownOption[]
+): (params?: { values: Record<string, unknown> }) => DropdownOption[] {
+  return (params) => {
+    if (!params) return [...options, NO_CHANGE_OPTION]
+    const operation = params.values.operation
+    return typeof operation === 'string' && seedingOperations.includes(operation)
+      ? [...options]
+      : [NO_CHANGE_OPTION, ...options]
+  }
+}
+
 const COLUMN_SELECTION_LABEL = 'Columns to Return'
 
 function parseColumnSelection(raw: unknown): string[] | undefined {

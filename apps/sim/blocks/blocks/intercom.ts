@@ -5,6 +5,7 @@ import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
   createVersionedToolSelector,
   mapperOperation,
+  NO_CHANGE_OPTION,
   toolCallArg,
   withSavedCredential,
 } from '@/blocks/utils'
@@ -62,6 +63,7 @@ const mapIntercomParams: IntercomParamsMapper = (params, context) => {
     ticket_snoozed_until,
     snoozed_until,
     ticket_assignee_id,
+    unsubscribed_from_emails,
     tag_name,
     tag_id_update,
     note_body,
@@ -85,6 +87,10 @@ const mapIntercomParams: IntercomParamsMapper = (params, context) => {
 
   if ((operation === 'create_contact' || operation === 'update_contact') && contact_company_id) {
     cleanParams.company_id = contact_company_id
+  }
+
+  if (operation === 'create_contact' || operation === 'update_contact') {
+    cleanParams.unsubscribed_from_emails = toBooleanFromInput(unsubscribed_from_emails)
   }
 
   if (operation === 'reply_conversation' && reply_created_at) {
@@ -486,10 +492,7 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       id: 'unsubscribed_from_emails',
       title: 'Unsubscribed from Emails',
       type: 'dropdown',
-      options: [
-        { label: 'True', id: 'true' },
-        { label: 'False', id: 'false' },
-      ],
+      options: [NO_CHANGE_OPTION, { label: 'True', id: 'true' }, { label: 'False', id: 'false' }],
       condition: {
         field: 'operation',
         value: ['create_contact', 'update_contact'],
@@ -1198,6 +1201,7 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       title: 'Ticket Open',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Keep Open', id: 'true' },
         { label: 'Close Ticket', id: 'false' },
       ],
@@ -1210,10 +1214,7 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       id: 'ticket_is_shared',
       title: 'Ticket Visible to Users',
       type: 'dropdown',
-      options: [
-        { label: 'Yes', id: 'true' },
-        { label: 'No', id: 'false' },
-      ],
+      options: [NO_CHANGE_OPTION, { label: 'Yes', id: 'true' }, { label: 'No', id: 'false' }],
       condition: {
         field: 'operation',
         value: ['update_ticket'],
