@@ -163,6 +163,7 @@ describe('env capabilities', () => {
       expect(
         inspectCapability(KNOWLEDGE_EMBEDDINGS_CAPABILITY, {
           KB_EMBEDDING_MODEL: 'amazon.titan-embed-text-v2:0',
+          BEDROCK_USE_DEPLOYMENT_CREDENTIALS: 'true',
           ALLOWED_MODEL_PROVIDERS: 'bedrock',
         }).providerIds
       ).toEqual(['bedrock'])

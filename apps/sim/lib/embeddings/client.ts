@@ -392,7 +392,7 @@ function resolveKeyedProvider(
  * providers, and applying it now would stop embeddings on a deployment that blacklists the
  * provider its knowledge bases embed with.
  */
-function assertEmbeddingProviderAllowed(provider: EmbeddingProviderKind): void {
+export function assertEmbeddingProviderAllowed(provider: EmbeddingProviderKind): void {
   if (isEmbeddingProviderAllowed(provider, getAllowedModelProvidersFromEnv())) return
   throw new EmbeddingProviderNotAllowedError(provider, EMBEDDING_PROVIDER_ALLOWLIST_IDS[provider])
 }

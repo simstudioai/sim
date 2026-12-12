@@ -554,6 +554,18 @@ describe('ALLOWED_MODEL_PROVIDERS', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('refuses Bedrock as not allowed before asking whether its credentials are lent', async () => {
+    allowProviders('openai')
+    await expect(
+      embed(['hello'], { model: 'amazon.titan-embed-text-v2:0', projectInputs: null })
+    ).rejects.toMatchObject({ reason: 'provider_not_allowed' })
+
+    allowProviders('bedrock')
+    await expect(
+      embed(['hello'], { model: 'amazon.titan-embed-text-v2:0', projectInputs: null })
+    ).rejects.toMatchObject({ reason: 'provider_not_configured' })
+  })
+
   it('never reads a workspace OpenAI key for the knowledge chain when OpenAI is left out', async () => {
     allowProviders('openrouter')
     setEnv({ OPENROUTER_API_KEY: 'or-test' })
