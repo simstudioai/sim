@@ -5,11 +5,15 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { MeetingConflictError, MeetingGoneError } from '@/lib/meetings/errors'
+import { MeetingConflictError, MeetingGoneError, MeetingsOffError } from '@/lib/meetings/errors'
 import type { Recording } from '@/lib/meetings/recording'
 import type { getMeeting } from '@/lib/meetings/repository'
 
-/** The recorder acts on these: 410 tells it to discard what it holds, and a 409 says why to stop. */
+/**
+ * To the recorder, a 401, 403, 404, 409 or 410 is final: it stops, and may delete speech that is
+ * stored nowhere else. So each must be a verdict on this caller or this meeting. Anything that may
+ * pass, such as a setting that could not be read, must be a 5xx, which it retries.
+ */
 const errorPolicy = extendInternalErrorPolicy(internalOrchestrationErrorPolicy, (error) => {
   if (error instanceof MeetingGoneError) return internalErrorResponse(410, { error: error.message })
   if (error instanceof MeetingConflictError) {
@@ -35,18 +39,46 @@ const policy = {
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 }
 
+/** Two requests a second, with a minute's worth to spare. */
+const BUSY_BUCKET = { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 }
+
+/**
+ * A page open on a live meeting polls, so reads have a bucket apart from what people do. One tab on
+ * a three-hour meeting makes about 35 a minute, so this is two tabs with room to spare.
+ */
+export const meetingReadRoutePolicy = {
+  ...policy,
+  rateLimit: internalRateLimits.user({
+    bucketName: 'meetings-read',
+    config: BUSY_BUCKET,
+  }),
+}
+
 export const meetingRoutePolicy = {
   ...policy,
   rateLimit: internalRateLimits.user({ bucketName: 'meetings' }),
 }
 
 /** Uploads and heartbeats arrive every few seconds for hours, so the recorder has its own bucket. */
-export const meetingRecorderRoutePolicy = {
+export const meetingStartRoutePolicy = {
   ...policy,
   rateLimit: internalRateLimits.user({
     bucketName: 'meetings-recorder',
-    config: { maxTokens: 120, refillRate: 2, refillIntervalMs: 1_000 },
+    config: BUSY_BUCKET,
   }),
+}
+
+/**
+ * For every request about a recording already started. Meeting notes being off, which an outage can
+ * look like, is for it to wait out: the 404 everything else gets would say the meeting was deleted.
+ */
+export const meetingRecorderRoutePolicy = {
+  ...meetingStartRoutePolicy,
+  errorPolicy: extendInternalErrorPolicy(errorPolicy, (error) =>
+    error instanceof MeetingsOffError
+      ? internalErrorResponse(503, { error: 'Not available right now' })
+      : null
+  ),
 }
 
 export function presentRecording(row: Recording) {
@@ -75,6 +107,7 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       isOwner: row.isOwner,
       summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
       transcriptUnavailable: row.transcriptUnavailable,
+      transcriptFullAtMs: row.transcriptFullAtMs,
       recorder: row.isOwner ? { deviceId: row.recorderDeviceId, capture: row.capture } : null,
     },
   }

@@ -10,6 +10,7 @@ import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
 import { useSession } from '@/lib/auth/client'
+import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
@@ -179,7 +180,7 @@ export function ApiKeys({ scope = 'workspace' }: ApiKeysProps) {
   const allowPersonalApiKeys =
     storedAllowPersonalApiKeys &&
     permissionPolicyReady &&
-    !permissionConfigQuery.data?.config?.disablePersonalApiKeys
+    !capabilityDeniedBy('personal_api_key.use', permissionConfigQuery.data?.config ?? null)
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [deleteKey, setDeleteKey] = useState<ApiKey | null>(null)

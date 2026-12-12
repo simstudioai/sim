@@ -361,6 +361,37 @@ describe('cookie-authenticated API mutations from other origins', () => {
     expect(response.status).toBe(200)
   })
 
+  const post = (path: string, cookie: string, site = 'same-site') =>
+    proxy(
+      new NextRequest(`https://app.sim.test${path}`, {
+        method: 'POST',
+        headers: { cookie, 'sec-fetch-site': site, origin: 'https://portal.sim.test' },
+      })
+    )
+
+  it.each([
+    ['a public chat', '/api/chat/support'],
+    ['a SAML sign-in callback', '/api/auth/sso/saml2/callback/okta'],
+    ['a webhook trigger', '/api/webhooks/trigger/inbound'],
+  ])('lets another page post to %s, without the session', (_, path) => {
+    const response = post(path, `chat_auth_1=kept; ${SESSION_COOKIE}; __Secure-${SESSION_COOKIE}`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('x-middleware-override-headers')?.split(',')).toContain('cookie')
+    expect(response.headers.get('x-middleware-request-cookie')).toBe('chat_auth_1=kept')
+  })
+
+  it("keeps the session on the app's own chat page", () => {
+    const response = post('/api/chat/support', SESSION_COOKIE, 'same-origin')
+    expect(response.headers.get('x-middleware-override-headers')).toBeNull()
+  })
+
+  it.each(['/api/chat/manage/1', '/api/auth/sign-out', '/api/webhooks'])(
+    'still refuses another page posting to %s',
+    (path) => {
+      expect(post(path, SESSION_COOKIE).status).toBe(403)
+    }
+  )
+
   it.each([
     ['an API key', { 'x-api-key': 'sk-sim-key' }],
     ['a bearer token', { authorization: 'Bearer token' }],

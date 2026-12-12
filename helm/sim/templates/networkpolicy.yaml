@@ -7,11 +7,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-app
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.app.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "app") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.app.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -21,7 +21,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -50,7 +50,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.app.service.targetPort }}
@@ -87,7 +87,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.postgresql.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -97,7 +97,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.redis.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -107,7 +107,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -117,7 +117,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.ollama.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.ollama.service.targetPort }}
@@ -127,7 +127,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.pii.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.pii.service.targetPort }}
@@ -137,7 +137,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.copilot.server.service.targetPort }}
@@ -235,11 +235,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "realtime") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.realtime.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -248,7 +248,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.realtime.service.targetPort }}
@@ -276,7 +276,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.postgresql.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -286,7 +286,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          {{- include "sim.redis.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -350,11 +350,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-postgresql
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.postgresql.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "postgresql") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.postgresql.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "postgresql") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -363,7 +363,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -372,7 +372,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.postgresql.service.targetPort }}
@@ -396,11 +396,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-ollama
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.ollama.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "ollama") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.ollama.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "ollama") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -409,7 +409,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.ollama.service.targetPort }}
@@ -443,13 +443,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-otel-collector
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: telemetry
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -458,7 +456,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -469,7 +467,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -481,8 +479,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.selectorLabels" . | nindent 10 }}
-          app.kubernetes.io/component: copilot
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -526,12 +523,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-redis
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.redis.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "redis") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -540,7 +536,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -549,7 +545,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.copilot.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -559,7 +555,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.realtime.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "realtime") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 6379
@@ -584,11 +580,11 @@ metadata:
   name: {{ include "sim.fullname" . }}-pii
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.pii.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "pii") | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
-      {{- include "sim.pii.selectorLabels" . | nindent 6 }}
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "pii") | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
@@ -597,7 +593,7 @@ spec:
   - from:
     - podSelector:
         matchLabels:
-          {{- include "sim.app.selectorLabels" . | nindent 10 }}
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") | nindent 10 }}
     ports:
     - protocol: TCP
       port: {{ .Values.pii.service.targetPort }}

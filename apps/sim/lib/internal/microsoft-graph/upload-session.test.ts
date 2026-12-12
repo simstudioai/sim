@@ -71,18 +71,20 @@ describe('uploadToGraphSession', () => {
     ])
   })
 
-  /** Uploads two fragments, answering each request with the next response. */
-  async function answerWith(responses: Response[]) {
+  /** Uploads two fragments, answering each request with the next response or failing it with the next error. */
+  async function answerWith(answers: Array<Response | Error>, signal?: AbortSignal) {
     mockSecureFetchWithPinnedIP.mockImplementation(async () => {
-      const response = responses.shift()
-      if (!response) throw new Error('unexpected request')
-      return response
+      const answer = answers.shift()
+      if (!answer) throw new Error('unexpected request')
+      if (answer instanceof Error) throw answer
+      return answer
     })
     const outcome = await uploadToGraphSession({
       uploadUrl: 'https://contoso-my.sharepoint.com/upload/session-1',
       content: [Buffer.alloc(DRIVE_UPLOAD_FRAGMENT_BYTES + 1)],
       totalBytes: DRIVE_UPLOAD_FRAGMENT_BYTES + 1,
       fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
+      signal,
     }).then(
       (item) => ({ item }),
       (error: unknown) => ({ error })
@@ -98,6 +100,21 @@ describe('uploadToGraphSession', () => {
   const accepted = () => Response.json({}, { status: 202 })
   const created = () => Response.json({ id: 'item-1' }, { status: 201 })
   const failed = (status: number) => Response.json({ error: { message: 'failed' } }, { status })
+  const cancelled = () => new Response(null, { status: 204 })
+  const dropped = (code = 'ECONNRESET') => Object.assign(new Error('socket hang up'), { code })
+  /** An answer whose body fails while it is being read. */
+  const brokenBody = (status: number, fail: () => Error) =>
+    new Response(
+      new ReadableStream(
+        {
+          pull(controller) {
+            controller.error(fail())
+          },
+        },
+        { highWaterMark: 0 }
+      ),
+      { status }
+    )
 
   it.each([429, 503])('sends the same range again after a %d', async (status) => {
     const { outcome, requests } = await answerWith([failed(status), accepted(), created()])
@@ -110,17 +127,14 @@ describe('uploadToGraphSession', () => {
       failed(503),
       failed(503),
       failed(503),
-      new Response(null, { status: 204 }),
+      cancelled(),
     ])
     expect(outcome).toMatchObject({ error: { status: 503, message: 'failed' } })
     expect(requests).toEqual([first, first, first, 'DELETE'])
   })
 
   it('does not retry a full drive', async () => {
-    const { outcome, requests } = await answerWith([
-      failed(507),
-      new Response(null, { status: 204 }),
-    ])
+    const { outcome, requests } = await answerWith([failed(507), cancelled()])
     expect(outcome).toMatchObject({ error: { status: 507 } })
     expect(requests).toEqual([first, 'DELETE'])
   })
@@ -141,11 +155,112 @@ describe('uploadToGraphSession', () => {
       failed(503),
       failed(416),
       Response.json({ nextExpectedRanges: ['0-'] }),
-      new Response(null, { status: 204 }),
+      cancelled(),
     ])
     expect(outcome).toMatchObject({ error: { status: 416 } })
     expect(requests).toEqual([first, first, 'GET', 'DELETE'])
   })
+
+  it.each(['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'UND_ERR_SOCKET'])(
+    'sends the same range again when the connection fails with %s',
+    async (code) => {
+      const { outcome, requests } = await answerWith([dropped(code), accepted(), created()])
+      expect(outcome).toEqual({ item: { id: 'item-1' } })
+      expect(requests).toEqual([first, first, last])
+    }
+  )
+
+  it('sends the same range again when the connection drops during the answer', async () => {
+    const { outcome, requests } = await answerWith([
+      brokenBody(202, () => dropped('ERR_STREAM_PREMATURE_CLOSE')),
+      accepted(),
+      created(),
+    ])
+    expect(outcome).toEqual({ item: { id: 'item-1' } })
+    expect(requests).toEqual([first, first, last])
+  })
+
+  it.each([401, 403, 507])(
+    'does not retry a %d when the connection drops before its message is read',
+    async (status) => {
+      const { outcome, requests } = await answerWith([brokenBody(status, dropped), cancelled()])
+      expect(outcome).toMatchObject({ error: { status } })
+      expect(requests).toEqual([first, 'DELETE'])
+    }
+  )
+
+  it('continues when a dropped range turns out to be stored already', async () => {
+    const { outcome, requests } = await answerWith([
+      dropped(),
+      failed(416),
+      Response.json({ nextExpectedRanges: [`${DRIVE_UPLOAD_FRAGMENT_BYTES}-`] }),
+      created(),
+    ])
+    expect(outcome).toEqual({ item: { id: 'item-1' } })
+    expect(requests).toEqual([first, first, 'GET', last])
+  })
+
+  it('finishes when the connection drops on the last range and Graph did not store it', async () => {
+    const { outcome, requests } = await answerWith([accepted(), dropped(), created()])
+    expect(outcome).toEqual({ item: { id: 'item-1' } })
+    expect(requests).toEqual([first, last, last])
+  })
+
+  it('gives up after three dropped connections and cancels the session', async () => {
+    const error = dropped()
+    const { outcome, requests } = await answerWith([dropped(), dropped(), error, cancelled()])
+    expect(outcome).toEqual({ error })
+    expect(requests).toEqual([first, first, first, 'DELETE'])
+  })
+
+  it('does not retry a refused request', async () => {
+    const error = new Error('Too many redirects (max: 5)')
+    const { outcome, requests } = await answerWith([error, cancelled()])
+    expect(outcome).toEqual({ error })
+    expect(requests).toEqual([first, 'DELETE'])
+  })
+
+  it('does not retry when the run is cancelled while the answer is being read', async () => {
+    const run = new AbortController()
+    const answer = brokenBody(202, () => {
+      run.abort()
+      return dropped('ERR_STREAM_PREMATURE_CLOSE')
+    })
+    const { outcome, requests } = await answerWith([answer, cancelled()], run.signal)
+    expect(outcome).toMatchObject({ error: { name: 'AbortError' } })
+    expect(requests).toEqual([first, 'DELETE'])
+  })
+
+  describe.each([
+    ['a dropped connection', () => dropped()],
+    ['a server error', () => failed(503)],
+  ])('after %s on the last range', (_label, interrupted) => {
+    it.each([404, 409, 412, 416])('reports a %d as an unconfirmed upload', async (status) => {
+      const { outcome, requests } = await answerWith([
+        accepted(),
+        interrupted(),
+        failed(status),
+        cancelled(),
+      ])
+      expect(outcome).toMatchObject({
+        error: { status: 502, message: expect.stringContaining('did not confirm') },
+      })
+      expect(requests).toEqual([first, last, last, 'DELETE'])
+    })
+
+    it('reports a full drive as it is', async () => {
+      const { outcome } = await answerWith([accepted(), interrupted(), failed(507), cancelled()])
+      expect(outcome).toMatchObject({ error: { status: 507, message: 'failed' } })
+    })
+  })
+
+  it.each([409, 412])(
+    'reports a %d as it is when Graph only throttled the last range',
+    async (status) => {
+      const { outcome } = await answerWith([accepted(), failed(429), failed(status), cancelled()])
+      expect(outcome).toMatchObject({ error: { status, message: 'failed' } })
+    }
+  )
 
   it('cancels the session and fails when Graph accepts the last fragment without finishing', async () => {
     mockSecureFetchWithPinnedIP.mockImplementation(async () => new Response(null, { status: 202 }))

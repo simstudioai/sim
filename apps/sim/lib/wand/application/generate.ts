@@ -17,6 +17,7 @@ import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billi
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
 import { getCostMultiplier, isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enrichSandboxCapabilities } from '@/lib/execution/remote-sandbox/wand-enricher'
@@ -196,10 +197,13 @@ export class WandWorkflowDetachedError extends OrchestrationError {
   }
 }
 
-/** Neither Sim's Azure deployment nor an OpenAI key (Sim's or the workspace's) is available. */
+/**
+ * Neither Sim's Azure deployment nor an OpenAI key (Sim's or the workspace's) is available, or
+ * `ALLOWED_MODEL_PROVIDERS` leaves out the provider wand would call.
+ */
 export class WandNotConfiguredError extends Error {
-  constructor() {
-    super('Wand generation service is not configured.')
+  constructor(message = 'Wand generation service is not configured.') {
+    super(message)
     this.name = 'WandNotConfiguredError'
   }
 }
@@ -468,6 +472,13 @@ async function executeWandGeneration<I extends GenerateWandInput>({
 }): Promise<GenerateWandResult> {
   const { workspaceId } = context
   const { prompt, history, generationType, wandContext, requestId } = input
+
+  const wandProvider = useWandAzure ? 'azure-openai' : 'openai'
+  if (!isModelProviderAllowlisted(wandProvider)) {
+    throw new WandNotConfiguredError(
+      `AI generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include ${wandProvider}.`
+    )
+  }
 
   const [billingAttribution, byokResult] = await Promise.all([
     // Wand is an interactive action attributed to the authenticated human.

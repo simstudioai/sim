@@ -426,6 +426,10 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'DeviceManagementManagedDevices.PrivilegedOperations.All':
     'Perform remote Intune device actions, including syncing, rebooting, locking, and retiring devices',
   'Policy.Read.All': 'Read conditional access and other policies',
+  'User-PasswordProfile.ReadWrite.All': 'Set user passwords',
+  'User.DeleteRestore.All': 'Delete and restore users',
+  'IdentityRiskyUser.Read.All': 'Read risky users',
+  'IdentityRiskyUser.ReadWrite.All': 'Dismiss and confirm user risk',
 
   // Reddit scopes
   identity: 'View your Reddit username and signup date',

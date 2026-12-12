@@ -57,7 +57,7 @@ export async function createApiKey(useStorage = true): Promise<{
   encryptedKey?: string
 }> {
   try {
-    const hasEncryptionKey = env.API_ENCRYPTION_KEY !== undefined
+    const hasEncryptionKey = Boolean(env.API_ENCRYPTION_KEY)
 
     const plainKey = hasEncryptionKey ? generateEncryptedApiKey() : generateApiKey()
 

@@ -1,0 +1,87 @@
+suite: default probes target the named container port, so they follow service.targetPort
+release:
+  name: t
+  namespace: sim
+set:
+  app.env.BETTER_AUTH_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  app.env.INTERNAL_API_SECRET: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  app.env.CRON_SECRET: x
+  postgresql.auth.password: xxxxxxxx
+tests:
+  - it: app probes hit the port named http after app.service.targetPort moves
+    template: deployment-app.yaml
+    set:
+      app.service.targetPort: 8000
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "app")].ports
+          content: { name: http, containerPort: 8000, protocol: TCP }
+      - equal: { path: 'spec.template.spec.containers[?(@.name == "app")].startupProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[?(@.name == "app")].livenessProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[?(@.name == "app")].readinessProbe.httpGet.port', value: http }
+
+  - it: a numeric probe port set by the operator still wins
+    template: deployment-app.yaml
+    set:
+      app.livenessProbe.httpGet.port: 9999
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[?(@.name == "app")].livenessProbe.httpGet.port', value: 9999 }
+      - equal: { path: 'spec.template.spec.containers[?(@.name == "app")].readinessProbe.httpGet.port', value: http }
+
+  - it: realtime probes hit the port named http
+    template: deployment-realtime.yaml
+    set:
+      realtime.service.targetPort: 4002
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0].ports[0].name', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].startupProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].livenessProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].readinessProbe.httpGet.port', value: http }
+
+  - it: pii probes hit the port named http
+    template: deployment-pii.yaml
+    set:
+      pii.enabled: true
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0].ports[0].name', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].startupProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].livenessProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].readinessProbe.httpGet.port', value: http }
+
+  - it: ollama probes hit the port named http
+    template: deployment-ollama.yaml
+    documentSelector: { path: kind, value: Deployment }
+    set:
+      ollama.enabled: true
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0].ports[0].name', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].startupProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].livenessProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].readinessProbe.httpGet.port', value: http }
+
+  - it: copilot probes hit the port named http
+    template: deployment-copilot.yaml
+    documentSelector: { path: kind, value: Deployment }
+    set:
+      copilot.enabled: true
+      copilot.server.image.tag: main-test
+      copilot.postgresql.auth.password: xxxxxxxx
+      copilot.server.env.LICENSE_KEY: lic-test
+      copilot.server.env.COPILOT_INBOUND_API_KEY: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+      copilot.server.env.OPENAI_API_KEY: sk-test
+    asserts:
+      - equal: { path: 'spec.template.spec.containers[0].ports[0].name', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].startupProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].livenessProbe.httpGet.port', value: http }
+      - equal: { path: 'spec.template.spec.containers[0].readinessProbe.httpGet.port', value: http }
+
+  - it: ollama does not turn on debug logging by default
+    template: deployment-ollama.yaml
+    documentSelector: { path: kind, value: Deployment }
+    set:
+      ollama.enabled: true
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: OLLAMA_DEBUG, value: "1" }

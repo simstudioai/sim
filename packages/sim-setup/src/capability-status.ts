@@ -13,6 +13,7 @@ import {
   hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
+  isTruthyEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
@@ -21,6 +22,7 @@ import {
   type ProviderConfigurationState,
   type ProviderId,
   type ProviderInspection,
+  parseAllowedModelProviders,
   SANDBOX_CAPABILITY,
   STORAGE_CAPABILITY,
   selectedProviderInspection,
@@ -98,6 +100,7 @@ interface LlmKeyPoolStatus {
 }
 
 interface LlmCapabilityStatus extends FeatureStatusBase<'llm'> {
+  bedrockOnly: boolean
   pools: Readonly<Record<LlmKeyPoolId, LlmKeyPoolStatus>>
   configuredPoolCount: number
   configuredKeyCount: number
@@ -372,6 +375,21 @@ function inspectKnowledgeEmbeddings(
   }
 }
 
+/**
+ * Whether Bedrock is the only model provider this deployment allows, signs with the deployment's AWS
+ * credentials, and serves the default model, so it needs no key pool.
+ */
+export function isBedrockOnly(values: EnvCapabilityValues): boolean {
+  const allowed = parseAllowedModelProviders(
+    readConfiguredString(values, 'ALLOWED_MODEL_PROVIDERS')
+  )
+  return (
+    (allowed?.every((id) => id === 'bedrock') ?? false) &&
+    isTruthyEnvCapabilityValue(values, 'BEDROCK_USE_DEPLOYMENT_CREDENTIALS') &&
+    (readConfiguredString(values, 'DEFAULT_MODEL')?.startsWith('bedrock/') ?? false)
+  )
+}
+
 function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
   const pools = {} as Record<LlmKeyPoolId, LlmKeyPoolStatus>
   let configuredPoolCount = 0
@@ -400,9 +418,11 @@ function inspectLlm(values: EnvCapabilityValues): LlmCapabilityStatus {
     }
   }
 
+  const bedrockOnly = isBedrockOnly(values)
   return {
     ...featureMetadata('llm'),
-    state: configuredPoolCount > 0 ? 'configured' : 'missing',
+    state: bedrockOnly || configuredPoolCount > 0 ? 'configured' : 'missing',
+    bedrockOnly,
     pools,
     configuredPoolCount,
     configuredKeyCount,

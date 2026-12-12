@@ -25,6 +25,7 @@ import {
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
 
 const logger = createLogger('ToolPermissionCard')
@@ -83,6 +84,7 @@ export function ToolPermissionCard({
   params,
 }: ToolPermissionCardProps) {
   const queryClient = useQueryClient()
+  const { isCapabilityAllowed } = usePermissionConfig()
   const [submitting, setSubmitting] = useState<Decision | null>(null)
   const [expired, setExpired] = useState(false)
 
@@ -193,21 +195,23 @@ export function ToolPermissionCard({
           >
             Allow
           </Chip>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
-                Don't ask again
-              </Chip>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
-              <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
-                {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {isCapabilityAllowed('copilot.tool_auto_approval') && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Chip variant='border' rightIcon={ChevronDown} disabled={busy}>
+                  Don't ask again
+                </Chip>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='start'>
+                <DropdownMenuItem onSelect={() => void submit('allow_chat', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in this chat' : 'For this chat'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void submit('always_allow', [toolCallId])}>
+                  {isBrowserTool ? 'Browser actions in every chat' : 'For every chat'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <Chip disabled={busy} onClick={() => void submit('skip', [toolCallId])}>
             Skip
           </Chip>

@@ -4,6 +4,7 @@ import { addGroupOwnerTool } from '@/tools/microsoft_ad/add_group_owner'
 import { addUserAppRoleAssignmentTool } from '@/tools/microsoft_ad/add_user_app_role_assignment'
 import { assignGroupLicenseTool } from '@/tools/microsoft_ad/assign_group_license'
 import { assignLicenseTool } from '@/tools/microsoft_ad/assign_license'
+import { confirmUserCompromisedTool } from '@/tools/microsoft_ad/confirm_user_compromised'
 import { createGroupTool } from '@/tools/microsoft_ad/create_group'
 import { createRoleAssignmentTool } from '@/tools/microsoft_ad/create_role_assignment'
 import { createTemporaryAccessPassTool } from '@/tools/microsoft_ad/create_temporary_access_pass'
@@ -11,6 +12,7 @@ import { createUserTool } from '@/tools/microsoft_ad/create_user'
 import { deleteGroupTool } from '@/tools/microsoft_ad/delete_group'
 import { deleteRoleAssignmentTool } from '@/tools/microsoft_ad/delete_role_assignment'
 import { deleteUserTool } from '@/tools/microsoft_ad/delete_user'
+import { dismissUserRiskTool } from '@/tools/microsoft_ad/dismiss_user_risk'
 import { getConditionalAccessPolicyTool } from '@/tools/microsoft_ad/get_conditional_access_policy'
 import { getDeviceTool } from '@/tools/microsoft_ad/get_device'
 import { getGroupTool } from '@/tools/microsoft_ad/get_group'
@@ -27,6 +29,7 @@ import { listDirectoryRolesTool } from '@/tools/microsoft_ad/list_directory_role
 import { listGroupMembersTool } from '@/tools/microsoft_ad/list_group_members'
 import { listGroupOwnersTool } from '@/tools/microsoft_ad/list_group_owners'
 import { listGroupsTool } from '@/tools/microsoft_ad/list_groups'
+import { listRiskyUsersTool } from '@/tools/microsoft_ad/list_risky_users'
 import { listRoleAssignmentsTool } from '@/tools/microsoft_ad/list_role_assignments'
 import { listRoleDefinitionsTool } from '@/tools/microsoft_ad/list_role_definitions'
 import { listServicePrincipalAppRoleAssignmentsTool } from '@/tools/microsoft_ad/list_service_principal_app_role_assignments'
@@ -106,3 +109,6 @@ export const microsoftAdRemoveManagerTool = removeManagerTool
 export const microsoftAdReprocessLicenseAssignmentTool = reprocessLicenseAssignmentTool
 export const microsoftAdRestoreDeletedItemTool = restoreDeletedItemTool
 export const microsoftAdSetManagerTool = setManagerTool
+export const microsoftAdConfirmUserCompromisedTool = confirmUserCompromisedTool
+export const microsoftAdDismissUserRiskTool = dismissUserRiskTool
+export const microsoftAdListRiskyUsersTool = listRiskyUsersTool

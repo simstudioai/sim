@@ -114,7 +114,11 @@ import {
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
-import { ShareModal } from '@/app/workspace/[workspaceId]/files/components/share-modal'
+import {
+  canOpenFileShare,
+  ShareModal,
+  useCanOpenFileShare,
+} from '@/app/workspace/[workspaceId]/files/components/share-modal'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { mergeFileListEntries } from '@/app/workspace/[workspaceId]/files/list-entries'
 import FilesLoading from '@/app/workspace/[workspaceId]/files/loading'
@@ -303,19 +307,14 @@ function FilesContent() {
     typeof params?.fileId === 'string' && params.fileId.length > 0 ? params.fileId : null
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
-  const { config: permissionConfig } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
   const { copied: copiedFileLink, copy: copyFileLink } = useCopyToClipboard({ resetMs: 1500 })
 
   // Joined for the live file tree: a `workspace-files-changed` broadcast invalidates the
   // browser. "Who's in this file" comes from the file-doc room (see FileDocRoomProvider),
   // not from who's browsing the Files section.
   useWorkspaceFilesRoom(workspaceId)
-
-  useEffect(() => {
-    if (permissionConfig.hideFilesTab) {
-      router.replace(`/workspace/${workspaceId}`)
-    }
-  }, [permissionConfig.hideFilesTab, router, workspaceId])
 
   const {
     data: folders = EMPTY_WORKSPACE_FILE_FOLDERS,
@@ -493,6 +492,7 @@ function FilesContent() {
     enabled: fileIdFromRoute !== null,
   })
   const selectedFile = fileIdFromRoute ? selectedFileRecord.data : null
+  const canShareSelected = useCanOpenFileShare(workspaceId, selectedFile?.id)
   const routedFile = fileIdFromRoute ? workspaceFileRecordState(selectedFileRecord) : 'none'
   /** A route naming no live file falls back to the list, which is then what is shown. */
   const isRoutedFileMissing = routedFile === 'missing'
@@ -1288,7 +1288,9 @@ function FilesContent() {
             ...(canEdit
               ? [
                   { label: 'Rename', icon: Pencil, onClick: handleStartHeaderRename },
-                  { label: 'Share', icon: Send, onClick: handleShareSelected },
+                  ...(canShareSelected
+                    ? [{ label: 'Share', icon: Send, onClick: handleShareSelected }]
+                    : []),
                   { label: 'Delete', icon: Trash, onClick: handleDeleteSelected },
                 ]
               : []),
@@ -1307,6 +1309,7 @@ function FilesContent() {
     handleStartHeaderRename,
     handleDownloadSelected,
     handleShareSelected,
+    canShareSelected,
     handleDeleteSelected,
   ])
 
@@ -1700,11 +1703,9 @@ function FilesContent() {
       },
       ...(canEdit
         ? [
-            {
-              text: 'Share',
-              icon: Send,
-              onSelect: handleShareSelected,
-            },
+            ...(canShareSelected
+              ? [{ text: 'Share', icon: Send, onSelect: handleShareSelected }]
+              : []),
             {
               id: 'delete',
               text: 'Delete',
@@ -1725,6 +1726,7 @@ function FilesContent() {
     copyFileLink,
     workspaceId,
     handleShareSelected,
+    canShareSelected,
     handleDeleteSelected,
   ])
 
@@ -2227,6 +2229,7 @@ function FilesContent() {
    * this re-reads on the render that shows it.
    */
   const contextMenuItem = contextMenuItemRef.current
+  const isSingleFileSelected = selectedFileIds.length === 1 && selectedFolderIds.length === 0
   const isContextMenuItemPinned = contextMenuItem
     ? (contextMenuItem.kind === 'folder' ? pinnedFolderIds : pinnedFileIds).has(contextMenuItem.id)
     : false
@@ -2301,7 +2304,9 @@ function FilesContent() {
               )}
               <ResourceActionBar
                 selectedCount={selectedRowIds.size}
-                onDownload={handleBulkDownload}
+                onDownload={
+                  canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
+                }
                 onMove={canEdit ? handleContextMenuMove : undefined}
                 moveOptions={canEdit ? contextMenuMoveOptions : undefined}
                 onDelete={canEdit ? handleBulkDelete : undefined}
@@ -2338,11 +2343,21 @@ function FilesContent() {
         onClose={closeContextMenu}
         onOpen={handleContextMenuOpen}
         onCopyLink={contextMenuItem?.kind === 'file' ? handleContextMenuCopyLink : undefined}
-        onDownload={handleContextMenuDownload}
+        onDownload={
+          canDownloadArchive || (selectedRowIds.size <= 1 && contextMenuItem?.kind === 'file')
+            ? handleContextMenuDownload
+            : undefined
+        }
         onRename={handleContextMenuRename}
         onDelete={handleContextMenuDelete}
         onMove={handleContextMenuMove}
-        onShare={canEdit && contextMenuItem?.kind === 'file' ? handleContextMenuShare : undefined}
+        onShare={
+          canEdit &&
+          contextMenuItem?.kind === 'file' &&
+          canOpenFileShare(contextMenuItem.file, isCapabilityAllowed)
+            ? handleContextMenuShare
+            : undefined
+        }
         onTogglePin={handleContextMenuTogglePin}
         pinned={isContextMenuItemPinned}
         moveOptions={contextMenuMoveOptions}

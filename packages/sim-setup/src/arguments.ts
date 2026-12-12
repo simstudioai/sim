@@ -1,3 +1,4 @@
+import { SETUP_FEATURES } from './capability-config'
 import { parsePublicUrl } from './urls'
 
 type WizardMode = 'compose' | 'dev' | 'k8s'
@@ -14,6 +15,14 @@ const LIFECYCLE_COMMANDS = [
 ] as const
 
 type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
+
+/** Commands that ask before acting and accept `--yes` to confirm up front. */
+const CONFIRMING_COMMANDS: readonly LifecycleCommand[] = ['update', 'down', 'reset']
+
+/** The `add` operands, as usage and errors spell them. */
+export const SETUP_FEATURE_USAGE = SETUP_FEATURES.map((feature) =>
+  feature.id === 'integration' ? 'integration <slug>' : feature.id
+).join(' | ')
 
 export type SetupInvocation =
   | { kind: 'help' }
@@ -40,8 +49,12 @@ function fail(message: string): never {
   throw new SetupArgumentError(message)
 }
 
-function stripDirectoryOption(args: readonly string[]): string[] {
+function stripDirectoryOption(args: readonly string[]): {
+  dir: string | null
+  remaining: string[]
+} {
   const filtered: string[] = []
+  let dir: string | null = null
   let found = false
 
   for (let index = 0; index < args.length; index += 1) {
@@ -50,19 +63,22 @@ function stripDirectoryOption(args: readonly string[]): string[] {
       if (found) fail('--dir may only be provided once')
       found = true
 
-      if (arg === '--dir') {
-        const value = args[index + 1]
-        if (!value || value.startsWith('-')) fail('--dir requires a directory path')
-        index += 1
-      } else if (!arg.slice('--dir='.length)) {
+      const value = arg === '--dir' ? args[++index] : arg.slice('--dir='.length)
+      if (!value || (arg === '--dir' && value.startsWith('-'))) {
         fail('--dir requires a directory path')
       }
+      dir = value
       continue
     }
     filtered.push(arg)
   }
 
-  return filtered
+  return { dir, remaining: filtered }
+}
+
+/** The installation directory `--dir` names, or `null` when it is absent. */
+export function directoryOverride(args: readonly string[]): string | null {
+  return stripDirectoryOption(args).dir
 }
 
 function oneFlag(args: readonly string[], flag: string): boolean {
@@ -156,6 +172,9 @@ function parseCore(
       fail('add requires a feature')
     }
     if (feature.startsWith('-')) fail(`Unknown add option: ${feature}`)
+    if (!SETUP_FEATURES.some((known) => known.id === feature)) {
+      fail(`Unknown feature "${feature}" — expected ${SETUP_FEATURE_USAGE}`)
+    }
 
     const featureArgs = commandArgs.slice(1)
     if (feature === 'integration') {
@@ -191,7 +210,7 @@ function parseCore(
   }
 
   if (isLifecycleCommand(command)) {
-    if (command === 'update') {
+    if (CONFIRMING_COMMANDS.includes(command)) {
       const yes = oneFlag(commandArgs, '--yes')
       expectNoArguments(
         command,
@@ -208,7 +227,7 @@ function parseCore(
 
 /** Parses and validates the complete public command surface before any setup work begins. */
 export function parseSetupArguments(rawArgs: readonly string[]): SetupInvocation {
-  const args = stripDirectoryOption(rawArgs)
+  const args = stripDirectoryOption(rawArgs).remaining
   const helpCount = args.filter((arg) => arg === '--help' || arg === '-h').length
   if (helpCount > 1) fail('--help may only be provided once')
   const versionCount = args.filter((arg) => arg === '--version' || arg === '-V').length

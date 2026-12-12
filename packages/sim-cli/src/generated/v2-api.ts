@@ -4146,7 +4146,24 @@ export type CreatePermissionGroupBody = {
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
     allowedOAuthApps?: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault?: boolean
@@ -4206,7 +4223,24 @@ type CreatePermissionGroupResponseRef0 = {
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
     allowedOAuthApps: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault: boolean
@@ -8611,7 +8645,24 @@ type GetPermissionGroupResponseRef0 = {
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
     allowedOAuthApps: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault: boolean
@@ -11091,7 +11142,24 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
     allowedOAuthApps: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   } | null
   entitled: boolean
@@ -13274,7 +13342,24 @@ type ListPermissionGroupsResponseRef0 = {
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
     allowedOAuthApps: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault: boolean
@@ -19445,7 +19530,24 @@ export type UpdatePermissionGroupBody = {
     deniedAccessRequests?: Array<string>
     disableComputerUse?: boolean
     allowedOAuthApps?: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault?: boolean
@@ -19505,7 +19607,24 @@ type UpdatePermissionGroupResponseRef0 = {
     deniedAccessRequests: Array<string>
     disableComputerUse: boolean
     allowedOAuthApps: Array<
-      'claude' | 'chatgpt' | 'devin' | 'command-line' | 'cursor' | string
+      | 'claude'
+      | 'chatgpt'
+      | 'gemini'
+      | 'perplexity'
+      | 'mistral'
+      | 'devin'
+      | 'notion'
+      | 'antigravity'
+      | 'replit'
+      | 'lovable'
+      | 'dust'
+      | 'v0'
+      | 'make'
+      | 'command-line'
+      | 'cursor'
+      | 'vscode'
+      | 'grok'
+      | string
     > | null
   }
   isDefault: boolean

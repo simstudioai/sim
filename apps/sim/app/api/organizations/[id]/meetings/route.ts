@@ -1,8 +1,8 @@
 import { listMeetingsContract, startMeetingContract } from '@/lib/api/contracts/meetings'
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import {
-  meetingRecorderRoutePolicy,
-  meetingRoutePolicy,
+  meetingReadRoutePolicy,
+  meetingStartRoutePolicy,
   presentRecording,
 } from '@/lib/api/server/meeting-routes'
 import { defineInternalJsonRoute } from '@/lib/api/server/routes'
@@ -14,7 +14,7 @@ function cursorScope(id: string, view: string) {
 }
 
 export const GET = defineInternalJsonRoute({
-  ...meetingRoutePolicy,
+  ...meetingReadRoutePolicy,
   contract: listMeetingsContract,
   operation: listMeetings.operation,
   useCase: listMeetings,
@@ -49,7 +49,7 @@ export const GET = defineInternalJsonRoute({
 })
 
 export const POST = defineInternalJsonRoute({
-  ...meetingRecorderRoutePolicy,
+  ...meetingStartRoutePolicy,
   contract: startMeetingContract,
   operation: startMeeting.operation,
   useCase: startMeeting,

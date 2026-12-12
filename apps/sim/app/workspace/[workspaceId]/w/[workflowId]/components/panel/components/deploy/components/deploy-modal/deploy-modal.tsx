@@ -133,12 +133,12 @@ export function DeployModal({
   const [isApiInfoModalOpen, setIsApiInfoModalOpen] = useState(false)
   const userPermissions = useUserPermissionsContext()
   const canManageWorkspaceKeys = userPermissions.canAdmin
-  const { config: permissionConfig, isPublicApiDisabled } = usePermissionConfig()
+  const { isCapabilityAllowed, isPublicApiDisabled } = usePermissionConfig()
   const visibleTabs = [
     { value: 'general', label: 'General' },
-    ...(!permissionConfig.hideDeployApi ? [{ value: 'api', label: 'API' }] : []),
-    ...(!permissionConfig.hideDeployMcp ? [{ value: 'mcp', label: 'MCP' }] : []),
-    ...(!permissionConfig.hideDeployChatbot ? [{ value: 'chat', label: 'Chat' }] : []),
+    ...(isCapabilityAllowed('deploy.api') ? [{ value: 'api', label: 'API' }] : []),
+    ...(isCapabilityAllowed('deploy.mcp') ? [{ value: 'mcp', label: 'MCP' }] : []),
+    ...(isCapabilityAllowed('deploy.chat') ? [{ value: 'chat', label: 'Chat' }] : []),
   ]
   const { data: apiKeysData, isLoading: isLoadingKeys } = useApiKeys(
     workflowWorkspaceId || '',

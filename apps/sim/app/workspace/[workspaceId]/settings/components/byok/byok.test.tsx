@@ -153,6 +153,12 @@ vi.mock('@/app/workspace/[workspaceId]/settings/components/byok/byok-key-manager
   ),
 }))
 
+vi.mock('@/hooks/queries/access-requests', () => ({
+  useDiscoverAccessRequests: () => ({ data: undefined }),
+}))
+vi.mock('@/hooks/use-permission-config', () => ({
+  usePermissionConfig: () => ({ isModelProviderAllowed: () => true, isLoading: false }),
+}))
 vi.mock('@/hooks/queries/byok-keys', () => ({
   useBYOKKeys: () => ({
     data: {
