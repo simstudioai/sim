@@ -110,6 +110,8 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
@@ -253,6 +255,7 @@ function createInternalToolOperationContext(
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
+    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -2029,6 +2032,22 @@ async function executeToolImplementation(
     normalizeCopilotCredentialParams(contextParams)
     enforceCopilotCredentialSelection(toolId, tool, contextParams, scope)
     await resolveToolEnvReferences(tool, contextParams, scope, resolvedSecretTraceRegistry)
+
+    /** Judged after references resolve, since one can name the provider. */
+    const modelVendor = asModelVendorId(
+      !tool.hosting?.enabled || tool.hosting.enabled(contextParams)
+        ? tool.hosting?.byokProviderId
+        : undefined
+    )
+    if (modelVendor && scope.userId && scope.workspaceId) {
+      await assertPermissionsAllowed({
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        modelVendor,
+        ctx: executionContext,
+        signal: effectiveSignal,
+      })
+    }
 
     /**
      * Decided before a hosted key is drawn, so a call the run's side-effect policy will not send

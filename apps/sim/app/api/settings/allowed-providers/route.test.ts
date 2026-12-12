@@ -34,7 +34,9 @@ describe('allowed providers response', () => {
   it('tells the browser every provider ALLOWED_MODEL_PROVIDERS leaves out', async () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
     const hidden = await readHiddenProviders()
-    expect(hidden).toEqual(expect.arrayContaining(['anthropic', 'openai', 'ollama']))
+    expect(hidden).toEqual(
+      expect.arrayContaining(['anthropic', 'openai', 'ollama', 'cohere', 'falai'])
+    )
     expect(hidden).not.toContain('bedrock')
   })
 

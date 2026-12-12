@@ -22,6 +22,7 @@ import {
   validateCopilotWorkspaceFileWriteTarget,
   writeCopilotWorkspaceFileByPath,
 } from '@/lib/mothership/vfs/resource-writer'
+import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import {
   MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
   scheduleFalAICostSettlement,
@@ -79,6 +80,12 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
       return {
         success: false,
         message: `Video generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include falai.`,
+      }
+    }
+    if (!(await isModelVendorAllowed('falai', { userId: context.userId, workspaceId }))) {
+      return {
+        success: false,
+        message: `Video generation is not available under your organization's permission group.`,
       }
     }
     // Generation always draws Sim's own fal key, so only a paid payer past any trial may run it.

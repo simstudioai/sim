@@ -107,4 +107,20 @@ describe('executeKnowledgeTool', () => {
     await expect(response.json()).resolves.toEqual({ error: 'Authentication required' })
     expect(mocks.listTagsOperation).not.toHaveBeenCalled()
   })
+
+  it.each(['cell-author', null])('tells a search whose group governs the run: %s', async (id) => {
+    mocks.searchOperation.mockRejectedValue(new Error('stop after the context is built'))
+    const request = createRequest({
+      toolId: 'knowledge_search',
+      input: { knowledgeBaseIds: ['kb-1'], query: 'answer', topK: 5 },
+    })
+    request.context.governedUserId = id
+
+    await executeKnowledgeTool(request)
+
+    expect(mocks.searchOperation).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ governedUserId: id })
+    )
+  })
 })

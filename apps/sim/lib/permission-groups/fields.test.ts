@@ -177,6 +177,7 @@ const fixtures: readonly CoercionFixture[] = [
         'terminal',
       ],
       disableMeetingRecording: true,
+      deniedModelVendors: ['falai', 'unknown-vendor'],
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -227,6 +228,7 @@ const fixtures: readonly CoercionFixture[] = [
       defaultAgentModel: null,
       allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
       disableMeetingRecording: true,
+      deniedModelVendors: ['falai'],
     },
   },
 ]

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { FeatureFlagName } from '@/lib/core/config/feature-flags'
+import { MODEL_VENDOR_IDS } from '@/lib/permission-groups/model-vendors'
 import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
 /**
@@ -564,6 +565,15 @@ export const PERMISSION_GROUP_FIELDS = {
     hint: "Revoke meeting recording. Members cannot record a meeting. Read from the organization's default group, because a meeting names no workspace.",
     flag: 'meetings',
   }),
+  /**
+   * A denylist beside `allowedModelProviders` rather than members of it: an allowlist written
+   * before a vendor could be named, or by a client that does not know it, would block the vendor.
+   */
+  deniedModelVendors: denylist(
+    z.enum(MODEL_VENDOR_IDS),
+    'executor',
+    'Model vendors listed in effectiveConfig.deniedModelVendors are blocked.'
+  ),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS

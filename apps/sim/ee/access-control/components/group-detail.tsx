@@ -37,6 +37,7 @@ import {
 } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
+import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   groupSearchParam,
   groupSearchUrlKeys,
@@ -60,6 +61,7 @@ import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
   BlockToolRow,
+  ModelVendorRow,
   PermissionBulkSelect,
   PermissionGrid,
   PlatformPermissionRow,
@@ -468,6 +470,11 @@ export function GroupDetail({
     const blacklist = blacklistedProviders.data.blacklistedProviders
     return getAllProviderIds().filter((id) => !blacklist.includes(id.toLowerCase()))
   }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
+  const modelVendors = useMemo(() => {
+    if (!blacklistedProviders.isSuccess) return []
+    const hidden = blacklistedProviders.data.blacklistedProviders
+    return MODEL_VENDORS.filter(({ id }) => !hidden.includes(id))
+  }, [blacklistedProviders.data, blacklistedProviders.isSuccess])
   const isAgentDefaultValid =
     !editingConfig.defaultAgentModel ||
     !!resolveAgentDefaultModel(editingConfig, {
@@ -493,10 +500,10 @@ export function GroupDetail({
     () =>
       createAccessRequestCatalog({
         integrations: allBlocks.map((block) => ({ id: block.type, label: block.name })),
-        providers: allProviderIds.map((id) => ({
-          id,
-          label: PROVIDER_DEFINITIONS[id]?.name ?? id,
-        })),
+        providers: [
+          ...allProviderIds.map((id) => ({ id, label: PROVIDER_DEFINITIONS[id]?.name ?? id })),
+          ...modelVendors.map(({ id, name }) => ({ id, label: name })),
+        ],
         models: allProviderIds.flatMap((providerId) =>
           getStaticProviderModels(providerId)
             .filter((model) => model.sunset?.status !== 'deprecated')
@@ -508,7 +515,7 @@ export function GroupDetail({
           label,
         })),
       }),
-    [allBlocks, allProviderIds, publicTools]
+    [allBlocks, allProviderIds, modelVendors, publicTools]
   )
 
   const canRequest = useCallback(
@@ -641,6 +648,13 @@ export function GroupDetail({
       matchesStatusFilter(statusFilter, getState({ kind: 'provider', id }))
     )
   }, [searchedProviders, statusFilter, getState])
+
+  const filteredVendors = modelVendors.filter(
+    ({ id, name }) =>
+      `${name} ${id}`.toLowerCase().includes(searchTerm.trim().toLowerCase()) &&
+      (statusFilter === 'all' ||
+        matchesStatusFilter(statusFilter, getState({ kind: 'provider', id })))
+  )
 
   const searchedBlocks = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
@@ -1102,11 +1116,13 @@ export function GroupDetail({
                   onChange={(next) => void setStatusFilter(next)}
                 />
                 <PermissionBulkSelect
-                  targets={filteredProviders.map((id) => ({ kind: 'provider', id }))}
+                  targets={[...filteredProviders, ...filteredVendors.map(({ id }) => id)].map(
+                    (id) => ({ kind: 'provider', id })
+                  )}
                   {...controls}
                 />
               </div>
-              {filteredProviders.length === 0 ? (
+              {filteredProviders.length === 0 && filteredVendors.length === 0 ? (
                 <SettingsEmptyState variant='inline'>
                   No providers match your filters.
                 </SettingsEmptyState>
@@ -1119,6 +1135,9 @@ export function GroupDetail({
                       workspaceId={workspaceId}
                       {...controls}
                     />
+                  ))}
+                  {filteredVendors.map((vendor) => (
+                    <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
                   ))}
                 </div>
               )}

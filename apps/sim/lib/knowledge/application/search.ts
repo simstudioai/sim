@@ -51,6 +51,7 @@ import {
 import { getDocumentTagDefinitionsByKnowledgeBaseIds } from '@/lib/knowledge/tags/service'
 import type { DocumentTagDefinition } from '@/lib/knowledge/tags/types'
 import type { StructuredFilter } from '@/lib/knowledge/types'
+import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import { estimateTokenCount } from '@/lib/tokenization/estimators'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { getRerankModelPricing } from '@/providers/models'
@@ -94,6 +95,12 @@ export interface SearchKnowledgeInput {
   rerankerModel?: string
   rerankerInputCount?: number
   rerankerApiKey?: string
+  /**
+   * The person a workflow run's group gates decide about, `null` for none. Set only by the
+   * executor, whose principal can be a schedule or table with no subject; absent elsewhere, where
+   * the principal's own subject decides.
+   */
+  governedUserId?: string | null
   /** Honored only for an authenticated executor delegation. */
   skipUsageBilling?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
@@ -278,6 +285,26 @@ interface KnowledgeSearchExecution {
   context: KnowledgeSearchContext
 }
 
+/** Whether this search may spend a rerank: a Cohere key exists and the searcher's group allows Cohere. */
+async function canRerank(
+  principal: Principal,
+  input: Pick<SearchKnowledgeInput, 'rerankerApiKey' | 'governedUserId'>,
+  context: { workspaceId?: string; organizationId?: string }
+): Promise<boolean> {
+  const [hasCredential, isAllowed] = await Promise.all([
+    hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
+    isModelVendorAllowed('cohere', {
+      userId:
+        input.governedUserId === undefined
+          ? (resolvePrincipalSubjectUserId(principal) ?? null)
+          : input.governedUserId,
+      workspaceId: context.workspaceId,
+      organizationId: context.organizationId,
+    }),
+  ])
+  return hasCredential && isAllowed
+}
+
 /**
  * The search itself, over a context its caller has already resolved and authorized: the
  * operation each search surface shares once it has decided which bases the request may read.
@@ -413,10 +440,8 @@ async function runKnowledgeSearch({
           getDocumentTagDefinitionsByKnowledgeBaseIds(knowledgeBaseIds)
         )
       : Promise.resolve(definitionsByKnowledgeBase),
-    /** A surface may ask to rerank; without a key for the workspace or the platform there is nothing to ask. */
-    input.rerankerEnabled && hasQuery
-      ? hasRerankerCredential(context.workspaceId, input.rerankerApiKey)
-      : false,
+    /** A surface may ask to rerank; without a key, or under a group that withholds Cohere, there is nothing to ask. */
+    input.rerankerEnabled && hasQuery ? canRerank(principal, input, context) : false,
     input.prepareModelInputProvenance
       ? measureSearchStage('input_provenance', () =>
           input.prepareModelInputProvenance!({ userId, workspaceId: context.workspaceId })

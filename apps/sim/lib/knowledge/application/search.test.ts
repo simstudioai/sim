@@ -45,6 +45,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const hoisted = vi.hoisted(() => ({
   hasRerankerCredential: vi.fn(async () => true),
+  isModelVendorAllowed: vi.fn(async () => true),
   getKnowledgeBase: vi.fn(),
   executeSearch: vi.fn(),
   retrieval: vi.fn(),
@@ -74,6 +75,9 @@ vi.mock('@/lib/billing/calculations/usage-monitor', () => billingUsageMonitorMoc
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
+vi.mock('@/lib/permission-groups/model-vendors.server', () => ({
+  isModelVendorAllowed: hoisted.isModelVendorAllowed,
+}))
 
 vi.mock('@/lib/knowledge/service', () => knowledgeServiceMock)
 
@@ -601,6 +605,38 @@ describe('knowledge search application use case', () => {
       expect(mocks.rerank).not.toHaveBeenCalled()
       expect(result.rerankerStatus).toBe('unavailable')
       expect(result.results[0]).not.toHaveProperty('rerankerScore')
+    })
+
+    it("answers in vector order without calling Cohere when the searcher's group withholds it", async () => {
+      hoisted.isModelVendorAllowed.mockResolvedValueOnce(false)
+
+      const result = await rerankedSearch(true)
+
+      expect(mocks.rerank).not.toHaveBeenCalled()
+      expect(result.rerankerStatus).toBe('unavailable')
+      expect(result.results).not.toHaveLength(0)
+    })
+
+    it.each([
+      { declared: 'cell-author', judged: 'cell-author' },
+      { declared: null, judged: null },
+    ])('judges a run by its governed person $declared', async ({ declared, judged }) => {
+      await searchKnowledge.execute({
+        principal: createSessionPrincipal(),
+        input: {
+          workspaceId: 'workspace-1',
+          knowledgeBaseIds: ['knowledge-1'],
+          query: 'answer',
+          topK: 5,
+          rerankerEnabled: true,
+          rerankerModel: 'rerank-v4.0-pro',
+          governedUserId: declared,
+        },
+      })
+      expect(hoisted.isModelVendorAllowed).toHaveBeenLastCalledWith(
+        'cohere',
+        expect.objectContaining({ userId: judged })
+      )
     })
 
     it('reports unavailable rather than silently falling back to vector ordering', async () => {
