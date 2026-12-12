@@ -196,7 +196,9 @@ export async function promptLlmKeys(
   }
   if (custom && Object.keys(values).length === 0 && detection.shellLlmKeys.length === 0) {
     p.log.info(
-      theme.muted('No LLM keys configured — you can add keys per-workspace in the UI later (BYOK).')
+      theme.muted(
+        'No LLM keys configured — add them per workspace in the UI later (BYOK), or run npx sim-setup add llm for deployment keys or AWS Bedrock.'
+      )
     )
   }
   return values

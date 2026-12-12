@@ -1130,7 +1130,7 @@ export const SETUP_FEATURES: readonly { id: SetupFeatureId; label: string }[] = 
     label: setup.label,
   })),
   { id: 'chat', label: 'Chat' },
-  { id: 'llm', label: 'LLM API keys' },
+  { id: 'llm', label: 'LLM providers' },
   { id: 'integration', label: 'OAuth integration' },
 ]
 

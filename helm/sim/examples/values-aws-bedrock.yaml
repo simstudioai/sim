@@ -1,0 +1,44 @@
+# values-aws-bedrock.yaml
+#
+# When to use: Amazon EKS with every model call on AWS Bedrock, signed with an IRSA role.
+# Written for AWS GovCloud (US). Layer it on values-aws.yaml, which sets the rest.
+# In a commercial Region, use that Region, the aws partition in both ARNs, and remove
+# AWS_USE_FIPS_ENDPOINT unless you need FIPS.
+#
+# Prerequisites: same as values-aws.yaml, plus:
+#   - Bedrock model access for Anthropic Claude and Amazon Titan Text Embeddings V2
+#   - bedrock:InvokeModel and bedrock:InvokeModelWithResponseStream on the IRSA role. See
+#     https://docs.sim.ai/platform/self-hosting/reference-architectures#aws-govcloud-us
+#
+# Install:
+#   # Examples are not in the chart package: fetch them at the chart's release tag.
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws.yaml"
+#   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-aws-bedrock.yaml"
+#   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
+#     --namespace sim --create-namespace \
+#     --values values-aws.yaml \
+#     --values values-aws-bedrock.yaml \
+#     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+#     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+#     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
+#     --set app.env.CRON_SECRET="$CRON_SECRET" \
+#     --set postgresql.auth.password="$POSTGRES_PASSWORD"
+
+app:
+  env:
+    AWS_REGION: "us-gov-west-1"                         # Also the Bedrock Region in GovCloud. In a commercial Region, set AWS_BEDROCK_REGION too
+    AWS_USE_FIPS_ENDPOINT: "true"                       # Every AWS client uses FIPS endpoints; leave S3_ENDPOINT unset
+
+    BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"          # Sign Bedrock calls that bring no AWS credentials with the IRSA role below
+    ALLOWED_MODEL_PROVIDERS: "bedrock"                  # Hides and refuses every other model provider
+    DEFAULT_MODEL: "bedrock/anthropic.claude-sonnet-5-5"  # Model new Agent, Router and Evaluator blocks start on
+    KB_EMBEDDING_MODEL: "amazon.titan-embed-text-v2:0"  # Model new knowledge bases use
+    EMBEDDING_OUTPUT_DIMS: "1024"                       # The width Sim stores Titan embeddings at
+
+ingress:
+  annotations:
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws-us-gov:acm:us-gov-west-1:123456789012:certificate/your-cert-arn"
+
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws-us-gov:iam::123456789012:role/SimStudioServiceRole"

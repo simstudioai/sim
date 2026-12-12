@@ -123,6 +123,7 @@ function featureDetail(feature: FeatureStatus): string {
             .join(' → ')
         : 'Not configured'
     case 'llm': {
+      if (feature.bedrockOnly) return 'AWS Bedrock only'
       const configured = Object.values(feature.pools)
         .filter((pool) => pool.state === 'configured')
         .map((pool) => `${titleCase(pool.id)} (${pool.effectiveKeyCount})`)
