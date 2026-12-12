@@ -488,6 +488,8 @@ export interface ExecutionContext {
   /** Trusted source block for saved MCP operation restrictions. */
   mcpBlockId?: string
   isDeployedContext?: boolean
+  /** Set on a run another workflow called (Workflow or custom block), which has no resume path. */
+  isChildExecution?: boolean
   enforceCredentialAccess?: boolean
   copilotToolExecution?: boolean
   /** In-flight block-output PII redaction policy (resolved `blockOutputs` stage). */
