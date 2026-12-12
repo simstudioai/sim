@@ -45,11 +45,21 @@ export async function pgProbe(dsn: string): Promise<PgProbeResult> {
   }
 }
 
+/** A RESP command, so an argument holding spaces or quotes reaches Redis unchanged. */
+function respCommand(...args: string[]): string {
+  return `*${args.length}\r\n${args.map((arg) => `$${Buffer.byteLength(arg)}\r\n${arg}\r\n`).join('')}`
+}
+
 export function redisPing(url: string, timeoutMs = 2000): Promise<{ ok: boolean; error?: string }> {
   return new Promise((resolve) => {
     let parsed: URL
+    let username: string
+    let password: string
     try {
       parsed = new URL(url)
+      // URL keeps credentials percent-encoded; ioredis, which the app connects with, decodes them.
+      username = decodeURIComponent(parsed.username)
+      password = decodeURIComponent(parsed.password)
     } catch {
       resolve({ ok: false, error: 'invalid REDIS_URL' })
       return
@@ -71,9 +81,8 @@ export function redisPing(url: string, timeoutMs = 2000): Promise<{ ok: boolean;
     socket.setTimeout(timeoutMs, () => done({ ok: false, error: 'timeout' }))
     socket.once('error', (error) => done({ ok: false, error: getErrorMessage(error) }))
     socket.once(secure ? 'secureConnect' : 'connect', () => {
-      const auth = parsed.password
-        ? `AUTH ${parsed.username || ''} ${parsed.password}\r\n`.replace('AUTH  ', 'AUTH ')
-        : ''
+      const credentials = username ? [username, password] : [password]
+      const auth = password ? respCommand('AUTH', ...credentials) : ''
       socket.write(`${auth}PING\r\n`)
     })
     socket.on('data', (chunk) => {
