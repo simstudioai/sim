@@ -411,3 +411,698 @@ export interface FreshserviceApprovalResponse extends ToolResponse {
     approval: FreshserviceRecord
   }
 }
+
+export interface FreshserviceCreateProblemParams extends FreshserviceAuthParams {
+  subject: string
+  description: string
+  email?: string
+  requesterId?: number
+  priority: number
+  status: number
+  impact: number
+  dueBy: string
+  knownError?: boolean
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+  analysisFields?: Record<string, unknown> | string
+  workspaceId?: number
+}
+
+export interface FreshserviceGetProblemParams extends FreshserviceAuthParams {
+  problemId: string
+}
+
+export interface FreshserviceListProblemsParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceUpdateProblemParams extends FreshserviceAuthParams {
+  problemId: string
+  subject?: string
+  description?: string
+  email?: string
+  requesterId?: number
+  priority?: number
+  status?: number
+  impact?: number
+  dueBy?: string
+  knownError?: boolean
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+  analysisFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceCreateChangeParams extends FreshserviceAuthParams {
+  subject?: string
+  description?: string
+  email?: string
+  requesterId?: number
+  priority: number
+  status: number
+  impact: number
+  risk: number
+  changeType: number
+  plannedStartDate?: string
+  plannedEndDate?: string
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+  workspaceId?: number
+}
+
+export interface FreshserviceGetChangeParams extends FreshserviceAuthParams {
+  changeId: string
+}
+
+export interface FreshserviceListChangesParams extends FreshserviceAuthParams {
+  query?: string
+  view?: string
+  updatedSince?: string
+  orderBy?: string
+  orderType?: string
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceUpdateChangeParams extends FreshserviceAuthParams {
+  changeId: string
+  subject?: string
+  description?: string
+  email?: string
+  requesterId?: number
+  priority?: number
+  status?: number
+  impact?: number
+  risk?: number
+  changeType?: number
+  plannedStartDate?: string
+  plannedEndDate?: string
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceCreateReleaseParams extends FreshserviceAuthParams {
+  subject: string
+  description?: string
+  priority?: number
+  status?: number
+  releaseType?: number
+  plannedStartDate?: string
+  plannedEndDate?: string
+  workStartDate?: string
+  workEndDate?: string
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+  workspaceId?: number
+}
+
+export interface FreshserviceGetReleaseParams extends FreshserviceAuthParams {
+  releaseId: string
+}
+
+export interface FreshserviceListReleasesParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceUpdateReleaseParams extends FreshserviceAuthParams {
+  releaseId: string
+  subject?: string
+  description?: string
+  priority?: number
+  status?: number
+  releaseType?: number
+  plannedStartDate?: string
+  plannedEndDate?: string
+  workStartDate?: string
+  workEndDate?: string
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  category?: string
+  subCategory?: string
+  itemCategory?: string
+  customFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceListRecordFieldsParams extends FreshserviceAuthParams {
+  recordType: string
+  workspaceId?: number
+}
+
+export interface FreshserviceAddRecordNoteParams extends FreshserviceAuthParams {
+  recordType: string
+  recordId: string
+  body: string
+  notifyEmails?: string
+  private?: boolean
+}
+
+export interface FreshserviceListRecordNotesParams extends FreshserviceAuthParams {
+  recordType: string
+  recordId: string
+}
+
+export interface FreshserviceListAssetsParams extends FreshserviceAuthParams {
+  search?: string
+  filter?: string
+  includeTypeFields?: boolean
+  trashed?: boolean
+  orderBy?: string
+  orderType?: string
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceGetAssetParams extends FreshserviceAuthParams {
+  assetId: string
+  includeTypeFields?: boolean
+}
+
+export interface FreshserviceCreateAssetParams extends FreshserviceAuthParams {
+  name: string
+  assetTypeId: number
+  assetTag?: string
+  description?: string
+  impact?: string
+  usageType?: string
+  userId?: number
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  locationId?: number
+  assignedOn?: string
+  typeFields?: Record<string, unknown> | string
+  workspaceId?: number
+}
+
+export interface FreshserviceUpdateAssetParams extends FreshserviceAuthParams {
+  assetId: string
+  name?: string
+  assetTypeId?: number
+  assetTag?: string
+  description?: string
+  impact?: string
+  usageType?: string
+  userId?: number
+  agentId?: number
+  groupId?: number
+  departmentId?: number
+  locationId?: number
+  assignedOn?: string
+  typeFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceDeleteAssetParams extends FreshserviceAuthParams {
+  assetId: string
+}
+
+export interface FreshserviceListAssetTypesParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListAssetTypeFieldsParams extends FreshserviceAuthParams {
+  assetTypeId: string
+}
+
+export interface FreshserviceListAssetRequestsParams extends FreshserviceAuthParams {
+  assetId: string
+}
+
+export interface FreshserviceListAssetRelationshipsParams extends FreshserviceAuthParams {
+  assetId: string
+}
+
+export interface FreshserviceListRelationshipTypesParams extends FreshserviceAuthParams {}
+
+export interface FreshserviceCreateRelationshipsParams extends FreshserviceAuthParams {
+  relationships: unknown[] | string
+}
+
+export interface FreshserviceGetJobParams extends FreshserviceAuthParams {
+  jobId: string
+}
+
+export interface FreshserviceDeleteRelationshipsParams extends FreshserviceAuthParams {
+  relationshipIds: string
+}
+
+export interface FreshserviceListItamRecordsParams extends FreshserviceAuthParams {
+  recordType?: string
+  includeCols?: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceGetItamRecordParams extends FreshserviceAuthParams {
+  recordType?: string
+  recordId: string
+  includeCols?: string
+}
+
+export interface FreshserviceListRequestersParams extends FreshserviceAuthParams {
+  email?: string
+  query?: string
+  includeAgents?: boolean
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceCreateRequesterParams extends FreshserviceAuthParams {
+  firstName: string
+  lastName?: string
+  jobTitle?: string
+  primaryEmail?: string
+  secondaryEmails?: string
+  workPhone?: string
+  mobilePhone?: string
+  departmentIds?: string
+  reportingManagerId?: number
+  locationId?: number
+  timeZone?: string
+  language?: string
+  address?: string
+  customFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceUpdateRequesterParams extends FreshserviceAuthParams {
+  requesterId: string
+  firstName?: string
+  lastName?: string
+  jobTitle?: string
+  primaryEmail?: string
+  secondaryEmails?: string
+  workPhone?: string
+  mobilePhone?: string
+  departmentIds?: string
+  reportingManagerId?: number
+  locationId?: number
+  timeZone?: string
+  language?: string
+  address?: string
+  customFields?: Record<string, unknown> | string
+}
+
+export interface FreshserviceListAgentsParams extends FreshserviceAuthParams {
+  email?: string
+  active?: boolean
+  state?: string
+  query?: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListAgentGroupsParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListRequesterGroupsParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListRequesterGroupMembersParams extends FreshserviceAuthParams {
+  requesterGroupId: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceAddRequesterToGroupParams extends FreshserviceAuthParams {
+  requesterGroupId: string
+  requesterId: string
+}
+
+export interface FreshserviceRemoveRequesterFromGroupParams extends FreshserviceAuthParams {
+  requesterGroupId: string
+  requesterId: string
+}
+
+export interface FreshserviceListDepartmentsParams extends FreshserviceAuthParams {
+  workspaceId?: number
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListLocationsParams extends FreshserviceAuthParams {
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListWorkspacesParams extends FreshserviceAuthParams {}
+
+export interface FreshserviceSearchArticlesParams extends FreshserviceAuthParams {
+  searchTerm: string
+  userEmail?: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceGetArticleParams extends FreshserviceAuthParams {
+  articleId: string
+}
+
+export interface FreshserviceListSolutionCategoriesParams extends FreshserviceAuthParams {
+  workspaceId?: number
+}
+
+export interface FreshserviceListSolutionFoldersParams extends FreshserviceAuthParams {
+  categoryId?: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceListArticlesParams extends FreshserviceAuthParams {
+  folderId: string
+  page?: number
+  perPage?: number
+}
+
+export interface FreshserviceCreateArticleParams extends FreshserviceAuthParams {
+  title: string
+  description: string
+  folderId: string
+  status?: number
+  articleType?: number
+  tags?: string
+  keywords?: string
+  reviewDate?: string
+}
+
+export interface FreshserviceUpdateArticleParams extends FreshserviceAuthParams {
+  articleId: string
+  title?: string
+  description?: string
+  folderId?: string
+  status?: number
+  articleType?: number
+  tags?: string
+  keywords?: string
+  reviewDate?: string
+}
+
+export interface FreshserviceGetLifecycleFormParams extends FreshserviceAuthParams {
+  requestType?: string
+}
+
+export interface FreshserviceCreateLifecycleRequestParams extends FreshserviceAuthParams {
+  requestType?: string
+  fields: Record<string, unknown> | string
+  initiatorId?: number
+}
+
+export interface FreshserviceGetLifecycleRequestParams extends FreshserviceAuthParams {
+  requestType?: string
+  requestId: string
+}
+
+export interface FreshserviceListLifecycleRequestsParams extends FreshserviceAuthParams {
+  requestType?: string
+}
+
+export interface FreshserviceListLifecycleTicketsParams extends FreshserviceAuthParams {
+  requestType?: string
+  requestId: string
+}
+
+export interface FreshserviceProblemResponse extends ToolResponse {
+  output: {
+    problem: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceProblemsPageResponse extends ToolResponse {
+  output: {
+    problems: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceChangeResponse extends ToolResponse {
+  output: {
+    change: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceChangesPageResponse extends ToolResponse {
+  output: {
+    changes: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceReleaseResponse extends ToolResponse {
+  output: {
+    release: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceReleasesPageResponse extends ToolResponse {
+  output: {
+    releases: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceFieldsResponse extends ToolResponse {
+  output: {
+    fields: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceNoteResponse extends ToolResponse {
+  output: {
+    note: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceNotesResponse extends ToolResponse {
+  output: {
+    notes: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceAssetsPageResponse extends ToolResponse {
+  output: {
+    assets: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceAssetResponse extends ToolResponse {
+  output: {
+    asset: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceAssetIdResponse extends ToolResponse {
+  output: {
+    assetId: string
+  }
+}
+
+export interface FreshserviceAssetTypesPageResponse extends ToolResponse {
+  output: {
+    assetTypes: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceSectionsResponse extends ToolResponse {
+  output: {
+    sections: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceRequestsResponse extends ToolResponse {
+  output: {
+    requests: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceRelationshipsResponse extends ToolResponse {
+  output: {
+    relationships: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceRelationshipTypesResponse extends ToolResponse {
+  output: {
+    relationshipTypes: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceJobIdResponse extends ToolResponse {
+  output: {
+    jobId: string | null
+  }
+}
+
+export interface FreshserviceJobResponse extends ToolResponse {
+  output: {
+    status: string | null
+    relationships: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceRelationshipIdsResponse extends ToolResponse {
+  output: {
+    relationshipIds: string
+  }
+}
+
+export interface FreshserviceItamRecordsResponse extends ToolResponse {
+  output: {
+    records: FreshserviceRecord[]
+    total: number | null
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceItamRecordResponse extends ToolResponse {
+  output: {
+    record: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceRequestersPageResponse extends ToolResponse {
+  output: {
+    requesters: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRequesterResponse extends ToolResponse {
+  output: {
+    requester: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceAgentsPageResponse extends ToolResponse {
+  output: {
+    agents: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceGroupsPageResponse extends ToolResponse {
+  output: {
+    groups: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRequesterGroupsPageResponse extends ToolResponse {
+  output: {
+    requesterGroups: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceMembersPageResponse extends ToolResponse {
+  output: {
+    members: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceRequesterIdResponse extends ToolResponse {
+  output: {
+    requesterId: string
+  }
+}
+
+export interface FreshserviceDepartmentsPageResponse extends ToolResponse {
+  output: {
+    departments: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceLocationsPageResponse extends ToolResponse {
+  output: {
+    locations: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceWorkspacesResponse extends ToolResponse {
+  output: {
+    workspaces: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceArticlesPageResponse extends ToolResponse {
+  output: {
+    articles: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceArticleResponse extends ToolResponse {
+  output: {
+    article: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceCategoriesResponse extends ToolResponse {
+  output: {
+    categories: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceFoldersPageResponse extends ToolResponse {
+  output: {
+    folders: FreshserviceRecord[]
+    nextPage: number | null
+  }
+}
+
+export interface FreshserviceLifecycleRequestResponse extends ToolResponse {
+  output: {
+    request: FreshserviceRecord
+  }
+}
+
+export interface FreshserviceLifecycleRequestsResponse extends ToolResponse {
+  output: {
+    requests: FreshserviceRecord[]
+  }
+}
+
+export interface FreshserviceLifecycleTicketsResponse extends ToolResponse {
+  output: {
+    tickets: FreshserviceRecord[]
+  }
+}

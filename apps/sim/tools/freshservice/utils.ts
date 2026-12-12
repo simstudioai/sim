@@ -609,3 +609,79 @@ export const FRESHSERVICE_APPROVAL_GROUP_PROPERTIES = {
   level: { type: 'number', description: 'Approval level' },
   approvals: { type: 'json', description: 'Approvals in the group', optional: true },
 } as const satisfies Record<string, OutputProperty>
+
+/** Queries, searches and filters return a fixed 30 per page and stop at page 40. */
+const QUERY_PAGE_SIZE = 30
+const QUERY_LAST_PAGE = 40
+
+/**
+ * The next page of a query result, from how many entries came back. Freshservice documents a full
+ * page of 30 but no `link` header for these, so a full page means there may be more.
+ */
+export function freshserviceNextPageByCount(count: number, page: unknown): number | null {
+  const current = Number(page) || 1
+  return count >= QUERY_PAGE_SIZE && current < QUERY_LAST_PAGE ? current + 1 : null
+}
+
+/** Paging for a list that may be filtered: a filtered list takes no page size. */
+export function freshserviceQueryPage(
+  params: { page?: number; perPage?: number },
+  filtered: boolean
+): { page?: number; per_page?: number } {
+  return filtered ? { page: freshservicePage(params).page } : freshservicePage(params)
+}
+
+/** The next page from a `{current_page, total_pages}` summary. */
+export function freshserviceNextPageFromMeta(meta: unknown): number | null {
+  const { current_page: current, total_pages: total } = toRecord(meta)
+  return typeof current === 'number' && typeof total === 'number' && current < total
+    ? current + 1
+    : null
+}
+
+const RECORD_KINDS = { problem: 'problems', change: 'changes', release: 'releases' } as const
+
+/** A problem, change or release: the record types that share fields and notes. */
+export function freshserviceRecordKind(value: unknown): keyof typeof RECORD_KINDS {
+  const kind = String(value ?? '').trim()
+  if (!Object.hasOwn(RECORD_KINDS, kind)) {
+    throw new Error('recordType must be one of: problem, change, release')
+  }
+  return kind as keyof typeof RECORD_KINDS
+}
+
+/** Path of a problem, change or release. */
+export function freshserviceRecordPath(params: { recordType: string; recordId: string }): string {
+  return `/${RECORD_KINDS[freshserviceRecordKind(params.recordType)]}/${freshserviceId(params.recordId, 'recordId')}`
+}
+
+/** The IT Asset Management collection: assets (default) or devices. */
+export function freshserviceItamKind(value: unknown): 'assets' | 'devices' {
+  const kind = String(value ?? '').trim() || 'assets'
+  if (kind !== 'assets' && kind !== 'devices') {
+    throw new Error('recordType must be assets or devices')
+  }
+  return kind
+}
+
+/** Onboarding (default) or offboarding. */
+export function freshserviceLifecycleKind(value: unknown): 'onboarding' | 'offboarding' {
+  const kind = String(value ?? '').trim() || 'onboarding'
+  if (kind !== 'onboarding' && kind !== 'offboarding') {
+    throw new Error('requestType must be onboarding or offboarding')
+  }
+  return kind
+}
+
+export function freshserviceLifecyclePath(value: unknown): string {
+  return `/${freshserviceLifecycleKind(value)}_requests`
+}
+
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Background job IDs are UUIDs; nothing else reaches the path. */
+export function freshserviceJobId(value: unknown): string {
+  const id = String(value ?? '').trim()
+  if (!JOB_ID.test(id)) throw new Error('jobId must be the job ID from Create Relationships')
+  return id
+}
