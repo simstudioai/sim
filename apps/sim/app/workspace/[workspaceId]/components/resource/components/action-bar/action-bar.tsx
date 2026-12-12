@@ -8,11 +8,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   Folder,
-  Redo,
   Tooltip,
   Trash,
 } from '@sim/emcn'
-import { Download } from '@sim/emcn/icons'
+import { Download, Redo } from '@sim/emcn/icons'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import { renderMoveOptions } from '@/app/workspace/[workspaceId]/components/folders'
 

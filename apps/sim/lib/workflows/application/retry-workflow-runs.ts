@@ -315,6 +315,36 @@ async function resolveTriggerBlockId(
   return executedEntries.length === 1 ? executedEntries[0] : undefined
 }
 
+/** Longest chain of restarts followed back to the run that received the input. */
+const MAX_RESTART_CHAIN = 20
+
+/**
+ * The run whose saved input a retry of this run may send again: the run itself, or for a
+ * restart from a failed step, the run it restarted from, followed back to one that
+ * received its own input. A restart saves no input of its own worth sending, since the
+ * restored trigger output, not its input, fed its blocks.
+ */
+async function loadInputSource(
+  workspaceId: string,
+  data: Record<string, unknown>
+): Promise<{ data: Record<string, unknown> } | Refusal> {
+  let current = data
+  for (let hops = 0; hops <= MAX_RESTART_CHAIN; hops++) {
+    const sourceRunId = readRecord(current.correlation)?.restartedFromRunId
+    if (typeof sourceRunId !== 'string') return { data: current }
+    const [source] = await listRetrySourceRuns(workspaceId, [sourceRunId])
+    const sourceData = source?.workflowId
+      ? await materializeRetrySourceData({ ...source, workflowId: source.workflowId }, workspaceId)
+      : null
+    if (!sourceData) break
+    current = sourceData
+  }
+  return refusal(
+    'no_saved_input',
+    "The input of the run this one restarted from wasn't found. Start a new run instead."
+  )
+}
+
 /** Reasons a run is not one Logs can retry at all, before its execution data is read. */
 function refuseRun(run: RetrySourceRun): Refusal | undefined {
   if (run.status !== 'failed') {
@@ -408,12 +438,18 @@ export const retryWorkflowRuns = defineAuthorizedWorkflowUseCase({
         return notRetried(refusal('not_deployed', "The workflow isn't deployed anymore."))
       }
 
-      const recordedChanges = readRecord(data.savedRunChanges)
-      if (!recordedChanges && legacyMasked === undefined) {
-        legacyMasked = await isWorkspaceLogMaskingEnabled(workspaceId)
+      const changesOf = async (runData: Record<string, unknown>) => {
+        if (!readRecord(runData.savedRunChanges) && legacyMasked === undefined) {
+          legacyMasked = await isWorkspaceLogMaskingEnabled(workspaceId)
+        }
+        return readSavedRunChanges(runData, legacyMasked === true)
       }
-      const changes = readSavedRunChanges(data, legacyMasked === true)
-      const savedInput = readSavedInput(data, changes)
+      const changes = await changesOf(data)
+      const inputSource = await loadInputSource(workspaceId, data)
+      const savedInput =
+        'reason' in inputSource
+          ? inputSource
+          : readSavedInput(inputSource.data, await changesOf(inputSource.data))
       const step =
         input.from === 'failed_step' ? planFromFailedStep(data, changes, deployment) : null
 

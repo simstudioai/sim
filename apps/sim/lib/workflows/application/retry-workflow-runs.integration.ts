@@ -256,7 +256,11 @@ describe('retrying a failed deployed run', () => {
 
     const [fromStep] = await retry([runId], 'failed_step')
     expect(fromStep).toMatchObject({ runId, status: 'started' })
-    if (fromStep.status === 'started') await settledStatus(fromStep.newRunId)
+    if (fromStep.status !== 'started') return
+    expect(await settledStatus(fromStep.newRunId)).toBe('failed')
+
+    const [retryFromStart] = await retry([fromStep.newRunId], 'start')
+    expect(retryFromStart).toMatchObject({ status: 'not_retried', reason: 'input_changed' })
   })
 
   it('does not reach a run through a workspace it does not belong to', async () => {

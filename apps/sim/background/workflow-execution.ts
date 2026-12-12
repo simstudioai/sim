@@ -71,6 +71,8 @@ export function buildWorkflowCorrelation(
   const executionId = payload.executionId || generateId()
   const requestId = payload.requestId || payload.correlation?.requestId || executionId.slice(0, 8)
   const triggerBlockId = payload.triggerBlockId || payload.correlation?.triggerBlockId
+  const restartedFromRunId =
+    payload.runFromBlock?.sourceExecutionId || payload.correlation?.restartedFromRunId
 
   return {
     executionId,
@@ -82,6 +84,7 @@ export function buildWorkflowCorrelation(
       : {}),
     triggerType: payload.triggerType || payload.correlation?.triggerType || 'api',
     ...(triggerBlockId ? { triggerBlockId } : {}),
+    ...(restartedFromRunId ? { restartedFromRunId } : {}),
   }
 }
 

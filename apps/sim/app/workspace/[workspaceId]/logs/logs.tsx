@@ -108,7 +108,7 @@ import { useWorkflowMap, useWorkflows } from '@/hooks/queries/workflows'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useUrlSort } from '@/hooks/use-url-sort'
 import { useFilterStore } from '@/stores/logs/filters/store'
-import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
+import { CORE_TRIGGER_TYPES, TEST_TRIGGER } from '@/stores/logs/filters/types'
 import {
   Dashboard,
   describeRetryOutcome,
@@ -654,8 +654,9 @@ export default function Logs() {
     (targets: WorkflowLogRow[], from: RetryFrom, inModal: boolean) => Promise<void>
   >(async () => {})
   startRetriesRef.current = async (targets, from, inModal) => {
+    /** Every target is sent, so each one the server will not retry comes back with its reason. */
     const logByRunId = new Map(
-      targets.filter(isRetryableLog).map((log) => [log.executionId, log] as const)
+      targets.flatMap((log) => (log.executionId ? [[log.executionId, log] as const] : []))
     )
     if (logByRunId.size === 0) return
 
@@ -713,10 +714,13 @@ export default function Logs() {
     )
   }
 
-  /** A run that used the editor's draft keeps the draft rerun it always had; Logs retries deployed runs. */
+  /**
+   * A run of the editor's draft, and a test run, keep the full rerun they always had; Logs
+   * retries deployed runs.
+   */
   const retryLog = useCallback(async (log: WorkflowLogRow | null) => {
     if (!log || !isRetryableLog(log)) return
-    if (log.deploymentVersionId) {
+    if (log.deploymentVersionId && log.trigger !== TEST_TRIGGER) {
       await startRetriesRef.current([log], 'failed_step', false)
       return
     }

@@ -110,6 +110,7 @@ export async function enqueueWorkflowExecution(
     ...(copilotToolCallId ? { copilotToolCallId } : {}),
     triggerType,
     ...(triggerBlockId ? { triggerBlockId } : {}),
+    ...(runFromBlock ? { restartedFromRunId: runFromBlock.sourceExecutionId } : {}),
   }
 
   const payload: WorkflowExecutionPayload = {
