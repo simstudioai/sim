@@ -98,7 +98,7 @@ export interface GoogleWorkspaceUserProfileParams {
   managerEmail?: string
   department?: string
   jobTitle?: string
-  customSchemas?: Record<string, unknown> | string
+  customSchemas?: unknown
 }
 
 /** Whether any param needs the user's current `relations` or `organizations` to merge into. */
