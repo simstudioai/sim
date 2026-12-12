@@ -1231,7 +1231,11 @@ export class PauseResumeManager {
           contextId,
           failureReason: message,
           preserveForRetry: true,
-          failure: classifyAutomaticResumeFailure(error),
+          failure: classifyAutomaticResumeFailure({
+            statusCode: error.statusCode,
+            code: error.code,
+            retryable: error.retryable,
+          }),
         })
         if (pauseResumable) outcome = 'pause_retained'
       } else if (message === RUN_BUFFER_UNAVAILABLE_ERROR) {

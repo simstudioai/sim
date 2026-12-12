@@ -256,7 +256,7 @@ describe('time-pause resume admission', () => {
       },
     })
 
-    await GET(makeRequest())
+    await GET(makeRequest(), { params: Promise.resolve({}) })
 
     expect(enqueueOrStartResumeMock).not.toHaveBeenCalled()
     expect(setAutomaticResumeWaitingMock).toHaveBeenCalledWith({
