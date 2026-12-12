@@ -1468,6 +1468,7 @@ const EMBEDDINGS_TOOL_IDS = [
   'embeddings_cohere',
   'embeddings_mistral',
   'embeddings_ollama',
+  'embeddings_bedrock',
   'openai_embeddings',
 ] as const
 

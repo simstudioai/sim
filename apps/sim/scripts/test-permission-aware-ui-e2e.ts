@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect as browserExpect, chromium, type Page } from '@playwright/test'
+import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
+import { getErrorMessage } from '@sim/utils/errors'
+import { generateId, generateShortId } from '@sim/utils/id'
+import { escapeRegExp } from '@sim/utils/string'
+import { makeSignature } from 'better-auth/crypto'
+import postgres from 'postgres'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { getAccessRequestTargetKey } from '@/ee/access-requests/lib/targets'
+
+/**
+ * Proves that a page offers a member only what their permission group allows, in a real browser
+ * against a running local app (with `NEXT_PUBLIC_FORCE_HOSTED=true`, since BYOK is hosted only)
+ * and a disposable local PostgreSQL database. Two members share one workspace: one governed by a
+ * restrictive group, one by none. Every check runs for both, so a control missing for everyone
+ * cannot pass as hidden.
+ */
+const logger = createLogger('PermissionAwareUiE2E')
+const expect = browserExpect.configure({ timeout: 60_000 })
+
+function requiredEnvironment(name: string): string {
+  const value = process.env[name]
+  assert(value, `${name} must be explicitly provided`)
+  return value
+}
+
+const baseUrl = new URL(requiredEnvironment('PERMISSION_UI_E2E_BASE_URL'))
+const databaseUrl = assertDisposableTestDatabaseUrl(
+  requiredEnvironment('PERMISSION_UI_E2E_DATABASE_URL')
+)
+const authSecret = requiredEnvironment('PERMISSION_UI_E2E_AUTH_SECRET')
+const screenshotDir = process.env.PERMISSION_UI_E2E_SCREENSHOT_DIR
+assert(
+  ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname),
+  'The app must use a loopback host'
+)
+
+const sql = postgres(databaseUrl.toString(), { max: 2 })
+const organizationId = generateId()
+const workspaceId = generateId()
+const knowledgeBaseId = generateId()
+const userIds: string[] = []
+const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
+  []
+const startedAt = new Date().toISOString()
+
+const RESTRICTIONS = {
+  disableKnowledgeBaseFileUpload: true,
+  allowedKnowledgeConnectors: ['notion'],
+  allowedModelProviders: ['anthropic'],
+  disableTableCreation: true,
+  disableLogExport: true,
+  hideCostInfo: true,
+}
+
+interface Viewer {
+  cookie: string
+  apiKey: string
+}
+
+async function seedMember(name: string, role: 'owner' | 'member'): Promise<Viewer> {
+  const userId = generateId()
+  const token = generateShortId(40)
+  const apiKey = `sk-sim-fixture-${generateId()}`
+  const email = `${userId}@e2e.example`
+  await sql.begin(async (tx) => {
+    await tx`insert into "user" (id, name, email, normalized_email, email_verified, created_at, updated_at)
+      values (${userId}, ${name}, ${email}, ${email}, true, now(), now())`
+    await tx`insert into user_stats (id, user_id) values (${generateId()}, ${userId})`
+    await tx`insert into member (id, user_id, organization_id, role)
+      values (${generateId()}, ${userId}, ${organizationId}, ${role})`
+    await tx`insert into session (id, token, user_id, active_organization_id, expires_at, created_at, updated_at)
+      values (${generateId()}, ${token}, ${userId}, ${organizationId}, now() + interval '1 day', now(), now())`
+    await tx`insert into api_key (id, user_id, name, key, key_hash, type)
+      values (${generateId()}, ${userId}, 'Fixture', ${apiKey}, ${sha256Hex(apiKey)}, 'personal')`
+  })
+  userIds.push(userId)
+  return {
+    cookie: encodeURIComponent(`${token}.${await makeSignature(token, authSecret)}`),
+    apiKey,
+  }
+}
+
+async function seed() {
+  await sql`insert into organization (id, name, slug, created_at)
+    values (${organizationId}, 'Permission UI fixture', ${organizationId}, now())`
+  await sql`insert into subscription (id, plan, reference_id, status, seats, metadata, period_start, period_end)
+    values (${generateId()}, 'enterprise', ${organizationId}, 'active', 5,
+      ${sql.json({ plan: 'enterprise', referenceId: organizationId, seats: 5, monthlyPrice: 100 })},
+      now(), now() + interval '1 month')`
+  const open = await seedMember('Open Member', 'owner')
+  const restricted = await seedMember('Restricted Member', 'member')
+  const [ownerId, restrictedId] = userIds
+  await sql.begin(async (tx) => {
+    await tx`insert into project (id, name, owner_id, organization_id)
+      values (${workspaceId}, 'Fixture', ${ownerId}, ${organizationId})`
+    await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id, workspace_mode)
+      values (${workspaceId}, ${workspaceId}, 'Fixture', ${ownerId}, ${ownerId}, ${organizationId}, 'organization')`
+    for (const userId of userIds) {
+      await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
+        values (${generateId()}, ${userId}, 'workspace', ${workspaceId}, 'admin')`
+    }
+    await tx`insert into knowledge_base (id, user_id, workspace_id, name)
+      values (${knowledgeBaseId}, ${ownerId}, ${workspaceId}, 'Handbook')`
+    await tx`insert into permission_group (id, organization_id, name, config, created_by)
+      values (${organizationId}, ${organizationId}, 'Connectors only', ${JSON.stringify(RESTRICTIONS)}::text::jsonb, ${ownerId})`
+    await tx`insert into permission_group_workspace (id, permission_group_id, workspace_id, organization_id)
+      values (${generateId()}, ${organizationId}, ${workspaceId}, ${organizationId})`
+    await tx`insert into permission_group_member (id, permission_group_id, user_id, organization_id)
+      values (${generateId()}, ${organizationId}, ${restrictedId}, ${organizationId})`
+  })
+  return { open, restricted }
+}
+
+async function check(name: string, run: () => Promise<void>) {
+  const started = performance.now()
+  const durationMs = () => Math.round(performance.now() - started)
+  try {
+    await run()
+    checks.push({ name, status: 'passed', durationMs: durationMs() })
+  } catch (error) {
+    checks.push({ name, status: 'failed', durationMs: durationMs(), error: getErrorMessage(error) })
+    logger.error('Check failed', { name, error: getErrorMessage(error) })
+    process.exitCode = 1
+  }
+}
+
+async function visit(page: Page, path: string) {
+  await page.goto(new URL(`/workspace/${workspaceId}${path}`, baseUrl).href, {
+    waitUntil: 'domcontentloaded',
+    timeout: 240_000,
+  })
+}
+
+async function capture(page: Page, name: string) {
+  if (screenshotDir) await page.screenshot({ path: join(screenshotDir, `${name}.png`) })
+}
+
+async function run() {
+  const viewers = await seed()
+  if (screenshotDir) await mkdir(screenshotDir, { recursive: true })
+  const browser = await chromium.launch()
+  try {
+    for (const [viewer, { cookie, apiKey }] of Object.entries(viewers)) {
+      const offered = viewer === 'open' ? 1 : 0
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+      await context.addCookies([
+        { name: 'better-auth.session_token', value: cookie, url: baseUrl.origin },
+      ])
+      const page = await context.newPage()
+      page.setDefaultTimeout(60_000)
+      const prompt = page.getByRole('region', { name: 'Cookie preferences' })
+      await page.addLocatorHandler(prompt, () =>
+        prompt
+          .getByRole('button', { name: /^(Reject all|Accept all)$/ })
+          .first()
+          .click()
+      )
+
+      await check(`${viewer}: knowledge base uploads`, async () => {
+        await visit(page, `/knowledge/${knowledgeBaseId}`)
+        await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
+        await expect(page.getByRole('button', { name: 'New connector' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered * 2)
+        await capture(page, `${viewer}-knowledge-base`)
+      })
+
+      await check(`${viewer}: connector choices`, async () => {
+        await page.getByRole('button', { name: 'New connector' }).click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
+        await expect(dialog.getByText('Confluence', { exact: true })).toHaveCount(offered)
+        await capture(page, `${viewer}-connectors`)
+      })
+
+      await check(`${viewer}: a way to request a missing connector`, async () => {
+        const link = page.getByRole('dialog').getByRole('link', { name: 'Request access' })
+        await expect(link).toHaveCount(1 - offered)
+        if (viewer === 'open') return
+        await link.click()
+        await expect(page.getByText('Showing knowledge base connectors')).toBeVisible({
+          timeout: 180_000,
+        })
+        const requests = page.getByRole('button', { name: /^Request access to / })
+        await expect(requests.first()).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(0)
+        await capture(page, `${viewer}-request-connectors`)
+      })
+
+      await check(`${viewer}: a link to one connector`, async () => {
+        await visit(page, `/knowledge/${knowledgeBaseId}?addConnector=confluence`)
+        const dialog = page.getByRole('dialog')
+        await expect(dialog).toBeVisible()
+        await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
+      })
+
+      await check(`${viewer}: upload field when creating a base`, async () => {
+        await visit(page, '/knowledge')
+        await expect(page.getByText('Handbook')).toBeVisible({ timeout: 180_000 })
+        await page.getByRole('button', { name: 'New base' }).first().click()
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByText('Chunking strategy')).toBeVisible()
+        await expect(dialog.getByText('Upload documents')).toHaveCount(offered)
+      })
+
+      await check(`${viewer}: model providers on BYOK`, async () => {
+        await visit(page, '/settings/byok')
+        /** Provider icons carry an SVG title with the same text as the row. */
+        const provider = (name: string) =>
+          page
+            .locator('span[data-overflow-text]')
+            .filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) })
+        await expect(provider('Anthropic')).toBeVisible({ timeout: 180_000 })
+        for (const name of ['OpenAI', 'Mistral', 'Cohere', 'Fal.ai']) {
+          await expect(provider(name)).toHaveCount(offered)
+        }
+        await expect(provider('Firecrawl')).toBeVisible()
+        await expect(page.getByRole('link', { name: 'Request access' })).toHaveCount(1 - offered)
+        await capture(page, `${viewer}-byok`)
+      })
+
+      await check(`${viewer}: table creation`, async () => {
+        await visit(page, '/tables')
+        await expect(page.getByText('No tables yet')).toBeVisible({ timeout: 180_000 })
+        await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'New table' })).toHaveCount(offered * 2)
+        await expect(page.getByRole('button', { name: 'Import CSV' })).toHaveCount(offered)
+      })
+
+      await check(`${viewer}: log export and cost`, async () => {
+        await visit(page, '/logs')
+        await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible({
+          timeout: 180_000,
+        })
+        await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(offered)
+        await expect(page.getByText('Cost', { exact: true })).toHaveCount(offered)
+      })
+
+      await check(`${viewer}: adding workspace files to a base`, async () => {
+        const response = await context.request.post(
+          new URL(`/api/v2/knowledge/${knowledgeBaseId}/documents/from-workspace-files`, baseUrl)
+            .href,
+          {
+            headers: { 'X-API-Key': apiKey },
+            data: { workspaceId, fileReferences: ['files/missing.pdf'] },
+          }
+        )
+        const body = await response.text()
+        assert.equal(response.status(), viewer === 'restricted' ? 403 : 200, body)
+        assert.equal(
+          body.includes("not available under your organization's permission group"),
+          viewer === 'restricted',
+          `${response.status()} ${body}`
+        )
+      })
+      if (viewer === 'restricted') {
+        await check('restricted: nothing to request when connectors are unavailable', async () => {
+          const deniedAccessRequests = Object.keys(CONNECTOR_META_REGISTRY).map((id) =>
+            getAccessRequestTargetKey({ kind: 'knowledge_connector', id })
+          )
+          await sql`update permission_group
+            set config = ${sql.json({ ...RESTRICTIONS, deniedAccessRequests })}
+            where id = ${organizationId}`
+          await visit(page, `/knowledge/${knowledgeBaseId}`)
+          const discovered = page.waitForResponse((response) =>
+            response.url().includes('targetKind=knowledge_connector')
+          )
+          await page.getByRole('button', { name: 'New connector' }).click()
+          await discovered
+          const dialog = page.getByRole('dialog')
+          await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
+          await expect(dialog.getByRole('link', { name: 'Request access' })).toHaveCount(0)
+        })
+      }
+      await context.close()
+    }
+  } finally {
+    await browser.close()
+  }
+}
+
+async function cleanup() {
+  await sql`delete from subscription where reference_id = ${organizationId}`
+  await sql`delete from permission_group where organization_id = ${organizationId}`
+  await sql`delete from workspace where id = ${workspaceId}`
+  await sql`delete from project where id = ${workspaceId}`
+  await sql`delete from organization where id = ${organizationId}`
+  if (userIds.length) await sql`delete from "user" where id in ${sql(userIds)}`
+}
+
+try {
+  await run()
+} catch (error) {
+  logger.error('Permission-aware UI E2E failed', { error: getErrorMessage(error) })
+  process.exitCode = 1
+} finally {
+  try {
+    await cleanup()
+  } catch (error) {
+    logger.error('Fixture cleanup failed', { error: getErrorMessage(error) })
+    process.exitCode = 1
+  }
+  await sql.end()
+  const report = {
+    startedAt,
+    completedAt: new Date().toISOString(),
+    status: process.exitCode ? 'failed' : 'passed',
+    transport: 'Real browser against a local Next.js app and PostgreSQL',
+    checks,
+  }
+  if (process.env.PERMISSION_UI_E2E_REPORT_PATH) {
+    await writeFile(
+      process.env.PERMISSION_UI_E2E_REPORT_PATH,
+      `${JSON.stringify(report, null, 2)}\n`
+    )
+  }
+  logger.info('Permission-aware UI E2E finished', {
+    status: report.status,
+    passed: checks.filter((item) => item.status === 'passed').length,
+    total: checks.length,
+  })
+}

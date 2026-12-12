@@ -7,8 +7,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-nvidia-device-plugin-config
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: nvidia-device-plugin
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "nvidia-device-plugin") | nindent 4 }}
 data:
   config.yaml: |
     version: v1
@@ -37,20 +36,17 @@ metadata:
   name: {{ include "sim.fullname" . }}-nvidia-device-plugin
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: nvidia-device-plugin
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "nvidia-device-plugin") | nindent 4 }}
 spec:
   selector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: nvidia-device-plugin
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "nvidia-device-plugin") | nindent 6 }}
   updateStrategy:
     type: RollingUpdate
   template:
     metadata:
       labels:
-        {{- include "sim.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: nvidia-device-plugin
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "nvidia-device-plugin") | nindent 8 }}
     spec:
       tolerations:
         # Allow scheduling on GPU nodes

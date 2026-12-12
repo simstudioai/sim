@@ -16,6 +16,7 @@ export type EmailSubjectType =
   | 'subscription-offer'
   | 'batch-invitation'
   | 'workspace-added'
+  | 'meeting-shared'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
   | 'enterprise-subscription'
@@ -70,6 +71,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `You've been invited to join a team and workspaces on Sim`
     case 'workspace-added':
       return `You've been added to a workspace on Sim`
+    case 'meeting-shared':
+      return `A meeting was shared with you on Sim`
     case 'permission-access-request-created':
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':

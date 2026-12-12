@@ -7,6 +7,7 @@ import {
   MEETING_MAX_DURATION_MS,
   MEETING_SEGMENT_BATCH_MAX,
   MEETING_SEGMENT_TEXT_MAX_LENGTH,
+  MEETING_SPEAKER_BATCH_MAX,
   MEETING_TITLE_MAX_LENGTH,
 } from '@/lib/meetings/constants'
 
@@ -15,9 +16,9 @@ const MAX_SEQ = 1_000_000
 const MAX_CAPTURE = 1_000
 
 const params = z.object({ id: organizationIdSchema })
-const meetingParams = params.extend({ meetingId: z.uuid() })
+export const meetingParams = params.extend({ meetingId: z.uuid() })
 
-const capture = z.number().int().min(1).max(MAX_CAPTURE)
+export const capture = z.number().int().min(1).max(MAX_CAPTURE)
 const seq = z.number().int().min(0).max(MAX_SEQ)
 const offsetMs = z
   .number()
@@ -77,6 +78,8 @@ const meetingConflictSchema = z.object({
    * - `stopped_elsewhere`: recording moved to another Mac.
    * - `stopped`: this recording has ended.
    * - `superseded`: the message is from before the meeting was resumed, and it is still recording.
+   * - `not_recording`: it is paused, or was ended while its Mac was offline. Try again once a
+   *   heartbeat says it is recording.
    * - `not_resumable`: the meeting can't be continued; a new one can be started.
    */
   reason: z.enum([
@@ -84,6 +87,7 @@ const meetingConflictSchema = z.object({
     'stopped_elsewhere',
     'stopped',
     'superseded',
+    'not_recording',
     'not_resumable',
   ]),
   activeMeeting: z
@@ -98,7 +102,7 @@ const meetingConflictSchema = z.object({
 export type MeetingConflict = z.output<typeof meetingConflictSchema>
 
 /** Any refusal of a recorder request; `reason` comes with a 409. A 410 means discard its lines. */
-const recorderError = z.union([meetingConflictSchema, z.object({ error: z.string() })])
+export const recorderError = z.union([meetingConflictSchema, z.object({ error: z.string() })])
 
 export const startMeetingContract = defineRouteContract({
   method: 'POST',
@@ -119,11 +123,22 @@ export const appendMeetingLinesContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/meetings/[meetingId]/segments',
   params: meetingParams,
-  body: z.object({ lines: z.array(lineSchema).min(1).max(MEETING_SEGMENT_BATCH_MAX) }),
+  body: z
+    .object({
+      lines: z.array(lineSchema).max(MEETING_SEGMENT_BATCH_MAX),
+      /** Who speech-to-text has since decided spoke lines already stored. The last one sent holds. */
+      speakers: z
+        .array(z.object({ seq, label: z.string().regex(/^Speaker [1-9]\d{0,2}$/) }))
+        .max(MEETING_SPEAKER_BATCH_MAX)
+        .default([]),
+    })
+    .refine(({ lines, speakers }) => lines.length + speakers.length > 0, {
+      message: 'Send at least one line or speaker',
+    }),
   response: {
     mode: 'json',
     schema: z.object({
-      /** Stored, and safe to discard. */
+      /** Safe to discard: stored, or past what one meeting's transcript keeps. */
       accepted: z.array(seq),
       /** Numbers already holding a different line; send these again under new numbers. */
       reused: z.array(seq),
@@ -146,7 +161,14 @@ export const stopMeetingContract = defineRouteContract({
   path: '/api/organizations/[id]/meetings/[meetingId]/stop',
   params: meetingParams,
   body: z.object({ capture }),
-  response: recordingResponse,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      meeting: recordingSchema,
+      /** Whether it can still go on, which depends on how it ended. */
+      resumable: z.boolean(),
+    }),
+  },
   error: recorderError,
 })
 
@@ -171,6 +193,7 @@ const meetingListItemSchema = z.object({
   gist: z.string().nullable(),
   owner: ownerSchema,
 })
+export type MeetingListItem = z.output<typeof meetingListItemSchema>
 
 export const listMeetingsContract = defineRouteContract({
   method: 'GET',
@@ -201,10 +224,14 @@ const meetingDetailSchema = z.object({
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
   /** Why this reader cannot open the transcript; null when they can. */
   transcriptUnavailable: z.enum(['sharing_off', 'retention']).nullable(),
+  /** Where the transcript reached its size limit and ends; null when it did not. */
+  transcriptFullAtMs: z.number().int().nullable(),
   /** For the owner's Mac to offer Resume; null for everyone else. */
   recorder: z.object({ deviceId: z.string(), capture: z.number().int() }).nullable(),
 })
-const meetingResponse = {
+export type Meeting = z.output<typeof meetingDetailSchema>
+
+export const meetingResponse = {
   mode: 'json' as const,
   schema: z.object({ meeting: meetingDetailSchema }),
 }
@@ -238,6 +265,18 @@ export const restoreMeetingContract = defineRouteContract({
   response: meetingResponse,
 })
 
+const transcriptLineSchema = z.object({
+  seq: z.number().int(),
+  capture: z.number().int(),
+  kind: z.enum(['speech', 'gap']),
+  track: z.enum(['me', 'others']),
+  speakerLabel: z.string().nullable(),
+  text: z.string(),
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+})
+export type TranscriptLine = z.output<typeof transcriptLineSchema>
+
 export const readMeetingTranscriptContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/meetings/[meetingId]/transcript',
@@ -246,18 +285,7 @@ export const readMeetingTranscriptContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: z.object({
-      lines: z.array(
-        z.object({
-          seq: z.number().int(),
-          capture: z.number().int(),
-          kind: z.enum(['speech', 'gap']),
-          track: z.enum(['me', 'others']),
-          speakerLabel: z.string().nullable(),
-          text: z.string(),
-          startMs: z.number().int(),
-          endMs: z.number().int(),
-        })
-      ),
+      lines: z.array(transcriptLineSchema),
       nextAfterSeq: z.number().int().nullable(),
     }),
   },

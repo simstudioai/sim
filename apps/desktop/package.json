@@ -22,6 +22,7 @@
     "package:win:dir": "bun run build && electron-builder --win dir --x64 --publish never",
     "package:share": "bun run scripts/package-share.ts",
     "install:local": "bun run scripts/install-local.ts",
+    "capture-test": "bun run scripts/capture-test/run.ts",
     "type-check": "tsc --noEmit",
     "lint": "biome check --write --unsafe .",
     "lint:check": "biome check .",

@@ -50,7 +50,7 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
-import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
+import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
@@ -79,6 +79,9 @@ const logger = createLogger('OrganizationMembership')
 
 const ORG_MEMBERSHIP_LOCK_TIMEOUT_MS = 5_000
 
+const organizationMutationKey = (organizationId: string) =>
+  `organization-mutation:${organizationId}`
+
 /** Serializes organization-wide owner, seat, move, and membership decisions. */
 export async function acquireOrganizationMutationLock(
   tx: DbTransaction,
@@ -90,8 +93,25 @@ export async function acquireOrganizationMutationLock(
   await acquireAdvisoryXactLock(
     tx,
     'organization_mutation',
-    `organization-mutation:${organizationId}`
+    organizationMutationKey(organizationId)
   )
+}
+
+/**
+ * Holds off everything {@link acquireOrganizationMutationLock} serializes, without holding off
+ * others that take this. For a transaction that locks several memberships, which would otherwise
+ * deadlock with one that changes them.
+ */
+export async function acquireSharedOrganizationMutationLock(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<void> {
+  await tx.execute(
+    sql`select set_config('lock_timeout', ${`${ORG_MEMBERSHIP_LOCK_TIMEOUT_MS}ms`}, true)`
+  )
+  await acquireAdvisoryXactLocks(tx, 'organization_mutation', [
+    { key: organizationMutationKey(organizationId), shared: true },
+  ])
 }
 
 /**

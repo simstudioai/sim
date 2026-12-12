@@ -7,7 +7,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-app
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.app.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "app") | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -50,7 +50,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.realtime.labels" . | nindent 4 }}
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "realtime") | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

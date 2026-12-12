@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
-import { meeting, meetingSegment, meetingSummary, user } from '@sim/db/schema'
-import { and, asc, eq, gt, isNotNull, isNull } from 'drizzle-orm'
+import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -23,7 +23,10 @@ import {
 } from '@/lib/meetings/access'
 import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { lineColumns } from '@/lib/meetings/lines'
 import { isActive } from '@/lib/meetings/recording'
+import { purgeCutoff } from '@/lib/meetings/retention'
+import { requestSummary } from '@/lib/meetings/summary/request'
 
 export type MeetingView = 'mine' | 'shared' | 'deleted'
 
@@ -50,6 +53,15 @@ const listKeys = [
   textKey(meeting.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<MeetingListRow>[]
 
+/** Deleted by its owner, rather than by their leaving the organization, and not yet being purged. */
+function restorable() {
+  return and(
+    isNotNull(meeting.deletedAt),
+    isNull(meeting.ownerLeftAt),
+    isNull(meeting.purgeStartedAt)
+  )
+}
+
 function viewCondition(actor: MeetingActor, view: MeetingView) {
   switch (view) {
     case 'mine':
@@ -57,7 +69,7 @@ function viewCondition(actor: MeetingActor, view: MeetingView) {
     case 'shared':
       return sharedMeetings(actor)
     case 'deleted':
-      return and(ownedMeetings(actor), isNotNull(meeting.deletedAt))
+      return and(ownedMeetings(actor), restorable())
   }
 }
 
@@ -92,6 +104,7 @@ export async function getMeeting(reader: MeetingReader, meetingId: string) {
       ownerName: user.name,
       recorderDeviceId: meeting.recorderDeviceId,
       transcriptUnavailable: transcriptUnavailable(reader),
+      transcriptFullAtMs: meeting.transcriptFullAtMs,
       gist: meetingSummary.gist,
       body: meetingSummary.body,
     })
@@ -109,16 +122,7 @@ export async function readTranscript(
   { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
 ) {
   const rows = await db
-    .select({
-      seq: meetingSegment.seq,
-      capture: meetingSegment.capture,
-      kind: meetingSegment.kind,
-      track: meetingSegment.track,
-      speakerLabel: meetingSegment.speakerLabel,
-      text: meetingSegment.text,
-      startMs: meetingSegment.startMs,
-      endMs: meetingSegment.endMs,
-    })
+    .select(lineColumns)
     .from(meetingSegment)
     .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
     .where(
@@ -175,15 +179,36 @@ export async function deleteMeeting(actor: MeetingActor, meetingId: string): Pro
   })
 }
 
-/** Brings a deleted meeting back, with the people it was shared with who are still members. */
+/**
+ * Brings a deleted meeting back, with the people it was shared with who are still members. One due
+ * to be purged stays gone, even before its purge has begun.
+ */
 export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await holdMembership(tx, actor)
-    const restored = await tx
+    const [owner] = await tx
+      .select({ retention: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, actor.organizationId))
+    if (!owner) throw new MeetingNotFoundError()
+    const cutoff = purgeCutoff(owner.retention)
+    const [restored] = await tx
       .update(meeting)
       .set({ deletedAt: null, updatedAt: new Date() })
-      .where(and(ownMeeting(actor, meetingId), isNotNull(meeting.deletedAt)))
-      .returning({ id: meeting.id })
-    if (restored.length === 0) throw new MeetingNotFoundError()
+      .where(
+        and(
+          ownMeeting(actor, meetingId),
+          restorable(),
+          cutoff ? gte(meeting.deletedAt, cutoff) : undefined
+        )
+      )
+      .returning({
+        id: meeting.id,
+        status: meeting.status,
+        capture: meeting.capture,
+        endedAt: meeting.endedAt,
+      })
+    if (!restored) throw new MeetingNotFoundError()
+    if (restored.status === 'processing') await requestSummary(tx, restored)
   })
 }

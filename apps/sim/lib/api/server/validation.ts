@@ -29,7 +29,12 @@ import {
  * has to be rejected on its declared size before it is read, or the truncation gets
  * misreported as a malformed body.
  */
-const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
+export const PROXY_CLIENT_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+/** The 413 body text `parseJsonBody` answers with, reused by routes that refuse an oversized body another way. */
+export function bodyTooLargeMessage(maxBytes: number): string {
+  return `Request body exceeds the maximum allowed size of ${maxBytes} bytes`
+}
 
 /**
  * Default upper bound on the JSON request body that contract routes will read
@@ -235,10 +240,7 @@ export async function parseJsonBody(
       return {
         success: false,
         reason: 'too_large',
-        response: NextResponse.json(
-          { error: `Request body exceeds the maximum allowed size of ${limit} bytes` },
-          { status: 413 }
-        ),
+        response: NextResponse.json({ error: bodyTooLargeMessage(limit) }, { status: 413 }),
       }
     }
     return {
@@ -296,10 +298,7 @@ export async function parseOptionalJsonBody(
       return {
         success: false,
         reason: 'too_large',
-        response: NextResponse.json(
-          { error: `Request body exceeds the maximum allowed size of ${limit} bytes` },
-          { status: 413 }
-        ),
+        response: NextResponse.json({ error: bodyTooLargeMessage(limit) }, { status: 413 }),
       }
     }
     return {

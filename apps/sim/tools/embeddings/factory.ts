@@ -1,4 +1,8 @@
-import { BYOK_PROVIDER_IDS, DEFAULT_MODEL_BY_PROVIDER } from '@/lib/embeddings/catalog'
+import {
+  BYOK_PROVIDER_IDS,
+  DEFAULT_BEDROCK_EMBEDDING_MODEL,
+  DEFAULT_MODEL_BY_PROVIDER,
+} from '@/lib/embeddings/catalog'
 import type { KeyedEmbeddingProvider } from '@/lib/embeddings/types'
 import type { EmbeddingProvider } from '@/lib/internal/embeddings/schema'
 import { getEmbeddingModelPricing } from '@/providers/models'
@@ -41,10 +45,22 @@ interface LocalEmbeddingToolOptions extends EmbeddingToolBaseOptions {
   defaultModel?: never
 }
 
+/**
+ * Bedrock signs with AWS credentials in an AWS Region rather than an API key:
+ * the caller's access keys, or on a self-hosted deployment its own AWS
+ * credentials. There is no Sim-funded key to meter.
+ */
+interface AwsEmbeddingToolOptions extends EmbeddingToolBaseOptions {
+  provider: Extract<EmbeddingProvider, 'bedrock'>
+  envKeyPrefix?: never
+  defaultModel?: never
+}
+
 type CreateEmbeddingToolOptions =
   | HostedEmbeddingToolOptions
   | ExplicitKeyEmbeddingToolOptions
   | LocalEmbeddingToolOptions
+  | AwsEmbeddingToolOptions
 
 /**
  * Builds a provider-specific embeddings tool. Every provider shares the same
@@ -56,19 +72,23 @@ export function createEmbeddingTool(
 ): InternalToolConfig<EmbeddingsParams, EmbeddingsResponse> {
   const { id, name, provider, description } = options
   const isKeyless = provider === 'ollama'
+  const isAws = provider === 'bedrock'
   const defaultModel =
     provider === 'openrouter'
       ? options.defaultModel
-      : isKeyless
-        ? undefined
-        : DEFAULT_MODEL_BY_PROVIDER[provider]
+      : isAws
+        ? DEFAULT_BEDROCK_EMBEDDING_MODEL
+        : isKeyless
+          ? undefined
+          : DEFAULT_MODEL_BY_PROVIDER[provider]
   /**
    * Sim-hosted catalog providers are billed per input token with no markup.
-   * OpenRouter requires an explicit user key and Ollama takes none at all, so
-   * neither has a hosting config — and neither has a Sim-funded key to meter.
+   * OpenRouter requires an explicit user key, Ollama takes none at all, and
+   * Bedrock signs with AWS credentials, so none has a hosting config — and none
+   * has a Sim-funded key to meter.
    */
   let hostingConfig: InternalToolConfig<EmbeddingsParams, EmbeddingsResponse>['hosting']
-  if (provider !== 'openrouter' && provider !== 'ollama') {
+  if (provider !== 'openrouter' && provider !== 'ollama' && provider !== 'bedrock') {
     const hostedDefaultModel = DEFAULT_MODEL_BY_PROVIDER[provider]
     hostingConfig = {
       envKeyPrefix: options.envKeyPrefix,
@@ -125,7 +145,7 @@ export function createEmbeddingTool(
        * declares neither — a parameter a tool ignores is worse than one it does
        * not offer.
        */
-      ...(isKeyless
+      ...(isKeyless || isAws
         ? {}
         : {
             taskType: {
@@ -143,7 +163,7 @@ export function createEmbeddingTool(
                 'Output dimensions, when the model supports truncation. Defaults to native.',
             },
           }),
-      ...(isKeyless
+      ...(isKeyless || isAws
         ? {}
         : {
             apiKey: {
@@ -153,6 +173,36 @@ export function createEmbeddingTool(
               description: 'API key for the selected embedding provider',
             },
           }),
+      ...(isAws
+        ? {
+            dimensions: {
+              type: 'number' as const,
+              required: false,
+              visibility: 'user-only' as const,
+              description: 'Output dimensions: 1024 (default), 512, or 256',
+            },
+            bedrockAccessKeyId: {
+              type: 'string' as const,
+              required: false,
+              visibility: 'user-only' as const,
+              description:
+                'AWS access key ID. Omit on a self-hosted deployment to use its own AWS credentials.',
+            },
+            bedrockSecretKey: {
+              type: 'string' as const,
+              required: false,
+              visibility: 'user-only' as const,
+              description: 'AWS secret access key, with the access key ID',
+            },
+            bedrockRegion: {
+              type: 'string' as const,
+              required: false,
+              visibility: 'user-only' as const,
+              description:
+                "AWS Region for Bedrock. Defaults to the deployment's Bedrock Region (its GovCloud Region in GovCloud, else us-east-1).",
+            },
+          }
+        : {}),
     },
 
     hosting: hostingConfig,
@@ -169,14 +219,25 @@ export function createEmbeddingTool(
         mode: 'project' as const,
         select: (params: EmbeddingsParams) => ({ input: params.input }),
       },
-      input: (params: EmbeddingsParams) => ({
-        provider,
-        apiKey: params.apiKey,
-        model: params.model || defaultModel,
-        input: params.input,
-        taskType: params.taskType,
-        dimensions: params.dimensions,
-      }),
+      input: (params: EmbeddingsParams) =>
+        isAws
+          ? {
+              provider,
+              model: params.model || defaultModel,
+              input: params.input,
+              dimensions: params.dimensions,
+              bedrockAccessKeyId: params.bedrockAccessKeyId || undefined,
+              bedrockSecretKey: params.bedrockSecretKey || undefined,
+              bedrockRegion: params.bedrockRegion || undefined,
+            }
+          : {
+              provider,
+              apiKey: params.apiKey,
+              model: params.model || defaultModel,
+              input: params.input,
+              taskType: params.taskType,
+              dimensions: params.dimensions,
+            },
     },
 
     transformResponse: async (response: Response) => {

@@ -159,6 +159,9 @@ export const AuditAction = {
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
 
+  MEETING_SHARED: 'meeting.shared',
+  MEETING_UNSHARED: 'meeting.unshared',
+
   MEMBER_INVITED: 'member.invited',
   MEMBER_ADDED: 'member.added',
   MEMBER_REMOVED: 'member.removed',
@@ -331,6 +334,7 @@ export const AuditResourceType = {
   FOLDER: 'folder',
   KNOWLEDGE_BASE: 'knowledge_base',
   MCP_SERVER: 'mcp_server',
+  MEETING: 'meeting',
   OAUTH: 'oauth',
   OAUTH_CLIENT: 'oauth_client',
   ORGANIZATION: 'organization',

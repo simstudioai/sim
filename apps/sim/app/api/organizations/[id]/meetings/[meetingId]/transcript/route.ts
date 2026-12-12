@@ -1,10 +1,10 @@
 import { readMeetingTranscriptContract } from '@/lib/api/contracts/meetings'
-import { meetingRoutePolicy } from '@/lib/api/server/meeting-routes'
+import { meetingReadRoutePolicy } from '@/lib/api/server/meeting-routes'
 import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 import { readMeetingTranscript } from '@/lib/meetings/application/use-cases'
 
 export const GET = defineInternalJsonRoute({
-  ...meetingRoutePolicy,
+  ...meetingReadRoutePolicy,
   contract: readMeetingTranscriptContract,
   operation: readMeetingTranscript.operation,
   useCase: readMeetingTranscript,

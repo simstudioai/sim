@@ -1,7 +1,12 @@
 /**
  * @vitest-environment node
  */
-import { permissionGroupScopeMock, permissionGroupScopeMockFns } from '@sim/testing'
+import {
+  envFlagsMockFns,
+  permissionGroupScopeMock,
+  permissionGroupScopeMockFns,
+  resetEnvFlagsMock,
+} from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import {
@@ -10,7 +15,7 @@ import {
 } from '@sim/testing/mocks/billing-attribution.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockScopedOutboundFetch, mockEnrichTableSchema } = vi.hoisted(() => ({
   mockScopedOutboundFetch: vi.fn(),
@@ -28,7 +33,7 @@ vi.mock('@/lib/core/network/outbound-fetch.server', () => ({
 vi.mock('@/lib/table/llm/wand', () => ({ enrichTableSchema: mockEnrichTableSchema }))
 
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
-import { generateWandInWorkspace } from '@/lib/wand/application/generate'
+import { generateWandInWorkspace, WandNotConfiguredError } from '@/lib/wand/application/generate'
 
 const TABLE_SCHEMA = 'Table schema for orders:\n- secret_margin (number)'
 
@@ -83,5 +88,29 @@ describe('generateWandInWorkspace table-schema context', () => {
     await generate()
 
     expect(systemPromptSent()).not.toContain('secret_margin')
+  })
+})
+
+describe('generateWandInWorkspace provider allowlist', () => {
+  beforeEach(() => {
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
+    apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue({ apiKey: 'sk-byok' })
+    billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({})
+    billingAttributionMockFns.mockCheckAttributedBillingBlocks.mockResolvedValue({ blocked: false })
+    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
+  })
+
+  afterEach(() => {
+    resetEnvFlagsMock()
+  })
+
+  it('refuses before calling OpenAI when ALLOWED_MODEL_PROVIDERS leaves it out, a workspace key included', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+
+    const error = await generate().catch((e) => e)
+
+    expect(error).toBeInstanceOf(WandNotConfiguredError)
+    expect(error.message).toContain('ALLOWED_MODEL_PROVIDERS does not include openai')
+    expect(mockScopedOutboundFetch).not.toHaveBeenCalled()
   })
 })

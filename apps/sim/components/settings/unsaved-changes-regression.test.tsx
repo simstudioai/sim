@@ -666,7 +666,7 @@ function seedScim() {
     { id: 'directory-group-a', displayName: 'Directory group', memberCount: 0, mappings: [] },
   ])
   client.setQueryData(scimKeys.activity('org-a'), [])
-  client.setQueryData(permissionGroupKeys.list('org-a'), [])
+  client.setQueryData(permissionGroupKeys.list('org-a'), { groups: [], unavailableFeatures: [] })
   client.setQueryData(permissionGroupKeys.orgWorkspaces('org-a'), [])
 }
 

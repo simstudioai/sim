@@ -1,5 +1,5 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
 import { canonicalJson } from '@sim/utils/object'
@@ -85,6 +85,15 @@ import {
   sourceDateType,
   withImpliedListingBound,
 } from '@/lib/sim-search/live/dates'
+import {
+  availableFirstParty,
+  readFirstParty,
+  searchFirstParty,
+} from '@/lib/sim-search/live/first-party'
+import {
+  FIRST_PARTY_SEARCH_SOURCES,
+  isFirstPartySearchSource,
+} from '@/lib/sim-search/live/first-party-catalog'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
 import { integrationOutcomes } from '@/lib/sim-search/live/integration-outcomes'
 import {
@@ -103,10 +112,13 @@ import { filtersByPerson, liveSearchGuidance } from '@/lib/sim-search/live/provi
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
 import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/sim-search/live/read-window'
 import {
+  encodeFirstPartyReference,
   encodeLiveReference,
   includesLiveDocument,
+  isFirstPartyReference,
   liveDocumentKey,
   liveReferenceOwner,
+  readFirstPartyReference,
   readLiveReference,
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
@@ -244,7 +256,7 @@ export function matchesLiveFilters(
 }
 function resultFor(
   { document, documentId }: LiveCandidate,
-  account: LiveAccount,
+  account: { provider: string; displayName: string },
   rank: number,
   previewQuery: string,
   registry?: ResolvedSecretTraceRegistry
@@ -506,12 +518,15 @@ export function connectHint(provider: LiveSearchProvider, owner: ResourceOwner) 
 function nothingSearchedGuidance(
   owner: ResourceOwner,
   source: string | undefined,
-  hasOtherAccounts: boolean
+  hasOtherAccounts: boolean,
+  searchedFirstParty: boolean
 ): string {
+  if (source && isFirstPartySearchSource(source))
+    return `Nothing was searched: ${FIRST_PARTY_SEARCH_SOURCES[source].title} cannot be searched here.`
   const connect = liveIntegrationsUrl(owner)
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
-    : `Nothing was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
+    : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
 }
 
 const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
@@ -579,6 +594,18 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             .filter(([, query]) => targetsAccount(query, account))
             .map(([queryIndex, native]) => ({ native, queryIndex }))
         : [{}]
+    /** Native queries and expert rankings are about connected accounts, so neither reads Sim's own. */
+    const firstPartySearch =
+      queries || input.onContributions
+        ? undefined
+        : searchFirstParty(
+            principal,
+            input,
+            { query: input.query, limit: input.topK, filters, involving: input.involving },
+            searchSignal
+          )
+    /** Awaited with the accounts; a failure before then must not go unhandled. */
+    firstPartySearch?.catch(() => {})
     const [policies, allAccounts] = await Promise.all([
       measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
       measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
@@ -595,7 +622,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       (account) =>
         !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
     )
-    const nothingSearched = !queries && reachable.length === 0
+    const noAccountSearched = !queries && reachable.length === 0
     const selected = eligible.slice(0, MAX_ACCOUNTS)
     await input.admitReads?.(selected.length)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
@@ -991,6 +1018,28 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         }
       }
     }
+    const firstParty = await firstPartySearch
+    for (const [index, { source, document }] of (firstParty?.documents ?? []).entries()) {
+      const documentId = encodeFirstPartyReference(
+        { source, id: document.id, kind: document.kind, position: document.position },
+        owner
+      )
+      if (!matchesLiveFilters(document, documentId, source, filters)) continue
+      fused.set(documentId, {
+        queries: [],
+        result: resultFor(
+          { document, documentId },
+          { provider: source, displayName: FIRST_PARTY_SEARCH_SOURCES[source].title },
+          index + 1,
+          input.query,
+          input.resultSecretRegistry
+        ),
+      })
+    }
+    const searchedFirstParty = Boolean(firstParty?.searched.length)
+    /** A search of one of Sim's own sources reaches no account by design. */
+    const nothingSearched =
+      noAccountSearched && !(searchedFirstParty && isFirstPartySearchSource(filters?.source ?? ''))
     /**
      * Similarity only ranks a result within its own account, so every account's first result would
      * tie; a plain query's terms compare results across accounts, and similarity breaks their ties.
@@ -1034,8 +1083,19 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     /** Live coverage guides the providers this call searched or tried to search. */
     const guidance = [
       ...(nothingSearched
-        ? [nothingSearchedGuidance(input, filters?.source, allAccounts.length > 0)]
+        ? [
+            nothingSearchedGuidance(
+              input,
+              filters?.source,
+              allAccounts.length > 0,
+              searchedFirstParty
+            ),
+          ]
         : []),
+      ...(firstParty?.guidance ?? []),
+      ...(firstParty?.failed ?? []).map(
+        (source) => `${FIRST_PARTY_SEARCH_SOURCES[source].title} could not be searched. Try again.`
+      ),
       liveSearchGuidance(
         accounts
           .filter((account) => account.status !== 'reconnect')
@@ -1073,7 +1133,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       if (account.status === 'reconnect')
         accounts[index] = { ...account, connect: connectHint(account.provider, input) }
     const retrievalStatus =
-      nothingSearched || accounts.some((account) => account.status !== 'ok')
+      nothingSearched ||
+      firstParty?.failed.length ||
+      accounts.some((account) => account.status !== 'ok')
         ? 'partial'
         : 'complete'
     annotateSearchDiagnostics({
@@ -1388,6 +1450,23 @@ async function readLinkedDocument(
   )
 }
 
+/** Reads a document Sim itself holds, such as a meeting. */
+async function readFirstPartyDocument(
+  input: LiveReadInput,
+  principal: Principal,
+  owner: string,
+  signal: AbortSignal
+) {
+  const reference = readFirstPartyReference(input.documentId, owner)
+  const document = await waitWithAbort(readFirstParty(principal, input, reference), signal)
+  return {
+    documentId: input.documentId,
+    reference: { provider: reference.source, kind: reference.kind },
+    account: { displayName: FIRST_PARTY_SEARCH_SOURCES[reference.source].title },
+    document,
+  }
+}
+
 const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readDocument,
   resolveContext: ({ input }: { input: LiveReadInput }) => resolveKnowledgeOwnerContext(input),
@@ -1415,7 +1494,9 @@ const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
     annotateSearchDiagnostics({ fromLink: Boolean(links) })
     const { documentId, reference, account, document } = links
       ? await readLinkedDocument(input, userId, links, owner, signal)
-      : await readReferencedDocument(input, userId, owner, signal)
+      : isFirstPartyReference(input.documentId)
+        ? await readFirstPartyDocument(input, principal, owner, signal)
+        : await readReferencedDocument(input, userId, owner, signal)
     if (!matchesLiveFilters(document, documentId, reference.provider, input.filters))
       throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
     const content = safeContent(document.content, input.resultSecretRegistry)
@@ -1470,7 +1551,10 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: ResourceOwner }) => resolveKnowledgeOwnerContext(input),
   async execute({ principal, input }) {
     if (input.organizationId) await requireOrganizationSearchAvailable(input.organizationId)
-    const accounts = await listLiveAccounts(input, requirePrincipalSubjectUserId(principal))
+    const [accounts, firstParty] = await Promise.all([
+      listLiveAccounts(input, requirePrincipalSubjectUserId(principal)),
+      availableFirstParty(principal, input),
+    ])
     return {
       backend: 'live' as const,
       accounts: accounts.map(({ id, provider, providerId, displayName, scopes }) => ({
@@ -1483,7 +1567,13 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
             ? 'reconnect_for_rts'
             : 'provider_checked_at_search',
       })),
-      guidance: liveSearchGuidance(accounts.map((account) => account.provider)),
+      guidance: [
+        liveSearchGuidance(accounts.map((account) => account.provider)),
+        ...firstParty.map(
+          (source) =>
+            `Search also covers the person's ${FIRST_PARTY_SEARCH_SOURCES[source].title}, as source ${source}.`
+        ),
+      ].join('\n'),
     }
   },
 })
