@@ -6,6 +6,7 @@ import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
 import { signOut } from '@/lib/auth/client'
+import { getDesktopBridge } from '@/lib/desktop'
 import { useAccountDeletionPlan, useDeleteAccount } from '@/hooks/queries/account-deletion'
 import { clearUserData } from '@/stores'
 
@@ -71,6 +72,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
            * must not strand the user on "Deleting..." forever. The redirect is a
            * full document load, which discards anything the cleanup missed.
            */
+          getDesktopBridge()?.signingOut?.()
           await Promise.race([
             Promise.allSettled([signOut(), clearUserData()]),
             sleep(SIGN_OUT_TIMEOUT_MS),

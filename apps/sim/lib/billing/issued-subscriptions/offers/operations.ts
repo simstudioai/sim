@@ -41,7 +41,7 @@ export const adminSubscriptionOfferOperations = {
     capability: 'none',
     authority: 'admin',
     principalKinds: ['admin'],
-    access: 'read',
+    access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
   list: defineAdminOperation({

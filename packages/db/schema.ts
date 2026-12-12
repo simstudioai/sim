@@ -2250,6 +2250,8 @@ export interface DataRetentionSettings {
   fileVersionRetentionHours?: number | null
   /** How long a meeting's transcript is kept, measured from when the meeting started. */
   meetingTranscriptRetentionHours?: number | null
+  /** How long a deleted meeting can be restored; null is forever, absent the default. */
+  deletedMeetingRetentionHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -5453,7 +5455,8 @@ export const docsEmbeddings = pgTable(
   })
 )
 
-export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot'])
+/** `meeting` is a chat about one meeting, held to search and read tools. */
+export const chatTypeEnum = pgEnum('chat_type', ['mothership', 'copilot', 'meeting'])
 
 /** Private benchmark artifacts retain their source scope and fence each asynchronous attempt. */
 export const mothershipBenchmarks = pgTable(
@@ -7010,7 +7013,9 @@ export const auditLog = pgTable(
  *
  * It is deliberately a distinct category rather than a `category = 'model'` row with
  * `cost = 0`: every existing and future `where category = 'model'` billing query
- * stays blind to these rows unless it opts in.
+ * stays blind to these rows unless it opts in. The one `model` row at `cost = 0` is
+ * usage the payer's plan includes, on Sim's own key; a query of what Sim charged for
+ * also asks for `cost > 0`.
  */
 export const usageLogCategoryEnum = pgEnum('usage_log_category', [
   'model',
@@ -7031,6 +7036,7 @@ export const usageLogSourceEnum = pgEnum('usage_log_source', [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ])
 
 /** MCP tool attempts, separate from successful Search invocations and billable usage. */
@@ -10200,6 +10206,8 @@ export const meeting = pgTable(
     ),
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
+    /** The summary last asked for, which is also its event in the outbox. */
+    summaryRequestId: text('summary_request_id'),
     /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
     capture: integer('capture').notNull().default(1),
     startedAt: timestamp('started_at').notNull(),
@@ -10208,12 +10216,24 @@ export const meeting = pgTable(
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
     lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Time spent recording, all captures together, as the server counted it from heartbeats. */
+    recordedMs: integer('recorded_ms').notNull().default(0),
+    /** How much of `recordedMs` has been handed to billing. */
+    billedMs: integer('billed_ms').notNull().default(0),
     /** The desktop install that recorded the meeting, the only one that may resume it. */
     recorderDeviceId: text('recorder_device_id').notNull(),
     sttModel: text('stt_model').notNull(),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
+    /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
+    transcriptDeleting: boolean('transcript_deleting').notNull().default(false),
+    /** Where the transcript reached its size limit, from the meeting's start. No later line is kept. */
+    transcriptFullAtMs: integer('transcript_full_at_ms'),
     deletedAt: timestamp('deleted_at'),
+    /** Set when its owner left the organization. It is then deleted for good. */
+    ownerLeftAt: timestamp('owner_left_at'),
+    /** Set when its purge began. Nothing restores it after that. */
+    purgeStartedAt: timestamp('purge_started_at'),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
@@ -10231,6 +10251,10 @@ export const meeting = pgTable(
       .on(table.ownerUserId, table.seriesKey, table.startedAt)
       .where(sql`${table.seriesKey} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     index('meeting_title_search_idx').using('gin', table.titleSearch),
+    /** How the watchdog finds summaries nothing is writing; indexing the time would cost every heartbeat. */
+    index('meeting_processing_idx')
+      .on(table.id)
+      .where(sql`${table.status} = 'processing' AND ${table.deletedAt} IS NULL`),
   ]
 )
 
@@ -10273,18 +10297,28 @@ export const meetingSegment = pgTable(
     /** Offsets from the meeting's start. */
     startMs: integer('start_ms').notNull(),
     endMs: integer('end_ms').notNull(),
-    search: tsvector('search').generatedAlwaysAs(
-      (): SQL => sql`to_tsvector('simple', ${meetingSegment.text})`
-    ),
   },
   (table) => [
     primaryKey({ name: 'meeting_segment_pk', columns: [table.meetingId, table.seq] }),
-    /** `fastupdate` is off so an upload never stalls merging other recordings' lines. */
-    index('meeting_segment_search_idx')
-      .using('gin', table.meetingId, table.search)
-      .with({ fastupdate: 'off' }),
     check('meeting_segment_span_check', sql`${table.endMs} >= ${table.startMs}`),
   ]
+)
+
+/**
+ * The words of each run of `MEETING_PASSAGE_LINES` transcript lines, for search. A person's whole
+ * history of passages is read through the primary key faster than an index on common words is.
+ */
+export const meetingPassage = pgTable(
+  'meeting_passage',
+  {
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meeting.id, { onDelete: 'cascade' }),
+    /** A passage holds the lines whose `seq` divided by its length is this. */
+    passage: integer('passage').notNull(),
+    search: tsvector('search').notNull(),
+  },
+  (table) => [primaryKey({ name: 'meeting_passage_pk', columns: [table.meetingId, table.passage] })]
 )
 
 /** The owner's private notes on a meeting. Nobody else can read them. */

@@ -684,6 +684,8 @@ export interface UseChatOptions {
   requestMode?: ChatRequestMode
   /** Build the admitted conversation URL from the owning surface's current view state. */
   getChatUrl?: (chatId: string) => string
+  /** The in-app page the desktop app opens from a finished turn's notification. Default: the chat's. */
+  notificationRoute?: string
   onResourceEvent?: ResourceEventHandler
   apiPath?: string
   stopPath?: string
@@ -735,6 +737,7 @@ export function getMothershipUseChatOptions(
     | 'onRequestStarted'
     | 'requestMode'
     | 'getChatUrl'
+    | 'notificationRoute'
   > = {}
 ): UseChatOptions {
   return {
@@ -831,6 +834,8 @@ export function useChat(
   onToolResultRef.current = options?.onToolResult
   const onTitleUpdateRef = useRef(options?.onTitleUpdate)
   onTitleUpdateRef.current = options?.onTitleUpdate
+  const notificationRouteRef = useRef(options?.notificationRoute)
+  notificationRouteRef.current = options?.notificationRoute
   const onStreamEndRef = useRef(options?.onStreamEnd)
   onStreamEndRef.current = options?.onStreamEnd
   const onRequestStartedRef = useRef(options?.onRequestStarted)
@@ -3591,9 +3596,11 @@ export function useChat(
         void getDesktopBridge()?.settings?.notify({
           title: 'Task complete',
           body: 'Sim finished responding.',
-          route: organizationId
-            ? `/o/${organizationId}/chat/${completedChatId}`
-            : `/workspace/${workspaceId}/chat/${completedChatId}`,
+          route:
+            notificationRouteRef.current ??
+            (organizationId
+              ? `/o/${organizationId}/chat/${completedChatId}`
+              : `/workspace/${workspaceId}/chat/${completedChatId}`),
         })
       }
       reconcileTerminalPreviewSessions()

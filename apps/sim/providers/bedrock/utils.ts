@@ -7,58 +7,26 @@ import type {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { randomFloat } from '@sim/utils/random'
-import { toAnthropicModelUsage } from '@/providers/anthropic/usage'
 import { GEO_PROFILE_PREFIX_PATTERN, getBedrockBaseModelId } from '@/providers/bedrock/model-id'
-import type { ModelUsage } from '@/providers/pricing'
+import type { BedrockStreamUsage } from '@/providers/bedrock/usage'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import { trackForcedToolUsage } from '@/providers/utils'
 
 const logger = createLogger('BedrockUtils')
 
-export interface BedrockStreamUsage {
-  inputTokens: number
-  outputTokens: number
-  cacheReadInputTokens?: number
-  cacheWriteInputTokens?: number
-  cacheDetails?: TokenUsage['cacheDetails']
-}
-
-/** Converse reports uncached input separately from cache reads and writes. */
-export function toBedrockConversationUsage(
-  usage: Partial<BedrockStreamUsage> | undefined,
-  model: string
-): ModelUsage | undefined {
-  if (!usage) return undefined
-  if (getBedrockBaseModelId(model).startsWith('anthropic.')) {
-    return toAnthropicModelUsage({
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      cache_read_input_tokens: usage.cacheReadInputTokens,
-      cache_creation_input_tokens: usage.cacheWriteInputTokens,
-      ...(usage.cacheDetails
-        ? {
-            cache_creation: {
-              ephemeral_5m_input_tokens: usage.cacheDetails.reduce(
-                (total, detail) => total + (detail.ttl === '5m' ? (detail.inputTokens ?? 0) : 0),
-                0
-              ),
-              ephemeral_1h_input_tokens: usage.cacheDetails.reduce(
-                (total, detail) => total + (detail.ttl === '1h' ? (detail.inputTokens ?? 0) : 0),
-                0
-              ),
-            },
-          }
-        : {}),
+/**
+ * Readable reasoning text from Converse content blocks, for traces: redacted reasoning becomes
+ * `[redacted]`, and signed blocks with omitted display (empty text) are skipped.
+ */
+export function getBedrockReasoningText(blocks: readonly ContentBlock[]): string {
+  return blocks
+    .map((block) => {
+      if (!block.reasoningContent) return ''
+      if (block.reasoningContent.redactedContent) return '[redacted]'
+      return block.reasoningContent.reasoningText?.text ?? ''
     })
-  }
-  return {
-    input: usage.inputTokens ?? 0,
-    output: usage.outputTokens ?? 0,
-    ...(usage.cacheReadInputTokens ? { cacheRead: usage.cacheReadInputTokens } : {}),
-    ...(usage.cacheWriteInputTokens
-      ? { cacheWrites: [{ tokens: usage.cacheWriteInputTokens, inputRateMultiplier: 1 }] }
-      : {}),
-  }
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 /**
@@ -79,10 +47,9 @@ export function getBedrockStreamError(event: ConverseStreamOutput): Error | unde
 
 /**
  * Bedrock ConverseStream → agent-events-v1 for the legacy (non-tool-loop)
- * streaming path. Text deltas only: tools on this path are never executed, so
- * emitting `tool_call_start` here would leave a chip running forever with no
- * matching end. Sim does not request Bedrock reasoning, so there is no
- * thinking to forward either.
+ * streaming path. Text and reasoning deltas only: tools on this path are never
+ * executed, so emitting `tool_call_start` here would leave a chip running
+ * forever with no matching end.
  */
 export function createReadableStreamFromBedrockStream(
   bedrockStream: AsyncIterable<ConverseStreamOutput>,
@@ -129,6 +96,9 @@ export function createReadableStreamFromBedrockStream(
             if (delta.reasoningContent.redactedContent)
               reasoning.redacted.push(delta.reasoningContent.redactedContent)
             reasoningByIndex.set(index, reasoning)
+            if (delta.reasoningContent.text) {
+              controller.enqueue({ type: 'thinking_delta', text: delta.reasoningContent.text })
+            }
           }
           if (event.contentBlockDelta?.delta?.text) {
             const text = event.contentBlockDelta.delta.text
@@ -262,10 +232,7 @@ const GEO_PROFILE_MODEL_IDS = new Set([
   'mistral.pixtral-large-2502-v1:0',
 ])
 
-/**
- * Current Claude profiles use AU rather than the older APAC geography, and US-GOV in AWS GovCloud
- * (US), the only profile that routes inside that partition.
- */
+/** Current Claude profiles use AU rather than the older APAC geography. */
 const CLAUDE_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-opus-5-5',
   'anthropic.claude-sonnet-5-5',
@@ -286,6 +253,29 @@ const CA_GEO_PROFILE_MODEL_IDS = new Set([
   'anthropic.claude-sonnet-5-5',
   'anthropic.claude-haiku-5-5',
   'amazon.nova-lite-v1:0',
+])
+
+/**
+ * Models AWS GovCloud (US) serves through its US-GOV geographic inference profile, the only
+ * profile that routes inside that partition. Every other catalog model is invoked there by its
+ * bare ID: GovCloud runs the Nova models in-Region only, and a model GovCloud does not offer fails
+ * at AWS with its own error rather than under a profile name that does not exist.
+ *
+ * Source: https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html
+ */
+const GOVCLOUD_GEO_PROFILE_MODEL_IDS = new Set([
+  'anthropic.claude-fable-5-2',
+  'anthropic.claude-fable-5-1',
+  'anthropic.claude-opus-5-5',
+  'anthropic.claude-sonnet-5-5',
+  'anthropic.claude-haiku-5-5',
+  'anthropic.claude-opus-5',
+  'anthropic.claude-sonnet-5',
+  'anthropic.claude-opus-4-8',
+  'anthropic.claude-sonnet-4-5-20250929-v1:0',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
+  'openai.gpt-5.6-terra',
+  'openai.gpt-5.6-luna',
 ])
 
 /** Unqualified IDs for these models use US geographic inference profiles. */
@@ -331,12 +321,15 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
     return baseModelId
   }
 
+  if (region.startsWith('us-gov-')) {
+    return GOVCLOUD_GEO_PROFILE_MODEL_IDS.has(baseModelId) ? `us-gov.${baseModelId}` : baseModelId
+  }
+
   if (region.startsWith('ca-') && CA_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
     return `ca.${baseModelId}`
   }
 
   if (CLAUDE_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if (region.startsWith('us-gov-')) return `us-gov.${baseModelId}`
     if (region.startsWith('us-') || region.startsWith('ca-')) {
       return `us.${baseModelId}`
     }
@@ -349,7 +342,7 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   if (US_GEO_PROFILE_MODEL_IDS.has(baseModelId)) {
-    if (region.startsWith('us-') && !region.startsWith('us-gov-')) return `us.${baseModelId}`
+    if (region.startsWith('us-')) return `us.${baseModelId}`
     throw new Error(
       `${baseModelId} only has a US geographic inference profile. ` +
         'Use an enabled US region. Supply an explicit bedrock/global. model ID only for models with a global profile.'
@@ -361,9 +354,7 @@ export function getBedrockInferenceProfileId(modelId: string, region: string): s
   }
 
   let inferencePrefix: string
-  if (region.startsWith('us-gov-')) {
-    inferencePrefix = 'us-gov'
-  } else if (region.startsWith('us-') || region.startsWith('ca-')) {
+  if (region.startsWith('us-') || region.startsWith('ca-')) {
     inferencePrefix = 'us'
   } else if (region.startsWith('eu-') || region === 'il-central-1') {
     inferencePrefix = 'eu'

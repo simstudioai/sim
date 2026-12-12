@@ -1,22 +1,16 @@
 import {
   PERMISSION_GROUP_FIELDS,
-  type PermissionGroupCapabilityScope,
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
+  type PlatformFeatureMeta,
 } from '@/lib/permission-groups/fields'
 
 export type BooleanPermissionGroupConfigKey = {
   [Key in keyof PermissionGroupConfig]: PermissionGroupConfig[Key] extends boolean ? Key : never
 }[keyof PermissionGroupConfig]
 
-export interface PermissionGroupPlatformFeature {
-  id: string
-  label: string
-  category: string
+export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey
-  hint: string
-  /** See {@link PermissionGroupCapabilityScope}. */
-  scope: PermissionGroupCapabilityScope
 }
 
 /**

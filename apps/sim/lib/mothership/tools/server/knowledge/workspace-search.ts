@@ -89,7 +89,10 @@ export const searchWorkspaceServerTool: BaseServerTool = {
                   workspaceId: scope.workspaceId,
                 })
           /** Every searched account reports a status, so none means no account could serve it. */
-          const nothingSearched = data.live?.accounts.length === 0
+          const nothingSearched =
+            data.live?.accounts.length === 0 &&
+            data.results.length === 0 &&
+            data.retrieval.status === 'partial'
           return {
             success: true,
             message: nothingSearched

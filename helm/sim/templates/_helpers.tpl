@@ -67,120 +67,21 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-App specific labels
+Common labels plus app.kubernetes.io/component.
+Usage: {{ include "sim.componentLabels" (dict "ctx" . "component" "app") }}
 */}}
-{{- define "sim.app.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: app
+{{- define "sim.componentLabels" -}}
+{{ include "sim.labels" .ctx }}
+app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
 {{/*
-App selector labels
+Selector labels plus app.kubernetes.io/component.
+Usage: {{ include "sim.componentSelectorLabels" (dict "ctx" . "component" "app") }}
 */}}
-{{- define "sim.app.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: app
-{{- end }}
-
-{{/*
-Realtime specific labels
-*/}}
-{{- define "sim.realtime.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: realtime
-{{- end }}
-
-{{/*
-Realtime selector labels
-*/}}
-{{- define "sim.realtime.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: realtime
-{{- end }}
-
-{{- define "sim.redis.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: redis
-{{- end }}
-
-{{/*
-PostgreSQL specific labels
-*/}}
-{{- define "sim.postgresql.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: postgresql
-{{- end }}
-
-{{/*
-PostgreSQL selector labels
-*/}}
-{{- define "sim.postgresql.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: postgresql
-{{- end }}
-
-{{/*
-Ollama specific labels
-*/}}
-{{- define "sim.ollama.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: ollama
-{{- end }}
-
-{{/*
-Ollama selector labels
-*/}}
-{{- define "sim.ollama.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: ollama
-{{- end }}
-
-{{/*
-PII (Presidio) specific labels
-*/}}
-{{- define "sim.pii.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: pii
-{{- end }}
-
-{{/*
-PII (Presidio) selector labels
-*/}}
-{{- define "sim.pii.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: pii
-{{- end }}
-
-{{/*
-Copilot specific labels
-*/}}
-{{- define "sim.copilot.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: copilot
-{{- end }}
-
-{{/*
-Copilot selector labels
-*/}}
-{{- define "sim.copilot.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: copilot
-{{- end }}
-
-{{/*
-Copilot PostgreSQL specific labels
-*/}}
-{{- define "sim.copilotPostgresql.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: copilot-postgresql
-{{- end }}
-
-{{/*
-Copilot PostgreSQL selector labels
-*/}}
-{{- define "sim.copilotPostgresql.selectorLabels" -}}
-{{ include "sim.selectorLabels" . }}
-app.kubernetes.io/component: copilot-postgresql
+{{- define "sim.componentSelectorLabels" -}}
+{{ include "sim.selectorLabels" .ctx }}
+app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
 {{/*
@@ -691,13 +592,6 @@ Usage: {{ include "sim.containerSecurityContext" .Values.app | nindent 10 }}
 {{- $merged := mergeOverwrite (deepCopy $defaults) $user -}}
 securityContext:
   {{- toYaml $merged | nindent 2 }}
-{{- end }}
-
-{{/*
-Backwards-compatible alias for container security context.
-*/}}
-{{- define "sim.securityContext" -}}
-{{- include "sim.containerSecurityContext" . }}
 {{- end }}
 
 {{/*
@@ -1247,14 +1141,6 @@ global registry is the one that applies.
 {{- with .Values.global -}}
 {{- .imageRegistry | default "" -}}
 {{- end -}}
-{{- end }}
-
-{{/*
-Kubernetes sandbox provider labels.
-*/}}
-{{- define "sim.sandbox.labels" -}}
-{{ include "sim.labels" . }}
-app.kubernetes.io/component: sandbox
 {{- end }}
 
 {{/*

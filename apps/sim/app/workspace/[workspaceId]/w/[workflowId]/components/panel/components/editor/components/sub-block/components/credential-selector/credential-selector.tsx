@@ -36,6 +36,7 @@ import { useIntegrationAvailability } from '@/hooks/queries/integration-availabi
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import { useIntegrationAccess } from '@/hooks/use-integration-access'
+import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import { getToolMetadata } from '@/tools/metadata'
@@ -118,7 +119,9 @@ export function CredentialSelector({
     useIntegrationAvailability({
       enabled: !isAllCredentials && credentialKind !== 'service-account',
     })
+  const { isCapabilityAllowed } = usePermissionConfig()
   const oauthConnectAvailable =
+    isCapabilityAllowed('credentials.personal') &&
     Boolean(blockType && getAccess(blockType) === 'available') &&
     isAvailabilityReady &&
     (integrationAvailability?.oauthServiceAvailability.some(

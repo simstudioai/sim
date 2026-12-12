@@ -440,6 +440,7 @@ import {
   loopsLoopEmailSentTrigger,
   loopsTransactionalEmailSentTrigger,
 } from '@/triggers/loops'
+import { microsoftAdPollingTrigger } from '@/triggers/microsoft-ad'
 import {
   microsoftTeamsChatSubscriptionTrigger,
   microsoftTeamsWebhookTrigger,
@@ -1042,6 +1043,7 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   monday_item_moved: mondayItemMovedTrigger,
   monday_subitem_created: mondaySubitemCreatedTrigger,
   monday_update_created: mondayUpdateCreatedTrigger,
+  microsoft_ad_poller: microsoftAdPollingTrigger,
   microsoftteams_webhook: microsoftTeamsWebhookTrigger,
   microsoftteams_chat_subscription: microsoftTeamsChatSubscriptionTrigger,
   notion_page_created: notionPageCreatedTrigger,

@@ -56,6 +56,8 @@ export interface AccessRequestCatalogInput {
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
   knowledgeConnectors: readonly AccessRequestCatalogItem[]
+  /** Features this organization is not offered, so nobody can ask for them. */
+  unavailableFeatures?: readonly BooleanPermissionGroupConfigKey[]
 }
 
 /** Catalogs come from authorized discovery; executable registries stay out of this module. */
@@ -65,6 +67,7 @@ export interface AccessRequestCatalog {
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
   knowledgeConnectors: ReadonlyMap<string, AccessRequestCatalogItem>
+  unavailableFeatures: ReadonlySet<BooleanPermissionGroupConfigKey>
 }
 
 export interface AccessRequestTargetDescription {
@@ -167,6 +170,7 @@ export function createAccessRequestCatalog(input: AccessRequestCatalogInput): Ac
     models: indexItems(input.models, (id) => id.toLowerCase()),
     tools: indexItems(input.tools),
     knowledgeConnectors: indexItems(input.knowledgeConnectors),
+    unavailableFeatures: new Set(input.unavailableFeatures),
   }
 }
 
@@ -177,7 +181,10 @@ export function validateAccessRequestTarget(
 ): AccessRequestTarget | null {
   switch (target.kind) {
     case 'feature':
-      return FEATURES_BY_KEY.has(target.configKey) ? { ...target } : null
+      return FEATURES_BY_KEY.has(target.configKey) &&
+        !catalog.unavailableFeatures.has(target.configKey)
+        ? { ...target }
+        : null
     case 'integration': {
       const id = normalizeIntegration(target.id)
       return catalog.integrations.has(id) ? { kind: target.kind, id } : null

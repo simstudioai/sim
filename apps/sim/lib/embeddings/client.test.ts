@@ -1,4 +1,4 @@
-import { resetEnvMock, setEnv } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { EmbeddingAPIError } from '@/lib/embeddings/api-error'
 import {
   assertKnowledgeEmbeddingCapacityForDeployment,
   EMBEDDING_MAX_RETRIES,
+  EMBEDDING_QUOTA_EXHAUSTED_MESSAGE,
   EmbeddingQuotaExhaustedError,
   embed,
   embedKnowledgeForDeployment,
@@ -15,16 +16,19 @@ import {
   isEmbeddingQuotaExhaustion,
   MAX_EMBEDDING_SUCCESS_RESPONSE_BYTES,
 } from '@/lib/embeddings/client'
+import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
 
-const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck } = vi.hoisted(() => ({
-  quotaGates: new Set<string>(),
-  mockAdmit: vi.fn(),
-  mockCooldown: vi.fn(),
-  mockQuotaCheck: vi.fn(),
-}))
+const { quotaGates, mockAdmit, mockCooldown, mockQuotaCheck, ProviderQuotaExhaustedError } =
+  vi.hoisted(() => ({
+    quotaGates: new Set<string>(),
+    mockAdmit: vi.fn(),
+    mockCooldown: vi.fn(),
+    mockQuotaCheck: vi.fn(),
+    ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  }))
 vi.mock('@/lib/core/rate-limiter/provider-admission', () => ({
   waitForProviderAdmission: mockAdmit,
-  ProviderQuotaExhaustedError: class ProviderQuotaExhaustedError extends Error {},
+  ProviderQuotaExhaustedError,
   PROVIDER_QUOTA_COOLDOWN_MS: 300_000,
   isProviderQuotaExhausted: mockQuotaCheck,
   recordProviderCooldown: mockCooldown,
@@ -101,7 +105,10 @@ beforeEach(() => {
     .mockImplementation(async (identity: { credentialFingerprint: string }) =>
       quotaGates.has(identity.credentialFingerprint)
     )
-  mockAdmit.mockReset().mockResolvedValue(undefined)
+  /** Like the real admission, an open quota pause refuses the credential before any request. */
+  mockAdmit.mockReset().mockImplementation(async (identity: { credentialFingerprint: string }) => {
+    if (quotaGates.has(identity.credentialFingerprint)) throw new ProviderQuotaExhaustedError()
+  })
   mockCooldown.mockReset()
   mockCooldown.mockImplementation(
     async (identity: { credentialFingerprint: string }, _waitMs: number, quota: boolean) => {
@@ -131,6 +138,7 @@ afterEach(() => {
   global.fetch = originalFetch
   vi.useRealTimers()
   resetEnvMock()
+  resetEnvFlagsMock()
 })
 
 describe('embedding cancellation', () => {
@@ -512,6 +520,100 @@ describe('embedOpenRouter', () => {
   })
 })
 
+describe('ALLOWED_MODEL_PROVIDERS', () => {
+  function allowProviders(ids: string) {
+    // The knowledge fallback chain reads env; every other path reads it through env-flags.
+    setEnv({ ALLOWED_MODEL_PROVIDERS: ids })
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(ids.split(','))
+  }
+
+  it('refuses an embedding provider the list leaves out before any request is sent', async () => {
+    allowProviders('bedrock')
+
+    for (const model of ['text-embedding-3-small', 'gemini-embedding-001']) {
+      const error = await embed(['hello'], {
+        model,
+        apiKey: 'caller-key',
+        projectInputs: null,
+      }).catch((e) => e)
+      expect(error).toBeInstanceOf(EmbeddingConfigurationError)
+      expect(error).toMatchObject({
+        reason: 'provider_not_allowed',
+        recovery: expect.stringContaining('ALLOWED_MODEL_PROVIDERS'),
+        message: expect.stringContaining('ALLOWED_MODEL_PROVIDERS'),
+      })
+    }
+    await expect(
+      embedOpenRouter(['hello'], {
+        model: 'openai/text-embedding-3-small',
+        apiKey: 'or-test',
+        maxInputTokens: 8192,
+        projectInputs: null,
+      })
+    ).rejects.toBeInstanceOf(EmbeddingConfigurationError)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses Bedrock as not allowed before asking whether its credentials are lent', async () => {
+    allowProviders('openai')
+    await expect(
+      embed(['hello'], { model: 'amazon.titan-embed-text-v2:0', projectInputs: null })
+    ).rejects.toMatchObject({ reason: 'provider_not_allowed' })
+
+    allowProviders('bedrock')
+    await expect(
+      embed(['hello'], { model: 'amazon.titan-embed-text-v2:0', projectInputs: null })
+    ).rejects.toMatchObject({ reason: 'provider_not_configured' })
+  })
+
+  it('never reads a workspace OpenAI key for the knowledge chain when OpenAI is left out', async () => {
+    allowProviders('openrouter')
+    setEnv({ OPENROUTER_API_KEY: 'or-test' })
+    mockGetBYOKKey.mockResolvedValue({ apiKey: 'workspace-openai-test', isBYOK: true })
+    fetchMock.mockImplementation(async () => jsonResponse(openAICompatibleBody([[1, 2]])))
+
+    await embedKnowledgeForDeployment(
+      ['hello'],
+      {
+        model: 'text-embedding-3-small',
+        dimensions: 1536,
+        projectInputs: null,
+        workspaceId: 'workspace-1',
+      },
+      false
+    )
+
+    expect(mockGetBYOKKey).not.toHaveBeenCalledWith('workspace-1', 'openai')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://openrouter.ai/api/v1/embeddings',
+    ])
+  })
+
+  it('embeds with OpenAI rather than an Azure override the list leaves out', async () => {
+    allowProviders('openai')
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-test',
+      AZURE_OPENAI_ENDPOINT: 'https://example.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-10-21',
+      OPENAI_API_KEY: 'openai-test',
+      OPENROUTER_API_KEY: 'or-test',
+    })
+    fetchMock.mockImplementation(async () => jsonResponse(openAIBody([[1, 2]])))
+
+    await embed(['hello'], { model: 'text-embedding-3-small', projectInputs: null })
+    await embedKnowledgeForDeployment(
+      ['hello'],
+      { model: 'text-embedding-3-small', dimensions: 1536, projectInputs: null },
+      false
+    )
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.openai.com/v1/embeddings',
+      'https://api.openai.com/v1/embeddings',
+    ])
+  })
+})
+
 describe('knowledge embedding transport fallback', () => {
   const options = {
     model: 'text-embedding-3-small',
@@ -756,6 +858,33 @@ describe('knowledge embedding transport fallback', () => {
       expect.objectContaining({ name: 'EmbeddingQuotaExhaustedError', quotaExhausted: true })
     )
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the quota message when every concurrent batch exhausted credit', async () => {
+    const pending: Array<() => void> = []
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(() =>
+            resolve(
+              jsonResponse(
+                { error: { type: 'insufficient_quota', code: 'insufficient_quota' } },
+                429
+              )
+            )
+          )
+          if (pending.length === 2) for (const respond of pending) respond()
+        })
+    )
+
+    const error = await embed(
+      ['first', 'second'].map((label) => `${label} ${'word '.repeat(5000)}`),
+      { ...options, apiKey: 'exhausted-key' }
+    ).catch((caught) => caught)
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(error.message).toBe(EMBEDDING_QUOTA_EXHAUSTED_MESSAGE)
+    expect(isEmbeddingQuotaExhaustion(error)).toBe(true)
   })
 
   it('short-circuits later requests that use the exhausted credential', async () => {

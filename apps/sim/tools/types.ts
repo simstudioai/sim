@@ -587,6 +587,8 @@ export interface ToolHostingConfig<P = Record<string, unknown>> {
    * provider whose receipt arrives after the result. `falai` settles through fal's billing events.
    */
   exactCostSettlement?: 'falai'
+  /** Withholds the hosted key during a trial as well as on the free plan ({@link mayUseHostedKey}). */
+  refuseTrials?: boolean
   /** Pricing when using hosted key */
   pricing: ToolHostingPricing<P>
   /** Hosted key rate limit configuration (required for hosted key distribution) */

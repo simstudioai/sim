@@ -1,14 +1,21 @@
+import { createExecutionContext } from '@sim/testing'
+import { maskClientMock, maskClientMockFns } from '@sim/testing/mocks/mask-client.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkPasscode, confirmPerson } from '@/lib/internal/duo/operations'
+import { WriteStubPolicy } from '@/lib/workflows/dry-run'
 import { sampleToolOutput } from '@/lib/workflows/dry-run/samples'
+import type { ExecutionContext } from '@/executor/types'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { duoGetAuthStatusTool } from '@/tools/duo/get_auth_status'
 import { duoGetVerificationPushTool } from '@/tools/duo/get_verification_push'
 import { duoSendPushTool } from '@/tools/duo/send_push'
 import { readAuthOutcome, readPushOutcome } from '@/tools/duo/verification'
 import { duoVerifyPasscodeTool } from '@/tools/duo/verify_passcode'
+import { answerUnsentCall, unsentWriteFor } from '@/tools/side-effects'
 
 // The dry-run sample reads real output declarations.
 vi.unmock('@/tools/metadata-outputs')
+vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
 const AUTH = {
   accessToken: 'testtesttesttesttesttesttesttesttesttest',
@@ -197,6 +204,32 @@ describe('a dry run, which asks nobody', () => {
       )
     }
   )
+
+  /** With PII redaction on, a failed redaction drops the echo and leaves only the sample. */
+  it('never reports a push as verified when the redaction of its echo fails', async () => {
+    maskClientMockFns.mockMaskPIIBatchViaHttp.mockRejectedValueOnce(new Error('Presidio down'))
+    const params = { ...AUTH, username: 'ana', _context: { blockId: 'confirm' } }
+    const policy = new WriteStubPolicy({ workflowId: 'wf-1' })
+    const write = unsentWriteFor({
+      toolId: duoSendPushTool.id,
+      params,
+      executionContext: {
+        ...createExecutionContext({ workflowId: 'wf-1' }),
+        sideEffects: policy,
+        piiBlockOutputRedaction: { enabled: true, entityTypes: ['PERSON'], language: 'en' },
+      } as ExecutionContext,
+    })
+    if (!write) throw new Error('The policy sent the write')
+
+    const response = await answerUnsentCall(write, {
+      params,
+      registry: new ResolvedSecretTraceRegistry(),
+      describe: () => ({ body: { username: 'ana' } }),
+      echo: duoSendPushTool.dryRunOutput,
+    })
+
+    expect(response.output).toHaveProperty('verified', false)
+  })
 
   it('never reports a passcode as accepted', () => {
     expect(
