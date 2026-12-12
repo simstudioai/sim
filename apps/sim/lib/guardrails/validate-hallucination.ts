@@ -10,6 +10,7 @@ import { refuseResolvedSecretProjection } from '@/executor/utils/resolved-secret
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { executeProviderRequest } from '@/providers'
 import { isAbortError } from '@/providers/streaming-tool-loop-shared'
+import type { BedrockCredentialSession } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('HallucinationValidator')
@@ -40,6 +41,8 @@ export interface HallucinationValidationInput {
     bedrockAccessKeyId?: string
     bedrockSecretKey?: string
     bedrockRegion?: string
+    /** Signing keys of the saved AWS credential the guardrails operation authorized and resolved. */
+    bedrockSession?: BedrockCredentialSession
   }
   workflowId?: string
   workspaceId?: string
@@ -182,6 +185,7 @@ Evaluate the consistency and provide your score and reasoning in JSON format.`
         bedrockAccessKeyId: providerCredentials?.bedrockAccessKeyId,
         bedrockSecretKey: providerCredentials?.bedrockSecretKey,
         bedrockRegion: providerCredentials?.bedrockRegion,
+        bedrockSession: providerCredentials?.bedrockSession,
         workspaceId,
         abortSignal,
       },

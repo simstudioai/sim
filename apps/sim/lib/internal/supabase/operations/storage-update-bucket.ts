@@ -6,7 +6,7 @@ import type {
   SupabaseStorageUpdateBucketParams,
   SupabaseStorageUpdateBucketResponse,
 } from '@/tools/supabase/types'
-import { encodeStorageSegment, supabaseBaseUrl } from '@/tools/supabase/utils'
+import { encodeStorageSegment, supabaseAuthHeaders, supabaseBaseUrl } from '@/tools/supabase/utils'
 
 export const executeStorageUpdateBucketOperation: InternalToolOperationImplementation<
   SupabaseStorageUpdateBucketParams
@@ -18,8 +18,7 @@ export const executeStorageUpdateBucketOperation: InternalToolOperationImplement
     const baseUrl = supabaseBaseUrl(params.projectId)
     const bucket = encodeStorageSegment(params.bucket)
     const headers = {
-      apikey: params.apiKey,
-      Authorization: `Bearer ${params.apiKey}`,
+      ...supabaseAuthHeaders(params.apiKey),
       'Content-Type': 'application/json',
     }
     const hasValue = (value: unknown): boolean =>

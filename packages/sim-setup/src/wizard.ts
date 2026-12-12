@@ -51,7 +51,11 @@ async function handleExistingConfig(detection: Detection): Promise<'continue' | 
   return 'continue'
 }
 
-const LOW_DOCKER_MEM_GB = 6
+/**
+ * docker-compose.prod.yml caps the app container at 8G. Docker reports a VM set
+ * to 8 GB as about 7.7 GiB, so the threshold sits just under it.
+ */
+const LOW_DOCKER_MEM_GB = 7.5
 const LOW_DISK_GB = 15
 
 async function selectMode(detection: Detection, flags: WizardFlags): Promise<WizardMode> {
@@ -109,7 +113,7 @@ function warnLowSpecs(detection: Detection, mode: WizardMode): void {
     dockerMemGb < LOW_DOCKER_MEM_GB
   ) {
     p.log.warn(
-      `Docker's VM has only ${dockerMemGb}GB of memory${mode === 'k8s' ? ' — pods will likely sit Pending or OOM' : ' — containers may OOM'}. Raise it in Docker Desktop → Settings → Resources (8GB+ recommended).`
+      `Docker's VM has only ${dockerMemGb}GB of memory${mode === 'k8s' ? ' — pods will likely sit Pending or OOM' : ' — containers may OOM'}. Raise it to at least 8GB in Docker Desktop → Settings → Resources.`
     )
   }
   if ((mode === 'compose' || mode === 'k8s') && freeDiskGb !== null && freeDiskGb < LOW_DISK_GB) {
@@ -125,6 +129,10 @@ async function finalVerify(): Promise<void> {
 }
 
 export async function runWizard(flags: WizardFlags): Promise<void> {
+  p.requireTerminal('The setup wizard', [
+    `run ${theme.command('npx sim-setup')} in a terminal; over SSH, connect with ssh -t`,
+    'to script an install, write .env yourself and follow https://docs.sim.ai/platform/self-hosting/docker',
+  ])
   // Detection is ~600ms of subprocess work and the banner is ~600ms of animation
   // with nothing to do — overlap them so the spinner below usually resolves at once.
   const detecting = runDetection()

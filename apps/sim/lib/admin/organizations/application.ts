@@ -21,18 +21,20 @@ import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { toAdminSubscription } from '@/lib/admin/subscriptions/views'
 import {
-  createOrganizationWithOwner,
+  createOrganizationWithOwnerTx,
   ensureOrganizationSlugAvailable,
   OrganizationSlugInvalidError,
   OrganizationSlugTakenError,
   validateOrganizationSlugOrThrow,
 } from '@/lib/billing/organizations/create-organization'
+import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { transferOrganizationOwnership } from '@/lib/billing/organizations/membership'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   TERMINAL_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { DbOrTx } from '@/lib/db/types'
 import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource-cleanup'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
@@ -91,27 +93,32 @@ export const createAdminOrganization = defineAdminUseCase(
     const [owner] = await db.select({ id: user.id }).from(user).where(eq(user.id, ownerId)).limit(1)
     if (!owner) throw new OrchestrationError('not_found', 'Owner user not found')
 
-    const [existingMembership] = await db
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, ownerId))
-      .limit(1)
-    if (existingMembership) {
-      throw new OrchestrationError(
-        'validation',
-        'User is already a member of another organization. Users can only belong to one organization at a time.'
-      )
-    }
-
     const slug = requestedSlug?.trim() || slugify(name)
 
-    const { organizationId, memberId } = await createOrganizationWithOwner({
-      ownerUserId: ownerId,
-      name,
-      slug,
-    }).catch((error: unknown) => {
-      throw classifySlugError(error)
-    })
+    /**
+     * The membership check runs under the owner's billing identity lock, which every membership
+     * insert takes, so of two concurrent creates for one owner the second sees the first's
+     * membership here instead of failing on the `member.user_id` unique index.
+     */
+    const { organizationId, memberId } = await db
+      .transaction(async (tx) => {
+        await acquireUserBillingIdentityLock(tx, ownerId)
+        const [existingMembership] = await tx
+          .select({ organizationId: member.organizationId })
+          .from(member)
+          .where(eq(member.userId, ownerId))
+          .limit(1)
+        if (existingMembership) {
+          throw new OrchestrationError(
+            'validation',
+            'User is already a member of another organization. Users can only belong to one organization at a time.'
+          )
+        }
+        return createOrganizationWithOwnerTx(tx, { ownerUserId: ownerId, name, slug })
+      })
+      .catch((error: unknown) => {
+        throw classifySlugError(error)
+      })
 
     const [createdOrg] = await db
       .select()
@@ -218,6 +225,40 @@ export const updateAdminOrganization = defineAdminUseCase(
   }
 )
 
+/**
+ * Refuses while a live subscription references the organization. `subscription.reference_id` is
+ * polymorphic (a user id or an organization id), so it carries no foreign key and nothing
+ * cascades: deleting under a live subscription would strand it, and its Stripe billing, against a
+ * dangling id. Refuse instead of guessing whether to cancel.
+ *
+ * Scoped to non-terminal rows: a canceled row bills nobody, while a `trialing` one grants nothing
+ * yet is still live in Stripe. A null status is unknown, so it blocks.
+ */
+async function assertNoLiveOrganizationSubscription(
+  executor: DbOrTx,
+  organizationId: string
+): Promise<void> {
+  const [liveSubscription] = await executor
+    .select({ plan: subscription.plan })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.referenceId, organizationId),
+        or(
+          isNull(subscription.status),
+          not(inArray(subscription.status, TERMINAL_SUBSCRIPTION_STATUSES))
+        )
+      )
+    )
+    .limit(1)
+  if (liveSubscription) {
+    throw new OrchestrationError(
+      'conflict',
+      `Organization still has a "${liveSubscription.plan}" subscription. Cancel it before deleting the organization.`
+    )
+  }
+}
+
 export const deleteAdminOrganization = defineAdminUseCase(
   adminOrganizationOperations.delete,
   async ({ input, request }: AdminUseCaseArgs<{ organizationId: string; confirmSlug: string }>) => {
@@ -235,33 +276,7 @@ export const deleteAdminOrganization = defineAdminUseCase(
       )
     }
 
-    /**
-     * `subscription.reference_id` is polymorphic (a user id or an organization id), so it carries
-     * no foreign key and nothing cascades: deleting under a live subscription would strand it, and
-     * its Stripe billing, against a dangling id. Refuse instead of guessing whether to cancel.
-     *
-     * Scoped to non-terminal rows: a canceled row bills nobody, while a `trialing` one grants
-     * nothing yet is still live in Stripe. A null status is unknown, so it blocks.
-     */
-    const [liveSubscription] = await db
-      .select({ id: subscription.id, plan: subscription.plan })
-      .from(subscription)
-      .where(
-        and(
-          eq(subscription.referenceId, organizationId),
-          or(
-            isNull(subscription.status),
-            not(inArray(subscription.status, TERMINAL_SUBSCRIPTION_STATUSES))
-          )
-        )
-      )
-      .limit(1)
-    if (liveSubscription) {
-      throw new OrchestrationError(
-        'conflict',
-        `Organization still has a "${liveSubscription.plan}" subscription. Cancel it before deleting the organization.`
-      )
-    }
+    await assertNoLiveOrganizationSubscription(db, organizationId)
 
     const [memberCountRow] = await db
       .select({ value: count() })
@@ -277,6 +292,12 @@ export const deleteAdminOrganization = defineAdminUseCase(
      */
     const { detachedWorkspaceIds, auditEntries } = await db.transaction(async (tx) => {
       const detached = await detachOrganizationWorkspacesTx(tx, organizationId)
+      /**
+       * Checked again now that the detach holds the organization lock, which subscription
+       * transfers, enterprise provisioning and sponsored team issues also take: one they attached
+       * since the check above would otherwise outlive the organization.
+       */
+      await assertNoLiveOrganizationSubscription(tx, organizationId)
       await enqueueOrganizationResourceCleanup(tx, organizationId)
       await tx.delete(organization).where(eq(organization.id, organizationId))
       return detached

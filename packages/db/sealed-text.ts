@@ -1,12 +1,13 @@
 import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isFalsyEnv } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 
 /** Operators read the key id and the sealing state from this report, so it logs at any configured level. */
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
-const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS is false'
+const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
 const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 let reportedUnusableKey = false
@@ -25,14 +26,13 @@ export function readEncryptionKey(): Buffer {
 }
 
 function isWriteSealingOptedOut(): boolean {
-  const flag = process.env.ENCRYPT_ACCOUNT_TOKENS?.trim().toLowerCase()
-  return flag === 'false' || flag === '0'
+  return isFalsyEnv(process.env.ENCRYPT_ACCOUNT_TOKENS)
 }
 
 /**
  * Why this process writes account tokens unsealed, or null when it seals them. Sealing is on
  * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_ACCOUNT_TOKENS` opts
- * out with `false` or `0`.
+ * out with `false`, `0`, `no`, or `off`.
  */
 export function accountTokenSealingDisabledReason(): string | null {
   if (isWriteSealingOptedOut()) return OPTED_OUT_REASON

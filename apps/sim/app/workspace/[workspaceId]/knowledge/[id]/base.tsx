@@ -41,6 +41,7 @@ import { format } from 'date-fns'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { getDocumentIcon } from '@/components/icons/document-icons'
+import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
 import {
   ALL_TAG_SLOTS,
   type AllTagSlot,
@@ -401,6 +402,34 @@ export function KnowledgeBase({
     onClear: onClearSort,
   } = useUrlSort(kbDocumentSortParams, documentFiltersUrlKeys)
 
+  /**
+   * A selection belongs to the rows it was made from, so changing what the
+   * list shows drops it. The raw and debounced search both count: a selection
+   * made in between would be of rows about to be replaced.
+   */
+  const listView = JSON.stringify([
+    id,
+    searchQuery.trim(),
+    debouncedSearchQuery.trim(),
+    enabledFilter,
+    activeTagFilters,
+    currentPage,
+    sortColumn,
+    sortDirection,
+  ])
+  const [selectionView, setSelectionView] = useState(listView)
+  if (selectionView !== listView) {
+    setSelectionView(listView)
+    setSelectedDocuments(new Set())
+    setIsSelectAllMode(false)
+    setShowBulkDeleteModal(false)
+  }
+  const bulkFilter: BulkDocumentFilter = {
+    enabledFilter,
+    search: debouncedSearchQuery.trim(),
+    tagFilters: activeTagFilters,
+  }
+
   const setEnabledFilter = useCallback(
     (value: 'all' | 'enabled' | 'disabled') => {
       void setDocumentFilters({ enabled: value, page: 1 })
@@ -712,15 +741,12 @@ export function KnowledgeBase({
    * Handles selecting/deselecting all documents
    */
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedDocuments(new Set(documents.map((doc) => doc.id)))
-    } else {
-      setSelectedDocuments(new Set())
-      setIsSelectAllMode(false)
-    }
+    setIsSelectAllMode(false)
+    setSelectedDocuments(new Set(checked ? documents.map((doc) => doc.id) : []))
   }
 
-  const isAllSelected = documents.length > 0 && selectedDocuments.size === documents.length
+  const isAllSelected =
+    documents.length > 0 && documents.every((doc) => selectedDocuments.has(doc.id))
 
   /**
    * Handles clicking on a document row to navigate to detail view
@@ -772,8 +798,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'enable',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -819,8 +844,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'disable',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -858,7 +882,7 @@ export function KnowledgeBase({
   }
 
   const handleBulkDelete = () => {
-    if (selectedDocuments.size === 0) return
+    if (selectedDocumentCount === 0) return
     setShowBulkDeleteModal(true)
   }
 
@@ -868,8 +892,7 @@ export function KnowledgeBase({
         {
           knowledgeBaseId: id,
           operation: 'delete',
-          selectAll: true,
-          enabledFilter: enabledFilter,
+          filter: bulkFilter,
         },
         {
           onSuccess: (result) => {
@@ -887,7 +910,10 @@ export function KnowledgeBase({
 
     const documentsToDelete = documents.filter((doc) => selectedDocuments.has(doc.id))
 
-    if (documentsToDelete.length === 0) return
+    if (documentsToDelete.length === 0) {
+      setShowBulkDeleteModal(false)
+      return
+    }
 
     bulkDocumentMutation(
       {
@@ -918,7 +944,7 @@ export function KnowledgeBase({
       ? 0
       : pagination.total
     : selectedDocumentsList.filter((doc) => !doc.enabled).length
-  const selectedDocumentCount = isSelectAllMode ? pagination.total : selectedDocuments.size
+  const selectedDocumentCount = isSelectAllMode ? pagination.total : selectedDocumentsList.length
 
   const handleDocumentContextMenu = useCallback(
     (e: React.MouseEvent, docId: string) => {
@@ -1079,8 +1105,6 @@ export function KnowledgeBase({
               <Chip
                 onClick={() => {
                   setEnabledFilter('all')
-                  setSelectedDocuments(new Set())
-                  setIsSelectAllMode(false)
                 }}
               >
                 Clear
@@ -1093,8 +1117,6 @@ export function KnowledgeBase({
             onChange={(value) => {
               if (value !== 'all' && value !== 'enabled' && value !== 'disabled') return
               setEnabledFilter(value)
-              setSelectedDocuments(new Set())
-              setIsSelectAllMode(false)
             }}
             align='start'
             fullWidth
@@ -1106,8 +1128,6 @@ export function KnowledgeBase({
           onChange={(entries) => {
             setTagFilterEntries(entries)
             setCurrentPage(1)
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
           }}
         />
       </AutoWidthPanel>
@@ -1164,8 +1184,6 @@ export function KnowledgeBase({
               label: `Status: ${enabledFilter === 'enabled' ? 'Enabled' : 'Disabled'}`,
               onRemove: () => {
                 setEnabledFilter('all')
-                setSelectedDocuments(new Set())
-                setIsSelectAllMode(false)
               },
             },
           ]
@@ -1178,8 +1196,6 @@ export function KnowledgeBase({
             const updated = tagFilterEntries.filter((e) => e.id !== f.id)
             setTagFilterEntries(updated)
             setCurrentPage(1)
-            setSelectedDocuments(new Set())
-            setIsSelectAllMode(false)
           },
         })
         return acc
@@ -1212,7 +1228,7 @@ export function KnowledgeBase({
     onSelectRow: handleSelectDocument,
     onSelectAll: handleSelectAll,
     isAllSelected,
-    disabled: !userPermissions.canEdit,
+    disabled: !userPermissions.canEdit || isPlaceholderDocuments,
   }
 
   const documentRows: ResourceRow[] = useMemo(
@@ -1350,7 +1366,7 @@ export function KnowledgeBase({
               className={
                 totalPages > 1 ? 'bottom-[max(72px,env(safe-area-inset-bottom))]' : undefined
               }
-              selectedCount={selectedDocuments.size}
+              selectedCount={selectedDocumentsList.length}
               onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
               onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
               onDelete={handleBulkDelete}
@@ -1360,7 +1376,7 @@ export function KnowledgeBase({
               totalCount={pagination.total}
               isAllPageSelected={isAllSelected}
               isAllSelected={isSelectAllMode}
-              onSelectAll={() => setIsSelectAllMode(true)}
+              onSelectAll={isPlaceholderDocuments ? undefined : () => setIsSelectAllMode(true)}
               onClearSelectAll={() => {
                 setIsSelectAllMode(false)
                 setSelectedDocuments(new Set())

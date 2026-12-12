@@ -11,6 +11,7 @@ export const INTERNAL_USAGE_LOG_SOURCES = [
   'voice-output',
   'api-tool',
   'workflow-test',
+  'meeting',
 ] as const
 
 export type InternalUsageLogSource = (typeof INTERNAL_USAGE_LOG_SOURCES)[number]
@@ -43,6 +44,11 @@ const INTERNAL_TO_BILLING_SOURCE = {
   'voice-output': 'voice-output',
   'api-tool': 'api-tool',
   'workflow-test': 'workflow',
+  /**
+   * Published as voice input, which it is, until meeting notes are released.
+   * meetings-launch: give it its own source at launch.
+   */
+  meeting: 'voice-input',
 } as const satisfies Record<InternalUsageLogSource, BillingUsageLogSource>
 
 const INTERNAL_USAGE_LOG_SOURCE_SET = new Set<string>(INTERNAL_USAGE_LOG_SOURCES)
@@ -54,7 +60,7 @@ const BILLING_TO_INTERNAL_SOURCES = {
   mcp_copilot: ['mcp_copilot'],
   mothership_block: ['mothership_block'],
   'knowledge-base': ['knowledge-base'],
-  'voice-input': ['voice-input'],
+  'voice-input': ['voice-input', 'meeting'],
   enrichment: ['enrichment'],
   'voice-output': ['voice-output'],
   'api-tool': ['api-tool'],

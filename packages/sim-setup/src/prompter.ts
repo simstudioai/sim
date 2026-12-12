@@ -1,4 +1,5 @@
 import * as clack from '@clack/prompts'
+import { SetupError } from './errors'
 import { exitWith } from './terminal'
 import { isRich, theme } from './theme'
 
@@ -27,6 +28,14 @@ function formatOptions<T extends string>(options: SelectOption<T>[]) {
       hint: isRich() ? theme.muted(option.hint) : option.hint,
     }
   })
+}
+
+/**
+ * Fails fast when no one can answer a prompt: without a terminal on stdin, a
+ * prompt waits forever in CI, a pipe, or `ssh` without `-t`.
+ */
+export function requireTerminal(action: string, hints: string[]): void {
+  if (!process.stdin.isTTY) throw new SetupError(`${action} needs an interactive terminal.`, hints)
 }
 
 export async function select<T extends string>(params: {

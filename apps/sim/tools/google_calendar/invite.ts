@@ -37,7 +37,7 @@ async function inviteAttendees(
     throw new Error('Existing event is missing required fields (start or end)')
   }
 
-  const newAttendeeList = normalizeAttendees(params?.attendees).map((attendee) => attendee.email)
+  const newAttendeeList = normalizeAttendees(params?.attendees)
   const existingAttendees: CalendarAttendee[] = existingEvent.attendees ?? []
   const shouldReplace =
     params?.replaceExisting === true || String(params?.replaceExisting) === 'true'
@@ -47,16 +47,19 @@ async function inviteAttendees(
   )
   const newAttendeesAdded = shouldReplace
     ? newAttendeeList.length
-    : newAttendeeList.filter((email) => !existingEmails.has(email.toLowerCase())).length
+    : newAttendeeList.filter(({ email }) => !existingEmails.has(email.toLowerCase())).length
 
   let finalAttendees: CalendarAttendee[]
   if (shouldReplace) {
-    finalAttendees = newAttendeeList.map((email) => ({ email, responseStatus: 'needsAction' }))
+    finalAttendees = newAttendeeList.map((attendee) => ({
+      ...attendee,
+      responseStatus: 'needsAction',
+    }))
   } else {
     finalAttendees = [...existingAttendees]
-    for (const email of newAttendeeList) {
-      if (!existingEmails.has(email.toLowerCase())) {
-        finalAttendees.push({ email, responseStatus: 'needsAction' })
+    for (const attendee of newAttendeeList) {
+      if (!existingEmails.has(attendee.email.toLowerCase())) {
+        finalAttendees.push({ ...attendee, responseStatus: 'needsAction' })
       }
     }
   }

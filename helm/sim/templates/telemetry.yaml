@@ -7,8 +7,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-otel-config
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 data:
   otel-config.yaml: |
     receivers:
@@ -99,19 +98,16 @@ metadata:
   name: {{ include "sim.fullname" . }}-otel-collector
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 spec:
   replicas: {{ .Values.telemetry.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: telemetry
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "sim.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: telemetry
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 8 }}
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
@@ -193,8 +189,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-otel-collector
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 spec:
   type: {{ .Values.telemetry.service.type }}
   ports:
@@ -211,6 +206,5 @@ spec:
       targetPort: health
       protocol: TCP
   selector:
-    {{- include "sim.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: telemetry
+    {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 4 }}
 {{- end }}

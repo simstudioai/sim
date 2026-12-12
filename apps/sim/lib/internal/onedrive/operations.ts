@@ -1,11 +1,8 @@
-import type { Readable } from 'node:stream'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import * as XLSX from 'xlsx'
 import {
-  createPinnedConnectionPool,
-  type PinnedConnectionPool,
   type SecureFetchResponse,
   secureFetchWithPinnedIP,
   secureFetchWithValidation,
@@ -17,6 +14,11 @@ import {
   readResponseTextWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import {
+  DRIVE_UPLOAD_FRAGMENT_BYTES,
+  GraphUploadSessionError,
+  uploadToGraphSession,
+} from '@/lib/internal/microsoft-graph/upload-session'
 import { OneDriveOperationError } from '@/lib/internal/onedrive/errors'
 import type { OneDriveUploadInput } from '@/lib/internal/onedrive/schema'
 import {
@@ -49,9 +51,6 @@ import {
 
 const MAX_GRAPH_JSON_BYTES = 2 * 1024 * 1024
 const MAX_SIMPLE_UPLOAD_BYTES = 250 * 1024 * 1024
-/** 32 × 320 KiB: inside Graph's recommended 5-10 MiB fragment size. */
-const UPLOAD_FRAGMENT_BYTES = 32 * 320 * 1024
-const SESSION_CANCEL_TIMEOUT_MS = 10_000
 const MAX_EXCEL_CELLS = 1_000_000
 const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -158,13 +157,12 @@ async function graphRequest(
   url: string,
   init: Omit<Parameters<typeof secureFetchWithValidation>[1], 'profile'>,
   label: string,
-  signal?: AbortSignal,
-  profile: 'configuredEndpoint' | 'contentFetch' = 'configuredEndpoint'
+  signal?: AbortSignal
 ): Promise<SecureFetchResponse> {
   signal?.throwIfAborted()
   return secureFetchWithValidation(
     url,
-    { ...init, profile, maxResponseBytes: MAX_GRAPH_JSON_BYTES, signal },
+    { ...init, profile: 'configuredEndpoint', maxResponseBytes: MAX_GRAPH_JSON_BYTES, signal },
     label
   )
 }
@@ -496,14 +494,9 @@ async function uploadFailure(
 }
 
 /**
- * Uploads a stored file through a Graph upload session, streaming it from storage one fragment
- * at a time so a multi-GB file is never held in memory.
- *
- * Graph requires each fragment except the last to be a multiple of 320 KiB, under 60 MiB, sent in
- * order, with the same total size in every `Content-Range`, and without an `Authorization` header
- * (the session URL is pre-authenticated). Simple upload replaces an existing file by default while
- * an upload session fails, so an unset conflict behavior is sent as `replace` to keep both paths
- * the same.
+ * Uploads a stored file through a Graph upload session, streaming it from storage so a multi-GB
+ * file is never held in memory. Simple upload replaces an existing file by default while an upload
+ * session fails, so an unset conflict behavior is sent as `replace` to keep both paths the same.
  *
  * @see https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession
  */
@@ -531,59 +524,29 @@ async function uploadInSession(
   if (typeof session.uploadUrl !== 'string') {
     throw new OneDriveOperationError('Microsoft Graph returned no upload session URL', 502)
   }
-  const uploadUrl = session.uploadUrl
 
-  // One keep-alive connection for every fragment instead of a TLS handshake per 10 MiB.
-  const connectionPool = createPinnedConnectionPool()
   try {
-    const stream = await downloadFileStream({
-      key: userFile.key,
-      context: resolveTrustedFileContext(userFile.key, userFile.context),
-    })
-    try {
-      const fragments = fragmentsOf(stream, UPLOAD_FRAGMENT_BYTES)
-      let offset = 0
-      for (let next = await fragments.next(); !next.done; next = await fragments.next()) {
-        const fragment = next.value
-        const end = offset + fragment.length - 1
-        const isLast = end === totalBytes - 1
-        // Graph commits the file on the fragment that reaches the declared total, so confirm the
-        // stored object has nothing past it before sending that fragment.
-        if (end >= totalBytes || (isLast && !(await fragments.next()).done)) {
-          throw new OneDriveOperationError('Stored file is larger than its recorded size', 500)
-        }
-        const response = await uploadSessionRequest(
-          uploadUrl,
-          {
-            method: 'PUT',
-            headers: { 'Content-Range': `bytes ${offset}-${end}/${totalBytes}` },
-            body: fragment,
-            connectionPool,
-          },
-          context.signal
-        )
-        offset = end + 1
-        if (!response.ok) throw await uploadFailure(response, context.signal)
-        if (!isLast) {
-          await response.body?.cancel()
-          continue
-        }
-        if (response.status === 202) {
-          await response.body?.cancel()
-          throw new OneDriveOperationError('OneDrive did not finish the upload', 502)
-        }
-        return oneDriveFileData(await readGraphJson(response, context.signal))
-      }
-      throw new OneDriveOperationError('Stored file is smaller than its recorded size', 500)
-    } finally {
-      stream.destroy()
-    }
+    return oneDriveFileData(
+      await uploadToGraphSession({
+        uploadUrl: session.uploadUrl,
+        content: storedFileBytes(userFile),
+        totalBytes,
+        fragmentBytes: DRIVE_UPLOAD_FRAGMENT_BYTES,
+        signal: context.signal,
+      })
+    )
   } catch (error) {
-    await cancelUploadSession(uploadUrl, connectionPool, context)
-    throw error
-  } finally {
-    connectionPool.destroy()
+    if (!(error instanceof GraphUploadSessionError)) throw error
+    throw new OneDriveOperationError(`OneDrive upload failed: ${error.message}`, error.status)
   }
+}
+
+/** Streams a stored file's bytes. Iteration that stops early destroys the underlying stream. */
+async function* storedFileBytes(userFile: UserFile): AsyncGenerator<Buffer> {
+  yield* await downloadFileStream({
+    key: userFile.key,
+    context: resolveTrustedFileContext(userFile.key, userFile.context),
+  })
 }
 
 /** Size of the stored object itself, which the upload session must declare exactly. */
@@ -595,61 +558,6 @@ async function storedObjectSize(userFile: UserFile, signal?: AbortSignal): Promi
   signal?.throwIfAborted()
   if (!stored) throw new OneDriveOperationError('File not found', 404)
   return stored.size
-}
-
-/**
- * A request to a session's upload URL. The URL comes out of a Graph response rather than from
- * configuration and is pre-authenticated, so it is judged as content and carries no token.
- */
-function uploadSessionRequest(
-  uploadUrl: string,
-  init: Omit<Parameters<typeof secureFetchWithValidation>[1], 'profile'>,
-  signal?: AbortSignal
-): Promise<SecureFetchResponse> {
-  return graphRequest(uploadUrl, init, 'uploadSessionUrl', signal, 'contentFetch')
-}
-
-/** Splits a byte stream into fragments of exactly `size` bytes, plus a shorter final one. */
-async function* fragmentsOf(stream: Readable, size: number): AsyncGenerator<Buffer> {
-  let fragment = Buffer.allocUnsafe(size)
-  let filled = 0
-  for await (const chunk of stream) {
-    const data: Buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-    let read = 0
-    while (read < data.length) {
-      const copied = data.copy(fragment, filled, read)
-      filled += copied
-      read += copied
-      if (filled === size) {
-        yield fragment
-        fragment = Buffer.allocUnsafe(size)
-        filled = 0
-      }
-    }
-  }
-  if (filled > 0) yield fragment.subarray(0, filled)
-}
-
-async function cancelUploadSession(
-  uploadUrl: string,
-  connectionPool: PinnedConnectionPool,
-  context: OneDriveOperationContext
-) {
-  try {
-    // Runs after a failure or a cancelled run, so it gets its own short deadline instead of the
-    // run's signal; otherwise the session and its fragments linger until Graph expires them.
-    const response = await uploadSessionRequest(
-      uploadUrl,
-      { method: 'DELETE', connectionPool },
-      AbortSignal.timeout(SESSION_CANCEL_TIMEOUT_MS)
-    )
-    await response.body?.cancel()
-  } catch (error) {
-    logger.warn('Failed to cancel OneDrive upload session', {
-      error: getErrorMessage(error),
-      requestId: context.requestId,
-    })
-  }
 }
 
 async function fetchGraph(

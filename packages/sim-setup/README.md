@@ -132,6 +132,13 @@ specific installation.
 remove containers and bring the same installation back later. `reset` is a
 destructive fresh start and asks for confirmation before deleting data.
 
+`update`, `down`, and `reset` ask before acting. Pass `--yes` to confirm up
+front; without an interactive terminal (CI, a pipe, `ssh` without `-t`) they
+refuse to run unless you do. The setup wizard and `add` always need a terminal.
+
+`status` exits with code 1 when no installation is found or the app or realtime
+is not healthy, so scripts can rely on it.
+
 ### Check configuration
 
 `config` reports which effective configuration sources, capabilities, and OAuth
@@ -142,7 +149,10 @@ npx sim-setup config
 ```
 
 `doctor` validates environment files, required values, cross-service
-consistency, and live dependencies:
+consistency, and live dependencies. When the app is running and `CRON_SECRET`
+is set, the database, migrations, Redis, and realtime results come from the
+app's own self-check; otherwise doctor probes them from the host. It exits with
+code 1 when any check fails:
 
 ```bash
 npx sim-setup doctor

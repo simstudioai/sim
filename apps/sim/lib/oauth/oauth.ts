@@ -253,14 +253,16 @@ const MICROSOFT_AD_DEFAULT_TOOL_SCOPES = [
 
 /**
  * Microsoft Graph permissions that `User.ReadWrite.All` does not cover: setting a password
- * profile, and restoring or permanently deleting users. Optional, so an account connected before
- * Sim requested them stays valid; only Set Password and user restores fail for it until it is
- * reconnected.
+ * profile, restoring or permanently deleting users, and risky users. Optional, so an account
+ * connected before Sim requested them stays valid; only Set Password, user restores, and the risky
+ * user tools fail for it until it is reconnected.
  * @see https://learn.microsoft.com/en-us/graph/permissions-reference
  */
 const MICROSOFT_AD_OPTIONAL_SCOPES = [
   'User-PasswordProfile.ReadWrite.All',
   'User.DeleteRestore.All',
+  'IdentityRiskyUser.Read.All',
+  'IdentityRiskyUser.ReadWrite.All',
 ]
 
 /**

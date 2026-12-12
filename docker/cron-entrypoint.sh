@@ -8,9 +8,8 @@ set -eu
 if [ -z "${CRON_SECRET:-}" ]; then
   echo "sim-cron: CRON_SECRET is not set — background jobs are disabled." >&2
   echo "sim-cron:" >&2
-  echo "sim-cron: Scheduled workflows, polling triggers (Gmail, Outlook, IMAP," >&2
-  echo "sim-cron: RSS, Drive, Sheets, Calendar, HubSpot), knowledge base connector" >&2
-  echo "sim-cron: syncs, and data drains will not run until it is configured." >&2
+  echo "sim-cron: Scheduled workflows, polling triggers, knowledge base connector" >&2
+  echo "sim-cron: syncs and other background jobs will not run until it is configured." >&2
   echo "sim-cron:" >&2
   echo "sim-cron: Add this to the .env file next to docker-compose.prod.yml," >&2
   echo "sim-cron: then run: docker compose -f docker-compose.prod.yml up -d" >&2

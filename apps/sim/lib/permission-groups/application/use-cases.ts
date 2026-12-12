@@ -5,6 +5,7 @@ import {
   type PermissionGroupOrganizationInput,
 } from '@/lib/permission-groups/application/authorized-permission-group-use-case'
 import { permissionGroupOperations } from '@/lib/permission-groups/application/operations'
+import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   createPermissionGroupRecord,
@@ -33,12 +34,18 @@ import { getGroupWorkspaces } from '@/lib/permission-groups/repository'
 
 export const listPermissionGroups = defineAuthorizedPermissionGroupUseCase({
   operation: permissionGroupOperations.list,
-  execute: ({
+  async execute({
     input,
   }: {
     input: PermissionGroupOrganizationInput &
       PermissionGroupListOptions<PermissionGroupSortBy> & { search?: string }
-  }) => listPermissionGroupRecords(input.organizationId, input),
+  }) {
+    const [page, unavailableFeatures] = await Promise.all([
+      listPermissionGroupRecords(input.organizationId, input),
+      listUnavailableFeatures(input.organizationId),
+    ])
+    return { ...page, unavailableFeatures }
+  },
 })
 
 export const getPermissionGroup = defineAuthorizedPermissionGroupUseCase({

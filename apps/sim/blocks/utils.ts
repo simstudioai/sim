@@ -18,6 +18,7 @@ import type {
 } from '@/blocks/types'
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -303,15 +304,33 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
 }
 
 /**
+ * The deployment's default model wherever the caller runs: resolved from the server's settings
+ * on the server, and read off the server-projected deployment shape in the browser, where those
+ * settings are absent.
+ */
+function getDeploymentDefaultModel(): string {
+  if (typeof window === 'undefined') return resolveDeploymentDefaultModel()
+  return getDeploymentShape().defaultModel ?? DEFAULT_BLOCK_MODEL
+}
+
+/**
  * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
- * where the field offers it, then the field's declared default. A caller takes the first one
- * the workspace's permission group allows, so a group that denies Auto still gets a model.
- * Self-hosted deployments have no Auto, so they keep the declared default.
+ * where the field offers it, then the field's declared default. A declared default that is
+ * the built-in one stands for the deployment's default (`DEFAULT_MODEL`). A caller takes the
+ * first one the workspace's permission group allows, so a group that denies Auto still gets
+ * a model. Self-hosted deployments have no Auto, so they keep the declared default.
  */
 export function getModelFieldDefaults(
   subBlock: Pick<SubBlockConfig, 'id' | 'options' | 'defaultValue'>
 ): string[] {
-  const declared = typeof subBlock.defaultValue === 'string' ? [subBlock.defaultValue] : []
+  const declared =
+    typeof subBlock.defaultValue === 'string'
+      ? [
+          subBlock.defaultValue === DEFAULT_BLOCK_MODEL
+            ? getDeploymentDefaultModel()
+            : subBlock.defaultValue,
+        ]
+      : []
   return getDeploymentShape().hosted && offersAutoModel(subBlock)
     ? [SIM_AUTO_MODEL_ID, ...declared]
     : declared
@@ -505,7 +524,7 @@ const SERIALIZATION_FALLBACK_PROVIDER: ProviderId = 'openai'
  * still hold a `<variable.x>` reference, it may be sim-auto, which has no provider until
  * the model router resolves it, and gateway providers (OpenRouter, vLLM, LiteLLM, Ollama, …)
  * are deliberately absent from that map even when the model id is perfectly valid. The
- * first two answer as {@link DEFAULT_BLOCK_MODEL}; anything else is left to
+ * first two answer as the deployment's default model; anything else is left to
  * `getProviderFromModel`, which defaults an unrecognised id to `ollama` rather than
  * failing with an error the user cannot act on.
  *
@@ -518,7 +537,7 @@ export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
     typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
       ? model
-      : DEFAULT_BLOCK_MODEL
+      : getDeploymentDefaultModel()
 
   try {
     return getProviderFromModel(candidate)

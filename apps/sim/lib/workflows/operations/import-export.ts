@@ -23,7 +23,8 @@ import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowImportExport')
 
-function unwrapWorkflowExportEnvelope(data: unknown): unknown {
+/** The export payload inside an API response's `{ data }` envelope, or `data` itself when unwrapped. */
+export function unwrapWorkflowExportEnvelope(data: unknown): unknown {
   if (!isRecordLike(data)) {
     return data
   }

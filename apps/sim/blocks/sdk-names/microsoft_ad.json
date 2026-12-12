@@ -7,6 +7,7 @@
     "add_user_app_role_assignment": "grantAppRoleToUser",
     "assign_group_license": "assignGroupLicense",
     "assign_license": "assignLicense",
+    "confirm_user_compromised": "confirmUserCompromised",
     "create_group": "createGroup",
     "create_role_assignment": "createRoleAssignment",
     "create_temporary_access_pass": "createTemporaryAccessPass",
@@ -14,6 +15,7 @@
     "delete_group": "deleteGroup",
     "delete_role_assignment": "deleteRoleAssignment",
     "delete_user": "deleteUser",
+    "dismiss_user_risk": "dismissUserRisk",
     "get_conditional_access_policy": "getConditionalAccessPolicy",
     "get_device": "getDevice",
     "get_group": "getGroup",
@@ -30,6 +32,7 @@
     "list_group_members": "listGroupMembers",
     "list_group_owners": "listGroupOwners",
     "list_groups": "listGroups",
+    "list_risky_users": "listRiskyUsers",
     "list_role_assignments": "listRoleAssignments",
     "list_role_definitions": "listRoleDefinitions",
     "list_service_principal_app_role_assignments": "listApplicationAssignments",
@@ -54,5 +57,13 @@
     "set_password": "setPassword",
     "update_group": "updateGroup",
     "update_user": "updateUser"
+  },
+  "triggers": {
+    "microsoft_ad_poller": "poller"
+  },
+  "paramAliases": {
+    "trigger": {
+      "oauthCredential": "credential"
+    }
   }
 }

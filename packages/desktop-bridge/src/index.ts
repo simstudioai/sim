@@ -1064,6 +1064,8 @@ export interface DesktopPreferences {
   quickChatShortcut?: QuickChatShortcut | null
   /** False when another app already holds `quickChatShortcut`, so pressing it reaches that app. */
   quickChatShortcutAvailable?: boolean
+  /** Present only while this person can record meetings on this device. */
+  meetingShortcuts?: Record<MeetingShortcutAction, DesktopMeetingShortcut>
   /**
    * Appearance used by browser pages on this device. `app` follows Sim's
    * current preference; explicit values override it.
@@ -1077,6 +1079,34 @@ export interface DesktopPreferences {
   terminalTheme: TerminalAppearanceTheme
   /** Default canvas zoom used by current and future built-in terminal tabs. */
   terminalDefaultZoom: DesktopZoomPercent
+}
+
+/** Accelerators the meeting shortcuts can be bound to; the user picks them in desktop settings. */
+export const MEETING_SHORTCUTS = {
+  /** Starts or stops recording. */
+  record: ['Control+Alt+R', 'Control+Shift+R', 'Control+Alt+Command+R'],
+  /** Shrinks the meeting to its pill, then hides or shows that. */
+  hide: ['Control+Alt+H', 'Control+Shift+H', 'Control+Alt+Command+H'],
+} as const
+
+export type MeetingShortcutAction = keyof typeof MEETING_SHORTCUTS
+export type MeetingShortcut = (typeof MEETING_SHORTCUTS)[MeetingShortcutAction][number]
+
+export function isMeetingShortcutAction(value: unknown): value is MeetingShortcutAction {
+  return value === 'record' || value === 'hide'
+}
+
+export function isMeetingShortcut(
+  action: MeetingShortcutAction,
+  value: unknown
+): value is MeetingShortcut {
+  return (MEETING_SHORTCUTS[action] as readonly unknown[]).includes(value)
+}
+
+interface DesktopMeetingShortcut {
+  shortcut: MeetingShortcut | null
+  /** False when another app already holds the shortcut, so pressing it reaches that app. */
+  available: boolean
 }
 
 /** Accelerators the quick chat window can be bound to; the user picks one in desktop settings. */
@@ -1180,6 +1210,11 @@ interface SimDesktopSettingsApi {
    * installed shells that predate quick chat.
    */
   setQuickChatShortcut?(shortcut: QuickChatShortcut | null): Promise<DesktopPreferences>
+  /** Binds a meeting shortcut, or unbinds it with null. Optional for shells without meetings. */
+  setMeetingShortcut?(
+    action: MeetingShortcutAction,
+    shortcut: MeetingShortcut | null
+  ): Promise<DesktopPreferences>
   /** Optional for installed shells that predate the explicit full-file-access setting. */
   setFullFileAccess?(enabled: boolean): Promise<DesktopPreferences>
   /** Keeps settings in sync when folder consent changes access in the native shell. */
@@ -1306,6 +1341,165 @@ interface SimDesktopExecutorApi {
   getDevice(): Promise<DesktopExecutorDevice | null>
 }
 
+/** One side of a meeting: this Mac's microphone, or the sound of everyone else in the call. */
+export type DesktopMeetingTrack = 'me' | 'others'
+
+/**
+ * - `starting`: being opened.
+ * - `live`: being transcribed.
+ * - `reconnecting`: heard, but speech-to-text is out of reach.
+ * - `failed`: not heard at all; the recording goes on with the other track.
+ */
+export type DesktopMeetingTrackStatus = 'starting' | 'live' | 'reconnecting' | 'failed'
+
+/** Why a recording ended or paused by itself. */
+export type DesktopMeetingNotice =
+  | 'signed_out'
+  | 'out_of_usage'
+  | 'access_removed'
+  | 'stopped_elsewhere'
+  | 'deleted'
+  | 'ended'
+  | 'capture_failed'
+  | 'time_limit'
+  | 'call_ended'
+  /** Paused because the Mac went to sleep, or stopped because it slept for long. */
+  | 'sleep_paused'
+  | 'sleep_stopped'
+  | 'transcription_unavailable'
+
+/** The meeting this Mac is recording, or the last one it recorded. */
+export interface DesktopMeetingRecording {
+  organizationId: string
+  meetingId: string
+  title: string
+  /** `saving` while the Mac still holds lines Sim has not stored. */
+  phase: 'recording' | 'paused' | 'saving' | 'stopped'
+  startedAt: string
+  /** Time since the meeting first started, when this state was sent, or up to its Stop. */
+  elapsedMs: number
+  /** Goes up each time the meeting is resumed after a stop. */
+  capture: number
+  tracks: Record<DesktopMeetingTrack, DesktopMeetingTrackStatus>
+  /** Whether lines are reaching Sim; they are kept on this Mac until they do. */
+  connection: 'online' | 'reconnecting'
+  unsentLines: number
+  /** This Mac cannot save those lines, so they are lost if Sim quits first. */
+  cannotSave?: boolean
+  notice: DesktopMeetingNotice | null
+  /** `still_recording` is answered with `keepRecording`; `stopping_soon` only informs. */
+  prompt: 'still_recording' | 'stopping_soon' | null
+  /** Until when a stopped meeting can be resumed, or null when it cannot. */
+  resumableUntil: string | null
+}
+
+/** Why a recording could not be started or resumed. */
+export type DesktopMeetingRefusal =
+  /** The person chose not to, when reminded to tell the others. */
+  | 'cancelled'
+  | 'already_recording'
+  | 'recording_elsewhere'
+  | 'not_resumable'
+  | 'signed_out'
+  | 'out_of_usage'
+  | 'access_removed'
+  | 'rate_limited'
+  | 'offline'
+  | 'failed'
+
+export type DesktopMeetingActionResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason: DesktopMeetingRefusal
+      /** The recording in the way, for `recording_elsewhere`; start with `takeover` to end it. */
+      activeMeeting?: { id: string; title: string; startedAt: string; onThisDevice: boolean }
+    }
+
+export interface DesktopMeetingStart {
+  organizationId: string
+  /** Ends the recording in the way. */
+  takeover?: boolean
+}
+
+/** What the recorder hears, as it hears it. */
+export type DesktopMeetingTranscriptEvent = { meetingId: string } & (
+  | { type: 'partial'; track: DesktopMeetingTrack; text: string }
+  | {
+      type: 'line'
+      seq: number
+      capture: number
+      kind: 'speech' | 'gap'
+      track: DesktopMeetingTrack
+      text: string
+      startMs: number
+      endMs: number
+      /**
+       * The number this line was first sent under, which Sim turned out to have another line under:
+       * nothing sent under that one holds any more.
+       */
+      replacesSeq?: number
+    }
+  /** Who spoke a line already sent. */
+  | { type: 'speaker'; seq: number; speakerLabel: string }
+)
+
+/** What an organization says about recording its meetings. */
+export interface DesktopMeetingPolicy {
+  /** False when this person may not record. */
+  canRecord: boolean
+}
+
+/**
+ * Recording meetings on this Mac. One recording at a time, which no page owns or can interrupt.
+ *
+ * The shell itself shows the consent reminder, wherever a recording is started from; a page must
+ * not show one of its own.
+ */
+interface SimDesktopMeetingsApi {
+  /** The meeting being recorded, or the last one, as {@link SimDesktopMeetingsApi.onRecording} sends it. */
+  getRecording(): Promise<DesktopMeetingRecording | null>
+  getPolicy(organizationId: string): Promise<DesktopMeetingPolicy>
+  /** Starts recording, once the person has answered the consent reminder. Call it from a click. */
+  start(input: DesktopMeetingStart): Promise<DesktopMeetingActionResult>
+  pause(): Promise<void>
+  /**
+   * Goes on after a pause, or after a stop while `resumableUntil` allows. Call it from a click.
+   */
+  resume(): Promise<DesktopMeetingActionResult>
+  stop(): Promise<void>
+  /** Answers the `still_recording` prompt. */
+  keepRecording(): Promise<void>
+  /** Opens a failed track again. */
+  retryTrack(track: DesktopMeetingTrack): Promise<void>
+  /**
+   * Has Sim store what is being said right now, for a question about it. Takes a second at most,
+   * and never fails: past that, the question goes without the last few words.
+   */
+  flush(): Promise<void>
+  /** Opens the floating window of the meeting being recorded, or the last one. */
+  openWindow(): Promise<void>
+  /** Opens the macOS settings where Sim is allowed to hear the call. */
+  openCallAudioSettings(): Promise<boolean>
+  onRecording(callback: (recording: DesktopMeetingRecording | null) => void): () => void
+  onTranscript(callback: (event: DesktopMeetingTranscriptEvent) => void): () => void
+}
+
+/**
+ * What a meeting's floating window can call, as `window.simMeetingWindow`. The window is a plain
+ * client of Sim otherwise: it has no `window.simDesktop`.
+ */
+export interface SimMeetingWindowApi {
+  meetings: SimDesktopMeetingsApi
+  /** Hides the window, leaving the recording pill. The recording goes on. */
+  minimize(): void
+  /** Whether the window fills the right edge of the screen, rather than floating. */
+  isDocked(): Promise<boolean>
+  setDocked(docked: boolean): void
+  /** Marks the pill until the window is next opened, because an answer came while it was hidden. */
+  answerArrived(): void
+}
+
 /** The operating systems a desktop shell runs on. */
 export const DESKTOP_PLATFORMS = ['darwin', 'win32', 'linux'] as const
 
@@ -1337,6 +1531,11 @@ export interface SimDesktopApi {
    * before this fires). Returns an unsubscribe function.
    */
   onOAuthConnectComplete(callback: (result: DesktopOAuthConnectResult) => void): () => void
+  /**
+   * Call before signing the person out, which deletes what this Mac has yet to send for them: a
+   * session that only expires leaves it for their return. Absent on shells that predate it.
+   */
+  signingOut?(): void
   offlineRetry(): void
   /**
    * Optional because shells older than this surface do not expose it. Only
@@ -1371,6 +1570,10 @@ export interface SimDesktopApi {
    * desktop tools to the chat view.
    */
   desktopExecutor?: SimDesktopExecutorApi
+  /** Records meetings. Present only where the shell can: macOS 14.2 or later. */
+  meetings?: SimDesktopMeetingsApi
+  /** Why `meetings` is missing: this Mac's macOS. Without this, the shell predates meetings. */
+  meetingsNeedNewerMacos?: true
   /** Reads and selects Terminal.app or iTerm2 color profiles. Present only on macOS. */
   terminalThemes?: SimDesktopTerminalThemesApi
 }
@@ -1379,6 +1582,12 @@ export {
   isStorableImportName,
   MAX_DESKTOP_IMPORT_FILE_BYTES,
 } from './local-files'
+export {
+  describeRecording,
+  MEETING_REFUSALS,
+  type MeetingMessage,
+  type MeetingRemedy,
+} from './meetings'
 export {
   applyDesktopTitleBarMode,
   DESKTOP_TITLE_BAR_ATTRIBUTE,

@@ -1,14 +1,9 @@
 'use client'
 
 import { Users } from '@sim/emcn/icons'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 
+/** The People header while the page loads; its actions and view depend on the viewer and the URL. */
 export default function PeopleLoading() {
-  return (
-    <Resource>
-      <Resource.Header icon={Users} title='People' />
-      <LoadingStatus>Loading people...</LoadingStatus>
-    </Resource>
-  )
+  return <ResourceChromeFallback icon={Users} title='People' />
 }

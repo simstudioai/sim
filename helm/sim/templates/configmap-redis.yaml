@@ -25,8 +25,7 @@ metadata:
   name: {{ include "sim.fullname" . }}-redis
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "redis") | nindent 4 }}
 data:
   REDIS_URL: {{ printf "redis://%s-redis:6379" (include "sim.fullname" .) | quote }}
 {{- end }}

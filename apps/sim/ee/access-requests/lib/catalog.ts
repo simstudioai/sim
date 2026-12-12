@@ -6,6 +6,7 @@ import {
   isSandboxesEnabled,
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
+import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import { FILE_SHARE_AUTH_TYPES } from '@/lib/permission-groups/fields'
 import type { AccessRequestCatalogContext } from '@/ee/access-requests/lib/catalog-registry'
@@ -30,6 +31,7 @@ export async function loadAccessRequestCatalog(
       models: [],
       tools: [],
       knowledgeConnectors: [],
+      unavailableFeatures: await listUnavailableFeatures(context.organizationId),
     })
   const { loadAccessRequestRegistryCatalog } = await import(
     '@/ee/access-requests/lib/catalog-registry'

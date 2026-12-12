@@ -52,6 +52,8 @@ export interface CdpCallbacks {
 /** Per-tab callbacks, so a background tab's events reach ITS driver, not the
  * most-recently-instrumented tab's. */
 const callbacksByContents = new WeakMap<WebContents, CdpCallbacks>()
+/** Pages whose dialog CDP reported opening and Electron has not yet shown a native sheet for. */
+const awaitingSheet = new WeakSet<WebContents>()
 /** Pages whose current dialog was answered before Electron opened its native sheet for it. */
 const answeredBeforeSheet = new WeakSet<WebContents>()
 /** Contents already instrumented (attach survives for the tab's lifetime). */
@@ -128,6 +130,7 @@ export async function ensureInstrumented(contents: WebContents, cb: CdpCallbacks
     // Electron's own `-run-dialog` listener opens the sheet synchronously and was added first.
     const electronEvents: NodeJS.EventEmitter = contents
     electronEvents.on('-run-dialog', () => {
+      awaitingSheet.delete(contents)
       if (answeredBeforeSheet.delete(contents)) closeAnsweredNativeDialogs(contents)
     })
   }
@@ -205,13 +208,16 @@ function handleDebuggerEvent(
   const callbacks = callbacksByContents.get(contents)
   if (method === 'Page.javascriptDialogClosed') {
     closeAnsweredNativeDialogs(contents)
-    answeredBeforeSheet.add(contents)
+    if (awaitingSheet.delete(contents)) answeredBeforeSheet.add(contents)
     callbacks?.onDialogClosed()
     return
   }
   if (method === 'Page.javascriptDialogOpening') {
     answeredBeforeSheet.delete(contents)
     const type = String(params.type ?? 'dialog')
+    // Electron shows beforeunload without `-run-dialog`, so only the other dialogs await a sheet.
+    if (type === 'beforeunload') awaitingSheet.delete(contents)
+    else awaitingSheet.add(contents)
     const rawMessage = String(params.message ?? '')
     const message = truncateAtCodePoint(rawMessage, 500, '')
     const requested = callbacks?.dialogResponse() ?? null

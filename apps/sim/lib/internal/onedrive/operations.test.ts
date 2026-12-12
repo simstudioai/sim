@@ -125,14 +125,17 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
   beforeEach(() => {
     mockHeadObject.mockResolvedValue({ size: total })
     mockDownloadFileStream.mockImplementation(async () => storedBytes(total))
+    mockValidateUrlWithDNS.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.1' })
   })
 
   function graphAnswers(onFragment: (range: string) => Response) {
-    mockSecureFetchWithValidation.mockImplementation(async (url: string, init: RequestInit) => {
-      if (url.endsWith('/createUploadSession')) return Response.json({ uploadUrl: UPLOAD_URL })
-      if (init.method === 'DELETE') return new Response(null, { status: 204 })
-      return onFragment(new Headers(init.headers).get('content-range') ?? '')
-    })
+    mockSecureFetchWithValidation.mockResolvedValueOnce(Response.json({ uploadUrl: UPLOAD_URL }))
+    mockSecureFetchWithPinnedIP.mockImplementation(
+      async (_url: string, _ip: string, init: RequestInit) => {
+        if (init.method === 'DELETE') return new Response(null, { status: 204 })
+        return onFragment(new Headers(init.headers).get('content-range') ?? '')
+      }
+    )
   }
 
   const upload = () =>
@@ -151,15 +154,14 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     const result = await upload()
 
     expect(result.output.file).toMatchObject({ id: 'item-1', size: total })
-    const calls = mockSecureFetchWithValidation.mock.calls
-    const [, sessionInit] = calls[0]
+    const [, sessionInit] = mockSecureFetchWithValidation.mock.calls[0]
     expect(JSON.parse(sessionInit.body)).toEqual({
       item: { '@microsoft.graph.conflictBehavior': 'replace' },
     })
 
-    const fragments = calls.slice(1)
+    const fragments = mockSecureFetchWithPinnedIP.mock.calls
     let expectedStart = 0
-    fragments.forEach(([url, init], index) => {
+    fragments.forEach(([url, , init], index) => {
       expect(url).toBe(UPLOAD_URL)
       const headers = new Headers(init.headers)
       expect(headers.has('authorization')).toBe(false)
@@ -180,9 +182,9 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     graphAnswers(() => new Response('{"error":{"message":"quota"}}', { status: 507 }))
 
     await expect(upload()).rejects.toMatchObject({ status: 507 })
-    const last = mockSecureFetchWithValidation.mock.calls.at(-1)
+    const last = mockSecureFetchWithPinnedIP.mock.calls.at(-1)
     expect(last?.[0]).toBe(UPLOAD_URL)
-    expect(last?.[1].method).toBe('DELETE')
+    expect(last?.[2].method).toBe('DELETE')
   })
 
   it('fails instead of finishing when storage holds fewer bytes than its recorded size', async () => {
@@ -190,7 +192,7 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
     graphAnswers(() => Response.json({}, { status: 202 }))
 
     await expect(upload()).rejects.toBeInstanceOf(OneDriveOperationError)
-    expect(mockSecureFetchWithValidation.mock.calls.at(-1)?.[1].method).toBe('DELETE')
+    expect(mockSecureFetchWithPinnedIP.mock.calls.at(-1)?.[2].method).toBe('DELETE')
   })
 
   it('never commits a prefix when storage holds more bytes than the declared total', async () => {
@@ -208,11 +210,11 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
         { userId: 'user-1' }
       )
     ).rejects.toBeInstanceOf(OneDriveOperationError)
-    const sentRanges = mockSecureFetchWithValidation.mock.calls
-      .map(([, init]) => new Headers(init.headers).get('content-range'))
+    const sentRanges = mockSecureFetchWithPinnedIP.mock.calls
+      .map(([, , init]) => new Headers(init.headers).get('content-range'))
       .filter(Boolean)
     expect(sentRanges.some((range) => range?.includes(`-${boundary - 1}/`))).toBe(false)
-    expect(mockSecureFetchWithValidation.mock.calls.at(-1)?.[1].method).toBe('DELETE')
+    expect(mockSecureFetchWithPinnedIP.mock.calls.at(-1)?.[2].method).toBe('DELETE')
   })
 
   it('still cancels the remote session when the run is cancelled mid-upload', async () => {
@@ -228,9 +230,10 @@ describe('uploadOneDriveFile over the simple-upload limit', () => {
         { userId: 'user-1', signal: controller.signal }
       )
     ).rejects.toThrow()
-    const last = mockSecureFetchWithValidation.mock.calls.at(-1)
+    const last = mockSecureFetchWithPinnedIP.mock.calls.at(-1)
     expect(last?.[0]).toBe(UPLOAD_URL)
-    expect(last?.[1].method).toBe('DELETE')
+    expect(last?.[2].method).toBe('DELETE')
+    expect(last?.[2].signal.aborted).toBe(false)
   })
 
   it('uses the simple upload when the stored object is under the limit despite a larger recorded size', async () => {

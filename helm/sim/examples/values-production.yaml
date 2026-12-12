@@ -97,7 +97,6 @@ realtime:
   
   env:
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-    BETTER_AUTH_SECRET: ""  # Inherits app.env.BETTER_AUTH_SECRET when empty
 
 # Database migrations
 migrations:

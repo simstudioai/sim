@@ -5,8 +5,6 @@ description: Secrets, network boundaries, code sandboxing, and the settings to r
 
 import { Callout } from '@/components/ui/callout'
 
-Review access, secrets, networking, and code execution before exposing a self-hosted deployment. Use the checklist first, then follow the setup details below.
-
 ## Pre-launch checklist
 
 - Every secret generated fresh, stored in a secret manager, and the encryption keys backed up separately
@@ -21,19 +19,19 @@ Review access, secrets, networking, and code execution before exposing a self-ho
 - Namespace labelled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
 - With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
 - Object storage buckets private, with CORS limited to your Sim origin
-- Database reachable only from the deployment — on Compose, no host `ports:` mapping on the `db` service, or one bound to `127.0.0.1` — with a generated `POSTGRES_PASSWORD`
-- TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS — the shipped Compose database does not enable it
+- Database reachable only from the deployment, with a generated `POSTGRES_PASSWORD`; on Compose, see [Postgres on Compose](/platform/self-hosting/docker#postgres-on-compose)
+- TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS; the shipped Compose database does not enable it
 - Backups configured **and a restore rehearsed**
-- Sandbox strategy and required immutable images configured for user code
+- A remote sandbox with immutable images for untrusted workflow authors
 - Stored PII policy and internal masking path verified if redaction is required
 
 ## Access and client IPs
 
-Restrict sign-up before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` to your proxies so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
+Restrict sign-up before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
 
 ## Secrets
 
-Generate each secret with `openssl rand -hex 32` and keep it in a secret manager, with a recovery copy stored apart from database backups.
+Generate each secret with `openssl rand -hex 32`, once, for a new installation only, and keep it in a secret manager with a recovery copy stored apart from database backups.
 
 | Secret | Protects | Rotate |
 |---|---|---|
@@ -53,13 +51,13 @@ On Helm, choose how secrets reach pods with the [secret strategy](/platform/self
 
 Sim seals the OAuth access and refresh tokens of connected accounts at rest with `ENCRYPTION_KEY`. Each token is encrypted and bound to its column, so a value copied from the database is unusable without the key.
 
-- **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters (`openssl rand -hex 32`). Each process logs `Account token sealing: enabled` with a key id at startup, never the key itself.
-- **Without a usable key**, tokens are stored in plain text and the app keeps working. Each process logs a single warning at startup: `Account token sealing: disabled (ENCRYPTION_KEY is not a 64-character hex key)`. Other features that use `ENCRYPTION_KEY` keep their current behavior.
-- **Tokens stored earlier** are sealed by the migrations container during `migrate`, in small batches. The step needs `ENCRYPTION_KEY` on the migrations container: the Helm chart and the Compose files pass the app's value. Until the key is usable, the step does nothing and stays pending, so it runs on a later `migrate` once sealing is on. It also waits for a later `migrate` when it can't finish because rows are busy, rather than failing the upgrade.
-- **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text, and tokens that are already sealed stay readable.
+- **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. Each process logs `Account token sealing: enabled` with a key id at startup, never the key.
+- **Without a usable key**, tokens are stored in plain text and each process logs `Account token sealing: disabled (ENCRYPTION_KEY is not a 64-character hex key)` once at startup.
+- **Tokens stored earlier** are sealed by the migrations container during `migrate`, in small batches, using the app's `ENCRYPTION_KEY` (the Helm chart and Compose files pass it). Until the key is usable, or while rows are busy, the step stays pending for a later `migrate` rather than failing the upgrade.
+- **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text; sealed tokens stay readable.
 
 <Callout type="error">
-  Once tokens are sealed, do not roll back to a release older than v0.9.33. Those releases cannot read sealed tokens, so every connected account would have to be reconnected. Opting out does not unseal stored tokens.
+  Once tokens are sealed, do not roll back to a release older than v0.9.33: it cannot read them, so every connected account would have to be reconnected. Opting out does not unseal stored tokens.
 </Callout>
 
 ## Verify the chart [#verify-the-chart]
@@ -79,13 +77,11 @@ There is no GPG `.prov` file, so `helm install --verify` does not apply. When yo
 
 ### Ingress
 
-Expose only the app (3000) and realtime (3002). Everything else — Postgres, Redis, the PII service, the cron endpoints — should be reachable only from inside the deployment.
-
-The background job endpoints under `/api/cron/*`, `/api/webhooks/poll/*`, and `/api/schedules/execute` are authenticated by `CRON_SECRET`, but there is no reason to expose them publicly. Point cron at the in-cluster Service.
+Expose only the app (3000) and realtime (3002). PostgreSQL, Redis, the PII service, and the job endpoints (`/api/cron/*`, `/api/webhooks/poll/*`, `/api/schedules/execute`) stay internal; point the scheduler at the in-cluster Service.
 
 ### NetworkPolicy
 
-The chart ships an optional policy that isolates east-west traffic and blocks cloud metadata endpoints (`169.254.169.254/32`, `169.254.170.2/32`) on egress — worth enabling, because those endpoints are the standard SSRF escalation target.
+The chart's optional policy isolates east-west traffic and blocks the cloud metadata endpoints (`169.254.169.254/32`, `169.254.170.2/32`), the standard SSRF escalation target, on egress.
 
 ```yaml
 networkPolicy:
@@ -104,9 +100,7 @@ networkPolicy:
   ```
 </Callout>
 
-The policy allows HTTPS (443) egress to everything except the metadata CIDRs, which covers model provider APIs, integration APIs, and cloud object-storage endpoints. It also allows the bundled Postgres and Redis by pod selector.
-
-What it does **not** cover is any datastore you run outside the chart — a managed Postgres or Redis on a non-443 port. Add a rule for each:
+Egress allows HTTPS (443) to everything except the metadata CIDRs, plus the bundled PostgreSQL and Redis by pod selector. A PostgreSQL or Redis outside the chart needs its own rule, even when `REDIS_URL` comes from a Secret: the chart cannot see the host, and without the rule the app cannot reach it.
 
 ```yaml
 networkPolicy:
@@ -122,146 +116,97 @@ networkPolicy:
           port: 5432           # managed Postgres
 ```
 
-<Callout type="warn">
-  This applies even when `REDIS_URL` reaches the pod through a Secret rather than `values.yaml` — the chart cannot see the host, so it cannot generate the rule. A deployment that accepts the URL but has no matching egress rule will fail to reach Redis with `networkPolicy.enabled: true`.
-</Callout>
-
-If maintaining CIDR lists is not worth it, drop the port restriction instead:
-
-```yaml
-networkPolicy:
-  enabled: true
-  allowExternalEgress: true
-```
-
-`allowExternalEgress` defaults to `false`. Enabling it removes the broad egress port restriction while retaining the configured metadata-address exclusions.
+Or drop the port restriction with `networkPolicy.allowExternalEgress: true` (default `false`), which keeps the metadata exclusions.
 
 ### Cloud metadata endpoints are blocked at two layers
 
-The pod policy and guarded application requests enforce different boundaries. Instance metadata endpoints can expose cloud credentials.
-
 | Layer | What it blocks | Can an operator lift it? |
 |---|---|---|
-| NetworkPolicy | The CIDRs in `networkPolicy.egressExceptCidrs`, defaulting to `169.254.169.254/32` and `169.254.170.2/32`, are excluded from the broad egress rule | **Yes** — it is an ordinary value. Setting it to `[]` keeps the defaults (Helm's `default` treats an empty list as unset), but supplying your own non-empty list without those two entries silently drops them |
-| Application | AWS/Azure/GCP IMDS, ECS task metadata, Alibaba, Oracle, the Azure WireServer, and IMDS over IPv6 | **No** — refused in code regardless of `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, so allowlisting a broad range such as `169.254.0.0/16` cannot re-expose them |
+| NetworkPolicy | The CIDRs in `networkPolicy.egressExceptCidrs`, defaulting to `169.254.169.254/32` and `169.254.170.2/32` | **Yes.** `[]` keeps the defaults, but a non-empty list without those two entries drops them; keep both when you add, for example, your API server CIDR |
+| Application | AWS/Azure/GCP IMDS, ECS task metadata, Alibaba, Oracle, the Azure WireServer, and IMDS over IPv6 | **No.** Refused in code regardless of `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES` |
 
-Guarded application requests refuse these metadata destinations regardless of the allowlist. Remote sandbox networking has its own boundary; this is not a guarantee for arbitrary Python or Shell traffic. The pod-level block depends on the policy you configure. If you override `egressExceptCidrs` to add your cluster's API server CIDR, keep both defaults in the list.
+The application layer covers guarded Sim requests, not arbitrary Python or Shell traffic in a remote sandbox, which has its own boundary.
 
 ### Optional Chat service NetworkPolicy
 
-The `copilot` and `copilot-postgresql` workloads deliberately have no policy of their own, and neither do the CronJob pods — nothing in the chart's policies selects them, so they are unisolated whenever `networkPolicy.enabled: true`. The `copilot` service may use an external Redis or PostgreSQL on a port the chart cannot know at render time, so a default egress rule would block it. If you run `networkPolicy.enabled: true` with `copilot.enabled: true`, those two pods are unisolated until you write dedicated NetworkPolicies for them. The chart-level `networkPolicy.egress` list does not reach them — it is only rendered into the policies the chart creates, and it creates none for these workloads.
+No chart policy selects the `copilot` and `copilot-postgresql` pods or the CronJob pods, so they are unisolated with `networkPolicy.enabled: true`, and `networkPolicy.egress` does not reach them. The Mothership may use an external Redis or PostgreSQL on a port the chart cannot know, so write dedicated NetworkPolicies for its pods if you need them isolated.
 
 ### Pod Security Standards
 
-Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege escalation, and use `seccompProfile: RuntimeDefault`. Review the full Kubernetes `restricted` requirements and any extra volumes you add. The GPU device plugin is an exception: The NVIDIA device-plugin DaemonSet the chart renders when `ollama.gpu.enabled: true` sets only `allowPrivilegeEscalation` and `capabilities.drop`, and mounts three `hostPath` volumes that `restricted` forbids outright. Enforce it at the namespace level only when GPU Ollama is off, or exempt that DaemonSet. Label the namespace to enforce it:
+Chart workloads set `runAsNonRoot`, drop Linux capabilities, disable privilege escalation, and use `seccompProfile: RuntimeDefault`. Label the namespace to enforce `restricted`:
 
 ```bash
 kubectl label namespace simstudio pod-security.kubernetes.io/enforce=restricted
 ```
 
-The Kubernetes sandbox namespace is the other exception, by design: the chart labels it `enforce=baseline`, because the sandbox agent runs as root and adds capabilities that `restricted` forbids. A microVM or gVisor runtime is what contains it; see [Kubernetes sandboxes](/platform/self-hosting/sandboxes#install-with-helm).
+Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.enabled: true` mounts `hostPath` volumes that `restricted` forbids, so enforce it only when GPU Ollama is off, or exempt that DaemonSet. The Kubernetes sandbox namespace is labeled `enforce=baseline` by design; see [Install with Helm](/platform/self-hosting/sandboxes#install-with-helm).
 
-`readOnlyRootFilesystem` is not set by default: Postgres and Ollama need a writable root, and the app container writes to Next.js's `.next/cache`. It is viable on the genuinely stateless services — set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` (the copilot keys nest one level deeper) to `readOnlyRootFilesystem: true`, and mount an `emptyDir` at `/tmp` via the matching `extraVolumes` / `extraVolumeMounts`.
+`readOnlyRootFilesystem` is not set by default: PostgreSQL and Ollama need a writable root, and the app writes to `.next/cache`. On the stateless services, set `realtime.securityContext`, `pii.securityContext`, or `copilot.server.securityContext` to `readOnlyRootFilesystem: true` and mount an `emptyDir` at `/tmp` with the matching `extraVolumes` / `extraVolumeMounts`.
 
 ## Where user code runs
 
-Workflows can execute user-authored JavaScript and Python. Know which sandbox you are running before you expose Sim to untrusted authors.
+| Mode | Isolation |
+|---|---|
+| **isolated-vm** (default) | V8 isolate in a Node child worker inside the app container, sharing its network namespace and filesystem. JavaScript without imports only |
+| **E2B** or **Daytona** | Remote sandbox per execution at the provider; needs outbound access to it |
+| **Kubernetes** | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass, with default-deny ingress, egress to the public internet only, and no ServiceAccount token. Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true` |
 
-| Mode | Configuration | Isolation |
-|---|---|---|
-| **isolated-vm** (default) | none | V8 isolate in a Node child worker inside the app container. The worker shares the container's network namespace and OS/filesystem context. JavaScript only. |
-| **E2B** | `E2B_ENABLED=true`, `E2B_API_KEY`, `E2B_FUNCTION_TEMPLATE_ID`, `E2B_FUNCTION_TEMPLATE_GENERATION` | Remote sandbox per execution; requires outbound access to E2B. Review the provider's isolation and network configuration. |
-| **Daytona** | `SANDBOX_PROVIDER=daytona`, `DAYTONA_API_KEY`, `DAYTONA_FUNCTION_SNAPSHOT_ID` | Remote sandbox per execution. |
-| **Kubernetes** | `sandbox.kubernetes.enabled: true` and a `runtimeClass.preset` in the Helm chart (`SANDBOX_PROVIDER=kubernetes`, `SANDBOX_K8S_RUNTIME_CLASS`) | Pod per sandbox in a dedicated namespace on your cluster, under a microVM or gVisor RuntimeClass (EKS Nitro Sandboxes, GKE Sandbox, AKS Pod Sandboxing, or self-managed). Shared-kernel `runc` is refused unless `SANDBOX_K8S_ALLOW_UNISOLATED=true`. Default-deny ingress, egress to the public internet only, no ServiceAccount token. See [Kubernetes sandboxes](/platform/self-hosting/sandboxes#kubernetes-no-third-party). |
-
-Python, Shell, JavaScript with external imports, and tooling-dependent blocks
-require a remote sandbox provider and, on a billing-disabled self-host, the sandbox
-entitlement. See [Enable sandbox access and controls](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls).
-JavaScript without `import` or `require` continues to run in the local isolate when
-no remote provider is configured.
+Configuration, the required immutable images, and the entitlement are in [Sandboxes](/platform/self-hosting/sandboxes).
 
 <Callout type="warn">
-  **The credential alone does not enable a remote sandbox.** Each provider also needs an *immutable* reference to the dedicated Function image, and Sim validates the format before it will use it — an old shell template or snapshot name is deliberately not accepted as a fallback:
-
-  - `E2B_FUNCTION_TEMPLATE_ID` must be `<template>:<build-id>`, where the build id is a UUID. A human-readable tag is rejected because E2B lets tags be reassigned.
-  - `E2B_FUNCTION_TEMPLATE_GENERATION` must be a positive integer release generation.
-  - `DAYTONA_FUNCTION_SNAPSHOT_ID` must be the snapshot **ID** (a UUID), not the snapshot name — Daytona accepts a name anywhere it accepts an ID, and only the ID is immutable.
-
-  Without valid provider credentials and the required Function image, code that needs a remote sandbox fails with a configuration error. Verify readiness before enabling its browser controls.
+  With the default local worker, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
 </Callout>
-
-The Function block's Sandbox selector, Shell, and **Settings → Sandboxes** follow the server's own readiness check; no browser variable is involved. The Pi block's cloud modes appear when the selected sandbox provider is enabled and has its Pi image configured (`DAYTONA_PI_SNAPSHOT_ID` on Daytona). On E2B, `E2B_ENABLED` alone still reveals them, but revealing them is not enough to make them run — Pi executes on its own image, pinned with `E2B_PI_TEMPLATE_ID`, and fails closed without it. See [Sandboxes](/platform/self-hosting/sandboxes) for the base-image build and promotion procedure.
-
-<Callout type="warn">
-  With the default local sandbox, treat everyone who can author a workflow as someone running code in your app container's security context. If your Sim instance is open to a wide or partly-trusted audience, use a remote sandbox provider and enable the NetworkPolicy egress restrictions.
-</Callout>
-
-Worker limits for local JavaScript (`IVM_*`) are in [Code execution](/platform/self-hosting/environment-variables#code-execution).
 
 ## The SSRF boundary
 
-Sim's outbound guard limits server-side request forgery (SSRF) by checking the destination and the source of a URL. Private, reserved, and loopback addresses are blocked except for the scoped self-hosted cases below.
+Sim's outbound guard limits server-side request forgery (SSRF) by checking each request's destination and where its URL came from. Private, reserved, and loopback addresses are blocked except:
 
-- The classes marked **Yes** can reach private destinations named in the operator allowlist.
-- Off Sim Cloud, a configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal is reachable without an allowlist. This supports local Ollama or Jupyter. It does not lift blocked ports or extend to a database, cache, or mail connector host.
+- Destinations in the operator allowlist, for the request classes marked **Yes** below.
+- Off Sim Cloud, a configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal, for local Ollama or Jupyter. This does not lift blocked ports or extend to a database, cache, or mail connector host.
 
-These exceptions do not apply on Sim Cloud. They describe guarded Sim requests, not every connection a remote sandbox or external SDK may make. The guard classifies each request by where its URL came from:
+None of these exceptions apply on Sim Cloud. They cover guarded Sim requests, not every connection a remote sandbox or external SDK makes.
 
 | Provenance | Examples | Reaches allowlisted private destinations |
 |---|---|---|
 | Configured endpoint | GitHub Enterprise, Grafana, a data-drain destination, a connector's host | Yes |
-| Self-hosted service | vLLM, Jupyter, 1Password Connect, ClickHouse, an MCP server — software usually run on-prem without TLS, so plain HTTP is expected | Yes |
+| Self-hosted service | vLLM, Jupyter, 1Password Connect, ClickHouse, an MCP server; plain HTTP is expected | Yes |
 | Request target | The HTTP block's URL, an A2A agent, an RSS feed, a Function block's `fetch` | Yes |
 | Database host | A database, cache, or mail connector's host | Yes |
-| Content fetch | An image URL, a file imported by URL, a link from a third-party API response | **No** |
-| Proxy | The outbound HTTP proxy itself | **No** |
+| Content fetch | An image URL, a file imported by URL, a link from a third-party API response | **No**, must be publicly routable |
+| Proxy | The outbound HTTP proxy itself | **No**, must be publicly routable |
 
-Content fetches and proxy URLs do not use the private-destination allowlist. Their destinations must be publicly routable.
-
-Deployments frequently need to reach an internal service by name or address. Name the destinations:
+Name the internal destinations:
 
 ```bash
 EGRESS_ALLOWED_HOSTS=host.docker.internal,vllm.ai.svc.cluster.local
 EGRESS_ALLOWED_IP_RANGES=10.4.2.17/32,10.4.9.0/24
 ```
 
-Wildcards such as `*.svc.cluster.local` and broad ranges such as `10.0.0.0/8` are accepted. They grant every workflow author access to the matching destinations; prefer specific hosts and narrow ranges.
+Both lists are validated at startup, and a malformed entry stops Sim with an error naming the setting.
 
-Both lists are validated at startup. A malformed entry stops Sim with an error naming the setting.
+- `EGRESS_ALLOWED_HOSTS` takes hostnames, not URLs or CIDRs. A wildcard must start with `*.` and cover at least two labels: `*.local` is refused, and `*.svc.cluster.local` matches `vllm.ai.svc.cluster.local` but not `svc.cluster.local`.
+- `EGRESS_ALLOWED_IP_RANGES` takes CIDRs and bare addresses. Prefixes shorter than `/8` are refused; `10.0.0.0/8` is the broadest accepted entry.
 
-- `EGRESS_ALLOWED_HOSTS` accepts hostnames, not URLs or CIDRs. A wildcard must start with `*.` and cover at least two labels. `*.local` is refused; `*.svc.cluster.local` matches `vllm.ai.svc.cluster.local` but not bare `svc.cluster.local`.
-- `EGRESS_ALLOWED_IP_RANGES` accepts CIDRs and bare addresses. Prefixes shorter than `/8`, such as `0.0.0.0/1`, are refused as near-catch-alls. `10.0.0.0/8` is the broadest single accepted entry.
-
-On Sim Cloud, plain HTTP is refused for every provenance, self-hosted services included — nothing is vouched there, so a credential would cross the wire in the clear. The only exception is the proxy, whose scheme is fixed by protocol.
-
-Naming a destination permits plain HTTP to it and lifts the blocked-port list for it, since those are the same decision about the same host. The loopback carve-out lifts plain HTTP and the private-address block, but not the port list — it is granted without being asked for, so `http://localhost:5432` stays refused until `localhost` is named. A database, cache, or mail connector's host carries no scheme or port of its own, so naming one of those only lifts the private-address block. Cloud metadata endpoints stay blocked no matter how broad the allowlist is, and both variables are ignored entirely on Sim Cloud.
-
-To reach a service on the Docker host, pair the allowlist with the host alias that Compose already sets up:
-
-```bash
-EGRESS_ALLOWED_HOSTS=host.docker.internal
-```
+Naming a destination also permits plain HTTP to it and lifts the blocked-port list for it. The loopback carve-out lifts plain HTTP and the private-address block but not the port list, so `http://localhost:5432` stays refused until `localhost` is named. Naming a database, cache, or mail host lifts only the private-address block. Cloud metadata endpoints stay blocked however broad the allowlist. On Sim Cloud both variables are ignored and plain HTTP is refused for everything but the proxy.
 
 <Callout type="warn">
-  An allowlist widens what every workflow author on the instance can reach. Name specific hosts and narrow ranges rather than whole private networks, and pair it with a NetworkPolicy that constrains what the app can actually reach. When `networkPolicy.enabled` is true the chart permits broad egress on port 443 only, so an allowlisted in-cluster target on another port also needs a `networkPolicy.egress` rule — or `networkPolicy.allowExternalEgress: true` for unrestricted egress.
+  An allowlist widens what every workflow author can reach. Name specific hosts and narrow ranges rather than whole private networks. With `networkPolicy.enabled`, the chart allows broad egress on port 443 only, so an allowlisted target on another port also needs a `networkPolicy.egress` rule.
 </Callout>
 
 ### Content fetches and redirects
 
-- **Content fetches** (an image URL, a file imported by URL, an MCP OAuth endpoint on another origin than its MCP server) never use the allowlist and must be publicly routable. An SSO OIDC discovery URL is a configured endpoint, but the endpoints inside the discovery document are validated as content; supply them explicitly to reach an internal identity provider.
-- **Redirects** are judged again at every hop. A hop to a blocked port is refused, and a downgrade to plain HTTP is refused except for self-hosted services and the proxy. Only 301, 302, 303, 307, and 308 are followed. A cross-origin hop drops credential headers, and a cross-origin hop that would replay a request body is refused.
+- **Content fetches** (an image URL, a file imported by URL, an MCP OAuth endpoint on another origin than its MCP server) never use the allowlist. An SSO OIDC discovery URL is a configured endpoint, but the endpoints inside the discovery document are validated as content; supply them explicitly to reach an internal identity provider.
+- **Redirects** are judged again at every hop. A hop to a blocked port is refused, and so is a downgrade to plain HTTP except for self-hosted services and the proxy. Only 301, 302, 303, 307, and 308 are followed. A cross-origin hop drops credential headers, and one that would replay a request body is refused.
 
 ### Response size cap
 
-Every response on the one-shot guarded fetch path is bounded. The pinned fetch that provider SDKs use sets no cap. A caller that does not set its own limit gets the default of **100 MiB**; exceeding it rejects the request with a payload-size error and destroys the socket rather than buffering the rest.
-
-A large integration download can fail at this cap even when the provider is healthy. It applies to one-shot guarded fetches, not signed object-storage uploads or MCP's standalone SSE stream. That long-lived stream is deliberately unbounded.
+A response on the one-shot guarded fetch path is capped at **100 MiB** unless the caller sets its own limit; past it, the request fails with a payload-size error and the socket is destroyed. A large integration download can fail here even when the provider is healthy. The pinned fetch that provider SDKs use, signed object-storage uploads, and MCP's standalone SSE stream are not capped.
 
 ## PII redaction
 
-The optional Presidio service supports the Guardrails PII block and configured workflow-data masking. Deploying it does not enable log redaction by itself.
+The optional Presidio service backs the Guardrails PII block and configured workflow-data masking. Deploying it does not redact logs by itself.
 
-1. Enable the service and configure an internal app URL:
+1. Enable the service and set an in-cluster app URL. Redaction calls the app's own API, and a public ingress URL is usually not reachable from inside the cluster. Without a reachable URL, affected fields are scrubbed to `[REDACTION_FAILED]` and redaction does not run.
 
 ```yaml
 pii:
@@ -272,9 +217,7 @@ app:
     INTERNAL_API_BASE_URL: "http://sim-app.simstudio.svc.cluster.local:3000"
 ```
 
-`INTERNAL_API_BASE_URL` must be the **in-cluster** Service URL. The redaction path calls the app's own API, and a public ingress URL is usually not hairpin-reachable from inside the cluster. Without a reachable value the path fails closed — affected fields are scrubbed to `[REDACTION_FAILED]` rather than leaking, but redaction does not actually run.
-
-2. With `networkPolicy.enabled: true`, allow the app self-call in **both directions**. The chart has no app-to-app egress rule; after scoping `ingressFrom`, its inbound rules also omit app peers. Add matching rules, substituting your release name:
+2. With `networkPolicy.enabled: true`, allow the app's self-call in **both directions**: the chart has no app-to-app egress rule, and a scoped `ingressFrom` omits app peers. Substitute your release name:
 
 ```yaml
 networkPolicy:
@@ -300,33 +243,14 @@ networkPolicy:
           port: 3000
 ```
 
-3. Open **Settings → Organization → Data retention** and enable the **Logs** PII-redaction stage in the organization default or workspace override. Configure the entities and language to mask. See [Data retention](/platform/enterprise/data-retention) for policy inheritance and the separate input/block-output stages.
-4. Run a workflow with a sample sensitive value and inspect its stored log. Confirm the intended field is masked. `[REDACTION_FAILED]` indicates masking failed after policy was enabled; it is not a successful PII result.
+3. Under **Settings → Organization → Data retention**, enable the **Logs** PII-redaction stage in the organization default or a workspace override, with the entities and language to mask. See [Data retention](/platform/enterprise/data-retention).
+4. Run a workflow with a sample sensitive value and confirm the field is masked in its stored log. `[REDACTION_FAILED]` means masking failed.
 
-The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; allow for the model-loading cold start and measure startup time on your hardware. Multiple PII workers each load their own models.
+The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
 
 ## Postgres on Compose
 
-The Compose files do not publish `db` on a host port. `simstudio`, `realtime`, and `migrations` reach it over the Compose network as `db:5432`. `docker-compose.prod.yml` also refuses to start without `POSTGRES_PASSWORD`, the same way it refuses to start without `BETTER_AUTH_SECRET`.
-
-<Callout type="error">
-  Installs created from an earlier Compose file published the database on every interface of the host (`5432:5432`), and a `POSTGRES_PASSWORD` left unset fell back to `postgres`. A Docker `ports:` mapping writes its own iptables rules, so a host firewall that looks like it blocks 5432 usually does not. Update the Compose file, then check what your database was created with:
-
-  - **You set `POSTGRES_PASSWORD` before the first start.** Nothing else to do — updating the file closes the port.
-  - **You never set it.** Postgres applies `POSTGRES_PASSWORD` only when it creates the data volume, so the database still uses `postgres`. Set `POSTGRES_PASSWORD=postgres` in `.env` so the stack starts, then rotate it: run `docker compose -f docker-compose.prod.yml exec db psql -U postgres -c "ALTER ROLE CURRENT_USER PASSWORD '<new password>'"` (with your `POSTGRES_USER` in place of `postgres` if you set one), set `POSTGRES_PASSWORD` to the same value, and run `docker compose -f docker-compose.prod.yml up -d`. Setting a new value in `.env` alone does not change the database's password and locks the app out.
-
-  `npx sim-setup start` and `npx sim-setup update` write the right value for you and print the rotation steps.
-</Callout>
-
-To reach the database from the host — `psql`, a desktop client, a backup job — use `docker compose -f docker-compose.prod.yml exec db psql -U postgres simstudio`, or pass a second Compose file that publishes it on loopback only and connect over an SSH tunnel:
-
-```yaml
-# db-port.yml — docker compose -f docker-compose.prod.yml -f db-port.yml up -d
-services:
-  db:
-    ports:
-      - '127.0.0.1:5432:5432'
-```
+See [Postgres on Compose](/platform/self-hosting/docker#postgres-on-compose) for host access and the password rotation for installs created from an earlier Compose file.
 
 ## Related docs
 

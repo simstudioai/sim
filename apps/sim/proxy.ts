@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { resolveSimMcpHostPath } from '@/lib/api/mcp/host-routing'
 import { SIM_MCP_ROUTE_PATH } from '@/lib/api/mcp/urls'
 import {
+  dropSessionCookie,
   foreignSessionMutationResponse,
   getRequestHost,
   isForeignSessionMutation,
@@ -104,6 +105,19 @@ function isEmbedPath(pathname: string): boolean {
   const identifier = segments[3]
   if (!identifier || EMBED_RESERVED_SEGMENTS.has(identifier)) return false
   return true
+}
+
+/**
+ * Public endpoints that other sites' pages may post to: chat embeds, webhook triggers, and SAML
+ * responses from an identity provider. None needs the Sim session, except a chat that requires
+ * single sign-on, which answers such a post as signed out.
+ */
+function acceptsForeignPosts(pathname: string): boolean {
+  return (
+    isEmbedPath(pathname) ||
+    pathname.startsWith('/api/webhooks/trigger/') ||
+    pathname.startsWith('/api/auth/sso/saml2/')
+  )
 }
 
 interface CorsRule {
@@ -364,7 +378,8 @@ export function proxy(request: NextRequest) {
     if (request.method === 'OPTIONS') {
       return buildPreflightResponse(policy)
     }
-    if (isForeignSessionMutation(request)) {
+    const isForeign = isForeignSessionMutation(request)
+    if (isForeign && !acceptsForeignPosts(url.pathname)) {
       logger.warn('Refused a session request from an unapproved origin', {
         method: request.method,
         path: url.pathname,
@@ -375,7 +390,8 @@ export function proxy(request: NextRequest) {
       applyCorsHeaders(refused, policy)
       return refused
     }
-    const response = NextResponse.next()
+    if (isForeign) dropSessionCookie(request)
+    const response = NextResponse.next(isForeign ? { request } : undefined)
     applyCorsHeaders(response, policy)
     return response
   }

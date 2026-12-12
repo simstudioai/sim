@@ -17,20 +17,17 @@ metadata:
   name: {{ include "sim.fullname" . }}-sandbox-prepull
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    {{- include "sim.labels" . | nindent 4 }}
-    app.kubernetes.io/component: sandbox-prepull
+    {{- include "sim.componentLabels" (dict "ctx" . "component" "sandbox-prepull") | nindent 4 }}
 spec:
   selector:
     matchLabels:
-      {{- include "sim.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: sandbox-prepull
+      {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "sandbox-prepull") | nindent 6 }}
   updateStrategy:
     type: RollingUpdate
   template:
     metadata:
       labels:
-        {{- include "sim.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: sandbox-prepull
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "sandbox-prepull") | nindent 8 }}
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:

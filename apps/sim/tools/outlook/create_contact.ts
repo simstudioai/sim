@@ -26,7 +26,7 @@ export const outlookCreateContactTool: ToolConfig<
   description: "Create a contact in the user's default Outlook contacts folder",
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

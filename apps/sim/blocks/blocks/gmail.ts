@@ -59,6 +59,22 @@ const DESTINATION_LABEL_FIELD = ['destinationLabel', 'manualDestinationLabel'] a
 const SOURCE_LABEL_FIELD = ['sourceLabel', 'manualSourceLabel'] as const
 const MANAGE_LABEL_FIELD = ['labelSelector', 'manualLabelId'] as const
 
+const GMAIL_OPERATION_OPTIONS = [
+  { label: 'Send Email', id: 'send_gmail' },
+  { label: 'Read Email', id: 'read_gmail' },
+  { label: 'Draft Email', id: 'draft_gmail' },
+  { label: 'Edit Draft', id: 'edit_draft_gmail' },
+  { label: 'Search Email', id: 'search_gmail' },
+  { label: 'Move Email', id: 'move_gmail' },
+  { label: 'Mark as Read', id: 'mark_read_gmail' },
+  { label: 'Mark as Unread', id: 'mark_unread_gmail' },
+  { label: 'Archive Email', id: 'archive_gmail' },
+  { label: 'Unarchive Email', id: 'unarchive_gmail' },
+  { label: 'Delete Email', id: 'delete_gmail' },
+  { label: 'Add Label', id: 'add_label_gmail' },
+  { label: 'Remove Label', id: 'remove_label_gmail' },
+]
+
 export const GmailBlock: BlockConfig = {
   type: 'gmail',
   name: 'Gmail (Legacy)',
@@ -150,21 +166,7 @@ export const GmailBlock: BlockConfig = {
       id: 'operation',
       title: 'Operation',
       type: 'dropdown',
-      options: [
-        { label: 'Send Email', id: 'send_gmail' },
-        { label: 'Read Email', id: 'read_gmail' },
-        { label: 'Draft Email', id: 'draft_gmail' },
-        { label: 'Edit Draft', id: 'edit_draft_gmail' },
-        { label: 'Search Email', id: 'search_gmail' },
-        { label: 'Move Email', id: 'move_gmail' },
-        { label: 'Mark as Read', id: 'mark_read_gmail' },
-        { label: 'Mark as Unread', id: 'mark_unread_gmail' },
-        { label: 'Archive Email', id: 'archive_gmail' },
-        { label: 'Unarchive Email', id: 'unarchive_gmail' },
-        { label: 'Delete Email', id: 'delete_gmail' },
-        { label: 'Add Label', id: 'add_label_gmail' },
-        { label: 'Remove Label', id: 'remove_label_gmail' },
-      ],
+      options: [...GMAIL_OPERATION_OPTIONS],
       value: () => 'send_gmail',
     },
     // Gmail Credentials
@@ -1013,19 +1015,12 @@ Return ONLY the comma-separated label IDs - no explanations, no extra text.`,
   },
 ]
 
+/** Every V2 field after the operation selector, which the block declares itself. */
 function buildGmailV2SubBlocks(): BlockConfig['subBlocks'] {
   return GmailBlock.subBlocks.flatMap((subBlock) => {
     switch (subBlock.id) {
       case 'operation':
-        return [
-          {
-            ...subBlock,
-            options: [
-              ...(Array.isArray(subBlock.options) ? subBlock.options : []),
-              ...GMAIL_V2_OPERATION_OPTIONS,
-            ],
-          },
-        ]
+        return []
       case 'draftId':
         return [
           {
@@ -1125,7 +1120,16 @@ export const GmailV2Block: BlockConfig = {
       },
     },
   },
-  subBlocks: buildGmailV2SubBlocks(),
+  subBlocks: [
+    {
+      id: 'operation',
+      title: 'Operation',
+      type: 'dropdown',
+      options: [...GMAIL_OPERATION_OPTIONS, ...GMAIL_V2_OPERATION_OPTIONS],
+      value: () => 'send_gmail',
+    },
+    ...buildGmailV2SubBlocks(),
+  ],
   tools: {
     ...GmailBlock.tools,
     access: [

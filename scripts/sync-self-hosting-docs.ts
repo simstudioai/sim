@@ -21,6 +21,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareStrings } from '@sim/utils/string'
+import { type CronJob, parseCronJobs } from './check-cron-parity'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SELF_HOSTING_DIR = path.join(ROOT, 'apps/docs/content/docs/platform/self-hosting')
@@ -112,7 +113,7 @@ const RETIRED_ENV_NAMES = new Set([
 const RELEASE_PIN_ALLOWLIST: Record<string, readonly string[]> = {
   'sandboxes.mdx': ['v0.9.73'],
   'security.mdx': ['v0.9.33'],
-  'upgrades.mdx': ['v0.9.33', 'v0.9.65', 'v0.9.74'],
+  'upgrades.mdx': ['v0.9.33', 'v0.9.65', 'v0.9.74', 'v0.9.80'],
 }
 
 export interface OAuthServiceInfo {
@@ -129,14 +130,6 @@ export interface OAuthClientRow {
   services: { name: string; href: string | null }[]
   envFields: readonly string[]
   callbackPaths: string[]
-}
-
-export interface CronJob {
-  key: string
-  name: string
-  schedule: string
-  path: string
-  description: string
 }
 
 /** Rewrites the content between a marker pair, failing when the pair is missing or reversed. */
@@ -225,73 +218,21 @@ export function renderOAuthClientTable(rows: readonly OAuthClientRow[]): string 
   return lines.join('\n')
 }
 
-/**
- * Reads `cronjobs.jobs` from the chart's values.yaml. Dependency-free like check-cron-parity: the
- * block has a fixed shape, and a job missing any field, or an empty result, is an error rather
- * than a silently shorter table.
- */
-export function parseCronJobs(valuesYaml: string): CronJob[] {
-  const lines = valuesYaml.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('cronjobs:'))
-  if (start === -1) throw new Error('values.yaml has no top-level `cronjobs:` block')
-
-  const jobs: CronJob[] = []
-  let inJobs = false
-  let current: Partial<CronJob> | null = null
-  const finish = () => {
-    if (!current) return
-    for (const field of ['name', 'schedule', 'path', 'description'] as const) {
-      if (!current[field]) throw new Error(`cronjobs.jobs.${current.key} has no ${field}`)
-    }
-    jobs.push(current as CronJob)
-    current = null
-  }
-
-  for (const line of lines.slice(start + 1)) {
-    if (/^[a-zA-Z]/.test(line)) break
-    if (/^ {2}jobs:\s*$/.test(line)) {
-      inJobs = true
-      continue
-    }
-    if (/^ {2}[a-zA-Z]/.test(line)) {
-      finish()
-      inJobs = false
-      continue
-    }
-    if (!inJobs) continue
-    const key = line.match(/^ {4}([a-zA-Z0-9]+):\s*$/)
-    if (key) {
-      finish()
-      current = { key: key[1] }
-      continue
-    }
-    const field = line.match(/^ {6}(name|schedule|path|description):\s*(.*?)\s*$/)
-    if (field && current) current[field[1] as 'name'] = unquoteYamlScalar(field[2])
-  }
-  finish()
-  if (jobs.length === 0) throw new Error('parsed no jobs from cronjobs.jobs')
-  return jobs
-}
-
-/** A plain, double-quoted, or single-quoted YAML scalar as its string value. */
-export function unquoteYamlScalar(raw: string): string {
-  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
-    return raw.slice(1, -1).replace(/\\"/g, '"')
-  }
-  if (raw.length >= 2 && raw.startsWith("'") && raw.endsWith("'")) {
-    return raw.slice(1, -1).replace(/''/g, "'")
-  }
-  return raw
-}
-
 /** Text safe inside a Markdown table cell. */
 export function escapeTableCell(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
 }
 
+/**
+ * Jobs of features not released yet. They run, but the guide does not name them.
+ * meetings-launch: drop the meeting jobs at launch.
+ */
+const UNRELEASED_JOBS = new Set(['meetings-watchdog', 'cleanup-meetings'])
+
 export function renderCronTable(jobs: readonly CronJob[]): string {
   const lines = ['', '| Job | Endpoint | Schedule | Does |', '| --- | --- | --- | --- |']
   for (const job of jobs) {
+    if (UNRELEASED_JOBS.has(job.name)) continue
     lines.push(
       `| \`${job.name}\` | \`${job.path}\` | \`${job.schedule}\` | ${escapeTableCell(job.description)} |`
     )

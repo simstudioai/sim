@@ -231,6 +231,8 @@ export const listPermissionGroupsContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       permissionGroups: z.array(permissionGroupSchema).optional(),
+      /** Config keys of features this organization is not offered. The groups still carry them. */
+      unavailableFeatures: z.array(z.string()).optional(),
     }),
   },
 })

@@ -116,6 +116,8 @@ YOUR_SERVICE_API_KEY_3=sk-...
 
 The `envKeyPrefix` value (`YOUR_SERVICE_API_KEY`) determines which env vars are read at runtime. Adding more keys only requires bumping the count and adding the new env var.
 
+Sim's hosted key is held to paid plans: a free payer is refused with a message to upgrade or add their own key under Settings > BYOK, unless it holds prepaid credits (which an admin grants to customers billed outside a subscription). A Pro trial counts as paid. For a service whose calls cost too much to give away before the first charge (Fal.ai), set `refuseTrials: true` so a trial is refused too.
+
 ### Pricing: Prefer API-Reported Cost
 
 Always prefer using cost data returned by the API (e.g., `creditsUsed`, `costDollars`). This is the most accurate because it accounts for variable pricing tiers, feature modifiers, and plan-level discounts.

@@ -172,9 +172,11 @@ const fixtures: readonly CoercionFixture[] = [
         'https://partner.example',
         'https://partner.example/callback',
         'http://x.example',
+        'https://*.partner.example',
         'https://127.0.0.2',
         'terminal',
       ],
+      disableMeetingRecording: true,
     },
     expected: {
       allowedIntegrations: ['slack_v2'],
@@ -224,6 +226,7 @@ const fixtures: readonly CoercionFixture[] = [
       disableComputerUse: true,
       defaultAgentModel: null,
       allowedOAuthApps: ['claude', 'command-line', 'https://partner.example'],
+      disableMeetingRecording: true,
     },
   },
 ]

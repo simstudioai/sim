@@ -426,6 +426,10 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'DeviceManagementManagedDevices.PrivilegedOperations.All':
     'Perform remote Intune device actions, including syncing, rebooting, locking, and retiring devices',
   'Policy.Read.All': 'Read conditional access and other policies',
+  'User-PasswordProfile.ReadWrite.All': 'Set user passwords',
+  'User.DeleteRestore.All': 'Delete and restore users',
+  'IdentityRiskyUser.Read.All': 'Read risky users',
+  'IdentityRiskyUser.ReadWrite.All': 'Dismiss and confirm user risk',
 
   // Reddit scopes
   identity: 'View your Reddit username and signup date',
@@ -949,6 +953,21 @@ export function getMissingRequiredScopes(
   }
 
   return missing
+}
+
+/**
+ * The scopes a tool needs that a connection to its provider may lack and still be valid: those it
+ * declares beyond the provider's `defaultToolScopes`. Empty for a provider that declares none.
+ */
+export function getAdditionalToolScopes(
+  oauth: { provider: string; requiredScopes?: string[] } | undefined
+): string[] {
+  if (!oauth?.requiredScopes) return []
+  const service =
+    getServiceConfigByServiceId(oauth.provider) ?? getServiceConfigByProviderId(oauth.provider)
+  const defaultScopes = service?.defaultToolScopes
+  if (!defaultScopes) return []
+  return oauth.requiredScopes.filter((scope) => !defaultScopes.includes(scope))
 }
 
 /**

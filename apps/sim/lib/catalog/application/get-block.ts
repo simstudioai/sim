@@ -13,6 +13,8 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBlock, getLatestBlockForViewer } from '@/blocks/registry'
 import type { BlockConfig } from '@/blocks/types'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 
 export interface GetCatalogBlockInput {
   workspaceId: string
@@ -43,6 +45,33 @@ export interface GetCatalogBlockResult {
  * as that version, the name the list publishes it under, and the response
  * echoes the resolved id.
  */
+/**
+ * A model field declaring the built-in default stands for the deployment's default model
+ * (`DEFAULT_MODEL`), so the catalog publishes that one: a caller that copies the advertised
+ * default must get the model an empty field would run. Applied here at read time because the
+ * projection also feeds deployment-agnostic generated catalogs.
+ */
+function withDeploymentDefaultModel(detail: CatalogBlockDetail): CatalogBlockDetail {
+  const deploymentDefault = resolveDeploymentDefaultModel()
+  if (deploymentDefault === DEFAULT_BLOCK_MODEL) return detail
+  const substitute = (fields: CatalogBlockDetail['inputSchema']) =>
+    fields.map((field) =>
+      field.id === 'model' && field.defaultValue === DEFAULT_BLOCK_MODEL
+        ? { ...field, defaultValue: deploymentDefault }
+        : field
+    )
+  return {
+    ...detail,
+    inputSchema: substitute(detail.inputSchema),
+    operationInputSchema: Object.fromEntries(
+      Object.entries(detail.operationInputSchema).map(([operation, fields]) => [
+        operation,
+        substitute(fields),
+      ])
+    ),
+  }
+}
+
 export const getCatalogBlock = defineAuthorizedWorkspaceUseCase({
   operation: catalogOperations.readBlock,
   resolveContext: ({ input }: { input: GetCatalogBlockInput }) =>
@@ -57,7 +86,9 @@ export const getCatalogBlock = defineAuthorizedWorkspaceUseCase({
       const container = getContainerBlockDetail(input.blockId)
       if (container) return container
       const project = (block: BlockConfig) =>
-        projectBlockDetail(block, { deployment: { hostedKeys: isHosted } })
+        withDeploymentDefaultModel(
+          projectBlockDetail(block, { deployment: { hostedKeys: isHosted } })
+        )
       const latest = getLatestBlockForViewer(input.blockId)
       if (latest) return isBlockVisibleToCaller(latest, gate) ? project(latest) : null
       const sunset = getBlock(input.blockId)

@@ -1,6 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isHosted } from '@/lib/core/config/env-flags'
 import {
+  DEFAULT_BEDROCK_EMBEDDING_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_OPENROUTER_EMBEDDING_MODEL,
   EmbeddingOutputLimitError,
@@ -55,8 +57,18 @@ export async function executeEmbedding(
 ): Promise<Response> {
   context.signal?.throwIfAborted()
   const { provider, model, taskType, dimensions } = input
-  /** Ollama takes no credential, so its input variant declares no `apiKey` at all. */
-  const apiKey = provider === 'ollama' ? undefined : input.apiKey
+  /**
+   * Ollama takes no credential and Bedrock signs with AWS credentials, so
+   * neither input variant declares an `apiKey` at all.
+   */
+  const apiKey = provider === 'ollama' || provider === 'bedrock' ? undefined : input.apiKey
+  const bedrockAccessKeys =
+    provider === 'bedrock' && input.bedrockAccessKeyId && input.bedrockSecretKey
+      ? { accessKeyId: input.bedrockAccessKeyId, secretAccessKey: input.bedrockSecretKey }
+      : undefined
+  if (provider === 'bedrock' && !bedrockAccessKeys && isHosted) {
+    return failureResponse('AWS access keys are required for Bedrock embeddings', 400)
+  }
   const texts = normalizeEmbeddingInput(input.input)
   if (texts.length === 0) return failureResponse('input must contain at least one text', 400)
   if (texts.length > MAX_EMBEDDING_INPUTS) {
@@ -135,6 +147,8 @@ export async function executeEmbedding(
         notFound ? 400 : 502
       )
     }
+  } else if (provider === 'bedrock') {
+    resolvedModel = model || DEFAULT_BEDROCK_EMBEDDING_MODEL
   } else {
     resolvedModel = model || DEFAULT_MODEL_BY_PROVIDER[provider]
   }
@@ -182,6 +196,8 @@ export async function executeEmbedding(
          */
         dimensions: ollamaDimensions ?? dimensions,
         apiKey,
+        bedrockAccessKeys,
+        bedrockRegion: provider === 'bedrock' ? input.bedrockRegion : undefined,
         projectInputs: null,
         signal: context.signal,
       })

@@ -3,6 +3,7 @@ import {
   OAUTH_CLIENT_CAPABILITIES,
   resolveOAuthClientCapabilityId,
 } from '@sim/deployment-config/env-capabilities'
+import { SETUP_FEATURE_USAGE } from './arguments'
 import {
   getCapabilitySetup,
   getOAuthClientSetupFields,
@@ -128,12 +129,6 @@ async function setupChat(vars: Map<string, string>): Promise<Record<string, stri
   }
 }
 
-function setupFeatureUsage(): string {
-  return SETUP_FEATURES.map((feature) =>
-    feature.id === 'integration' ? 'integration <slug>' : feature.id
-  ).join(' | ')
-}
-
 export interface FeatureSetupDestination {
   source: ConfigurationSource
   target: Extract<EnvTarget, 'sim' | 'root'>
@@ -183,8 +178,11 @@ export function resolveFeatureSetupDestination(
 
 export async function runFeatureSetup(feature: string, args: readonly string[]): Promise<void> {
   if (!isSetupFeatureId(feature)) {
-    throw new Error(`Unknown setup feature "${feature}". Expected: ${setupFeatureUsage()}`)
+    throw new Error(`Unknown setup feature "${feature}". Expected: ${SETUP_FEATURE_USAGE}`)
   }
+  p.requireTerminal(`npx sim-setup add ${feature}`, [
+    'it asks for each value: run it in a terminal, or set the variables in .env yourself',
+  ])
   const destination = resolveFeatureSetupDestination(discoverConfigurationSources())
   const { target, vars } = destination
   let values: Record<string, string>

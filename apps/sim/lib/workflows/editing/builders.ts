@@ -269,7 +269,7 @@ export function createBlockFromParams(
           params.type === 'agent' && subBlock.id === 'model'
             ? resolveAvailableAgentDefaultModel(permissionConfig)
             : null
-        // Only Auto is seeded: the executor already runs an empty model field on the declared default.
+        // Only Auto is seeded: the executor already runs an empty model field on the deployment's default model.
         const autoDefault =
           isHosted &&
           offersAutoModel(subBlock) &&

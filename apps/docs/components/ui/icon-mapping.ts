@@ -624,6 +624,7 @@ export const blockTypeToIconMap: Record<string, IconComponent> = {
   microsoft_planner: MicrosoftPlannerIcon,
   microsoft_teams: MicrosoftTeamsIcon,
   microsoft_word: MicrosoftWordIcon,
+  'microsoft-ad': AzureIcon,
   'microsoft-teams': MicrosoftTeamsIcon,
   millionverifier: MillionVerifierIcon,
   mintlify: MintlifyIcon,

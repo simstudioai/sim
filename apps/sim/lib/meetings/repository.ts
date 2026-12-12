@@ -1,0 +1,214 @@
+import { db } from '@sim/db'
+import { meeting, meetingSegment, meetingSummary, organization, user } from '@sim/db/schema'
+import { and, asc, eq, gt, gte, isNotNull, isNull } from 'drizzle-orm'
+import {
+  type CursorKey,
+  type KeysetKey,
+  keysetOrderBy,
+  keysetPage,
+  preciseTimestampKey,
+  preciseTimestampText,
+  resumeKeyset,
+  textKey,
+} from '@/lib/api/list-query'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  holdMembership,
+  type MeetingActor,
+  type MeetingReader,
+  ownedMeetings,
+  readableMeetings,
+  sharedMeetings,
+  transcriptUnavailable,
+} from '@/lib/meetings/access'
+import { MEETING_LIST_PAGE_SIZE, MEETING_TRANSCRIPT_PAGE_SIZE } from '@/lib/meetings/constants'
+import { MeetingNotFoundError } from '@/lib/meetings/errors'
+import { lineColumns } from '@/lib/meetings/lines'
+import { isActive } from '@/lib/meetings/recording'
+import { purgeCutoff } from '@/lib/meetings/retention'
+import { requestSummary } from '@/lib/meetings/summary/request'
+
+export type MeetingView = 'mine' | 'shared' | 'deleted'
+
+const listColumns = {
+  id: meeting.id,
+  title: meeting.title,
+  status: meeting.status,
+  startedAt: meeting.startedAt,
+  startedAtCursor: preciseTimestampText(meeting.startedAt),
+  endedAt: meeting.endedAt,
+  deletedAt: meeting.deletedAt,
+  gist: meetingSummary.gist,
+  ownerId: user.id,
+  ownerName: user.name,
+} as const
+
+interface MeetingListRow {
+  id: string
+  startedAtCursor: string
+}
+
+const listKeys = [
+  preciseTimestampKey(meeting.startedAt, (row) => row.startedAtCursor),
+  textKey(meeting.id, (row) => row.id),
+] as const satisfies readonly KeysetKey<MeetingListRow>[]
+
+/** Deleted by its owner, rather than by their leaving the organization, and not yet being purged. */
+function restorable() {
+  return and(
+    isNotNull(meeting.deletedAt),
+    isNull(meeting.ownerLeftAt),
+    isNull(meeting.purgeStartedAt)
+  )
+}
+
+function viewCondition(actor: MeetingActor, view: MeetingView) {
+  switch (view) {
+    case 'mine':
+      return and(ownedMeetings(actor), isNull(meeting.deletedAt))
+    case 'shared':
+      return sharedMeetings(actor)
+    case 'deleted':
+      return and(ownedMeetings(actor), restorable())
+  }
+}
+
+/** One page of a person's meetings, newest first. */
+export async function listMeetings(
+  actor: MeetingActor,
+  { view, cursorKeys }: { view: MeetingView; cursorKeys?: CursorKey[] }
+) {
+  const rows = await db
+    .select(listColumns)
+    .from(meeting)
+    .innerJoin(user, eq(user.id, meeting.ownerUserId))
+    .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
+    .where(and(viewCondition(actor, view), resumeKeyset(listKeys, cursorKeys, 'desc')))
+    .orderBy(...keysetOrderBy(listKeys, 'desc'))
+    .limit(MEETING_LIST_PAGE_SIZE + 1)
+  return keysetPage(listKeys, rows, MEETING_LIST_PAGE_SIZE)
+}
+
+/** A meeting as this reader may see it, and why its transcript is out of reach if it is. */
+export async function getMeeting(reader: MeetingReader, meetingId: string) {
+  const [row] = await db
+    .select({
+      id: meeting.id,
+      title: meeting.title,
+      status: meeting.status,
+      capture: meeting.capture,
+      startedAt: meeting.startedAt,
+      endedAt: meeting.endedAt,
+      timeZone: meeting.timeZone,
+      ownerUserId: meeting.ownerUserId,
+      ownerName: user.name,
+      recorderDeviceId: meeting.recorderDeviceId,
+      transcriptUnavailable: transcriptUnavailable(reader),
+      transcriptFullAtMs: meeting.transcriptFullAtMs,
+      gist: meetingSummary.gist,
+      body: meetingSummary.body,
+    })
+    .from(meeting)
+    .innerJoin(user, eq(user.id, meeting.ownerUserId))
+    .leftJoin(meetingSummary, eq(meetingSummary.meetingId, meeting.id))
+    .where(and(eq(meeting.id, meetingId), readableMeetings(reader)))
+  if (!row) throw new MeetingNotFoundError()
+  return { ...row, isOwner: row.ownerUserId === reader.userId }
+}
+
+/** Transcript lines after `afterSeq`, in order. An unreadable transcript is refused. */
+export async function readTranscript(
+  reader: MeetingReader,
+  { meetingId, afterSeq }: { meetingId: string; afterSeq?: number }
+) {
+  const rows = await db
+    .select(lineColumns)
+    .from(meetingSegment)
+    .innerJoin(meeting, eq(meeting.id, meetingSegment.meetingId))
+    .where(
+      and(
+        eq(meetingSegment.meetingId, meetingId),
+        readableMeetings(reader),
+        isNull(transcriptUnavailable(reader)),
+        afterSeq === undefined ? undefined : gt(meetingSegment.seq, afterSeq)
+      )
+    )
+    .orderBy(asc(meetingSegment.seq))
+    .limit(MEETING_TRANSCRIPT_PAGE_SIZE + 1)
+  if (rows.length === 0 && (await getMeeting(reader, meetingId)).transcriptUnavailable)
+    throw new OrchestrationError('forbidden', 'The transcript of this meeting is not available')
+  const lines = rows.slice(0, MEETING_TRANSCRIPT_PAGE_SIZE)
+  return {
+    lines,
+    nextAfterSeq: rows.length > MEETING_TRANSCRIPT_PAGE_SIZE ? (lines.at(-1)?.seq ?? null) : null,
+  }
+}
+
+function ownMeeting(actor: MeetingActor, meetingId: string) {
+  return and(eq(meeting.id, meetingId), ownedMeetings(actor))
+}
+
+export async function renameMeeting(
+  actor: MeetingActor,
+  { meetingId, title }: { meetingId: string; title: string }
+): Promise<void> {
+  const renamed = await db
+    .update(meeting)
+    .set({ title, updatedAt: new Date() })
+    .where(and(ownMeeting(actor, meetingId), isNull(meeting.deletedAt)))
+    .returning({ id: meeting.id })
+  if (renamed.length === 0) throw new MeetingNotFoundError()
+}
+
+/** Moves a meeting to Recently deleted. One still recording must be stopped first. */
+export async function deleteMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ status: meeting.status })
+      .from(meeting)
+      .where(and(ownMeeting(actor, meetingId), isNull(meeting.deletedAt)))
+      .for('update')
+    if (!row) throw new MeetingNotFoundError()
+    if (isActive(row))
+      throw new OrchestrationError('conflict', 'Stop the recording before deleting the meeting')
+    const now = new Date()
+    await tx
+      .update(meeting)
+      .set({ deletedAt: now, updatedAt: now })
+      .where(eq(meeting.id, meetingId))
+  })
+}
+
+/**
+ * Brings a deleted meeting back, with the people it was shared with who are still members. One due
+ * to be purged stays gone, even before its purge has begun.
+ */
+export async function restoreMeeting(actor: MeetingActor, meetingId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await holdMembership(tx, actor)
+    const [owner] = await tx
+      .select({ retention: organization.dataRetentionSettings })
+      .from(organization)
+      .where(eq(organization.id, actor.organizationId))
+    if (!owner) throw new MeetingNotFoundError()
+    const cutoff = purgeCutoff(owner.retention)
+    const [restored] = await tx
+      .update(meeting)
+      .set({ deletedAt: null, updatedAt: new Date() })
+      .where(
+        and(
+          ownMeeting(actor, meetingId),
+          restorable(),
+          cutoff ? gte(meeting.deletedAt, cutoff) : undefined
+        )
+      )
+      .returning({
+        id: meeting.id,
+        status: meeting.status,
+        capture: meeting.capture,
+        endedAt: meeting.endedAt,
+      })
+    if (!restored) throw new MeetingNotFoundError()
+    if (restored.status === 'processing') await requestSummary(tx, restored)
+  })
+}

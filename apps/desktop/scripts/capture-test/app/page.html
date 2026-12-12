@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Sim Capture Test</title>
+    <style>
+      body { font: 15px/1.5 system-ui; margin: 32px; color: #1a1a1a; background: #fff; }
+      h1 { font-size: 20px; margin: 0 0 12px; }
+      p { white-space: pre-line; }
+      button { font: inherit; padding: 8px 14px; margin: 0 8px 8px 0; }
+      pre { white-space: pre-wrap; background: #f4f4f4; padding: 12px; font-size: 12px; }
+    </style>
+    <script src="./page.js" defer></script>
+  </head>
+  <body>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div id="buttons"></div>
+    <pre id="output" hidden></pre>
+  </body>
+</html>

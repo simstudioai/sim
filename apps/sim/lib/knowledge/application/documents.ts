@@ -256,8 +256,11 @@ async function resolveKnowledgeDocumentTagValueUpdates(
 export interface BulkKnowledgeDocumentsInput extends UploadKnowledgeDocumentAdmissionInput {
   operation: 'enable' | 'disable' | 'delete'
   documentIds?: string[]
+  /** Act on every document matching the filters below, rather than `documentIds`. */
   selectAll?: boolean
   enabledFilter?: 'all' | 'enabled' | 'disabled'
+  search?: string
+  tagFilters?: TagFilterCondition[]
 }
 
 export interface UpsertKnowledgeDocumentInput extends UploadKnowledgeDocumentAdmissionInput {
@@ -1019,7 +1022,11 @@ export const bulkUpdateKnowledgeDocuments = defineAuthorizedKnowledgeUseCase({
       ? await bulkDocumentOperationByFilter(
           context.knowledgeBaseId,
           input.operation,
-          input.enabledFilter,
+          {
+            enabledFilter: input.enabledFilter,
+            search: input.search,
+            tagFilters: input.tagFilters,
+          },
           context.access,
           generateRequestId()
         )
@@ -1044,6 +1051,22 @@ export const bulkUpdateKnowledgeDocuments = defineAuthorizedKnowledgeUseCase({
        * a multi-megabyte array on a large knowledge base.
        */
       selectAll: input.selectAll === true,
+    }
+  },
+  projectAudit: ({ context, result }) => {
+    if (result.operation !== 'delete' || result.successCount === 0) return []
+    return {
+      action: AuditAction.DOCUMENT_DELETED,
+      resourceType: AuditResourceType.DOCUMENT,
+      resourceId: context.knowledgeBaseId,
+      resourceName: `${result.successCount} document(s)`,
+      description: `Deleted ${result.successCount} document(s) from knowledge base "${context.knowledgeBase.name}"`,
+      metadata: {
+        knowledgeBaseId: context.knowledgeBaseId,
+        knowledgeBaseName: context.knowledgeBase.name,
+        fileCount: result.successCount,
+        selectAll: result.selectAll,
+      },
     }
   },
 })

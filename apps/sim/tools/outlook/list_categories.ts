@@ -18,7 +18,7 @@ export const outlookListCategoriesTool: ToolConfig<
   description: "List the categories defined in the user's Outlook master category list",
   version: '1.0.0',
   effect: 'read',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

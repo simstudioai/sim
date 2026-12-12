@@ -445,19 +445,6 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     extract: (errorInfo) => parseGraphErrorFromData(errorInfo?.data),
   },
   {
-    id: 'outlook-optional-scope-errors',
-    description:
-      'Microsoft Graph errors for Outlook tools that need an optional scope. A 403 access-denied means the account was connected before Sim requested that scope, so it asks for a reconnect. See https://learn.microsoft.com/en-us/graph/errors',
-    examples: ['Outlook inbox rules', 'Outlook contacts', 'Outlook automatic replies'],
-    extract: (errorInfo) => {
-      const code = toRecord(toRecord(errorInfo?.data).error).code
-      if (errorInfo?.status === 403 && (code === 'ErrorAccessDenied' || code === 'accessDenied')) {
-        return 'This Outlook account was connected without a permission this action needs. Reconnect Outlook to grant it, or ask your Microsoft 365 admin if your organization blocks it.'
-      }
-      return parseGraphErrorFromData(errorInfo?.data)
-    },
-  },
-  {
     id: 'microsoft-excel-errors',
     description:
       'Microsoft Graph error format plus plain explanations for expired or unusable Excel workbook sessions and SharePoint file access denials. See https://learn.microsoft.com/en-us/graph/workbook-error-handling',
@@ -854,7 +841,6 @@ export const ErrorExtractorId = {
   GMAIL_HISTORY_ERRORS: 'gmail-history-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
-  OUTLOOK_OPTIONAL_SCOPE_ERRORS: 'outlook-optional-scope-errors',
   MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
   MICROSOFT_ONENOTE_ERRORS: 'microsoft-onenote-errors',
   GRAPHQL_ERRORS: 'graphql-errors',

@@ -75,3 +75,9 @@ docker compose -f docker-compose.prod.yml exec simstudio printenv OLLAMA_URL VLL
 ```
 
 Each variable the container received prints one line. A missing line means it never reached the container: confirm it is in `.env` and recreate the app with `docker compose -f docker-compose.prod.yml up -d`.
+
+## Related docs
+
+- [Environment variables: AI providers](/platform/self-hosting/environment-variables#ai-providers)
+- [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases)
+- [The SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary)

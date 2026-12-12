@@ -45,11 +45,31 @@ function classifyOAuthRedirectUri(uri: string): OAuthRedirectTarget {
 interface OAuthAppPreset {
   label: string
   description?: string
+  /** Another app this one can't sign in without, because it registers that app's callback too. */
+  requires?: OAuthAppId
   matches: (target: OAuthRedirectTarget) => boolean
 }
 
 /** The apps an admin can allow by name, in the order the admin editor lists them. */
-export const OAUTH_APP_IDS = ['claude', 'chatgpt', 'devin', 'command-line', 'cursor'] as const
+export const OAUTH_APP_IDS = [
+  'claude',
+  'chatgpt',
+  'gemini',
+  'perplexity',
+  'mistral',
+  'devin',
+  'notion',
+  'antigravity',
+  'replit',
+  'lovable',
+  'dust',
+  'v0',
+  'make',
+  'command-line',
+  'cursor',
+  'vscode',
+  'grok',
+] as const
 
 export type OAuthAppId = (typeof OAUTH_APP_IDS)[number]
 
@@ -73,20 +93,82 @@ export const OAUTH_APPS: Record<OAuthAppId, OAuthAppPreset> = {
     label: 'ChatGPT',
     matches: webOrigins('https://chatgpt.com'),
   },
+  /** Google registers its production, sandbox, and test callbacks together. */
+  gemini: {
+    label: 'Gemini',
+    matches: webOrigins(
+      'https://oauth-redirect.googleusercontent.com',
+      'https://oauth-redirect-sandbox.googleusercontent.com',
+      'https://oauth-redirect-test.googleusercontent.com'
+    ),
+  },
+  /** Perplexity publishes its production, staging, and testing callbacks together. */
+  perplexity: {
+    label: 'Perplexity',
+    matches: webOrigins(
+      ...['www', 'enterprise', 'staging', 'testing'].flatMap((host) => [
+        `https://${host}.perplexity.ai`,
+        `https://${host}.perplexity.com`,
+      ])
+    ),
+  },
+  mistral: {
+    label: 'Mistral',
+    matches: webOrigins('https://callback.mistral.ai'),
+  },
   devin: {
     label: 'Devin',
     matches: webOrigins('https://api.devin.ai'),
   },
-  cursor: {
-    label: 'Cursor',
-    matches: (target) =>
-      (target.kind === 'scheme' && target.scheme === 'cursor:') || isCursorCloud(target),
+  notion: {
+    label: 'Notion',
+    matches: webOrigins('https://app.notion.com', 'https://www.notion.so'),
+  },
+  antigravity: {
+    label: 'Antigravity',
+    matches: webOrigins('https://antigravity.google'),
+  },
+  replit: {
+    label: 'Replit',
+    matches: webOrigins('https://replit.com'),
+  },
+  lovable: {
+    label: 'Lovable',
+    matches: webOrigins('https://api.lovable.dev'),
+  },
+  dust: {
+    label: 'Dust',
+    matches: webOrigins('https://dust.tt', 'https://eu.dust.tt'),
+  },
+  v0: {
+    label: 'v0',
+    matches: webOrigins('https://v0.app'),
+  },
+  make: {
+    label: 'Make',
+    matches: webOrigins('https://www.make.com'),
   },
   'command-line': {
     label: 'Command-line apps',
     description:
-      'Any app on a member’s device, including the Sim CLI, Claude Code, Codex, and some versions of Cursor.',
+      'Any app on a member’s device, including the Sim CLI, Claude Code, Codex, and Devin CLI.',
     matches: (target) => target.kind === 'loopback',
+  },
+  cursor: {
+    label: 'Cursor',
+    requires: 'command-line',
+    matches: (target) =>
+      (target.kind === 'scheme' && target.scheme === 'cursor:') || isCursorCloud(target),
+  },
+  vscode: {
+    label: 'VS Code',
+    requires: 'command-line',
+    matches: webOrigins('https://vscode.dev', 'https://insiders.vscode.dev'),
+  },
+  grok: {
+    label: 'Grok',
+    requires: 'command-line',
+    matches: webOrigins('https://grok.com', 'https://console.x.ai'),
   },
 }
 
@@ -95,6 +177,9 @@ export function isOAuthAppId(value: string): value is OAuthAppId {
   return (OAUTH_APP_IDS as readonly string[]).includes(value)
 }
 
+/** A dotted DNS name, so a typed app name or a wildcard is not taken for an address. */
+const DNS_HOST = /^(?:[a-z0-9_-]+\.)+[a-z0-9-]+$/
+
 /**
  * The HTTPS origin of a callback URL or bare host an admin typed, or `null`
  * when it is not a web address.
@@ -102,12 +187,18 @@ export function isOAuthAppId(value: string): value is OAuthAppId {
 export function toOAuthAppOrigin(input: string): string | null {
   const trimmed = input.trim()
   const target = classifyOAuthRedirectUri(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
-  return target.kind === 'web' ? target.origin : null
+  return target.kind === 'web' && DNS_HOST.test(new URL(target.origin).hostname)
+    ? target.origin
+    : null
 }
 
-/** Whether `value` is a canonical HTTPS origin, the form a custom app is listed in. */
+/**
+ * Whether `value` is a canonical HTTPS origin, the form a custom app is listed in.
+ * A wildcard parses as a hostname but matches no callback, so it is refused.
+ */
 export function isOAuthAppOrigin(value: string): boolean {
-  return toOAuthAppOrigin(value) === value
+  const target = classifyOAuthRedirectUri(value)
+  return target.kind === 'web' && target.origin === value && !value.includes('*')
 }
 
 /**

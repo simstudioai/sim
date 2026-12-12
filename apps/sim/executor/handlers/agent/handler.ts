@@ -135,6 +135,7 @@ import {
   copyNativeConversationMessage,
   isConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
 import {
   canUseProviderLargeFilePath,
   getInlineHydrationMaxBytes,
@@ -400,7 +401,7 @@ export class AgentBlockHandler implements BlockHandler {
     nodeMetadata?: BlockNodeMetadata
   ): Promise<BlockOutput | StreamingExecution> {
     /** Inactive fields can remain saved when the builder switches model modalities. */
-    inputs = isEvaluationModel(inputs.model || AGENT.DEFAULT_MODEL)
+    inputs = isEvaluationModel(inputs.model || resolveDeploymentDefaultModel())
       ? {
           model: inputs.model,
           apiKey: inputs.apiKey,
@@ -466,7 +467,7 @@ export class AgentBlockHandler implements BlockHandler {
           userPrompt: filteredInputs.userPrompt,
           messages: filteredInputs.messages,
           memories: filteredInputs.memories,
-          ...(isEvaluationModel(filteredInputs.model || AGENT.DEFAULT_MODEL) && {
+          ...(isEvaluationModel(filteredInputs.model || resolveDeploymentDefaultModel()) && {
             evaluationState: filteredInputs.evaluationState,
             evaluationQuestions: filteredInputs.evaluationQuestions,
           }),
@@ -492,7 +493,7 @@ export class AgentBlockHandler implements BlockHandler {
       await this.validateToolPermissions(ctx, filteredInputs.tools || [])
 
       const responseFormat = parseResponseFormat(modelInputs.responseFormat)
-      const configuredModel = filteredInputs.model || AGENT.DEFAULT_MODEL
+      const configuredModel = filteredInputs.model || resolveDeploymentDefaultModel()
 
       let model = configuredModel
       let autoRouting: AutoRoutingResult | null = null
@@ -510,7 +511,7 @@ export class AgentBlockHandler implements BlockHandler {
             },
             responseFormat
           ),
-          fallbackModel: AGENT.DEFAULT_MODEL,
+          fallbackModel: resolveDeploymentDefaultModel(),
         })
         model = autoRouting.model
         logger.info(
@@ -2600,7 +2601,7 @@ export class AgentBlockHandler implements BlockHandler {
 
   private getModelInputPaths(inputs: AgentInputs): ResolvedSecretInputPath[] {
     const paths: ResolvedSecretInputPath[] = [['systemPrompt'], ['userPrompt']]
-    if (isEvaluationModel(inputs.model || AGENT.DEFAULT_MODEL)) {
+    if (isEvaluationModel(inputs.model || resolveDeploymentDefaultModel())) {
       paths.push(['evaluationState'], ['evaluationQuestions'])
     }
     for (let index = 0; index < (inputs.messages?.length ?? 0); index++) {

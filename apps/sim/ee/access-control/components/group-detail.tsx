@@ -337,6 +337,8 @@ function AddMembersModal({
 
 interface GroupDetailProps {
   group: PermissionGroup
+  /** Config keys of features this organization is not offered. */
+  unavailableFeatures: readonly string[]
   organizationId: string
   workspaceId?: string
   workspaceOptions: { value: string; label: string }[]
@@ -353,6 +355,7 @@ interface GroupDetailProps {
  */
 export function GroupDetail({
   group,
+  unavailableFeatures,
   organizationId,
   workspaceId,
   workspaceOptions,
@@ -558,11 +561,12 @@ export function GroupDetail({
 
   const searchedPlatformFeatures = useMemo(() => {
     const search = searchTerm.trim().toLowerCase()
-    if (!search) return PLATFORM_FEATURES
-    return PLATFORM_FEATURES.filter(
+    const offered = PLATFORM_FEATURES.filter((f) => !unavailableFeatures.includes(f.configKey))
+    if (!search) return offered
+    return offered.filter(
       (f) => f.label.toLowerCase().includes(search) || f.category.toLowerCase().includes(search)
     )
-  }, [searchTerm])
+  }, [searchTerm, unavailableFeatures])
 
   /** Split from the search pass for the same reason as the provider and block lists. */
   const filteredPlatformFeatures = useMemo(() => {
@@ -702,6 +706,7 @@ export function GroupDetail({
       <OAuthAppAllowlist
         value={editingConfig.allowedOAuthApps}
         savedValue={viewingGroup.config.allowedOAuthApps}
+        personalApiKeysAllowed={!editingConfig.disablePersonalApiKeys}
         onChange={(allowedOAuthApps) =>
           setEditingConfig((previous) => ({ ...previous, allowedOAuthApps }))
         }

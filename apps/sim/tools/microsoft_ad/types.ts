@@ -1088,3 +1088,35 @@ export const ROLE_ASSIGNMENT_OUTPUT_PROPERTIES = {
     description: 'Scope of the assignment, "/" for the whole tenant',
   },
 } as const satisfies Record<string, OutputProperty>
+
+export interface MicrosoftAdListRiskyUsersParams extends MicrosoftAdBaseParams {
+  filter?: string
+  top?: number
+  nextLink?: string
+}
+
+export interface MicrosoftAdListRiskyUsersResponse extends ToolResponse {
+  output: {
+    riskyUsers: Array<Record<string, unknown>>
+    riskyUserCount: number
+    nextLink: string | null
+  }
+}
+
+export interface MicrosoftAdUserRiskParams extends MicrosoftAdBaseParams {
+  userIds: string
+}
+
+export interface MicrosoftAdDismissUserRiskResponse extends ToolResponse {
+  output: {
+    dismissed: boolean
+    userIds: string[]
+  }
+}
+
+export interface MicrosoftAdConfirmUserCompromisedResponse extends ToolResponse {
+  output: {
+    confirmed: boolean
+    userIds: string[]
+  }
+}

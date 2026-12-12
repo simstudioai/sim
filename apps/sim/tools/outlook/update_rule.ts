@@ -23,7 +23,7 @@ export const outlookUpdateRuleTool: ToolConfig<
   description: 'Change an inbox rule; only the fields you provide are updated',
   version: '1.0.0',
   effect: 'write',
-  errorExtractor: ErrorExtractorId.OUTLOOK_OPTIONAL_SCOPE_ERRORS,
+  errorExtractor: ErrorExtractorId.MICROSOFT_GRAPH_ERRORS,
 
   oauth: {
     required: true,

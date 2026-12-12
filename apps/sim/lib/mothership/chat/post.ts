@@ -55,6 +55,7 @@ import {
 } from '@/lib/mothership/chat/lifecycle'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import { buildCopilotRequestPayload } from '@/lib/mothership/chat/payload'
+import { checkTurn, loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
 import { processContextsServer } from '@/lib/mothership/chat/process-contents'
 import { resolveResourceAttachmentContexts } from '@/lib/mothership/chat/resource-attachments'
 import {
@@ -994,6 +995,24 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           return NextResponse.json({ error: 'Chat not found' }, { status: 404 })
         }
       }
+      /** Only a chat about a meeting is restricted, and its type says so: no other pays to read it. */
+      const chatPolicy =
+        currentChat?.type === 'meeting' ? await loadChatPolicy(currentChat.id) : null
+      if (chatPolicy) {
+        try {
+          checkTurn({
+            mode: body.mode,
+            attachments:
+              (body.fileAttachments?.length ?? 0) +
+              (body.resourceAttachments?.length ?? 0) +
+              (body.contexts?.length ?? 0),
+          })
+        } catch (refusal) {
+          activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 400)
+          activeOtelRoot.finish('error')
+          return createBadRequestResponse(getErrorMessage(refusal))
+        }
+      }
       if (body.mode !== 'assistant')
         Object.assign(
           body,
@@ -1162,6 +1181,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
       if (
         branch.kind === 'organization' &&
         actualChatId &&
+        !chatPolicy &&
         (body.mode === 'assistant' ||
           (await isKnowledgeMemberAccessAvailable({ organizationId: branch.organizationId })))
       ) {
@@ -1178,6 +1198,7 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         executionContext.assistantSearch = body.assistantSearch
 
       executionContext.userPermission = userPermission ?? undefined
+      executionContext.chatPolicy = chatPolicy
       const invocation = authoringInvocation({ chatId: actualChatId, workspaceId })
       if (invocation)
         executionContext.copilotResourceAdmission = createCopilotResourceAdmission({
@@ -1276,7 +1297,10 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           : body.clientCapabilities
             ? body.clientCapabilities.includes('workflow-tool-pickup')
             : true
-      const requestPayload = { ...preparedPayload, protocolVersion: PROTOCOL_VERSION }
+      const requestPayload = {
+        ...(chatPolicy ? restrictTurn(chatPolicy, preparedPayload) : preparedPayload),
+        protocolVersion: PROTOCOL_VERSION,
+      }
       const lease = actualChatId ? getLocalChatStreamLease(actualChatId, userMessageId) : undefined
       const runController = lease ? { id: runId, token: lease.value } : undefined
       let admittedRun: Awaited<ReturnType<typeof admitChatTurn.execute>> | undefined

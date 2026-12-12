@@ -1,8 +1,10 @@
 /**
  * What the Free plan and the trial edges do against real PostgreSQL: web search and Mothership's
- * fal media generation are held to paid payers like every hosted tool, a schedule a free payer's
- * run cannot serve turns off at once, the trial-ending reminder goes out once per trial, and only
- * an account's own trial can be ended early (Stripe, mail and fal stubbed at their clients).
+ * fal media generation are held to paid payers like every hosted tool. Fal is also withheld during
+ * a trial, in Mothership and in the workflow fal tools, while other hosted keys admit one. A
+ * schedule a free payer's run cannot serve turns off at once, the trial-ending reminder goes out
+ * once per trial, and only an account's own trial can be ended early (Stripe, mail and fal stubbed
+ * at their clients).
  */
 import { db } from '@sim/db'
 import {
@@ -31,6 +33,7 @@ import { generateAudioServerTool } from '@/lib/mothership/tools/server/media/gen
 import { generateVideoServerTool } from '@/lib/mothership/tools/server/media/generate-video'
 import { applyScheduleRunFailureUpdate } from '@/background/schedule-execution'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { executeTool } from '@/tools'
 import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
 
 const {
@@ -244,6 +247,36 @@ describe('web search', () => {
     expect(response.status).toBe(503)
     expect((await response.json()).error).toBe('Search service not configured')
   })
+
+  it('lets a trialing payer through, since only fal withholds its key during a trial', async () => {
+    const userId = await createUser()
+    const workspaceId = await createWorkspace(userId)
+    await addSubscription(userId, 'trialing')
+
+    const response = await search(userId, workspaceId)
+
+    expect(response.status).toBe(503)
+  })
+})
+
+describe("the workflow Fal.ai video tool on Sim's key", () => {
+  it('refuses a trialing payer before drawing a key', async () => {
+    const userId = await createUser()
+    const workspaceId = await createWorkspace(userId)
+    await addSubscription(userId, 'trialing')
+
+    const result = await executeTool('video_falai', {
+      provider: 'falai',
+      model: 'veo-3.1',
+      prompt: 'a lighthouse at dusk',
+      _context: { workspaceId, userId, workflowId: 'workflow-under-test' },
+    })
+
+    expect(result.success).toBe(false)
+    expect(result.error).toContain(
+      new HostedKeyRequiresPaidPlanError('Fal.ai Video Generation', { refuseTrials: true }).message
+    )
+  })
 })
 
 /** The context the Copilot pipeline builds for a tool call in the payer's workspace. */
@@ -286,7 +319,26 @@ describe.each(MEDIA_TOOLS)(
 
       expect(result).toEqual({
         success: false,
-        message: new HostedKeyRequiresPaidPlanError(subject, { byok: false }).message,
+        message: new HostedKeyRequiresPaidPlanError(subject, { byok: false, refuseTrials: true })
+          .message,
+      })
+      expect(fal).not.toHaveBeenCalled()
+    })
+
+    it('refuses a trialing payer before reaching fal', async () => {
+      const userId = await createUser()
+      const workspaceId = await createWorkspace(userId)
+      await addSubscription(userId, 'trialing')
+
+      const result = await tool.execute(
+        { prompt: 'a lighthouse at dusk' },
+        copilotContext(userId, workspaceId)
+      )
+
+      expect(result).toEqual({
+        success: false,
+        message: new HostedKeyRequiresPaidPlanError(subject, { byok: false, refuseTrials: true })
+          .message,
       })
       expect(fal).not.toHaveBeenCalled()
     })

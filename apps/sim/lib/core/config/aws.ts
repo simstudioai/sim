@@ -90,7 +90,8 @@ function resolveWorkloadCredentials(
 
 /**
  * Credentials for Sim's own AWS clients: file storage (S3), AppConfig, email (SES), hosted-key
- * metrics and hosted Bedrock. Never for a user's integration, which brings its own keys.
+ * metrics, and Bedrock on a self-hosted deployment (hosted Sim refuses keyless Bedrock calls).
+ * Never for a user's integration, which brings its own keys.
  *
  * With `TRIGGER_AWS_ROLE_ARN` set (deployed Trigger.dev runs), temporary credentials for that
  * role, exchanged for the run's Trigger.dev workload-identity token. It takes precedence over any
@@ -123,4 +124,14 @@ export async function refreshAwsCredentialsForRun(): Promise<void> {
   } catch (error) {
     logger.error('Could not exchange the workload-identity token for AWS credentials', { error })
   }
+}
+
+/**
+ * The AWS Region a Bedrock call goes to when the caller names none: `AWS_BEDROCK_REGION`, else
+ * `AWS_REGION` when it is a GovCloud Region (GovCloud credentials cannot sign for a commercial
+ * Region), else `us-east-1`.
+ */
+export function getDefaultBedrockRegion(): string {
+  if (env.AWS_BEDROCK_REGION) return env.AWS_BEDROCK_REGION
+  return env.AWS_REGION?.startsWith('us-gov-') ? env.AWS_REGION : 'us-east-1'
 }

@@ -1323,7 +1323,7 @@
     "apps/sim/lib/desktop/source-browser.ts": 1,
     "apps/sim/lib/desktop/source-connect.ts": 1,
     "apps/sim/lib/desktop/source-request.integration.ts": 1,
-    "apps/sim/lib/embeddings/client.ts": 4,
+    "apps/sim/lib/embeddings/client.ts": 1,
     "apps/sim/lib/execution/code-placeholders/shell.ts": 1,
     "apps/sim/lib/execution/files.test.ts": 1,
     "apps/sim/lib/execution/isolated-vm.ts": 9,

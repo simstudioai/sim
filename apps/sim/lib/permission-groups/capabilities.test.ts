@@ -4,7 +4,7 @@ import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
-import { OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
+import { OAUTH_APP_IDS, toOAuthAppOrigin } from '@/lib/permission-groups/oauth-apps'
 
 function configWith(overrides: Partial<PermissionGroupConfig>): PermissionGroupConfig {
   return { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...overrides }
@@ -72,6 +72,12 @@ describe('OAuth app capability rule', () => {
     expect(client.deniedBy(allowing(['claude']), claude)).toBe(false)
     expect(client.deniedBy(allowing(['claude']), 'https://claude.ai.evil.example/cb')).toBe(true)
     expect(client.deniedBy(allowing(['chatgpt']), claude)).toBe(true)
+    expect(
+      client.deniedBy(
+        allowing(['chatgpt']),
+        'https://chatgpt.com/connector_platform_oauth_redirect'
+      )
+    ).toBe(false)
     expect(client.deniedBy(allowing(['devin']), 'https://api.devin.ai/mcp/oauth/callback')).toBe(
       false
     )
@@ -115,6 +121,11 @@ describe('OAuth app capability rule', () => {
     expect(client.deniedBy(custom, 'https://partner.example/oauth/callback')).toBe(false)
     expect(client.deniedBy(custom, 'https://other.partner.example/callback')).toBe(true)
     expect(client.deniedBy(custom, 'http://partner.example/callback')).toBe(true)
+    expect(client.deniedBy(custom, 'https://partner.example:8443/callback')).toBe(true)
+  })
+
+  it.each(['foo', '*.databricks.com'])('takes %s for no web address', (input) => {
+    expect(toOAuthAppOrigin(input)).toBeNull()
   })
 
   it('refuses an unknown app link or an unreadable callback while restricted', () => {

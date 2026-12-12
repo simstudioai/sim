@@ -18,7 +18,7 @@ describe('Fal.ai hosted key pricing', () => {
     if (!pricing || pricing.type !== 'custom') throw new Error('Expected custom pricing')
 
     const result = pricing.getCost(
-      {},
+      { provider: 'falai', apiKey: 'fal-key', prompt: 'a lighthouse' },
       {
         __falaiCostDollars: 0.1,
         __falaiBilling: {
@@ -44,7 +44,7 @@ describe('Fal.ai hosted key pricing', () => {
     if (!pricing || pricing.type !== 'custom') throw new Error('Expected custom pricing')
 
     const result = pricing.getCost(
-      {},
+      { provider: 'falai', apiKey: 'fal-key', prompt: 'a lighthouse' },
       {
         __falaiCostDollars: 0.4,
         __falaiBilling: {

@@ -1,12 +1,14 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { copilotChats } from '@sim/db/schema'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { isConversation } from '@/lib/mothership/chat/kind'
 import { authorizeChatWorkflowRead, isChatModeAvailable } from '@/lib/mothership/chat/lifecycle'
+import { isSubjectReadable } from '@/lib/mothership/chat/subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export type ChatOwnerContext =
@@ -22,10 +24,11 @@ export async function resolveOwnedWorkspaceChatContext(principal: Principal, cha
 
 export interface OwnedChatContextOptions {
   /**
-   * Resolves the chat for an owner whose account is blocked. Only Stop sets it: halting the
-   * owner's existing work is never harmful, so it stays available after access is withheld.
+   * Resolves the chat for an owner whose account is blocked, or who may no longer read what it is
+   * about. Only Stop sets it: halting the owner's existing work is never harmful, so it stays
+   * available after access is withheld.
    */
-  allowBlockedOwner?: boolean
+  allowWithheld?: boolean
 }
 
 export async function resolveOwnedChatContext(
@@ -42,6 +45,7 @@ export async function resolveOwnedChatContext(
       type: copilotChats.type,
       mode: conversationModeSelection,
       memorySpaceId: copilotChats.memorySpaceId,
+      mark: sql<unknown>`${copilotChats.config}->'meeting'`,
     })
     .from(copilotChats)
     .where(and(eq(copilotChats.id, chatId), isNull(copilotChats.deletedAt)))
@@ -51,12 +55,15 @@ export async function resolveOwnedChatContext(
     (chat.workspaceId && chat.organizationId) ||
     (!chat.workspaceId && !chat.organizationId && !chat.workflowId) ||
     chat.userId !== resolvePrincipalSubjectUserId(principal) ||
-    (chat.organizationId && chat.type !== 'mothership')
+    (chat.organizationId && !isConversation(chat.type))
   ) {
     throw new OrchestrationError('not_found', 'Chat not found')
   }
-  if (!options.allowBlockedOwner && (await getActivelyBannedUserIds([chat.userId])).length > 0) {
+  if (!options.allowWithheld && (await getActivelyBannedUserIds([chat.userId])).length > 0) {
     throw new OrchestrationError('forbidden', 'User account is suspended')
+  }
+  if (!options.allowWithheld && !(await isSubjectReadable({ ...chat, id: chatId }))) {
+    throw new OrchestrationError('not_found', 'Chat not found')
   }
   const owner: ChatOwnerContext = chat.organizationId
     ? { organizationId: chat.organizationId }
@@ -74,6 +81,8 @@ export async function resolveOwnedChatContext(
     type: chat.type,
     mode: chat.mode,
     memorySpaceId: chat.memorySpaceId ?? null,
+    /** What the chat is about, if it is about a meeting; see `chatPolicyOf`. */
+    mark: chat.mark,
   }
 }
 
